@@ -108,9 +108,7 @@ test('Person identity keeps names, sites, biography and named unsupported occupa
 });
 
 test('Person names filter accepts keyboard entry and keeps the supplied identity readable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

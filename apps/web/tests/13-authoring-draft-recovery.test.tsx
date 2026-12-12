@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { publicationWritingScope } from '../src/threads/publication-writing-scope';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { documentText, fromPlainText } from '@rezics/document';
 import {
@@ -276,9 +275,7 @@ test('1/8/16 slots and 1/64/128 KiB serialized payloads use indexed O(K) metadat
 });
 
 test('mounted composer saves explicitly, previews after reload, restores with a fresh key, exports and redacts on away/back', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,

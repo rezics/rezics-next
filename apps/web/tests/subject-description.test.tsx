@@ -20,7 +20,7 @@ const readPublicSubjectDocument = mock(async (_input: unknown): Promise<PublicTe
 mock.module('../src/features/pages/subject-queries.ts', () => ({ readPublicSubjectDocument }));
 const { Summary, OverviewContext } = await import('../src/features/pages/overview');
 const require = createRequire(import.meta.url);
-const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const { Window } = await import('happy-dom');
 
 function reading(text: string, language = 'en', synopsis?: ReturnType<typeof rich>, subjectId?: string): OverviewValue {
   const subject = structuredClone(subjectRecording.subject) as Subject;

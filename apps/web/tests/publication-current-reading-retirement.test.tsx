@@ -11,9 +11,7 @@ import type {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('publication refresh retires the old work reading, keeps private values and admits only a matching recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/publication' });
   const keys =
     'window document navigator HTMLElement HTMLInputElement HTMLTextAreaElement Element Node DocumentFragment MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame IS_REACT_ACT_ENVIRONMENT'.split(

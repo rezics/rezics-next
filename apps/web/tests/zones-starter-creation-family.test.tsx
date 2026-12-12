@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { pickText, pickZoneName, UI_LOCALES } from '@rezics/composition';
 import type { Locale } from '../src/paraglide/runtime.js';
@@ -8,9 +7,7 @@ import type { CreateProps } from '../src/features/zones/manage/create';
 import type { CommandOutcome, CreateCommand } from '../src/features/zones/manage/model';
 import type { OwnerCapture } from '../src/features/zones/editor/owner-lifetime';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/my/zones/new' });
 const frames: FrameRequestCallback[] = [];
 const restoreDomGlobals = installDomGlobals({

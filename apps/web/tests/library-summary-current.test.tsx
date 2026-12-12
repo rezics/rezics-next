@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -179,9 +178,7 @@ test('eight locales render first-use and count navigation with registered destin
 });
 
 test('mounted StrictMode summary reads once, refreshes independently and retires old-account work', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: binding.source });
   const restoreDomGlobals = installDomGlobals({
     window,

@@ -1,11 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 
 test('Stay keeps the exact draft; confirmed Leave retires the original visit before destination admission', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
   const globals = Object.fromEntries(
     'document navigator HTMLElement HTMLButtonElement HTMLInputElement Element Node Document DocumentFragment MutationObserver ResizeObserver'

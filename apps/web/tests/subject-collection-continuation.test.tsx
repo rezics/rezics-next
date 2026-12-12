@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import type {
   SubjectLibraryMutationResponse,
@@ -34,9 +33,7 @@ import { loadSubjectLibraryCollections, loadSubjectPublicCollections } from '../
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/ja/subjects/subject/reader', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

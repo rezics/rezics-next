@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useState, type ComponentProps } from 'react';
 import type {
   SubjectLibrarySlotData,
@@ -12,9 +11,7 @@ import * as start from '../.storybook/react-start';
 
 // UNRUN: mounted semantics and transport regressions through the actual owner. Happy DOM has no
 // layout engine: these assertions do not establish phone geometry, focus styling or native acceptance.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLDivElement: window.HTMLDivElement,

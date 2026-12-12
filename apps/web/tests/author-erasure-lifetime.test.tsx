@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import type { ErasureIntent, ErasureEnqueue, ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
 import type { AuthorErasureAdmission } from '../src/threads/author-erasure-admission';
@@ -48,9 +47,7 @@ async function withUi(run: (ui: Awaited<ReturnType<typeof createUi>>) => Promise
 }
 
 async function createUi() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/threads/example', width: 1280, height: 900 });
   const globals = {
     window,

@@ -1,12 +1,9 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
 import type { ProgressIndex } from '../src/library/progress-reads';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress' });
 const keys = [
   'document',

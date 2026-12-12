@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
@@ -23,9 +22,7 @@ function deferred<T>() {
 }
 
 test('reply parent controls keep independent associations, private failures and the real editor through personal refetch, pending retry and cancellation', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,

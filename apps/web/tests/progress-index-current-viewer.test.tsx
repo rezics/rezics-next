@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -11,9 +10,7 @@ import type { SessionEnv } from '../src/session/client';
 import type { ProgressPickerSubject } from '../src/library/progress-picker';
 
 // UNRUN: focused mounted/deferred regressions for controller execution. No native/browser proof.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

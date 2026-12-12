@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { documentText, fromPlainText, parseDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import {
@@ -348,9 +347,7 @@ test('one object URL, honest copy/download fallback, failed snapshot recovery an
 });
 
 test('real composer imports only on confirmation, keeps rich editing and exact unknown retry, then redacts account replacement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: window.scrollTo.bind(window),

@@ -1,15 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import type { ProgressDetail, ProgressDetailAddress } from '../src/library/progress-detail-server';
 import type { ProgressRecorded, ProgressFailure } from '../src/library/progress-reads';
 import type { PublishedLogCurrentRead, PublishedLogWriteResult } from '../src/library/logs-read';
 
 // UNRUN: composed regressions for integration. Native, browser and original acceptance remain deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/progress/session', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

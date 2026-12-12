@@ -8,9 +8,7 @@ import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields'
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 test('Screen qualifier removal retains selected drafts, stable siblings, focus and current command locks', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/screen' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of [

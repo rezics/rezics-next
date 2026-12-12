@@ -1,7 +1,6 @@
 import { chooseSelect, selectValue, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Release } from '@rezics/definitions';
@@ -118,8 +117,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
   expect(reading.selected.statements[0]!.assertion?.statement).toEqual(native.statements['schema:text'][0]);
   expect(reading.selected.contexts[0]!.assertion?.statement).toEqual(native.statements['schema:spokenByCharacter'][0]);
   expect(reading.selected.contexts[0]!.references?.[0]?.hash).toBe('speaker-ref');
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.invalid/en/subjects/${quote}/quotation/quotations` });
   const keys = [
     'window',

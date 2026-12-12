@@ -7,7 +7,7 @@ import type { FactCommand, FactResult } from '../src/features/catalogue/subject-
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('Game classification keyboard opening and discard preserve independent drafts and native retry identity', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
     ...Object.fromEntries(

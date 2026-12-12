@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,9 +11,7 @@ import { recentBucket } from '../src/search/recent-history';
 import { RecentSearchBinding } from '../src/session/recent-search-binding';
 
 const accountId = '019f0000-0000-7000-8000-734100000001';
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 test('Recent Search refuses a missing host and nested sync uses the mounted transport', async () => {
   function Missing() {

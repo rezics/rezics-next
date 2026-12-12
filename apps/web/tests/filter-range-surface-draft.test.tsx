@@ -1,15 +1,12 @@
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
-import { dirname } from 'node:path';
 import type { SearchPageData } from '../src/search/search';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { conditionMetadata } from '../src/search/condition-editor-model';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search?q=reading' });
 let width = 1280;
 const mediaListeners = new Set<(event: MediaQueryListEvent) => void>();

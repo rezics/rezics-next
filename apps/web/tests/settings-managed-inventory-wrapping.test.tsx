@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -37,9 +36,7 @@ beforeAll(async () => {
   ({ m } = await import('../src/paraglide/messages.js'));
   ({ setLocale } = await import('../src/paraglide/runtime.js'));
 });
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/de/settings?panel=compact#account' });
 const globals = {
   window,

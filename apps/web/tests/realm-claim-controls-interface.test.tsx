@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type {
   RealmClaimAdapter,
@@ -11,9 +10,7 @@ import type {
 import type { RealmClaimStatus, RealmClaimStatusRead } from '../src/community/realm-claim-status';
 import * as start from '../.storybook/react-start';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/example' });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

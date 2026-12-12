@@ -1,14 +1,11 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { ProgressIndex } from '../src/library/progress-reads';
 import type { ProgressAuthority } from '../src/library/progress-index-origin';
 
 // UNRUN: composed presentation outcomes; browser geometry and native acceptance remain separate.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
 import type { SubjectRead } from '@rezics/client';
@@ -68,8 +67,7 @@ function page(ids = [first], selected = ids[0], next: string | null = null): Quo
 }
 
 test('mounted reader owns later-page selection, explicit recovery, return and retired work', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.invalid/en/subjects/${id}/work/quotations` });
   const keys = [
     'window',

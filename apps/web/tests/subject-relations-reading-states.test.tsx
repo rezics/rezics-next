@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import recording from '../src/kernel/recorded/subject-page.json';
@@ -12,9 +11,7 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('The mounted Relations page distinguishes failure from a decoded empty current page and preserves its real native continuation.', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({
     url: 'https://site.test/en/subjects/reading/relations?property=wdt%3AP155&cursor=previous',
     width: 320,

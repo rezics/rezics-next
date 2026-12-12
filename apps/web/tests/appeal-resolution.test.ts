@@ -216,9 +216,7 @@ test('reviewers see the confirmed upheld or reversed statement and authority fai
 
 test('the mounted appeal form locks an uncertain decision and retires retries with its owner', async () => {
   const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: workbenchUrl });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,

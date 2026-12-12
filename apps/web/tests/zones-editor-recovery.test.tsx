@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import {
   createMemoryHistory,
@@ -20,9 +19,7 @@ import { ZoneConfigurationEditor } from '../src/features/zones/editor/view';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/my/zones/example/edit' });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

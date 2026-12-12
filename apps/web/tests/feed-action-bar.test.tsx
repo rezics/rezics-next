@@ -1,14 +1,11 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useLayoutEffect, useRef, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ChangeReactionInput, ReactionFailure, ReactionSnapshot } from '../src/threads/reaction-request';
 
 // Gate only the existing transports. The card, queue, session observer and readback owner remain installed.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/en/' });
 const restoreDomGlobals = installLayoutGlobals(browser, {
   location: browser.location,

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CopyInventoryFilters } from '../src/library/copy-inventory-filters';
@@ -10,9 +9,7 @@ import { m } from '../src/paraglide/messages.js';
 import { getLocale, overwriteGetLocale } from '../src/paraglide/runtime.js';
 const originalGetLocale = getLocale;
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

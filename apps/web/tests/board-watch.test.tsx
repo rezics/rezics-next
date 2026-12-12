@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { m } from '../src/paraglide/messages.js';
@@ -12,9 +11,7 @@ import type {
   BoardWatchReadRequest,
 } from '../src/threads/board-watch/contract';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const realm = '01900000-0000-7000-8000-000000000001';
 const otherRealm = '01900000-0000-7000-8000-000000000002';
 const discussions = `/en/realms/${realm}/discussions?sort=active`;

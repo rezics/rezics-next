@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -101,8 +100,7 @@ test('recovery uses only native metadata, preserves noindex and bounds Retry-Aft
 });
 
 test('original loaders recover once per explicit retry, retire old visits/readers, and keep bounded state for 1/10/100 fixtures', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const globals = {
     window,

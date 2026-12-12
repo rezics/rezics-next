@@ -1,7 +1,6 @@
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { MusicContextRead } from '../src/features/catalogue/music-context-profile';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -133,9 +132,7 @@ function deferred(input: Deferred['input']): Deferred {
 
 const pending: Deferred[] = [];
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({
   url: `https://site.test/en/subjects/${anchor}/harbor-stage/music-context`,
   width: 390,

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { Report, ReportReadState } from '../src/moderation/reports-read';
 import type { ReportQueueAction } from '../src/moderation/reports-view-action';
@@ -11,9 +10,7 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 // No private SSR channel, session/cache injection or substitute native authority is used here.
 // Browser keyboard activation, physical 390/1280/RTL layout and native authority remain owed.
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 afterAll(() => mock.restore());
 
 const report: Report = {

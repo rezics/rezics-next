@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -54,8 +53,7 @@ mock.module('../src/search/recent-sync', () => ({
 
 // Both mounted surfaces consume the actual command boundary and the same native journal implementation.
 test('installed readers alone manage Recent and History through native settlement and reopening', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search/history' });
   const keys = [
     'document',

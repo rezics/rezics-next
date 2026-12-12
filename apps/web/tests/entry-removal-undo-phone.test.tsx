@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LibraryRestoreResult, ReloadedLibraryEntry } from '../src/library/entries-read';
@@ -32,9 +31,7 @@ const entry: ReloadedLibraryEntry = {
 };
 
 test('actual POST controls preserve operands, keyboard order, result facts and admission retirement without incidental requests', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://rezics.test${returnTo}` });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
@@ -302,9 +299,7 @@ test('native document POST consumes the actual removal field set then the suppli
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { EntryRemoveForm } = await import('../src/library/entry-undo');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const calls: Request[] = [];
   setFakeAdmitted(['personal_library', 'library_entry.restore']);

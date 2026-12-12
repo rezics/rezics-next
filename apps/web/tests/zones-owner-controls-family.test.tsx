@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { UI_LOCALES } from '@rezics/composition';
@@ -10,9 +9,7 @@ import { duplicateOwnedZone } from '../src/features/zones/manage/request';
 import type { SessionEnv } from '../src/session/client';
 import { SESSION_COOKIE } from '../src/session/cookies';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/my/zones' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

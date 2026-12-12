@@ -1,13 +1,10 @@
 import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import type { RealmPageData, ShelfPage } from '../src/community/realm-page-model';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/shelf' });
 const globals = {
   ...Object.fromEntries(

@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test, mock } from 'bun:test';
 import { act, createElement as h } from 'react';
-import { createRequire } from 'node:module';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { CreationRead } from '../src/features/catalogue/creation-host/use-creation-host';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
@@ -22,8 +21,7 @@ test('all three creation profiles retain populated type drafts through withdrawa
     bases: [],
     properties: [],
   };
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const restoreDomGlobals = installDomGlobals(
     {

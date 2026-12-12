@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { LinkProps } from '../src/features/pages/shared';
@@ -13,9 +12,7 @@ mock.module('@tanstack/react-start/server', () => start);
 
 // UNRUN under MINIMAL: mounted presentation coverage; native, browser and visual acceptance remains deferred.
 test('Composed and default Sources preserve artwork, citations, locale and keyboard destinations', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/fr/subjects/subject/lectures' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

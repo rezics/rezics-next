@@ -368,9 +368,7 @@ describe('An editor finds current readable Contexts creates one and follows nati
 });
 
 test('Context summaries expose supplied multilingual headings and exact navigation without adding a second item frame', async () => {
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://context.invalid/en' });
   const o = { locale: 'en' as const };
   try {

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -9,9 +8,7 @@ import { interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
 import { boardOpeningReaction } from '../src/threads/board-opening';
 import type { SessionEnv } from '../src/session/client';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/one' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 type Call = { data: ChangeReactionInput; headers: Headers; resolve(value: unknown): void; reject(error: Error): void };

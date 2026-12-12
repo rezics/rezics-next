@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import {
@@ -69,9 +68,7 @@ test('only current exact releases supply requirements and only admitted platform
 });
 
 test('mounted release and work sections support filtering, sparse evidence and exact links', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.example/en/subjects/game/harbour-game/requirements' });
   const restoreDomGlobals = installDomGlobals({
     window: browser,

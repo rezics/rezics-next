@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { subjectSummary } from './factories/subjects';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { OwnVoteEntry, OwnVotesPage } from '../src/ratings/own-votes/types';
 import type { OwnVotesRead } from '../src/ratings/own-votes/actions';
@@ -38,9 +37,7 @@ mock.module('../src/ratings/own-votes/actions', () => ({
   voteReadbackForIntent: async () => ({ kind: 'unavailable' }),
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/library/ratings' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

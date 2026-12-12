@@ -58,7 +58,6 @@ describe('profile copy declarations', () => {
 });
 
 import { mock, afterAll } from 'bun:test';
-import { dirname } from 'node:path';
 import { m } from '../src/paraglide/messages.js';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -90,9 +89,7 @@ const views = await import('../src/library/copies-page');
 const profiles = await import('../src/library/copies-profiles');
 const actions = await import('../src/library/copies-form-action');
 const fakeModule = await import('../src/kernel/fake/copies-kinds');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 afterAll(async () => {
   mock.restore();

@@ -105,7 +105,7 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
   if (unsupported.kind !== 'origin') return;
 
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test${unsupportedRoute.pathname}${unsupportedRoute.search}` });
   const globals = {
     window,

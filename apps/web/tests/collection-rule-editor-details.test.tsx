@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, selectOptions } from './support/select';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
@@ -91,9 +90,7 @@ function deferred<T>() {
 
 // Authored source outcomes only; execution is deferred by this slice's launch contract.
 async function mount(initial: Partial<Props> = {}, locale = getLocale()) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/${locale}/collections/private-rule/rule` });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

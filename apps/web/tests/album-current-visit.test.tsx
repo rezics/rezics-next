@@ -12,8 +12,7 @@ import { candidateContext } from '../src/subject/candidates';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 async function installDom(url: string) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'document navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLFormElement Element Node MutationObserver ResizeObserver Document DocumentFragment'.split(

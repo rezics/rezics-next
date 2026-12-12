@@ -1,14 +1,11 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, useEffect, useState } from 'react';
 
 // Mounted behavior is authored UNRUN for integration. Happy DOM cannot measure CSS geometry.
 // The canonical stories own the UNRUN 44px, wrapping, viewport, RTL and visible-focus observations.
 test('real authoring departure preserves drafts and focus, confirms only the chosen action, and retires private writing', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/de/compose', width: 390, height: 844 });
   const globals = {
     window,

@@ -1,14 +1,11 @@
 import { chooseSelect } from './select-interaction';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useLayoutEffect, useState } from 'react';
 import type { AccessIO, AccessState, Change } from '../src/accounts/resource-access/data';
 import { snapshot, managerId } from '../src/stories/account/account-access/fixtures';
 import { AccessRecoveryVisits } from '../src/accounts/resource-access/visits';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/access' });
 const globals = {
   window,

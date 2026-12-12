@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { QuestionWindow, questionManagementWindows } from '../src/ratings/question-management/window-navigation';
@@ -14,9 +13,7 @@ import type {
   QuestionManagementVisit,
 } from '../src/ratings/question-management/types';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en' });
 const restoreDomGlobals = installDomGlobals(
   {

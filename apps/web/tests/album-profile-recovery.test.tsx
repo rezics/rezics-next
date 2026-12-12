@@ -10,7 +10,7 @@ import type { CreateAuthority } from '../src/features/catalogue/identity-intake'
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('Album recovery retires every current surface and retains private drafts and exact unresolved proposals', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/album' });
   const globals = {
     window,
@@ -590,7 +590,7 @@ test('Album recovery retires every current surface and retains private drafts an
 
 test('Album create uses current parent eligibility, keeps drafts when observation fails, and retries an exact uncertain command', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/album' });
   const globals = {
     window,

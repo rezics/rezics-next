@@ -3,7 +3,6 @@ import { selectValue, chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
@@ -67,9 +66,7 @@ function ready(viewerId = 'alice', id = 'alpha', revision = 7): Extract<RulePage
 // Use the already installed DOM fixture, real editor and real shared ConditionEditor.
 async function mount(initial: Partial<Props> = {}) {
   const releaseUi = await reserveUi();
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/alpha/rule' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
@@ -152,9 +149,7 @@ async function mount(initial: Partial<Props> = {}) {
 
 async function mountCurrent(page: RulePage) {
   const releaseUi = await reserveUi();
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/rules/new' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

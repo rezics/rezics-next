@@ -1,7 +1,6 @@
 import { afterAll, mock } from 'bun:test';
 import type { OwnDraftEntry, OwnDraftIdentity } from '../src/threads/own-drafts/model';
 import { act, createElement, type ReactNode } from 'react';
-import { dirname } from 'node:path';
 import { m } from '../src/paraglide/messages.js';
 import { fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 
@@ -63,9 +62,7 @@ export function footnoteDocument(label: string, definition: string): DocumentSna
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Bind the browser before the semantic rendering preload captures the portal environment.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/drafts' });
 const globals = {
   window,

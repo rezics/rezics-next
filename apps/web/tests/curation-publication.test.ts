@@ -488,12 +488,7 @@ test('production recovery distinguishes refused, unknown, inspected matching and
   expect(html).toContain(m.curation_review_discard_help());
   expect(html.indexOf(m.curation_reconcile())).toBeLessThan(html.indexOf(m.curation_retry_original()));
   // All three objects remain distinct in the rendered technical disclosures.
-  const { Window } = await import(
-    Bun.resolveSync(
-      'happy-dom',
-      (await import('node:path')).dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)),
-    )
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   try {
     window.document.body.innerHTML = html;

@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { BanReadState, BanWriteInput, BanWriteResult, RealmBanPage } from '../src/community/realm-bans';
 import type { BanTargetState, RealmBanTarget } from '../src/community/realm-ban-target';
@@ -9,9 +8,7 @@ import type { RealmBansControlProps } from '../src/community/realm-bans-control'
 
 // Actual mounted presentation and public callback boundary; authored UNRUN.
 // Supplied DTOs do not establish native authorization, workflow completion or browser layout.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 let unexpectedReads = 0;
 const restoreDomGlobals = installDomGlobals({

@@ -1,8 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/import-mal' });
 for (const [key, value] of Object.entries({
   window,

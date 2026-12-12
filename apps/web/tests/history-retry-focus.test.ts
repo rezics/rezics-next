@@ -1,13 +1,10 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { RecentEntry, RecentHistory, RecentHistoryOwner } from '../src/search/recent-history';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search' });
 const restoreDomGlobals = installDomGlobals({
   window,

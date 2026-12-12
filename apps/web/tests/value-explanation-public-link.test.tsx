@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { createKernelClient } from '@rezics/client';
 import { valueExplanationFixture } from '../src/kernel/fake/value-explanation';
 import {
@@ -72,8 +71,7 @@ test('the copy destination uses exact anonymous Global selection and its public 
 });
 
 test('the mounted control copies only the exact address and discards a retired completion', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/old-path?session=private#old' });
   const restoreDomGlobals = installReactGlobals(window);
   const { act, createElement } = await import('react');

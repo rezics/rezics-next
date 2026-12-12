@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useId } from 'react';
 import type { SearchPageData } from '../src/search/search';
 import type { RealmPageData } from '../src/community/realm-page-model';
@@ -62,9 +61,7 @@ mock.module('../src/search/search', () => ({
     return <output data-identity={identity}>{data.recovery?.status}</output>;
   },
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/' + realm });
 const restoreDomGlobals = installDomGlobals({
   window,

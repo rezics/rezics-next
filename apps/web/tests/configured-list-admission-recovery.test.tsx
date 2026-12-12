@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement, type ReactNode } from 'react';
 import { queryOptions } from '@tanstack/react-query';
 import type { TypeListQueryResult } from '../src/features/pages/type-list-query';
@@ -85,9 +84,7 @@ mock.module('../src/features/pages/type-list', () => ({
 }));
 
 test('configured list shows pending and recoverable admission states, then retries once with the current reader', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/list' });
   const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -8,9 +7,7 @@ import type { MineCollectionsViewerPage } from '../src/library/mine-collections-
 import type { MineCollectionsSearch } from '../src/library/mine-collections-address';
 
 test('The ordinary Collections page offers one honest next step for signed-out empty preparing denied and failed reads and recovers without misrepresenting pins or losing the requested view', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/fr/library/collections' });
   const restoreDomGlobals = installReactGlobals(window, {
     Text: window.Text,

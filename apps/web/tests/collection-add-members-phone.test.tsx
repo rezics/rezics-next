@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import members from '../src/kernel/recorded/library-collection-members.json';
@@ -11,9 +10,7 @@ import type { SessionEnv } from '../src/session/client';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/alpha' });
 const previous = new Map<string, PropertyDescriptor | undefined>();
 for (const name of [

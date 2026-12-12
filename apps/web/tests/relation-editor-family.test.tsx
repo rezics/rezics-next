@@ -8,9 +8,7 @@ import type { RelationTransport, RelationConfirmation } from '../src/subject/rel
 // Authored UNRUN. Actual mounted components + existing native-shaped fixture/transport;
 // neither this DOM campaign nor typing proves browser geometry, private SSR or native authorization.
 async function mounted() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

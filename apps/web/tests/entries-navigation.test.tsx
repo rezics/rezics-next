@@ -3,7 +3,6 @@ import { chooseSelect, selectValue } from './support/select';
 import { renderedDocument } from './support/rendered-document';
 import { within } from '@testing-library/dom';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -132,9 +131,7 @@ test('empty windows and failed reads keep a first-page link with the original fi
 });
 
 test('sort and display navigate complete queries; history restores the controls and expired cursors stay retired', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/library' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

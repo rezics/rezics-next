@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { CollectionBrowseRecord } from '../src/library/collection-browser';
 import recordedMembers from '../src/kernel/recorded/library-collection-members.json';
@@ -9,9 +8,7 @@ import { setLocale } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
 
 test('Collection browser shares item anatomy with honest preview states exact destinations and independent copy controls', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.example/en', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {

@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PropertyPicker } from '../src/search/refinement/property-picker';
@@ -81,9 +80,7 @@ test('refinement chrome follows the supplied locale while ambient English and au
 });
 
 test('property picker no-match text follows the supplied locale', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
   const restoreDomGlobals = installDomGlobals({
     window,

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { PublishInput, PublishResult } from '../src/features/pages/curate';
@@ -37,9 +36,7 @@ function deferred<T>() {
 }
 
 // Base UI captures the document on import. Keep it alive across all portal interactions.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
 // Happy DOM has no layout for the editor’s drag hit testing.
 Object.defineProperty(window.document, 'elementsFromPoint', { value: () => [] });

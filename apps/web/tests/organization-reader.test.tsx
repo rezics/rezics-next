@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { peopleOrganizationId, peopleProfileFixture } from '../src/kernel/fake/catalogue-people-profile';
 import {
@@ -92,8 +91,7 @@ test('ordinary Organization reading keeps directed history, partial dates, ranks
 });
 
 test('history inspection follows the exact disclosed identity, returns focus, and retires controls with source and authority', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/organization/studio' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,
@@ -181,8 +179,7 @@ test('history inspection follows the exact disclosed identity, returns focus, an
 });
 
 test('delayed profile reads cannot cross a source, locale, authority or page lifetime', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

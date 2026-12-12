@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { FactCommand, FactsCurrent } from '../src/features/catalogue/subject-facts';
 import type { CandidateTransport } from '../src/subject/candidate-review';
@@ -9,8 +8,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 async function mounted(
   run: (page: { host: HTMLElement; render: (node: ReactNode) => Promise<void>; assigned: string[] }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/character', width: 390 });
   const assigned: string[] = [];
   window.location.assign = ((url: string) => {

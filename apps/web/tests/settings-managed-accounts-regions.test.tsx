@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -10,9 +9,7 @@ import type {
 } from '../src/settings/managed-accounts-read';
 import { installManagedModuleMocks } from './fixtures/managed-module-mocks';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/settings?panel=compact#account' });
 const globals = {
   window,

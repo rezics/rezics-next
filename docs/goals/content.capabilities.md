@@ -70,8 +70,11 @@ Scenarios and evidence on this base:
   by the owning suites.
 - Global discussion pages use the publication-place feed. Hot, active and newest windows retain the exact sort and
   cursor. Author activity reads have the native `author-item-reads` and `author-item-public-views` suites.
-- Late-revocation acceptance still needs native holds around final disclosure on the current Realm and Thread
-  boundaries. The frozen Board revocation cases record the retired contract and require a current binding.
+- `late-board-revocation-pages` is bound by `test/content/user-cases-outcomes.test.ts`. A signed-in reader
+  holds first and continuation pages for hot, active and newest discussions and for replies. Each page must
+  survive an unchanged release and conceal its contents after Realm removal or loss of the only read grant.
+  `test/content/late-board-revocation-pages.test.ts` also checks subsequent requests and disjoint pages.
+  The timing barriers test current disclosure. Runtime acceptance remains pending.
 
 Native publication acceptance commands, from the repository root:
 
@@ -183,9 +186,9 @@ fewest that pin that journey, once-only completion and disposal; no extra storie
 Space-page lifetime and membership-focus tests keep a closed space-actions mock because loading the actual module left the public hydrate empty and exhausted the check host. Web typecheck excludes scripts that import Kernel or Auth source so workers-types cannot type those services.
 
 Personas: anonymous, creator, manager, moderator, Realm member, banned member and outsider, including a banned
-member with an independent read grant. Fixtures: the bound community suite's native Space/Realm fixtures and the
-`ratings/content` protected Realm/board personas for shared content reads. The ban barrier additionally needs a
-member with no independent read grant and a separate independent-grant control.
+member with an independent read grant. The community suite uses native Realms. The shared `ratings/content`
+fixture exercises protected Realm discussions and reviews. Ban controls include ordinary membership and
+independent direct, organization and delegated read grants.
 
 | Surface cell             | Scope and scenarios                                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -200,19 +203,18 @@ Scenarios:
 
 - `community-outcomes` is bound by `services/kernel/test/community/community-outcomes.test.ts`; stage
   **driver registered**.
-- `protected-ban-barrier`: a ban denies protected reads, participation and admission from its authoritative T,
-  before removal work settles. A ban beats any independent read grant. Exercise both independent-grant and
-  no-independent-grant fixtures, with unrelated public reads as controls. Stage **specified red**: the required
-  native file `test/community/ban-protected-http.test.ts` is absent on this base; this manifest does not claim it runs.
+- `protected-ban-barrier` has native bindings. `test/community/ban-protected-http.test.ts` checks protected
+  reads, participation and admission while membership removal is pending, plus public visibility and visibility
+  changes under an open ban. `test/access/ban-precedence-outcomes.test.ts` checks that independent grants remain
+  in place, the ban controls access and lifting it restores protected reads with the same credentials.
+  Both suites still require runtime acceptance.
 
 Native acceptance commands:
 
 ```sh
 bun run --cwd services/kernel check test/community/community-outcomes.test.ts
-bun run --cwd services/kernel check test/community/ban-protected-http.test.ts
+bun run --cwd services/kernel check test/community/ban-protected-http.test.ts test/access/ban-precedence-outcomes.test.ts
 ```
-
-The second command names the required future barrier acceptance, not an existing passing check.
 
 ## ratings-and-reviews
 
@@ -330,7 +332,7 @@ User job: reporters report harmful content, moderators take it down and resolve 
 the reason and appeal to an independent reviewer who can uphold or reverse the decision.
 
 Personas: reporter, author/appellant, moderator/decider, second moderator/reviewer, unrelated reader and anonymous.
-Fixtures: `ratings/content` real content targets and protected-board controls, plus the frozen notification suite's
+Fixtures: `ratings/content` real content targets and protected Realm controls, plus the frozen notification suite's
 native report/decision/appeal fixture contract. Reports, decisions, appeals and notices must be created through APIs,
 not seeded.
 

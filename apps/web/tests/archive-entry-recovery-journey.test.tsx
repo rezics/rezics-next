@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -954,9 +953,7 @@ test('reviewable provenance uses observation identity and preserve fields, never
 });
 
 test('Working areas retain drafts and native confirmation, original retry, results and retirement authority', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/recover-archive' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');

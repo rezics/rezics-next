@@ -599,6 +599,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           subject: {
             ...previous.subject,
             id: subject.id,
+            authorId: author.id,
             candidateId,
           },
         };
@@ -689,8 +690,14 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         outsider,
         subjectOwner,
         contextId,
-        subject: { id: subject.id, candidateId, property: 'schema:author', fallback: 'schema:inLanguage' },
-        unknown: { realm: newId(0x7101), board: newId(0x7102), thread: newId(0x7103) },
+        subject: {
+          id: subject.id,
+          authorId: author.id,
+          candidateId,
+          property: 'schema:author',
+          fallback: 'schema:inLanguage',
+        },
+        unknown: { realm: newId(0x7101), thread: newId(0x7103) },
       };
       base.provisioned = { fixture, governance: governanceAccount };
       return fixture;
@@ -1199,7 +1206,6 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         database,
         actor: member,
         realmId: realm.realmId,
-        boardId: policyId,
         threadIds: threadIds as [string, string],
         async grow(scale, previous) {
           await seed(database, population, { from: previous, to: scale });

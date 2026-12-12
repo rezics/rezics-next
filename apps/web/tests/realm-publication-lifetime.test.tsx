@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { preparationFixture } from './realm-publication-preparation-fixture';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useCallback, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Root } from 'react-dom/client';
@@ -12,9 +11,7 @@ import type { PublishedSubject, RealmHome } from '../src/community/realm-page-mo
 import type { PublicationTarget } from '../src/community/publication-subject-picker';
 import type { SuggestionResult } from '../src/search/suggestions';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

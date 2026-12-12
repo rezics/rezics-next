@@ -64,7 +64,7 @@ test('tree editing nests, negates and removes resource leaves without dropping c
 
 test('the Search editor adds and edits canonical IDs in place and submits the authored tree unchanged', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const globals = {
     ...Object.fromEntries(

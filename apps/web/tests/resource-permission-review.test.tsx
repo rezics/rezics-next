@@ -1,13 +1,10 @@
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { interval, type AccessIO, type AccessSnapshot, type Change } from '../src/accounts/resource-access/data';
 import { permissionSnapshot, snapshot } from '../src/stories/account/account-access/fixtures';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/accounts/resource-access' });
 const globals = Object.fromEntries(
   'document navigator HTMLElement HTMLInputElement HTMLButtonElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver Event KeyboardEvent FocusEvent MouseEvent PointerEvent CSS'

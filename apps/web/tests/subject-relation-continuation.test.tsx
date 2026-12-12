@@ -307,10 +307,7 @@ export default {
 });
 
 test('Retired composed continuations cannot alter or invalidate a replacement reading', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/subjects/continuation' });
   const globals = {
     window,

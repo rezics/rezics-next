@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { RealmClaimReviewView } from '../src/community/realm-claim-review-page';
 import type {
@@ -14,9 +13,7 @@ import { pendingReview, reviewExample, reviewRequest } from '../src/stories/real
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

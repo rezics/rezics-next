@@ -1,6 +1,5 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement, useLayoutEffect, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -32,9 +31,7 @@ type Configuration = {
 };
 
 test('actual authoring family keeps form operands, recovery, independent instances and retired-result fences with long localized text', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/de/compose', width: 390, height: 844 });
   const globals = {
     window,

@@ -3,7 +3,6 @@ import { chooseSelect, selectTrigger, selectValue } from './support/select';
 // Authored UNRUN. Mounted DOM assertions do not establish browser geometry or native authority.
 // Original lifecycle, reader/session/credential, ABA and retirement campaigns remain unchanged.
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
 import { editorialContextFixture } from '../src/kernel/fake/editorial-context';
 import { contextFixture } from '../src/kernel/fake/context-curation';
@@ -16,9 +15,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // One actual-component regression, deliberately separate from the native campaign.
 test('Editorial Context family retains supplied comparison, independent controls and exact deliberate lifecycle recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://editorial.test/en' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

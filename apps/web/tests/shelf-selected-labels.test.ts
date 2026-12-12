@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { PersonalLibraryEntry } from '../src/library/entries-read';
@@ -9,9 +8,7 @@ import type { Release } from '../src/subject/definitions';
 
 // Constructed native-shaped HTTP inputs exercise the default composition; they are not native proof.
 test('selected loaded entries use ordinary paged label search and serialized assignment, retain exact unknown recovery and stop at a changed page or owner', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {

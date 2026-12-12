@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import { configuredPriceExample, creatorOfferFixture } from '../src/kernel/fake/creator-offers';
@@ -13,9 +12,7 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader() {},
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/creator/offers/new' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLAnchorElement: window.HTMLAnchorElement });
 const { createRoot } = await import('react-dom/client');

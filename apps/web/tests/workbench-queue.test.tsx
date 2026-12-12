@@ -1,12 +1,9 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import type { WorkbenchNativeSource } from '../src/moderation/workbench-queue/read';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
 for (const [key, value] of Object.entries({
   window,

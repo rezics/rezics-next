@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import * as start from '../.storybook/react-start';
@@ -34,9 +33,7 @@ mock.module('../src/kernel/client', () => ({
   }),
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search/releases' });
 window.scrollTo = () => undefined;
 const restoreDomGlobals = installDomGlobals({

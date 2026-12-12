@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
@@ -9,9 +8,7 @@ import { FollowCountContextRecovery } from '../src/library/follow-count-context-
 import { followCountsSearch } from '../src/library/private-follow-counts';
 import { PrivateFollowCountsPageView } from '../src/library/private-follow-counts-page';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 
 test('malformed target context can be corrected with validated GET fields or cleared to own counts', () => {

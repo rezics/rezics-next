@@ -8,9 +8,7 @@ import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields'
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 test('Screen initial facts recover removals and focus only current keyboard additions', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/screen' });
   const globals: Record<string, unknown> = { IS_REACT_ACT_ENVIRONMENT: true, window, document: window.document };
   for (const key of [

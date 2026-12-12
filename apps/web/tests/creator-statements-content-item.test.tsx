@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import type { CreatorStatement } from '../src/checkout/creator-statements';
 import {
@@ -11,9 +10,7 @@ import {
 
 // UNRUN: composed assertions using the installed shared UI. Native, browser and visual proof remain deferred.
 test('Creator Statement shared summaries retain historical money month currency and exact nonpreloading detail context', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/creator/statements', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

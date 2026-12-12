@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, Children, Fragment, isValidElement, StrictMode, type ReactNode } from 'react';
 import type { PublishedLog, PublishedLogWriteResult } from '../src/library/logs-read';
 import {
@@ -12,10 +11,8 @@ import {
 import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: mounted deferred-result regressions for integration; no native/transport outcome claim.
-// Reuse the DOM already installed with Puck rather than introducing a test dependency.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/logs/original' });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

@@ -21,7 +21,13 @@ import permission from '../../src/access/permission-check.sql';
 import { createHash } from 'node:crypto';
 import anchor from '../../src/partition/read.sql';
 import { checkGrowth, placement, seed, openGrowthDatabase } from '../support/growth.ts';
-import { observeSql, permissionResourceId, type SqlBarrier, type SqlMatch } from './support/sql-observer.ts';
+import {
+  observeSql,
+  permissionResourceId,
+  type SqlBarrier,
+  type SqlBoundary,
+  type SqlMatch,
+} from './support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
@@ -119,6 +125,12 @@ test('media reserve reads a remote Realm on its own native anchor and releases b
       records.some((r) => r.statement === realmRead.sql && r.parameters.includes(realmId)),
     );
     expect(probes.length).toBeGreaterThan(0);
+    const parent = checkouts.findLastIndex((records) =>
+      records.some((r) => r.statement === parentStatement() && r.parameters.includes(thread)),
+    );
+    const write = checkouts.findIndex((records) => records.some((r) => r.statement === reserveStatement.sql));
+    expect(parent).toBeGreaterThan(checkouts.indexOf(probes.at(-1)!));
+    expect(write).toBeGreaterThan(parent);
     for (const records of checkouts) {
       const partitions = records.flatMap((r) => {
         if (r.statement === parentStatement()) return [partitionOf(Number(r.parameters[0]))];
@@ -135,8 +147,8 @@ test('media reserve reads a remote Realm on its own native anchor and releases b
       const read = records.findIndex((r) => r.statement === realmRead.sql);
       const before = records.slice(0, read);
       expect(before.some((r) => r.statement.startsWith('BEGIN'))).toBe(true);
-      expect(before.filter((r) => r.statement === anchor.sql).map((r) => r.parameters)).toEqual([
-        [partitionOf(realmRoute)],
+      expect(before.filter((r) => r.statement === anchor.sql).map((r) => Number(r.parameters[0]))).toEqual([
+        partitionOf(realmRoute),
       ]);
       expect(records.at(-1)?.statement).toBe('COMMIT');
     }
@@ -287,10 +299,15 @@ function atRead(barrier: SqlBarrier, outcome: Promise<unknown>) {
   ]);
 }
 
-async function denyAfterPreparation(thread: string, match: SqlMatch, expectedId: string, change: () => Promise<void>) {
+async function denyAfterPreparation(
+  thread: string,
+  match: SqlMatch & { boundary: SqlBoundary },
+  expectedId: string,
+  change: () => Promise<void>,
+) {
   const before = await effects();
   const trace = observeSql(db.pool);
-  const barrier = trace.hold(match, 'before');
+  const barrier = trace.hold(match, match.boundary);
   const outcome = reserveMedia(dependencies(), actor, input(thread), request()).then(
     () => null,
     (error) => error,
@@ -312,7 +329,8 @@ test('current Realm removal and grant revocation after preparation and before di
   for (const revokeGrant of [false, true]) {
     const f = await fixture(revokeGrant ? 'protected' : 'public');
     if (revokeGrant) await grant(f.realmId, 'realm:read');
-    await denyAfterPreparation(f.thread, { statement: realmRead.sql }, f.realmId, () =>
+    // The first binding read prepares evidence. The Realm partition read fixes the subsequent snapshot.
+    await denyAfterPreparation(f.thread, { statement: realmBinding.sql, boundary: 'after' }, f.realmId, () =>
       revokeGrant ? revoke(f.realmId, 'realm:read') : setMediaRealmState(db.admin, f.realmId, 'removed'),
     );
   }
@@ -367,14 +385,19 @@ test('parent validation observes current security revisions and private authorit
       await visibility('thread', f.thread, 'protected');
       await grant(f.thread, 'thread:read');
     }
-    await denyAfterPreparation(f.thread, { statement: parentStatement(), occurrence: 2 }, f.thread, async () => {
-      if (revokeGrant) await revoke(f.thread, 'thread:read');
-      else
-        await db.admin.query(
-          'UPDATE content.thread SET security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2',
-          [containerRoute, f.thread],
-        );
-    });
+    await denyAfterPreparation(
+      f.thread,
+      { statement: parentStatement(), occurrence: 2, boundary: 'before' },
+      f.thread,
+      async () => {
+        if (revokeGrant) await revoke(f.thread, 'thread:read');
+        else
+          await db.admin.query(
+            'UPDATE content.thread SET security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2',
+            [containerRoute, f.thread],
+          );
+      },
+    );
   }
 });
 

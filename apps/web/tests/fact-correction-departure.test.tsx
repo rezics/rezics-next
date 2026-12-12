@@ -1,6 +1,5 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import type { CandidateViewerActions } from '../src/subject/candidate-contract';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
@@ -8,8 +7,7 @@ import type { FactCommand, FactResult } from '../src/features/catalogue/subject-
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('generic fact departure preserves drafts and exact retries, retires Leave and permits confirmed review', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/edit' });
   const keys =
     'window document navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLButtonElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver scrollTo getComputedStyle requestAnimationFrame cancelAnimationFrame IS_REACT_ACT_ENVIRONMENT'.split(

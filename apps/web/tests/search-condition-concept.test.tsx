@@ -1,7 +1,6 @@
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { m } from '../src/paraglide/messages.js';
 import { describe, expect, it } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useState, type FormEvent, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseFilter, type FilterDocument, type FilterStatement } from '@rezics/filter';
@@ -91,8 +90,7 @@ async function mountedConceptForm(
   fetcher: typeof fetch,
   run: (host: HTMLElement, render: (element: ReactNode) => Promise<void>) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
   const globals = {
     window,

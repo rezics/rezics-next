@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
@@ -7,9 +6,7 @@ import type { DocumentImagePresentation } from '../src/threads/document-media';
 import { PostImageGallery } from '../src/threads/post-image-gallery';
 import { NativeDocumentImage } from '../src/threads/document-media-image';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 for (const [key, value] of Object.entries({
   window,

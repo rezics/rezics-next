@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure } from '../src/threads/actions';
@@ -160,9 +159,7 @@ test('replacement binds the exact draft, current identity, body and original adm
 let window: any;
 let restore: () => Promise<void>;
 beforeAll(async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   window = new Window({ url: 'https://site.test/en/thread' });
   const globals = {
     window,

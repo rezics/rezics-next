@@ -1,13 +1,10 @@
 import { afterAll, afterEach } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { BanReadState } from '../src/community/realm-bans';
 import type { RealmBansControlProps } from '../src/community/realm-bans-control';
 
 export async function banReadHarness() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/one' });
   const globals = {
     window,

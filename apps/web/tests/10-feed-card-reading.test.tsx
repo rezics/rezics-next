@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { bookPublisher } from '../src/kernel/fixtures/book-showcase';
@@ -23,9 +22,7 @@ const { feedCardTime } = await import('../src/features/feed/card-attribution');
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 function render(items: FeedItem[], locale = 'en') {
   const window = new Window({ url: `https://rezics.example/${locale}` });
   window.document.body.innerHTML = renderToStaticMarkup(

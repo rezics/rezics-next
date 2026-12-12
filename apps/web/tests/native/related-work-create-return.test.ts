@@ -16,9 +16,7 @@ import type { RelationTransport } from '../../src/subject/relation-candidates.ts
 // Authored coverage of the production RelationEditor, generic create caller, and handoff.
 // Executed here against request-seam fixtures, not a native host stack.
 test('From an admitted non-credit work relationship, a contributor creates a missing native work, explicitly selects its reread identity back into the preserved relation draft, proposes/reviews the exact qualified relationship and returns to the current source subject without duplicate creation or inferred identity.', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/work/relation-edit', width: 390 });
   const assigned: string[] = [];
   window.location.assign = ((url: string) => {

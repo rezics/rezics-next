@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createKernelClient, type KernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as router from '@tanstack/react-router';
@@ -298,9 +297,7 @@ test('native stale history recovery resets only its own position', async () => {
   ).toEqual([opaque]);
 });
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 const restoreDomGlobals = installDomGlobals({
   window,

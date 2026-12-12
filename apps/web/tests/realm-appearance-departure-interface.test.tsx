@@ -8,10 +8,7 @@ import {
 import { configured, image, revisionId } from '../src/kernel/fake/community';
 
 // Install the browser before the shared rendering preload initializes portal support.
-const { dirname } = await import('node:path');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/settings', width: 390, height: 844 });
 const globals = {
   window,

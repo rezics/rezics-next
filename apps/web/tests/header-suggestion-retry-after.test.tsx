@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { KernelClient } from '@rezics/client';
@@ -13,9 +12,7 @@ import { m } from '../src/paraglide/messages.js';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 const emptyResult: SuggestionResult = { as_of: '2026-11-03T00:00:00Z', subjects: [], types: {} };
 const problemBody = { type: 'about:blank', title: 'Unavailable', status: 503, code: 'dependency_unavailable' };

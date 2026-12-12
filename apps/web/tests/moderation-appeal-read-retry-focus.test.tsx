@@ -4,10 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AppealReadInput, AppealReadState, PrivateAppealPage } from '../src/moderation/appeals-read-model';
 
-const { dirname } = await import('node:path');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench?place=board&queue=appeals' });
 const restoreDomGlobals = installReactGlobals(browser, {
   HTMLButtonElement: browser.HTMLButtonElement,

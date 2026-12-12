@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -45,9 +44,7 @@ mock.module('../src/search/recent', () => ({
     return { ok: true, value: { id, revision, lastUsed } };
   },
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const [{ sessionQuery }, { useRecentSearchSyncAdapter }, { RecentSearchBinding }] = await Promise.all([
   import('../src/session/query'),
   import('../src/search/recent-sync-hook'),

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CreatorStatementPage } from '../src/checkout/creator-statement-page';
@@ -12,9 +11,7 @@ import { creatorLineFixture, creatorStatementFixture } from '../src/kernel/fake/
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/statements', width: 390, height: 844 });
 const restoreDomGlobals = installLayoutGlobals(window);
 const { createRoot } = await import('react-dom/client');

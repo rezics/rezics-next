@@ -5,9 +5,7 @@ import { act, createElement } from 'react';
 import type { RowValue } from '../src/features/pages/overview';
 
 test('default qualified relation list exposes full readable credit facts and working current subject links', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/subjects/work/cast/credits', width: 390 });
   const restoreDomGlobals = installReactGlobals(window, {
     getComputedStyle: window.getComputedStyle.bind(window),

@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, StrictMode, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { GatedOperation } from '../src/kernel/exposure';
@@ -12,9 +11,7 @@ import { profileSession } from '../src/kernel/fake/progress-profiles';
 import recording from '../src/kernel/recorded/library-published-logs.json';
 
 // UNRUN: authored reader outcomes. Native, browser, Storybook and acceptance execution are deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/progress/current', width: 320, height: 844 });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

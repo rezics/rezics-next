@@ -4,7 +4,6 @@ import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
-import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, createElement, useState } from 'react';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { SubjectOwnRating } from '../src/features/pages/subject-ratings';
@@ -14,9 +13,7 @@ import type { RatingWrite } from '../src/features/pages/rating-control';
 
 // One mounted journey over the real QueryClient, session observer, personal query factories,
 // retirement adapter and optimistic rating control. Only the prepared read/write BFF boundaries are deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/reader/overview', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

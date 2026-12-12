@@ -1,11 +1,9 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Semantic summary lists retain navigable headings, supplied authority and independent evidence', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const { createElement: h } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');

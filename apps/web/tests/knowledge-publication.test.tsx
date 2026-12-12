@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { useState } from 'react';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import {
   knowledgeBody,
@@ -491,9 +490,7 @@ test('each session, CSRF, exposure, locale, source and address replacement fence
 });
 
 async function harness() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/knowledge/new', width: 390, height: 844 });
   const globals = {
     window,
