@@ -81,6 +81,8 @@ test('a saved Books route charges its selected preview and withholds forthcoming
 test('the released Books starter keeps all saved scopes when a visitor refines its works list', async () => {
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
   try {
+    // The native fixture waits for Search visibility while seeding. Keep Zone access closed separately.
+    await fixture.setup.openFeatures(['search', 'search_advanced']);
     const { subjects, edition } = await fixture.books();
     const { sourceScheme, harem } = await fixture.classification();
     const input = createBody();
@@ -104,7 +106,8 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
     const home = { target: { route: '' }, languages: ['en'] };
     const closed = await fixture.request('anonymous', 'POST', url + ':readPage', home);
     expect(closed.status).toBe(403);
-    await fixture.setup.openFeatures(['zone_sources', 'search', 'search_advanced']);
+    expect(closed.body.code).toBe('platform_closed');
+    await fixture.setup.openFeatures(['zone_sources']);
     async function read(body: typeof home & { selection?: unknown }) {
       const seen = new Set<string>();
       let query = '';
