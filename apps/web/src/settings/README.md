@@ -211,6 +211,12 @@ The isolated avatar stories own simulated file transfers. The native reservation
 
 ## Notifications
 
+An Inbox reason addresses one optional row with `/settings?notification=<kind>#notifications`. The query selects a
+preference only. The row identifies the last confirmed value separately from a retained draft and leads directly to
+the existing recovery message. A disabled row can receive focus by name. Keeping the current values returns keyboard
+focus to the addressed preference when still available. Browser Back keeps the existing draft decision and leaves
+[return to the original notice](../inbox/README.md) to Inbox and its private, viewer-bound history receipt.
+
 The signed-in Settings notifications section reads the Access preference `page`: current optional kinds, compulsory
 notices as explained policy, honest defaults, and admitted `edit`/`reset` actions with the current version. Edit and
 reset use that advice's version in the existing PATCH envelope; no separate version or inferred action is admitted. The
