@@ -187,6 +187,12 @@ subscription stay in the header. Keep Report in the member's actions and authori
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 Other public destinations reserve no banner space.
 
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
+current results. The Edition title also opens its overview, which is the reader's return destination even
+when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
+focus the schedule heading when present. A withheld Edition offers neither link.
+
 Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
 admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
 beside Recent discussions. On a complete, empty public Home, place these

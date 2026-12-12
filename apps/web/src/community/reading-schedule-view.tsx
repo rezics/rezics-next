@@ -3,12 +3,18 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
 import { searchConditionEntities } from '../search/condition-entity';
 import type { CommunityVisitApplication } from './contract/visit';
-import { realmReadingReturn, realmReadingScheduleHeading } from './realm-reading-return';
+import {
+  isRealmReadingScheduleHash,
+  realmReadingMeetingAnchor,
+  realmReadingReturn,
+  realmReadingScheduleHeading,
+} from './realm-reading-return';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
   maxReadingMeetings,
@@ -31,13 +37,16 @@ export function ReadingScheduleView({
   currentHref: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const returnHref = `${currentHref.split(/[?#]/u, 1)[0]}#${realmReadingScheduleHeading}`;
-  const returnedToSchedule = realmReadingReturn(currentHref, locale) === returnHref;
+  const meeting = useRef<HTMLLIElement>(null);
+  const path = currentHref.split(/[?#]/u, 1)[0];
+  const hash = realmReadingReturn(currentHref, locale)?.split('#')[1];
+  const selected = schedule?.find(({ id }) => realmReadingMeetingAnchor(id) === hash)?.id;
   useEffect(() => {
-    if (!returnedToSchedule) return;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'start' });
-  }, [returnedToSchedule]);
+    if (!hash || !isRealmReadingScheduleHash(`#${hash}`)) return;
+    const target = selected ? meeting.current : heading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }, [hash, selected]);
 
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   return (
@@ -56,28 +65,44 @@ export function ReadingScheduleView({
         </p>
       ) : (
         <ul className="divide-y">
-          {schedule.map(({ id, date, edition, reading }) => (
-            <li key={id} className="grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[11rem_1fr]">
-              <time dateTime={date} className="text-sm font-medium">
-                {format.format(new Date(`${date}T00:00:00Z`))}
-              </time>
-              <div className="min-w-0 space-y-1">
-                {edition ? (
-                  <a
-                    className="font-medium text-primary underline underline-offset-4"
-                    href={subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, returnHref)}
-                  >
-                    {edition.label || m.realm_reading_schedule_edition()}
-                  </a>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {m.realm_reading_schedule_edition_unavailable()}
-                  </span>
-                )}
-                {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
-              </div>
-            </li>
-          ))}
+          {schedule.map(({ id, date, edition, reading }) => {
+            const anchor = realmReadingMeetingAnchor(id);
+            const editionHref = edition
+              ? subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, `${path}#${anchor}`)
+              : undefined;
+            return (
+              <li
+                key={id}
+                id={anchor}
+                ref={id === selected ? meeting : undefined}
+                tabIndex={-1}
+                className="grid min-w-0 scroll-mt-24 gap-x-4 gap-y-1 py-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[11rem_1fr]"
+              >
+                <time dateTime={date} className="text-sm font-medium">
+                  {format.format(new Date(`${date}T00:00:00Z`))}
+                </time>
+                <div className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
+                  {edition && editionHref ? (
+                    <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
+                      {edition.label || m.realm_reading_schedule_edition()}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">
+                      {m.realm_reading_schedule_edition_unavailable()}
+                    </span>
+                  )}
+                  {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
+                  {edition && editionHref ? (
+                    <HostedBookSubjectReaderLink
+                      subjectId={edition.id}
+                      locale={locale}
+                      workReturn={`${editionHref}#literary-reader`}
+                    />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
