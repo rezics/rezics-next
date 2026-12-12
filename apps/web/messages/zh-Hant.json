@@ -12236,6 +12236,7 @@
   "rwdecisionretry_unresolved": "尚未解決的決定",
   "rwdiaryspot_back": "返回 {date}（UTC）",
   "rwdiaryspot_choose": "選擇本頁紀錄",
+  "rwdirectoryfix_unavailable": "這次造訪無法確認你的登入狀態。請重新載入頁面，確認能否查看你已撤回的提案。",
   "rwdraftcontinue_changed": "開啟清單後，這份草稿已被修改。",
   "rwdraftcontinue_reload": "重新載入本頁草稿",
   "rwdraftfind_clear": "清除草稿搜尋",

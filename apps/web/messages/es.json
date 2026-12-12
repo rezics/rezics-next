@@ -12236,6 +12236,7 @@
   "rwdecisionretry_unresolved": "Decisiones pendientes",
   "rwdiaryspot_back": "Volver al {date} (UTC)",
   "rwdiaryspot_choose": "Elegir una entrada de esta página",
+  "rwdirectoryfix_unavailable": "No se pudo confirmar tu sesión en esta visita. Vuelve a cargar la página para comprobar el acceso a tus propuestas retiradas.",
   "rwdraftcontinue_changed": "Este borrador ha cambiado desde que abriste la lista.",
   "rwdraftcontinue_reload": "Volver a cargar esta página de borradores",
   "rwdraftfind_clear": "Borrar búsqueda de borradores",

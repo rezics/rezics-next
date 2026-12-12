@@ -12236,6 +12236,7 @@
   "rwdecisionretry_unresolved": "未解決の判断",
   "rwdiaryspot_back": "{date}（UTC）に戻る",
   "rwdiaryspot_choose": "このページの記録を選ぶ",
+  "rwdirectoryfix_unavailable": "このページでログイン状態を確認できませんでした。ページを再読み込みして、取り下げた提案を表示できるか確認してください。",
   "rwdraftcontinue_changed": "一覧を開いた後にこの下書きが変更されました。",
   "rwdraftcontinue_reload": "下書き一覧のこのページを再読み込み",
   "rwdraftfind_clear": "下書きの検索をクリア",
