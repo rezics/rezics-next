@@ -34,7 +34,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Scenario = 'populated' | 'paged' | 'empty' | 'unavailable' | 'closed' | 'lost-response';
+type Scenario = 'populated' | 'paged' | 'history' | 'empty' | 'unavailable' | 'closed' | 'lost-response';
 
 const amber = { accountId: '01930000-0000-7001-8000-000000000001', name: 'Amber', handle: 'amber' };
 const muna = { accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna', handle: 'muna' };
@@ -59,7 +59,7 @@ function fixture(scenario: Scenario): MessagingPort {
   let loseDecline = scenario === 'lost-response';
   let failedSend: string | undefined;
   const threads: Conversation[] =
-    scenario === 'populated' || scenario === 'paged' || scenario === 'lost-response'
+    scenario === 'populated' || scenario === 'paged' || scenario === 'history' || scenario === 'lost-response'
       ? [
           {
             id: incomingId,
@@ -237,10 +237,45 @@ function fixture(scenario: Scenario): MessagingPort {
                 : null;
       return { kind: 'ready', data: id ? structuredClone(read(id) ?? null) : null };
     },
-    async history(id) {
-      return read(id)?.membership === 'active'
-        ? { kind: 'ready', data: { items: [...(history.get(id) ?? [])], next: null } }
-        : { kind: 'denied' };
+    async history(id, before) {
+      if (read(id)?.membership !== 'active') return { kind: 'denied' };
+      const items = [...(history.get(id) ?? [])];
+      if (scenario !== 'history' || id !== groupId) return { kind: 'ready', data: { items, next: null } };
+      if (before === null) return { kind: 'ready', data: { items, next: 'previous-meeting' } };
+      if (before !== 'previous-meeting') return { kind: 'invalid' };
+      return {
+        kind: 'ready',
+        data: {
+          items: [
+            { id: 'removed', senderAccountId: null, body: null, createdAt: null },
+            {
+              id: 'meeting-room',
+              senderAccountId: sonja.accountId,
+              body: 'The library just confirmed our usual room. We can stay until eight this time.',
+              createdAt: '2026-11-27T12:00:00Z',
+            },
+            {
+              id: 'editions',
+              senderAccountId: amber.accountId,
+              body: 'I’ll bring both editions. The station scene starts on page 37 in the paperback.',
+              createdAt: '2026-11-26T16:20:00Z',
+            },
+            {
+              id: 'station',
+              senderAccountId: sonja.accountId,
+              body: 'Yes, let’s read the station scene aloud. The last sentence sounds different in my translation.',
+              createdAt: '2026-11-24T10:00:00Z',
+            },
+            {
+              id: 'reading-plan',
+              senderAccountId: amber.accountId,
+              body: 'Chapter one sets the scene. Should we read chapter two together on Tuesday?',
+              createdAt: '2026-11-23T18:00:00Z',
+            },
+          ],
+          next: null,
+        },
+      };
     },
     async recipient(target) {
       const selected = [amber, muna, sonja, sam, sol].find((account) =>
@@ -580,6 +615,66 @@ export const GroupConversation: Story = {
   },
 };
 
+export const FindInLoadedHistory: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path={`/messages/${groupId}`} scenario="history" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const viewport = await page.findByRole('region', { name: m.messaging_chat_history_label() });
+    const compose = page.getByRole('textbox', { name: m.messaging_chat_compose_label() });
+    const opener = page.getByRole('button', { name: m.rwdmfind_label() });
+    const current = () => viewport.querySelector('mark');
+    const row = () => current()?.closest('[data-message-id]');
+    const inHistory = (element: Element) => {
+      const bounds = viewport.getBoundingClientRect();
+      const target = element.getBoundingClientRect();
+      expect(target.top).toBeLessThan(bounds.bottom);
+      expect(target.bottom).toBeGreaterThan(bounds.top);
+    };
+    const original = viewport.querySelector('[data-message-id="long-message"]');
+    await userEvent.type(compose, 'Compare chapter notes tomorrow.');
+    await userEvent.click(opener);
+    const input = page.getByRole('searchbox', { name: m.rwdmfind_label() });
+    await expect(input).toHaveFocus();
+    await expect(page.getByText(m.rwdmfind_older())).toBeVisible();
+    await userEvent.type(input, 'chapter');
+    await expect(page.getByText(m.rwdmfind_count({ count: 2 }))).toBeVisible();
+    await expect(current()).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await expect(row()).toBe(original);
+    await expect(input).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+    await expect(row()).toHaveAttribute('data-message-id', 'latest-message');
+    await userEvent.click(page.getByRole('button', { name: m.messaging_chat_load_older() }));
+    await page.findByText(m.reader_find_position({ position: 4, count: 4 }));
+    await expect(row()).toHaveAttribute('data-message-id', 'latest-message');
+    await expect(page.getByRole('region', { name: m.messaging_chat_history_label() })).toBe(viewport);
+    await expect(viewport.querySelector('[data-message-id="long-message"]')).toBe(original);
+    const next = page.getByRole('button', { name: m.reader_find_next() });
+    await userEvent.click(next);
+    await expect(row()).toHaveAttribute('data-message-id', 'reading-plan');
+    await expect(current()).toHaveTextContent('Chapter');
+    await waitFor(() => inHistory(current()!));
+    await userEvent.click(next);
+    await expect(row()).toHaveAttribute('data-message-id', 'reading-plan');
+    await expect(current()).toHaveTextContent('chapter');
+    await userEvent.click(page.getByRole('button', { name: m.reader_find_previous() }));
+    await expect(current()).toHaveTextContent('Chapter');
+    await userEvent.click(page.getByRole('button', { name: m.rwdmfind_latest() }));
+    await expect(current()).toBeNull();
+    await waitFor(() => inHistory(within(viewport).getByText(groupMessage)));
+    await expect(input).toHaveValue('chapter');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'tomorrow');
+    await expect(page.getByText(m.rwdmfind_empty())).toBeVisible();
+    await expect(next).toBeDisabled();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await userEvent.keyboard('{Escape}');
+    await expect(opener).toHaveFocus();
+    await expect(compose).toHaveValue('Compare chapter notes tomorrow.');
+  },
+};
+
 export const LeaveGroup: Story = {
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="populated" />,
   play: async ({ canvasElement }) => {
@@ -683,6 +778,7 @@ export const NoMembership: Story = {
     const page = within(canvasElement);
     await page.findByRole('heading', { name: m.messaging_page_denied() });
     await expect(page.queryByRole('region', { name: m.messaging_chat_history_label() })).toBeNull();
+    await expect(page.queryByRole('button', { name: m.rwdmfind_label() })).toBeNull();
     await expect(page.queryByRole('textbox')).toBeNull();
     await expect(page.queryByRole('button', { name: m.messaging_page_leave() })).toBeNull();
   },
