@@ -12182,6 +12182,7 @@
   "rwaccountstop_pending": "保留中",
   "rwaccountstop_request": "元のリクエスト",
   "rwaccountstop_suspended": "停止中",
+  "rwactivityq_filter": "このページの質問の最新状況",
   "rwaliasentry_blank": "空欄",
   "rwaliasentry_line": "別名 {line}",
   "rwaliasentry_removal": "削除予定",

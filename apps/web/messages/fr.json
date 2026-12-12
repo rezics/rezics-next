@@ -12182,6 +12182,7 @@
   "rwaccountstop_pending": "En attente",
   "rwaccountstop_request": "Demande initiale",
   "rwaccountstop_suspended": "Suspendu",
+  "rwactivityq_filter": "État actuel des questions de cette page",
   "rwaliasentry_blank": "Vide",
   "rwaliasentry_line": "Alias {line}",
   "rwaliasentry_removal": "Suppression prévue",

@@ -12182,6 +12182,7 @@
   "rwaccountstop_pending": "Ausstehend",
   "rwaccountstop_request": "Ursprüngliche Anfrage",
   "rwaccountstop_suspended": "Gesperrt",
+  "rwactivityq_filter": "Aktueller Fragestatus auf dieser Seite",
   "rwaliasentry_blank": "Leer",
   "rwaliasentry_line": "Alias {line}",
   "rwaliasentry_removal": "Zum Entfernen markiert",

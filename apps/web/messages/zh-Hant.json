@@ -12182,6 +12182,7 @@
   "rwaccountstop_pending": "待處理",
   "rwaccountstop_request": "原始請求",
   "rwaccountstop_suspended": "已停權",
+  "rwactivityq_filter": "目前的問題狀態（僅限本頁）",
   "rwaliasentry_blank": "空白",
   "rwaliasentry_line": "別名 {line}",
   "rwaliasentry_removal": "待移除",
