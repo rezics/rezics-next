@@ -101,7 +101,7 @@ test('a missing or unrelated reading page stops at the route not-found boundary'
 test('a named discussion uses the same credential for the reading page and its optional Realm', async () => {
   const response = recordedReadingPage();
   const realmId = '01a17ce8-282b-7753-bffd-69f9c78ccb71';
-  response.thread.placeId = realmId;
+  response.thread = { ...response.thread, placeId: realmId };
   const requests: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
