@@ -14817,6 +14817,8 @@
   "thread_new_heading": "建立新討論串",
   "thread_page_invalid_cursor": "此頁面連結無效或已過期。請從第一頁繼續。",
   "thread_page_restart": "開啟第一頁",
+  "thread_place_watch_global": "即使篩選了清單，通知範圍仍涵蓋整個 Global 的新討論。",
+  "thread_place_watch_realm": "即使篩選了清單，通知範圍仍涵蓋此 Realm 的所有新討論。",
   "thread_poll_add": "新增投票",
   "thread_poll_add_option": "新增選項",
   "thread_poll_cancel_close": "保持開放",

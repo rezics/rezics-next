@@ -14817,6 +14817,8 @@
   "thread_new_heading": "Crear un hilo",
   "thread_page_invalid_cursor": "Este enlace de página no es válido o ha caducado. Abre la primera página para continuar.",
   "thread_page_restart": "Abrir la primera página",
+  "thread_place_watch_global": "Los avisos cubren los debates nuevos de todo Global, aunque filtres esta lista.",
+  "thread_place_watch_realm": "Los avisos cubren los debates nuevos de todo este Realm, aunque filtres esta lista.",
   "thread_poll_add": "Añadir una encuesta",
   "thread_poll_add_option": "Añadir una opción",
   "thread_poll_cancel_close": "Mantener la encuesta abierta",

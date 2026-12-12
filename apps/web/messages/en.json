@@ -14817,6 +14817,8 @@
   "thread_new_heading": "Start a new thread",
   "thread_page_invalid_cursor": "This page link is invalid or out of date. Open the first page to continue.",
   "thread_page_restart": "Open the first page",
+  "thread_place_watch_global": "Alerts cover new discussions across Global, even when this list is filtered.",
+  "thread_place_watch_realm": "Alerts cover new discussions across this Realm, even when this list is filtered.",
   "thread_poll_add": "Add a poll",
   "thread_poll_add_option": "Add an option",
   "thread_poll_cancel_close": "Keep poll open",

@@ -14817,6 +14817,8 @@
   "thread_new_heading": "Créer une discussion",
   "thread_page_invalid_cursor": "Ce lien de page est invalide ou n’est plus à jour. Ouvrez la première page pour continuer.",
   "thread_page_restart": "Ouvrir la première page",
+  "thread_place_watch_global": "Les alertes concernent toutes les nouvelles discussions de Global, même si cette liste est filtrée.",
+  "thread_place_watch_realm": "Les alertes concernent toutes les nouvelles discussions de ce Realm, même si cette liste est filtrée.",
   "thread_poll_add": "Ajouter un sondage",
   "thread_poll_add_option": "Ajouter une option",
   "thread_poll_cancel_close": "Laisser le sondage ouvert",

@@ -14817,6 +14817,8 @@
   "thread_new_heading": "新しいスレッドを作成",
   "thread_page_invalid_cursor": "このページのリンクは無効か、古くなっています。最初のページを開いて続けてください。",
   "thread_page_restart": "最初のページを開く",
+  "thread_place_watch_global": "この一覧を絞り込んでも、Global 全体の新しいディスカッションが通知の対象です。",
+  "thread_place_watch_realm": "この一覧を絞り込んでも、この Realm 全体の新しいディスカッションが通知の対象です。",
   "thread_poll_add": "投票を追加",
   "thread_poll_add_option": "選択肢を追加",
   "thread_poll_cancel_close": "投票を続ける",

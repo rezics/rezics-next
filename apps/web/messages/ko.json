@@ -14817,6 +14817,8 @@
   "thread_new_heading": "새 스레드 시작",
   "thread_page_invalid_cursor": "이 페이지 링크가 유효하지 않거나 만료되었습니다. 첫 페이지에서 계속하세요.",
   "thread_page_restart": "첫 페이지 열기",
+  "thread_place_watch_global": "이 목록을 필터링해도 Global 전체의 새 토론이 알림 대상입니다.",
+  "thread_place_watch_realm": "이 목록을 필터링해도 이 Realm 전체의 새 토론이 알림 대상입니다.",
   "thread_poll_add": "투표 추가",
   "thread_poll_add_option": "선택지 추가",
   "thread_poll_cancel_close": "투표 계속 열기",

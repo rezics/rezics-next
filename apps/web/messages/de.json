@@ -14817,6 +14817,8 @@
   "thread_new_heading": "Neuen Thread starten",
   "thread_page_invalid_cursor": "Dieser Seitenlink ist ungültig oder veraltet. Öffne die erste Seite, um fortzufahren.",
   "thread_page_restart": "Erste Seite öffnen",
+  "thread_place_watch_global": "Benachrichtigungen gelten für neue Diskussionen in ganz Global, auch wenn diese Liste gefiltert ist.",
+  "thread_place_watch_realm": "Benachrichtigungen gelten für neue Diskussionen im gesamten Realm, auch wenn diese Liste gefiltert ist.",
   "thread_poll_add": "Umfrage hinzufügen",
   "thread_poll_add_option": "Option hinzufügen",
   "thread_poll_cancel_close": "Umfrage offen lassen",

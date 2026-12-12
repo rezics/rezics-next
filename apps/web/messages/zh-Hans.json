@@ -14817,6 +14817,8 @@
   "thread_new_heading": "创建新讨论串",
   "thread_page_invalid_cursor": "此页面链接无效或已过期。请从第一页继续。",
   "thread_page_restart": "打开第一页",
+  "thread_place_watch_global": "即使筛选了列表，通知范围仍涵盖整个 Global 的新讨论。",
+  "thread_place_watch_realm": "即使筛选了列表，通知范围仍涵盖此 Realm 的所有新讨论。",
   "thread_poll_add": "新增投票",
   "thread_poll_add_option": "新增选项",
   "thread_poll_cancel_close": "保持开放",
