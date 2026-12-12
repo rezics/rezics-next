@@ -1,9 +1,10 @@
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
-import { runCommand, type CommandEvent } from '../command/command.ts';
+import { currentCommand, runCommand, type CommandEvent, type CommandTransaction } from '../command/command.ts';
 import { projectBatch } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
 import type { Access } from '../request/access.ts';
+import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import { partitionOf } from '../route/route.ts';
 import type { SourceFenceEventData } from '../content/source-fence-events.ts';
 import { fenceKey } from './fences.ts';
@@ -33,6 +34,33 @@ type Delta = {
 };
 type Delivery = { subject: SubjectKey; owner: OwnerKey; changeId: string; eventId: string; time: EvidenceTime };
 const FENCE = 'com.rezics.content.source_fence.taken_down.v1' as const;
+
+/** Private to the basis-free reverse membership command below. Its only write before this point
+ * is subject_page_owner_dependency, which has no role, deferred capture or producer callback.
+ * A general source cannot use an empty read before its deferred role capture runs. */
+async function dependencyProgress(tx: CommandTransaction): Promise<CommandEvent[]> {
+  const { partition, basis, authorization } = currentCommand(tx);
+  const events: CommandEvent[] = [{ type: SUBJECT_PAGE_WORK_COMMITTED, data: { partition, kind: 'dependency' } }];
+  if (basis || authorization) return events;
+  // This serializable command must advance this very row once or roll back with its receipt.
+  // Never replace an existing frontier. The ordinary registered effect handles every miss.
+  const receipt = await tx.query<{ position: string }>(
+    `INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete)
+       SELECT h.partition_no,h.position+1,true FROM core.partition h
+        WHERE h.partition_no=$1 AND h.write_state='active'
+          AND NOT EXISTS (SELECT FROM semantic.erasure_source_commit c
+                           WHERE c.partition_no=$1 AND c.epoch=h.epoch AND c.position=h.position+1)
+          AND NOT EXISTS (SELECT FROM semantic.erasure_locator l
+                           WHERE l.partition_no=$1 AND l.delivery_position=h.position+1)
+     ON CONFLICT (partition_no,source_position) DO NOTHING
+     RETURNING lpad(source_position::text,19,'0') AS position`,
+    [partition],
+  );
+  const terminal = receipt.rows[0];
+  if (terminal) events.push({ type: SEMANTIC_LOCATOR_ADVANCED, data: { position: terminal.position } });
+  return events;
+}
+
 /** projectBatch releases the source checkout before any idempotent destination commit. */
 export function createSubjectPagePublicationRelay({
   pool,
@@ -59,12 +87,7 @@ export function createSubjectPagePublicationRelay({
                     const outbox: CommandEvent[] = [];
                     // Retain the admitted envelope identity for replay of this exact membership version.
                     await applySubjectPageDependencyDelta(tx, { ...delta, eventId: event.id, outbox });
-                    if (!outbox.length)
-                      outbox.push({
-                        type: SUBJECT_PAGE_WORK_COMMITTED,
-                        data: { partition: partitionOf(delta.owner.route), kind: 'dependency' },
-                      });
-                    return { value: null, events: outbox };
+                    return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
                   });
               } else if (event.type === SUBJECT_PAGE_REPAIR_REQUESTED) {
                 const delivery = event.data as Delivery;
