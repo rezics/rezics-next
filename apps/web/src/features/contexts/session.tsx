@@ -14,6 +14,7 @@ import {
   readContextWorkspace,
 } from './actions';
 import { DirectoryWindowNavigation } from './directory-window-navigation';
+import { directoryScopeFor } from './directory-return';
 import type { SettingsRead } from './settings';
 import { ContextAdmissions, ContextWork, useContextVisit, type ContextAdmission } from './lifetime';
 import {
@@ -47,10 +48,7 @@ function VisitSession({
     admission,
     contextQueryKey(admission.reader, locale, props.mode, address),
   );
-  const directoryScope = useMemo(
-    () => ({ key: admission.query, version: `${admission.updates}:${admission.updatedAt}` }),
-    [admission],
-  );
+  const directoryScope = useMemo(() => directoryScopeFor(admission), [admission]);
   const firstRead = useRef(true);
   const query = useQuery({
     ...personalRead,

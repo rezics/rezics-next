@@ -3,6 +3,10 @@ import { useLocation } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../features/contexts/view';
+import { ContextSubjectReturn } from '../features/contexts/subject-return';
+import { EditorialContextWorkspace } from '../features/catalogue/editorial-context-view';
+import type { EditorialTransport } from '../features/catalogue/editorial-context';
+import { subjectViewHref } from '../subject/subject-href';
 import { contextFixture, fixtureId, type Scenario } from '../features/contexts/fixtures';
 import { directoryInput, type Result, type Workspace } from '../features/contexts/model';
 import type { SettingsRead } from '../features/contexts/settings';
@@ -34,6 +38,7 @@ const policies: SettingsRead = {
   },
 };
 const longContextTitle = '旅の読者たちと物語を読み続けるための、とても長い多言語の編集コミュニティ';
+const reviewSubject = { id: '018f1234-5678-7000-8000-000000000022', label: 'Kokoro' };
 type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
 
 function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenario }) {
@@ -91,9 +96,44 @@ function WorkspaceVisit({
   const { pathname, searchStr } = useLocation();
   const locale = getLocale();
   const path = navigationPathname({ locale, pathname });
+  if (
+    scenario === 'directory-review' &&
+    `/${locale}${path}${searchStr}` === subjectViewHref(reviewSubject, locale, 'context-review', `?context=${fixture.id}`)
+  )
+    return <ReviewWorkspace fixture={fixture} />;
   if (path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`) return null;
   const input = directoryInput(Object.fromEntries(new URLSearchParams(searchStr)));
   return <WorkspacePage key={path + searchStr} fixture={fixture} scenario={scenario} input={input} path={path} />;
+}
+
+function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixture> }) {
+  const transport = useMemo<EditorialTransport>(
+    () => ({
+      async read({ id }) {
+        const read = await fixture.api.detail(id);
+        return read.kind === 'ready' ? { ok: true, ...read.value } : { ok: false, reason: 'unavailable' };
+      },
+      creation: async () => fixture.initialCreation(),
+      submit: async () => ({ ok: false, reason: 'denied' }),
+    }),
+    [fixture],
+  );
+  return (
+    <article className="mx-auto w-full max-w-4xl space-y-8">
+      <h1 className="text-2xl font-semibold">{m.context_title()}</h1>
+      <EditorialContextWorkspace id={fixture.id} locale={getLocale()} transport={transport}>
+        {(context) => (
+          <ContextSubjectReturn
+            scope={{ key: fixture, version: 'directory-review' }}
+            locale={getLocale()}
+            context={context}
+            subject={reviewSubject.id}
+            live={() => fixture.initialDetail().kind === 'ready'}
+          />
+        )}
+      </EditorialContextWorkspace>
+    </article>
+  );
 }
 
 function WorkspacePage({
@@ -160,8 +200,8 @@ function WorkspacePage({
       }}
       search={async () => [
         {
-          id: '018f1234-5678-7000-8000-000000000022',
-          title: 'Kokoro',
+          id: reviewSubject.id,
+          title: reviewSubject.label,
           types: ['core:book'],
           typeLabel: m.work_franchise_kind_book(),
           cover: null,
@@ -229,6 +269,16 @@ export const ReviewFromResults: Story = {
       new RegExp(`^/${getLocale()}/subjects/018f1234-5678-7000-8000-000000000022/[^/]+/context-review$`),
     );
     await expect(destination.search).toBe(`?context=${fixtureId}`);
+    review.focus();
+    await userEvent.keyboard('{Enter}');
+    const chooser = await canvas.findByRole('link', { name: m.rwctxsubject_return() });
+    await expect(chooser).toHaveAttribute('href', `${directory}/${fixtureId}`);
+    chooser.focus();
+    await userEvent.keyboard('{Enter}');
+    const returnedPicker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(returnedPicker).toHaveFocus();
+    await expect(returnedPicker).toHaveValue('');
+    await expect(canvas.queryByRole('link', { name: m.ctxw_review_subject() })).toBeNull();
     const back = canvas.getByRole('link', { name: m.wikicontextnav_return() });
     await expect(back).toHaveAttribute('href', `${directory}?query=Readers&cursor=opaque%2B%2Fpage%3D%3D`);
     back.focus();
