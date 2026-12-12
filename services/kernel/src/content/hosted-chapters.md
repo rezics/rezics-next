@@ -783,17 +783,33 @@ evidence or the same current main occurrence cannot be disclosed. Semantic still
 Selection accepts optional `revisionId` and `kind` (`structure` or `publication`). Without either, it chooses the
 current release. `kind=structure` chooses the current draft head, including a catalogue that has never released.
 An exact revision remains addressable after moves, removals, later releases or withdrawal; an accompanying kind
-must match it. Private structures require current `post:revise` as well as ordinary catalogue Post disclosure.
+must match it. Private structures require current edit authority over the opening. For an original Book this
+means the acting author with `manuscript:read` and `manuscript:revise`. A Post catalogue retains ordinary Post
+disclosure and `post:revise`.
+
+An original Book has a manuscript opening on the author's route. Its private working documents are available
+through the [author APIs](manuscript.md). Publishing the opening lets readers see the Book's released outline.
+A public chapter read also requires a live chapter occurrence in the selected publication. Content resolves that
+publication's ordered snapshot, checks the occurrence in its tree and matches the exact Book, document, revision
+and SHA-256. An alternative language must match the published namespace selected by that occurrence. An omitted
+language selects the canonical placement. A draft, a sealed candidate or a source check for publication cannot
+supply reader membership.
+
+Saving a new chapter head or repinning the draft leaves earlier releases on their selected bytes. Even after a
+later release removes the chapter, an earlier exact link works while the opening remains public and the source
+remains readable. Withdrawing the opening stops public reads across releases. Public restrictions on the opening,
+current chapter head or selected revision stop reader disclosure. Hard restrictions also stop private inspection.
+The reader uses the placement or language title and never the chapter's working title.
 
 A Part path uses an exact publication and returns the inclusive root-to-Part chain in order. The owner closes the
-same catalogue Post disclosure before returning. A chapter, invalid chain or unqualified Part path carries no titles.
+same catalogue opening disclosure before returning. A chapter, invalid chain or unqualified Part path carries no titles.
 Metadata contains `catalogueId`, selected `revisionId`, `kind` and nullable `sourceRevisionId`.
 
 Decision: `hosted_catalogue.get` accepts the exact opt-in `includeTitle=1` and may add optional `title` to that
 `HostedRevision` response only when the selected revision is a publication and the final retained native observation
-confirms a currently published opening Post. For an exact historical publication, `title` describes that current
-opening, not a frozen historical label. Draft structures, private or withheld Posts and reply titles supply no title;
-the default response and every other reader schema keep their existing shape. The generated query property is
+confirms a currently published opening. For an exact historical publication, `title` describes that current
+opening. Draft structures, private or withheld openings and reply titles supply no title.
+The default response and every other reader schema keep their existing shape. The generated query property is
 `includeTitle` with value `'1'`, and the response property is `title`. The later Web receiver is
 [`apps/web/src/books/reader/native-api.ts`](../../../../apps/web/src/books/reader/native-api.ts): its generated
 `hostedCatalogues({ id }).get` query and strict `HostedRevision` decoder must opt in and accept `title` before the
@@ -814,8 +830,11 @@ catalogues, discloses at most 20, and never refills concealed slots. Empty
 publications are absent. Historical exact occurrence reads use `hosted_catalogue.resolve` or
 `hosted_catalogue.resolve_metadata` and still obey current catalogue and target Access.
 
-Every read retains native catalogue disclosure and repeats it before returning. Chapter disclosure independently
-retains the exact native target Post, Board, Realm and ancestor checks. Erased, concealed, missing or changed
+Every read retains native catalogue disclosure and repeats it before returning. For manuscripts, the closing
+snapshot rechecks the original Access decision, live release membership, opening and chapter heads, security
+revisions, author, licence and exact digest. A change during the read withholds the result. A new request can
+select the same historical address under current authority. Reused Posts independently retain their exact Post,
+Board, Realm, ancestor and applicable consent checks. Erased, concealed, missing or changed
 targets return an unavailable slot containing only occurrence ID, parent, position, kind and availability. Titles,
 target references, digests, attribution and bytes are withheld. Dependency failures remain failures, not evidence
 that a target is absent. Parts disclose their titles under catalogue authority. Book page target preparation and
@@ -828,7 +847,7 @@ owner's saved address. The selected historical publication remains usable after 
 withdrawal, and opening the checkpoint still uses exact resolution to fetch bytes under current Access.
 
 Resolution returns the selected occurrence and a nullable `document`. Available chapters deliver `encoding=base64`,
-the canonical UTF-8 Document bytes as `canonicalBytes`, lowercase `sha256`, original Post `authorId` and `licence`.
+the canonical UTF-8 Document bytes as `canonicalBytes`, lowercase `sha256`, source `authorId` and `licence`.
 Base64 decodes to the exact canonical snapshot covered by that digest, including stable block IDs. The native 2 MiB body bound applies. Parts
 and unavailable chapters have a null document. Responses use private, no-store caching and record native session
 anchors.
@@ -870,8 +889,8 @@ Hosted reading routes retain their existing contracts.
 Decision: `hosted_catalogue.outline` is an additive author operation at
 `GET /v1/hostedCatalogues/{id}/outline`. It pages all placements, including nested
 and empty parts, in one indexed immutable preorder stream. It requires an acting
-account and current `post:revise` for both structure and publication selections,
-including continuations and the final retained native Post/container check.
+account and current edit authority over the opening for both structure and publication
+selections, including continuations and the final retained source check.
 Public release disclosure alone does not admit this operation.
 
 The closed query accepts the existing optional `revisionId`, `kind`, `limit` and
@@ -908,15 +927,15 @@ a withdrawal remains the current release even though its manifest is empty.
 There are no titles, chapter targets, digests, bodies, receipt or transaction IDs,
 counts or nested occurrence reads in the response.
 
-History requires the authenticated acting account to be the native catalogue
-Post author, with current Post disclosure and `post:revise`. It repeats native
-Post, container and revise checks and verifies the catalogue thread and partition
-anchor before returning. Public release access and container management alone do
+History requires the authenticated acting account to be the opening author with
+current edit authority. Manuscript history repeats the original owner and opening
+checks. Post history repeats Post, container and revise checks. Both verify the
+catalogue source and partition epoch before returning. Public release access and container management alone do
 not grant history discovery. A continuation always repeats current admission;
 revoked permissions cannot be recovered from a retained token. Cross-home exact
 catalogue identities use their own route and do not depend on the author inventory.
 
-Decision: author catalogue history uses native `readPostMetadata` and its exact retained original Access/ancestry
+Post catalogue history uses native `readPostMetadata` and its exact retained original Access/ancestry
 callback for admission and final authorization, selecting zero revision bodies before or after the bounded index
 page. Current author and `post:revise`, catalogue/thread and partition epoch identity, final draft/release flags and
 opaque cursor binding retain their existing behavior. A changed original Post observation withholds the page;
@@ -995,14 +1014,13 @@ published opening and a nonempty release.
 Subject cursors bind the Subject epoch; each catalogue uses its own routed home epoch across initial observation,
 exact release selection and final authority. Changed catalogues are suppressed while raw progress continues;
 unrelated Subject/catalogue epochs do not conceal an admitted Book. Contents, previous/next and metadata-only
-occurrence reads share retained native metadata disclosure using full thread/Post/revision/digest and unchanged
-author/licence; initial/final checks load zero chapter bodies. Denied slots advance the raw frontier without titles
-or targets. Exact opening alone loads one body through ordinary Post disclosure, verifies its canonical digest/size,
-then closes the original observation: a fresh read cannot bless a changed source. Attachment validation owns write
-admission; metadata disclosure does not certify canonical bytes.
+occurrence reads share retained native metadata disclosure using the complete source identity, revision and digest
+with unchanged author and licence. Initial and final checks load zero chapter bodies. Denied slots advance the raw
+frontier without titles or targets. Exact opening alone loads one body, verifies its canonical bytes, digest and
+size, then closes the original observation. Attachment validation checks source metadata for write admission.
 
 Decision: Contents and navigation prepare independent target metadata in a local four-operation window per phase.
-Ordinary preparations remain grouped by full target key, privately consented fallback remains one per occurrence,
+Ordinary preparations remain grouped by full target key. Public manuscript checks and private Post consent stay per occurrence,
 and retained finalizations use a separate four-operation window. For canonical-only selection, a page of 20 chapters performs at most
 40 initial preparations and 20 finalizations. Language preference adds the bounded per-choice metadata work above,
 with no chapter-body reads; response and anchor order,
