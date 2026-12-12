@@ -9,11 +9,13 @@ import { originalValidator } from './support/historical-construction.ts';
 export { originalValidator } from './support/historical-construction.ts';
 
 // Source integrity and module compilation are shared; validation outputs are never cached.
-let matrixOracle: Awaited<ReturnType<typeof originalValidator>>;
+let oracle: Awaited<ReturnType<typeof originalValidator>>;
 beforeAll(async () => {
-  matrixOracle = await originalValidator();
+  oracle = await originalValidator();
 });
-afterAll(() => matrixOracle?.close());
+afterAll(() => oracle?.close());
+
+const schema = JSON.parse(readFileSync(new URL('../schema/release.json', import.meta.url), 'utf8'));
 
 const memberCases: [string, unknown[]][] = [
   ['curie', ['schema:Thing', 'schema:Thing']],
@@ -51,7 +53,6 @@ const uniquenessSites = [
 const matrix = uniquenessSites.flatMap((site) => memberCases.map(([name, items]) => [site, name, items] as const));
 
 test('historical uniqueness coverage retains six schema keywords and all 72 site/member comparisons', () => {
-  const schema = JSON.parse(readFileSync(new URL('../schema/release.json', import.meta.url), 'utf8'));
   let sites = 0;
   function count(value: any) {
     if (!value || typeof value !== 'object') return;
@@ -80,7 +81,7 @@ test.each(matrix)(
         test: { id: 'test', importSources: [{ id: 'test', mappingVersion: 'test', recordKinds: items }] },
       };
     else property[site] = items;
-    expect(validateRelease(release), `${site}: ${JSON.stringify(items)}`).toEqual(matrixOracle.validate(release));
+    expect(validateRelease(release), `${site}: ${JSON.stringify(items)}`).toEqual(oracle.validate(release));
   },
 );
 
@@ -91,66 +92,57 @@ test('crowded malformed children preserve the pinned eight-node diagnostic budge
       ...structuredClone(crowded.types['grow:Root']),
       bases: [null, null, { a: 1 }, { a: 1 }],
     };
-  expect(validateRelease(crowded)).toEqual(matrixOracle.validate(crowded));
-  expect(matrixOracle.validate(crowded)).toHaveLength(8);
-  expect(validateRelease(crowded)).toHaveLength(8);
+  const original = oracle.validate(crowded);
+  const delivered = validateRelease(crowded);
+  expect(original).toHaveLength(8);
+  expect(delivered).toHaveLength(8);
+  expect(delivered).toEqual(original);
 });
 
 test('cheap collection limits preserve original precedence over uniqueness and unsafe patterns', () => {
   const cheap = constructionFixture();
   cheap.types['grow:Root']!.properties = Array(65).fill('grow:code');
   cheap.properties['grow:code']!.value = { type: 'string', pattern: '^(a+)+$' };
-  expect(validateRelease(cheap)).toEqual(matrixOracle.validate(cheap));
+  expect(validateRelease(cheap)).toEqual(oracle.validate(cheap));
 });
 
-test('schema-valid semantic faults retain the outer 64-result cap and exact escaped pointer/code order', async () => {
-  const oracle = await originalValidator();
-  try {
+test('schema-valid semantic faults retain the outer 64-result cap and exact escaped pointer/code order', () => {
+  const release = constructionFixture();
+  for (let index = 0; index < 90; index++)
+    release.types[`grow:a~/${String(index).padStart(3, '0')}`] = structuredClone(release.types['grow:Root']!);
+  expect(Compile(schema).Check(release)).toBe(true);
+  const expected = Array.from({ length: 64 }, (_, index) => ({
+    pointer: `/types/grow:a~0~1${String(index).padStart(3, '0')}/iri`,
+    code: 'invalid' as const,
+  }));
+  const original = oracle.validate(release);
+  const delivered = validateRelease(release);
+  expect(original).toHaveLength(64);
+  expect(delivered).toHaveLength(64);
+  expect(original).toEqual(expected);
+  expect(delivered).toEqual(original);
+});
+
+test('new caps are intentional admission differences while historical validation keeps its meaning', () => {
+  const historical = constructionFixture(4097, 4096);
+  historical.types['grow:Root']!.mappings = Array.from(
+    { length: 257 },
+    (_, i) => `grow:M${String(i).padStart(4, '0')}`,
+  );
+  expect(oracle.validate(historical)).toEqual([]);
+  expect(validateRelease(historical)).toEqual([]);
+  expect(publicationLimits(historical)).toEqual([
+    { pointer: '/types/grow:Root/bases', code: 'limit' },
+    { pointer: '/types/grow:Root/mappings', code: 'limit' },
+  ]);
+  expect(PUBLICATION_LIMITS).toEqual({ bases: 4096, mappings: 256, qualifiers: 4096 });
+  for (const member of ['bases', 'mappings', 'qualifiers'] as const) {
     const release = constructionFixture();
-    for (let index = 0; index < 90; index++)
-      release.types[`grow:a~/${String(index).padStart(3, '0')}`] = structuredClone(release.types['grow:Root']!);
-    const schema = JSON.parse(readFileSync(new URL('../schema/release.json', import.meta.url), 'utf8'));
-    expect(Compile(schema).Check(release)).toBe(true);
-    const expected = Array.from({ length: 64 }, (_, index) => ({
-      pointer: `/types/grow:a~0~1${String(index).padStart(3, '0')}/iri`,
-      code: 'invalid' as const,
-    }));
-    const original = oracle.validate(release);
-    const delivered = validateRelease(release);
-    expect(original).toHaveLength(64);
-    expect(delivered).toHaveLength(64);
-    expect(original).toEqual(expected);
-    expect(delivered).toEqual(original);
-  } finally {
-    oracle.close();
-  }
-});
-
-test('new caps are intentional admission differences while historical validation keeps its meaning', async () => {
-  const oracle = await originalValidator();
-  try {
-    const historical = constructionFixture(4097, 4096);
-    historical.types['grow:Root']!.mappings = Array.from(
-      { length: 257 },
-      (_, i) => `grow:M${String(i).padStart(4, '0')}`,
-    );
-    expect(oracle.validate(historical)).toEqual([]);
-    expect(validateRelease(historical)).toEqual([]);
-    expect(publicationLimits(historical)).toEqual([
-      { pointer: '/types/grow:Root/bases', code: 'limit' },
-      { pointer: '/types/grow:Root/mappings', code: 'limit' },
-    ]);
-    expect(PUBLICATION_LIMITS).toEqual({ bases: 4096, mappings: 256, qualifiers: 4096 });
-    for (const member of ['bases', 'mappings', 'qualifiers'] as const) {
-      const release = constructionFixture();
-      const definition = member === 'qualifiers' ? release.properties['grow:code']! : release.types['grow:Root']!;
-      (definition as any)[member] = Array(PUBLICATION_LIMITS[member]).fill('schema:Thing');
-      expect(publicationLimits(release)).toEqual([]);
-      (definition as any)[member].push('schema:Thing');
-      expect(publicationLimits(release)).toHaveLength(1);
-    }
-  } finally {
-    oracle.close();
+    const definition = member === 'qualifiers' ? release.properties['grow:code']! : release.types['grow:Root']!;
+    (definition as any)[member] = Array(PUBLICATION_LIMITS[member]).fill('schema:Thing');
+    expect(publicationLimits(release)).toEqual([]);
+    (definition as any)[member].push('schema:Thing');
+    expect(publicationLimits(release)).toHaveLength(1);
   }
 });
 
