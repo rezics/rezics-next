@@ -1,7 +1,7 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { deletionBody as body, deletionPosts } from './support/post-deletion.ts';
 import { types } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
@@ -41,7 +41,7 @@ const other = newId(0x7311);
 const moderator = newId(0x7311);
 const suspended = newId(0x7311);
 const actions = ['post:erase', 'post:read', 'thread:read', 'board:read', 'moderation:takedown'];
-const body = Buffer.from(serializeDocument(fromPlainText('Authored sentinel')));
+let fixture: ReturnType<typeof deletionPosts>;
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
 let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
@@ -50,6 +50,7 @@ let bearers: Map<string, string>;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
+  fixture = deletionPosts(db.admin, route, author, moderator);
   observer = observeSql(db.pool);
   auth = await openContentHttpAuth(db.admin, { web: actions }, 'https://author-delete.auth.test');
   bearers = await auth.accounts([author, other, moderator, suspended]);
@@ -69,65 +70,6 @@ afterAll(async () => {
   );
 });
 
-async function fixture(owner = author, count = 1, parent?: { board: string; thread: string; post: string }) {
-  const board = parent?.board ?? newId(0x6b31),
-    thread = parent?.thread ?? newId(route),
-    post = newId(route),
-    revision = newId(route);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    if (!parent) {
-      await client.query(
-        `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-        VALUES ($1,$2,$3,'Board','published',1,$2)`,
-        [routeOf(board), board, newId(route)],
-      );
-      await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-        VALUES ($1,$2,$3,$4,'Opening title','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, thread, owner, board, post],
-      );
-    }
-    await client.query(
-      `INSERT INTO content.post(route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,$4,$5,$6,'published',1,$6)`,
-      [route, thread, post, parent?.post ?? null, owner, revision],
-    );
-    await client.query(
-      `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-      SELECT $1,$2,$3,r.revision_id,$5,sha256($5),'Authored sentinel','CC-BY-4.0','{}',$6,'available',$4
-      FROM unnest($7::uuid[]) AS r(revision_id)`,
-      [
-        route,
-        thread,
-        post,
-        revision,
-        body,
-        board,
-        Array.from({ length: count }, (_, index) => (index === 0 ? revision : newId(route))),
-      ],
-    );
-    await client.query(
-      `INSERT INTO access.resource_role_grant(route,resource_id,subject_id,grant_role,valid,transaction_id)
-      VALUES ($1,$2,$3,'content.post.owner','(,)',$2)`,
-      [route, post, owner],
-    );
-    await client.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-      VALUES ($1,$2,$3,'moderation:takedown','(,)',$2)`,
-      [route, post, moderator],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return { board, thread, post, revision };
-}
 function request(path: string, method = 'GET', account: string | null = null, key = randomUUID()) {
   return app.handle(
     new Request(`http://kernel.test/v1${path}`, {
@@ -164,20 +106,7 @@ async function cleanup(post: string, after = { at: '-infinity', id: post }) {
 
 test('an author deletes their own post: removed slots preserve replies and cleanup clears every revision', async () => {
   const f = await fixture(author, 205);
-  const reply = newId(route),
-    replyRevision = newId(route);
-  await db.admin.query('BEGIN');
-  await db.admin.query(
-    `INSERT INTO content.post(route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,$5,$6,'published',1,$6)`,
-    [route, f.thread, reply, f.post, other, replyRevision],
-  );
-  await db.admin.query(
-    `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,$5,sha256($5),'Reply','CC-BY-4.0','{}',$6,'available',$4)`,
-    [route, f.thread, reply, replyRevision, body, f.board],
-  );
-  await db.admin.query('COMMIT');
+  const { post: reply } = await fixture(other, 1, f);
   const beforeRequest = new Request(`http://kernel.test/v1/threads/${f.thread}/posts`);
   const before = await (await assertSetupResponse(await app.handle(beforeRequest), beforeRequest, 200)).json();
   const key = randomUUID();
@@ -351,6 +280,7 @@ test('delete is one bounded tombstone and cleanup runs in bounded pages as posts
             thread_id: post,
             author_account_id: author,
             board_id: neighbour.board,
+            publication_place_id: SUBJECT_THREAD_EVENT_FIELDS.placeId,
             title: 'Neighbour thread',
             visibility: 'published',
             security_revision: 1,
