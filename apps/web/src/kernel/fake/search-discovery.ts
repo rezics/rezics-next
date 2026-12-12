@@ -1,6 +1,6 @@
 import { parseLegacySearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
-import typedSearch from '../recorded/search-typed.json';
+import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
 
 const sameId = '00000000-0000-4000-8000-000000000811';
@@ -79,7 +79,20 @@ export const discoveryExample: DiscoveryPage = {
     values: [
       { id: 'schema:Person', labels: { en: 'Person', 'zh-Hans': '人物', 'zh-Hant': '人物' }, icon: 'person' },
       { id: 'account', labels: { en: 'Account', 'zh-Hans': '帐号', 'zh-Hant': '帳號' }, icon: 'account' },
-      { id: 'schema:Book', labels: { en: 'Book', 'zh-Hans': '图书', 'zh-Hant': '圖書' }, icon: 'book' },
+      {
+        id: 'schema:Book',
+        labels: {
+          en: 'Book',
+          'zh-Hans': '图书',
+          'zh-Hant': '圖書',
+          de: 'Buch',
+          es: 'Libro',
+          fr: 'Livre',
+          ja: '書籍',
+          ko: '책',
+        },
+        icon: 'book',
+      },
     ],
     next: null,
   },
@@ -87,50 +100,54 @@ export const discoveryExample: DiscoveryPage = {
   as_of: '2026-10-31T00:00:00Z',
 };
 
-/** Recorded public content in the illustrative discovery wire, not a native mixed-search recording. */
-export function typedSearchDiscoveryExample(languages: readonly string[]): DiscoveryPage {
-  const recorded = parseLegacySearchPage(typedSearch);
-  if (!recorded) throw new Error('The typed Search recording is invalid.');
+/** Only the two Book stories use this illustrative wire. Never promote an arbitrary Subject response. */
+export function bookSearchDiscoveryExample(recording: unknown, languages: readonly string[]): DiscoveryPage {
+  const recorded = parseLegacySearchPage(recording);
+  if (!recorded) throw new Error('The Search recording is invalid.');
   return {
     hits: recorded.subjects.map(({ id, type, summary, labels, descriptions, facts, matchEvidence }) => {
+      // The general recording has null summaries. Match the canonical story cast by identity, never title.
+      const book = storySubjects.find((subject) => subject.id === id && subject.type === type);
+      const original = summary ? summary.label?.language : book?.originalLanguage;
       if (
-        !summary ||
-        !summary.label ||
-        summary.id !== id ||
-        summary.type !== type ||
+        type !== 'schema:Book' ||
+        !original ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
       )
-        throw new Error('The typed Search recording needs its complete native Subject identity and summary.');
-      const selected = languages.length ? chosenLabels(labels, languages, summary.label.language) : labels;
-      const language = Object.keys(selected)[0] ?? summary.label.language;
+        throw new Error('Search needs a recorded Book identity and original language.');
+      const selected = chosenLabels(labels, languages, original);
+      const language = Object.keys(selected)[0];
+      if (!language) throw new Error('The recorded Book has no available label.');
       return {
-        // Catalogue kinds belong to Semantic (search/discovery-registry.ts). The native UUID
-        // carries its route in bytes 10–11 (route/route.ts); it is not the example cast's route 0.
+        // Semantic stores the route in UUID bytes 10–11.
         key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
         summary: {
           kind: 'subject',
-          value: { ...summary, label: languages.length ? { value: selected[language]!, language } : summary.label },
+          value: {
+            ...(summary ?? {
+              id,
+              type,
+              types: [type, 'schema:CreativeWork', 'schema:Thing'],
+              creativeWork: true,
+              cover: null,
+            }),
+            label: { value: selected[language]!, language },
+          },
         },
         matchEvidence: matchEvidence ?? { state: 'unavailable' as const },
         labels: selected,
-        ...(descriptions
-          ? {
-              descriptions: languages.length
-                ? chosenLabels(descriptions, languages, summary.label.language)
-                : descriptions,
-            }
-          : {}),
+        ...(descriptions ? { descriptions: chosenLabels(descriptions, languages, original) } : {}),
         ...(facts ? { facts } : {}),
       };
     }),
     kinds: {
       values: discoveryExample.kinds.values
-        .filter(({ id }) => id === typedSearch.filterType)
-        .map((kind) => ({ ...kind, labels: languages.length ? chosenLabels(kind.labels, languages) : kind.labels })),
+        .filter(({ id }) => id === 'schema:Book')
+        .map((kind) => ({ ...kind, labels: chosenLabels(kind.labels, languages) })),
       next: null,
     },
-    next: typedSearch.next,
-    as_of: typedSearch.as_of,
+    next: recorded.next,
+    as_of: recorded.as_of,
   };
 }
 

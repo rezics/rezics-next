@@ -98,10 +98,18 @@ test('People correction focus stays current and profile creation keeps authority
   try {
     await show();
     await settle();
+    const address = window.location.href;
+    const sections = host.querySelector<HTMLElement>('[data-slot="profile-sections"]')!;
+    const facts = within(sections).getByRole('button', { name: m.facts_title() });
+    facts.focus();
+    await act(async () => user.keyboard('{Enter}'));
+    expect(window.document.activeElement?.id).toBe(facts.getAttribute('aria-controls'));
+    expect(window.location.href).toBe(address);
     const success = next();
     reload().focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(within(host).getByText(m.catalogue_create_loading()).textContent).toBe(m.catalogue_create_loading());
+    expect(host.querySelector('[data-slot="profile-sections"]')).toBeNull();
     await settle(() => success(initial));
     const heading = within(host).getByRole('heading', { level: 1 });
     expect(window.document.activeElement).toBe(heading);

@@ -14,12 +14,12 @@ function browserSearch() {
 
 /** Read the committed route intent. Independent mounts use their document address. */
 export function useLiteraryVisitLocation() {
-  const location = useRouter({ warn: false })?.stores.location;
+  const router = useRouter({ warn: false });
   const subscribe = useCallback(
-    (listener: () => void) => (location ? location.subscribe(listener).unsubscribe : subscribeBrowser(listener)),
-    [location],
+    (listener: () => void) => (router ? router.subscribe('onResolved', listener) : subscribeBrowser(listener)),
+    [router],
   );
-  const search = useCallback(() => location?.get().searchStr ?? browserSearch(), [location]);
+  const search = useCallback(() => router?.state.location.searchStr ?? browserSearch(), [router]);
   const current = useSyncExternalStore(subscribe, search, () => '');
   return literaryVisitLocation(current);
 }

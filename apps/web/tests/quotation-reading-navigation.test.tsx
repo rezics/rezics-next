@@ -127,7 +127,9 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
     );
   }
   async function click(label: string) {
-    const button = [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
+    const button = [...host.querySelectorAll('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent) === label,
+    )!;
     expect(button).toBeTruthy();
     await act(async () => {
       button.focus();
@@ -145,6 +147,10 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
       session: 'private-session',
       context: candidateContext,
     });
+    expect(host.querySelector('button[aria-pressed="true"]')?.getAttribute('aria-label')).toBe(
+      m.quotation_open({ number: 2 }),
+    );
+    expect(host.querySelector('blockquote')?.textContent).toBe(`Exact ${first}`);
     expect(host.querySelector('[data-quotation-id]')?.getAttribute('data-quotation-id')).toBe(first);
     expect(host.querySelector('[data-source-reference-hash]')?.getAttribute('data-statement-id')).toBe(`text:${first}`);
     expect(document.activeElement?.tagName).toBe('H2');

@@ -1,6 +1,11 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useCallback } from 'react';
-import { CatalogueReportsVisit, catalogueReportsSearch } from '../../moderation/catalogue-reports-page';
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { useCallback, useState } from 'react';
+import { getLocale } from '../../paraglide/runtime.js';
+import {
+  CatalogueReportsVisit,
+  catalogueReportsSearch,
+  catalogueQueueReturn,
+} from '../../moderation/catalogue-reports-page';
 import { catalogueReportsReadKey, type CatalogueReportKind } from '../../moderation/catalogue-reports-read';
 
 export const Route = createFileRoute('/moderation/catalogue')({
@@ -10,6 +15,8 @@ export const Route = createFileRoute('/moderation/catalogue')({
 });
 
 function CatalogueReportsRoute() {
+  const router = useRouter();
+  const [origin] = useState(() => catalogueQueueReturn(router.state.resolvedLocation?.publicHref));
   const search = Route.useSearch();
   const { cursor, reportId, targetKind } = search;
   const navigate = useNavigate({ from: '/moderation/catalogue' });
@@ -25,7 +32,8 @@ function CatalogueReportsRoute() {
   const restart = useCallback(() => selectKind(targetKind ?? 'subject'), [selectKind, targetKind]);
   return (
     <CatalogueReportsVisit
-      key={catalogueReportsReadKey(cursor, reportId, targetKind)}
+      key={JSON.stringify([getLocale(), catalogueReportsReadKey(cursor, reportId, targetKind)])}
+      {...(origin?.locale === getLocale() ? { queue: origin.queue } : {})}
       {...search}
       onNext={next}
       onRestart={restart}

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { PrivateFollowCountsPageView } from '../src/library/private-follow-counts-page';
 
 const { Window } = await import(
@@ -19,15 +20,21 @@ test('malformed target context can be corrected with validated GET fields or cle
   );
 
   const form = host.querySelector('form')!;
-  const type = host.querySelector<HTMLSelectElement>('select[name="targetType"]')!;
+  const trigger = form.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+  const type = form.querySelector<HTMLInputElement>('input[name="targetType"]')!;
   const id = host.querySelector<HTMLInputElement>('input[name="targetId"]')!;
   expect(form.method).toBe('get');
   const destination = new URL(form.action);
-  const clear = host.querySelector<HTMLAnchorElement>('a')!;
+  const clear = form.querySelector<HTMLAnchorElement>('a')!;
   expect(destination.pathname.endsWith('/library/follow-counts')).toBe(true);
   expect(new URL(clear.href).pathname).toBe(destination.pathname);
   expect(new URL(clear.href).search).toBe('');
-  expect(type.labels).toHaveLength(1);
+  const labels = form.querySelectorAll('label[for="follow-count-context-type"]');
+  expect(labels).toHaveLength(1);
+  expect(labels[0]?.textContent).toBe(m.library_follow_count_context_type_label());
+  expect(trigger.getAttribute('aria-labelledby')).toBe(labels[0]?.id);
+  expect(trigger.getAttribute('aria-required')).toBe('true');
+  expect(type.required).toBe(true);
   expect(id.labels).toHaveLength(1);
   expect(id.getAttribute('aria-describedby')).toBe('follow-count-context-id-help');
   expect(form.checkValidity()).toBe(false);
@@ -38,13 +45,13 @@ test('malformed target context can be corrected with validated GET fields or cle
     event.preventDefault();
     submitted = true;
   });
-  type.focus();
+  trigger.focus();
   form.requestSubmit();
   expect(submitted).toBe(false);
   expect(window.document.activeElement).toBe(id);
   expect(id.value).toBe('malformed');
   id.value = targetId;
   expect(form.checkValidity()).toBe(true);
-  expect(host.querySelector('a[href="/en/library/follow-counts"]')?.textContent).toContain('Clear resource context');
+  expect(clear.textContent).toBe(m.library_follow_count_context_clear());
   window.happyDOM.abort();
 });

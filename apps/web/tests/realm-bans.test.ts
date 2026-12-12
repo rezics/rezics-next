@@ -25,7 +25,8 @@ const ban = {
 };
 const input: BanWriteInput = { realmId, accountId, action: 'ban', reason: ban.reason, idempotencyKey };
 
-test('ban and unban show immediate admission denial, pending removal and later admission without restoring membership or following', async () => {
+test('current rows carry ban consequences while historical receipts preserve pending removal across a lift', async () => {
+  const { m } = await import('../src/paraglide/messages.js');
   const requests: Request[] = [];
   let banned = false;
   const client = createKernelClient('https://kernel.example.test', {
@@ -68,10 +69,10 @@ test('ban and unban show immediate admission denial, pending removal and later a
   expect(accepted).toEqual({ ok: true, action: 'ban', ban });
   if (!accepted.ok) throw new Error('Ban was not accepted');
   const pending = renderToStaticMarkup(createElement(RealmBanOutcome, { result: accepted }));
-  expect(pending).toContain('Joining, participation and protected material are denied now');
-  expect(pending).toContain('Membership removal queued');
-  expect(pending).toContain('Completion has not been confirmed');
-  expect(pending).toContain('Public material remains available as for an anonymous reader');
+  expect(pending).toContain(m.realm_bans_details_banned_heading());
+  expect(pending).toContain(m.realm_bans_receipt_previous());
+  expect(pending).toContain(m.realm_bans_removal_pending());
+  expect(pending).not.toContain(m.realm_bans_active());
   const first = await loadRealmBans(client, request(), {}, { realmId });
   expect(first.state).toBe('ready');
   if (first.state !== 'ready') throw new Error('Current list unavailable');
@@ -84,8 +85,11 @@ test('ban and unban show immediate admission denial, pending removal and later a
       write: async () => accepted,
     }),
   );
-  expect(html).toContain('Unban');
-  expect(html).toContain('Next page of bans');
+  expect(html).toContain(m.realm_bans_unban());
+  expect(html).toContain(m.realm_bans_next());
+  expect(html).toContain(m.realm_bans_help());
+  expect(html).toContain(m.realm_bans_native_advice());
+  expect(html.replaceAll('&#x27;', "'")).toContain(m.realm_bans_unban_confirm());
   expect(html).toContain(ban.reason);
   const later = await loadRealmBans(client, request(), {}, { realmId, cursor: first.page.next! });
   expect(later.state === 'ready' && later.page.items[0]?.accountId).toBe(laterAccount);
@@ -99,9 +103,9 @@ test('ban and unban show immediate admission denial, pending removal and later a
   expect(lifted).toEqual({ ok: true, action: 'unban', accountId });
   if (!lifted.ok) throw new Error('Unban was not accepted');
   const admission = renderToStaticMarkup(createElement(RealmBanOutcome, { result: lifted }));
-  expect(admission).toContain('Admission is allowed again under the Realm');
-  expect(admission).toContain('Membership is not restored and following is unchanged');
-  expect(admission).toContain('Existing removal may still be pending');
+  expect(admission).toContain(m.realm_bans_details_lifted_heading());
+  expect(admission).toContain(m.realm_bans_receipt_previous());
+  expect(admission).not.toContain(m.realm_bans_lifted());
   expect(await loadRealmBans(client, request(), {}, { realmId })).toEqual(empty);
   expect(requests.map((item) => item.method)).toEqual(['GET', 'PUT', 'GET', 'GET', 'DELETE', 'GET']);
 });
@@ -216,9 +220,11 @@ test('Realm ban lists and intents are scoped to the current signed-in subject', 
   const control = await Bun.file(new URL('../src/community/realm-bans-control.tsx', import.meta.url)).text();
 
   expect(panel).toContain('const { state, csrfToken, subject } = useSession();');
-  expect(panel).toContain("if (state !== 'signed-in' || !subject) return null;");
+  expect(panel).toContain(
+    "if (state !== 'signed-in' || !subject || !exposed || (selectedMember && !selectedCurrent)) return null;",
+  );
   expect(panel).toContain('key={`${realmId}:${subject}`}');
-  expect(control).toContain('const [confirm, setConfirm] = useState<string | null>(null);');
+  expect(control).toContain('const [confirm, setConfirm, confirmNow] = useBanDraftField<string | null>(null);');
   expect(control).toContain('const [retry, setRetry] = useState<BanWriteInput | null>(null);');
   expect(control).toContain('if (generation.current !== current) return;');
 });
@@ -340,6 +346,7 @@ test('A Realm moderator selects a current account by exact handle or same-site p
   };
   const enter = async (value: string, selector = 'input') => {
     const field = host.querySelector(selector)!;
+    field.closest('details')!.open = true;
     const prototype = selector === 'input' ? window.HTMLInputElement.prototype : window.HTMLTextAreaElement.prototype;
     await act(async () => {
       Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
@@ -424,12 +431,16 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     expect(writes()).toHaveLength(2);
     expect(writes()[0]!.headers.get('idempotency-key')).toBe(writes()[1]!.headers.get('idempotency-key'));
     expect(await writes()[1]!.clone().json()).toEqual({ reason: ban.reason });
-    expect(host.textContent).toContain(m.realm_bans_active());
+    expect(host.textContent).toContain(m.realm_bans_details_banned_heading());
+    expect(host.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(host.textContent).not.toContain(m.realm_bans_active());
     // Unban still addresses the returned native row, without a public identity read.
     await click(m.realm_bans_unban());
     await click(m.realm_bans_confirm());
     expect(calls.filter((call) => new URL(call.url).pathname === '/v1/accounts')).toHaveLength(lookups);
-    expect(host.textContent).toContain(m.realm_bans_lifted());
+    expect(host.textContent).toContain(m.realm_bans_details_lifted_heading());
+    expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
+    expect(host.textContent).not.toContain(m.realm_bans_lifted());
     await lookUp();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'new-token', subject: accountId });

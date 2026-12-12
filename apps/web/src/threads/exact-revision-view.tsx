@@ -2,6 +2,7 @@ import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { ArrowLeft, ChevronDown, History } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -15,6 +16,9 @@ import { HistoryReturnLink } from './revision-return/history-return-link';
 import type { HistoryReturnTarget } from './revision-return/history-return';
 import { threadLocation } from './thread-href';
 
+const returnLink =
+  'inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
 /** Immutable document reading region; shadcn provides controls, but no revision/provenance reader. */
 export function ExactRevisionView({
   identity,
@@ -26,7 +30,8 @@ export function ExactRevisionView({
 }: {
   identity: ExactRevisionIdentity;
   page: ExactRevisionState;
-  historyReturn?: HistoryReturnTarget;
+  /** Omitted for direct entry, null when the incoming selection could not be restored. */
+  historyReturn?: HistoryReturnTarget | null;
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -39,34 +44,55 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
-  const returnHref = page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const returnHref =
+    page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const threadReturn =
+    page.state === 'ready' && returnHref ? (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+        <a
+          className={returnLink}
+          href={returnHref}
+          aria-describedby={page.thread.title ? `${detailsId}-thread` : undefined}
+        >
+          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          {m.exact_revision_back()}
+        </a>
+        {page.thread.title ? (
+          <span id={`${detailsId}-thread`} className="min-w-0 text-muted-foreground wrap-anywhere">
+            {page.thread.title}
+          </span>
+        ) : null}
+      </div>
+    ) : null;
   return (
     <ContentItemFrame
       as="article"
       data-slot="content-item-frame"
-      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-3 text-foreground sm:py-6 [overflow-wrap:anywhere]"
       aria-busy={page.state === 'loading'}
     >
       <header className="space-y-3">
         {historyReturn ? (
-          <HistoryReturnLink
-            target={historyReturn}
-            revisionId={identity.revisionId}
-            className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-          />
-        ) : returnHref ? (
-          <a
-            href={returnHref}
-            className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {m.exact_revision_back()}
-          </a>
-        ) : null}
-        <PageHeading>{m.exact_revision_heading()}</PageHeading>
-        <p className="text-sm text-muted-foreground">{m.exact_revision_read_only()}</p>
+          <HistoryReturnLink target={historyReturn} revisionId={identity.revisionId} className={returnLink} />
+        ) : (
+          threadReturn
+        )}
+        <div className="space-y-2">
+          <PageHeading>{m.exact_revision_heading()}</PageHeading>
+          {page.state === 'ready' ? (
+            <p className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
+              <History aria-hidden="true" className="mt-1 size-4 shrink-0" />
+              {page.thread.differentHead ? m.exact_revision_different_head() : m.exact_revision_read_only()}
+            </p>
+          ) : null}
+        </div>
       </header>
       {page.state === 'loading' ? <p role="status">{m.exact_revision_loading()}</p> : null}
-      {page.state === 'unavailable' ? <p role="status">{m.exact_revision_unavailable()}</p> : null}
+      {page.state === 'unavailable' ? (
+        <p role="status" aria-label={m.exact_revision_unavailable()}>
+          {m.exact_revision_unavailable()}
+        </p>
+      ) : null}
       {page.state === 'problem' ? (
         <div className="space-y-3">
           <p role="alert">{m.exact_revision_problem()}</p>
@@ -74,7 +100,7 @@ export function ExactRevisionView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+              className="h-auto min-h-11 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
               onClick={onRetry}
             >
               {m.exact_revision_retry()}
@@ -84,15 +110,18 @@ export function ExactRevisionView({
       ) : null}
       {page.state === 'ready' ? (
         <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
-          {page.thread.differentHead ? (
-            <p className="text-sm text-muted-foreground">{m.exact_revision_different_head()}</p>
-          ) : null}
-          <Byline
-            author={page.authors?.[page.revision.authorId]}
-            createdAt={page.revision.revisedAt ?? page.revision.createdAt}
-            now={page.now}
-            className="[&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
-          />
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
+            <Byline
+              author={page.authors?.[page.revision.authorId]}
+              createdAt={page.revision.revisedAt ?? page.revision.createdAt}
+              now={page.now}
+              className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
+            />
+            <p className="max-w-full text-xs text-muted-foreground">
+              {m.thread_history_licence()}{' '}
+              <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
+            </p>
+          </div>
           <PostReadingBody
             key={`${page.revision.id}:${page.revision.revisionId}`}
             readerIdentity={readingIdentity ?? page.revision}
@@ -110,33 +139,31 @@ export function ExactRevisionView({
               />
             )}
           />
-          <Collapsible className="min-w-0">
-            <p className="mb-1 text-xs text-muted-foreground">
-              {m.thread_history_licence()}: {page.revision.licence}
-            </p>
+          <Collapsible className="min-w-0 border-t pt-3">
             <CollapsibleTrigger
               aria-controls={detailsId}
               render={
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-auto min-h-6 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+                  className="group h-auto min-h-11 w-full justify-between text-start whitespace-normal [overflow-wrap:anywhere]"
                 />
               }
             >
               {m.thread_provenance_heading()}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-aria-expanded:rotate-180" />
             </CollapsibleTrigger>
             <CollapsibleContent id={detailsId} keepMounted className="min-w-0 space-y-4 pt-3">
-              <dl className="space-y-2 text-sm [overflow-wrap:anywhere]">
+              <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
                 <div>
                   <dt className="font-medium">{m.exact_revision_post()}</dt>
-                  <dd className="select-text">
+                  <dd className="mt-1 font-mono text-xs leading-5 select-text">
                     <bdi dir="ltr">{identity.postId}</bdi>
                   </dd>
                 </div>
                 <div>
                   <dt className="font-medium">{m.exact_revision_id()}</dt>
-                  <dd className="select-text">
+                  <dd className="mt-1 font-mono text-xs leading-5 select-text">
                     <bdi dir="ltr">{identity.revisionId}</bdi>
                   </dd>
                 </div>
@@ -146,7 +173,8 @@ export function ExactRevisionView({
           </Collapsible>
         </section>
       ) : null}
-      {!historyReturn && (
+      {historyReturn && threadReturn ? <footer className="border-t pt-3">{threadReturn}</footer> : null}
+      {historyReturn === null && (
         <p role="status" className="border-t pt-3 text-sm text-muted-foreground">
           {m.revision_return_unavailable()}
         </p>
