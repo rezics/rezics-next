@@ -344,12 +344,12 @@ export function matchesBookFilter(left: BookFilter, right: BookFilter) {
 }
 
 /** Toggle an exact term or clear one list. Never copy labels or other response data into a URL. */
-export function bookFilterHref(visit: ZoneVisit, node: string, term?: BookFilter) {
+export function bookFilterHref(visit: ZoneVisit, node: string, term?: BookFilter, focus = node) {
   const current = visit.selection?.filters ?? [];
   const filters = current.filter((filter) => (term ? !matchesBookFilter(filter, term) : filter.node !== node));
   if (term && !current.some((filter) => matchesBookFilter(filter, term))) {
     const { property, scheme, concept } = term;
     filters.push({ node, property, scheme, concept });
   }
-  return refinedVisit(visit, node, visit.selection?.tabs, filters);
+  return refinedVisit(visit, focus, visit.selection?.tabs, filters);
 }

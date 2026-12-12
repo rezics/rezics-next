@@ -529,6 +529,8 @@
   "bd_guide_link": "Lien ou chemin du lecteur",
   "bd_guide_work": "Saisissez d’abord un identifiant d’œuvre valide.",
   "bd_meeting_next": "Prochaine rencontre du club de lecture",
+  "bd_scope_applied": "Filtres de « {title} » appliqués",
+  "bd_scope_controls": "Filtres de « {title} »",
   "benefit_acquisition": "Achat unique · quantité 1 · lié au compte acheteur",
   "benefit_acquisition_label": "Conditions d’achat",
   "benefit_creator": "Créateur",

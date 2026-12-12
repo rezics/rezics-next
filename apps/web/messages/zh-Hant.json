@@ -529,6 +529,8 @@
   "bd_guide_link": "閱讀器連結或路徑",
   "bd_guide_work": "請先輸入有效的作品 ID。",
   "bd_meeting_next": "下次讀書會",
+  "bd_scope_applied": "已套用「{title}」的篩選條件",
+  "bd_scope_controls": "「{title}」的篩選條件",
   "benefit_acquisition": "單次購買 · 數量 1 · 綁定於購買帳戶",
   "benefit_acquisition_label": "購買條款",
   "benefit_creator": "創作者",
