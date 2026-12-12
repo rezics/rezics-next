@@ -51,6 +51,7 @@ export function CurrentChapterAction({
   const [status, setStatus] = useState<Status>('idle');
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const comparisonId = useId();
+  const compareButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   function reset(status: Status) {
     setComparison(null);
@@ -82,6 +83,17 @@ export function CurrentChapterAction({
     request.current = controller;
     const origin = window.location.href;
     const active = () => request.current === controller && current();
+    // Preserve focus intent through the metadata check, before route navigation starts.
+    let transferFocus = keyboard;
+    const cancelFocus = () => {
+      transferFocus = false;
+    };
+    if (keyboard && operation !== 'compare') {
+      const options = { signal: controller.signal, capture: true };
+      document.addEventListener('focusin', cancelFocus, options);
+      document.addEventListener('pointerdown', cancelFocus, options);
+      window.addEventListener('blur', cancelFocus, { signal: controller.signal });
+    }
     setStatus(includeNext ? 'checking' : 'opening');
     try {
       const result = await resolveCurrentChapter({
@@ -135,11 +147,16 @@ export function CurrentChapterAction({
         target = next;
       }
       reset('idle');
-      navigate(target.address, contents(target), keyboard ? { kind: 'heading' } : null);
+      navigate(target.address, contents(target), transferFocus ? { kind: 'heading' } : null);
+      transferFocus = false;
     } catch {
       if (active()) reset(origin === window.location.href ? failure : 'idle');
     } finally {
+      // Failure removes Continue along with the stale comparison.
+      if (operation === 'next' && transferFocus && active() && origin === window.location.href)
+        compareButton.current?.focus();
       if (request.current === controller) request.current = null;
+      controller.abort();
     }
   }
 
@@ -166,6 +183,7 @@ export function CurrentChapterAction({
         onClick={(event) => void read('compare', event.detail === 0)}
         disabled={loading}
         focusableWhenDisabled
+        ref={compareButton}
         aria-controls={comparisonId}
         aria-expanded={!!comparison}
         aria-busy={status === 'checking'}
