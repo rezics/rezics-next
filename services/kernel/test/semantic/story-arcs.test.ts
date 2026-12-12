@@ -1,19 +1,15 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const access = await createRealAccess(admin, { editor: newId(32000) }, [
   'definitions:publish',
   'definitions:activate',
@@ -107,10 +103,6 @@ beforeAll(async () => {
     ],
   });
   await catchUp();
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 async function forward(property: string, query = '') {
   return call('GET', `/v1/subjects/${work}/relations?property=${encodeURIComponent(property)}${query}`);

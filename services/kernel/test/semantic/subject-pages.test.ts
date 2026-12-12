@@ -1,19 +1,15 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { createRealAccess } from './real-access.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const routeKey = new Uint8Array(32).fill(74);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(75)]]) };
 // Authentication keeps real time; domain transitions are six distinct instants within the token lifetime.
@@ -51,10 +47,6 @@ beforeAll(async () => {
   ]);
   for (const action of actions) await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
 }, 60_000);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 async function request(path: string, body?: unknown, key = randomUUID(), headers: Record<string, string> = {}) {
   const response = await app.handle(

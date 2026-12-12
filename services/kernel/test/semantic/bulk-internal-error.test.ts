@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Source } from '@rezics/definitions/bulk';
 import type { PoolClient, QueryConfig } from 'pg';
-import pg from 'pg';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { problemResponse } from '../../src/http/problem.ts';
 import { logPendingFenceFailure } from '../../src/semantic/http/bulk.ts';
@@ -12,11 +10,9 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const accounts = { importer: Bun.randomUUIDv7() };
 const actions = ['subject:create', 'subject:batch_write', 'statement:propose'];
 const realAccess = await createRealAccess(admin, accounts, actions);
@@ -57,11 +53,6 @@ beforeAll(async () => {
   const global = { route: 0, id: GLOBAL_CONTEXT };
   for (const action of actions) await realAccess.grant(global, 'importer', action);
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
-});
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 const source = (externalId: string): Source => ({

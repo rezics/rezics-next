@@ -1,7 +1,7 @@
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg, { type PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import {
   applyExtension,
@@ -11,7 +11,7 @@ import {
   type Extension,
 } from '@rezics/definitions/extension';
 import { runCommand } from '../../src/command/command.ts';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
@@ -31,15 +31,9 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../../src/semantic/con
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
+const { pool, admin } = openSemanticTestDatabase();
 
 const accounts = {
   steward: '019a1b2c-3d4e-7f00-8a00-57e3a2d00001',

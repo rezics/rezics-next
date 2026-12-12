@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { releaseDigest, valueSchema, type DataType, type Release } from '@rezics/definitions';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -16,11 +14,9 @@ import { holderFacts } from '../../src/semantic/link-keys.ts';
 import { updateSubjectIdentity, writeFacts } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 4 });
+const { pool, admin } = openSemanticTestDatabase(4);
 const editor = newId(30_000);
 const access = await createRealAccess(admin, { editor }, [
   'definitions:publish',
@@ -390,11 +386,6 @@ beforeAll(async () => {
   await appendRelations();
   await catchUp();
 }, 120_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 test('A work holds thousands of appearances and credits beyond the descriptive fact cap', async () => {
   const row = await admin.query('SELECT current_facts FROM semantic.subject WHERE route=$1 AND subject_id=$2', [

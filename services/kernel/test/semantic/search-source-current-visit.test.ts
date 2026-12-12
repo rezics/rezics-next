@@ -1,9 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { accessCommandAuthorization, type AccountActor, type Actor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectPartition } from '../../src/search/source.ts';
@@ -18,16 +16,10 @@ import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const source = subjectSource(pool);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const ACTIONS = [
   'subject:create',
