@@ -8,7 +8,8 @@ const start = await import('@tanstack/react-start');
 const startServer = await import('@tanstack/react-start/server');
 const storyStart = await import('../.storybook/react-start');
 const environment: Record<string, unknown> = {};
-const workbench = '/moderation/workbench?queue=appeals&place=01900000-0000-7000-8000-000000000001';
+const selectedAppeal = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+const workbench = `/moderation/workbench?queue=appeals&place=01900000-0000-7000-8000-000000000001&case=${selectedAppeal}`;
 const workbenchUrl = `https://site.test/en${workbench}`;
 let actionRequest = new Request(workbenchUrl);
 mock.module('cloudflare:workers', () => ({ env: environment }));
@@ -212,8 +213,7 @@ test('reviewers see the confirmed upheld or reversed statement and authority fai
   }
 });
 
-// Authored for integration; intentionally UNRUN in the implementation worker's typing-only attempt.
-test('The actual AppealResolution form freezes an uncertain command and explicitly retries its exact payload and key without permitting a contradictory new resolution or crossing viewer retirement', async () => {
+test('the mounted appeal form locks an uncertain decision and retires retries with its owner', async () => {
   const { dirname } = await import('node:path');
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -297,7 +297,8 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
         key: request.headers.get('idempotency-key'),
         authorization: request.headers.get('authorization'),
       };
-      expect(call.path).toMatch(/^\/v1\/moderation-appeals\/[0-9a-f-]+:resolve$/u);
+      expect(call.path).toBe(`/v1/moderation-appeals/${selectedAppeal}:resolve`);
+      expect(request.headers.get(SESSION_HEADER)).toBe('original-appeal-source');
       expect(call.authorization).toBe('Bearer reviewer');
       validateModerationKey(JSON.parse(call.key!));
       calls.push(call);
@@ -315,9 +316,14 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     },
     { preconnect() {} },
   ) as typeof fetch;
-  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
   let generation = 0;
-  let props = { appealId: id, mayResolve: true };
+  const original = {
+    appealId: selectedAppeal,
+    mayResolve: true,
+    nativeSession: 'original-appeal-source',
+    isCurrent: () => true,
+  };
+  let props = original;
   let sibling = false;
   let reads = 0;
   const notifications: boolean[] = [];
@@ -463,8 +469,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     expect(host.querySelector('[role="status"]')!.textContent).toContain(m.moderation_appeal_reversed());
     expect(host.querySelector('[role="status"]')!.textContent).toContain('Private independent review.');
     expect(blocked()).toBe(false);
-    // An unrelated failed refresh leaves this mounted form and its confirmed outcome intact.
-    await Promise.reject(new Error('Unrelated refresh failed')).catch(() => render());
+    await render();
     expect(host.querySelector('[role="status"]')!.textContent).toContain('Private independent review.');
     expect(host.querySelector('textarea')).toBeNull();
     expect(calls).toHaveLength(2);
@@ -486,9 +491,9 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     gate = null;
     await depart(workbench);
 
-    for (const retirement of ['viewer', 'session', 'signed-out', 'admission', 'appeal', 'unmount'] as const) {
+    for (const retirement of ['viewer', 'session', 'signed-out', 'owner', 'source', 'appeal', 'unmount'] as const) {
       generation++;
-      props = { appealId: id, mayResolve: true };
+      props = original;
       cache.setQueryData(sessionQuery.queryKey, originalSession);
       hold();
       await render();
@@ -504,8 +509,9 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
         if (retirement === 'signed-out')
           cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null });
       });
-      if (retirement === 'admission') props = { ...props, mayResolve: false };
-      if (retirement === 'appeal') props = { ...props, appealId: id.replace(/1$/, '2') };
+      if (retirement === 'owner') props = { ...props, isCurrent: () => false };
+      if (retirement === 'source') props = { ...props, nativeSession: 'replacement-appeal-source' };
+      if (retirement === 'appeal') props = { ...props, appealId: selectedAppeal.replace(/1$/, '2') };
       if (retirement === 'unmount') await act(async () => root.render(null));
       else await render();
       await act(async () => {
@@ -520,7 +526,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
       if (retirement !== 'unmount') {
         expect(host.textContent).toContain(m.moderation_appeal_intent_retired());
         // Restoring old props/session cannot automatically resurrect the old private intent.
-        props = { appealId: id, mayResolve: true };
+        props = original;
         cache.setQueryData(sessionQuery.queryKey, originalSession);
         await render();
         expect(host.querySelector('button')).toBeNull();
