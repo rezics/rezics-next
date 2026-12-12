@@ -12078,6 +12078,8 @@
   "rwclaimvisit_reference_help": "도움이 필요하면 신청 참조 번호와 제출 날짜를 알려 주세요. 접수증 링크는 공유하지 마세요.",
   "rwcriteria_active_questions": "활성 질문",
   "rwcriteria_back_to_definition": "정의로 돌아가기",
+  "rwdiaryspot_back": "{date}(UTC)로 돌아가기",
+  "rwdiaryspot_choose": "이 페이지에서 기록 선택",
   "rwdraftfind_clear": "초안 검색어 지우기",
   "rwdraftfind_label": "제목 또는 게시 위치",
   "rwdraftfind_no_match": "이 페이지에 일치하는 초안이 없습니다. 다른 제목이나 게시 위치를 입력해 보세요.",
