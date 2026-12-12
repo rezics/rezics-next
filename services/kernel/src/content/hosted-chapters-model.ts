@@ -183,6 +183,7 @@ export type HostedNavigationInput = HostedReadSelection &
 export type HostedPageView = HostedRevisionView &
   Readonly<{
     items: readonly HostedOccurrenceView[];
+    originChapter?: number;
     nextCursor: string | null;
   }>;
 export type HostedResolutionView = HostedRevisionView &

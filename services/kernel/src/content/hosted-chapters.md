@@ -905,6 +905,9 @@ Exact body opening keeps `hosted_catalogue.resolve` and its canonical digest ver
 Children default to the root; an explicit parent must be a part in the selected revision. Navigation uses preorder
 and returns only chapters, excluding the origin. `direction=next` returns ascending order; `previous` returns
 descending order, nearest first. A part can serve as the navigation origin.
+The first previous page for a chapter also carries `originChapter`, its one-based chapter number in the
+selected revision's preorder across all parts. Readers can use the current position to disclose an Atlas
+milestone. This number makes no claim that the reader completed this or any preceding chapter.
 
 Decision: an inclusive first-page rank visits its selected chapter once, then its directional subtree and eligible
 ancestors in order; continuation remains exclusive of its cursor anchor.
