@@ -286,7 +286,7 @@ test('production operator imports authored VNDB release dates, states and work c
     // The import binds a Subject before ordinary review makes its source identifier current.
     for (const [externalId, id] of subjects) await acceptAdopt(id, 'wdt:P3180', { content: externalId });
     const again = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: runtime.importTransport,
       bindings,

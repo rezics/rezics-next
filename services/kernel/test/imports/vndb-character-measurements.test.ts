@@ -175,7 +175,7 @@ test('production operator imports authored VNDB character measurements through o
     expect(unknown.subject.statements['schema:height'] ?? []).toEqual([]);
     expect(unknown.subject.statements['schema:weight'] ?? []).toEqual([]);
     const again = await seedCrossMedia(
-      await planCrossMediaSeed(await authoredDump(directory)),
+      await planCrossMediaSeed(new CrossMediaDumpFiles(join(directory, 'bangumi'), join(directory, 'vndb'))),
       path,
       runtime.importTransport,
       {
