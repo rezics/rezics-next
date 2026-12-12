@@ -1,12 +1,17 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import { is } from 'valibot';
 import { fromPlainText } from '@rezics/document';
 import { createKernelClient } from '@rezics/client';
 import type { StudioResult } from '../src/studio/contract';
 import type { HostedOwnedBook } from '../src/studio/hosted-contract';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import { HostedSourceConsentVisit, type SourceConsentTransport } from '../src/studio/hosted-source-consent';
-import type { SourceConsentReceipt, SourceConsentRequest } from '../src/studio/hosted-source-consent-contract';
+import {
+  sourceConsentRequest,
+  type SourceConsentReceipt,
+  type SourceConsentRequest,
+} from '../src/studio/hosted-source-consent-contract';
 import { createSourceConsentTransport } from '../src/studio/hosted-source-consent-native';
 import { hostedFailure } from '../src/studio/hosted-native';
 import { installPostReadingDom } from './post-reading-dom';
@@ -344,4 +349,14 @@ test('generated Post transport binds paths, exact bodies and receipts, rejecting
   expect(await native(issue, signal, '')).toMatchObject({ ok: false, error: { kind: 'denied' } });
   status = 404;
   expect(await native(revoke, signal, '')).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
+});
+
+test('the consent command boundary accepts a Post but rejects manuscript and hybrid targets', () => {
+  const issue = { kind: 'issue', expectedViewer: owner.viewer, idempotencyKey: crypto.randomUUID() };
+  const catalogueId = owner.item.catalogueId;
+  const document = { catalogueId, documentId: target.postId, revisionId: target.revisionId, sha256: target.sha256 };
+  const valid = (source: unknown) => is(sourceConsentRequest, { ...issue, body: { catalogueId, target: source } });
+  expect(valid(target)).toBe(true);
+  expect(valid(document)).toBe(false);
+  expect(valid({ ...document, ...target })).toBe(false);
 });

@@ -587,7 +587,7 @@ Move review freezes the catalogue, expected head, source occurrence, parent/befo
 idempotency key, CSRF and session/locale intent. A move preserves the occurrence identity and saved chapter versions;
 it moves a part's subtree without loading its descendants. Native decides cycles, depth, admission and adjacent
 no-op behavior. Removal separately reviews the chosen occurrence and explicitly removes its whole subtree from the
-draft without inventing a count or erasing saved Posts and historical versions. Switching operations retains only
+draft without inventing a count or erasing saved documents and historical versions. Switching operations retains only
 the active source and placement anchors, rather than accumulating selections from previous tasks.
 
 The chapter picker reads only the deliberate selection through `post-document-port.ts`. The page displays its
@@ -625,10 +625,11 @@ Account, session incarnation, source, credential, locale and departure retire se
 fence late results and focus. Shared wrapping controls and eight-locale point and draft-command messages retain
 the existing Studio appearance. Review/recovery requests keyboard focus only while the initiating focus remains;
 subsequent focus, pointer or Tab movement cancels that request. An available chapter on the bounded draft outline
-opens the shared private Studio editor and revision comparison for that Post. Saving leaves the outline and release
-selections intact. To change the outline selection, the author can explicitly read the current saved draft of that
-same Post before reviewing the update. Book history and staged release preparation are reachable from the bounded
-tools.
+opens its own private editor. An original chapter opens the manuscript editor for this Book and document. An
+explicitly reused Post opens the Post editor. Saving either leaves the outline pin and release intact. After
+an explicit manuscript repin, Studio clears the old selection and rereads the owner head and one outline page.
+A failed observation offers a read retry without repeating the repin. Book history and staged release
+preparation remain reachable from the bounded tools.
 
 Continuation acceptance source extends `studio-hosted-draft-points.test.tsx` and the delivered
 `studio-hosted-root-append.test.tsx`: fresh-head continuation, repeated activation, failed/denied read retry,
@@ -658,10 +659,17 @@ legacy parity, compilation and promoted-commit acceptance remain unverified, sep
 
 ## Review and publish one exact chapter
 
-Draft updates freeze expected draft revision, occurrence, title and explicit target (null for a part). Kind and target
-Post identity remain permanent. The existing saved draft picker can select another saved version of that Post;
-reading the current occurrence uses the exact revision reader, with saved body, timestamp, revision and digest.
-Other Posts cannot satisfy update review. An update changes only the draft; publication is a separate task.
+Draft updates freeze the expected draft revision, occurrence, title and explicit target (null for a part).
+A chapter keeps its source throughout editing and replacement. For a reused Post, the saved draft picker can
+select another version of that same Thread and Post. For an original chapter, changing its outline title
+preserves the pinned version. Use the chapter editor to select a different version of that document.
+
+In a mixed Book each chapter determines its own read and consent path. Studio reads a manuscript pin by
+Book, document and revision with the current author session. The document must belong to this Book and
+differ from its opening. A mismatched author, source, revision or digest prevents review. The author sees
+the exact body and licence with a notice when a newer draft exists. Only the placement title enters the
+outline. Publication requires a separate confirmation that the selected version will become public.
+Source consent controls apply only to reused Posts and clear when the author selects a manuscript.
 
 Point publication requires an existing non-null public pointer. It reads exact publication metadata and owns one
 replacing draft window and one replacing public window, each capped at 20 body-free rows with explicit continuation
@@ -676,8 +684,8 @@ chapter, keeps its public title/parent/order and freezes only the exact changed 
 A 412 retains choices but refresh invalidates every prior anchor observation and body review, even if pointers
 happen to match. A fresh intent needs reobserved anchors and an explicit exact-version read. Unknown results lock
 the original key, operands, CSRF and session/locale binding for replay after later heads. Current native catalogue
-eligibility and exact-source consent remain authoritative; refusal guides the author to resolve the source with its
-owner and deliberately rereview, without inventing a consent endpoint or publishing the source Post.
+eligibility and any required Post consent remain authoritative. A refused manuscript review directs the
+author to check the Book opening and chapter availability before refreshing.
 
 HTTP200 confirmation survives failed readback. Exact receipt metadata and a single outline window are read separately;
 retry reading never reissues publication. A fresh matching owner pointer, nonempty bounded confirmed evidence and
