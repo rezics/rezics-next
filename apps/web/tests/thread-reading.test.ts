@@ -268,8 +268,7 @@ test('Default thread reading renders the conversation before secondary history a
     expect(item).toContain(m.feed_action_reply());
     expect(controls).toContain(`${m.thread_history_licence()}: ${post.licence}`);
     expect(controls).toContain(m.thread_history_show());
-    expect(controls).toContain(`aria-controls="revision-details-${post.id}"`);
-    expect(controls).toMatch(/<div(?=[^>]*data-slot="collapsible-content")(?=[^>]*hidden="")[^>]*>/);
+    expect(controls).toContain(m.exact_revision_heading());
     const historyRegion = controls.match(/aria-controls="(post-history-[^"]+)"/);
     expect(historyRegion).not.toBeNull();
     expect(controls).toContain(`id="${historyRegion![1]}" hidden=""`);

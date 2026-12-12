@@ -221,7 +221,7 @@ test('same-tab exact action keeps the selected occurrence association beside dup
       }),
     );
     await click(button(view.host, m.revision_history_inspect({ number: '2' })));
-    expect(view.host.querySelector('[data-history-inspector]')?.textContent).toContain('Prepared author');
+    expect(view.host.querySelector('[data-history-selected]')?.textContent).toContain('Prepared author');
     const exact = [...view.host.querySelectorAll<HTMLAnchorElement>('[data-history-summary] h4 a')].find(
       (link) => link.getAttribute('href') === `/en/posts/${selected.id}/revisions/${selectedRevisionId}`,
     )!;

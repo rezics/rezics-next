@@ -227,22 +227,24 @@ function GlobalWindow() {
           locale={locale}
         />
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
-        <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
-          {orders.map((order) => (
-            <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
-          ))}
-        </nav>
-        {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
-          <time
-            dateTime={page.rankRefreshedAt}
-            title={fullDateTime(page.rankRefreshedAt, locale)}
-            className="py-2 text-xs text-muted-foreground"
-          >
-            {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
-          </time>
-        ) : null}
-      </div>
+      {state !== 'closed' ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
+          <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
+            {orders.map((order) => (
+              <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
+            ))}
+          </nav>
+          {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
+            <time
+              dateTime={page.rankRefreshedAt}
+              title={fullDateTime(page.rankRefreshedAt, locale)}
+              className="py-2 text-xs text-muted-foreground"
+            >
+              {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
+            </time>
+          ) : null}
+        </div>
+      ) : null}
       <section
         ref={region}
         tabIndex={-1}

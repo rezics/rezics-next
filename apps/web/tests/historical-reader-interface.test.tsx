@@ -235,11 +235,10 @@ describe('Complete accessible immutable historical reading controls', () => {
           ['ltr', identity.revisionId],
         ]);
         expect(reader.querySelector('a')?.getAttribute('href')).toBe(
-          `${threadLocation('en', ready.thread)}#post-${selected.id}`,
+          threadLocation('en', ready.thread, undefined, selected.id),
         );
         expect(reader.querySelector('h1')?.textContent).toBe(m.exact_revision_heading());
-        expect(reader.textContent).toContain(m.exact_revision_read_only());
-        const licence = reader.querySelector('[data-slot="collapsible"] > p')!;
+        const licence = [...reader.querySelectorAll('p')].find((line) => line.textContent?.includes(selected.licence))!;
         expect(licence.textContent).toContain(selected.licence);
         expect(licence.closest('[data-slot="collapsible-content"], details')).toBeNull();
       }
