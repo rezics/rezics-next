@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { runCommand } from '../../src/command/command.ts';
 import { newId } from '../../src/route/route.ts';
-import { checkGrowth, measure, settle, type GrowthDatabase } from '../support/growth.ts';
+import { LINKS_CHANGED } from '../../src/semantic/events.ts';
+import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { captureWithFoldedCost, checkGrowth, settle, type GrowthDatabase } from '../support/growth.ts';
+import { logGrowthSeeding } from './planner-fixtures.ts';
 import { creditFixture, type CreditFixture } from './support/credit-pages.ts';
 
 let fixture: CreditFixture;
@@ -30,9 +34,6 @@ test('links projection work grows with changed links and stays flat in in-degree
     FROM generate_series(1,4000) n`,
     [route, anchor],
   );
-  const { runCommand } = await import('../../src/command/command.ts');
-  const { LINKS_CHANGED } = await import('../../src/semantic/events.ts');
-  const { linkProjection } = await import('../../src/semantic/links.ts');
   const projection = linkProjection(db.pool);
   let revision = 1;
   for (const growingLinks of [true, false]) {
@@ -78,6 +79,7 @@ test('links projection work grows with changed links and stays flat in in-degree
         const result = await projection.run((route + 16) >>> 4);
         expect(result.status).toBe('read');
         if (result.status === 'read') expect(result.envelopes).toBeGreaterThan(0);
+        return source;
       },
     };
     if (growingLinks) {
@@ -85,7 +87,38 @@ test('links projection work grows with changed links and stays flat in in-degree
       for (const scale of [10, 100, 500]) {
         await check.operation(db, scale);
         await settle(db, { analyze: true });
-        costs.push({ scale, cost: (await measure(db, () => check.operation(db, scale))).cost });
+        // Fold each native plan on arrival. A 1,500-row receive otherwise
+        // retains a copy of every plan until it exhausts the capture budget.
+        const { capture, value: source } = await captureWithFoldedCost(db, () => check.operation(db, scale));
+        const { cost } = capture;
+        const redirects = capture.statements.filter((sql) => sql.includes('FROM semantic.redirect')).length;
+        const { rows, blocks, statements, controlStatements, requestBytes, responseBytes } = cost;
+        console.info(
+          'character-projection ' +
+            JSON.stringify({
+              scale,
+              rows,
+              blocks,
+              statements,
+              controlStatements,
+              requestBytes,
+              responseBytes,
+              redirects,
+              elapsedMs: capture.elapsedMs,
+              telemetry: capture.telemetry,
+            }),
+        );
+        const applied = await db.admin.query(
+          `SELECT filter_value::text AS filter, count(DISTINCT statement_id)::integer AS credits
+           FROM semantic.inbound_link
+           WHERE (route,subject_id,property,source_subject_id)=($1,$2,'schema:contributor',$3) AND present
+           GROUP BY filter_value ORDER BY filter_value`,
+          [route, anchor, source],
+        );
+        expect(applied.rows).toEqual(
+          ['00000000-0000-0000-0000-000000000000', role, arc].sort().map((filter) => ({ filter, credits: scale })),
+        );
+        costs.push({ scale, cost });
       }
       for (const sample of costs.slice(1)) {
         for (const metric of ['rows', 'blocks', 'statements'] as const) {
@@ -94,8 +127,62 @@ test('links projection work grows with changed links and stays flat in in-degree
       }
     } else {
       const report = await checkGrowth(db, check);
+      logGrowthSeeding(report);
       expect(report.samples).toHaveLength(3);
       expect(report.samples.map((sample) => sample.scale)).toEqual([64, 512, 4096]);
     }
   }
 }, 60_000);
+
+test('one inbound page keeps direct and restored credits and forwards only current redirects on replay', async () => {
+  const { db, holder, anchor, route, person } = fixture;
+  const survivor = await person(route + 32);
+  const restored = await person(route + 1);
+  const moved = await person(route + 2);
+  await db.admin.query(
+    `INSERT INTO semantic.redirect(route, subject_id, sequence, target, recorded_transaction_id)
+     VALUES ($1,$2,1,$5,gen_random_uuid()), ($1,$2,2,NULL,gen_random_uuid()),
+            ($3,$4,1,$5,gen_random_uuid()), ($3,$4,2,$6,gen_random_uuid())`,
+    [route + 1, restored, route + 2, moved, anchor, survivor],
+  );
+  const changes = [moved, anchor, restored, moved].map((target) => ({
+    target,
+    property: 'schema:author',
+    statement: newId(route + 16),
+    present: true,
+    source_type: 'schema:Book',
+    order_key: '1',
+  }));
+  const partition = (route + 16) >>> 4;
+  const command = await runCommand(db.pool, { partition }, async () => ({
+    value: null,
+    events: [
+      { type: LINKS_CHANGED, subject: holder, data: { subject: holder, revision: 2, security_revision: 0, changes } },
+    ],
+  }));
+  const projection = linkProjection(db.pool);
+  const read = async () => {
+    const result = await projection.run(partition);
+    expect(result.status).toBe('read');
+    if (result.status === 'read') expect(result.envelopes).toBeGreaterThan(0);
+    const { rows } = await db.admin.query(
+      `SELECT statement_id::text AS statement, subject_id::text AS target, recorded_transaction_id::text AS tx
+       FROM semantic.inbound_link WHERE source_subject_id=$1 AND property='schema:author' AND present
+       ORDER BY statement_id`,
+      [holder],
+    );
+    expect(rows.map(({ statement, target }) => ({ statement, target }))).toEqual(
+      changes
+        .map(({ statement, target }) => ({ statement, target: target === moved ? survivor : target }))
+        .sort((a, b) => a.statement.localeCompare(b.statement)),
+    );
+    return rows;
+  };
+  const first = await read();
+  await db.admin.query('UPDATE core.consumer_checkpoint SET position=$1 WHERE partition_no=$2 AND consumer=$3', [
+    String(command.position - 1n),
+    partition,
+    LINKS_CONSUMER,
+  ]);
+  expect(await read()).toEqual(first);
+}, 15_000);
