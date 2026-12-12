@@ -13,6 +13,7 @@ import {
   permissionExecutions,
   type Selection,
 } from './support/growth-edition-revision-delivery-fixture.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import type { SqlExecution } from './support/sql-observer.ts';
 
 setDefaultTimeout(600_000);
@@ -56,7 +57,7 @@ function assertGuards(f: Fixture, selected: Selection, records: readonly SqlExec
   // Preparation and final native disclosure both evaluate the publisher and the recipient.
   const parents = [
     ['subject:read', f.subjectId],
-    ['board:read', f.boardId],
+    ['board:read', selected.boardId],
     ['realm:read', f.realmId],
     ['thread:read', selected.threadId],
     ...selected.ancestors.map((id) => ['post:read', id]),
@@ -147,7 +148,7 @@ test('Edition bytes retain parent access, current grants and terminal native sou
     await delivered(f);
     for (const headers of [conditional(f.selected), { 'if-none-match': '*' }]) {
       const response = await f.wire(f.outsider, path(f.selected), 'GET', undefined, undefined, headers);
-      expect(response.status).toBe(404); // An edition grant supplies neither protected board nor Realm access.
+      expect(response.status).toBe(404); // An edition grant alone cannot open the protected Realm.
       expect(await response.text()).not.toContain('Pinned canonical edition bytes');
     }
     expect((await f.wire(null, path(f.selected))).status).toBe(401);
@@ -280,7 +281,6 @@ test('Edition byte disclosure repeats the buyer grant and protected parent check
   try {
     for (const [action, id] of [
       ['edition:read', f.selected.editionId],
-      ['board:read', f.boardId],
       ['realm:read', f.realmId],
     ] as const) {
       await raceRefusal(f, f.selected, f.buyer.accountId, action, id, () => f.grant(id, f.buyer, [action], true, true));
@@ -303,18 +303,14 @@ test('Edition byte disclosure repeats native seller authority and every reachabl
       await raceRefusal(f, selected, f.publisher.accountId, action, id, () => f.revokeOwner(id, role, true));
       await refused(f, selected, 503); // A fresh request can no longer restore this native publisher action.
     }
-    for (const [kind, id, action] of [
-      ['realms', f.realmId, 'realm:read'],
-    ] as const) {
-      const current = await f.containerState(kind, id);
-      let removed = current;
-      await raceRefusal(f, f.selected, f.buyer.accountId, action, id, async () => {
-        removed = await f.containerChange(kind, id, 'removal', current.container);
-      });
-      await refused(f, f.selected);
-      await f.containerChange(kind, id, 'restoration', removed.container);
-      await delivered(f);
-    }
+    const current = await f.realmState();
+    let removed = current;
+    await raceRefusal(f, f.selected, f.buyer.accountId, 'realm:read', f.realmId, async () => {
+      removed = await f.changeRealm('removal', current.container);
+    });
+    await refused(f, f.selected);
+    await f.changeRealm('restoration', removed.container);
+    await delivered(f);
     // Each ancestor is withheld separately; the source and its other parents remain available.
     for (const index of [0, 1] as const) {
       const selected = await f.selection();
@@ -351,19 +347,10 @@ test('Edition byte disclosure repeats native seller authority and every reachabl
       ),
     );
     await refused(f, selected);
-    await raceRefusal(f, f.selected, f.buyer.accountId, 'board:read', f.boardId, () =>
-      f.value(
-        f.wire(
-          f.publisher,
-          `/v1/audiences/${f.boardId}:takeDown`,
-          'POST',
-          { reason: 'Withhold board' },
-          undefined,
-          {},
-          true,
-        ),
-        200,
-      ),
+    // The policy is published. An explicit denial still blocks the buyer's final parent read.
+    const { boardId } = f.selected;
+    await raceRefusal(f, f.selected, f.buyer.accountId, 'board:read', boardId, () =>
+      seedResourceDenial(f.db.admin, routeOf(boardId)!, boardId, f.buyer.accountId, ['board:read']),
     );
     await refused(f, f.selected);
   } finally {

@@ -1,3 +1,4 @@
+import { seedMediaThread } from './support/media-thread.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -23,7 +24,7 @@ const actions = [
 ];
 const sha256 = 'a'.repeat(64);
 
-type Fixture = { accountId: string; boardId: string; threadId: string; route: number };
+type Fixture = { accountId: string; threadId: string; route: number };
 type CallResult = { status: number; body: unknown };
 
 let db: GrowthDatabase;
@@ -65,29 +66,13 @@ afterAll(() => db?.close());
 async function fixture(slot: number): Promise<Fixture> {
   const route = 0x5100 + slot * 16;
   const accountId = newId(route);
-  const boardId = newId(route);
   const threadId = newId(route);
   await db.admin.query(
     "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
     [route, accountId],
   );
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Rate fixture','published',1,$3)`,
-    [route, boardId, accountId],
-  );
-  await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Rate fixture','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, threadId, accountId, boardId],
-  );
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES ($1,$2,$3,'media:create','(,)',$3)`,
-    [route, threadId, accountId],
-  );
-  return { accountId, boardId, threadId, route };
+  await seedMediaThread(db.admin, threadId, accountId, [accountId]);
+  return { accountId, threadId, route };
 }
 
 async function bearer(accountId: string): Promise<string> {

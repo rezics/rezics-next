@@ -27,11 +27,11 @@ export type ReviewRecord = Readonly<{
 export type RestoreScenario = Readonly<{
   fixture: ReviewLifecycleFixture;
   originalCitation: VoteCitation;
-  currentCitation: VoteCitation;
   original: ReviewRecord;
 }>;
 export type RevisionHistory = {
   readonly review: ReviewRecord;
+  readonly citation: VoteCitation;
   headRevisionId: string;
 };
 
@@ -54,8 +54,8 @@ async function createReview(
       title,
       body: restoreBody,
       licence: 'CC-BY-4.0',
-      boardId: fixture.boardId,
-      subjectIds: [subjectId],
+      placeId: fixture.placeId,
+      subjectId,
       visibility: 'published',
       voteCitation: citation,
     },
@@ -72,48 +72,33 @@ async function createReview(
   };
 }
 
-async function liveReviewSlot(fixture: ReviewLifecycleFixture, subjectId: string) {
+export async function liveReviewSlot(fixture: ReviewLifecycleFixture, subjectId: string) {
   const route = routeOf(fixture.author.accountId)!;
   return fixture.admin.query<{ thread_id: string }>(
     `SELECT thread_id
      FROM content.thread
-     WHERE route = $1 AND author_account_id = $2 AND board_id = $3 AND review_subject_id = $4
+     WHERE route = $1 AND author_account_id = $2 AND publication_place_id = $3 AND review_subject_id = $4
        AND kind = 'review' AND review_live AND availability = 'available' AND visibility <> 'taken_down'`,
-    [route, fixture.author.accountId, fixture.boardId, subjectId],
+    [route, fixture.author.accountId, fixture.placeId, subjectId],
   );
+}
+
+async function vote(fixture: ReviewLifecycleFixture, subjectId: string, units: number): Promise<VoteCitation> {
+  const result = await fixture.call('PUT', `/v1/subjects/${subjectId}/ratings/${STANDARD_QUESTION_ID}/vote`, {
+    bearer: fixture.author.bearer,
+    key: requestKey('restore-success-vote'),
+    body: { units },
+  });
+  expectStatus(result, 200);
+  return { questionId: STANDARD_QUESTION_ID, units: result.value.units, revision: result.value.revision };
 }
 
 export async function createRestoreScenario(): Promise<RestoreScenario> {
   const fixture = await createReviewLifecycleFixture();
   try {
-    const vote = await fixture.call('PUT', `/v1/subjects/${fixture.subjectId}/ratings/${STANDARD_QUESTION_ID}/vote`, {
-      bearer: fixture.author.bearer,
-      key: requestKey('restore-success-vote'),
-      body: { units: 7 },
-    });
-    expectStatus(vote, 200);
-    const originalCitation: VoteCitation = {
-      questionId: STANDARD_QUESTION_ID,
-      units: vote.value.units as number,
-      revision: vote.value.revision as number,
-    };
-
+    const originalCitation = await vote(fixture, fixture.subjectId, 7);
     const original = await createReview(fixture, fixture.subjectId, originalTitle, originalCitation);
-    const changedVote = await fixture.call(
-      'PUT',
-      `/v1/subjects/${fixture.subjectId}/ratings/${STANDARD_QUESTION_ID}/vote`,
-      {
-        bearer: fixture.author.bearer,
-        key: requestKey('restore-success-change-vote'),
-        body: { units: 12 },
-      },
-    );
-    expectStatus(changedVote, 200);
-    const currentCitation: VoteCitation = {
-      questionId: STANDARD_QUESTION_ID,
-      units: changedVote.value.units as number,
-      revision: changedVote.value.revision as number,
-    };
+    const currentCitation = await vote(fixture, fixture.subjectId, 12);
     expectStatus(
       await fixture.call('DELETE', `/v1/posts/${original.postId}`, {
         bearer: fixture.author.bearer,
@@ -129,7 +114,7 @@ export async function createRestoreScenario(): Promise<RestoreScenario> {
     );
     const occupied = await liveReviewSlot(fixture, fixture.subjectId);
     if (occupied.rows.length !== 1 || occupied.rows[0]!.thread_id !== replacement.threadId)
-      throw new Error('The replacement review did not own the selected author/subject/board slot');
+      throw new Error('The replacement review did not own the selected author/subject/place slot');
     expectStatus(
       await fixture.call('DELETE', `/v1/posts/${replacement.postId}`, {
         bearer: fixture.author.bearer,
@@ -140,7 +125,7 @@ export async function createRestoreScenario(): Promise<RestoreScenario> {
     if ((await liveReviewSlot(fixture, fixture.subjectId)).rows.length !== 0)
       throw new Error('Deleting the replacement did not free the selected review slot');
 
-    return { fixture, originalCitation, currentCitation, original };
+    return { fixture, originalCitation, original };
   } catch (error) {
     await fixture.close();
     throw error;
@@ -149,13 +134,9 @@ export async function createRestoreScenario(): Promise<RestoreScenario> {
 
 export async function createRevisionHistory(scenario: RestoreScenario): Promise<RevisionHistory> {
   const subjectId = await scenario.fixture.subject('Unrelated retained review history subject');
-  const review = await createReview(
-    scenario.fixture,
-    subjectId,
-    'Unrelated retained review history anchor',
-    scenario.currentCitation,
-  );
-  return { review, headRevisionId: review.revisionId };
+  const citation = await vote(scenario.fixture, subjectId, 12);
+  const review = await createReview(scenario.fixture, subjectId, 'Unrelated retained review history anchor', citation);
+  return { review, citation, headRevisionId: review.revisionId };
 }
 
 function commandContext(key: string) {
@@ -221,6 +202,8 @@ export function unrelatedReviewPopulation(scenario: RestoreScenario): Population
             thread_id: threadId,
             author_account_id: fixture.author.accountId,
             board_id: fixture.boardId,
+            publication_place_id: fixture.placeId,
+            published_at: new Date().toISOString(),
             title: `Unrelated restore population ${ordinal}`,
             visibility: 'published',
             security_revision: 1,
@@ -302,8 +285,7 @@ export async function growRetainedRevisionHistory(
         body: restoreBody,
         licence: 'CC-BY-4.0',
         subjectIds: [review.subjectId],
-        boardId: fixture.boardId,
-        voteCitation: scenario.currentCitation,
+        voteCitation: history.citation,
       },
       commandContext(requestKey('restore-success-history-revision')),
     );

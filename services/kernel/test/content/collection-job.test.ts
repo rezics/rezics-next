@@ -1,3 +1,4 @@
+import { seedMediaThread } from './support/media-thread.ts';
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import pg, { type PoolClient, type QueryConfig } from 'pg';
@@ -9,6 +10,8 @@ import { claimMedia, type MediaState } from '../../src/content/media.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
 import { CONTENT_EVENTS } from '../../src/content/events.ts';
 import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
+import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
@@ -17,6 +20,7 @@ import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts'
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(url);
+configureTestReceiptKeys(pool);
 const admin = new pg.Pool({ connectionString: url, max: 2 });
 const partition = 301;
 const route = partition * 16;
@@ -164,20 +168,7 @@ async function effects() {
   ).rows[0];
 }
 async function reference(m: Media) {
-  const board = newId(route);
-  await admin.query(
-    `INSERT INTO content.board
-    (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Board','published',1,$4)`,
-    [route, board, newId(route), randomUUID()],
-  );
-  await admin.query(
-    `INSERT INTO content.thread
-    (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Thread','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, m.containerId, m.uploaderId, board, randomUUID()],
-  );
+  const board = await seedMediaThread(admin, m.containerId, m.uploaderId);
   const itemId = newId(route),
     revisionId = newId(route),
     key = randomUUID();
@@ -193,7 +184,8 @@ async function reference(m: Media) {
     {
       partition,
       clock,
-      basis: { actorAccountId: m.uploaderId, clientId: 'website', requestedBy: null },
+      principal: { kind: 'account', id: m.uploaderId },
+      basis: { clientId: 'website', requestedBy: null },
       // This native collection fixture starts with trusted post:create authority.
       // Full API authorization is covered by the media outcomes suite.
       authorization: {
@@ -203,7 +195,6 @@ async function reference(m: Media) {
         denied: () => new Error('Reference command denied'),
       },
       receipt: {
-        actorAccountId: m.uploaderId,
         kind: 'content.post.create',
         key,
         digest: Buffer.from(hash(body), 'hex'),
@@ -257,7 +248,7 @@ async function reference(m: Media) {
   return result;
 }
 beforeEach(async () => {
-  await admin.query(`TRUNCATE content.media,content.media_variant,content.revision,content.post,content.thread,content.board,
+  await admin.query(`TRUNCATE content.media,content.media_variant,content.revision,content.post,content.thread,
     core.receipt,core.outbox,editorial.write_basis CASCADE`);
   await admin.query('UPDATE core.partition SET position=0');
   storage = new Storage();
@@ -539,7 +530,12 @@ test('checkGrowth measures three scales of unrelated and same-partition rows thr
               principal_kind: 'account',
               principal_id: h.actor_account_id,
               command_kind: 'content.media.collection.fence',
-              idempotency_key: h.media_id,
+              idempotency_key: encodeReceiptKey(
+                testReceiptKeys(),
+                'content.media.collection.fence',
+                { kind: 'account', id: h.actor_account_id },
+                h.media_id,
+              ),
               request_digest: createHash('sha256').update(`content.media.collection.fence:${h.media_id}`).digest(),
               epoch: h.epoch,
               position: h.position,
