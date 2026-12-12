@@ -556,6 +556,8 @@
   "bd_order_source": "来源作品列表",
   "bd_order_title": "标题",
   "bd_order_updated": "最近更新",
+  "bd_scope_applied": "已应用「{title}」的筛选条件",
+  "bd_scope_controls": "「{title}」的筛选条件",
   "benefit_acquisition": "单次购买 · 数量 1 · 绑定购买账户",
   "benefit_acquisition_label": "购买条款",
   "benefit_creator": "创作者",

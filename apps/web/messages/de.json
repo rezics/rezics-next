@@ -556,6 +556,8 @@
   "bd_order_source": "Werkliste als Quelle",
   "bd_order_title": "Titel",
   "bd_order_updated": "Kürzlich aktualisiert",
+  "bd_scope_applied": "Filter aus „{title}“ aktiv",
+  "bd_scope_controls": "Filter für „{title}“",
   "benefit_acquisition": "Einmaliger Kauf · Menge 1 · an das kaufende Konto gebunden",
   "benefit_acquisition_label": "Kaufbedingungen",
   "benefit_creator": "Urheber",

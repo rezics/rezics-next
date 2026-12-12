@@ -556,6 +556,8 @@
   "bd_order_source": "Source Work list",
   "bd_order_title": "Title",
   "bd_order_updated": "Recently updated",
+  "bd_scope_applied": "Using filters from “{title}”",
+  "bd_scope_controls": "Filters for “{title}”",
   "benefit_acquisition": "One-time purchase · quantity 1 · tied to the purchasing account",
   "benefit_acquisition_label": "Purchase terms",
   "benefit_creator": "Creator",

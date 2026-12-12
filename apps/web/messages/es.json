@@ -556,6 +556,8 @@
   "bd_order_source": "Lista de obras de origen",
   "bd_order_title": "Título",
   "bd_order_updated": "Actualizaciones recientes",
+  "bd_scope_applied": "Se aplican los filtros de «{title}»",
+  "bd_scope_controls": "Filtros de «{title}»",
   "benefit_acquisition": "Compra única · cantidad 1 · vinculada a la cuenta compradora",
   "benefit_acquisition_label": "Condiciones de compra",
   "benefit_creator": "Creador",
