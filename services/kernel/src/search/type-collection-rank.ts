@@ -1,6 +1,12 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { routeZeroReleasePointer } from '../semantic/definition-release-read.ts';
+import { readSearchCanonicalGenerationSql } from '../semantic/search-source.ts';
+import { appendBookStatement } from './book-page-controls.ts';
+import freshnessSql from './freshness.sql';
+import { freshnessAt } from './freshness.ts';
+import { SearchOperationError } from './operation-outcomes.ts';
 import type { SearchHit } from './query.ts';
 import { compareScopeOrderedTuple, scopeOrderedNameKey, type ScopeCollectionsSortTuple } from './scope-ordered.ts';
 import afterSql from './type-collection-rank-after.sql';
@@ -65,6 +71,131 @@ function storedIdentifier(value: string, maxBytes: number): boolean {
   );
 }
 
+type RankKey = Awaited<ReturnType<typeof firstSql.run>>[number];
+
+function rankedHit(physicalTarget: string, row: RankKey): RankedHit {
+  const route = routeOf(row.id);
+  const name = row.name_key[0] === 122 ? null : Buffer.from(row.name_key).toString('utf8', 1);
+  if (route === null || !scopeOrderedNameKey(name).equals(row.name_key))
+    throw new Error('Invalid published type Collection rank key');
+  return {
+    id: row.id,
+    partition: partitionOf(route),
+    index: physicalTarget,
+    securityRevision: Number(row.security_revision),
+    sort: [Math.abs(row.count_key), name, row.id],
+    matched: [],
+  };
+}
+
+/** Only an exhausted first window can witness a whole type. The caller retains this
+ * snapshot for the matching Subject anchors and independent identity mappings. */
+export async function readSingleTypePublication(
+  client: PoolClient,
+  target: string,
+  incarnation: string,
+  consumer: string,
+  type: string,
+  limit: number,
+) {
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 100 ||
+    !storedIdentifier(type, 512) ||
+    !storedIdentifier(target, 255) ||
+    !storedIdentifier(incarnation, 128)
+  )
+    throw new RangeError('Invalid type publication window');
+  const values: unknown[] = [];
+  const cut = cutSql['~standard'].query;
+  const first = firstSql['~standard'].query;
+  const publication = appendBookStatement(values, cut.text, cut.encode({ target, incarnation, types: [type] }));
+  const members = appendBookStatement(values, first.text, first.encode({ target, incarnation, type, size: limit + 1 }));
+  const current = freshnessSql['~standard'].query;
+  const freshness = appendBookStatement(values, current.text, current.encode({ consumer }));
+  const allocation = appendBookStatement(values, '(0,$1::text,$2::text)', [target, incarnation]);
+  const statement = (sql: string) => sql.trimEnd().replace(/;$/, '');
+  const { rows } = await client.query<
+    {
+      ready: boolean;
+      job: string | null;
+      revision: string;
+      digest: string;
+      head: number;
+      last_value: string;
+      is_called: boolean;
+      now: Date;
+      behind: number;
+      oldest: Date | null;
+      home: number | null;
+      epoch: number | null;
+      position: string | null;
+    } & (RankKey | { id: null })
+  >({
+    name: 'search_single_type_publication_v1',
+    text: `WITH publication AS MATERIALIZED (${statement(publication)}),
+      members AS MATERIALIZED (
+        SELECT k.* FROM (${statement(members)}) k WHERE EXISTS (SELECT FROM publication WHERE ready)
+      )
+      SELECT p.ready,p.revision,j.job,a.digest,a.head,g.last_value,g.is_called,f.now,f.behind,f.oldest,m.*,
+        h.partition_no AS home,h.epoch,h.position::text AS position
+      FROM publication p CROSS JOIN (${statement(routeZeroReleasePointer())}) a
+      CROSS JOIN (${readSearchCanonicalGenerationSql}) g
+      CROSS JOIN (${statement(freshness)}) f
+      LEFT JOIN search.type_collection_rank_build b
+        ON (b.partition_no,b.physical_target,b.incarnation)=${allocation}
+        AND b.phase='ready' AND b.release_digest=a.digest
+      LEFT JOIN search.generation_publication j
+        ON (j.partition_no,j.job)=(b.partition_no,b.publication_job)
+        AND j.family='subjects' AND j.phase='active' AND j.fence IS NULL
+        AND (j.physical_target,j.native_incarnation)=(b.physical_target,b.incarnation)
+      LEFT JOIN members m ON p.ready
+      LEFT JOIN LATERAL (
+        SELECT partition_no,epoch,position FROM core.partition
+        WHERE partition_no=((get_byte(uuid_send(m.id::uuid),10)*256+get_byte(uuid_send(m.id::uuid),11)) >> 4)
+          AND write_state='active' AND moved_to IS NULL LIMIT 1
+      ) h ON true`,
+    values,
+  });
+  const header = rows[0];
+  if (!header?.ready) return;
+  if (rows.length > limit) return { exhausted: false as const, examined: rows.length };
+  const freshnessCut = freshnessAt(header.now, header.behind, header.oldest);
+  if (
+    !header.job ||
+    !/^[0-9]+$/.test(header.last_value) ||
+    (freshnessCut.behind > 0 && Date.now() - freshnessCut.asOf.getTime() > 300_000)
+  )
+    throw new SearchOperationError('index_not_ready');
+  const positions = new Map<number, { epoch: number; position: bigint }>();
+  const hits: RankedHit[] = [];
+  for (const row of rows) {
+    if (row.id === null) continue;
+    const hit = rankedHit(target, row);
+    if (row.home !== hit.partition || row.epoch === null || row.position === null)
+      throw new SearchOperationError('semantic_not_ready');
+    positions.set(hit.partition, { epoch: row.epoch, position: BigInt(row.position) });
+    hits.push(hit);
+  }
+  return {
+    hits,
+    positions,
+    exhausted: true as const,
+    examined: hits.length,
+    cut: {
+      target,
+      incarnation,
+      type,
+      job: header.job,
+      revision: header.revision,
+      release: header.digest,
+      head: header.head,
+      generation: header.last_value + ':' + Number(header.is_called),
+    },
+  };
+}
+
 /** Read the published candidate order. Current disclosure and release checks belong to serving. */
 export async function readTypeCollectionRank(pool: Pool, request: RankRequest): Promise<RankPage> {
   const { physicalTarget, incarnation, limit, continuation } = request;
@@ -124,20 +255,7 @@ export async function readTypeCollectionRank(pool: Pool, request: RankRequest): 
         after && nameKey
           ? await afterSql.run(client, { ...params, count_key: -after[0], name_key: nameKey, subject: after[2] })
           : await firstSql.run(client, params);
-      for (const row of rows) {
-        const route = routeOf(row.id);
-        const name = row.name_key[0] === 122 ? null : Buffer.from(row.name_key).toString('utf8', 1);
-        if (route === null || !scopeOrderedNameKey(name).equals(row.name_key))
-          throw new Error('Invalid published type Collection rank key');
-        hits.push({
-          id: row.id,
-          partition: partitionOf(route),
-          index: physicalTarget,
-          securityRevision: Number(row.security_revision),
-          sort: [Math.abs(row.count_key), name, row.id],
-          matched: [],
-        });
-      }
+      for (const row of rows) hits.push(rankedHit(physicalTarget, row));
     }
     // One native type per Subject. Both streams use the same exclusive raw frontier.
     if (types.length > 1) hits.sort((a, b) => compareScopeOrderedTuple('collections', a.sort, b.sort));

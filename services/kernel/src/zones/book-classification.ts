@@ -24,6 +24,7 @@ import { advanceZoneUnion, initialUnionPosition, type ZoneUnionPosition } from '
 const perProperty = 8;
 type Base = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | 'deadline' | 'sources' | 'work'>;
 type Input = Base & {
+  membership?: ZoneMembership;
   node: string;
   filter: FilterDocument;
   position: ZonePagePosition;
@@ -213,15 +214,17 @@ export function readBookClassifications(dependencies: ZoneSourceDependencies, in
     const clauses = 'and' in filter ? filter.and : [filter];
     if (!clauses.some((node) => 'type' in node && node.type.in.length === 1 && node.type.in[0] === 'schema:Book'))
       throw new ProblemError('unsupported_query');
-    const membership = await createZoneMembership(dependencies, {
-      actor: input.actor,
-      at: input.at,
-      deadline: input.deadline,
-      sources: input.sources,
-      work: input.work,
-      order: 'id',
-      filter,
-    });
+    const membership =
+      input.membership ??
+      (await createZoneMembership(dependencies, {
+        actor: input.actor,
+        at: input.at,
+        deadline: input.deadline,
+        sources: input.sources,
+        work: input.work,
+        order: 'id',
+        filter,
+      }));
     return advanceBookClassifications(
       input,
       membership,

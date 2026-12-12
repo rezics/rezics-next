@@ -21,7 +21,7 @@ import { createZoneCollectionWork, type ZoneCollectionWorkHost } from './collect
 import { readNativeCollectionScopeIdentity } from '../library/collection-source-native.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { scopeAllowance, scopeWorkAxes, zeroScopeWork } from '../search/scope-execution.ts';
+import { ScopeWorkExceededError, scopeAllowance, scopeWorkAxes, zeroScopeWork } from '../search/scope-execution.ts';
 import { createSearchScopeForService, type SearchService } from '../search/service-scope.ts';
 import type {
   PreparedSearchScope,
@@ -173,6 +173,7 @@ class ZoneWorkLedger {
         const receipt = error.work;
         if (this.host.isReceipt(receipt)) this.take(receipt);
       }
+      if (error instanceof ScopeWorkExceededError) return zoneUnavailable();
       throw error;
     }
   }
@@ -366,7 +367,7 @@ export async function createZoneMembership(
       async prefix(after, quota) {
         const native = search();
         const budget = Math.min(order === 'id' ? 256 : 100, work.allowance().remaining.candidateKeys);
-        quota = Math.min(quota, budget - 1, order === 'id' ? 100 : 99);
+        quota = Math.min(quota, budget - 1, order === 'id' ? 100 : Math.min(99, input.pageSize ?? 20));
         if (quota < 1) return zoneUnavailable();
         if (order === 'id' && prepared.basis.nativeOwner) {
           const result = await native.sourcePrefix(prepared, {

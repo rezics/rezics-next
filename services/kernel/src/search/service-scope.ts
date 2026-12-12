@@ -1,12 +1,15 @@
 import { SearchOperationError } from './operation-outcomes.ts';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import { createSearchScopeSource } from './scope-source.ts';
-import type { SearchServiceContract } from './service-contract.ts';
+import type { SearchServiceContract, SearchServiceOptions } from './service-contract.ts';
+import type { WorkAllowance } from './scope-execution.ts';
+import { readZoneBookWindow, type CompleteBookWindow } from './zone-book-window.ts';
 import type { RealmSubjectSource } from '../content/index.ts';
 import type { SearchLibraryScopePort } from './library-scope-port.ts';
 
 export type SearchService = SearchServiceContract;
 export type ScopeRuntime = Omit<Parameters<typeof createSearchScopeSource>[0], 'evidence'> & {
+  publicFilters?: NonNullable<SearchServiceOptions['publicFilters']>;
   realmSubjectsForReader?: (reader: LeafOptions) => RealmSubjectSource | undefined;
   library?: SearchLibraryScopePort;
 };
@@ -24,6 +27,19 @@ export function registerSearchScopeRuntime(service: SearchService, runtime: Scop
   runtimes.set(service, runtime);
 }
 
+/** Only the constructor's installed public runtime can admit a complete Zone window. */
+export async function readCompleteBookWindow(
+  service: SearchService,
+  options: LeafOptions,
+  releaseDigest: string,
+  pageSize: number,
+  allowance: WorkAllowance,
+): Promise<CompleteBookWindow> {
+  const runtime = runtimes.get(service);
+  if (!runtime) throw new SearchOperationError('index_not_ready');
+  return readZoneBookWindow(runtime, options, releaseDigest, pageSize, allowance);
+}
+
 /**
  * Reuse the constructor's runtime and the caller's actual reader context. Runtime ownership
  * permits admission, not native readiness; the Source owns capability checks during preparation.
@@ -38,7 +54,12 @@ export function createSearchScopeForService(
 ): ReturnType<typeof createSearchScopeSource> {
   const runtime = runtimes.get(service);
   if (!runtime) throw new SearchOperationError('index_not_ready');
-  const { realmSubjects: installedSubjects, realmSubjectsForReader, ...scopeRuntime } = runtime;
+  const {
+    realmSubjects: installedSubjects,
+    realmSubjectsForReader,
+    publicFilters: _filters,
+    ...scopeRuntime
+  } = runtime;
   const realmSubjects = realmSubjectsForReader ? realmSubjectsForReader(options) : installedSubjects;
   return createSearchScopeSource({
     ...scopeRuntime,

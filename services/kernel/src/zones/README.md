@@ -34,8 +34,18 @@ eligibility remain with these owners. Only native concealed Sources are omitted;
 Structural Collection discovery uses `readCanonicalSourceState` and `seekCanonicalSourceGroup`, followed by
 `containsSubject` and its actual `CollectionAliasProgress`. This exposes the unfinished canonical group without
 pretending that the settled-only Collection prefix proved exhaustion. Native Scope collections use `sourcePrefix`.
-Catalogue UUID discovery uses `prefix`; common TypeList name/count discovery exclusively uses `orderedPrefix`
-and its real typed tuples. No public Search result page, UUID post-sort or local predicate interpreter is used.
+Catalogue UUID discovery uses `prefix`. General TypeList name and count discovery uses `orderedPrefix`
+and its real typed tuples. A direct Subject target can use a Search point observation of a saved catalogue
+union. An unsupported point proof falls back to the native streams and their progress.
+
+For an unmounted Book catalogue, `complete-book-window.ts` can share one complete type observation with
+the classification menu. Search must prove exhaustion within the slot, match the active native NAME keys
+to the pinned publication, and confirm the same identities and population before disclosure. The ordered
+read pays for the native window. The structural read checks the saved source, the original predicate and
+any selected narrowing on every key, again on final use. Only the complete original membership feeds the
+menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key sets through digests and
+must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
+cannot cover the next operation yields readiness without a partial document.
 
 `union.ts` discovers every source through a common covered watermark, merges only that settled range and tests
 current OR membership. One unfinished canonical group retains its actual owner progress before the frontier;

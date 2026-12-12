@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { channel } from 'node:diagnostics_channel';
 import type { Access, AccessConfig } from '../../../../services/kernel/src/request/access.ts';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -162,6 +163,8 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  /** Install the production public Search readers for a native Zone catalogue. */
+  bookCatalogue?: boolean;
   /** Report only source locations and failure classes for native Zone page preparation. */
   observeZonePage?: boolean;
   /** Bind one real private contribution recipient in the isolated Kernel database. */
@@ -897,6 +900,26 @@ async function startStack(): Promise<
   let commerceWorkClient: Promise<WorkClient> | undefined;
   let search: OpenSearch | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
+  const zoneDiagnostics = channel('rezics.zones.page.unavailable');
+  function zoneRefusal(value: unknown) {
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      !('code' in value) ||
+      !('frames' in value) ||
+      typeof value.code !== 'string' ||
+      !/^[a-z_]{1,50}$/.test(value.code) ||
+      !Array.isArray(value.frames)
+    )
+      return;
+    const frames = value.frames
+      .filter((line) => typeof line === 'string' && /^services\/kernel\/src\/[a-zA-Z0-9_./-]+\.ts:\d+:\d+$/.test(line))
+      .slice(0, 6);
+    reportStackProgress(`Native Zone refusal ${value.code} ${frames.join(' ')}`);
+  }
+  let catalogue:
+    | import('../../../../services/kernel/src/search/public-runtime.ts').DefaultPublicFilterRuntime
+    | undefined;
   const searchPrefix = `native-web-${randomBytes(12).toString('hex')}-`;
   const originalDatabaseUrl = process.env.DATABASE_URL;
   const postgresAttemptsDirectory = originalDatabaseUrl
@@ -975,6 +998,8 @@ async function startStack(): Promise<
         attempt(() => durableWorker?.stop()),
       ]);
       await attempt(() => discovery?.close());
+      zoneDiagnostics.unsubscribe(zoneRefusal);
+      await attempt(() => catalogue?.close());
       await attempt(() => consentServer?.close());
       consentServer = undefined;
       if (commerceWorkClient)
@@ -1313,6 +1338,12 @@ async function startStack(): Promise<
     const { subjectSource } = await import('../../../../services/kernel/src/semantic/search-source.ts');
     if (searchConfig) search = createOpenSearch(searchConfig.url);
     if (mixedDiscovery && !search) throw new Error('Native mixed Discovery requires OPENSEARCH_URL');
+    const catalogueModule =
+      process.env.NATIVE_WEB_BOOK_CATALOGUE === '1'
+        ? await import('../../../../services/kernel/src/search/public-runtime.ts')
+        : undefined;
+    if (catalogueModule) zoneDiagnostics.subscribe(zoneRefusal);
+    if (catalogueModule && !search) throw new Error('Native Book catalogue requires OPENSEARCH_URL');
     const discoveryModules = mixedDiscovery
       ? await Promise.all([
           import('../../../../services/kernel/src/search/default-discovery.ts'),
@@ -1410,6 +1441,12 @@ async function startStack(): Promise<
                 client: search,
                 prefix: searchConfig.prefix,
                 source: subjectSource(dependencies.pool, dependencies.routeKey),
+                ...(catalogueModule && {
+                  publicFilters: () => {
+                    if (!catalogue) throw new Error('Native catalogue Search has not composed Access');
+                    return catalogue;
+                  },
+                }),
                 cursors: dependencies.tokens!,
               })
             : observedDependencies.search;
@@ -1437,6 +1474,16 @@ async function startStack(): Promise<
             kernelAccess = access;
             observedDependencies.onAccessReady?.(access, viewerActions);
             composeLibraryDomain({ ...library, access });
+            if (catalogueModule && discoveryTarget) {
+              catalogue = catalogueModule.createDefaultPublicFilterRuntime({
+                pool: dependencies.pool,
+                routeKey: dependencies.routeKey,
+                access,
+                ...discoveryTarget,
+                clock: dependencies.clock ?? systemClock,
+                ...(searchConfig?.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
+              });
+            }
             if (discoveryModules && discoveryTarget) {
               const [{ createDefaultDiscoverySearch }, { createDiscoveryProducerEntry }, { composeSearchAccess }] =
                 discoveryModules;
@@ -2373,6 +2420,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
+    NATIVE_WEB_BOOK_CATALOGUE: options.bookCatalogue ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     NATIVE_WEB_OBSERVE_DISCOVERY: options.observeDiscovery ? '1' : '0',
     ...(options.commerce

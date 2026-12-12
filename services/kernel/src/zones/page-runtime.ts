@@ -18,6 +18,7 @@ import {
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import canonicalize from 'canonicalize';
+import { channel } from 'node:diagnostics_channel';
 import { isDeepStrictEqual } from 'node:util';
 import { admitGroup } from '../access/gates/admission.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
@@ -57,6 +58,7 @@ import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneR
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
 import { readZoneGeoList, zoneGeoTypeList, zoneNativeListCount } from './geo-list.ts';
 import { readBookClassifications, validateBookSelections } from './book-classification.ts';
+import { cataloguePoint, prepareCompleteBookWindow } from './complete-book-window.ts';
 import { readBookEditorial } from './book-editorial.ts';
 import { readZoneBookOrder } from './book-orders.ts';
 import { readZoneBookReviews } from './book-reviews.ts';
@@ -451,7 +453,8 @@ async function composeZonePage(
   let views: readonly string[] | undefined;
   let template: ZonePageResponse['template'] = { scope: 'route', key: route };
   const components: SessionComponent[] = [];
-  let direct: ZoneMembership | undefined;
+  let direct: Pick<ZoneMembership, 'basis' | 'contains'> | undefined;
+  let completeBooks: Awaited<ReturnType<typeof prepareCompleteBookWindow>>;
   let directPending: ZonePending | undefined;
   const retainCompleted =
     route !== null &&
@@ -474,12 +477,16 @@ async function composeZonePage(
   const position: ZonePagePosition = structuredClone(preparation.position);
   if ('subject' in input.body.target) {
     work.select('target', 'id', 1);
-    direct = await createZoneMembership(dependencies, base);
     const prior = position.reads.target;
-    const result = await direct.contains(
-      input.body.target.subject,
-      prior?.basis === direct.basis ? prior.pending : undefined,
-    );
+    const point = prior?.pending ? undefined : cataloguePoint(dependencies, base);
+    direct = point ?? (await createZoneMembership(dependencies, base));
+    const locator = input.body.target.subject;
+    let result = await direct.contains(locator, prior?.basis === direct.basis ? prior.pending : undefined);
+    if (point && result.value === 'not_proven') {
+      // The closed predicate reader cannot advance a deferred or non-catalogue leaf.
+      direct = await createZoneMembership(dependencies, base);
+      result = await direct.contains(locator);
+    }
     if (result.value === false) throw new ProblemError('not_found');
     if (result.value === 'not_proven') {
       directPending = result.pending;
@@ -555,14 +562,27 @@ async function composeZonePage(
       descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
       readCost(descriptor),
     );
-    const preparedMembership = await zoneTypeListMembership(dependencies, {
-      actor: input.actor,
-      at: selected.time,
-      deadline: input.deadline,
-      sources: selected.sources,
-      work,
-      descriptor,
-    });
+    const isCatalogue = catalogue && plan.nodes[catalogue.props.id] === key;
+    if (isCatalogue && descriptor.kind === 'search' && !descriptor.body.geo && descriptor.body.sort === 'name') {
+      completeBooks = await prepareCompleteBookWindow(dependencies, {
+        ...base,
+        key,
+        pageSize: readCost(descriptor),
+        selectionCount: selection?.filters?.filter(({ node }) => node === catalogue.props.id).length ?? 0,
+        source: parseFilter(typeListFilter(['schema:Book'], catalogue.props.filter)),
+        selected: parseFilter(descriptor.body.filter),
+      });
+    }
+    const preparedMembership =
+      (isCatalogue ? completeBooks?.list : undefined) ??
+      (await zoneTypeListMembership(dependencies, {
+        actor: input.actor,
+        at: selected.time,
+        deadline: input.deadline,
+        sources: selected.sources,
+        work,
+        descriptor,
+      }));
     if ('status' in preparedMembership) {
       if (preparation.replay) return zoneUnavailable();
       observed.set(zoneObservedReadKey(descriptor, languages), preparedMembership);
@@ -614,6 +634,7 @@ async function composeZonePage(
     const result = await readBookClassifications(dependencies, {
       ...base,
       node: catalogue.props.id,
+      ...(completeBooks ? { membership: completeBooks.menu } : {}),
       filter: typeListFilter(['schema:Book'], catalogue.props.filter),
       filters: selection?.filters,
       position,
@@ -859,6 +880,7 @@ async function composeZonePage(
       };
     }
   }
+  await completeBooks?.confirm();
   const following =
     !preparation.replay && prepared.some((read) => !read.position.exhausted) ? structuredClone(position) : undefined;
   if (following) {
@@ -909,6 +931,18 @@ export async function readZonePage(...args: Parameters<typeof composeZonePage>):
   } catch (cause) {
     const error = searchOperationProblem(cause);
     if (!(error instanceof ProblemError) || PROBLEMS[error.code].status !== 503) throw error;
+    // Keep transport failures private. A local observer can distinguish unavailable owners
+    // by source location without collecting SQL, request data, or exception messages.
+    const diagnostics = channel('rezics.zones.page.unavailable');
+    if (diagnostics.hasSubscribers && cause instanceof Error) {
+      const origin = cause.cause instanceof Error ? cause.cause : cause;
+      const frames = origin.stack
+        ?.split('\n')
+        .slice(1)
+        .flatMap((line) => line.match(/services\/kernel\/src\/[a-zA-Z0-9_./-]+\.ts:\d+:\d+/)?.[0] ?? [])
+        .slice(0, 6);
+      diagnostics.publish({ code: error.code, frames });
+    }
     throw new ProblemError(error.code, {
       ...(error.detail === undefined ? {} : { detail: error.detail }),
       ...(error.errors === undefined ? {} : { errors: error.errors }),

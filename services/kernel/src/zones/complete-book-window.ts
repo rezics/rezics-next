@@ -1,0 +1,164 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { FilterDocument } from '@rezics/filter';
+import { readCompleteBookWindow } from '../search/service-scope.ts';
+import { evaluateZoneCatalogue } from '../search/zone-catalogue-membership.ts';
+import {
+  bookListScopeFilter,
+  compareZoneKeys,
+  type createZoneMembership,
+  type ZoneCandidate,
+  type ZoneMembership,
+  type ZoneSourceDependencies,
+  type ZoneStream,
+  type ZoneVerdict,
+  zoneDigest,
+  zoneUnavailable,
+} from './membership.ts';
+
+type Base = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | 'deadline' | 'sources' | 'work'>;
+
+function match(dependencies: ZoneSourceDependencies, input: Base, filter: FilterDocument, ids: readonly string[]) {
+  const { actor, at, deadline, work, sources } = input;
+  return work.run((allowance) =>
+    evaluateZoneCatalogue(dependencies, {
+      actor,
+      at,
+      deadline,
+      releaseDigest: sources.releaseDigest,
+      filter,
+      ids,
+      allowance,
+    }),
+  );
+}
+
+/** An exact destination has no ordering or population to prepare. Resolve the entire OR once
+ * under the saved release, independently of the viewer-visible Subject fetched by the caller. */
+export function cataloguePoint(
+  dependencies: ZoneSourceDependencies,
+  input: Base,
+): Pick<ZoneMembership, 'basis' | 'contains'> | undefined {
+  const { sources } = input;
+  if (sources.mounts.length || !sources.scopes.length || sources.scopes.length > 16 || !dependencies.search) return;
+  const scopes = sources.scopes.map((saved) => ({ saved }));
+  const filter: FilterDocument = scopes.length === 1 ? scopes[0]! : { or: scopes };
+  return {
+    basis: zoneDigest({ sources, filter }),
+    async contains(id): Promise<ZoneVerdict> {
+      const result = await match(dependencies, input, filter, [id]);
+      if (result.values.length !== 1) return zoneUnavailable();
+      return { value: result.values[0]! };
+    },
+  };
+}
+
+// These locators live for this request only. A retained page still needs the same
+// complete population, the predicate proof and fresh authority on final use.
+function windowMembership(input: Base, basis: string, order: 'name' | 'id', rows: ZoneCandidate[]): ZoneMembership {
+  const admitted = new Set(rows.map(({ id }) => id));
+  const member = async (id: string): Promise<ZoneVerdict> =>
+    admitted.has(id) ? { value: true, source: 0 } : { value: false };
+  const stream: ZoneStream = {
+    basis: { release: input.sources.releaseDigest, basis },
+    member,
+    async prefix(after, quota) {
+      const remaining = after ? rows.filter(({ key }) => compareZoneKeys(order, key, after) > 0) : rows;
+      const page = remaining.slice(0, quota);
+      return { rows: page, covered: page.at(-1)?.key ?? after, exhausted: page.length === remaining.length };
+    },
+  };
+  return { streams: [stream], basis, order, prefixAvailable: () => true, contains: member };
+}
+
+/** The indexed Book type is an upper bound, never a Zone membership proof. Use a direct
+ * plan only when Search has exhausted that type in native name order. The structural
+ * classification read applies the original saved union and the selected conditions to
+ * this same population. A partial ordered list must never become the source of its menu. */
+export async function prepareCompleteBookWindow(
+  dependencies: ZoneSourceDependencies,
+  input: Base & {
+    key: string;
+    pageSize: number;
+    selectionCount: number;
+    source: FilterDocument;
+    selected: FilterDocument;
+  },
+) {
+  const { work, sources, key, pageSize, actor, at, deadline } = input;
+  const { search, access, routeKey } = dependencies;
+  if (!search || sources.mounts.length || !sources.scopes.length || sources.scopes.length > 16) return;
+  const source = bookListScopeFilter(sources.scopes, input.source);
+  const selected = bookListScopeFilter(sources.scopes, input.selected);
+  if (!source || !selected || pageSize < 1 || pageSize > 99) return;
+  const window = await work.run((allowance) =>
+    readCompleteBookWindow(
+      search,
+      { actor, nativeT: at, deadline, access, routeKey },
+      sources.releaseDigest,
+      pageSize,
+      allowance,
+    ),
+  );
+  if (!('rows' in window)) return;
+  work.orderedCost(1);
+  const ids = window.rows.map(({ id }) => id);
+  if (ids.length > pageSize || new Set(ids).size !== ids.length) return zoneUnavailable();
+  // Each selected value adds at most two term identities and one scheme lookup
+  // plus one association per work. Larger cohorts belong to the streaming path.
+  if (ids.length + 2 * input.selectionCount > 32 || (ids.length + 1) * input.selectionCount > 32) return;
+  const candidates: ZoneCandidate[] = window.rows.map(({ id, key }) => ({ id, key, source: 0 }));
+  for (const [index, row] of candidates.entries()) {
+    if (row.key.at(-1) !== row.id || (index && compareZoneKeys('name', candidates[index - 1]!.key, row.key) >= 0))
+      return zoneUnavailable();
+  }
+
+  const same = isDeepStrictEqual(source, selected);
+  async function observe() {
+    // The catalogue menu already has a structural read reservation. Account for every
+    // key and both predicate observations here, even when the result is empty.
+    work.select('book-classification', 'id', 16);
+    try {
+      if (!ids.length) return { included: [], visible: [] };
+      const included = (await match(dependencies, input, source!, ids)).values;
+      const visible = same ? included : (await match(dependencies, input, selected!, ids)).values;
+      if (
+        included.length !== ids.length ||
+        visible.length !== ids.length ||
+        included.includes('not_proven') ||
+        visible.includes('not_proven') ||
+        visible.some((value, index) => value === true && included[index] !== true)
+      )
+        return zoneUnavailable();
+      return { included, visible };
+    } finally {
+      work.select(key, 'name', pageSize);
+    }
+  }
+  const current = await observe();
+  const listRows = candidates.filter((_, index) => current.visible[index] === true);
+  const menuRows = candidates.flatMap<ZoneCandidate>(({ id }, index) =>
+    current.included[index] === true ? [{ id, key: [id], source: 0 }] : [],
+  );
+  // This is the entire proven source, before the selected tags. Only ID traversal
+  // uses this order. The list always uses the native names and ties, unchanged.
+  menuRows.sort((a, b) => compareZoneKeys('id', a.key, b.key));
+  const basis = { sources, window: window.basis };
+  return {
+    list: windowMembership(
+      input,
+      zoneDigest({ ...basis, selected, order: 'name', keys: listRows.map(({ id }) => id) }),
+      'name',
+      listRows,
+    ),
+    menu: windowMembership(
+      input,
+      zoneDigest({ ...basis, source, order: 'id', keys: menuRows.map(({ id }) => id) }),
+      'id',
+      menuRows,
+    ),
+    async confirm() {
+      if (!isDeepStrictEqual(current, await observe())) return zoneUnavailable();
+      await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
+    },
+  };
+}

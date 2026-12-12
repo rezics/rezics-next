@@ -25,7 +25,7 @@ let auth: NativeAuthStack;
 nativeBeforeAll(lifecycle, 360_000, async () => {
   await prepareNativeWebSearch('books-zone');
   await prepareNativeAuthMessages();
-  stack = await startNativeWebStack({ bundledClient: true, observeZonePage: true });
+  stack = await startNativeWebStack({ bundledClient: true, bookCatalogue: true, observeZonePage: true });
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
 nativeAfterAll(lifecycle, 180_000);

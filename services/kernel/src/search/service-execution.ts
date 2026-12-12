@@ -2907,6 +2907,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     source,
     release,
     clock,
+    ...(publicFilters ? { publicFilters } : {}),
     ...(realmRelease ? { realmRelease } : {}),
     ...(realmSubjects ? { realmSubjects } : {}),
     ...(realmSubjectsForReader ? { realmSubjectsForReader } : {}),
