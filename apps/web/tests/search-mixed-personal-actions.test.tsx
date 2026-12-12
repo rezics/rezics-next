@@ -545,7 +545,9 @@ test('a rejected Library edit preserves the draft, focus and Search URL', async 
 test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as const)(
   'live mixed host settles %s, retries only the aggregate read, and retires late completion',
   async (outcome) => {
-    const { window, host, root, client, close } = await mountDiscovery('/en/search?q=title&sort=name&kind=book#context');
+    const { window, host, root, client, close } = await mountDiscovery(
+      '/en/search?q=title&sort=name&kind=book#context',
+    );
     const reader = 'reader',
       credential = 'credential';
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });

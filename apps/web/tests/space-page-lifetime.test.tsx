@@ -19,7 +19,13 @@ type LocatedPage = Located & { readerOrigin?: ReaderOrigin };
 function namedPage(origin: ReaderOrigin, title = 'Garden by the sea', realmId = id): NamedPage {
   return {
     realm: {
-      id: realmId, address, title, visibility: 'public', boards: [], published: [], viewer: null,
+      id: realmId,
+      address,
+      title,
+      visibility: 'public',
+      boards: [],
+      published: [],
+      viewer: null,
       credentialMode: origin.kind === 'anonymous' ? 'anonymous' : 'session',
     },
     readerOrigin: origin,
@@ -135,7 +141,9 @@ test('missing or foreign provenance cannot enter a private route or silently ret
   }
   const failure = new Error('failed read');
   const before = visits.length;
-  named = async () => { throw failure; };
+  named = async () => {
+    throw failure;
+  };
   await expect(readNamedRealm(visit(), address)).rejects.toBe(failure);
   expect(visits.length - before).toBe(1);
 });
@@ -217,7 +225,10 @@ test('management follows a named address only if it still belongs to the request
   named = async () => namedPage(reader, 'Another Realm', 'different-id');
   const result = await readRealmById(visit(), id).catch((error) => error);
   expect(isNotFound(result)).toBe(true);
-  expect(visits).toEqual([{ realmId: id, credentialMode: 'session' }, { address, credentialMode: 'session' }]);
+  expect(visits).toEqual([
+    { realmId: id, credentialMode: 'session' },
+    { address, credentialMode: 'session' },
+  ]);
   locate = async () => ({ kind: 'page', page: namedPage(reader), readerOrigin: reader });
   const request = visit();
   const home = await readRealmById(request, id);

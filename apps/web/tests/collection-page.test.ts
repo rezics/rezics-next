@@ -119,7 +119,8 @@ test('the public header names the curator and only reports supplied totals', asy
     hero.querySelectorAll('button'),
     (button) => button.getAttribute('aria-label') ?? button.textContent,
   );
-  for (const label of [m.reaction_like(), m.library_subject_save(), m.report_action()]) expect(buttons).not.toContain(label);
+  for (const label of [m.reaction_like(), m.library_subject_save(), m.report_action()])
+    expect(buttons).not.toContain(label);
   const title = '長い題名でも省略せずに読める本のコレクション — A long collection title without truncation';
   const known = renderedDocument(await render({ ...page, title, memberCount: 4 }));
   expect(known.querySelector('h1')?.textContent).toBe(title);

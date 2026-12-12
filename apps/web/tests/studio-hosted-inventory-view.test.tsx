@@ -132,7 +132,9 @@ test('overview stays short and history separates catalogue visibility from relea
   try {
     const overview = screen.render('overview');
     expect(overview.getAllByRole('listitem')).toHaveLength(3);
-    expect(overview.getByRole('link', { name: m.studio_account_open_books() }).getAttribute('href')).toContain('books=1');
+    expect(overview.getByRole('link', { name: m.studio_account_open_books() }).getAttribute('href')).toContain(
+      'books=1',
+    );
     expect(overview.queryByRole('link', { name: m.studio_root_append_entry() })).toBeNull();
     expect(overview.queryByRole('button', { name: m.studio_book_history_show() })).toBeNull();
 

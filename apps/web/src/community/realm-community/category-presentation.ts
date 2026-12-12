@@ -25,19 +25,24 @@ export const categoryPresentation = {
     description: () => m.rwcatbrowse_concept_about(),
     accent: 'border-s-chart-3',
   },
-} satisfies Record<RealmPublicationCategory, {
-  icon: LucideIcon;
-  title: () => string;
-  description: () => string;
-  accent: string;
-}>;
+} satisfies Record<
+  RealmPublicationCategory,
+  {
+    icon: LucideIcon;
+    title: () => string;
+    description: () => string;
+    accent: string;
+  }
+>;
 
 export function subjectTitle(subject: PublishedSubject, locale: string) {
   return (
     subject.labels[locale]?.trim() ||
     subject.label?.trim() ||
     subject.labels.en?.trim() ||
-    Object.values(subject.labels).find((label) => label.trim())?.trim()
+    Object.values(subject.labels)
+      .find((label) => label.trim())
+      ?.trim()
   );
 }
 

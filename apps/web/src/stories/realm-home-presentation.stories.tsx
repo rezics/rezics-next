@@ -88,9 +88,10 @@ function Home({ state }: { state: SourceState }) {
   if (isNotFound(query.error)) return <NotFoundPage />;
   if (!query.data) return <p role="status">{m.realm_shelf_unavailable()}</p>;
   if (orphan) return <RealmPage page={query.data.page} realmClaimAdapter={query.data.claimAdapter} />;
-  const realm = state === 'unavailable'
-    ? { ...query.data.page.realm, presentation: { state: 'unavailable', value: null } as const }
-    : query.data.page.realm;
+  const realm =
+    state === 'unavailable'
+      ? { ...query.data.page.realm, presentation: { state: 'unavailable', value: null } as const }
+      : query.data.page.realm;
   return (
     <RealmHomeHeader
       realm={realm}

@@ -12,22 +12,22 @@ import { PageStory } from '../../page';
 const { accountId } = ownDraftStoryIds;
 const draft = ownDraftStoryEntry({ title: 'How we mapped the winter shoreline' });
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const titles = ['war-and-peace', 'les-miserables'].map((key) => classicBooks.find((book) => book.key === key)!.title.en!);
+const titles = ['war-and-peace', 'les-miserables'].map(
+  (key) => classicBooks.find((book) => book.key === key)!.title.en!,
+);
 const books: HostedOwnerInventory = {
   scope: { kind: 'all-homes', route: 1, crossHome: 'complete' },
   viewer: { accountId, authnEpoch: 7 },
-  items: titles.map(
-    (title, i): HostedOwnerInventory['items'][number] => ({
-      title,
-      catalogueId: id(10 + i),
-      threadId: id(20 + i),
-      postRevisionId: id(30 + i),
-      headRevisionId: id(40 + i),
-      postVisibility: i === 0 ? 'draft' : 'published',
-      publicationId: i === 0 ? null : id(50),
-      createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
-    }),
-  ),
+  items: titles.map((title, i): HostedOwnerInventory['items'][number] => ({
+    title,
+    catalogueId: id(10 + i),
+    threadId: id(20 + i),
+    postRevisionId: id(30 + i),
+    headRevisionId: id(40 + i),
+    postVisibility: i === 0 ? 'draft' : 'published',
+    publicationId: i === 0 ? null : id(50),
+    createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
+  })),
   nextCursor: null,
 };
 

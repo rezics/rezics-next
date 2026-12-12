@@ -55,9 +55,7 @@ function subjectWindow(placeId: string, title: string, subject: PublicationSubje
         label: { value: label, language: 'en' },
         source: { partition: 0, epoch: 1, position: '1' },
       },
-      place: global
-        ? { kind: 'global', id: placeId }
-        : { kind: 'realm', id: placeId, title, headRevisionId: id(701) },
+      place: global ? { kind: 'global', id: placeId } : { kind: 'realm', id: placeId, title, headRevisionId: id(701) },
       kind,
     },
     entry: {
@@ -532,9 +530,10 @@ test.each(['discussion', 'review'] as const)(
       subject,
       preparedSubject: ownerA.subject,
     });
-    const region = kind === 'discussion'
-      ? `discussion?realm=${placeId}#subject-community-threads`
-      : 'reviews#subject-community-reviews';
+    const region =
+      kind === 'discussion'
+        ? `discussion?realm=${placeId}#subject-community-threads`
+        : 'reviews#subject-community-reviews';
     const returnTo = `/en/subjects/${subject.id}/faye-valentine/${region}`;
     const browser = await mountCompositions(client, [{ key: kind, page, returnTo }]);
     try {
@@ -867,9 +866,7 @@ test.each([
   const browser = await mountCompositions(client, [{ key: change, page: loaded.page }]);
   try {
     await browser.render();
-    await browser.settle(
-      () => !!browser.title() && browser.host.textContent?.includes(loaded.title) === true,
-    );
+    await browser.settle(() => !!browser.title() && browser.host.textContent?.includes(loaded.title) === true);
     if (change === 'query-error') {
       await client
         .fetchQuery({
@@ -917,9 +914,7 @@ test('final unmount retires an outstanding review read without restoring private
     subject: { id: id(71), label: 'Private pending subject', kind: 'review' },
     preparedSubject: ownerA.subject,
   });
-  const browser = await mountCompositions(client, [
-    { key: 'unmount-review', page: loaded.page },
-  ]);
+  const browser = await mountCompositions(client, [{ key: 'unmount-review', page: loaded.page }]);
   try {
     await browser.render();
     await browser.settle(() => browser.voteReads.length === 1 && !!browser.editor());

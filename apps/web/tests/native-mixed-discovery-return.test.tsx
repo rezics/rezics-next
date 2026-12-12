@@ -384,7 +384,10 @@ test('repeated Next shares one native read, replaces the page and rejects oversi
   const next = { ...selection, cursor: 'opaque-next' };
   nativePage = { ...nativePage, feedItems: rows.slice(1), next: null };
   await controller.load(next);
-  expect(calls).toEqual([{ ...selection, limit: 20 }, { ...next, limit: 20 }]);
+  expect(calls).toEqual([
+    { ...selection, limit: 20 },
+    { ...next, limit: 20 },
+  ]);
   expect(controller.snapshot().result).toEqual({ state: 'ready', page: nativePage });
 
   nativePage = { ...nativePage, feedItems: Array.from({ length: HOME_FEED_LIMIT + 1 }, () => rows[0]!) };

@@ -30,7 +30,11 @@ const actions = await import('../src/community/realm-actions');
 mock.module('../src/community/realm-actions', () => ({
   ...actions,
   readRealmPage: async () => ({ ...page, readerOrigin: { kind: 'signed-in', subject: 'reader' } }),
-  readRealmPublications: async ({ data }: { data: { category?: 'characters'; cursor?: string; credentialMode: string } }) => {
+  readRealmPublications: async ({
+    data,
+  }: {
+    data: { category?: 'characters'; cursor?: string; credentialMode: string };
+  }) => {
     const readerOrigin = { kind: 'signed-in', subject: 'reader' };
     const category = data.category ? { key: data.category, id: identity(3) } : undefined;
     if (data.credentialMode !== 'session') return { kind: 'denied', readerOrigin };
@@ -53,7 +57,8 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = a
 const { useCommunityApplication } = await import('../src/session/community-application');
 const { RealmShelf } = await import('../src/community/realm-page');
 const { CategoryShelf } = await import('../src/community/realm-community/category-shelf');
-const { captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } = await import('../src/community/realm-page-lifetime');
+const { captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
+  await import('../src/community/realm-page-lifetime');
 const { addressedRealmQuery } = await import('../src/community/realm-queries');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
@@ -81,7 +86,10 @@ const page: RealmPageData = {
   },
 };
 const deferred = () => Promise.withResolvers<ShelfPage<ReturnType<typeof added>>>();
-const reads: Record<'characters' | 'publications', ReturnType<typeof deferred>[]> = { characters: [], publications: [] };
+const reads: Record<'characters' | 'publications', ReturnType<typeof deferred>[]> = {
+  characters: [],
+  publications: [],
+};
 const cursors: (string | undefined)[] = [];
 function read(kind: 'characters' | 'publications', input: { cursor?: string }) {
   const response = deferred();
@@ -178,7 +186,11 @@ const section = (kind: string) =>
     .querySelector<HTMLElement>(kind === 'characters' ? '#realm-characters-heading' : '#realm-published-heading')!
     .closest('section')!;
 function continuation(kind: string) {
-  const labels = [m.realm_shelf_retry(), m.realm_shelf_restart(), kind === 'characters' ? m.inbox_load_more() : m.realm_publications_more()];
+  const labels = [
+    m.realm_shelf_retry(),
+    m.realm_shelf_restart(),
+    kind === 'characters' ? m.inbox_load_more() : m.realm_publications_more(),
+  ];
   return [...section(kind).querySelectorAll('button')].find((node) => labels.includes(node.textContent?.trim() ?? ''));
 }
 async function activate(kind: string, pointer = false) {
@@ -188,7 +200,11 @@ async function activate(kind: string, pointer = false) {
     node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: pointer ? 1 : 0 }));
   });
 }
-async function accept(kind: 'characters' | 'publications', items: ReturnType<typeof added>[], next: string | null = null) {
+async function accept(
+  kind: 'characters' | 'publications',
+  items: ReturnType<typeof added>[],
+  next: string | null = null,
+) {
   await settle(() => reads[kind].at(-1)!.resolve({ kind: 'page', items, next, unavailable: 1 }));
 }
 const announcement = (kind: string) => section(kind).querySelector('.sr-only[role="status"]')!.textContent;

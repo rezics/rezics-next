@@ -72,7 +72,12 @@ export function CollectionPreview({
           : (subjectHrefFor?.(target) ?? subjectHref(target, locale).href);
         const kind = memberKindLabel?.(subject.type);
         return (
-          <li key={id} data-collection-member-id={id} data-subject-type={subject.type} className="min-w-0 wrap-anywhere">
+          <li
+            key={id}
+            data-collection-member-id={id}
+            data-subject-type={subject.type}
+            className="min-w-0 wrap-anywhere"
+          >
             <a href={href} lang={subject.label?.language} className="text-primary underline underline-offset-4">
               <bdi>{target.label || m.subject_value_unlabelled({}, options)}</bdi>
             </a>

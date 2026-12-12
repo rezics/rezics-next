@@ -295,7 +295,9 @@ test('an accepted answer links to its immutable revision and only a disclosed re
   card.innerHTML = renderToStaticMarkup(
     <AcceptedAnswerCard answer={{ postId: selected.id, revisionId: selected.revisionId, excerpt: null }} locale="en" />,
   );
-  expect(card.querySelector('a')?.getAttribute('href')).toBe(`/en/posts/${selected.id}/revisions/${selected.revisionId}`);
+  expect(card.querySelector('a')?.getAttribute('href')).toBe(
+    `/en/posts/${selected.id}/revisions/${selected.revisionId}`,
+  );
 
   const visit = await mount();
   try {

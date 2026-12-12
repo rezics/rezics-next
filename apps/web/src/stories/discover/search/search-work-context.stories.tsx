@@ -139,13 +139,14 @@ function work(index: number, type: string, property?: string): DiscoveryHit {
     labels: { en: 'Echo', ja: 'こだま' },
     aliases: { en: ['An echo across the valley'] },
     descriptions: {
-      en: [
-        'A radio producer hears her own voice in a recording made before she was born.',
-        'A mountain guide follows the sound of a bell to a village abandoned for fifty years.',
-        'Two sisters return to the valley to make a film about their childhood.',
-        'The illustrated anniversary edition with a fold-out map of the valley.',
-        'A field recording of voices and birdsong in the upper valley.',
-      ][index - 1] ?? 'A new translation of the valley stories.',
+      en:
+        [
+          'A radio producer hears her own voice in a recording made before she was born.',
+          'A mountain guide follows the sound of a bell to a village abandoned for fifty years.',
+          'Two sisters return to the valley to make a film about their childhood.',
+          'The illustrated anniversary edition with a fold-out map of the valley.',
+          'A field recording of voices and birdsong in the upper valley.',
+        ][index - 1] ?? 'A new translation of the valley stories.',
     },
     ...(workContext === undefined ? {} : { workContext }),
     ...(property

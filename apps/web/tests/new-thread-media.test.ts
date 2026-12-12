@@ -257,10 +257,7 @@ const fake = Bun.serve({
           createHash('sha256').update(verifier).digest('base64url') !== grant.challenge
         )
           return json({ error: 'invalid_grant' }, 400);
-        return issue(
-          { sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false },
-          grant.nonce,
-        );
+        return issue({ sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false }, grant.nonce);
       }
       if (form.get('grant_type') === 'refresh_token') {
         const family = families.get(form.get('refresh_token') ?? '');

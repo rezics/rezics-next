@@ -154,7 +154,11 @@ const prepareOrphanedRealm = preparedSource('orphaned');
 export const LongLocalizedName: Story = {
   name: 'Long community name · German',
   render: () => (
-    <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm?view=catalogue" prepareFixture={prepareLongLocalizedName} />
+    <PageStory
+      visitor="Signed Out"
+      path="/realms/by-address/readers-realm?view=catalogue"
+      prepareFixture={prepareLongLocalizedName}
+    />
   ),
   globals: { locale: 'de' },
   play: async (context) => {
@@ -166,7 +170,11 @@ export const LongLocalizedName: Story = {
 export const UnreadableRealm: Story = {
   name: 'Catalogue unavailable for an orphaned Realm',
   render: () => (
-    <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm?view=catalogue" prepareFixture={prepareOrphanedRealm} />
+    <PageStory
+      visitor="Signed Out"
+      path="/realms/by-address/readers-realm?view=catalogue"
+      prepareFixture={prepareOrphanedRealm}
+    />
   ),
   play: async ({ canvasElement }) => {
     const region = await catalogue(canvasElement);

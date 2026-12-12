@@ -108,7 +108,11 @@ test('anonymous, replaced and unavailable readers never turn projection omission
 
 function renderViewer(projection: Parameters<typeof CollectionMemberViewerDetails>[0]['projection'], index = 0) {
   return renderToStaticMarkup(
-    createElement(CollectionMemberViewerDetails, { member: members[index] as CollectionMember, projection, liked: true }),
+    createElement(CollectionMemberViewerDetails, {
+      member: members[index] as CollectionMember,
+      projection,
+      liked: true,
+    }),
   );
 }
 

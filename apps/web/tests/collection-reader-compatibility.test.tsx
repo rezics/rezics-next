@@ -73,7 +73,10 @@ test('late private reads cannot replace or evict a newer My Realms window at the
     started.resolve();
     return pending.promise;
   };
-  const obsolete = client.fetchQuery(myRealmsQuery(undefined, previous)).then(() => 'accepted', () => 'retired');
+  const obsolete = client.fetchQuery(myRealmsQuery(undefined, previous)).then(
+    () => 'accepted',
+    () => 'retired',
+  );
   await started.promise;
   client.setQueryData(['session'], { ...session, csrfToken: 'new-token' });
   const current = await captureMyRealmsCaller(client, input());

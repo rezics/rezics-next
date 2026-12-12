@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-
 test("Tombstone renders a reference to a deleted or withheld record in the place and size the record would take (a post, a card in a grid or row, a list row), with its kind's message and no title, author, cover or link of the record", async () => {
   const { Tombstone } = await import('../src/components/tombstone.tsx');
   for (const shape of ['post', 'card', 'row'] as const) {

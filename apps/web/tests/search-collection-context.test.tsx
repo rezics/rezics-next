@@ -216,7 +216,9 @@ test('real mixed row retains cover/count, actual curator/member links and honest
 });
 
 test('mounted Search uses one aggregate read, native command results and terminal reader/source lifetimes without changing the visit', async () => {
-  const { window, host, root, client, close } = await mountDiscovery('/en/search?q=title&cursor=same-continuation#context');
+  const { window, host, root, client, close } = await mountDiscovery(
+    '/en/search?q=title&cursor=same-continuation#context',
+  );
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'credential' });
   client.setQueryData(viewerExposureQuery({ subject: reader, id: 1 }).queryKey, { subject: reader, admitted });
   let source: DiscoveryState = { status: 'ready', page: page() };

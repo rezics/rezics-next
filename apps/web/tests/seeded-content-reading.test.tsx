@@ -153,7 +153,8 @@ test('pin advice belongs to the selected Realm, reader and current pin revision'
     { ...response, viewer: { ...response.viewer, id: crypto.randomUUID() } },
     { ...response, pinRevision: String(Number(preview.pinRevision) + 1) },
     { ...response, threads: response.threads.slice(1) },
-  ]) expect(receiveBoardPinAdvice(query, 200, invalid).state).toBe('unavailable');
+  ])
+    expect(receiveBoardPinAdvice(query, 200, invalid).state).toBe('unavailable');
 });
 
 test('a Realm reading page binds author evidence and images to the selected revision and keeps its return address', async () => {

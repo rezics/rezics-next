@@ -493,9 +493,10 @@ export const RowAnnouncements: Story = {
   play: async ({ canvasElement }) => {
     const row = within(await within(canvasElement).findByRole('listitem'));
     const link = row.getByRole('link', {
-      name: (name) => [m.inbox_notice_reply_summary(), reply.actorName, reply.context, m.inbox_notice_unread()].every(
-        (part) => name.includes(part),
-      ),
+      name: (name) =>
+        [m.inbox_notice_reply_summary(), reply.actorName, reply.context, m.inbox_notice_unread()].every((part) =>
+          name.includes(part),
+        ),
     });
     await expect(link).toHaveAttribute('href', reply.href);
     await userEvent.tab();

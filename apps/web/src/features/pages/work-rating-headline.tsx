@@ -4,7 +4,13 @@ import { m } from '../../paraglide/messages.js';
 import { OverviewContext } from './overview-context';
 import { ReadingDomainContext } from './reading-overview';
 import { bookRatingText, bookStarUnits } from './book-rating-stars';
-import { displayRating, hasPublicMean, PUBLIC_RATING_SCALE, suppliedRatingSources, validRatingUnits } from './subject-ratings';
+import {
+  displayRating,
+  hasPublicMean,
+  PUBLIC_RATING_SCALE,
+  suppliedRatingSources,
+  validRatingUnits,
+} from './subject-ratings';
 import { RatingControlContext, RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 
 export function BookRatingLink({ subjectId, locale }: { subjectId: string; locale: string }) {
@@ -18,10 +24,19 @@ export function BookRatingLink({ subjectId, locale }: { subjectId: string; local
   const own = control?.own;
   const score =
     page?.context?.population.kind !== 'realm' &&
-    control?.session === 'signed-in' && control.subjectId === subjectId && control.locale === locale &&
-    binding?.subjectId === subjectId && binding.locale === locale && binding.isCurrent() &&
-    own?.reader === binding.reader && own.kind === 'ready' && !own.provisional && own.units !== null &&
-    question?.kind === 'ready' && bookStarUnits(question.value) && validRatingUnits(own.units, question.value.scale)
+    control?.session === 'signed-in' &&
+    control.subjectId === subjectId &&
+    control.locale === locale &&
+    binding?.subjectId === subjectId &&
+    binding.locale === locale &&
+    binding.isCurrent() &&
+    own?.reader === binding.reader &&
+    own.kind === 'ready' &&
+    !own.provisional &&
+    own.units !== null &&
+    question?.kind === 'ready' &&
+    bookStarUnits(question.value) &&
+    validRatingUnits(own.units, question.value.scale)
       ? displayRating(own.units, question.value.scale)
       : null;
   return (

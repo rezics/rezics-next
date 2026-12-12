@@ -78,9 +78,9 @@ test('reviewed reads keep their exact frontier and native read-only advice', asy
     state: 'unavailable',
   });
   expect(publicationSignalsReadKey(input)).not.toBe(publicationSignalsReadKey({ placeId, cursor }));
-  expect(
-    new URL(publicationSignalsHref(placeId, cursor, 'reviewed'), 'https://site.invalid').searchParams,
-  ).toEqual(new URLSearchParams({ state: 'reviewed', cursor }));
+  expect(new URL(publicationSignalsHref(placeId, cursor, 'reviewed'), 'https://site.invalid').searchParams).toEqual(
+    new URLSearchParams({ state: 'reviewed', cursor }),
+  );
 });
 
 test('one private exact native GET preserves an opaque cursor and strips unknown evidence', async () => {

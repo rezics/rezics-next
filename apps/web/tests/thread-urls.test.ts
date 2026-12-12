@@ -48,11 +48,9 @@ const fake = Bun.serve({
     };
     if (path === `/v1/threads/${thread.id}`) return Response.json({ thread: current });
     if (path === `/v1/threads/${thread.id}/reading-page`) {
-      const page = authoredReadingPage(
-        current as ReadingPage['thread'],
-        [reply] as ReadingPage['replies']['items'],
-        [author],
-      );
+      const page = authoredReadingPage(current as ReadingPage['thread'], [reply] as ReadingPage['replies']['items'], [
+        author,
+      ]);
       page.query.cursor = url.searchParams.get('cursor');
       page.replies.next = page.query.cursor ? null : 'page-two';
       return Response.json(page);

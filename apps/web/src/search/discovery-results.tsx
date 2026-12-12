@@ -319,11 +319,7 @@ export function DiscoveryResults({
                 />
               ) : null}
               {viewerRows.get(discoveryKey(hit)) ? (
-                <ViewerFactsRow
-                  row={viewerRows.get(discoveryKey(hit))!}
-                  question={viewerQuestion}
-                  locale={locale}
-                />
+                <ViewerFactsRow row={viewerRows.get(discoveryKey(hit))!} question={viewerQuestion} locale={locale} />
               ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 empty:hidden sm:ms-6">
@@ -335,7 +331,9 @@ export function DiscoveryResults({
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {
-                      const contextLabel = localizedLabel(context.labels, locale).text || m.subject_value_unlabelled({}, messageOptions(locale));
+                      const contextLabel =
+                        localizedLabel(context.labels, locale).text ||
+                        m.subject_value_unlabelled({}, messageOptions(locale));
                       return (
                         <li key={context.id}>
                           <a

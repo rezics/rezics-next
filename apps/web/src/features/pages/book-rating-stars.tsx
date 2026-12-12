@@ -19,9 +19,15 @@ export function bookStarUnits(question: RatingQuestion): number[] | undefined {
 export function bookRatingText(score: number, locale: string) {
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  return m.subject_ratings_yours({
-    score: m.rating_public_mean({ mean: number.format(score), maximum: number.format(PUBLIC_RATING_SCALE.max) }, options),
-  }, options);
+  return m.subject_ratings_yours(
+    {
+      score: m.rating_public_mean(
+        { mean: number.format(score), maximum: number.format(PUBLIC_RATING_SCALE.max) },
+        options,
+      ),
+    },
+    options,
+  );
 }
 
 function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {

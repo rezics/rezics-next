@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-
 test('Tombstone accepts an unavailable reason, the default, which says only that the item is not available and claims no reason, for a reference whose record the reader cannot see or that no longer exists', async () => {
   const { Tombstone } = await import('../src/components/tombstone.tsx');
   for (const shape of ['post', 'card', 'row'] as const) {

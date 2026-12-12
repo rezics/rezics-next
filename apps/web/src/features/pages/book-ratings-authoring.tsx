@@ -132,10 +132,7 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
             <AvatarImage alt="" src={avatarUrl} />
           </Avatar>
         ) : null}
-        <div
-          data-slot="book-ratings-actions"
-          className="flex w-full min-w-0 flex-wrap items-start gap-x-7 gap-y-3"
-        >
+        <div data-slot="book-ratings-actions" className="flex w-full min-w-0 flex-wrap items-start gap-x-7 gap-y-3">
           <div className="min-w-0 max-w-sm">
             {question?.kind === 'ready' && personal ? (
               <SubjectRatingControl

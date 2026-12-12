@@ -654,15 +654,16 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           {options.headerActions}
         </div>
         {aliases.length > 0 && !literary && (
-          <details
-            data-slot="subject-aliases"
-            className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1"
-          >
+          <details data-slot="subject-aliases" className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1">
             <NativeDisclosureSummary className="w-fit text-muted-foreground">
               {options.messages.aliases}
             </NativeDisclosureSummary>
             <div lang={aliasLanguage} className="pt-2 wrap-anywhere">
-              <MetaLine items={aliases.map((alias) => <bdi key={alias}>{alias}</bdi>)} />
+              <MetaLine
+                items={aliases.map((alias) => (
+                  <bdi key={alias}>{alias}</bdi>
+                ))}
+              />
             </div>
           </details>
         )}

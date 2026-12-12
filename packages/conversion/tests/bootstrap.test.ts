@@ -34,7 +34,9 @@ for (const [source, convert, revision, input] of [
     expect(bootstrap.proposals).toHaveLength(1);
     const claim = bootstrap.proposals[0]!;
     if (claim.op !== 'create') throw new Error('Expected claim');
-    expect(Object.keys(claim.subject).every((k) => ['type', 'labels', 'descriptions', 'aliases'].includes(k))).toBe(true);
+    expect(Object.keys(claim.subject).every((k) => ['type', 'labels', 'descriptions', 'aliases'].includes(k))).toBe(
+      true,
+    );
     expect(checkBatchWrite({ commands: bootstrap.proposals })).toEqual([]);
     expect(claim.source.converter_revision).toBe(revision);
 

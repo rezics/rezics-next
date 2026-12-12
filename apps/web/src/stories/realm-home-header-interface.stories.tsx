@@ -66,8 +66,7 @@ async function loadExample() {
         const response = await appearanceRecording(request, snapshot);
         if (!response) throw new Error(`Unexpected header request: ${request.url}`);
         const { status, ...body } = response;
-        if (body.realm && typeof body.realm === 'object')
-          body.realm = { ...body.realm, summary: description };
+        if (body.realm && typeof body.realm === 'object') body.realm = { ...body.realm, summary: description };
         if (body.presentation && typeof body.presentation === 'object')
           body.presentation = { ...body.presentation, description };
         return Response.json(body, { status });

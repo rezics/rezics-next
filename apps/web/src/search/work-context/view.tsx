@@ -62,7 +62,9 @@ export function WorkContextView({
     if (!label.text || !content) return null;
     return (
       <>
-        <bdi lang={label.lang}>{label.text}</bdi>{' · '}{content}
+        <bdi lang={label.lang}>{label.text}</bdi>
+        {' · '}
+        {content}
       </>
     );
   }
@@ -78,7 +80,9 @@ export function WorkContextView({
           {content}
           {qualifiers.length ? (
             <ul className="ms-4 space-y-1 text-muted-foreground">
-              {qualifiers.map((qualifier, index) => <li key={index}>{qualifier}</li>)}
+              {qualifiers.map((qualifier, index) => (
+                <li key={index}>{qualifier}</li>
+              ))}
             </ul>
           ) : null}
         </li>

@@ -67,11 +67,7 @@ function ReviewRow({
         ) : null}
       </span>
       {target ? (
-        <SubjectMeta
-          type={localizedLabel(targetTypes?.[target.type] ?? {}, locale)}
-          year={undefined}
-          locale={locale}
-        />
+        <SubjectMeta type={localizedLabel(targetTypes?.[target.type] ?? {}, locale)} year={undefined} locale={locale} />
       ) : null}
     </div>
   );

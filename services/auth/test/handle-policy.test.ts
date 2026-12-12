@@ -37,20 +37,7 @@ test('signup admits only Access claim handles to Turnstile and stages nothing on
     },
   });
   try {
-    const invalid = [
-      'a',
-      'ab',
-      'abc_',
-      'abc-',
-      '_abc',
-      '-abc',
-      ' abc',
-      'abc ',
-      'abc\n',
-      'a b',
-      'a'.repeat(65),
-      'éaa',
-    ];
+    const invalid = ['a', 'ab', 'abc_', 'abc-', '_abc', '-abc', ' abc', 'abc ', 'abc\n', 'a b', 'a'.repeat(65), 'éaa'];
     const valid = ['ABC', 'f-0', 'a_B', 'a'.repeat(64)];
     for (const handle of [...invalid, ...valid]) {
       const allowed = valid.includes(handle);

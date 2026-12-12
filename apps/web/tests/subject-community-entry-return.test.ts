@@ -88,12 +88,7 @@ const followHost = createSearchLibraryActionHost({
   FollowTarget: ({ targetId }) => createElement('button', { 'data-follow-target': targetId }, 'Follow'),
 });
 
-async function mountedSection(
-  region: CommunityRegion,
-  entry: string,
-  paged: boolean,
-  book = false,
-): Promise<string> {
+async function mountedSection(region: CommunityRegion, entry: string, paged: boolean, book = false): Promise<string> {
   const node = book ? 'reviews' : 'threads';
   const community: SubjectCommunity = {
     regions: book ? { review: region } : { discussion: region },
@@ -197,7 +192,9 @@ test('the opened discussion returns to the exact overview or continued Subject w
   expect(subjectPublicationReturn(returnTo, [threadId], 'en')).toBeUndefined();
   expect(subjectPublicationReturn(returnTo, [subjectId], 'ja')).toBeUndefined();
   expect(subjectPublicationReturn(`https://outside.test${returnTo}`, [subjectId], 'en')).toBeUndefined();
-  expect(subjectPublicationReturn(`${book}?board=invalid#subject-community-threads`, [subjectId], 'en')).toBeUndefined();
+  expect(
+    subjectPublicationReturn(`${book}?board=invalid#subject-community-threads`, [subjectId], 'en'),
+  ).toBeUndefined();
 });
 
 test('a Global region drops previous Realm and pagination coordinates and refuses an invalid anchor', () => {

@@ -41,7 +41,10 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
         context: {
           subjectId,
           subjectLabel: 'The Atlas of Borrowed Days',
-          place: placeId === GLOBAL ? { kind: 'global', id: GLOBAL } : { kind: 'realm', id: placeId, title: 'Reading Realm' },
+          place:
+            placeId === GLOBAL
+              ? { kind: 'global', id: GLOBAL }
+              : { kind: 'realm', id: placeId, title: 'Reading Realm' },
         },
         request: {
           kind: 'subjectThreads',

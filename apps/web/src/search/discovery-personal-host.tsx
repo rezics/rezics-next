@@ -588,7 +588,9 @@ export function useDiscoveryPersonalResults(input: {
             target.question.id !== QUESTION
           ? { state: 'unsupported' as const }
           : { state: 'ready' as const, set: true, clear: true };
-    const canEditEntry = entry.state === 'ready' && target.entry.state !== 'unavailable' &&
+    const canEditEntry =
+      entry.state === 'ready' &&
+      target.entry.state !== 'unavailable' &&
       ((entry.save && entry.states.length > 0) || (entry.remove && target.entry.state === 'present'));
     const canRate = vote.state === 'ready' && target.vote.state !== 'unavailable';
     if (!canEditEntry && !canRate) return null;

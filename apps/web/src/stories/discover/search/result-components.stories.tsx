@@ -1,4 +1,10 @@
-import { reviewBooks, reviewCover, reviewCreators, reviewDate, reviewId as fixtureId } from '../../../kernel/fixtures/collection-showcase';
+import {
+  reviewBooks,
+  reviewCover,
+  reviewCreators,
+  reviewDate,
+  reviewId as fixtureId,
+} from '../../../kernel/fixtures/collection-showcase';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, within } from 'storybook/test';
@@ -40,7 +46,14 @@ const subjects: ResultHit[] = [
       state: 'current',
       source: { id: bookId, revision: 1 },
       query: '0'.repeat(64),
-      reasons: [{ field: 'title', language: 'en', text: bookTitle, spans: [{ start: bookTitle.indexOf('Harbours'), end: bookTitle.length }] }],
+      reasons: [
+        {
+          field: 'title',
+          language: 'en',
+          text: bookTitle,
+          spans: [{ start: bookTitle.indexOf('Harbours'), end: bookTitle.length }],
+        },
+      ],
     },
   },
   {

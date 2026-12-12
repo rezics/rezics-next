@@ -61,7 +61,8 @@ const context = {
   deletedAt: null,
   purgeAfter: null,
 };
-const commands: { data: SetupCommand; headers?: Record<string, string>; result: PromiseWithResolvers<SetupResult> }[] = [];
+const commands: { data: SetupCommand; headers?: Record<string, string>; result: PromiseWithResolvers<SetupResult> }[] =
+  [];
 const reads: { realmId?: string; result: PromiseWithResolvers<SetupSnapshot | SetupFailure> }[] = [];
 const searches: { query: string; cursor?: string }[] = [];
 const choices: string[] = [];
@@ -81,9 +82,7 @@ mock.module('../src/community/realm-actions', () => ({
   async searchRealmSetupContexts({ data }: { data: { query: string; cursor?: string } }) {
     searches.push(data);
     directoryRead.resolve();
-    return data.cursor === undefined
-      ? { contexts: [context], next: '', reader }
-      : { kind: 'unavailable', reader };
+    return data.cursor === undefined ? { contexts: [context], next: '', reader } : { kind: 'unavailable', reader };
   },
   async resolveRealmSetupChoice({ data }: { data: { id: string } }) {
     choices.push(data.id);
@@ -146,13 +145,15 @@ async function mount(
     if (originalClient !== client) originalClient.clear();
     client.clear();
   };
-  await step(() => root.render(
-    <StrictMode>
-      <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </StrictMode>,
-  ));
+  await step(() =>
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </StrictMode>,
+    ),
+  );
   return {
     replace: () => step(() => client.setQueryData(sessionQuery.queryKey, { ...session })),
     depart: () => step(() => void router.navigate({ href: '/destination' })),

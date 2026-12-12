@@ -157,7 +157,11 @@ export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidenc
   return <MatchReasons reasons={currentReasons(evidence)} locale={locale} />;
 }
 
-function MatchReasons({ reasons, locale, primaryInline = false }: {
+function MatchReasons({
+  reasons,
+  locale,
+  primaryInline = false,
+}: {
   reasons: MatchReason[];
   locale: string;
   primaryInline?: boolean;
@@ -240,14 +244,19 @@ export function ResultRow({
   const aliases = pickedAliases?.aliases.filter((alias) => alias !== title);
   const reasons = currentReasons(hit.matchEvidence, hit.id);
   // Highlight only exact, same-language text. Translated and partial excerpts keep their own context.
-  const titleMatch = reasons.find((reason) => reason.field === 'title' &&
-    reason.language === label.lang && reason.text === label.text);
-  const descriptionMatch = reasons.find((reason) => reason.field === 'description' &&
-    reason.language === description.lang && reason.text === description.text);
-  const aliasMatches = reasons.filter((reason) => reason.field === 'alias' &&
-    reason.language === aliasLanguage && aliases?.includes(reason.text));
-  const remaining = reasons.filter((reason) => reason !== titleMatch && reason !== descriptionMatch &&
-    !aliasMatches.includes(reason));
+  const titleMatch = reasons.find(
+    (reason) => reason.field === 'title' && reason.language === label.lang && reason.text === label.text,
+  );
+  const descriptionMatch = reasons.find(
+    (reason) =>
+      reason.field === 'description' && reason.language === description.lang && reason.text === description.text,
+  );
+  const aliasMatches = reasons.filter(
+    (reason) => reason.field === 'alias' && reason.language === aliasLanguage && aliases?.includes(reason.text),
+  );
+  const remaining = reasons.filter(
+    (reason) => reason !== titleMatch && reason !== descriptionMatch && !aliasMatches.includes(reason),
+  );
   return (
     <SearchResultRow
       as={as}
@@ -277,7 +286,11 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        typeName.text || date !== undefined || aliases?.length || facts.length > 0 || needsImageCredit(cover?.credit) ? (
+        typeName.text ||
+        date !== undefined ||
+        aliases?.length ||
+        facts.length > 0 ||
+        needsImageCredit(cover?.credit) ? (
           <>
             <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
             {aliases?.length ? (

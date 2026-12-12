@@ -104,7 +104,9 @@ function BookRow({
           <>
             <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
             <span>
-              {book.publicationId === null ? m.rw_studio_no_release({}, options) : m.rw_studio_release_record({}, options)}
+              {book.publicationId === null
+                ? m.rw_studio_no_release({}, options)
+                : m.rw_studio_release_record({}, options)}
             </span>
             <span>
               {m.rw_studio_created({}, options)}{' '}
