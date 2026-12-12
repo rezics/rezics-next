@@ -30,6 +30,7 @@ export function FavoritesList({
   linkVisit,
   recovery,
   refresh,
+  noteConflict,
   moves,
   initialFilters,
   returnEntry,
@@ -53,6 +54,7 @@ export function FavoritesList({
   linkVisit?: (() => boolean) | undefined;
   recovery?: ReactNode;
   refresh?: () => void;
+  noteConflict?: { id: string; phase: 'reload' | 'compare' } | null;
   moves?: {
     visit: object;
     progress: FavoriteMoveBatch | null;
@@ -302,7 +304,11 @@ export function FavoritesList({
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
-                changed={draft?.id === entry.id && draft.text !== null && draft.base !== entry.note}
+                reloadNote={noteConflict?.id === entry.id && noteConflict.phase === 'reload' ? refresh : undefined}
+                changed={
+                  (noteConflict?.id === entry.id && noteConflict.phase === 'compare') ||
+                  (draft?.id === entry.id && draft.text !== null && draft.base !== entry.note)
+                }
                 onEdit={(text) => {
                   setDraft((previous) => {
                     if (text === null) return null;
@@ -441,6 +447,7 @@ function FavoriteRow({
   onVisit,
   draft,
   changed,
+  reloadNote,
   onEdit,
   entry,
   day,
@@ -456,6 +463,7 @@ function FavoriteRow({
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
   draft: string | null;
   changed: boolean;
+  reloadNote: (() => void) | undefined;
   onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
   day: string | null;
@@ -484,10 +492,17 @@ function FavoriteRow({
   const selectId = useId();
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
-  const conflict = changed && note !== entry.note;
+  const unchanged = draft === (entry.note ?? '') || note === entry.note;
+  const reload = useRef<HTMLButtonElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || busy || document.activeElement !== document.body) return;
+    if (reloadNote) reload.current?.focus();
+    else if (changed) comparison.current?.focus();
+  }, [reloadNote, changed, open, busy]);
   function saveNote() {
-    if (busy || !open || note === entry.note) return;
-    onCommand({ kind: 'annotate', id: entry.id, note }, () => {
+    if (busy || !open || unchanged || reloadNote) return;
+    onCommand({ kind: 'annotate', id: entry.id, note, expectedNote: entry.note }, () => {
       saved.current = true;
       onEdit(null);
     });
@@ -625,7 +640,7 @@ function FavoriteRow({
                 className="max-w-xl space-y-2"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!conflict) saveNote();
+                  if (!changed && !reloadNote) saveNote();
                 }}
               >
                 <label htmlFor={noteId} className="text-sm font-medium">
@@ -637,12 +652,30 @@ function FavoriteRow({
                   autoComplete="off"
                   value={draft}
                   disabled={busy}
+                  readOnly={!!reloadNote}
                   maxLength={favoriteNoteLimit}
                   onChange={(event) => onEdit(event.currentTarget.value)}
                 />
-                {conflict ? (
+                {reloadNote ? (
                   <>
-                    <div className="space-y-2 border-s-2 ps-3 text-sm">
+                    <p role="alert" className="text-sm">
+                      {m.favorites_note_conflict()}
+                    </p>
+                    <Button
+                      ref={reload}
+                      key="reload"
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      className={controlClass}
+                      onClick={reloadNote}
+                    >
+                      {m.favorites_reload_note()}
+                    </Button>
+                  </>
+                ) : changed ? (
+                  <>
+                    <div ref={comparison} tabIndex={-1} className="space-y-2 border-s-2 ps-3 text-sm">
                       <p role="alert">{m.favorites_note_changed()}</p>
                       <p className="font-medium">{m.favorites_current_note()}</p>
                       <p dir="auto" className="leading-relaxed wrap-anywhere whitespace-pre-wrap">
@@ -654,7 +687,7 @@ function FavoriteRow({
                       type="button"
                       variant="destructive"
                       size="sm"
-                      disabled={busy}
+                      disabled={busy || unchanged}
                       className={controlClass}
                       onClick={saveNote}
                     >
@@ -664,7 +697,7 @@ function FavoriteRow({
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
-                    <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
+                    <Button type="submit" size="sm" disabled={busy || unchanged} className={controlClass}>
                       {m.favorites_save_note()}
                     </Button>
                   </>

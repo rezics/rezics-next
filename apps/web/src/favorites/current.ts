@@ -52,6 +52,7 @@ export function useFavoriteCommand(
   reader: FavoritesReader | null,
   allows: (command: FavoriteCommand, expected: FavoriteEntry | undefined, replayingMove: boolean) => boolean,
   visit: object,
+  onNoteConflict?: (id: string) => void,
 ) {
   const client = useQueryClient();
   const latestAllows = useRef(allows);
@@ -99,7 +100,7 @@ export function useFavoriteCommand(
     )
       return;
     // A deliberate replacement of a newly observed note is a new operation, even with identical draft text.
-    const identity = () => JSON.stringify([!!moves, command, command.kind === 'annotate' ? expected?.note : null]);
+    const identity = () => JSON.stringify([!!moves, command]);
     const allowed = () => latestAllows.current(command, expected, !!moves && retry.current?.command === identity());
     if (!allowed()) {
       if (moves && batch) setBatch({ ...moves, phase: 'stopped' });
@@ -135,6 +136,15 @@ export function useFavoriteCommand(
         });
         // Count a verified receipt even if a concurrent list refresh failed. Gate the next write separately.
         if (!current()) return;
+        if (
+          result.kind === 'conflict' &&
+          command.kind === 'annotate' &&
+          samePrivateReader(result.readerOrigin, { subject: reader.subject, csrfFingerprint })
+        ) {
+          retry.current = null;
+          onNoteConflict?.(command.id);
+          return;
+        }
         if (
           result.kind !== 'saved' ||
           !samePrivateReader(result.readerOrigin, { subject: reader.subject, csrfFingerprint })

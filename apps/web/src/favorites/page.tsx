@@ -56,6 +56,11 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
   }, [reader.snapshot]);
   const [pages, setPages] = useState<FavoriteAddress[]>(arrival?.pages ?? []);
   const [editing, setEditing] = useState(false);
+  const [noteConflict, setNoteConflict] = useState<{ id: string; phase: 'reload' | 'compare' } | null>(null);
+  const trackEditing = useCallback((open: boolean) => {
+    setEditing(open);
+    if (!open) setNoteConflict(null);
+  }, []);
   useBlocker({
     shouldBlockFn: () => {
       if (!editing || !reader.current()) return false;
@@ -101,7 +106,7 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
   const historyKey = useRouterState({ select: (state) => state.location.state.__TSR_key });
   // A transient list failure pauses recovery without retiring the same visit's command key.
   const manual = canUpdate && sort === 'manual' && result?.kind !== 'closed' && result?.kind !== 'missing';
-  const visit = useMemo(() => ({}), [manual, reader, historyKey, sort, cursor]);
+  const visit = useMemo(() => ({}), [manual, canUpdate, reader, historyKey, sort, cursor]);
   const linkVisit = useCallback(
     () => reader.current() && router.history.location.state.__TSR_key === historyKey,
     [reader, router, historyKey, sort, cursor],
@@ -117,17 +122,41 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
       const entry = page.entries.find((item) => item.id === action.id);
       if (!entry) return false;
       if (action.kind === 'move') return manual;
+      if (
+        action.kind === 'annotate' &&
+        (!editing || noteConflict?.phase === 'reload' || action.expectedNote !== entry.note)
+      )
+        return false;
       return entry === expected;
     },
     visit,
+    (id) => setNoteConflict({ id, phase: 'reload' }),
   );
+  async function refresh() {
+    if (!linkVisit() || query.isFetching) return;
+    try {
+      const next = await query.refetch({ throwOnError: true });
+      // A background read, failed read or missing row cannot unlock a rejected edit.
+      if (
+        noteConflict?.phase === 'reload' &&
+        linkVisit() &&
+        next.isSuccess &&
+        next.data.kind === 'list' &&
+        next.data.page.entries.some((entry) => entry.id === noteConflict.id)
+      ) {
+        setNoteConflict((current) => (current === noteConflict ? { ...noteConflict, phase: 'compare' } : current));
+      }
+    } catch {
+      // The query owns the retry surface. Preserve the draft and the explicit reload requirement.
+    }
+  }
   if (!reader.current() || result?.kind === 'closed') return <RouteState kind="closed" />;
   const unavailable = query.isError || (result !== undefined && !page);
   const recovery = unavailable ? (
     <RouteState
       kind="unavailable"
       heading={m.favorites_heading()}
-      onRetry={() => void query.refetch()}
+      onRetry={() => void refresh()}
       retrying={query.isFetching}
       recovery={
         cursor && !editing ? (
@@ -143,10 +172,11 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
     <FavoritesList
       linkVisit={page && !unavailable ? linkVisit : undefined}
       recovery={recovery}
-      refresh={() => void query.refetch()}
+      refresh={() => void refresh()}
+      noteConflict={noteConflict}
       initialFilters={arrival?.filters}
       returnEntry={arrival?.entryId}
-      onEditing={setEditing}
+      onEditing={trackEditing}
       onVisit={(event, entryId, filters) => {
         if (
           event.defaultPrevented ||

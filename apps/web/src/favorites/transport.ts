@@ -7,14 +7,23 @@ import { isPlatformClosedError } from '../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
 import { discussionReaderSession } from '../threads/discussion-reader-session';
-import { validateFavoriteRead, validateFavoriteWrite, type FavoritePage, type FavoriteStates } from './contract';
+import {
+  isFavoriteNote,
+  validateFavoriteRead,
+  validateFavoriteWrite,
+  type FavoritePage,
+  type FavoriteStates,
+} from './contract';
 
 type FavoriteFailure = { kind: 'closed' | 'missing' | 'unavailable' };
 type FavoriteResponse =
   | FavoriteFailure
   | { kind: 'list'; readerOrigin: PrivateReaderOrigin; page: FavoritePage }
   | { kind: 'states'; readerOrigin: PrivateReaderOrigin; states: FavoriteStates };
-type FavoriteWriteResponse = FavoriteFailure | { kind: 'rejected' } | { kind: 'saved'; readerOrigin: PrivateReaderOrigin };
+type FavoriteWriteResponse =
+  | FavoriteFailure
+  | { kind: 'rejected' }
+  | { kind: 'conflict' | 'saved'; readerOrigin: PrivateReaderOrigin };
 
 async function prepareReader(subject: string) {
   setResponseHeader('Cache-Control', 'private, no-store');
@@ -57,7 +66,11 @@ export const readFavorites = createServerFn({ method: 'GET' })
           ...options,
           query: { sort: data.sort, limit: 20, ...(data.cursor === undefined ? {} : { cursor: data.cursor }) },
         });
-        return result.status === 200 && !result.error && result.data && Array.isArray(result.data.entries)
+        return result.status === 200 &&
+          !result.error &&
+          result.data &&
+          Array.isArray(result.data.entries) &&
+          result.data.entries.every((entry) => isFavoriteNote(entry.note))
           ? { kind: 'list', readerOrigin, page: result.data }
           : failure(result.status);
       }
@@ -95,10 +108,11 @@ export const writeFavorite = createServerFn({ method: 'POST' })
           : data.kind === 'remove'
             ? await client({ id: data.id }).delete(undefined, request)
             : await client({ id: data.id }).patch(
-                data.kind === 'annotate' ? { note: data.note } : { moveToFirst: true },
+                data.kind === 'annotate' ? { note: data.note, expectedNote: data.expectedNote } : { moveToFirst: true },
                 request,
               );
       const receipt = result.data;
+      if (data.kind === 'annotate' && result.status === 409) return { kind: 'conflict', readerOrigin };
       if ([400, 410, 413, 422].includes(result.status)) return { kind: 'rejected' };
       if (result.status !== 200 || result.error || !receipt || typeof receipt !== 'object' || Array.isArray(receipt))
         return failure(result.status);

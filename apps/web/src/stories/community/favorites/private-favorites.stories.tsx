@@ -77,6 +77,11 @@ function PrivateFavoritesFixture({ empty = false, readOnly = false }: { empty?: 
           onPrevious={() => {}}
           onNext={() => {}}
           onCommand={(command, onSuccess) => {
+            if (
+              command.kind === 'annotate' &&
+              saved.find((entry) => entry.id === command.id)?.note !== command.expectedNote
+            )
+              return;
             setSaved((current) => {
               if (command.kind === 'remove') return current.filter((entry) => entry.id !== command.id);
               if (command.kind === 'move') {
