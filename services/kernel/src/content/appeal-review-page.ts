@@ -31,7 +31,7 @@ export type AppealReviewTargetContext =
   | Readonly<{ state: 'available'; destination: AppealReviewDestination }>
   | Readonly<{ state: 'concealed' }>
   | Readonly<{ state: 'unavailable' }>;
-export type AppealReviewTarget = Readonly<{ kind: 'board' | 'thread' | 'post'; id: string }>;
+export type AppealReviewTarget = Readonly<{ kind: 'board' | 'thread' | 'post' | 'manuscript'; id: string }>;
 export type AppealReviewReadContext = Readonly<{ actor: Actor; deadline: number }>;
 export type AppealReviewTargetObservation = Readonly<{
   /** Repeats ordinary native disclosure for precisely the originally prepared keys. */

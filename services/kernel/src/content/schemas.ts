@@ -129,6 +129,7 @@ const reportTarget = t.Object(
 
       t.Literal('realm'),
       t.Literal('account'),
+      t.Literal('manuscript'),
     ]),
     id: ContentIdSchema,
   },
@@ -142,12 +143,19 @@ const reportReason = t.Union([
   t.Literal('other'),
 ]);
 const reportCreationTarget = t.Object(
-    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account')]) },
+    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account'), t.Literal('manuscript')]) },
     closed,
   );
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
+  manuscript: t.Optional(t.Object({
+    catalogueId: ContentIdSchema,
+    sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
+    publicationId: t.Optional(ContentIdSchema),
+    occurrenceId: t.Optional(ContentIdSchema),
+    language: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+  }, closed)),
   profileVersion: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })),
   botToken: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
 };
@@ -161,6 +169,11 @@ export const ReportInputSchema = t.Object(
   {
     ...closed,
     allOf: [
+      {
+        if: { properties: { target: { properties: { kind: { const: 'manuscript' } } } } },
+        then: { required: ['manuscript','revisionId'] },
+        else: { not: { required: ['manuscript'] } },
+      },
       {
         if: { properties: { target: { properties: { kind: { const: 'account' } } } } },
         then: { required: ['profileVersion'], not: { required: ['revisionId'] } },
@@ -2180,7 +2193,7 @@ export const ReportPageResponseSchema = t.Object(
 export const CatalogueReportPageQuerySchema = t.Object(
   {
     ...ReportPageQuerySchema.properties,
-    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account')])),
+    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account'), t.Literal('manuscript')])),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
   },
   closed,

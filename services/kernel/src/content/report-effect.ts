@@ -125,7 +125,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
     if (!(error instanceof AlreadyProjected)) throw error;
   }
   // Also runs after exact-target replay: a crash between the two partition writes is repairable.
-  if (['subject', 'realm', 'account'].includes(report.targetKind)) {
+  if (['subject', 'realm', 'account', 'manuscript'].includes(report.targetKind)) {
     await runCommand(pool, { partition: partitionOf(0), deadline }, async (tx) => {
       const added = await catalogueUpsert.run(tx, {
         report_route: reportRoute,

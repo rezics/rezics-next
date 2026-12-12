@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { globalContextAnchor } from '../semantic/context.ts';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
 import { deadlineClient, notificationAllowed } from './access-port.ts';
@@ -17,13 +18,15 @@ import readDecisionSource from './decision-page-source.sql';
 import readHistorySource from './moderation-history-source.sql';
 import projectHistory from './project-moderation-history.sql';
 
+const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.v1';
 const takedownType = 'com.rezics.content.moderation.takedown.v1';
 const revisionRestrictedType = 'com.rezics.content.moderation.revision-restricted.v1';
 const appealWindowMs = 183 * 24 * 60 * 60 * 1000;
 export const ModerationDecisionSchema = t.Object(
   {
     id: t.String(),
-    targetKind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post')]),
+    targetKind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post'), t.Literal('manuscript')]),
+    revisionId: t.Optional(t.String()),
     targetId: t.String(),
     action: t.Literal('takedown'),
     statement: t.String(),
@@ -59,8 +62,9 @@ function decisionValue(decision: DecisionSource) {
   const decidedAt = new Date(decision.decided_at);
   return {
     id: decision.decision_id,
-    targetKind: decision.target_kind as 'board' | 'thread' | 'post',
+    targetKind: decision.target_kind as 'board' | 'thread' | 'post' | 'manuscript',
     targetId: decision.target_id,
+    ...(decision.manuscript_revision_id ? { revisionId: decision.manuscript_revision_id } : {}),
     action: 'takedown' as const,
     statement: decision.statement,
     decidedAt: decidedAt.toISOString(),
@@ -123,7 +127,9 @@ export async function composeModerationDecision<T extends object>(
         deps.access,
         context.actor,
         'moderation:takedown',
-        { route, id: selected.value.target_id },
+        selected.value.target_kind === 'manuscript'
+          ? globalContextAnchor.resource
+          : { route, id: selected.value.target_id },
         { pool: deps.pool, deadline: context.deadline },
       )
     : null;
@@ -174,6 +180,7 @@ export async function readModerationDecisionForAuthor(
     current.value.id !== expected.id ||
     current.value.targetKind !== expected.targetKind ||
     current.value.targetId !== expected.targetId ||
+    current.value.revisionId !== expected.revisionId ||
     current.value.action !== expected.action ||
     current.value.statement !== expected.statement ||
     current.value.decidedAt !== expected.decidedAt ||
@@ -224,16 +231,18 @@ export function createModerationDecisionEffect(pool: Pool): Effect {
   const appeals = createAppealEffect(pool);
   return {
     name: 'content_moderation_decision',
-    types: [takedownType, revisionRestrictedType, ...appeals.types],
+    types: [takedownType, revisionRestrictedType, manuscriptDecisionType, ...appeals.types],
     async run(event) {
       if (appeals.types.includes(event.type)) return appeals.run(event);
       if (
-        (event.type !== takedownType && event.type !== revisionRestrictedType) ||
+        (event.type !== takedownType &&
+          event.type !== revisionRestrictedType &&
+          event.type !== manuscriptDecisionType) ||
         !Value.Check(CONTENT_EVENTS()[event.type], event.data)
       )
         throw new TypeError('Invalid moderation decision event');
       const data = event.data as {
-        targetKind: 'board' | 'thread' | 'post';
+        targetKind: 'board' | 'thread' | 'post' | 'manuscript';
         targetId: string;
         securityRevision: string;
       };
@@ -259,21 +268,23 @@ export function createModerationDecisionEffect(pool: Pool): Effect {
       });
       const boardId = decision.board_id;
       const decidedAt = decision.decided_at;
-      if (boardId === null) return;
+      if (boardId === null && decision.target_kind !== 'manuscript') return;
       if (decidedAt === null) throw new Error('Moderation decision timestamp missing');
-      const boardRoute = routeOf(boardId);
-      if (boardRoute === null) throw new TypeError('Invalid moderation history board');
-      // The source snapshot is released before projecting references onto the board partition.
-      await writeOnRoute(pool, boardRoute, deadline, (client) =>
-        projectHistory.run(client, {
-          route: boardRoute,
-          board_id: boardId,
-          decision_id: decision.decision_id,
-          target_kind: decision.target_kind,
-          target_id: decision.target_id,
-          decided_at: decidedAt,
-        }),
-      );
+      if (boardId !== null) {
+        const boardRoute = routeOf(boardId);
+        if (boardRoute === null) throw new TypeError('Invalid moderation history board');
+        // The source snapshot is released before projecting references onto the board partition.
+        await writeOnRoute(pool, boardRoute, deadline, (client) =>
+          projectHistory.run(client, {
+            route: boardRoute,
+            board_id: boardId,
+            decision_id: decision.decision_id,
+            target_kind: decision.target_kind,
+            target_id: decision.target_id,
+            decided_at: decidedAt,
+          }),
+        );
+      }
       const authorAccountId = decision.author_account_id;
       if (authorAccountId === null) return;
       const recipientRoute = routeOf(authorAccountId)!;

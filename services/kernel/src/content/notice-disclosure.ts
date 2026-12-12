@@ -285,7 +285,9 @@ export async function discloseNoticeCandidates(
       if (
         !decision?.value ||
         decision.value.id !== candidate.decision_id ||
-        !decision.threadId ||
+        (decision.value.targetKind === 'manuscript'
+          ? decision.threadId !== null || candidate.post_id !== null
+          : !decision.threadId) ||
         decision.threadId !== candidate.thread_id
       )
         continue;
@@ -303,12 +305,16 @@ export async function discloseNoticeCandidates(
       let ref: NoticePostReference | undefined;
       if (decision.value.targetKind === 'thread' && decision.threadId === decision.value.targetId) {
         ref = { threadId: decision.threadId, postId: null };
-      } else if (decision.value.targetKind === 'post' && candidate.post_id === decision.value.targetId) {
+      } else if (
+        decision.threadId &&
+        decision.value.targetKind === 'post' &&
+        candidate.post_id === decision.value.targetId
+      ) {
         ref = { threadId: decision.threadId, postId: decision.value.targetId };
-      } else {
+      } else if (decision.value.targetKind !== 'manuscript') {
         continue;
       }
-      refs.set(contextKey(ref), ref);
+      if (ref) refs.set(contextKey(ref), ref);
       const summary = isAppeal
         ? appeal.outcome === 'reversed'
           ? 'your appeal restored the content'
@@ -316,7 +322,7 @@ export async function discloseNoticeCandidates(
         : 'your content was taken down';
       source.set(candidate.notice_id, {
         summary,
-        ref,
+        ...(ref ? { ref } : {}),
         open: { kind: 'moderation_decision', decisionId: decision.value.id },
         decisionId: decision.value.id,
         reportId: null,

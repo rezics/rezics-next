@@ -44,6 +44,7 @@ export async function partyPartition<T>(
   });
 }
 
+const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.v1';
 const decisionType = 'com.rezics.content.moderation.takedown.v1';
 const revisionDecisionType = 'com.rezics.content.moderation.revision-restricted.v1';
 const operationType = 'com.rezics.content.author-erasure.requested.v1';
@@ -55,15 +56,18 @@ const operationType = 'com.rezics.content.author-erasure.requested.v1';
 export function createPartyLocatorEffect(pool: Pool): Effect {
   return {
     name: 'content_party_locator',
-    types: [decisionType, revisionDecisionType, operationType],
+    types: [decisionType, revisionDecisionType, manuscriptDecisionType, operationType],
     async run(event) {
       if (
-        (event.type !== decisionType && event.type !== revisionDecisionType && event.type !== operationType) ||
+        (event.type !== decisionType &&
+          event.type !== revisionDecisionType &&
+          event.type !== manuscriptDecisionType &&
+          event.type !== operationType) ||
         !Value.Check(CONTENT_EVENTS()[event.type], event.data)
       )
         throw new TypeError('Invalid party locator event');
       const data = event.data as Record<string, string>;
-      const decisionEvent = event.type === decisionType || event.type === revisionDecisionType;
+      const decisionEvent = event.type !== operationType;
       const ownerRoute = partyRoute((decisionEvent ? data.targetId : data.operationId)!);
       const source = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
       if (
