@@ -108,6 +108,7 @@ export async function publicationFixture(state: PublicationExampleState) {
       calls.push(call);
       if (request.headers.get('authorization') !== 'Bearer story-creator')
         return Response.json({ code: 'forbidden' }, { status: 403 });
+      if (path === '/v1/media/presentations') return Response.json({ images: [] });
       if (path === `/v1/posts/${postId}/revisions/${revisionId}`)
         return Response.json({
           post: revision,

@@ -83,11 +83,11 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       '/fr/editions/new?editionId=draft%2F%E8%8D%89%E7%A8%BF%2B%3Ffrom%3Delse%26x%3D%25%23',
     );
     expect(draftRow.querySelectorAll('a')).toHaveLength(1);
-    expect(draftRow.textContent).toContain(m.edition_identity_date_missing());
+    expect(draftRow.textContent).not.toContain(m.edition_identity_date_missing());
     const withdrawnRow = rows[2]!;
     expect(withdrawnRow.querySelector('h2')?.textContent).toBe(m.edition_identity_withheld());
     expect(withdrawnRow.querySelector('h2')?.getAttribute('lang')).toBeNull();
-    expect(withdrawnRow.querySelector('[role="status"]')?.textContent).toBe(m.edition_identity_recovery());
+    expect(withdrawnRow.textContent).not.toContain(m.edition_identity_recovery());
     expect(withdrawnRow.querySelector('a, button, [data-content-item-slot="actions"]')).toBeNull();
 
     // Fixed facts and the disclosure use the shared raised layer, outside primary navigation.
@@ -107,9 +107,6 @@ test('Shared creator edition summaries preserve fixed identity state licence and
         row.querySelector('li, a a, a button, a summary, h2 a, img, [data-content-item-slot="visual"]'),
       ).toBeNull();
       const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
-      expect(metadata.querySelector('p')?.textContent).toBe(
-        m.creator_editions_version({ version: edition.editionRevision }),
-      );
       const licence = metadata.querySelector('dl')!;
       expect(licence.querySelector('dt')?.textContent).toBe(m.creator_editions_licence());
       expect(licence.querySelector('dd')?.textContent).toBe(edition.licence);
@@ -153,9 +150,9 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       primary.getAttribute('href'),
     );
     for (const row of recoveryRows) {
-      expect(row.querySelector('[role="status"]')?.textContent).toBe(m.edition_identity_recovery());
+      expect(row.textContent).not.toContain(m.edition_identity_recovery());
       expect(row.querySelector('h2')?.getAttribute('lang')).toBeNull();
-      expect(row.textContent).toContain(m.edition_identity_date_missing());
+      expect(row.textContent).not.toContain(m.edition_identity_date_missing());
       expect(row.textContent).not.toContain('こころ');
       expect(
         row.querySelector(

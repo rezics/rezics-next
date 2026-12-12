@@ -286,8 +286,8 @@ test('the assigned real current-authorized journey binds its native source while
 
 test('Native authorized document images in the real paid edition reader', async () => {
   const { metadata, revision } = await fixture();
-  const { loadDocumentMedia } = await import('../src/content-editions/edition-media');
-  const image: import('../src/content-editions/edition-media').DocumentImagePresentation = {
+  const { loadDocumentMedia } = await import('../src/threads/document-media');
+  const image: import('../src/threads/document-media').DocumentImagePresentation = {
     id: creatorId,
     containerId: subjectId,
     digest: 'a'.repeat(64),
@@ -381,7 +381,7 @@ test('Native authorized document images in the real paid edition reader', async 
 
 test('edition image decoration uses one bounded batch of exact current document references without refill', async () => {
   const { api, metadata, revision } = await fixture();
-  const image = (id: string): import('../src/content-editions/edition-media').DocumentImagePresentation => ({
+  const image = (id: string): import('../src/threads/document-media').DocumentImagePresentation => ({
     id,
     containerId: subjectId,
     digest: 'a'.repeat(64),
