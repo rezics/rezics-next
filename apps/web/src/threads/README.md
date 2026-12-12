@@ -724,7 +724,8 @@ and pending uploads suspend replacement. During uncertainty a confirmed replacem
 retaining the original request and key; a file never changes that request or establishes its outcome.
 
 Exports contain only the currently identified editable body, using installed canonical `serializeDocument` or
-`documentText`, with the same media/component/link repairs and notices. They never include command metadata, receipts,
+`documentText`, with the same media/component/link repairs and notices. An account mention becomes a literal `@`
+with a repair notice. Handwritten text stays intact. Exports never include command metadata, receipts,
 credentials, session state, upload capabilities, titles, private fetched context or publication choices. Plain text
 is a projection and loses formatting. An editable confirmed snapshot remains exportable during an uncertain command;
 this does not establish the command outcome. Pending snapshots cannot be exported as current writing. A failed editor

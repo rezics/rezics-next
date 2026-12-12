@@ -112,25 +112,27 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
     moveVisit,
   );
   if (!reader.current() || result?.kind === 'closed') return <RouteState kind="closed" />;
-  if (query.isError || (query.data !== undefined && !page))
-    return (
-      <RouteState
-        kind="unavailable"
-        heading={m.favorites_heading()}
-        onRetry={() => void query.refetch()}
-        retrying={query.isFetching}
-        recovery={
-          cursor ? (
-            <Button type="button" variant="link" onClick={first}>
-              {m.footprint_first()}
-            </Button>
-          ) : undefined
-        }
-      />
-    );
+  const unavailable = query.isError || (query.data !== undefined && !page);
+  const recovery = unavailable ? (
+    <RouteState
+      kind="unavailable"
+      heading={m.favorites_heading()}
+      onRetry={() => void query.refetch()}
+      retrying={query.isFetching}
+      recovery={
+        cursor && !editing ? (
+          <Button type="button" variant="link" onClick={first}>
+            {m.footprint_first()}
+          </Button>
+        ) : undefined
+      }
+    />
+  ) : null;
 
   return (
     <FavoritesList
+      recovery={recovery}
+      refresh={() => void query.refetch()}
       initialFilters={arrival?.filters}
       returnEntry={arrival?.entryId}
       onEditing={setEditing}
@@ -154,7 +156,7 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
           returns.set(reader.snapshot, { key, href: location.href, pages, filters, entryId });
         void router.navigate({ href });
       }}
-      entries={page?.entries ?? []}
+      entries={unavailable ? [] : (page?.entries ?? [])}
       sort={query.data?.sort ?? sort}
       loading={query.isFetching || !page}
       updating={command.busy || !!command.batch}
