@@ -13,13 +13,13 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj;
-const selfProfileWrites: Request[] = [];
+const selfProfileWrites: Promise<unknown>[] = [];
 
 export const Self: Story = {
   beforeEach: () => {
     selfProfileWrites.length = 0;
     const original = globalThis.fetch;
-    globalThis.fetch = ((input, init) => {
+    function recordSelf(...[input, init]: Parameters<typeof fetch>) {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
       if (
@@ -29,11 +29,12 @@ export const Self: Story = {
       )
         return original(input, init);
       const request = new Request(input, init);
-      selfProfileWrites.push(request.clone());
+      selfProfileWrites.push(request.clone().json());
       return original(request);
-    }) as typeof fetch;
+    }
+    globalThis.fetch = Object.assign(recordSelf, { preconnect: original.preconnect });
     return () => {
-      globalThis.fetch = original;
+      if (globalThis.fetch === recordSelf) globalThis.fetch = original;
     };
   },
   render: () => <PageStory visitor="Signed In" path="/settings?profile=self#profile" />,
@@ -49,7 +50,7 @@ export const Self: Story = {
     await userEvent.click(profile.getByRole('button', { name: m.settings_profile_save() }));
     await profile.findByText(m.settings_saved());
     await expect(selfProfileWrites).toHaveLength(1);
-    await expect(await selfProfileWrites[0]!.json()).toEqual({ displayName: updatedName });
+    await expect(await selfProfileWrites[0]).toEqual({ displayName: updatedName });
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
     const activity = within(
       within(context.canvasElement).getByRole('region', { name: m.settings_public_activity_heading() }),
@@ -63,7 +64,7 @@ export const Self: Story = {
     await userEvent.click(activity.getByRole('button', { name: m.settings_profile_save_activity() }));
     await activity.findByText(m.settings_saved());
     await expect(selfProfileWrites).toHaveLength(2);
-    await expect(await selfProfileWrites[1]!.json()).toEqual({ publicViews: { reviews: reviewsPublished } });
+    await expect(await selfProfileWrites[1]).toEqual({ publicViews: { reviews: reviewsPublished } });
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
     await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
     await expect(name).toHaveValue(updatedName);
