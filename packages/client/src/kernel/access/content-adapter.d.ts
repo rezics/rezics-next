@@ -9,6 +9,7 @@ export type { readAccountDiscoverySummaries } from './account-discovery-source.t
 export type { accountStandingCheck } from './account-standing.ts';
 export type { verifiedBearerExpiry } from './approved-identity.ts';
 export type { deadlineClient, readNativeAccessTime, within } from './authenticate.ts';
+export type { withDeadlineClientOrigin } from './deadline.ts';
 export type { accessCommandAttempt, commandAccessContext, requireCommandAdmission } from './command-admission.ts';
 export type { readAssignment } from './delegation-commands.ts';
 export type { captureDurableInitiator, durableInitiatorCommitment } from './durable-initiator-capture.ts';
