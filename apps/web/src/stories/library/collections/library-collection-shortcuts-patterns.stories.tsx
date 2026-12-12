@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { LibraryNavigation } from '../../../library/library-nav';
 import type { LibraryPinsRead } from '../../../library/pins-read';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { libraryShortcuts, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
@@ -29,16 +30,18 @@ function Shortcuts({ count }: { count: number }) {
   };
   return (
     <PatternStory>
-      <LibraryNavigation current="tracked" pins={pins} collections={[]} locale="en" />
+      <LibraryNavigation current="tracked" pins={pins} collections={[]} />
     </PatternStory>
   );
 }
 
 async function checkShortcuts(canvasElement: HTMLElement, count: number) {
   const surface = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
+  const viewport = canvasElement.ownerDocument.documentElement;
+  await expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
   const links = within(surface).queryAllByRole('link', { name: /Reading list/ });
   await expect(links).toHaveLength(Math.min(count, 8));
-  if (count) await expect(links[0]).toHaveAttribute('href', '/en/collections/story-pin-1');
+  if (count) await expect(links[0]).toHaveAttribute('href', `/${getLocale()}/collections/story-pin-1`);
   await expect(surface.querySelectorAll('[data-library-pin-shortcuts] a')).toHaveLength(
     Math.min(count, phoneLibrary() ? 3 : 8),
   );

@@ -818,7 +818,7 @@ function RuleForm({
       className={
         base.state === 'new'
           ? 'mx-auto flex min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere'
-          : 'flex min-w-0 max-w-4xl flex-col gap-4 text-foreground'
+          : 'mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere sm:gap-4'
       }
     >
       {navigation.boundary}
@@ -852,10 +852,13 @@ function RuleForm({
                   <h2 className="break-words text-lg font-semibold">{base.title}</h2>
                   <p className="text-sm text-muted-foreground">{m.library_rule_privacy_help()}</p>
                 </div>
-                <div className="min-w-0 space-y-1 sm:max-w-prose sm:text-right">
-                  <p className="text-sm text-muted-foreground">{m.library_rule_edit_help()}</p>
-                  <p className="text-sm text-muted-foreground">{m.library_rule_edit_release_help()}</p>
-                </div>
+                <details className="min-w-0 max-w-prose space-y-2 text-sm sm:max-w-md">
+                  <LibraryDisclosureSummary className="min-h-9 content-center sm:text-end">
+                    {m.library_rule_details()}
+                  </LibraryDisclosureSummary>
+                  <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
+                  <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
+                </details>
               </header>
             )
           }
@@ -1036,7 +1039,10 @@ function RuleForm({
             </fieldset>
           }
           commandActions={
-            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-label={m.library_collection_save()}>
+            <section
+              className="min-w-0 space-y-2 border-t border-border bg-background py-3"
+              aria-label={m.library_collection_save()}
+            >
               {feedback && <p role="alert">{feedback}</p>}
               {intent && !pending && <p role="status">{m.library_rule_uncertain()}</p>}
               {savedId && <p role="status">{m.library_rule_saved()}</p>}

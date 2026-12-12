@@ -1920,8 +1920,11 @@ Decision: render the existing composition-owned header and primary actions once 
    When a subject has no summary, About shows its short description instead, and the header never shows one.
    Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
-   controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
-   description may accompany it. The first eight template-selected fact groups show at most three values each, with
+   controls without clipping focusable content. While other sections load, the same reader keeps the selected
+   synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that
+   exact selection and expansion. A replacement response starts a new reading unless an exact return applies.
+   Keep the unavailable state when a document cannot be read. A short description may accompany it.
+   The first eight template-selected fact groups show at most three values each, with
    up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
    additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
 3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.

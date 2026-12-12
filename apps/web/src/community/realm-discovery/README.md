@@ -25,6 +25,11 @@ the service's order and one page of at most 20 memberships. Entry, roster manage
 [independent advice and return focus](../my-realms-lifetime.md). A date never supplies permission. A missing
 entry link leaves other admitted actions usable. The directory link starts a fresh public visit.
 
+Only a cursor change within the same reading keeps the inventory visit mounted through the shell. Each
+window still needs a fresh guarded read. Keyboard continuation focuses the admitted heading. Previous
+returns to the exact window visited, even when it was sparse. A direct cursor offers First without an
+invented predecessor.
+
 Creation explains visibility and membership before saving. Setup for an existing Realm uses its own heading.
 Only a form offering visibility shows that guidance. Keep it alongside the fields on wide layouts and disclose
 the details in place on phones. Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).

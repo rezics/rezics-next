@@ -144,6 +144,9 @@ purchases cannot supply a creator-wide result.
 
 - With Sales alone, inspect a sale and return to Studio. Neither the menu nor inspection offers Statements.
   With both grants, open the ordinary statement list. Repeat after withdrawal and confirm the selection and menu retire.
+- Sale destinations and the saved offer destination are native links. Verify their localized addresses, keyboard
+  focus and ordinary modified-click behavior. Close comes before the full captured title in keyboard order.
+  Both Close and Escape return focus to the sale that opened the inspection.
 - Search titles and narrow payment state beside the results. Keep work and offer reference filters in the disclosure.
   Announce matching and received counts together with page scope. Compare different currencies, hide both selected
   rows by filtering and clear the comparison without changing the native page. If filtering removed the inspection
@@ -151,4 +154,6 @@ purchases cannot supply a creator-wide result.
 - From Offers, inspect a delisted namesake using the exact supplied ID and revision. Escape returns to its trigger.
   New offer leads to the creator's existing Editions or publication. An admitted fixed Edition leads to the draft.
   Leaving for Studio from an edited draft uses the same Stay or Leave decision as leaving for another offer.
-  Closing the phone menu or changing layout keeps the form mounted.
+  Closing the phone menu or changing layout keeps the form mounted. Tab from the last editable field past a
+  disabled create action to the native edition summary. Check Enter to open and Space to close in a browser,
+  preserving focus and the entered values.

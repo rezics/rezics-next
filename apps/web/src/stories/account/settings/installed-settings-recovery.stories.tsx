@@ -7,6 +7,7 @@ import {
 } from '../../../../.storybook/react-start';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
+import { selectSettingsCategory } from './category-navigation';
 
 const meta = {
   title: 'Account/Settings/Installed Settings Recovery',
@@ -78,6 +79,14 @@ export const ReviewSessionAfterSignOutPost: Story = {
     const main = within(await within(canvasElement).findByRole('main'));
     const account = within(await main.findByRole('region', { name: m.settings_account_heading() }));
     const signOut = account.getByRole<HTMLButtonElement>('button', { name: m.account_sign_out() });
+    await expect(signOut).toBeEnabled();
+    await selectSettingsCategory(canvasElement, m.settings_reading_heading());
+    await expect(signOut).not.toBeVisible();
+    await selectSettingsCategory(canvasElement, m.settings_account_heading(), 'keyboard');
+    await expect(account.getByRole('button', { name: m.account_sign_out() })).toBe(signOut);
+    await waitFor(() =>
+      expect(account.getByRole('heading', { level: 2, name: m.settings_account_heading() })).toHaveFocus(),
+    );
     const form = signOut.form;
     if (!form) throw new Error('Settings sign out must belong to the installed form');
     await userEvent.click(signOut);

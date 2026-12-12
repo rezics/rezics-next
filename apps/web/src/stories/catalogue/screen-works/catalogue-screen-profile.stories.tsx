@@ -1,7 +1,8 @@
+import { pickText } from '@rezics/composition';
+import { chooseSelectOptionByName, chooseSelectValue } from '../../select-option';
 import { anime } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { subjectHref } from '../../../subject/subject-href';
-import { chooseSelectValue } from '../../select-option';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -256,6 +257,30 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
     await expect(await canvas.findByText(m.catalogue_create_denied())).toBeVisible();
+  },
+};
+export const DurationCorrection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const movie = (definitions.release as Release).types['schema:Movie']!;
+    await chooseSelectOptionByName(
+      await canvas.findByRole('combobox', { name: m.catalogue_create_type() }),
+      pickText(movie.labels ?? {}, getLocale()).text,
+    );
+    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'The observatory');
+    const name = field('schema:duration');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.character_add_fact() }), name);
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    const summary = (await canvas.findByText(m.catalogue_create_invalid())).closest<HTMLElement>('[role="alert"]')!;
+    const link = within(summary).getByRole('link', { name });
+    const row = canvas.getByRole('heading', { name }).closest('section')!;
+    const target = canvasElement.ownerDocument.getElementById(`${row.id}-fact-value`)!;
+    await expect(link).toHaveAttribute('href', `#${encodeURIComponent(target.id)}`);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(target.contains(canvasElement.ownerDocument.activeElement)).toBe(true);
+    await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('The observatory');
   },
 };
 export const Invalid: Story = {

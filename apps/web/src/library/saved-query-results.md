@@ -14,6 +14,20 @@ rule edit never auto-publishes. Public and other readers receive only already-pu
 receive the owner predicate or a private fact-derived evaluation. Native Collection GET concealment still hides a
 private unknown identity.
 
+## Reading and returning to a rule
+
+The reader places view controls, members and continuation before management, rule review and bulk actions.
+The filter dialog puts applied properties first within its existing field limit. Bulk commands stay mounted
+in the shared reading disclosure so closing it preserves their original requests.
+The header is the direct entry to editing. A successful private review may offer the same destination when
+the current results still admit the rule update. Review permission alone gives no edit shortcut. All entries
+carry the same validated results address, including its cursor, layout, filter operands and directory return.
+
+On phones the rule commands and the curated draft controls clear the shell's measured bottom navigation.
+The editor keeps the private Library and publication boundary visible beside the query name. Rule help expands
+separately from the conditions. Returning with a draft offers Stay and Leave. Stay keeps the draft and restores
+focus to the initiating control. Leaving without a save restores the original results window.
+
 ## Members status
 
 | Response                                  | Reader                                                                                                                                                                                                                                                                             |

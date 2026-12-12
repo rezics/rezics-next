@@ -186,7 +186,7 @@ function expectPhoneTarget(target: HTMLElement, boundary: HTMLElement) {
   expect(rect.width).toBeGreaterThanOrEqual(44);
   expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
   expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
-  expect(rect.right).toBeLessThanOrEqual(390 + 1);
+  expect(rect.right).toBeLessThanOrEqual(boundary.ownerDocument.documentElement.clientWidth + 1);
   expect(style.maxWidth).not.toBe('none');
   expect(style.whiteSpace).toBe('normal');
   expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
@@ -207,14 +207,18 @@ export const UnavailableToSignedInRecovery: Story = {
     await waitFor(() => expect(journey.ready).toBe(true));
 
     journey.enterUnavailable();
-    const status = await main.findByRole('status');
-    await within(status).findByText(m.settings_session_unavailable());
+    const status = await main.findByText(m.settings_session_unavailable(), { selector: '[role="status"]' });
+    await expect(status).toHaveAttribute('aria-busy', 'false');
     const sessionRetry = main.getByRole('button', { name: m.settings_retry() });
     const sessionBounds = expectPhoneTarget(sessionRetry, main.getByRole('article'));
     expect(sessionBounds.top - status.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(12);
     const back = main.getByRole('link', { name: m.managed_back() });
     const backBounds = expectPhoneTarget(back, main.getByRole('article'));
     expect(backBounds.top).toBeGreaterThanOrEqual(0);
+    expect(backBounds.bottom).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientHeight);
+    expect(backBounds.bottom).toBeLessThanOrEqual(
+      main.getByRole('heading', { name: m.settings_display_heading() }).getBoundingClientRect().top,
+    );
     const expectedBack = localizeUrl(new URL('/accounts?source=email', 'https://rezics.local'));
     await expect(back).toHaveAttribute('href', `${expectedBack.pathname}${expectedBack.search}${expectedBack.hash}`);
     back.focus();

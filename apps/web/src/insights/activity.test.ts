@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { comparison, periods, type BookActivity, type RealmActivity } from './activity';
+import { comparison, dailyActivity, periods, type BookActivity, type RealmActivity } from './activity';
 
 const observedAt = '2026-12-12T12:00:00Z';
 const realm: RealmActivity = {
@@ -86,4 +86,52 @@ test('classification coverage is local to its period and independent from source
     value: 3,
     partial: true,
   });
+});
+
+test('UTC columns preserve the exact decision, filing and publication records in each date window', () => {
+  const windows = comparison(realm, '7');
+  const recent = dailyActivity(windows.current);
+  const previous = dailyActivity(windows.previous);
+  expect(recent).toHaveLength(7);
+  expect(previous.at(-1)?.segments).toEqual(
+    new Map([
+      ['resolution', 1],
+      ['filing', 1],
+    ]),
+  );
+  expect(recent[0]?.events).toEqual([windows.current.events[2]!]);
+  expect(recent[1]?.segments.get('resolution')).toBe(1);
+  expect(recent[2]?.events).toEqual([]);
+  expect(recent.at(-1)?.segments).toEqual(new Map([['filing', 1]]));
+  expect(recent.flatMap((bucket) => bucket.events)).toHaveLength(3);
+  expect(new Date(previous.at(-1)!.from).toISOString()).toBe('2026-12-04T00:00:00.000Z');
+});
+
+test('an unclassified revision stays inspectable alongside a release, including on leap day', () => {
+  const { current } = comparison(
+    {
+      kind: 'book',
+      id: 'book',
+      title: null,
+      more: true,
+      observedAt: '2024-03-01T01:00:00Z',
+      changes: [
+        { id: 'A', createdAt: '2024-03-01T00:00:00Z', change: 'withdrawal' },
+        { id: 'B', createdAt: '2024-02-29T23:59:59.999Z', change: 'release' },
+        { id: 'C', createdAt: '2024-02-29T00:00:00Z', change: 'unclassified' },
+      ],
+    },
+    '28',
+  );
+  const days = dailyActivity(current);
+  expect(days).toHaveLength(28);
+  expect(days.at(-1)?.segments).toEqual(
+    new Map([
+      ['release', 1],
+      ['unclassified', 1],
+    ]),
+  );
+  expect(days.at(-1)?.events).toEqual(current.events);
+  expect(days[0]?.from).toBe(current.period.from);
+  expect(days.slice(0, -1).every((bucket) => !bucket.events.length)).toBe(true);
 });

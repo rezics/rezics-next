@@ -52,24 +52,24 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
   });
 }
 
+type Draft = { kind: 'create'; area?: string } | { kind: 'edit'; record: GeoSubscription };
+
 function ConditionEditor({
-  area,
-  record,
+  draft,
   disabled,
   onSave,
   onCancel,
 }: {
-  area?: string | undefined;
-  record?: GeoSubscription | undefined;
+  draft: Draft;
   disabled: boolean;
   onSave: (condition: GeoSubscriptionCondition) => void;
   onCancel: () => void;
 }) {
-  const original = record?.condition;
+  const original = draft.kind === 'edit' ? draft.record.condition : undefined;
   const [kind, setKind] = useState<GeoSubscriptionCondition['kind']>(original?.kind ?? 'area');
   const [invalid, setInvalid] = useState(false);
   const id = useId();
-  const areaId = original?.kind === 'area' ? original.areaSubjectId : area;
+  const areaId = draft.kind === 'create' ? draft.area : original?.kind === 'area' ? original.areaSubjectId : undefined;
   const radius = original?.kind === 'radius' ? original : undefined;
   const field = (name: string) => `${id}-${name}`;
 
@@ -226,19 +226,20 @@ export function SubscriptionInventory({
     observation.kind === 'ready' && (observation.accountId !== viewer || observation.csrfToken !== credential)
       ? { kind: 'denied' as const }
       : observation;
-  const [edit, setEdit] = useState<GeoSubscription | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(area ? { kind: 'create', area } : null);
+  const edit = draft?.kind === 'edit' ? draft.record : undefined;
   const [deleteTarget, setDeleteTarget] = useState<GeoSubscription | null>(null);
   const [pending, setPending] = useState<Intent | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(Boolean(area));
+  const newButton = useRef<HTMLButtonElement>(null);
   const occupied = useRef(false);
   const editor = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const saved = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLDivElement>(null);
   const full = page.kind === 'ready' && page.subscriptions.length >= GEO_SUBSCRIPTION_LIMIT;
-  const editing = !!edit || (creating && !full);
+  const editing = draft !== null && (draft.kind === 'edit' || !full);
   const disabled = busy || pending !== null;
   useLoadingFeedback(busy);
 
@@ -253,8 +254,7 @@ export function SubscriptionInventory({
   }, [busy, editing, notice]);
 
   function closeEditor() {
-    setEdit(null);
-    setCreating(false);
+    setDraft(null);
     setNotice(null);
   }
 
@@ -289,14 +289,13 @@ export function SubscriptionInventory({
       try {
         const result = await port.detail(accountId, id);
         if (result.kind === 'ready') {
-          setEdit(result.subscription);
-
+          setDraft({ kind: 'edit', record: result.subscription });
           setNotice(null);
           return;
         }
         if (result.kind === 'denied') {
           setPage({ kind: 'denied' });
-          setEdit(null);
+          setDraft(null);
           setNotice(null);
           return;
         }
@@ -322,13 +321,12 @@ export function SubscriptionInventory({
         setPending(null);
         if (result.kind === 'saved') {
           setPage(result.observation);
-          setEdit(null);
-          setCreating(false);
+          setDraft(null);
           opener.current = null;
           setNotice('saved');
         } else if (result.kind === 'denied') {
           setPage({ kind: 'denied' });
-          setEdit(null);
+          setDraft(null);
         } else {
           setNotice(result.kind);
         }
@@ -397,8 +395,7 @@ export function SubscriptionInventory({
               </h2>
               <ConditionEditor
                 key={edit?.id ?? 'create'}
-                area={area}
-                record={edit ?? undefined}
+                draft={draft}
                 disabled={disabled}
                 onSave={(condition) =>
                   write(
@@ -407,7 +404,10 @@ export function SubscriptionInventory({
                       : { kind: 'create', condition },
                   )
                 }
-                onCancel={closeEditor}
+                onCancel={() => {
+                  opener.current ??= newButton.current;
+                  closeEditor();
+                }}
               />
             </section>
           )}
@@ -416,7 +416,7 @@ export function SubscriptionInventory({
               <h2 id="geo-current-heading" tabIndex={-1} ref={saved} className="scroll-mt-24 text-lg font-semibold">
                 {m.geo_subscription_saved_heading()}
               </h2>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className={editing ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
                 <Button
                   type="button"
                   variant="ghost"
@@ -430,12 +430,13 @@ export function SubscriptionInventory({
                 </Button>
                 {!full && (
                   <Button
+                    ref={newButton}
                     type="button"
                     className="h-auto min-h-10 max-w-full whitespace-normal"
                     disabled={disabled || editing}
                     onClick={(e) => {
                       opener.current = e.currentTarget;
-                      setCreating(true);
+                      setDraft({ kind: 'create' });
                       setNotice(null);
                     }}
                   >
@@ -449,7 +450,7 @@ export function SubscriptionInventory({
             {page.subscriptions.length === 0 ? (
               <p className="py-5 text-muted-foreground">{m.geo_subscription_empty()}</p>
             ) : (
-              <ul className="divide-y">
+              <ul className="divide-y px-1">
                 {page.subscriptions.map((row) => (
                   <ContentItem
                     key={row.id}
@@ -527,7 +528,7 @@ export function SubscriptionInventory({
             )}
           </section>
           <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-            <AlertDialogContent>
+            <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
               <AlertDialogHeader>
                 <AlertDialogTitle>{m.geo_subscription_delete_heading()}</AlertDialogTitle>
                 <AlertDialogDescription className="wrap-anywhere">

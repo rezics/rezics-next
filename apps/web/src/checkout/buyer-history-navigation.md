@@ -9,7 +9,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
 
 - On the Subject, lead with the supplied offers. Inspect a single offer or compare two on the same received
   page. Clearing the selection returns focus to its first row. Full review shows the captured edition, licence,
-  acquisition terms, price, currency, tax treatment and revision before Buy. A keyboard purchase that needs
+  acquisition terms, price, currency, tax treatment and revision before Buy. Group the amount with its currency
+  and tax treatment, wrapping the facts below long amounts. Keep the exact recorded units available after the
+  action. The button waits for current visitor and operation admission. A keyboard purchase that needs
   recovery announces the outcome before the next control. A changed revision requires a fresh review.
 - Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
   identifies each grant by the disclosed Subject, grant time and current state. Each row opens its own exact
