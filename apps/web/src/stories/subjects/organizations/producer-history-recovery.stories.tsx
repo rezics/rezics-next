@@ -9,6 +9,7 @@ import {
 import { ProducerHistoryEntry } from '../../../features/catalogue/producer-history/entry';
 import { ProducerHistoryOriginChoice } from '../../../features/catalogue/producer-history/session';
 import { organizationHistoryVisitReturnFragment } from '../../../features/pages/subject-visit-navigation';
+import { producerSimilarId, producerStudioId } from '../../../kernel/fake/producer-history';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
@@ -21,7 +22,8 @@ function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
     const value = producerRecoveryExample(scenario, locale);
     const row = value.first.rows[0];
     if (row?.summary?.label)
-      row.summary.label.value += ' · International production and restoration archive — 国際制作記録 — '.repeat(3);
+      row.summary.label.value +=
+        ' · International Archive for Animation Production and Film Restoration — アニメーション制作・フィルム修復資料室';
     return value;
   }, [scenario, locale]);
   return (
@@ -119,40 +121,86 @@ const meta = {
 } satisfies Meta<typeof RecoveryStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+async function historyReader(canvasElement: HTMLElement) {
+  const article = await within(canvasElement).findByRole('article', { name: m.producer_history_title() });
+  return within(article);
+}
+
+type Reader = Awaited<ReturnType<typeof historyReader>>;
+
+async function turnPage(reader: Reader, name: string, key = '{Enter}') {
+  const navigation = await reader.findByRole('navigation', { name: m.producer_history_title() });
+  const button = within(navigation).getByRole('button', { name });
+  await expect(button).toBeEnabled();
+  button.focus();
+  await expect(button).toHaveFocus();
+  await userEvent.keyboard(key);
+}
+
+async function currentContinuation(reader: Reader) {
+  const position = await reader.findByText(m.producer_history_later_page());
+  const page = within(position.closest('section')!);
+  await expect(page.getByRole('heading', { level: 2, name: m.producer_history_parent() })).toHaveFocus();
+  const organization = page.getByRole('link', {
+    name: /^(Lantern Studio Inc|灯籠スタジオ株式会社)$/,
+  }) as HTMLAnchorElement;
+  await expect(organization.pathname).toContain('/subjects/' + producerSimilarId + '/');
+  await expect(organization.pathname).toMatch(/\/producer$/);
+  const navigation = within(page.getByRole('navigation', { name: m.producer_history_title() }));
+  await expect(navigation.getByRole('button', { name: m.producer_history_previous() })).toBeEnabled();
+  await expect(navigation.queryByRole('button', { name: m.producer_history_more() })).toBeNull();
+  await expect(page.queryByText(m.producer_history_incomplete())).toBeNull();
+  const back = reader.getByRole('link', { name: m.producer_history_back() }) as HTMLAnchorElement;
+  await expect(back).toBeVisible();
+  await expect(back.pathname).toContain('/subjects/' + producerStudioId + '/');
+}
+
 export const CurrentLaterPage: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const next = canvas.getByRole('button', { name: m.producer_history_more() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-    await canvas.findByText(m.producer_history_later_page());
-    await expect(canvas.getByRole('link', { name: m.producer_history_back() })).toBeVisible();
+    const reader = await historyReader(canvasElement);
+    await reader.findByText(m.producer_history_first_page());
+    await turnPage(reader, m.producer_history_more());
+    await currentContinuation(reader);
+    await turnPage(reader, m.producer_history_previous(), ' ');
+    await reader.findByText(m.producer_history_first_page());
+    await expect(reader.getByRole('heading', { level: 2, name: m.producer_history_parent() })).toHaveFocus();
+    await turnPage(reader, m.producer_history_more());
+    await currentContinuation(reader);
   },
 };
 export const FailedReadWithRecovery: Story = {
   args: { scenario: 'failed' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const next = canvas.getByRole('button', { name: m.producer_history_more() });
-    next.focus();
+    const reader = await historyReader(canvasElement);
+    await turnPage(reader, m.producer_history_more());
+    await expect(await reader.findByRole('alert')).toHaveTextContent(m.producer_history_unavailable());
+    await expect(reader.queryByRole('navigation', { name: m.producer_history_title() })).toBeNull();
+    await expect(reader.queryByRole('list')).toBeNull();
+    const retry = reader.getByRole('button', { name: m.producer_history_retry() });
+    await expect(retry).toBeVisible();
+    await expect(reader.getByRole('button', { name: m.producer_history_restart() })).toBeVisible();
+    retry.focus();
     await userEvent.keyboard('{Enter}');
-    await canvas.findByText(m.producer_history_unavailable());
-    await expect(canvas.getByRole('button', { name: m.producer_history_retry() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.producer_history_restart() })).toBeVisible();
+    await currentContinuation(reader);
+    await expect(reader.queryByRole('alert')).toBeNull();
   },
 };
 export const CorrectionReaderRetired: Story = {
   args: { scenario: 'retired' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.producer_history_correct() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.relation_open() }));
-    const next = canvas.getByRole('button', { name: m.producer_history_more() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-    await canvas.findByText(m.producer_history_correction_retired());
-    await expect(canvas.queryByRole('region', { name: m.relation_title() })).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.producer_history_retired_close() })).toBeVisible();
+    const reader = await historyReader(canvasElement);
+    const row = within(await reader.findByRole('listitem'));
+    await userEvent.click(row.getByRole('button', { name: m.producer_history_correct() }));
+    const correction = within(await reader.findByRole('region', { name: m.producer_history_correction_context() }));
+    await userEvent.click(await correction.findByRole('button', { name: m.relation_open() }));
+    await turnPage(reader, m.producer_history_more());
+    await correction.findByRole('heading', { name: m.producer_history_correction_retired() });
+    await expect(reader.queryByRole('region', { name: m.relation_title() })).toBeNull();
+    const dismiss = correction.getByRole('button', { name: m.producer_history_retired_close() });
+    await expect(dismiss).toBeVisible();
+    await userEvent.click(dismiss);
+    await expect(reader.queryByRole('region', { name: m.producer_history_correction_context() })).toBeNull();
+    await expect(reader.getByRole('alert')).toHaveTextContent(m.producer_history_unavailable());
   },
 };
 

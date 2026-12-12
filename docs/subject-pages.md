@@ -1716,6 +1716,11 @@ semantics stay with their existing Goal; missing producer capability is named un
 directed organization relations with start and end qualifiers; Semantic owns configuration and Imports owns
 identity/source mapping.
 
+The Producer history page names its page controls separately from correction. An incomplete page without a native
+continuation still reports partial coverage and offers no Next action. Keyboard pagination and retry focus the newly
+admitted heading when the outgoing control disappears. Moving focus elsewhere, leaving the window or retiring the
+reader cancels this handoff.
+
 ### Ordinary Organization history
 
 The ordinary Organization overview reads history without entering the People editor. It names the released grain,
@@ -1731,7 +1736,9 @@ field/assertion locator in the existing Subject visit address. The return reads 
 same holder, Context, property, candidate, revision and release; a changed, concealed, removed or no-longer-admitted
 assertion reports the change and focuses its current field. The address retains no authorized reading snapshot or
 nested return chain. Browser back/forward preserves inspection intent and reacquires current reading authority.
-Inspection returns focus to its surviving opener and offers the existing exact statement correction address with the
+Only the currently displayed Organization path with compatible Context and Realm may replace its browser address.
+An embedded reader keeps the inspection and its exact destination links local to that reader. Inspection returns
+focus to its surviving opener within the same field and offers the exact statement correction address with the
 selected Context and Realm. Facts, Relations and Works remain the full reading/correction routes and own their native
 continuation and command recovery. Replacing the source, locale, provider, session observation or exposure retires
 values, links, open inspection and its return controls. Delayed profile reads cannot revive them; authority retirement
