@@ -11,7 +11,7 @@ import { setLocale } from '../src/paraglide/runtime.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { loadModerationReportsRequest, prepareModerationReportRead } = await import('../src/moderation/reports-read');
+const { readModerationReportPage, prepareModerationReportRead } = await import('../src/moderation/reports-read');
 
 const reportId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const moderationMountResources = { windows: 0, roots: 0, peakWindows: 0, peakRoots: 0 };
@@ -668,89 +668,59 @@ test('moderation queue mount, subscriptions and cleanup plateau across 1, 10 and
 
 test('the default Reports visit hides its private case when the same account receives a replacement session', async () => {
   await withDom(async ({ host, render, flush, cache }) => {
-    const { ModerationReportsPage } = await import('../src/moderation/reports-page');
-    const input = {
-      boardId: reportId(600),
-      status: 'pending' as const,
-      targetKind: 'post' as const,
-      order: 'newest' as const,
-    };
-    // The prior hand-authored browserRevision DTO is replaced by actual Request preparation.
+    const { WorkbenchCasePage } = await import('../src/moderation/workbench-case');
+    const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
     const { createKernelClient } = await import('@rezics/client');
     const { fromPlainText } = await import('@rezics/document');
     const row = { ...reportRows[0]!, evidence: 'PRIVATE_SESSION_EVIDENCE' };
+    const input = { boardId: reportId(600), reportId: row.id };
     const post = {
       id: row.target.id,
       threadId: reportId(700),
-      revisionId: row.revisionId ?? reportId(701),
-      authorId: reportId(702),
+      revisionId: reportId(701),
       availability: 'available',
-      createdAt: row.createdAt,
-      revisedAt: null,
-      licence: 'CC-BY-SA-4.0',
-      sha256: 'a'.repeat(64),
-      mediaIds: [],
       body: fromPlainText('PRIVATE_SESSION_TARGET', 'blocks'),
     };
     const native = createKernelClient('https://kernel.test', {
-      fetch: async (input, init) => {
-        const path = new URL(new Request(input, init).url).pathname;
-        if (path.endsWith('/reports'))
-          return Response.json({ reports: [row], next: 'opaque/private/session-cursor==' });
-        if (path.startsWith(`/v1/posts/${post.id}`)) return Response.json({ post });
-        return Response.json({ code: 'not_found' }, { status: 404 });
-      },
-    });
-    const environment = {
-      AUTH_ISSUER: 'https://auth.test',
-      API_RESOURCE: 'https://kernel.test',
-      WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'web',
-      WEBSITE_CLIENT_KEY: '{}',
-      SESSIONS: {
-        idFromName: (name: string) => name,
-        get: () => ({
-          credential: async () => ({
-            status: 'active',
-            subject: currentSession.subject,
-            accessToken: 'moderator',
-            csrfToken: currentSession.csrfToken,
-          }),
+      fetch: async () =>
+        Response.json({
+          report: row,
+          inspection: {
+            reportedRevision: {
+              state: 'available',
+              value: { ...post, revisionId: row.revisionId, body: fromPlainText('PRIVATE_SESSION_REVISION', 'blocks') },
+              destination: null,
+            },
+            currentTarget: {
+              state: 'available',
+              value: post,
+              destination: { placeId: input.boardId, threadId: post.threadId },
+            },
+            viewer: { canDismiss: true, canTakeDown: true },
+          },
         }),
-      },
-    } as unknown as import('../src/session/client').SessionEnv;
+    });
+    const origin = {
+      subject: currentSession.subject,
+      csrfFingerprint: await privateReaderFingerprint(currentSession.csrfToken),
+    };
     const page = await prepareModerationReportRead(
       cache,
       input,
-      (data) =>
-        loadModerationReportsRequest(
-          new Request('https://site.test/en/moderation/workbench', {
-            headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-          }),
-          environment,
-          data,
-          () => native,
-        ),
+      (data) => readModerationReportPage(native, data, 'Bearer moderator', origin.subject, origin),
       new AbortController().signal,
     );
-    await render(createElement(ModerationReportsPage, { page, input }));
-    expect(host.textContent).toContain('PRIVATE_SESSION_EVIDENCE');
-    expect(host.textContent).toContain('PRIVATE_SESSION_TARGET');
+    await render(createElement(WorkbenchCasePage, { page, input, reportId: row.id }));
+    const secrets = [row.evidence, 'PRIVATE_SESSION_TARGET', 'PRIVATE_SESSION_REVISION'];
+    for (const secret of secrets) expect(host.textContent).toContain(secret);
+    await clickButton(host, m.moderation_queue_review(), flush);
+    expect(host.querySelector('textarea')).not.toBeNull();
 
-    await act(async () =>
-      cache.setQueryData(['session'], {
-        ...currentSession,
-        csrfToken: 'BBBBBBBBBBBBBBBBBBBBBB',
-      }),
-    );
+    await act(async () => cache.setQueryData(['session'], { ...currentSession, csrfToken: 'BBBBBBBBBBBBBBBBBBBBBB' }));
     await flush();
-    expect(host.textContent).toContain(m.moderation_target_unavailable());
-    expect(host.querySelector('[role="status"] h2[data-content-item-slot="title"]')).not.toBeNull();
-    expect(host.textContent).not.toContain('PRIVATE_SESSION_EVIDENCE');
-    expect(host.textContent).not.toContain('PRIVATE_SESSION_TARGET');
-    expect(host.textContent).not.toContain('opaque/private/session-cursor==');
-    expect(host.querySelector('textarea')).toBeNull();
-    expect(host.querySelector('button')).toBeNull();
-    expect(host.querySelector('ol')).toBeNull();
+    for (const secret of [...secrets, row.id, post.id, post.threadId, post.revisionId])
+      expect(host.innerHTML).not.toContain(secret);
+    expect(host.querySelector('textarea, button')).toBeNull();
+    expect(host.textContent).toContain(m.moderation_workbench_history_return());
   });
 });

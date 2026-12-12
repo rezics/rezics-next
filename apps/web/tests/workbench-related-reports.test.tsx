@@ -104,6 +104,7 @@ test('a Workbench group shows an off-page report under the original review queue
       signal!,
     ),
   }));
+  loader.mockRejectedValueOnce(new Error('Private service diagnostic'));
   const client = new QueryClient();
   client.setQueryData(['session'], { state: 'signed-in', subject: 'moderator', csrfToken: null });
   const host = document.createElement('main');
@@ -139,6 +140,11 @@ test('a Workbench group shows an off-page report under the original review queue
     );
     expect(toggle).toBeDefined();
     await act(async () => toggle!.click());
+    await waitFor(() => expect(host.textContent).toContain(m.moderation_queue_error()), { container: host });
+    expect(host.textContent).not.toContain('Private service diagnostic');
+    expect(requests).toHaveLength(0);
+    const retry = [...host.querySelectorAll('button')].find((node) => node.textContent === m.moderation_queue_retry());
+    await act(async () => retry!.click());
     await waitFor(() => expect(groupLink('older-report')).toBeDefined(), { container: host });
     const offPage = groupLink('older-report');
     expect(offPage?.pathname).toEndWith('/moderation/cases/older-report');
@@ -147,6 +153,8 @@ test('a Workbench group shows an off-page report under the original review queue
     expect(address.searchParams.get('publicationKind')).toBe('review');
     expect(address.searchParams.get('cursor')).toBe('exact-window');
     expect(groupLink(onPage.id)).toBeDefined();
+    expect(groupLink(report.id)).toBeUndefined();
+    expect(loader).toHaveBeenCalledTimes(2);
     expect(host.querySelectorAll('li[id^="workbench-case-"]')).toHaveLength(2);
     expect(requests.map((url) => url.pathname)).toEqual([queuePath, '/v1/reports/selected-report']);
     expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({

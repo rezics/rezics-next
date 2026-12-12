@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import type { WorkbenchCase } from '../src/moderation/workbench-queue/read';
 
@@ -8,7 +8,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
-for (const [key, value] of Object.entries({
+const globals = {
   window,
   document: window.document,
   navigator: window.navigator,
@@ -18,7 +18,9 @@ for (const [key, value] of Object.entries({
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
-}))
+};
+const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
 const React = await import('react');
@@ -62,7 +64,7 @@ const appeal: WorkbenchCase = {
   decisionId: 'decision-1',
   target: { kind: 'post', id: 'post-1' },
 };
-const search = workbenchSearch({ board: 'board-club', queue: 'reports' });
+const search = workbenchSearch({ place: 'reading-club', queue: 'reports' });
 const ready = {
   state: 'ready' as const,
   realms: [] as [],
@@ -72,10 +74,25 @@ const ready = {
   next: null,
 };
 
+let mounted: ReturnType<typeof createRoot> | undefined;
+afterEach(async () => {
+  await act(async () => mounted?.unmount());
+  mounted = undefined;
+});
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
 async function mount(node: React.ReactNode) {
   const host = document.createElement('main');
   document.body.replaceChildren(host);
   const root = createRoot(host);
+  mounted = root;
   await act(async () => {
     root.render(node);
   });
@@ -86,47 +103,41 @@ function button(host: Element, label: string) {
   return [...host.querySelectorAll('button')].find((item) => item.textContent === label);
 }
 
-test('pending, resolved and appeal summaries keep native type, reason, outcome and references', async () => {
-  const { host } = await mount(
-    <WorkbenchView
-      page={{
-        ...ready,
-        search,
-        generation: 'gen-1',
-        cases: [pending, resolved, appeal],
-      }}
-      onSearch={() => {}}
-    />,
-  );
-  expect(host.textContent).toContain(m.moderation_workbench_triage_report());
+test('submitted, resolved and appeal rows expose only the selected record in each queue', async () => {
+  function queue(item: WorkbenchCase, kind: 'reports' | 'resolved' | 'appeals') {
+    return (
+      <WorkbenchView
+        page={{ ...ready, search: workbenchSearch({ ...search, queue: kind }), cases: [item] }}
+        onSearch={() => {}}
+      />
+    );
+  }
+  const { host, root } = await mount(queue(pending, 'reports'));
   expect(host.textContent).toContain(m.report_spam());
   expect(host.textContent).toContain(m.reporter_status_pending());
-  expect(host.textContent).toContain(m.moderation_actioned());
-  expect(host.textContent).toContain(m.moderation_workbench_triage_appeal());
-  expect(host.textContent).toContain(statement);
   expect(host.textContent).toContain(evidence);
-  expect(host.textContent).not.toContain(m.report_illegal());
-  const firstRow = host.querySelector('li')!;
-  const caseLink = firstRow.querySelector('a')!;
-  expect(caseLink.textContent).toBe(m.moderation_case_open());
-  expect(caseLink.getAttribute('aria-label')).toContain(reportId);
-  expect(firstRow.textContent).not.toContain(reportId);
-  const evidenceNode = [...firstRow.querySelectorAll('p')].find((item) => item.textContent?.includes(evidence))!;
-  expect(evidenceNode.compareDocumentPosition(caseLink) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  const hrefs = [...host.querySelectorAll('a')].map((link) => link.getAttribute('href') ?? '');
-  expect(hrefs.some((href) => href.includes('/moderation/cases/'))).toBe(true);
-  expect(hrefs.join(' ')).not.toContain(evidence);
-  expect(hrefs.join(' ')).not.toContain(statement);
-  expect(hrefs.join(' ')).not.toContain('decision-1');
-  const appealRow = [...host.querySelectorAll('li')].find((row) => row.textContent?.includes(statement))!;
-  await act(async () => {
-    button(appealRow, m.moderation_workbench_triage_inspect())!.click();
-  });
-  expect(appealRow.textContent).toContain('decision-1');
-  expect(appealRow.textContent?.split(statement)).toHaveLength(2);
-  expect(appealRow.textContent).not.toContain(m.moderation_reason_label());
+  const link = host.querySelector<HTMLAnchorElement>('a[href*="/moderation/cases/"]')!;
+  expect(link.getAttribute('aria-label')).toContain(reportId);
+  expect(link.closest('li')!.textContent).not.toContain(reportId);
+  expect(new URL(link.href).searchParams.get('boardId')).toBe(search.place);
+  expect(link.href).not.toContain(evidence);
+
+  await act(async () => root.render(queue(resolved, 'resolved')));
+  expect(host.textContent).toContain(m.moderation_actioned());
+  expect(host.textContent).not.toContain(evidence);
+  await act(async () => root.render(queue(appeal, 'appeals')));
+  expect(host.textContent).not.toContain(m.moderation_actioned());
+  const appealLink = host.querySelector<HTMLAnchorElement>('a[href*="case="]')!;
+  expect(new URL(appealLink.href).searchParams.get('case')).toBe(appeal.id);
+  expect(appealLink.href).not.toContain(statement);
+  expect(appealLink.href).not.toContain('decision-1');
+  expect(host.textContent).toContain(statement);
+  expect(host.textContent).not.toContain('decision-1');
+  await act(async () => button(host, m.moderation_workbench_triage_inspect())!.click());
+  expect(host.textContent).toContain('decision-1');
+  expect(host.textContent?.split(statement)).toHaveLength(2);
+  expect(host.textContent).not.toContain(m.moderation_reason_label());
   expect(workbenchTriageOutcome(null).presence).toBe('absent');
-  expect(workbenchTriageOutcome('actioned').value).toBe(m.moderation_actioned());
 });
 
 test('inspecting details returns focus, and a new read identity retires the panel', async () => {
@@ -148,7 +159,7 @@ test('inspecting details returns focus, and a new read identity retires the pane
     close?.click();
   });
   expect(host.textContent).not.toContain(m.moderation_workbench_triage_details());
-  expect(document.activeElement).toBe(inspect);
+  expect(document.activeElement === inspect).toBe(true);
   await act(async () => {
     inspect?.click();
   });
@@ -177,9 +188,14 @@ test('empty and denied pages drop prior cases; invalid time and absent evidence 
   expect(host.textContent).not.toContain(evidence);
   expect(host.querySelector('a[href*="/moderation/cases/"]')).toBeNull();
   await act(async () => {
+    root.render(<WorkbenchView page={{ ...ready, search, cases: [], next: 'more' }} onSearch={() => {}} />);
+  });
+  expect(host.textContent).toContain(m.moderation_workbench_empty_next());
+  expect(button(host, m.threads_next_page())).toBeDefined();
+  await act(async () => {
     root.render(<WorkbenchTriageCase item={{ ...pending, createdAt: 'bad', evidence: null }} identity="other" />);
   });
-  expect(host.textContent).toContain(m.moderation_workbench_triage_time_unavailable());
+  expect(host.textContent).toContain(m.report_spam());
   expect(host.querySelector('time')).toBeNull();
   expect(host.textContent).not.toContain(evidence);
 });

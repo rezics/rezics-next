@@ -12,31 +12,28 @@ import type { ReportQueueAction } from '../reports-view-action';
 import type { Report } from '../reports-read';
 import { m } from '../../paraglide/messages.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
-import { workbenchLoadedReports } from './loaded';
-import type { WorkbenchSearch } from '../workbench-queue/scope';
+import { workbenchScope, type WorkbenchSearch } from '../workbench-queue/scope';
 
 export function createWorkbenchSelection(
   reports: readonly Report[],
   search: WorkbenchSearch,
   isCurrent: () => boolean,
 ): ReportsBulkAction {
-  return createReportsBulkAction(workbenchLoadedReports(reports, search), isCurrent);
+  // Keep original row numbers, including gaps left by ineligible reports.
+  const submitted = workbenchScope(search).kind === 'board' && search.queue === 'reports' && !search.history;
+  return createReportsBulkAction(submitted ? reports : [], isCurrent);
 }
 
 export function WorkbenchSelection({
   controller,
   boardId,
-  reports,
   onAction,
   onRefresh,
-  onLeave,
 }: {
   controller: ReportsBulkAction;
   boardId: string;
-  reports: readonly Report[];
   onAction: ReportQueueAction;
   onRefresh?: () => Promise<void>;
-  onLeave?: () => void;
 }) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   useAuthoringDeparture(
@@ -44,34 +41,24 @@ export function WorkbenchSelection({
     controller.unresolved,
     JSON.stringify(snapshot),
     undefined,
-    () => {
-      controller.leave();
-      onLeave?.();
-    },
+    () => controller.leave(),
     undefined,
     reportReviewDepartureMessages(),
     reportReviewNavigationContext,
   );
   if (snapshot.retired && !snapshot.items.length) return null;
-  const eligible = reports.some((report) => !report.outcome);
-  if (!eligible && !snapshot.items.length) return null;
+  const reviewContext =
+    snapshot.phase === 'review'
+      ? m.moderation_workbench_selection_identity({ board: boardId, reports: snapshot.selected.join(', ') })
+      : undefined;
   return (
-    <div className="space-y-3">
-      {snapshot.phase === 'review' ? (
-        <p role="status" className="text-sm leading-relaxed [overflow-wrap:anywhere]">
-          {m.moderation_workbench_selection_identity({
-            board: boardId,
-            reports: snapshot.selected.join(', '),
-          })}
-        </p>
-      ) : null}
-      <ReportsBulkControls
-        controller={controller}
-        snapshot={snapshot}
-        onAction={onAction}
-        {...(onRefresh ? { onRefresh } : {})}
-      />
-    </div>
+    <ReportsBulkControls
+      controller={controller}
+      snapshot={snapshot}
+      onAction={onAction}
+      {...(reviewContext ? { reviewContext } : {})}
+      {...(onRefresh ? { onRefresh } : {})}
+    />
   );
 }
 

@@ -22,8 +22,7 @@ import { reportPageIsCurrent, reportReadKey } from '../reports-read';
 import type { ReportQueueAction } from '../reports-view-action';
 import { ReportReviewCard } from '../reports-view-card';
 import { ModerationReadNotice, ModerationScope, moderationControl, moderationLink } from '../presentation';
-import { createPrivateReaderLifetime } from '../private-reader-lifetime';
-import type { ReportNavigation } from '../reports-page';
+import { createPrivateReaderLifetime, type PrivateReaderNavigation } from '../private-reader-lifetime';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
 import { workbenchCaseFromPage, workbenchCaseQueueHref, type WorkbenchCaseSearch } from './read-model';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -36,7 +35,7 @@ export type WorkbenchCasePageProps = {
   reportId: string;
   input: ReportReadInput;
   search?: WorkbenchCaseSearch;
-  navigation?: ReportNavigation & { visitId?: string };
+  navigation?: PrivateReaderNavigation & { visitId?: string };
   active?: boolean;
   onAction?: ReportQueueAction;
   onRefresh?: () => Promise<void>;
@@ -124,6 +123,8 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
   }
   const current = visit.current!;
   if (
+    current.reportId !== props.reportId ||
+    props.input.reportId !== props.reportId ||
     current.page.state !== props.page.state ||
     current.page.readKey !== props.page.readKey ||
     current.client !== client ||
@@ -206,6 +207,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
   const currentPage = current;
   return (
     <WorkbenchCaseDetail
+      key={current.page.generation}
       report={result.report}
       {...(currentPage.input.boardId ? { boardId: currentPage.input.boardId } : {})}
       target={result.target}
@@ -280,7 +282,15 @@ export function WorkbenchCaseDetail({
   useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={reportReviewNavigationContext}>
-      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 sm:py-6">
+      <div
+        className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 sm:py-6"
+        onClickCapture={(event) => {
+          if ((event.target as Element).closest('a') && !isCurrent()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
         <WorkbenchCaseReturnLink href={queueHref} {...(onReturnQueue ? { onReturnQueue } : {})}>
           {m.moderation_workbench_history_return()}
         </WorkbenchCaseReturnLink>

@@ -33,7 +33,8 @@ export function WorkbenchTriageCase({
 }) {
   const report = item.kind === 'report';
   const time = workbenchTriageTime(item.createdAt, locale);
-  const text = report ? item.evidence : item.statement;
+  const submission = report ? item.evidence : item.statement;
+  const text = submission?.trim() ? submission : null;
   const textLabel = report ? m.moderation_submitted_evidence_label() : m.moderation_appeal_reason_label();
   const panelId = useId();
   const headingId = useId();
@@ -99,7 +100,7 @@ export function WorkbenchTriageCase({
         variant="ghost"
         className={`${control} justify-start text-muted-foreground`}
         aria-expanded={visible}
-        aria-controls={panelId}
+        aria-controls={visible ? panelId : undefined}
         onClick={() => {
           if (visible) close();
           else setOpen(true);
@@ -113,7 +114,7 @@ export function WorkbenchTriageCase({
           id={panelId}
           tabIndex={-1}
           aria-labelledby={headingId}
-          className="mt-3 min-w-0 border-l-2 pl-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-3 min-w-0 border-s-2 ps-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <h3 id={headingId} className="text-sm font-semibold">
             {m.moderation_workbench_triage_details()}
@@ -130,21 +131,11 @@ export function WorkbenchTriageCase({
               value={item.id}
             />
             <Reference label={m.moderation_case_details_target_id()} value={item.target.id} />
-            {!report ? (
-              item.decisionId ? (
-                <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
-              ) : (
-                <div>
-                  <dt className="text-muted-foreground">{m.moderation_case_details_decision_id()}</dt>
-                  <dd>{m.moderation_workbench_triage_decision_unavailable()}</dd>
-                </div>
-              )
+            {!report && item.decisionId ? (
+              <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
             ) : null}
             {time ? <Reference label={m.moderation_workbench_triage_exact_time()} value={time.iso} /> : null}
           </dl>
-          <Button type="button" variant="outline" className={`${control} mt-4 justify-start`} onClick={close}>
-            {m.moderation_workbench_triage_close()}
-          </Button>
         </section>
       ) : null}
     </div>

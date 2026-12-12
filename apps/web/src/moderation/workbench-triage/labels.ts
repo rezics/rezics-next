@@ -12,10 +12,6 @@ export function workbenchTriageIdentity(page: {
   return `${page.readKey ?? workbenchReadKey(page.search)}\n${page.generation ?? ''}`;
 }
 
-export function workbenchTriageType(kind: WorkbenchCase['kind']): string {
-  return kind === 'appeal' ? m.moderation_workbench_triage_appeal() : m.moderation_workbench_triage_report();
-}
-
 export function workbenchTriageTargetKind(kind: WorkbenchCase['target']['kind']): string {
   if (kind === 'post') return m.reporter_status_post();
   if (kind === 'thread') return m.reporter_status_thread();

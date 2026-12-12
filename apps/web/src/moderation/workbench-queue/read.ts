@@ -554,6 +554,7 @@ export async function readWorkbenchRelatedReports(
     { includeRelatedCases: true, signal },
   );
   signal.throwIfAborted();
+  if (exact.state === 'error') throw new WorkbenchReadFailure('unavailable');
   const report = exact.reports[0];
   if (
     exact.state !== 'ready' ||
