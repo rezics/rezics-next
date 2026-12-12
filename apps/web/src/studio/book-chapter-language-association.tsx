@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { canonicalLanguageKey, MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -19,11 +19,12 @@ import type { StudioController, StudioState } from './controller';
 import { HostedSourceConsentView } from './hosted-source-consent-view';
 import type { HostedSourceConsentVisit, SourceConsentState } from './hosted-source-consent';
 import { chapterLanguageRemovalCopy } from './book-chapter-language-removal-copy';
-import type {
-  HostedDocumentTarget,
-  HostedDraftLanguageRequest,
-  HostedDraftLanguages,
-  HostedOwnedBook,
+import {
+  sameHostedTarget,
+  type HostedDocumentTarget,
+  type HostedDraftLanguageRequest,
+  type HostedDraftLanguages,
+  type HostedOwnedBook,
 } from './hosted-contract';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { isPointManuscript, readPointVersion } from './hosted-draft-point-version';
@@ -34,17 +35,27 @@ const noConsentSnapshot = () => null;
 
 function postCandidate(state: StudioState): StudioRevision | null {
   const selected = state.selected;
-  if (!selected || selected.dirty || selected.snapshotPending || selected.invalid || selected.uploading) return null;
-  const historical = state.historical;
+  if (
+    !selected ||
+    selected.conflicted ||
+    selected.dirty ||
+    selected.snapshotPending ||
+    selected.invalid ||
+    selected.uploading
+  )
+    return null;
+  const { historical, inspectedVersion } = state;
+  if (!inspectedVersion) return selected.source.revision;
   return historical &&
-    state.inspectedVersion &&
-    sameExact(historical.exact, state.inspectedVersion) &&
+    sameExact(historical.exact, inspectedVersion) &&
     historical.exact.postId === selected.source.revision.exact.postId
     ? historical
-    : selected.source.revision;
+    : null;
 }
 
 type OriginalVersion = { exact: HostedDocumentTarget; title: string; historical: boolean };
+type SourceChoice = ExactDocument | OriginalVersion | null;
+type LanguageRow = Extract<HostedDraftLanguages, { items: unknown }>['items'][number];
 type DraftRequest = { cursor: string | null; documentId?: string; target?: HostedDocumentTarget };
 
 /** Read one private page at a time. Only an exact authenticated read can become a candidate. */
@@ -192,6 +203,7 @@ type LanguageReview = Readonly<{
   catalogueId: string;
   revision: string;
   change: LanguageChange;
+  observed: LanguageRow | null;
   editorGeneration: number | null;
   savedVersion: ExactDocument | null;
   inspectedVersion: StudioState['inspectedVersion'];
@@ -260,7 +272,7 @@ function DraftLanguageInspection({
   revision: string;
   chapter: BookPlacement;
   review: LanguageReview | null;
-  onLanguage: (language: string) => void;
+  onLanguage?: (row: LanguageRow) => void;
   onConfirm: (review: LanguageReview) => void;
 }) {
   const locale = getLocale();
@@ -321,6 +333,7 @@ function DraftLanguageInspection({
   if ('items' in data) {
     if (
       review ||
+      !onLanguage ||
       !('cursor' in query) ||
       data.items.some((row) =>
         row.isDefault !== (row.language === defaultLanguage) ||
@@ -338,7 +351,7 @@ function DraftLanguageInspection({
               type="button"
               className="h-auto whitespace-normal"
               variant="outline"
-              onClick={() => onLanguage(item.language)}
+              onClick={() => onLanguage(item)}
             >
               <bdi>{item.language}</bdi> · {item.title}
             </Button>
@@ -369,6 +382,17 @@ function DraftLanguageInspection({
   const matched = selectedLanguage === query.language;
   const isDefault = (selectedLanguage ?? undefined) === defaultLanguage;
   if ((!matched && !isDefault) || (isDefault && (!sameBookDocument(target, canonical) || title !== chapter.title)))
+    return mismatch;
+  const { observed } = review;
+  // A selected row must still be disclosed at this exact draft. A fallback cannot replace it.
+  if (
+    observed &&
+    (!matched ||
+      observed.language !== selectedLanguage ||
+      observed.title !== title ||
+      observed.isDefault !== isDefault ||
+      !sameHostedTarget(observed.target, target))
+  )
     return mismatch;
   const remove = review.change.kind === 'remove-language';
   return (
@@ -422,18 +446,24 @@ export function BookChapterLanguageAssociation({
   const structure = state.structure;
   const originalBook =
     owner?.item.threadId === null && owner.item.catalogueId === structure?.catalogueId ? owner : null;
-  const [choice, setChoice] = useState<'post' | 'browse' | OriginalVersion>('post');
+  const [choice, setChoice] = useState<SourceChoice | 'browse'>(null);
   const latestChoice = useRef(choice);
-  const beforeBrowse = useRef<'post' | OriginalVersion>('post');
-  const post = choice === 'post' ? postCandidate(state) : null;
+  const beforeBrowse = useRef<SourceChoice>(null);
+  const availablePost = postCandidate(state);
+  const post = availablePost?.exact === choice ? availablePost : null;
   const original =
-    typeof choice === 'object' && originalBook && isPointManuscript(originalBook, choice.exact) ? choice : null;
+    choice && choice !== 'browse' && 'exact' in choice && originalBook && isPointManuscript(originalBook, choice.exact)
+      ? choice
+      : null;
   const source = original ?? post;
   const chapter = structure?.placements.find((row) => row.occurrenceId === occurrenceId);
   const [basis] = useState(structure?.revision);
   const [catalogueId] = useState(structure?.catalogueId);
   const [language, setLanguage] = useState('');
-  const [title, setTitle] = useState(source?.title ?? chapter?.title ?? '');
+  const committedLanguage = useRef('');
+  const [observed, setObserved] = useState<LanguageRow | null>(null);
+  const canonical = canonicalLanguageKey(language);
+  const [title, setTitle] = useState('');
   const customTitle = useRef(false);
   const [makeDefault, setMakeDefault] = useState(false);
   const [review, setReview] = useState<LanguageReview | null>(null);
@@ -509,11 +539,12 @@ export function BookChapterLanguageAssociation({
     allowed &&
     !changed &&
     choice !== 'browse' &&
-    canonicalLanguageKey(language) === language &&
+    canonical === language &&
     chapter?.defaultLanguage !== language;
   const reviewing =
     review &&
     allowed &&
+    (review.change.kind === 'remove-language' || (source && sameBookDocument(source.exact, review.change.document))) &&
     review.change.occurrenceId === occurrenceId &&
     review.change.language === language &&
     reviewedChapter(review, controller, state)
@@ -536,13 +567,46 @@ export function BookChapterLanguageAssociation({
     !changed &&
     !review &&
     source &&
-    canonicalLanguageKey(language) === language &&
+    canonical === language &&
     title.trim() &&
     [...title.trim()].length <= 256 &&
     (!(makeDefault || language === chapter?.defaultLanguage) || canonicalDefault),
   );
+  function clearCandidate() {
+    beforeBrowse.current = null;
+    latestChoice.current = null;
+    setChoice(null);
+    setMakeDefault(false);
+    customTitle.current = false;
+    setTitle('');
+  }
+  useEffect(() => {
+    if (choice && choice !== 'browse' && !source && latestChoice.current === choice) clearCandidate();
+  }, [choice, source]);
+
+  function editLanguage(next: string, row: LanguageRow | null = null) {
+    if (!allowed || changed || latestReview.current || choice === 'browse') return;
+    if (next !== language) {
+      // Keep a deliberately chosen source while the writer enters the first tag.
+      if (committedLanguage.current || (row && language)) clearCandidate();
+      committedLanguage.current = '';
+      setMakeDefault(false);
+      setObserved(null);
+      setLanguage(next);
+      onDirty();
+    }
+    if (row) {
+      committedLanguage.current = row.language;
+      setObserved(row);
+      languageInput.current?.focus();
+    }
+  }
+
   function choose(next: typeof choice) {
     if (!allowed || changed || review || !controller.current() || latestChoice.current !== choice) return;
+    const currentPost = postCandidate(controller.snapshot());
+    if (next && next !== 'browse' && 'postId' in next && next !== currentPost?.exact) return clearCandidate();
+    if (canonical === language) committedLanguage.current = language;
     latestChoice.current = next;
     setChoice(next);
     if (next === 'browse') {
@@ -551,8 +615,8 @@ export function BookChapterLanguageAssociation({
     }
     if (choice === 'browse' && next === beforeBrowse.current) return;
     setMakeDefault(false);
-    const selected = next === 'post' ? postCandidate(controller.snapshot()) : next;
-    if (!customTitle.current) setTitle(selected?.title ?? chapter?.title ?? '');
+    const selected = next && 'exact' in next ? next : currentPost;
+    if (!customTitle.current) setTitle(selected?.title ?? '');
     onDirty();
   }
   function startReview(remove: boolean) {
@@ -564,14 +628,23 @@ export function BookChapterLanguageAssociation({
       (remove ? !canRemove : !valid || !source)
     )
       return;
+    committedLanguage.current = language;
     const change: LanguageChange = remove
       ? { kind: 'remove-language', occurrenceId, language }
-      : { kind: 'bind-language', occurrenceId, language, title: title.trim(), document: source!.exact, makeDefault };
+      : {
+          kind: 'bind-language',
+          occurrenceId,
+          language,
+          title: title.trim(),
+          document: { ...source!.exact },
+          makeDefault,
+        };
     const next = {
       controller,
       catalogueId: structure.catalogueId,
       revision: structure.revision,
       change,
+      observed,
       editorGeneration: state.selected?.editorGeneration ?? null,
       savedVersion: state.selected?.source.revision.exact ?? null,
       inspectedVersion: state.inspectedVersion,
@@ -589,7 +662,7 @@ export function BookChapterLanguageAssociation({
   async function confirm(attempt: LanguageReview) {
     const live = controller.snapshot();
     const { change } = attempt;
-    const selected = original ?? postCandidate(live);
+    const selected = original ?? (postCandidate(live)?.exact === choice ? post : null);
     if (
       !allowed ||
       reviewing !== attempt ||
@@ -637,33 +710,33 @@ export function BookChapterLanguageAssociation({
           revision={basis}
           chapter={chapter}
           review={null}
-          onLanguage={(code) => {
-            setLanguage(code);
-            onDirty();
-            languageInput.current?.focus();
-          }}
+          onLanguage={(row) => editLanguage(row.language, row)}
           onConfirm={confirm}
         />
       ) : null}
-      {originalBook && !reviewing && !pending ? (
+      {!reviewing && !pending && (originalBook || availablePost) ? (
         <div className="studio-action-row">
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={choice === 'browse'}
-            disabled={!allowed || changed || !!review}
-            onClick={() => choose(choice === 'browse' ? beforeBrowse.current : 'browse')}
-          >
-            {manuscriptCopy[locale].chapters}
-          </Button>
-          {choice !== 'post' && postCandidate(state) ? (
+          {originalBook ? (
             <Button
               type="button"
               variant="outline"
+              aria-expanded={choice === 'browse'}
               disabled={!allowed || changed || !!review}
-              onClick={() => choose('post')}
+              onClick={() => choose(choice === 'browse' ? beforeBrowse.current : 'browse')}
             >
-              {m.studio_root_append_post({}, options)}
+              {manuscriptCopy[locale].chapters}
+            </Button>
+          ) : null}
+          {availablePost && !post ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto whitespace-normal wrap-anywhere"
+              disabled={!allowed || changed || !!review}
+              onClick={() => choose(availablePost.exact)}
+            >
+              {m.studio_book_use_saved_version({}, options)} · {m.studio_root_append_post({}, options)} ·{' '}
+              {availablePost.title}
             </Button>
           ) : null}
         </div>
@@ -682,7 +755,7 @@ export function BookChapterLanguageAssociation({
           </p>
           <ExactVersionDetails exact={source.exact} />
         </section>
-      ) : choice === 'post' ? (
+      ) : !choice && !availablePost ? (
         <p role="status">{m.studio_book_language_choose({}, options)}</p>
       ) : null}
       {!reviewing && !pending && consentFailure === sourceKey && sourceKey ? (
@@ -714,19 +787,36 @@ export function BookChapterLanguageAssociation({
               id={`${id}-language`}
               ref={languageInput}
               value={language}
-              maxLength={MAX_LANGUAGE_KEY_LENGTH}
-              disabled={!allowed || changed}
+              disabled={!allowed || changed || choice === 'browse'}
               autoComplete="off"
-              onChange={(event) => {
-                setLanguage(event.target.value);
-                onDirty();
-              }}
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={!!language && language !== canonical}
+              aria-describedby={`${id}-language-help`}
+              onChange={(event) => editLanguage(event.target.value)}
               onBlur={() => {
-                const value = canonicalLanguageKey(language);
-                if (value) setLanguage(value);
+                if (language === canonical) committedLanguage.current = language;
               }}
             />
-            <FieldDescription>{m.studio_book_language_key_help({}, options)}</FieldDescription>
+            <FieldDescription id={`${id}-language-help`}>
+              {language && !canonical
+                ? m.editor_behavior_invalid_language({}, options)
+                : m.studio_book_language_key_help({}, options)}
+            </FieldDescription>
+            {canonical && canonical !== language ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!allowed || changed || choice === 'browse'}
+                onClick={() => {
+                  editLanguage(canonical);
+                  committedLanguage.current = canonical;
+                  languageInput.current?.focus();
+                }}
+              >
+                {m.studio_book_language_key({}, options)} · <bdi>{canonical}</bdi>
+              </Button>
+            ) : null}
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-title`}>{m.studio_book_language_title({}, options)}</FieldLabel>
@@ -736,6 +826,7 @@ export function BookChapterLanguageAssociation({
               maxLength={512}
               disabled={!allowed || changed}
               onChange={(event) => {
+                if (canonical === language) committedLanguage.current = language;
                 customTitle.current = true;
                 setTitle(event.target.value);
                 onDirty();
@@ -748,8 +839,9 @@ export function BookChapterLanguageAssociation({
               variant={makeDefault ? 'secondary' : 'outline'}
               className="h-auto min-h-7 whitespace-normal"
               aria-pressed={makeDefault}
-              disabled={!allowed || changed || !canonicalDefault}
+              disabled={!allowed || changed || !canonicalDefault || canonical !== language}
               onClick={() => {
+                committedLanguage.current = language;
                 setMakeDefault((value) => !value);
                 onDirty();
               }}
@@ -808,7 +900,6 @@ export function BookChapterLanguageAssociation({
             revision={basis}
             chapter={chapter}
             review={reviewing}
-            onLanguage={setLanguage}
             onConfirm={confirm}
           />
           <Button type="button" variant="outline" onClick={cancelReview}>

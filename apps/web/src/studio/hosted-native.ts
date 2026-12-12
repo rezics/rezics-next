@@ -11,6 +11,7 @@ import {
   hostedPublicationPointRequest,
   hostedBindLanguage,
   hostedDraftLanguageMetadata,
+  hostedDraftLanguageRequest,
   hostedDraftLanguagePage,
   type HostedDraftLanguageRequest,
   type HostedDraftLanguages,
@@ -315,7 +316,10 @@ export function createHostedBookNative(
     }
   }
   return {
-    async readDraftLanguages({ catalogueId, revisionId, occurrenceId, expectedViewer, query }, signal) {
+    async readDraftLanguages(input, signal) {
+      const parsed = v.safeParse(hostedDraftLanguageRequest, input);
+      if (!parsed.success) return hostedFailure('invalid', m.studio_book_rejected({}, options));
+      const { catalogueId, revisionId, occurrenceId, expectedViewer, query } = parsed.output;
       const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
       if (!owner.ok) return owner;
       if (owner.value.item.headRevisionId !== revisionId)
