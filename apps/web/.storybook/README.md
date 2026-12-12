@@ -11,12 +11,13 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component manifest and local story IDs.
+
 Privacy contact appears at the bottom of the information sidebar on Home and Realm Home. In the catalogue,
 the link opens the standalone Auth preview in a new tab. The exact asset redirect serves `/auth/privacy-contact`,
 and the preview uses Auth's unavailable state for an unconfigured contact address.
 
-Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1`; it exercises the Web page catalogue without requiring
-either child catalogue. Ordinary local review keeps the composed reference enabled.
+Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the Web page catalogue without requiring
+either child catalogue. Ordinary local review keeps both references enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and component manifest, follow
 [Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
@@ -138,10 +139,14 @@ Keep one source owner for each leaf and its component metadata ID. Put rendering
 several outcomes in ordinary modules. Check the application route and mounted component when a Storybook case
 exposes a defect. Fix it in the owning implementation and verify the same behavior through its normal entry.
 
-A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. Put its primary reader destination
-first. Use `Catalogue` for a browsable index and `Home` for the site landing page. Keep
-the related destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
-Books and Anime lead the Zones section. Their `Index` exports keep the public links from Overview stable.
+Choose the site by its reader's task. A discovery Zone belongs in `Zones/Discovery/<field>`. A work
+encyclopedia belongs in `Zones/Encyclopedia/<work>`. A community belongs in `Realms/Realm - <public name>`.
+Start each site at Home. Use Catalogue for its index. Books and Anime lead Discovery. Their stable
+catalogue links keep the earlier `Index` exports. Put the shared source availability and access outcomes
+under `Zones/Reader/Routed Pages`. Keep a source-specific denial as a hidden regression if it checks
+different source data or permissions. Review distinct configured sources under `Zones/Source Previews`.
+Use [scenario ownership](../../../docs/development/storybook.md#scenario-ownership) to decide which site,
+Subject or shared component should demonstrate a transition.
 [Browse index research](../../../docs/research/storybook-index-browse-codex.md).
 The interactive reader map lives under `Book/Reader/Interactive Map/Harbor Lights`.
 A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
@@ -149,7 +154,7 @@ Use the same fixture for related destinations and link to the shared component f
 
 | Area     | Where to start                                                                                                                     | Responsibility                                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Zones    | `Zones/Books/Catalogue`, `Zones/Anime/Catalogue`, `Zones/Game/Home`                                                                        | A named public site, its configured catalogue and reader navigation.                  |
+| Zones    | `Zones/Discovery/Books/Home`, `Zones/Discovery/Anime/Catalogue`, `Zones/Encyclopedia/The Siltglass Meridian/Home` | Field discovery, a work’s encyclopedia and each site’s navigation. |
 | Book     | `Book/Works/Dream of the Red Chamber`, `Book/Reader/Hosted Book Reader`                                                                         | One book with its metadata, editions, community tabs and reading journey.             |
 | Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
@@ -223,13 +228,13 @@ browse from Overview, search by a public name and open the representative canvas
 
 Find an isolated component story beside its implementation, using the same basename (`cover.tsx` and
 `cover.stories.tsx`). This applies to app-local components, shared UI and shadcn primitives, and Editor components.
-For a story that mounts a route or exercises several connected components, start from the owning product feature:
-`apps/web/src/stories/<area>/<feature>/` for Web, `apps/auth/src/stories/account/<feature>/` for Auth
-or `apps/launcher/src/renderer/stories/<feature>/` for Launcher. Shared
-package workflows live in their owning package under `src/stories/<feature>/`. Keep page and connected examples
-for the same feature together, including attached MDX and feature-only fixtures. Cross-feature preview helpers
-belong in the owning catalogue's `src/stories/support/`. Share fixture data through plain modules such as
-`fixtures.ts`; keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
+For a routed or connected example, start from its product feature in
+`apps/web/src/stories/<area>/<feature>/` or `apps/auth/src/stories/account/<feature>/`. Keep the story,
+its attached MDX and the data only this feature uses together. Web's catalogue entry and shared page shell
+stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
+beside the renderer or plugin that owns the view and shares temporary desktop responses in
+`apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
+`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. In a feature folder,
 `collection-page.stories.tsx` and `collection-editor.stories.tsx` identify different surfaces. Keep ordinary states
@@ -237,6 +242,9 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 
 | Subject           | Target source path                                                       |
 | ----------------- | ------------------------------------------------------------------------ |
+| Anime discovery | `apps/web/src/stories/zones/discovery/anime.stories.tsx` |
+| Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
+| Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
 | Collection page   | `apps/web/src/stories/library/collections/collection-page.stories.tsx`   |
 | Collection editor | `apps/web/src/stories/library/collections/collection-editor.stories.tsx` |
 | Sign-up return    | `apps/auth/src/stories/account/sign-up/sign-up-return.stories.tsx`       |

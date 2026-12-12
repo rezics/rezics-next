@@ -196,7 +196,7 @@ test('Standalone Web, UI and Launcher catalogues supply local MCP docs and compo
       // Every manifest-tagged canonical story remains reachable, including nested owner stories.
       const storyIds = new Set(components.flatMap((candidate) => candidate.stories.map((story) => story.id)));
       const expected = entries.filter((entry) => entry.type === 'story' && entry.tags.includes('manifest'));
-      expect(expected.length).toBeGreaterThan(0);
+      expect(expected.length).toBeGreaterThan(workspace === 'apps/launcher' ? 0 : 100);
       for (const entry of expected) expect(storyIds.has(entry.id), entry.id).toBe(true);
       stages.push('manifest ready');
       const text = (result: Reply['result']) =>

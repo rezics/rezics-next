@@ -43,7 +43,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
-  'apps/launcher/src/renderer/library.stories.tsx',
+  'apps/launcher/src/renderer/installed-games.stories.tsx',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
   const { directory } = temporaryStore();
   try {
