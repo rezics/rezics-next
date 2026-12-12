@@ -145,6 +145,91 @@ test('reaction totals stay equal to contributions after actual log events are re
   await expectTotalsMatchContributions(reorderedTarget);
 });
 
+test('opposite switches share one ordered aggregate statement and preserve per-actor freshness', async () => {
+  const target = newId(0x4640);
+  const a = newId(0x3140);
+  const b = newId(0x3141);
+  const c = newId(0x3150);
+  const effect = createReactionCountEffect(db.pool);
+  await effect.run(event(a, target, 8n, null, 'upvote'));
+  await effect.run(event(b, target, 9n, null, 'downvote'));
+  await effect.run(event(c, target, 51n, null, 'upvote'));
+  const first = event(a, target, 10n, 'upvote', 'downvote');
+  const second = event(b, target, 11n, 'downvote', 'upvote');
+  const third = event(c, target, 52n, 'upvote', 'downvote');
+  await Promise.all([effect.run(first), effect.run(second), effect.run(third)]);
+  await effect.run(first);
+  await effect.run(event(b, target, 9n, null, 'downvote'));
+  expect(await readCounts(target)).toEqual({
+    counts: [
+      { kind: 'downvote', count: 2 },
+      { kind: 'upvote', count: 1 },
+    ],
+    watermark: { epoch: 1, position: 52n },
+  });
+  const result = await capture(db, () => effect.run(event(a, target, 12n, 'downvote', 'upvote')));
+  const writes = result.capture.statements.filter((sql) => /content\.reaction_(count|total)\b/.test(sql));
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toContain('content.reaction_count');
+  expect(writes[0]).toContain('content.reaction_total');
+  expect(await readCounts(target)).toEqual({
+    counts: [
+      { kind: 'downvote', count: 1 },
+      { kind: 'upvote', count: 2 },
+    ],
+    watermark: { epoch: 1, position: 52n },
+  });
+  await expectTotalsMatchContributions(target);
+});
+
+test('a missing partition on clear does not subtract a vote held by a different partition', async () => {
+  const target = newId(0x4650);
+  const actor = newId(0x3160);
+  const other = newId(0x3170);
+  const effect = createReactionCountEffect(db.pool);
+  await effect.run(event(other, target, 1n, null, 'upvote'));
+  // Keep the actor watermark, but no partition count for its prior positive slot.
+  await db.admin.query(
+    `INSERT INTO content.reaction_contribution
+       (route, target_id, actor_account_id, kind, source_epoch, source_position)
+     VALUES ($1, $2, $3, 'upvote', 1, 1)`,
+    [routeOf(target), target, actor],
+  );
+  const clear = event(actor, target, 2n, 'upvote', null);
+  await effect.run(clear);
+  await effect.run(clear);
+  await effect.run(event(actor, target, 1n, null, 'upvote'));
+  expect(await readCounts(target)).toEqual({
+    counts: [{ kind: 'upvote', count: 1 }],
+    watermark: { epoch: 1, position: 2n },
+  });
+  await expectTotalsMatchContributions(target);
+});
+
+test('a failed total update rolls back the slot and both partition changes before exact redelivery', async () => {
+  const target = newId(0x4660);
+  const actor = newId(0x3180);
+  const effect = createReactionCountEffect(db.pool);
+  await effect.run(event(actor, target, 1n, null, 'upvote'));
+  const adjustment = `UPDATE content.reaction_total SET count=$3
+    WHERE route=$1 AND target_id=$2 AND kind='upvote'`;
+  await db.admin.query(adjustment, [routeOf(target), target, 0]);
+  const change = event(actor, target, 2n, 'upvote', 'downvote');
+  await expect(effect.run(change)).rejects.toMatchObject({ code: '23514' });
+  expect(await totalAndContributionRows(target)).toEqual({
+    totals: [{ kind: 'upvote', count: 0 }],
+    contributions: [{ kind: 'upvote', count: 1 }],
+  });
+  await db.admin.query(adjustment, [routeOf(target), target, 1]);
+  await effect.run(change);
+  await effect.run(change);
+  expect(await readCounts(target)).toEqual({
+    counts: [{ kind: 'downvote', count: 1 }],
+    watermark: { epoch: 1, position: 2n },
+  });
+  await expectTotalsMatchContributions(target);
+});
+
 function envelope(partition: number, position: bigint, item: CloudEvent): Envelope {
   return { partition, epoch: 1, position, events: [item] };
 }

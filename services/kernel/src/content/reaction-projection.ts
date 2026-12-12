@@ -12,7 +12,6 @@ import readBaseline from './reaction-projection-baseline.sql';
 import countUpsert from './reaction-count-upsert.sql';
 import subjectReactorDelete from './reaction-subject-reactor-delete.sql';
 import subjectReactorUpsert from './reaction-subject-reactor-upsert.sql';
-import totalUpsert from './reaction-total-upsert.sql';
 
 const changed = 'com.rezics.content.reaction.changed.v1';
 const maxPosition = 9223372036854775807n;
@@ -88,34 +87,23 @@ async function applyChange(client: PoolClient, change: Change): Promise<void> {
   if (deltas.length === 0 && unchangedKind) deltas.push({ kind: unchangedKind, delta: 0 });
   // Different actors can switch kinds concurrently; lock aggregate kinds in one order.
   deltas.sort((left, right) => left.kind.localeCompare(right.kind));
-  for (const step of deltas) {
+  if (deltas.length > 0) {
     const parameters = {
       route: change.targetRoute,
       target_id: change.targetId,
       source_partition: change.sourcePartition,
-      kind: step.kind,
-      delta: step.delta,
-      update_delta: step.delta,
+      kinds: deltas.map(({ kind }) => kind),
+      deltas: deltas.map(({ delta }) => delta),
       source_epoch: change.epoch,
       source_position: change.position.toString(),
     };
-    // Idempotency belongs to the actor slot, not this partition-wide kind.
-    // An older event for another actor must still contribute exactly once.
-    const updated = await client.query<{ previous_count: number; current_count: number }>(
+    // Older events for different actors still contribute. The CAS above
+    // decides admission, and the two aggregate layers advance atomically.
+    const updated = await client.query<{ kind: ReactionKind }>(
       countUpsert.sql,
       countUpsert.params.map((name) => parameters[name as keyof typeof parameters]),
     );
-    const contribution = updated.rows[0];
-    if (!contribution) throw new Error('Reaction contribution update is missing');
-    const totalParameters = {
-      ...parameters,
-      delta: contribution.current_count - contribution.previous_count,
-      update_delta: contribution.current_count - contribution.previous_count,
-    };
-    await client.query(
-      totalUpsert.sql,
-      totalUpsert.params.map((name) => totalParameters[name as keyof typeof totalParameters]),
-    );
+    if (updated.rows.length !== deltas.length) throw new Error('Reaction contribution update is missing');
   }
   if (change.targetKind !== 'subject') return;
   const parameters = {

@@ -210,8 +210,9 @@ per touched actor-target pair, including cleared tombstones to fence older event
 
 After cutover, [one ordinary Post or Thread effect](../../../services/kernel/src/content/reaction-projection.ts)
 reads the baseline, begins a transaction, checks the target partition, conditionally updates the
-contribution, applies each kind to the partition count and total, then commits. With `d` touched
-kinds, that is `5+2d` direct statements and `1+2d` target row mutations on success. A fresh set or
+contribution, updates both aggregate layers and commits. The measured version sent each
+kind to each layer independently. With `d` touched kinds, that was `5+2d` direct statements and
+`1+2d` target row mutations on success. A fresh set or
 clear has `d=1`, a switch has `d=2`. The stale-event fence can stop before counter changes.
 This excludes checkpointing, transport, framework bookkeeping, retries and Subject-only work.
 
@@ -232,9 +233,28 @@ incoming rate `λ`, a backlog of 32 requires about `32/(μ−λ)` seconds. If th
 drain rates persisted while ten new changes/s arrived, recovery would take 16.57 s hot or
 6.94 s spread. At or above service rate the queue cannot recover. These finite bursts give
 no sustainable arrival rate or measured CPU cost for each vote. For example, 1,000 switches/s
-in order imply 9,000 direct projection statements/s and 5,000 target row mutations/s in addition
+in order previously implied 9,000 direct projection statements/s and 5,000 target row mutations/s in addition
 to the 1,000 private commands. One allocated core would allow 1 CPU-ms per change across both
 sides, less than 0.112 CPU-ms per projection statement even with zero foreground cost.
+
+### Ordered changes to two counter layers
+
+The [combined projection](../../../services/kernel/src/content/reaction-count-upsert.sql) sends
+the actual accepted changes in one statement, ordered by kind at each layer. A missing source
+partition starts at zero on removal. The total follows the difference between the returned new
+and old partition counts, so clearing that slot cannot remove a different partition's vote.
+A stale actor observation still stops before the counters. A late change from another actor
+still applies, keeping the newer watermark. Only the enclosing transaction commits the changes.
+
+This predicts six direct statements per nonempty effect, 192 for either 32-change burst
+(92 and 80 fewer respectively), or 6,000/s for 1,000 in-order switches/s. The 156 and 144
+mutations, target locks, private command and ordinary personal read stay in the price.
+None of the elapsed results above include this change. Even eliminating the entire private
+command time on the preferred M1 pair leaves 17 of 168 journeys over 250 ms. Measure personal
+state, eligible public confirmation, queue age, lock holds and recovery independently. Reject
+any stale or double count, change in replay or enabled kinds, added deadlock, or a slower
+drain at equal delivery. The added [overlap, lost partition and rollback cases](../../../services/kernel/test/content/reaction-totals.test.ts)
+have not been run.
 
 ### Same readers under vote traffic
 
