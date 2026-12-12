@@ -6,7 +6,6 @@ import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import type { PublishedLogCurrentRead } from '../src/library/logs-read';
 
-// UNRUN: focused actual-reader/mounted-composition assertions for integration, not native or visual proof.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -143,7 +142,9 @@ mock.module('../src/library/copies-undo', () => ({
 }));
 const { CurrentPublishedLog } = await import('../src/library/log-current');
 const exposure = await import('../src/kernel/exposure');
-const { QueryClient, QueryClientProvider, useQuery } = await import('@tanstack/react-query');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const buttons = await import('@rezics/ui/shadcn/button');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot, hydrateRoot } = await import('react-dom/client');
 const { renderToString } = await import('react-dom/server');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
@@ -163,10 +164,6 @@ async function read(owner = 'A', id = 'original', revision = 7) {
   request = requestFor();
   return actualRead({ data: { id } });
 }
-function retainedClick(button: HTMLButtonElement) {
-  const key = Object.keys(button).find((key) => key.startsWith('__reactProps$'))!;
-  return (button as unknown as Record<string, { onClick: () => void }>)[key]!.onClick;
-}
 async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydrate = false) {
   const loaded = initial ?? (await read());
   writes.length = 0;
@@ -181,8 +178,26 @@ async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydra
   });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache.setQueryData(['session'], current);
-  cache.setQueryData(['exposure', 'viewer'], ['reading_progress', 'published_log.delete', 'published_log.create']);
-  cache.setQueryData(['exposure', 'anonymous'], ['reading_progress']);
+  cache.setQueryData(['exposure', 'anonymous'], { admitted: ['reading_progress'] });
+  const lifetime = viewerExposureLifetime(cache);
+  const grants = ['reading_progress', 'published_log.delete', 'published_log.create'];
+  const expose = (admitted = grants) => {
+    const state = lifetime.getSnapshot();
+    if (state.state === 'signed-in')
+      cache.setQueryData(viewerExposureQuery(state.observation).queryKey, {
+        subject: state.observation.subject,
+        admitted,
+      });
+  };
+  const unsubscribe = lifetime.subscribe(() => expose());
+  expose();
+  // Keep the original command across unmount and synchronous admission changes.
+  const rendered = spyOn(buttons, 'Button');
+  const retainConfirmation = () => {
+    const confirmation = rendered.mock.calls.findLast(([props]) => props.children === m.library_logs_confirm_delete());
+    if (!confirmation?.[0].onClick) throw new Error('No owner confirmation');
+    return confirmation[0].onClick as () => void;
+  };
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -232,8 +247,7 @@ async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydra
         cache.setQueryData(['session'], current);
       }
       if (options.id) at = options.id;
-      if (options.admitted !== undefined)
-        cache.setQueryData(['exposure', 'viewer'], options.admitted ? ['reading_progress'] : []);
+      if (options.admitted !== undefined) expose(options.admitted ? grants : []);
       root.render(tree(options.visible ?? true));
     });
   const resolveRead = async (owner = current.subject!, id = at, revision = 7) => {
@@ -245,6 +259,8 @@ async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydra
     host,
     cache,
     reads,
+    expose,
+    retainConfirmation,
     html,
     hydrationErrors,
     button,
@@ -254,6 +270,8 @@ async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydra
     resolveRead,
     close: async () => {
       await act(async () => root.unmount());
+      rendered.mockRestore();
+      unsubscribe();
       reading.mockRestore();
       cache.clear();
       host.remove();
@@ -341,8 +359,8 @@ test('new viewer/address is usable before late old success; retained callbacks a
   const h = await mount();
   try {
     await h.click(m.library_logs_delete());
-    const oldClick = retainedClick(h.button(m.library_logs_confirm_delete())!);
-    await settle(oldClick);
+    const oldClick = h.retainConfirmation();
+    await h.click(m.library_logs_confirm_delete());
     const old = writes[0]!;
     await h.show({ session: viewer('B'), id: 'replacement' });
     expect(h.button(m.library_logs_confirm_delete())).toBeUndefined();
@@ -358,9 +376,9 @@ test('new viewer/address is usable before late old success; retained callbacks a
     expect(h.host.textContent).toContain('Public snapshot replacement');
     expect(h.host.querySelector('[role="status"]')).toBeNull();
     expect(h.button(m.library_logs_confirm_delete())!.disabled).toBe(true);
-    await settle(retainedClick(h.button(m.library_logs_confirm_delete())!));
+    const retained = h.retainConfirmation();
+    await settle(retained);
     expect(writes).toHaveLength(2);
-    const retained = retainedClick(h.button(m.library_logs_confirm_delete())!);
     await h.show({ visible: false });
     await settle(retained);
     await settle(() => replacement.work.reject(new Error('late old address failure')));
@@ -376,7 +394,7 @@ test('observed viewer/admission ABA retires private state and requires a fresh a
   try {
     await h.remove();
     const old = writes[0]!;
-    const callback = retainedClick(h.button(m.library_logs_confirm_delete())!);
+    const callback = h.retainConfirmation();
     await act(async () => {
       h.cache.setQueryData(['session'], viewer('B'));
       h.cache.setQueryData(['session'], viewer());
@@ -391,10 +409,10 @@ test('observed viewer/admission ABA retires private state and requires a fresh a
     await settle(() => old.work.reject(new Error('retired failure/finally')));
     expect(h.host.querySelector('[role="alert"]')).toBeNull();
     expect(h.button(m.library_logs_confirm_delete())!.disabled).toBe(true);
-    const next = retainedClick(h.button(m.library_logs_confirm_delete())!);
+    const next = h.retainConfirmation();
     await act(async () => {
-      h.cache.setQueryData(['exposure', 'viewer'], []);
-      h.cache.setQueryData(['exposure', 'viewer'], ['reading_progress']);
+      h.expose([]);
+      h.expose();
       next();
     });
     expect(writes).toHaveLength(2);
@@ -420,18 +438,12 @@ test('independent admission loss preserves the other operation and readmission n
   const admitted = spyOn(exposure, 'operationIsAdmitted').mockImplementation(
     (operation, groups) => groups?.includes(operation) ?? false,
   );
-  const operation = spyOn(exposure, 'useOperation').mockImplementation((operation) => {
-    const { data } = useQuery<string[]>({ queryKey: ['exposure', 'viewer'], enabled: false });
-    return data?.includes(operation) ?? false;
-  });
   try {
     const deleting = await mount();
     try {
       await deleting.remove();
       const first = writes[0]!;
-      await settle(() =>
-        deleting.cache.setQueryData(['exposure', 'viewer'], ['reading_progress', 'published_log.delete']),
-      );
+      await settle(() => deleting.expose(['reading_progress', 'published_log.delete']));
       expect(deleting.reads).toHaveLength(0);
       expect(deleting.button(m.library_logs_confirm_delete())!.disabled).toBe(true);
       await settle(() => first.work.resolve(Response.json({ code: 'conflict' }, { status: 409 })));
@@ -447,9 +459,7 @@ test('independent admission loss preserves the other operation and readmission n
       await restoring.remove();
       await settle(() => writes[0]!.work.resolve(deleted()));
       const deadline = undoProps!.deadline;
-      await settle(() =>
-        restoring.cache.setQueryData(['exposure', 'viewer'], ['reading_progress', 'published_log.create']),
-      );
+      await settle(() => restoring.expose(['reading_progress', 'published_log.create']));
       expect(restoring.reads).toHaveLength(0);
       expect(undoProps!.deadline).toBe(deadline);
       await restoring.click(m.editor_undo());
@@ -465,12 +475,7 @@ test('independent admission loss preserves the other operation and readmission n
         ),
       );
       expect(restoring.button(m.library_logs_delete())).toBeUndefined();
-      await settle(() =>
-        restoring.cache.setQueryData(
-          ['exposure', 'viewer'],
-          ['reading_progress', 'published_log.create', 'published_log.delete'],
-        ),
-      );
+      await settle(() => restoring.expose());
       expect(restoring.button(m.library_logs_delete())).toBeUndefined();
       await restoring.resolveRead('A', 'original', 11);
       expect(restoring.button(m.library_logs_delete())).toBeDefined();
@@ -478,7 +483,6 @@ test('independent admission loss preserves the other operation and readmission n
       await restoring.close();
     }
   } finally {
-    operation.mockRestore();
     admitted.mockRestore();
   }
 });

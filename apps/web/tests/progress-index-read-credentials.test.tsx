@@ -128,6 +128,7 @@ mock.module('../src/library/progress-server', () => ({
 }));
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { progressIndexAdmission } = await import('../src/library/progress-index-origin');
+const buttons = await import('@rezics/ui/shadcn/button');
 const serverFunctions = await import('../src/library/progress-server');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
@@ -456,18 +457,15 @@ const reviewFinish = 'Review current row';
 test('Definitive finish refusals require a current-row read and a separate new confirmation', async () => {
   for (const action of ['complete', 'abandon'] as const)
     for (const reason of ['conflict', 'forbidden', 'closed', 'invalid'] as const) {
+      const rendered = spyOn(buttons, 'Button');
       const h = await mount(envelope({ sessions: [session()] }), 'A-original');
       try {
         const submit = await h.prepare(action);
-        // Review replaces the button. Replay its original command even after DOM delegation has ended.
-        const button = h.view.getByRole('button', {
-          name: action === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
-          exact: true,
-        });
-        const props = Object.entries(button).find(([key]) => key.startsWith('__reactProps$'))![1] as {
-          onClick(): void;
-        };
-        const stale = props.onClick;
+        // Review replaces the button. Replay the original command after its DOM is gone.
+        const name = action === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon();
+        const props = rendered.mock.calls.findLast(([button]) => button.children === name)?.[0];
+        if (!props?.onClick) throw new Error('No pending finish confirmation');
+        const stale = props.onClick as () => void;
         await tick(submit);
         const first = writes[0]!;
         await tick(() => first.work.resolve({ ok: false, reason }));
@@ -501,6 +499,7 @@ test('Definitive finish refusals require a current-row read and a separate new c
         );
         expect(h.host.textContent).toContain(m.library_progress_state_abandoned());
       } finally {
+        rendered.mockRestore();
         await h.close();
       }
     }

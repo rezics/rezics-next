@@ -276,12 +276,18 @@ async function mount(kind: 'progress' | 'log' = 'progress', initial = detail()) 
       button(name).click();
     });
   const user = userEvent.setup({ document: window.document as unknown as Document });
-  const fill = async (name: string, value: string) =>
-    act(async () => {
+  const openPublication = async () => {
+    const summary = body.getByText(m.library_logs_publish_heading(), { exact: true }).closest('summary')!;
+    if (!summary.closest('details')!.open) await act(async () => user.click(summary));
+  };
+  const fill = async (name: string, value: string) => {
+    if (name === m.library_logs_publish_note()) await openPublication();
+    await act(async () => {
       const field = body.getByLabelText(name, { exact: true });
       await user.clear(field);
       await user.type(field, value);
     });
+  };
   const session = (subject: string | null, csrfToken?: string | null) =>
     settle(() => {
       current = viewer(subject, csrfToken);
@@ -297,6 +303,7 @@ async function mount(kind: 'progress' | 'log' = 'progress', initial = detail()) 
     await click(m.library_progress_update());
     await fill(m.library_progress_amount(), amount);
     await click(m.library_progress_record());
+    await click(m.library_progress_confirm_correction());
   };
   const remove = async () => {
     await click(m.library_logs_delete());
@@ -309,6 +316,7 @@ async function mount(kind: 'progress' | 'log' = 'progress', initial = detail()) 
     button,
     click,
     fill,
+    openPublication,
     session,
     scoped,
     record,
@@ -356,7 +364,7 @@ describe('Complete progress detail and published log owner episodes preserves cu
       expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'B-csrf' });
       await settle(() => old.work.resolve({ ok: true, session: { ...detail().progress.session, revision: 8 } }));
       expect((h.body.getByLabelText(m.library_progress_amount()) as HTMLInputElement).value).toBe('9.25');
-      await h.click(m.library_progress_record());
+      await h.click(m.library_progress_confirm_correction());
       expect(writes).toHaveLength(2);
       const newerSubmit = document.querySelector('[role="dialog"] form')!;
       await act(async () => {
@@ -386,10 +394,12 @@ describe('Complete progress detail and published log owner episodes preserves cu
       await h.record('0');
       const first = writes[0]!;
       await settle(() => first.work.reject(new Error('unknown native outcome')));
-      await h.fill(m.library_progress_amount(), '8.5');
+      const amount = h.body.getByLabelText(m.library_progress_amount()) as HTMLInputElement;
+      expect(amount.closest('fieldset')!.disabled).toBe(true);
+      expect(amount.value).toBe('0');
       await h.session('A', 'rotated-credential');
       await h.show(detail('A', address, 12));
-      await h.click(m.library_progress_record());
+      await h.click(m.library_progress_confirm_correction());
       expect(writes[1]!.data).toEqual(first.data);
       expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'A-csrf' });
       expect(first.data).toMatchObject({ revision: 7, amount: '0', idempotencyKey: initial.progress.idempotencyKey });
@@ -410,8 +420,9 @@ describe('Complete progress detail and published log owner episodes preserves cu
       const h = await mount();
       try {
         await h.record();
-        const submit = document.querySelector('[role="dialog"] form')!;
         await settle(() => writes[0]!.work.reject(new Error('unknown outcome')));
+        const retry = h.button(m.library_progress_confirm_correction());
+        expect(retry.disabled).toBe(false);
         await act(async () => {
           const key = h.scoped();
           if (replace === 'remove') {
@@ -424,8 +435,8 @@ describe('Complete progress detail and published log owner episodes preserves cu
               .setState({ status: 'error', error: new Error('failed exposure') });
           } else h.cache.setQueryData(key, { subject: 'B', admitted: ['reading_progress'] });
           h.cache.setQueryData(['exposure', 'viewer'], ['reading_progress']);
-          expect(submit.isConnected).toBe(true);
-          submit.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+          expect(retry.isConnected).toBe(true);
+          retry.click();
         });
         expect(writes).toHaveLength(1);
         expect(h.host.textContent).not.toContain('Private A');
@@ -494,32 +505,9 @@ describe('Complete progress detail and published log owner episodes preserves cu
       await restoring.close();
     }
   });
-
-  test('publication uncertainty survives a failed completion during the next scoped observation, then explicitly retries the original note and key', async () => {
-    const h = await mount();
-    try {
-      await h.fill(m.library_logs_publish_note(), '  captured note  ');
-      await h.click(m.library_logs_publish());
-      const first = writes[0]!;
-      expect(first.data).toMatchObject({ sessionId: address.id, note: 'captured note' });
-      pauseExposure = true;
-      await h.session('A', 'rotated-publication-credential');
-      await settle(() => first.work.reject(new Error('unknown publication outcome during exposure pause')));
-      pauseExposure = false;
-      await settle(() => exposures.at(-1)!.resolve({ data: { admitted: ['reading_progress'] } }));
-      await h.fill(m.library_logs_publish_note(), 'later edited note');
-      expect(h.button(m.library_logs_publish()).disabled).toBe(false);
-      await h.click(m.library_logs_publish());
-      expect(writes[1]!.data).toEqual(first.data);
-      expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'A-csrf' });
-    } finally {
-      await h.close();
-    }
-  });
 });
 
-// UNRUN: continuation cases for settlement custody and recovered explicit publication.
-test('publication records success during an unavailable observation without navigation or a second publication', async () => {
+test('publication success during a viewer pause resumes with only the public log link and no second write', async () => {
   const navigation: string[] = [];
   const assign = spyOn(window.location, 'assign').mockImplementation((url) => {
     navigation.push(String(url));
@@ -536,14 +524,14 @@ test('publication records success during an unavailable observation without navi
     expect(writes).toHaveLength(1);
     pauseExposure = false;
     await settle(() => exposures.at(-1)!.resolve({ data: { admitted: ['reading_progress'] } }));
-    expect(h.button(m.library_logs_publish()).disabled).toBe(false);
-    expect((h.body.getByLabelText(m.library_logs_publish_note()) as HTMLTextAreaElement).value).toBe(
-      '  original public note  ',
-    );
+    await h.openPublication();
+    expect(h.body.queryByRole('button', { name: m.library_logs_publish() })).toBeNull();
+    expect(h.body.queryByLabelText(m.library_logs_publish_note())).toBeNull();
+    expect(h.host.textContent).not.toContain('original public note');
+    const destination = h.body.getByRole('link', { name: m.library_logs_open(), exact: true });
+    expect(destination.getAttribute('href')).toBe('/logs/known-publication');
     expect(navigation).toEqual([]);
-    await h.click(m.library_logs_publish());
     expect(writes).toHaveLength(1);
-    expect(navigation).toEqual(['/logs/known-publication']);
   } finally {
     await h.close();
     assign.mockRestore();
@@ -611,11 +599,12 @@ test('equivalent scoped exposure replacement retires old publication callbacks w
     expect(reads.at(-1)!.data).toEqual(address);
     await settle(() => reads.at(-1)!.work.resolve(detail('A', address, 18)));
     expect(writes).toHaveLength(1);
+    await h.openPublication();
     expect(h.button(m.library_logs_publish()).disabled).toBe(false);
     expect((h.body.getByLabelText(m.library_logs_publish_note()) as HTMLTextAreaElement).value).toBe(
       '  captured across replacement  ',
     );
-    await h.fill(m.library_logs_publish_note(), 'subsequently edited note');
+    expect((h.body.getByLabelText(m.library_logs_publish_note()) as HTMLTextAreaElement).readOnly).toBe(true);
     await settle(() => oldSubmit({ preventDefault() {} }));
     expect(writes).toHaveLength(1);
     await h.click(m.library_logs_publish());
@@ -645,6 +634,7 @@ test('sparse completed-unit recording retains the exact batch, revision and key 
     await h.click(m.library_progress_update());
     await h.fill(m.library_progress_add_units(), 'part/10\npart/42');
     await h.click(m.library_progress_add_units());
+    await h.click(m.library_progress_confirm_correction());
     const first = writes[0]!;
     expect(first.data).toEqual({
       sessionId: address.id,
@@ -657,8 +647,10 @@ test('sparse completed-unit recording retains the exact batch, revision and key 
     await settle(() => first.work.reject(new Error('uncertain sparse units')));
     pauseExposure = false;
     await settle(() => exposures.at(-1)!.resolve({ data: { admitted: ['reading_progress'] } }));
-    await h.fill(m.library_progress_add_units(), 'part/99');
-    await h.click(m.library_progress_add_units());
+    const batch = h.body.getByLabelText(m.library_progress_add_units()) as HTMLTextAreaElement;
+    expect(batch.value).toBe('part/10\npart/42');
+    expect(batch.closest('fieldset')!.disabled).toBe(true);
+    await h.click(m.library_progress_confirm_correction());
     expect(writes[1]!.data).toEqual(first.data);
     expect(writes[1]!.headers).toEqual({ 'x-csrf-token': 'A-csrf' });
   } finally {
@@ -678,9 +670,12 @@ test('publication uncertainty settles during healthy rotation and resumes explic
     expect(writes).toHaveLength(1);
     pauseExposure = false;
     await settle(() => exposures.at(-1)!.resolve({ data: { admitted: ['reading_progress'] } }));
+    await h.openPublication();
     expect(h.button(m.library_logs_publish()).disabled).toBe(false);
     expect(writes).toHaveLength(1);
-    await h.fill(m.library_logs_publish_note(), 'a later draft');
+    const draft = h.body.getByLabelText(m.library_logs_publish_note()) as HTMLTextAreaElement;
+    expect(draft.readOnly).toBe(true);
+    expect(draft.value).toBe('  exact uncertain note  ');
     await h.click(m.library_logs_publish());
     expect(writes).toHaveLength(2);
     expect(writes[1]!.data).toEqual(first.data);

@@ -422,11 +422,13 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
   const click = async (label: string) =>
     act(async () => {
       await user.click(body.getByRole('button', { name: label, exact: true }));
-      if (label === m.library_progress_record())
-        await user.click(body.getByRole('button', { name: m.library_progress_confirm_correction(), exact: true }));
     });
   const field = (label: string) => body.getByLabelText(label) as HTMLInputElement;
   const fill = async (label: string, value: string) => {
+    if (label === m.library_logs_publish_note()) {
+      const summary = body.getByText(m.library_logs_publish_heading(), { exact: true }).closest('summary')!;
+      if (!summary.closest('details')!.open) await act(async () => user.click(summary));
+    }
     await act(async () => user.clear(field(label)));
     for (const character of value) await act(async () => user.type(field(label), character));
   };
@@ -434,6 +436,7 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
     await click(m.library_progress_update());
     await fill(m.library_progress_amount(), value);
     await click(m.library_progress_record());
+    await click(m.library_progress_confirm_correction());
   };
   const publish = async (note: string) => {
     await fill(m.library_logs_publish_note(), note);
@@ -618,7 +621,7 @@ test('B detail, record and publication remain independently usable while A detai
     expect(h.field(m.library_progress_amount()).value).toBe('0');
     expect((h.host.querySelector('textarea') as HTMLTextAreaElement).value).toBe('B note');
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(4);
     await act(async () => {
       await userEvent.setup({ document }).keyboard('{Escape}');
@@ -654,7 +657,7 @@ test('late history failures and publication failures/finally cannot alter a newe
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
     expect(h.field(m.library_progress_amount()).value).toBe('9.25');
     expect(h.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(4);
     await h.show({ visible: false });
     await settle(() => currentPublish.work.resolve(Response.json({ publishedLog: { id: 'unmounted-public' } })));
@@ -686,7 +689,7 @@ test('a batched away/back viewer change retires retained callbacks and late fail
     await settle(() => old.work.resolve(Response.json({ code: 'forbidden' }, { status: 403 })));
     expect(h.field(m.library_progress_amount()).value).toBe('6.25');
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(2);
     expect(currentWrite.body).toEqual({ revision: 20, amount: '6.25' });
     await settle(() => currentWrite.work.reject(new Error('current unknown outcome')));
@@ -710,6 +713,7 @@ test('a rejected profile update leaves the saved session readable and retires th
     expect([input.min, input.max, input.step]).toEqual(['0.25', '98.5', '0.01']);
     await h.fill(m.library_progress_amount(), '3');
     await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes[0]!.body).toEqual({ revision: 7, amount: '3' });
     await settle(() =>
       writes[0]!.work.resolve(
@@ -790,6 +794,7 @@ test('history provenance and latest-history fences reject wrong viewers and olde
     await settle(() => older.work.resolve(detail('B', address, 99)));
     expect(h.field(m.library_progress_amount()).value).toBe('6.5');
     await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes[0]!.body).toEqual({ revision: 15, amount: '6.5' });
     await settle(() => writes[0]!.work.resolve(recorded(detail('A', address, 15))));
     await h.resolveRead(detail('B', address, 99));
