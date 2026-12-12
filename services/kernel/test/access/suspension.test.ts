@@ -1,215 +1,49 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { createAccess } from '../../src/access/index.ts';
+import { decodeJwt, importJWK, SignJWT } from 'jose';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
-import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { openGrowthDatabase } from '../support/growth.ts';
-import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { ACCESS_EVENTS } from '../../src/access/events.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { Value } from 'typebox/value';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
+import { suspensionFixture } from './support/suspension-fixture.ts';
 
-const issuer = 'https://suspension.auth.test';
-const audience = 'https://suspension.api.test';
-const password = 'native grant routes registration password';
-const routeKey = new Uint8Array(32).fill(71);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) };
+const fixture = suspensionFixture('suspension');
+const { person, issue, call, context, effects, account } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let db: Resources['db'];
+let access: Resources['access'];
+let lifecycle: Resources['lifecycle'];
+let kernel: Resources['kernel'];
+let signingKey: Resources['signingKey'];
+let root: Awaited<ReturnType<typeof person>>;
+let grantor: typeof root;
+let recipient: typeof root;
+let grants: ReturnType<typeof createGrantCommands>;
 // Auth provisioning has a 120 s command budget; each of three registrations
 // waits up to 30 s for pending, credential and activation.
 const setupTimeout = 120_000 + 3 * 3 * 30_000;
-let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let grants: ReturnType<typeof createGrantCommands>;
-let kernel: ReturnType<typeof createKernel>;
-let signingKey: Awaited<ReturnType<typeof exportJWK>> & { kid: string };
-let root: { accountId: string; bearer: string };
-let grantor: typeof root;
-let recipient: typeof root;
-let scopes: string[];
-let now = Date.now();
-let spends = 0;
-let lifecycle: ReturnType<typeof createLifecycleInternals>;
-
-async function issue(email: string, scope = scopes) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'suspension-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-async function person(name: string) {
-  const result = await host.workflows.register({ key: name, handle: name, email: `${name}@suspension.test`, password });
-  return { accountId: result.accountId, bearer: await issue(`${name}@suspension.test`) };
-}
-async function call(
-  bearer: string,
-  path: string,
-  body: unknown,
-  key = Bun.randomUUIDv7(),
-  extra: Record<string, string> = {},
-) {
-  now = Date.now();
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method: 'POST',
-      headers: {
-        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(key),
-        ...extra,
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  return { response, value: await response.json() };
-}
 const inputFor = (accountId: string, actions = ['account:suspend']) => ({
   resource: PLATFORM_RESOURCE,
   subject: { kind: 'account' as const, id: accountId },
   actions,
   valid: '(,)',
 });
-const context = async (bearer: string) => {
-  now = Date.now();
-  const boundary = { pool: db.pool, deadline: Date.now() + 10000 };
-  return { ...boundary, actor: await access.authenticate(bearer, boundary) };
-};
-const effects = async () =>
-  (
-    await db.admin.query(`SELECT
-  (SELECT count(*)::int FROM core.receipt) receipts,
-  (SELECT count(*)::int FROM core.outbox) events,
-  (SELECT count(*)::int FROM access.resource_grant) grants,
-  (SELECT count(*)::int FROM access.resource_role_grant) roles`)
-  ).rows;
 
 beforeAll(async () => {
-  db = await openGrowthDatabase();
-  db.pool.options.max = 1;
-  const limiter = createWriteRateLimiter({
-    secret: 'suspension-private-write-rate-secret-32bytes',
-    overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
-  });
-  kernel = createKernel({
-    pool: db.pool,
-    routeKey,
-    tokens,
-    receiptKeys: testReceiptKeys(),
-    clock: () => new Date(now),
-    access: (config) => {
-      for (const [action, metadata] of actionCatalogue(kernel)) {
-        expect(config.actions.get(action)).toEqual(metadata);
-      }
-      return access;
-    },
-    writeRate: {
-      async spend(...args) {
-        spends++;
-        return limiter.spend(...args);
-      },
-    },
-  });
-  const actions = actionCatalogue(kernel);
-  scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase('suspension');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'suspension',
-  };
-  access = createAccess({
-    actions,
-    auth: {
-      issuer,
-      audience,
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-    },
-  });
+  ({ db, access, lifecycle, kernel, signingKey } = await fixture.start());
   grants = createGrantCommands({ pool: db.pool, access, managementAction: 'access:grant' });
-  // Compose the existing native human registration ports directly. The full
-  // account binding also requires unmounted operator-management routes, which
-  // belong to a separate module. No action is added to the mounted catalogue.
-  const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-  const { ports: registrationPorts, internal } = createRegistrationPorts({
-    pool: db.pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  lifecycle = internal;
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'suspension-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool: db.pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(73),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'suspension-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'suspension-client', firstParty: true, scopes });
-  await host.start();
   root = await person('grant_root');
   grantor = await person('grant_grantor');
   recipient = await person('grant_recipient');
   await bootstrapGovernance(db.pool, root.accountId);
 }, setupTimeout);
-afterAll(async () => {
-  await host?.stop();
-  await authDatabase?.close();
-  await db?.close();
-});
+afterAll(fixture.close);
 
 const pathFor = (accountId: string) => `/v1/accounts/${accountId}:suspend`;
-const account = async (accountId: string) =>
-  (
-    await db.admin.query('SELECT * FROM access.account WHERE route=$1 AND account_id=$2', [
-      routeOf(accountId),
-      accountId,
-    ])
-  ).rows[0]!;
 
 test('native Auth and mounted platform suspension commit the real terminal state and revoke cached actors', async () => {
   expect(actionCatalogue(kernel).get('account:suspend')).toEqual({ anonymous: false });
@@ -228,7 +62,7 @@ test('native Auth and mounted platform suspension commit the real terminal state
   });
   const cached = await context(target.bearer);
   const { createSuspensionCommands } = await import('../../src/access/suspension.ts');
-  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(now) });
+  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(fixture.now) });
   const victim = await person('cached_victim');
   const cachedInput = { accountId: victim.accountId, key: Bun.randomUUIDv7() };
   expect((await commands.suspend(cached, cachedInput)).replayed).toBe(false);
@@ -331,7 +165,7 @@ test('the mounted action checks Global Context at the sole clock and independent
   } finally {
     observation.mockRestore();
   }
-  expect(Date.parse(observed[0]!.time)).toBe(now);
+  expect(Date.parse(observed[0]!.time)).toBe(fixture.now);
   expect(observed).toEqual([{ action: 'account:suspend', resource: PLATFORM_RESOURCE, time: observed[0]!.time }]);
 });
 
@@ -362,9 +196,9 @@ test('strict input, anonymous requests and wrong-resource authority have zero ef
     { resource: PLATFORM_RESOURCE },
   ]) {
     const before = await effects();
-    const spent = spends;
+    const spent = fixture.spends;
     expect((await call(root.bearer, pathFor(target.accountId), body)).response.status).toBe(400);
-    expect(spends).toBe(spent);
+    expect(fixture.spends).toBe(spent);
     expect(await effects()).toEqual(before);
   }
   expect((await call('', pathFor(target.accountId), {})).response.status).toBe(401);
@@ -484,7 +318,7 @@ test('a native responsibility reservation races suspension and cannot block the 
   const subject = await person('reservation_race');
   const before = await account(subject.accountId);
   const { createSuspensionCommands } = await import('../../src/access/suspension.ts');
-  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(now) });
+  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(fixture.now) });
   const authority = await context(root.bearer);
   db.pool.options.max = 4;
   const [suspended, reserved] = await Promise.allSettled([
