@@ -89,8 +89,8 @@ import {
   parseCommandPhases,
   remoteCheckPhaseReceipt,
   remoteCheckPhaseReporter,
+  type TryOnce,
 } from './remote-check.ts';
-
 import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
 
 const repository = resolve(import.meta.dir, '..');
@@ -2313,32 +2313,14 @@ async function kernelCheck(
   return { code, stdout, stderr };
 }
 
-test('a queue of long runs never delays a short run beyond one short run', () => {
-  const shortDurationMs = 120_000;
-  for (const queueLength of [1, 10, 100]) {
-    const host = { ordinaryCapacity: 2, ordinaryUsed: 2, expressBusyUntil: shortDurationMs, now: 0 };
-    const waitingLongRuns = Array.from({ length: queueLength }, () => ({
-      slots: 1,
-      estimateMs: undefined as number | undefined,
-    }));
-
-    for (const run of waitingLongRuns) {
-      expect(selectSlotClass(host.ordinaryCapacity - host.ordinaryUsed, true, run.slots, run.estimateMs)).toBeNull();
-    }
-
-    const shortStartedAt = host.now;
-    expect(
-      selectSlotClass(host.ordinaryCapacity - host.ordinaryUsed, host.now >= host.expressBusyUntil, 1, shortDurationMs),
-    ).toBeNull();
-    host.now = host.expressBusyUntil;
-    for (const run of waitingLongRuns) {
-      expect(selectSlotClass(host.ordinaryCapacity - host.ordinaryUsed, true, run.slots, run.estimateMs)).toBeNull();
-    }
-    expect(
-      selectSlotClass(host.ordinaryCapacity - host.ordinaryUsed, host.now >= host.expressBusyUntil, 1, shortDurationMs),
-    ).toBe('express');
-    expect(host.now - shortStartedAt).toBeLessThanOrEqual(shortDurationMs);
-  }
+test('only a single non-gate slot with an estimate up to two minutes may use free express capacity', () => {
+  expect(selectSlotClass(1, true, 1, 120_000)).toBe('ordinary');
+  expect(selectSlotClass(0, true, 1, 120_000)).toBe('express');
+  expect(selectSlotClass(0, false, 1, 120_000)).toBeNull();
+  expect(selectSlotClass(0, true, 1, 120_001)).toBeNull();
+  expect(selectSlotClass(0, true, 1, undefined)).toBeNull();
+  expect(selectSlotClass(0, true, 1, 120_000, true)).toBeNull();
+  expect(selectSlotClass(1, true, 2, 120_000)).toBeNull();
 });
 
 test('a long or unestimated run never takes the express slot', async () => {
@@ -2399,8 +2381,9 @@ test('a short run takes an ordinary free slot before the express slot', async ()
 });
 
 test('--estimate-ms is a non-negative integer of milliseconds', async () => {
+  const directory = workspace();
   const valid = scenario({ a: { available: 20e9 } });
-  const completed = await remote(valid.env, workspace(), ['true'], ['--estimate-ms', '0']);
+  const completed = await remote(valid.env, directory, ['true'], ['--estimate-ms', '0']);
   expect(completed.code).toBe(0);
   expect(valid.events().find((event) => event.kind === 'slot' && event.granted)?.script).toContain(
     '# REMOTE_CHECK_ESTIMATE_MS 0',
@@ -2408,14 +2391,14 @@ test('--estimate-ms is a non-negative integer of milliseconds', async () => {
 
   for (const estimate of ['-1', '1.5', '9007199254740992', 'Infinity']) {
     const invalid = scenario({ a: { available: 20e9 } });
-    const refused = await remote(invalid.env, workspace(), ['true'], ['--estimate-ms', estimate]);
+    const refused = await remote(invalid.env, directory, ['true'], ['--estimate-ms', estimate]);
     expect(refused.code, estimate).not.toBe(0);
     expect(refused.stderr, estimate).toContain('--estimate-ms');
     expect(invalid.events(), estimate).toEqual([]);
   }
 
   const missing = scenario({ a: { available: 20e9 } });
-  const refused = await remote(missing.env, workspace(), ['true'], ['--estimate-ms']);
+  const refused = await remote(missing.env, directory, ['true'], ['--estimate-ms']);
   expect(refused.code).not.toBe(0);
   expect(refused.stderr).toContain('--estimate-ms');
   expect(missing.events()).toEqual([]);
@@ -2888,35 +2871,45 @@ test('real slot locks enforce reservations, ignore stale files and free memory o
   }
 });
 
+async function tryOnce(
+  env: Record<string, string>,
+  directory: string,
+  options: { memoryGiB?: number; estimateMs?: number } = {},
+): Promise<{ result: TryOnce; stderr: string }> {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      '--eval',
+      `import { readHosts, tryRemoteCheck } from ${JSON.stringify(remoteCheck)};
+       const result = await tryRemoteCheck({
+         hosts: readHosts(process.env.KERNEL_CHECK_REMOTE),
+         workspace: ${JSON.stringify(directory)},
+         command: ['true'],
+         ...${JSON.stringify(options)},
+       }, new AbortController().signal);
+       console.log('TRY_ONCE ' + JSON.stringify(result));`,
+    ],
+    { env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
+  );
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  expect(code, stderr).toBe(0);
+  const results = stdout.split('\n').filter((line) => line.startsWith('TRY_ONCE '));
+  expect(results, stderr).toHaveLength(1);
+  return { result: JSON.parse(results[0]!.slice('TRY_ONCE '.length)), stderr };
+}
+
 test('try-once callers apply their memory request when ranking and acquiring hosts', async () => {
+  const directory = workspace();
   for (const memoryGiB of [4, 2]) {
     const { env, events } = scenario({
       a: { slots: 3, memoryMaxGiB: 8, memoryMax: 8 * 2 ** 30, ordinaryBusy: 1, busyMemoryGiB: 6 },
     });
-    const options = {
-      hosts: readHosts(env.KERNEL_CHECK_REMOTE!),
-      workspace: workspace(),
-      command: ['true'],
-      memoryGiB,
-    };
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        '--eval',
-        `const { tryRemoteCheck } = await import(${JSON.stringify(remoteCheck)});
-       console.log('TRY_ONCE ' + JSON.stringify(await tryRemoteCheck(${JSON.stringify(options)}, new AbortController().signal)));`,
-      ],
-      { env, stdout: 'pipe', stderr: 'pipe' },
-    );
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(0);
-    const results = stdout.split('\n').filter((line) => line.startsWith('TRY_ONCE '));
-    expect(results).toHaveLength(1);
-    expect(JSON.parse(results[0]!.slice('TRY_ONCE '.length)).status).toBe(memoryGiB === 4 ? 'no-slot' : 'ran');
+    const { result } = await tryOnce(env, directory, { memoryGiB });
+    expect(result.status).toBe(memoryGiB === 4 ? 'no-slot' : 'ran');
     const granted = events().find((event) => event.kind === 'slot' && event.granted);
     if (memoryGiB === 4) expect(granted).toBeUndefined();
     else expect(granted?.script).toContain(`# REMOTE_CHECK_MEMORY_RESERVATION_BYTES ${2 * 2 ** 30}`);
@@ -2964,34 +2957,8 @@ test('admission reclaims inactive file pages once, re-probes, then reports no-sl
       slots: 4,
     },
   });
-  const options = {
-    hosts: readHosts(env.KERNEL_CHECK_REMOTE!),
-    workspace: workspace(),
-    command: ['true'],
-  };
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      '--eval',
-      `const { tryRemoteCheck } = await import(${JSON.stringify(remoteCheck)});
-       console.log('TRY_ONCE ' + JSON.stringify(await tryRemoteCheck(${JSON.stringify(options)}, new AbortController().signal)));`,
-    ],
-    { env, stdout: 'pipe', stderr: 'pipe' },
-  );
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  expect(code, stderr).toBe(0);
-  expect(
-    JSON.parse(
-      stdout
-        .split('\n')
-        .filter((line) => line.startsWith('TRY_ONCE '))[0]!
-        .slice('TRY_ONCE '.length),
-    ).status,
-  ).toBe('no-slot');
+  const { result } = await tryOnce(env, workspace());
+  expect(result.status).toBe('no-slot');
   const reclaim = events().filter((event) => event.kind === 'reclaim');
   expect(reclaim).toHaveLength(1);
   expect(reclaim[0]).toMatchObject({ bytes: inactive, writable: true });
@@ -3003,6 +2970,7 @@ test('admission reclaims inactive file pages once, re-probes, then reports no-sl
 });
 
 test('a host without writable memory.reclaim keeps current admission and never fails the run for it', async () => {
+  const directory = workspace();
   const max = 8 * 2 ** 30;
   const current = max - 2 ** 29;
   const inactive = 2 ** 29;
@@ -3019,34 +2987,8 @@ test('a host without writable memory.reclaim keeps current admission and never f
         ...blocked,
       },
     });
-    const options = {
-      hosts: readHosts(env.KERNEL_CHECK_REMOTE!),
-      workspace: workspace(),
-      command: ['true'],
-    };
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        '--eval',
-        `const { tryRemoteCheck } = await import(${JSON.stringify(remoteCheck)});
-       console.log('TRY_ONCE ' + JSON.stringify(await tryRemoteCheck(${JSON.stringify(options)}, new AbortController().signal)));`,
-      ],
-      { env, stdout: 'pipe', stderr: 'pipe' },
-    );
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(0);
-    expect(
-      JSON.parse(
-        stdout
-          .split('\n')
-          .filter((line) => line.startsWith('TRY_ONCE '))[0]!
-          .slice('TRY_ONCE '.length),
-      ).status,
-    ).toBe('no-slot');
+    const { result, stderr } = await tryOnce(env, directory);
+    expect(result.status).toBe('no-slot');
     expect(stderr).not.toContain('memory.reclaim');
     const reclaim = events().filter((event) => event.kind === 'reclaim');
     expect(reclaim).toHaveLength(1);
@@ -3056,9 +2998,10 @@ test('a host without writable memory.reclaim keeps current admission and never f
 });
 
 test('memory requests must be positive integers before any host is contacted', async () => {
+  const directory = workspace();
   for (const value of ['0', '-1', '2.5', 'NaN', 'Infinity']) {
     const { env, events } = scenario({ a: {} });
-    const result = await remote(env, workspace(), ['true'], ['--memory-gib', value]);
+    const result = await remote(env, directory, ['true'], ['--memory-gib', value]);
     expect(result.code).not.toBe(0);
     expect(result.stderr).toContain('--memory-gib must be a positive integer');
     expect(events()).toEqual([]);
@@ -3121,29 +3064,8 @@ test('a 28 GiB host at 6 GiB per run takes no ordinary run once three ordinary s
       ordinaryBusy: 3,
     },
   });
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      '--eval',
-      `const { tryRemoteCheck, readHosts } = await import(${JSON.stringify(remoteCheck)});
-       console.log('TRY_ONCE ' + JSON.stringify(await tryRemoteCheck({ hosts: readHosts(process.env.KERNEL_CHECK_REMOTE), workspace: ${JSON.stringify(workspace())}, command: ['true'] }, new AbortController().signal)));`,
-    ],
-    { env, stdout: 'pipe', stderr: 'pipe' },
-  );
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  expect(code, stderr).toBe(0);
-  expect(
-    JSON.parse(
-      stdout
-        .split('\n')
-        .filter((line) => line.startsWith('TRY_ONCE '))[0]!
-        .slice('TRY_ONCE '.length),
-    ).status,
-  ).toBe('no-slot');
+  const { result } = await tryOnce(env, workspace());
+  expect(result.status).toBe('no-slot');
   expect(events().some((event) => event.kind === 'slot' && event.granted)).toBe(false);
 });
 
@@ -3239,60 +3161,27 @@ test('a remote slot wait is appended to GOAL_CHECK_WAIT_FILE while it is still w
   expect(lines.every((line) => /^\d+$/.test(line) && Number(line) > 0 && Number(line) <= 60_000)).toBe(true);
 });
 
-test('a cancelled answered remote admission records its actual slot wait before returning the signal result', async () => {
-  const { env, events } = scenario({ a: { available: 8 * 2 ** 30, slots: 2, busy: 100 } });
-  const run = startRemote(env, workspace(), ['true']);
-  let exited = false;
-  try {
-    const deadline = performance.now() + 5_000;
-    while (!events().some((event) => event.kind === 'slot' && event.granted === false)) {
-      if (performance.now() >= deadline) throw new Error('remote admission did not reach the controlled busy slot');
-      await Bun.sleep(5);
+test.each(['answered', 'unanswered'])(
+  'placement memory: cancelling an %s remote admission records its physical wait before exit 143',
+  async (state) => {
+    const { env, events } = scenario({
+      a: state === 'answered' ? { available: 8 * 2 ** 30, slots: 2, busy: 100 } : { down: true },
+    });
+    const run = startRemote(env, workspace(), ['true']);
+    if (state === 'answered') {
+      await waitFor(() => events().some((event) => event.kind === 'slot' && event.granted === false));
+    } else {
+      await waitFor(() => existsSync(join(env.FAKE_DIR!, 'ops_a_test.connection')));
     }
     await Bun.sleep(100);
     run.child.kill('SIGTERM');
-    const [code, stderr] = await Promise.all([run.child.exited, run.stderr]);
-    exited = true;
+    const [code, stderr] = await Promise.all([run.child.exited, run.stderr, run.stdout]);
     expect(code).toBe(143);
     const wait = stderr.match(/remote-check: slot wait ([0-9.]+) s \(cancelled before a slot was acquired\)/);
     expect(wait).not.toBeNull();
     expect(Number(wait![1])).toBeGreaterThan(0);
-  } finally {
-    if (!exited) {
-      run.child.kill('SIGTERM');
-      await run.child.exited;
-      await Promise.all([run.stdout, run.stderr]);
-    }
-  }
-});
-
-test('placement memory: cancelling an unanswered remote admission still records its physical wait', async () => {
-  const { env } = scenario({ a: { down: true } });
-  const run = startRemote(env, workspace(), ['true']);
-  let exited = false;
-  try {
-    const probe = join(env.FAKE_DIR!, 'ops_a_test.connection');
-    const deadline = performance.now() + 5_000;
-    while (!existsSync(probe)) {
-      if (performance.now() >= deadline) throw new Error('unanswered remote admission did not start probing');
-      await Bun.sleep(5);
-    }
-    await Bun.sleep(100);
-    run.child.kill('SIGTERM');
-    const [code, stderr] = await Promise.all([run.child.exited, run.stderr]);
-    exited = true;
-    expect(code).toBe(143);
-    const wait = stderr.match(/remote-check: slot wait ([0-9.]+) s \(cancelled before a slot was acquired\)/);
-    expect(wait).not.toBeNull();
-    expect(Number(wait![1])).toBeGreaterThan(0);
-  } finally {
-    if (!exited) {
-      run.child.kill('SIGTERM');
-      await run.child.exited;
-      await Promise.all([run.stdout, run.stderr]);
-    }
-  }
-});
+  },
+);
 
 test('without GOAL_CHECK_WAIT_FILE no wait is recorded', async () => {
   const { env } = scenario({ a: { available: 8 * 2 ** 30, slots: 2, busy: 4 } });
@@ -9986,21 +9875,8 @@ test('ordinary, multi-slot, gate and try-once callers pass the same lifetime pol
     );
   }
   const fixture = scenario({ a: { available: 40e9, slots: 4 } });
-  const directory = workspace();
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      '--eval',
-      `
-    const { tryRemoteCheck, readHosts } = await import(${JSON.stringify(remoteCheck)});
-    const result = await tryRemoteCheck({hosts:readHosts(process.env.KERNEL_CHECK_REMOTE),workspace:${JSON.stringify(directory)},command:['true'],estimateMs:3000},new AbortController().signal);
-    if (result.status !== 'ran' || result.code !== 0) process.exit(1);
-  `,
-    ],
-    { env: fixture.env, stdout: 'pipe', stderr: 'pipe' },
-  );
-  const output = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
-  expect(await child.exited, (await output).join('')).toBe(0);
+  const { result } = await tryOnce(fixture.env, workspace(), { estimateMs: 3000 });
+  expect(result).toMatchObject({ status: 'ran', code: 0 });
   expect(fixture.events().find((event) => event.kind === 'run')?.script).toContain(
     '# REMOTE_CHECK_RUN_LIFETIME_MS 9000',
   );
@@ -10555,26 +10431,8 @@ test('loopback c admission respects configured slots, memory and slice CPU capac
       processorsPerSlot: 1,
     },
   });
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      '--eval',
-      `
-    import { readHosts, tryRemoteCheck } from ${JSON.stringify(remoteCheck)};
-    const result = await tryRemoteCheck({ hosts: readHosts(process.env.KERNEL_CHECK_REMOTE),
-      workspace: ${JSON.stringify(workspace())}, command: ['true'], memoryGiB: 21 }, new AbortController().signal);
-    console.log(result.status);
-  `,
-    ],
-    { env, stdout: 'pipe', stderr: 'pipe' },
-  );
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  expect(code, stderr).toBe(0);
-  expect(stdout.trim().split('\n').at(-1)).toBe('no-slot');
+  const { result } = await tryOnce(env, workspace(), { memoryGiB: 21 });
+  expect(result.status).toBe('no-slot');
   expect(events().some((event) => event.kind === 'slot' && event.granted)).toBe(false);
 });
 
