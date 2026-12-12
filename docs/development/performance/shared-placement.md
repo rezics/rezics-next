@@ -162,6 +162,65 @@ placement or serving credit. Run `python3 vote_placement.py` beside the original
 [budget](models/placement_budget.csv). Any smaller design must still handle a
 lost reply, an old set delivered after a clear, an actor change and erasure.
 
+### Retaining the result of a vote
+
+Keep the same 1B mix. Assume 400M different account and target pairs, one successful
+post-cutover set each, an enabled sign and no erasure. Give back the packed model's 96 B
+per pair as above. The **receipt alone** raises the peak to 924.14 GB. The current
+tokenized command path cannot fit within 879.61 GB even with free vote state,
+counts, history and responses. This is a conditional exclusion for ordinary new
+commands. It does not establish the size of imported records or a running device.
+
+| Retained native path per set | Heap and line pointer B | Unique key leaves B |
+| --- | ---: | ---: |
+| Account receipt | 220 | 116 |
+| Present event | 160 | 28 |
+| Write basis | 110 | 36 + 28 |
+| Actor slot | 88 | 52 |
+| Target contribution | 83 | 52 |
+
+Use one-byte short field headers. The [receipt](../../../services/kernel/db/schema.sql)
+includes 56 fixed bytes, 16 for the generated account, 28 for the heap header and pointer,
+33 for the request digest and eight for the payload state. The command, account kind and
+shortest [token](../../../services/kernel/src/command/receipt-key.ts) add 21, eight and
+50 bytes including headers. The same three values accompany 20 fixed bytes in the primary
+key. The [fence](../../../services/kernel/src/command/fence.sql) records a write basis,
+here with a one-byte client ID and no delegation. The event retains its type and target
+UUID text. Omit JSON payloads, padding on the heap, secondary access paths and page slack.
+
+These five rows give 973 B and 1,204.42 GB. Spread two votes of opposite signs over
+200M Posts. Each target now needs two source buckets and two totals, adding 119 B
+and 115 B per vote respectively. The estimate reaches 1,307.38 GB. A second
+attempt with the same key reauthorizes and replays. A new accepted key consumes space
+even if it leaves the sign unchanged.
+
+The [alternative calculation](models/vote_compact.py) asks how much a replacement
+could retain. Run `python3 vote_compact.py` to reproduce [these scenarios](models/vote_compact.csv).
+With 48 B restored for History just 186.80 B per pair remains. Start with a 110 B
+actor-home receipt containing actor and target ordinals, flags, key version, full
+32 B MAC and digest, epoch and position, transaction UUID and time. Add 34 B per
+change for event identity and time, client reference and two ordered inverse references.
+Assume one event and shared timestamps only where equal. Charge 16 B per current slot,
+20 B per touched pair including clears, 23 B per bucket, 21 B per total, 16 B per
+distinct target or account UUID and one MiB for client references.
+
+Price 128 positions per group with an eight-byte shared epoch and high word, 16 B
+exception bitmap and four bytes per low word. Exceptions restore another eight bytes.
+Allow a partial last group per home and stream across 4,096 homes. Encode zero and
+one in flags. A single retained bucket, including any zero, can stand for its total
+only with identical count and frontier. A second source must expand it atomically.
+Preserve the [per-actor order and actual prior sign](../../../services/kernel/src/content/reaction-projection.ts),
+out-of-order work by different actors, independent payload erasure, seven retained
+kinds, clear frontiers, account erasure paging and reauthorization before replay.
+
+Under those assumptions the two-sign case falls from 885.75 GB to 878.19 GB.
+The remaining 3.23 B per pair cannot cover even one four-byte reference. Ten million
+more changes give 879.69 GB with unchanged final counts. A 15% exception rate alone
+gives 879.77 GB. These optimistic prices omit stable inverse routing, current writes
+during compaction, crash recovery and additional indexes. Reject this placement until
+a bounded representation pays for all of them. An active-pair count does not bound
+the number of accepted command keys.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.
