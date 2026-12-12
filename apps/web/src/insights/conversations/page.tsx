@@ -106,6 +106,7 @@ function Visit({
   return (
     <ConversationView
       owner={owner}
+      pagingScope={JSON.stringify([origin.id, generation, revision, selection.locale, selection.kind])}
       kind={selection.kind}
       result={applied?.result ?? null}
       busy={busy}
