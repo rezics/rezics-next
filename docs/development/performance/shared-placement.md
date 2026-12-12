@@ -329,12 +329,63 @@ over 74.47% and 94.16% of its time respectively. No measured arm establishes
 a daily rotation or a large placement. Run `python3 retirement_projection.py`
 to regenerate the [prices](models/retirement_projection.csv).
 
-For a single physical target and 100 Books the old row triggers can update the
-same four authority rows 100 times. Compare one update per represented lane
-while preserving the exact revision increment and loss of earlier rank cuts.
-Require both orders, the full ordered Account path, no skipped trigger effect
-and no regressions in protected or active targets. Count actual lock occupancy,
-log distance and dispatch delay even when the SQL submission count stays fixed.
+### One update per affected repair lane
+
+A `mxksrhkz-cf155728` compared the [statement trigger](../../../services/kernel/src/search/README.md)
+with the prior row trigger on top of catch-up. Only the trigger changed, outside
+the clock in a disposable database. A Book invalidates older rank cuts. Put it
+last in that lane's serial order when other kinds were also removed. The lane
+advances by the **full** count. [Two independent cases](../../../services/kernel/test/search/discovery-copy-delete-cut.test.ts)
+covered physical write counts, rollback, overflow, lock failure and retry. The
+three Search cases passed. A separate forum case failed the same run.
+
+All [16 trials](models/removal_trials.csv) retired the exact physical target,
+removed 40,000 old locators in total, preserved the active sibling and closed
+on a fresh empty observation. Each mixed trial kept 100 individual deletions
+and one Account read. The [eight pairs](models/removal_pairs.csv) show the
+following elapsed times in ms. Each cell is first / reverse order. These
+two orders have no independent p95 estimate.
+
+| Retiring locators | Per row | Per statement |
+| --- | ---: | ---: |
+| 800 Books | 374 / 370 | 353 / 343 |
+| 2,500 Books | 1,540 / 605 | 552 / 551 |
+| 6,400 Books | 5,744 / 5,839 | 5,476 / 5,340 |
+| 300 mixed | 493 / 482 | 469 / 471 |
+
+Across equal totals of 20,000 per arm, elapsed time fell 15.45 → 13.55 s,
+worker time 8.41 → 7.12 s and lock occupancy 7.82 → 6.58 s. The first
+2,500-row run alone accounts for 988 ms of the elapsed difference. Two
+forward pairs had **longer** peak holds by 3.1 and 6.8 ms. SQL submissions
+fell 1,411 → 1,404 with the same 226 physical reads. The earlier work formula
+predicted 15/16 totals. Again, the first mixed control paid one extra call.
+WAL distance was 4,419,064 → 2,384,504 bytes, a cluster measure including
+other activity. Keep fixture and audit work separate.
+
+### Does page price grow with the remainder?
+
+Exclude turns with physical deletion, a mixed page or an empty probe from
+the [turn ledger](models/removal_turns.csv). At 6,400 Books fit the first
+order's mean SQL ms per 100 to a + bR. R is the mean number of pages still
+present before each removal in that turn. Weight by the number of full pages.
+The grouped trigger gave a = 5.19 and b = 1.13. On the reverse order, the
+[absolute error](models/removal_cost.csv) fell from 15.51 ms with a constant
+price to 2.14 ms. The row trigger also showed a slope, with errors 18.01 →
+3.07 ms. At 2,500 Books the grouped fit still missed by 10.94 and 12.29 ms.
+The relation identifies a change of cost regime. Do not extrapolate this
+slope to billions of rows.
+
+At 2,500, even making the entire page statement free leaves 5.34 and
+5.00 ms per 100. At constant cost that would take 29.71 and 28.04 hours
+for the illustrative 10B rotation. The daily case still needs progress
+outside that statement. Inspect actual target rows, loops and join filters
+separately from selecting 100 keys. Reject a range that merely filters a
+broad scan. Retain current checks, mixed ordering and fresh physical custody.
+
+Use [removal_receipt.py](models/removal_receipt.py) with the native JSONL
+and a new directory, then [removal_cost.py](models/removal_cost.py) beside
+the exported tables. See [PostgreSQL transition relations](https://www.postgresql.org/docs/current/plpgsql-trigger.html)
+for the statement scope of the deleted rows.
 
 ## Locality and catch-up
 

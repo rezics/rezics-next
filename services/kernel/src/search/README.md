@@ -2358,6 +2358,21 @@ for the statement. A busy row yields no progress. A page free of Accounts uses o
 A page with an Account keeps the ordered per-key erasure protocol outside the physical lock.
 Retirement still needs a new empty observation and a final transaction that proves no copies remain.
 
+The [removal trigger](../../db/search/migrations/20261212183459_group_discovery_removal_cut.sql)
+uses the deleted rows of **one statement**. Group by the exact physical index and the existing
+four repair lanes in target and lane order. Advance each general revision by its full row count.
+When a Book disappears the tip and floor both become the resulting general revision, including
+any gaps due to other kinds. This is the serial order ending in a Book for that lane. No read can
+observe an intermediate cut. Retain history so its floor rejects old proofs. Without a Book,
+keep both rank fields and history. No removed rows means no lane writes. A failed lane rolls back
+the entire delete, including earlier lanes. The [native probe](../../test/search/discovery-copy-delete-cut.test.ts)
+prices physical writes separately from revision increments.
+
+The transition table contains old tuples, so retain the per-statement page bound. The grouped
+updates apply only to physical removal. Keep insert and update decisions per copy, and preserve
+ordered Account custody and erasure registration. Revisit the ordering proof before introducing
+mixed mutation statements or an observer of intermediate removal revisions.
+
 Only default timer turns with one active and one retiring generation may start additional full
 pages, up to 24 pages within a 100 ms dispatch window. Every page reacquires the lock, verifies
 the allocation, Book binding and physical identity, and releases its connection. Stop on pause,
