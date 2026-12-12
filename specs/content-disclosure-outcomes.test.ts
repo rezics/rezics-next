@@ -192,6 +192,27 @@ test('stale descendants obey Realm protection, removal and restoration at detail
   await concealed('anonymous');
 });
 
+async function takeDownOnce(target: Content, key: string) {
+  const before = await d().observe(target);
+  const result = await ok(await d().takedown('moderator', target, key));
+  const after = await d().observe(target);
+  expect(after.visibility).toBe('taken_down');
+  expect(after.securityRevision).not.toBe(before.securityRevision);
+  expect(result.securityRevision).toBe(after.securityRevision);
+  const effects = after.effects.filter((e) => !before.effects.some((old) => old.id === e.id));
+  expect(effects).toHaveLength(1);
+  expect(effects[0]).toMatchObject({
+    kind: 'takedown',
+    partition: target.partition,
+    transactionId: after.transactionId,
+  });
+  const copies = await d().inspectCommandCopies(target);
+  expect(await ok(await d().takedown('moderator', target, key))).toEqual(result);
+  expect(await d().inspectCommandCopies(target)).toEqual(copies);
+  expect(await d().observe(target)).toEqual(after);
+  return { before, after };
+}
+
 test('nested replies cannot bypass protected or taken down containing post chains', async () => {
   const { place, thread } = await fixture();
   const parent = await d().publish({ place, thread, body: 'parent-secret' });
@@ -206,7 +227,7 @@ test('nested replies cannot bypass protected or taken down containing post chain
   await d().grantRead('moderator', parent);
   await d().grantRead('moderator', reply);
   await ok(await d().read('moderator', reply));
-  await ok(await d().takedown('moderator', parent, 'parent-takedown'));
+  await takeDownOnce(parent, 'parent-takedown');
   for (const persona of ['anonymous', 'unrelated'] as const) await hidden(persona, reply);
 });
 
@@ -291,22 +312,8 @@ test('tampered expired wrong place viewer query and sort cursors reject without 
 
 test('moderator takedown changes security revision atomically with one target partition outbox effect', async () => {
   const { place, thread } = await fixture('takedown-secret');
-  const before = await d().observe(thread);
   await d().projection('pause');
-  const result = await ok(await d().takedown('moderator', thread, 'take-once'));
-  const after = await d().observe(thread);
-  expect(after.visibility).toBe('taken_down');
-  expect(after.securityRevision).not.toBe(before.securityRevision);
-  expect(result.securityRevision).toBe(after.securityRevision);
-  const effects = after.effects.filter((e) => !before.effects.some((old) => old.id === e.id));
-  expect(effects).toHaveLength(1);
-  expect(effects[0]).toMatchObject({
-    kind: 'takedown',
-    partition: thread.partition,
-    transactionId: after.transactionId,
-  });
-  await ok(await d().takedown('moderator', thread, 'take-once'));
-  expect(await d().observe(thread)).toEqual(after);
+  const { before, after } = await takeDownOnce(thread, 'take-once');
   for (const persona of ['anonymous', 'unrelated', 'author'] as const) {
     await hidden(persona, thread);
     expect((await listed(persona, place)).items).toEqual([]);

@@ -14,6 +14,8 @@ import {
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
+import { ANONYMOUS_PRINCIPAL_ID, normalizeCommandKey, type CommandPrincipal } from '../../src/command/key.ts';
+import { receiptKeyCandidates, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import reylo from 'reylo/esbuild';
 import type {
   Place,
@@ -136,8 +138,7 @@ type RecordedRequest = {
 
 type CommandReference = {
   partition: number;
-  principalKind: 'account' | 'anonymous';
-  principalId: string;
+  principal: CommandPrincipal;
   commandKind: string;
   key: string;
 };
@@ -367,25 +368,30 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     persona: Persona,
     commandKind: string,
     partition: number,
-  ): void {
+  ): CommandReference {
     if (!recordedRequests.has(key)) throw new Error(`Content command ${key} has no captured wire request`);
-    const reference: CommandReference = {
-      partition,
-      principalKind: persona === 'anonymous' ? 'anonymous' : 'account',
-      principalId: persona === 'anonymous' ? '00000000-0000-0000-0000-000000000000' : accountId(persona),
-      commandKind,
-      key,
-    };
-    const identity = JSON.stringify([
-      reference.partition,
-      reference.principalKind,
-      reference.principalId,
-      reference.commandKind,
-      reference.key,
-    ]);
+    const principal: CommandPrincipal =
+      persona === 'anonymous'
+        ? { kind: 'anonymous', id: ANONYMOUS_PRINCIPAL_ID }
+        : { kind: 'account', id: accountId(persona) };
+    const reference = { partition, principal, commandKind, key: normalizeCommandKey(principal, key) };
+    const identity = JSON.stringify(reference);
     const commands = commandsByThread.get(threadId) ?? new Map<string, CommandReference>();
     commands.set(identity, reference);
     commandsByThread.set(threadId, commands);
+    return reference;
+  }
+
+  async function commandReceipts({ partition, principal, commandKind, key }: CommandReference) {
+    const keys = receiptKeyCandidates(receiptKeysFor(pool), commandKind, principal, key);
+    const { rows } = await pool.query<{ transaction_id: string; position: string; response: unknown }>(
+      `SELECT transaction_id::text, position::text, response
+       FROM core.receipt
+       WHERE partition_no = $1 AND principal_kind = $2 AND principal_id = $3
+         AND command_kind = $4 AND idempotency_key = ANY($5::text[])`,
+      [partition, principal.kind, principal.id, commandKind, keys],
+    );
+    return rows;
   }
 
   async function setup(
@@ -771,7 +777,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   }
 
   async function inspectCommandCopies(target: Target): Promise<{ receipts: unknown[]; events: unknown[] }> {
-    void ensureWorker().catch(() => {});
     const threadId = threadFor(target);
     if (!threadId) throw new Error(`Target ${target.id} has no captured thread command scope`);
     const references = [...(commandsByThread.get(threadId)?.values() ?? [])];
@@ -779,24 +784,18 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     const receipts: unknown[] = [];
     const events: unknown[] = [];
     for (const reference of references) {
-      const receipt = await pool.query<{ position: string; response: unknown }>(
-        `SELECT position::text, response
-         FROM core.receipt
-         WHERE partition_no = $1 AND principal_kind = $2 AND principal_id = $3
-           AND command_kind = $4 AND idempotency_key = $5`,
-        [reference.partition, reference.principalKind, reference.principalId, reference.commandKind, reference.key],
+      const rows = await commandReceipts(reference);
+      if (rows.length !== 1) throw new Error(`Expected one receipt for ${reference.commandKind}, got ${rows.length}`);
+      const row = rows[0]!;
+      receipts.push(row.response);
+      const envelope = await pool.query<{ data: unknown }>(
+        `SELECT data
+         FROM core.outbox
+         WHERE partition_no = $1 AND position = $2::bigint
+         ORDER BY event_seq`,
+        [reference.partition, row.position],
       );
-      for (const row of receipt.rows) {
-        receipts.push(row.response);
-        const envelope = await pool.query<{ data: unknown }>(
-          `SELECT data
-           FROM core.outbox
-           WHERE partition_no = $1 AND position = $2::bigint
-           ORDER BY event_seq`,
-          [reference.partition, row.position],
-        );
-        events.push(...envelope.rows.map((event) => event.data));
-      }
+      events.push(...envelope.rows.map((event) => event.data));
     }
     return { receipts, events };
   }
@@ -1084,7 +1083,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     if (response.status !== 202) return { response };
     const workerReady = persona === 'author' ? ensureWorker() : undefined;
     const partition = partitionOf(requiredRoute(thread.id));
-    rememberCommand(thread.id, key, persona, 'content.author-erasure', partition);
+    const reference = rememberCommand(thread.id, key, persona, 'content.author-erasure', partition);
     projectionPartitions.add(partition);
     const value = await response.clone().json();
     await workerReady;
@@ -1092,18 +1091,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       await settleErasure(thread.id, accountId('author'));
     } catch (error) {
       const operationId = text(asRecord(value, 'author erasure'), 'name').slice('operations/'.length);
-      const receipt = await pool.query(
-        `SELECT transaction_id::text, position::text, response
-         FROM core.receipt
-         WHERE partition_no = $1 AND principal_kind = $4 AND principal_id = $2
-           AND command_kind = 'content.author-erasure' AND idempotency_key = $3`,
-        [
-          partition,
-          persona === 'anonymous' ? '00000000-0000-0000-0000-000000000000' : accountId(persona),
-          key,
-          persona === 'anonymous' ? 'anonymous' : 'account',
-        ],
-      );
       const operation = await pool.query(
         `SELECT operation.operation_id::text, operation.native_workflow_id,
                 workflow.status, workflow.error
@@ -1117,7 +1104,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         `${error instanceof Error ? error.message : String(error)}\n${JSON.stringify({
           request: { method: recorded.method, url: recorded.url, body: recorded.body },
           response: { status: response.status, body: value },
-          receipts: receipt.rows,
+          receipts: await commandReceipts(reference),
           operations: operation.rows,
           workerOutput,
         })}`,
