@@ -14,7 +14,7 @@ import {
   readKnowledgeCopyRequest,
   readKnowledgeNavigationVisit,
 } from './private-server';
-import { KnowledgeTransferEntry } from './transfer-panel';
+import { KnowledgeTransferEntry, type PrivateTransferState } from './transfer-panel';
 import type { KnowledgePublicReusePreview } from './public-read';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import type { KnowledgeTransferOperations } from './transfer-visit';
@@ -30,6 +30,7 @@ export function KnowledgeTransferCaller({
   lifetime = '',
   signInReturn,
   onSourceLost,
+  onPrivateStateChange,
 }: {
   source: KnowledgeTransferSource;
   title: string;
@@ -40,6 +41,7 @@ export function KnowledgeTransferCaller({
   lifetime?: string;
   signInReturn?: string;
   onSourceLost?: () => void;
+  onPrivateStateChange?: (state: PrivateTransferState) => void;
 }) {
   const client = useQueryClient();
   const session = useSession();
@@ -144,6 +146,7 @@ export function KnowledgeTransferCaller({
       canExport={canExport}
       canCopy={canCopy}
       signInHref={signInHref}
+      {...(onPrivateStateChange ? { onPrivateStateChange } : {})}
       {...(onSourceLost ? { onSourceLost } : {})}
     />
   );

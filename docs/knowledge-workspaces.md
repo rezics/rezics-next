@@ -397,7 +397,13 @@ block-ID projection derived from canonical Document child nodes checks exact blo
 unavailable and never falls back to a nearby block.
 
 Decision: Web transfer pins the admitted public or saved authoring revision. An unsaved editor must save first;
-public actions retain the public representation even for the author. Export captures the native canonical JSON
+public actions retain the public representation even for the author. An owner can select a history row or either
+side of a saved comparison in the same transfer panel. Selecting a source changes no draft, save basis or
+publication. The panel identifies the document and revision before the owner requests export or reviews a copy.
+The selection survives closing history. Losing that source requires an explicit choice to use the current saved
+version. Pending and uncertain copies lock the source and keep the original retry available on uncertainty.
+
+Export captures the native canonical JSON
 response unchanged, keeps bytes and a revocable download URL only in this visit, and distinguishes another local
 save from a fresh admitted export. Signing in from public reuse returns to the displayed revision, source digest
 and publication, with the cited block and Subject return when present. The exact reader rechecks disclosure

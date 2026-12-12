@@ -197,9 +197,12 @@ export function CommunityPoll({
       retained.current = null;
       setRetry(false);
       if (result === 'denied') {
+        setSelection(null);
         setView({ state: 'denied' });
       } else {
-        setNotice(result);
+        setNotice(result === 'stale-option' ? 'stale' : result);
+        // Preserve drafts on revision conflicts only. A rejected option must not
+        // survive even a failed refresh or a later manual read retry.
         const draftOptionId = result === 'stale' && command.kind === 'ballot' ? command.optionId : null;
         await read(opened, draftOptionId);
       }
