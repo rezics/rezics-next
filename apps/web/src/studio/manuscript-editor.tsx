@@ -61,6 +61,18 @@ export function ManuscriptEditor(props: Props) {
   return <Editor {...props} visit={visit} />;
 }
 
+export function ManuscriptEnded({ locale }: { locale: Locale }) {
+  const options = { locale };
+  return (
+    <div role="alert" className="studio-stack">
+      <p>{m.studio_workspace_ended({}, options)}</p>
+      <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
+        {m.studio_books_reopen({}, options)}
+      </a>
+    </div>
+  );
+}
+
 function BookLinks({ owner, locale }: { owner: HostedOwnedBook; locale: Locale }) {
   const href = hostedOwnerBookHref(owner.item, owner.viewer);
   return (
@@ -146,15 +158,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     }
     if (phase === 'created' || phase === 'placed') completion.current?.focus();
   }, [phase]);
-  if (phase === 'ended')
-    return (
-      <div role="alert" className="studio-stack">
-        <p>{m.studio_workspace_ended({}, options)}</p>
-        <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
-          {m.studio_books_reopen({}, options)}
-        </a>
-      </div>
-    );
+  if (phase === 'ended') return <ManuscriptEnded locale={locale} />;
   const heading =
     selection.kind === 'create'
       ? copy.newBook
