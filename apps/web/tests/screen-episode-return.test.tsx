@@ -212,14 +212,16 @@ async function mountedJourney(startHref = initialHref) {
   retryCursors = [];
   changeRoute = () => {};
   setLocale('en', { reload: false });
-  await act(async () => root.render(h(ScreenReadingBoundary, null, h(Journey, { initial: startHref }))));
+  const renderJourney = () =>
+    act(async () => root.render(h(ScreenReadingBoundary, null, h(Journey, { initial: startHref }))));
+  await renderJourney();
   return {
     host,
     m,
     window,
     current: () => activeHref,
     navigate: async (href: string) => act(async () => changeRoute(href)),
-    rerender: async () => act(async () => root.render(h(Journey, { initial: startHref }))),
+    rerender: renderJourney,
     cleanup: async () => {
       await act(async () => root.unmount());
       window.happyDOM.abort();

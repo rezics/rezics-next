@@ -38,7 +38,8 @@ export function CatalogueCurrentReading({
   useLayoutEffect(() => {
     latest.current = admission.token;
     return () => {
-      latest.current = null;
+      // A replacement's child layout effects can consult its lease before our next setup.
+      if (latest.current === admission.token) latest.current = null;
     };
   }, [admission]);
   return <CurrentReading.Provider value={admission}>{children}</CurrentReading.Provider>;
