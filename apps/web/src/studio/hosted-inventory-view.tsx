@@ -10,6 +10,9 @@ import { HostedHistoryDisclosure } from './hosted-history-view';
 import { type HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
 import { workbenchCopy } from './workbench-copy';
 
+const bookActionClass =
+  'inline-flex min-h-10 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring';
+
 type InventoryProps = {
   visit: HostedInventoryVisit;
   locale: Locale;
@@ -68,25 +71,22 @@ function BookRow({
         </span>
       </div>
       {section === 'works' ? (
-        <div className="flex flex-wrap gap-x-5 text-sm">
-          <a
-            className="studio-skip min-h-10"
-            href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}
-          >
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
+          <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
             {m.studio_root_append_entry({}, options)}
           </a>
-          <a className="studio-skip min-h-10" href={localizeHref(`${href}&points=1`, options)}>
+          <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
             {m.studio_draft_point_entry({}, options)}
           </a>
           <a
-            className="studio-skip min-h-10"
+            className={bookActionClass}
             href={localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options)}
           >
             {m.rw_insights_title({}, options)}
           </a>
         </div>
       ) : null}
-      {history ? <HostedHistoryDisclosure binding={history} /> : null}
+      {history ? <HostedHistoryDisclosure binding={history} inventory /> : null}
     </li>
   );
 }
@@ -183,7 +183,7 @@ export function HostedBookInventory(props: InventoryProps) {
       ) : null}
       {!overview &&
       (state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete')) ? (
-        <a className="studio-skip min-h-10" href={reopen}>
+        <a className={`${bookActionClass} border-t pt-3 text-sm font-medium text-primary`} href={reopen}>
           {m.studio_books_reopen({}, options)}
         </a>
       ) : null}

@@ -39,8 +39,10 @@ function prepareStudio(scenario: 'empty' | 'partial' | 'unavailable' | 'drafts-u
         const url = new URL(request.url);
         if (request.method === 'GET' && url.origin === storyKernelOrigin) {
           if (url.pathname === `/v1/accounts/${accountId}/drafts`) {
-            if (scenario === 'drafts-unavailable')
+            if (scenario === 'drafts-unavailable' && !failed) {
+              failed = true;
               return Promise.resolve(Response.json({ code: 'unavailable' }, { status: 503 }));
+            }
             return Promise.resolve(Response.json(ownDraftStoryPage(scenario === 'empty' ? [] : [draft])));
           }
           const book = books.items.find((item) => url.pathname === `/v1/hostedCatalogues/${item.catalogueId}/history`);
@@ -198,9 +200,26 @@ export const PublicationHistory: Story = {
     await userEvent.click(row.getByRole('button', { name: m.studio_book_history_show() }));
     await expect(await row.findByText(m.studio_book_history_current_release())).toBeVisible();
     await expect(row.getByText(m.studio_book_history_current_draft())).toBeVisible();
+    await expect(row.getByText(m.rw_studio_history_help())).toBeVisible();
+    await expect(row.queryByText(m.studio_book_history_intro())).not.toBeInTheDocument();
   },
 };
-export const DraftsUnavailable: Story = { render: () => <StudioPage fixture={draftsUnavailable} /> };
+export const DraftsUnavailable: Story = {
+  render: () => <StudioPage fixture={draftsUnavailable} />,
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const section = within(await canvas.findByRole('region', { name: m.own_drafts_title() }));
+    await expect(section.getByRole('alert')).toHaveTextContent(m.rw_studio_drafts_unavailable());
+    const book = await canvas.findByRole('link', { name: 'The lighthouse keeper’s notebook' });
+    const retry = section.getByRole('button', { name: m.rw_studio_retry_drafts() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: /How we mapped the winter shoreline/ })).toBeVisible();
+    await expect(book).toBeVisible();
+    await expect(canvas.queryByText(m.rw_studio_drafts_unavailable())).not.toBeInTheDocument();
+  },
+};
 
 export const NewDraft: Story = {
   ...Empty,
@@ -211,7 +230,9 @@ export const NewDraft: Story = {
     await expect(await canvas.findByRole('link', { name: m.studio_account_open_books() })).toBeVisible();
     await userEvent.click(newDraft);
     const composer = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
+    await expect(composer.getByRole('textbox', { name: m.studio_account_title() })).toBeVisible();
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeVisible();
   },
 };
 
