@@ -304,6 +304,8 @@
   "arc_history_checking": "公開版を確認しています…",
   "arc_history_reader_unconfirmed": "読者が閲覧できるか確認できませんでした。書籍の履歴を更新するか、もう一度お試しください。",
   "arc_import_outline_more": "目次にはまだ続きがあります。次のページを確認して続行してください。保存済みの章が目次のどのページにもない場合にのみ、Studio がその章を追加します。",
+  "arc_language_chapters": "章を移動すると、まず {language} の版を探します。",
+  "arc_language_preferred": "{language} を優先",
   "arc_point_publish_manuscript": "確定すると、この章のこの版と、関連付けられたすべての言語版が公開されます。",
   "arc_point_renew_consent": "この版をこの本で使用する許可を更新する",
   "arc_point_replace_help": "置き換えても公開中の章の題名、親項目、順序は変わりません。下書きで固定した本文、既定の言語、関連付けたすべての言語版が適用されます。",
