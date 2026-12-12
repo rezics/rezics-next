@@ -7454,6 +7454,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 body: unknown;
                 params: {};
                 query: {
+                    collectionId?: string;
                     sort?: "manual" | "newest" | "oldest";
                     limit?: string | number;
                     cursor?: string;
@@ -7461,6 +7462,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 headers: unknown;
                 response: {
                     200: {
+                        collectionId?: string;
                         entries: {
                             id: string;
                             note: string | null;
@@ -7469,6 +7471,10 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                             target: {
                                 threadId: string;
                                 postId: string | null;
+                                title: string | null;
+                            } | {
+                                resourceKind: "collection" | "realm" | "subject" | "zone";
+                                resourceId: string;
                                 title: string | null;
                             } | null;
                         }[];
@@ -7568,13 +7574,22 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     body: unknown;
                     params: {};
                     query: {
+                        collectionId?: string;
                         threadId?: string;
+                        resourceKind?: "collection" | "realm" | "subject" | "zone";
+                        resourceId?: string;
                         postIds?: string;
                     };
                     headers: unknown;
                     response: {
                         200: {
+                            collectionId?: string;
                             available: boolean;
+                            resource?: {
+                                resourceKind: "collection" | "realm" | "subject" | "zone";
+                                resourceId: string;
+                                favoriteId: string | null;
+                            };
                             threadId: string | null;
                             threadFavoriteId: string | null;
                             posts: {
@@ -7675,8 +7690,13 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             target: {
                 put: {
                     body: {
+                        collectionId?: string;
                         threadId: string;
                         postId?: string;
+                    } | {
+                        resourceKind: "collection" | "realm" | "subject" | "zone";
+                        resourceId: string;
+                        collectionId?: string;
                     };
                     params: {};
                     query: unknown;

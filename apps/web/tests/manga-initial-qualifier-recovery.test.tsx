@@ -1,16 +1,13 @@
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { MangaRow } from '../src/features/catalogue/manga-profile-field';
 import recorded from '../src/kernel/recorded/definitions-release.json';
 
 test('initial qualifiers reconcile current choices and preserve private holders, stable controls and sealed confirmation', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/manga' });
   const globals: Record<string, unknown> = {
     window,

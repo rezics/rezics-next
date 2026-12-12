@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ProfileRelationWindow } from '../src/features/pages/views';
@@ -12,9 +11,7 @@ import {
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 
 test('Contents and Editions retain only their own exact native page, order, returns and recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/series/title/contents' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of [

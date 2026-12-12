@@ -174,11 +174,12 @@ async function rateSubject() {
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
   const rating = bookRating(page);
   const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
-  const jump = page.locator('a[href="#book-ratings-and-reviews"]');
+  const cover = page.locator('[data-slot="book-cover-rail"] [data-slot="rating-control-reserved"]');
+  const coverStar = cover.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
   const score = 'Your rating: 8 out of 10';
   await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
   const saveOffset = (await stack.sampleKernelRequests()).length;
-  await star.press('Enter');
+  await coverStar.press('Enter');
   await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
   await browserExpect(rating).toHaveAttribute('aria-busy', 'false');
   await browserExpect(rating).toContainText(score);
@@ -191,14 +192,16 @@ async function rateSubject() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
-  await browserExpect(jump).toContainText(score);
+  await browserExpect(cover).toContainText(score);
+  await browserExpect(coverStar).toHaveAttribute('aria-pressed', 'true');
 
   const clearOffset = (await stack.sampleKernelRequests()).length;
   await rating.getByRole('button', { name: 'Clear your rating', exact: true }).click();
   await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
   await browserExpect(rating).toHaveAttribute('aria-busy', 'false');
   await browserExpect(rating).not.toContainText(score);
-  await browserExpect(jump).toHaveText('Rate this book');
+  await browserExpect(cover).toContainText('Rate this book');
+  await browserExpect(coverStar).toHaveAttribute('aria-pressed', 'false');
   await expectBrowserRatingCommand(votePath, 'DELETE', clearOffset, rating);
   const cleared = await stack.kernel(votePath, undefined, 'alice');
   expect(cleared.status).toBe(404);

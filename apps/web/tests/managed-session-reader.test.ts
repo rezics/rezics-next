@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, StrictMode, useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -16,9 +15,7 @@ const settingsAmbient = createBrowserSettingsAmbient();
 
 // Actual QueryClient, mounted production callers, original server handlers and generated HTTP client.
 // The DOM/server plumbing and HTTP responses are fixtures. All regressions in this file are authored, UNRUN.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/settings' });
 const globals = {
   window,

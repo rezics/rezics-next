@@ -42,7 +42,7 @@ test('Album removal targets a local draft across revisions, never its replacemen
 
 test('Album draft Cancel preserves mounted assertions; local confirmation keeps sources and obeys current locks', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/album' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'document navigator HTMLElement HTMLInputElement HTMLSelectElement Element Node MutationObserver ResizeObserver Document DocumentFragment'.split(

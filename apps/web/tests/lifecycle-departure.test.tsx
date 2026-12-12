@@ -1,14 +1,11 @@
 import { chooseSelect } from './select-interaction';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { Intent, Outcome, Page } from '../src/accounts/lifecycle-controls/data';
 
 test('lifecycle departure preserves review on Stay, retires local work on Leave and revokes replaced authority', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/' });
   const globals = Object.fromEntries(
     'document navigator HTMLElement HTMLFormElement Element Node Document DocumentFragment MutationObserver ResizeObserver'

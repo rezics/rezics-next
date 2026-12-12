@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-published-logs.json';
@@ -12,9 +11,7 @@ mock.module('@tanstack/react-start/server', () => start);
 afterAll(() => mock.restore());
 
 test('My Logs uses shared item anatomy with stable immutable snapshot identity dates full notes and admission controlled log actions', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/logs' });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installReactGlobals(window, {

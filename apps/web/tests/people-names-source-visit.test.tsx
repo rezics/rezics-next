@@ -2,7 +2,6 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { m } from '../src/paraglide/messages.js';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, useState, type ReactNode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import {
@@ -31,9 +30,7 @@ const otherContext = '00000000-0000-4000-8000-000000000778';
 async function mounted(
   run: (host: HTMLDivElement, draw: (node: ReactNode) => Promise<void>, client: QueryClient) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.invalid/' });
   const restoreDomGlobals = installReactGlobals(
     window,

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { ProfileEditor, type ProfileAttempt } from '../src/settings/profile-write';
 import type { ProfileValues } from '../src/settings/profile-model';
@@ -13,8 +12,7 @@ const settingsAmbient = createBrowserSettingsAmbient();
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('explicit activity save recovers refusal and uncertainty without losing later choices or sharing preview writes', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/settings#profile' });
   const restoreDomGlobals = installReactGlobals(window, {
     getComputedStyle: window.getComputedStyle.bind(window),

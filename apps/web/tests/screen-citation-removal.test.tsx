@@ -7,9 +7,7 @@ import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields'
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 test('Screen citation removal preserves private drafts, stable targets, focus and command locks', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/screen' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLTextAreaElement HTMLButtonElement Element Node Text NodeFilter Document ShadowRoot Event KeyboardEvent FocusEvent MouseEvent PointerEvent CSS DocumentFragment DOMParser MutationObserver ResizeObserver Range DOMRect'.split(

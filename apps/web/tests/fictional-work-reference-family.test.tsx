@@ -2,16 +2,13 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Authored UNRUN: actual production renderers and installed family, with illustrative
 // native-shaped fixture transports. This is neither browser wrapping nor native proof.
 test('Fictional work references share family parts and retain independent exact work editors and picker scopes', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en', width: 390 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

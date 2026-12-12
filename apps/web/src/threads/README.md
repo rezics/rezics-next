@@ -28,6 +28,17 @@ The existing editing journey captures bounded client errors and failed request p
 owned server's diagnostics on failure, and closes a context when opening fails before its caller can own it. This
 preserves the original hydration and editing assertions while preventing timed-out opens from accumulating browsers.
 
+## Writing a work review
+
+The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
+the current work, publication place and return region. Guests authenticate with that composer as their
+destination. The composer reads fresh publication advice before showing the work and editor. Authors can
+change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
+and optional rating citations remain scoped to their original place and work.
+
+An existing review conflict offers a link to the original review. Keep the author's draft available until a
+confirmed publication. A successful review opens its Thread with the original reading return address.
+
 ## Community polls
 
 The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection
@@ -146,7 +157,11 @@ Thread activity gives the public reply count once, including zero and lower boun
 discussion link still jumps to the first readable reply or the conversation heading.
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
-first personal read belongs to opening the corresponding control. A Subject quotation has its own
+first personal read belongs to opening the corresponding control. Save opens the same collection picker
+on a card, on the discussion header and on each available post. An open discussion uses one batched read
+for its bookmark indicators. Confirming an addition or removal targets the selected destination and the
+exact discussion or post. Dismissing the picker preserves membership and returns focus to its trigger.
+A Subject quotation has its own
 destination and never inherits a Thread action. A report requires the source's report admission and
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.

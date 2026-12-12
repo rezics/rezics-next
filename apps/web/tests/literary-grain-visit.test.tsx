@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { literaryGrainExample, literaryGrainRow } from '../src/features/catalogue/literary-reader/examples';
@@ -7,9 +6,7 @@ import type { Reader } from '../src/subject/reader';
 import { literaryFocusId } from '../src/features/catalogue/literary-visit/navigation';
 
 test('mounted literary visit re-reads bounded addresses and returns focus only to a current assertion', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000941';
   const context = {
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000942',

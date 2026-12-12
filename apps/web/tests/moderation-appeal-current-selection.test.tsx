@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { WorkbenchRead } from '../src/moderation/workbench-queue/read';
 import type { ResolutionCommand } from '../src/moderation/appeal-resolution';
@@ -20,9 +19,7 @@ mock.module('../src/moderation/actions', () => ({
     throw new Error('Response lost');
   },
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
 const restoreDomGlobals = installReactGlobals(browser, {
   HTMLButtonElement: browser.HTMLButtonElement,

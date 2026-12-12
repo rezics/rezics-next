@@ -1,12 +1,9 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, useContext } from 'react';
 
 test('a tag activation follows only its own reader and history entry through a Realm remount', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://web.test/?view=tags' });
   const restoreDomGlobals = installReactGlobals(browser, {
     location: browser.location,

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LabelsCurrentRead } from '../src/library/labels-read-route';
@@ -15,9 +14,7 @@ import type { CurrentViewerProgressIndex } from '../src/library/progress-server'
 // UNRUN: composed actual scoped-observation regressions for the integration controller.
 // Only private read/write transports and presenter observation are substituted; session,
 // exposure enrollment, QueryClient notifications, native intent custody and guards are real.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

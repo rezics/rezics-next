@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { supportedProgressState } from '../src/library/progress-reads';
@@ -531,9 +530,7 @@ test('native retirement remains unavailable while existing progress states retai
 });
 
 test('mounted visit refreshes pristine props and preserves a later field edit through delayed refresh and retirement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/progress/' + sessionId });
   const restoreDomGlobals = installReactGlobals(
     window,

@@ -338,8 +338,7 @@ test.each([
     reveal: false,
   },
 ])('Sections return must $name', async ({ startX, after, viewportHeight, reveal }) => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/', width: 390, height: 640 });
   const view = { offsetLeft: 0, offsetTop: 0, width: 390, height: 640 };
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: view });
@@ -432,8 +431,7 @@ test.each([
 });
 
 test('queued jump and return cannot run after retirement, including a guard that later becomes current', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/' });
   const container = window.document.createElement('div');
   container.style.overflowY = 'auto';

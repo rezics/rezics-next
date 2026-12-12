@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CreatorEditorPageData, CreatorOfferMutation, CreatorOfferResult } from '../src/checkout/creator-offers';
@@ -85,9 +84,7 @@ async function withEditor(run: (page: Awaited<ReturnType<typeof mountEditor>>) =
 
 async function mountEditor() {
   // Reuse the installed transitive DOM facility; do not add a test dependency.
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

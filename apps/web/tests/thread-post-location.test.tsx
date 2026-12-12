@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -173,8 +172,7 @@ test('canonical redirects retain a linked post and fragment before any downstrea
 });
 
 test('a rendered admitted permalink focuses its visible boundary and rejects stale or withheld targets', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const scrolls: { element: Element; block?: ScrollLogicalPosition }[] = [];
   window.HTMLElement.prototype.scrollIntoView = function (options) {

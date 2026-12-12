@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -126,8 +125,7 @@ test('unsupported, absent, unknown, withheld and unhydrated values remain distin
 });
 
 test('Person and Character prepare pending definitions once, then retire old responses and focused controls on replacement', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(require.resolve('happy-dom', { paths: [require.resolve('@puckeditor/core')] }));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/person' });
   const keys = [
     'window',

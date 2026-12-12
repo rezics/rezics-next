@@ -72,9 +72,7 @@ function document(density: 'comfortable' | 'compact'): CompositionDocument {
 }
 
 test('configured route and published preview retain native search, literal reading and independent localized navigation', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/fr/reading', width: 320, height: 800 });
   const requests: unknown[] = [];
   const restoreDomGlobals = installDomGlobals({

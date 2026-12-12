@@ -45,6 +45,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {};
+export const Guest: Story = { args: { visitor: 'Signed Out' } };
+
 export const Index: Story = {
   name: 'Catalogue',
   ...zonePreviewState('works', 'All Books'),

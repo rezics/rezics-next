@@ -1,11 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PresentationPreview, PresentationPreviewInput } from '../src/features/pages/presentation-preview';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/curate/presentation' });
 const globals = {
   window,

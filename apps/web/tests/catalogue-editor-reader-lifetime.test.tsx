@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -233,9 +232,7 @@ const ComposedRelation = candidateSession(function ComposedRelation({
 });
 
 async function mounted() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

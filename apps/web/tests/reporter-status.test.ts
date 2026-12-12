@@ -357,10 +357,7 @@ test('withdrawal readback re-admits a rotated native position for the same priva
 });
 
 test('the default private reporter-status journey refreshes outcomes, retries failures and retires private evidence and late reads on session replacement', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

@@ -1,15 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ReportDraft, ReportResult } from '../src/report/submit.server';
 
 // Mount real ResourceMoreActions, ContentActions, ReportDialog, session cache and Verification.
 // The fixture supplies the report action and dispatches load for the inert Turnstile scripts.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/one/reading' });
 const appendHeadChild = window.document.head.appendChild.bind(window.document.head);
 window.document.head.appendChild = (node) => {

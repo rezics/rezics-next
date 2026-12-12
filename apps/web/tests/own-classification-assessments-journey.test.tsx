@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -251,9 +250,7 @@ test('coordinates bound branching, failed targets, direct later entry and select
 });
 
 test('local close/switch preserves the inventory; Stay keeps drafts and unknown intent; replacement retires review', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
   const restoreDomGlobals = installDomGlobals(
     {

@@ -1,15 +1,12 @@
 import { selectTrigger, selectValue, chooseSelect } from './support/select';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useRef, useState } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { SelectionReviewView } from '../src/library/selection-review-view';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const { useIsMobile } = await import('@rezics/ui/hooks/use-mobile');
 
 test('selection review hydrates to a phone sheet, crosses to Base UI dialog and restores its current opener', async () => {

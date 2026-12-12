@@ -153,6 +153,11 @@ export const Home: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-home-with-mounted-collections' },
   name: 'Home',
   play: staticHomeReady,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${zone}`} />,
+};
+
+export const Guest: Story = {
+  play: staticHomeReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
 
@@ -166,14 +171,14 @@ export const Subject: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-subject-page-in-a-zone' },
   name: 'Configured guide',
   play: configuredPageReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}/guide`} />,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${zone}/guide`} />,
 };
 
 export const AlternateAppearance: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-alternate-appearance-preset' },
   name: 'Alternate guide appearance',
   play: configuredAppearanceReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}/guide`} />,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${zone}/guide`} />,
 };
 
 export const Preparing: Story = {

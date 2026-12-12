@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, Suspense } from 'react';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import type { SearchPageData } from '../src/search/search';
@@ -148,9 +147,7 @@ mock.module('../src/search/search-query-options', () => ({
   }),
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
 window.scrollTo = () => undefined;
 const restoreDomGlobals = installDomGlobals({

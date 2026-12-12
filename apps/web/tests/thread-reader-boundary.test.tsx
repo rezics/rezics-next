@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -22,9 +21,7 @@ import {
 import type { ReaderNavigation } from '../src/reader/lifetime/contract';
 import { useSlowModeVisit, type SlowModeVisit } from '../src/threads/slow-mode/caller';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/thread/title' });
 const restoreDomGlobals = installDomGlobals({
   window,

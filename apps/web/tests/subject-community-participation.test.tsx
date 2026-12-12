@@ -1,13 +1,10 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ChangeReactionInput, ReactionSnapshot } from '../src/threads/reaction-request';
 import type { ThreadWatchCommand, ThreadWatchNative } from '../src/threads/thread-watch-native';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/one/reviews' });
 const previous = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({

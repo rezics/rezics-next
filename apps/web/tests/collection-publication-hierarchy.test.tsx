@@ -1,15 +1,12 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collection-publication';
 
 // UNRUN: supplied-data rendering and controlled command outcomes for controller integration.
 // These cases establish neither native publication nor phone/browser layout evidence.
 async function mount(locale: 'en' | 'de' = 'en') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/publication-example/publish' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

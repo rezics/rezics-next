@@ -168,10 +168,7 @@ async function withDom(
 }
 
 async function makeWindow() {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {

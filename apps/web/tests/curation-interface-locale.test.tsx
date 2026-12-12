@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import { presentationEditorDictionary } from '../src/features/pages/curate-view-editor-messages';
@@ -48,9 +47,7 @@ test('dictionary follows an explicit locale, keeps Puck tokens, and stays ambien
 });
 
 test('editor controls, view labels and both departure warnings follow an explicit locale while ambient English differs', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     localStorage: window.localStorage,

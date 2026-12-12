@@ -168,13 +168,14 @@ test('the installed root shell renders anonymously and follows admitted viewer r
     });
     expect(preparing.panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
     await dismiss(preparing.trigger);
-    for (const surface of ['header', 'phone'] as const) {
-      window.happyDOM.setWindowSize({ width: surface === 'header' ? 1280 : 390, height: 900 });
-      const { trigger, panel } = await openCreate(surface);
-      expect(panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
-      await dismiss(trigger);
-    }
-    expect(host.querySelector('a[href^="/auth/sign-in?"]')).not.toBeNull();
+    window.happyDOM.setWindowSize({ width: 1280, height: 900 });
+    expect(createTrigger('header')).toBeUndefined();
+    expect(host.querySelector('[data-shell-sign-in]')?.getAttribute('href')).toBe(signIn);
+    expect(host.querySelector('[data-shell-sign-up]')?.getAttribute('href')).toBe(`${signIn}&screen=signup`);
+    window.happyDOM.setWindowSize({ width: 390, height: 900 });
+    const guest = await openCreate('phone');
+    expect(guest.panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
+    await dismiss(guest.trigger);
     expect(guestZoneReads).toBe(1);
     await act(async () => {
       currentSession = { state: 'unavailable', csrfToken: null };

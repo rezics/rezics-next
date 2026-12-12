@@ -1,13 +1,10 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test, mock } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement, useEffect, useState } from 'react';
 
 test('default thread composers preserve drafts on Stay, allow Leave and success navigation, protect unknown results, and bypass sign-out', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,

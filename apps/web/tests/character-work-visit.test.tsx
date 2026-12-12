@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
-import { dirname } from 'node:path';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
@@ -119,9 +118,7 @@ async function mounted(
     browser: any,
   ) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: `https://site.test/en/subjects/${id(1)}/character` });
   const restoreDomGlobals = installReactGlobals(browser, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');

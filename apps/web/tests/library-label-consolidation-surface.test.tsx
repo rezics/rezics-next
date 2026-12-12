@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useMemo, type ReactNode } from 'react';
 import { LibraryQueryProvider } from './helpers/library-query';
 import { QueryClient } from '@tanstack/react-query';
@@ -8,9 +7,7 @@ import * as start from '../.storybook/react-start';
 import type { ConsolidationTransport, ReviewPage, SelectedAssignment } from '../src/library/label-consolidation/client';
 import type { LabelShelfEntry } from '../src/library/label-shelf-read';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 390, height: 844 });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

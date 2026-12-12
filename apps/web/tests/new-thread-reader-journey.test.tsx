@@ -2,7 +2,6 @@ import { fromPlainText } from '@rezics/document';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, StrictMode, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { interfaceRealmDiscussionThreads, interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
@@ -137,9 +136,7 @@ async function preparePage(
 }
 
 async function mountCompositions(queryClient: import('@tanstack/react-query').QueryClient, initial: Entry[]) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/compose', width: 1280, height: 900 });
   const initialTitle = initial[0]?.page.destination.title ?? 'New thread';
   const titleTag = window.document.createElement('title');

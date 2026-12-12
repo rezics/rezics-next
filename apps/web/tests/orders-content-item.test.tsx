@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrdersPage } from '../src/checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../src/checkout/orders';
@@ -8,9 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
 test('Orders use shared items with captured historical money and distinct settlement and entitlement meanings', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/fr/orders' });
   const previousLocale = getLocale();
   const locale = 'fr';

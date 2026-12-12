@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -22,9 +21,7 @@ mock.module('@tanstack/react-start/server', () => start);
 
 // Base UI binds its portal environment at import. Keep one live document for this file,
 // with a fresh host and a separate React root for each editor.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

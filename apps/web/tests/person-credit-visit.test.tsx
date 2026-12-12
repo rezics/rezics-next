@@ -1,6 +1,5 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, type ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { relationActor, relationFixture, relationProperty } from '../src/kernel/fake/catalogue-relations';
@@ -17,9 +16,7 @@ import { CharacterReadingBinding } from '../src/features/pages/character-reading
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('current Person credit returns from work, Character and Sources with exact labels, Context and window; replaced and concealed rows stay unavailable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const globals = {
     window,

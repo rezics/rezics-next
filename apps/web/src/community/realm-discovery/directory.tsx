@@ -3,6 +3,7 @@ import { Plus, UsersRound } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
+import { DiscoveryHomeLink } from '../../discovery/discovery-spotlight';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { SearchRealmDiscovery } from '../../search/realm-discovery';
@@ -55,24 +56,36 @@ export function RealmDirectory({
   sort,
   onSortChange,
   heading,
+  zoneId,
+  catalogue,
 }: {
   locale: Locale;
   sort: RealmDiscoverySort;
   onSortChange: (sort: RealmDiscoverySort) => void;
   heading?: string;
+  zoneId?: string;
+  catalogue: boolean;
 }) {
   const options = { locale };
   const router = useRouter();
-  const title = heading ?? m.realm_directory_heading({}, options);
+  const home = !catalogue && sort === 'all';
+  const title = heading ?? (home ? m.following_kind_realm({}, options) : m.realm_directory_heading({}, options));
   const choices = [
-    ['all', m.realm_directory_all({}, options)],
+    ['all', home ? m.rw_shell_discover({}, options) : m.realm_directory_all({}, options)],
     ['popular', m.realm_discovery_popular({}, options)],
     ['trending', m.realm_discovery_trending({}, options)],
   ] as const;
   return (
-    <div className="w-full min-w-0 max-w-4xl wrap-anywhere text-foreground" data-slot="realm-directory">
+    <div
+      className={cn('mx-auto w-full min-w-0 wrap-anywhere text-foreground', home ? 'max-w-6xl' : 'max-w-4xl')}
+      id="directory"
+      data-slot="realm-directory"
+    >
       <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 pb-5">
-        <PageHeading>{title}</PageHeading>
+        <div className="min-w-0">
+          <PageHeading>{title}</PageHeading>
+          {!home && <DiscoveryHomeLink kind="realms" locale={locale} zoneId={zoneId} />}
+        </div>
         <DirectoryActions locale={locale} />
       </header>
       <ToggleGroup
@@ -94,8 +107,14 @@ export function RealmDirectory({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <DirectoryPresentation value>
-        <SearchRealmDiscovery initial={loading} locale={locale} sort={sort} directoryRouter={router} />
+      <DirectoryPresentation value={home ? { kind: 'discovery', zoneId } : { kind: 'catalogue' }}>
+        <SearchRealmDiscovery
+          key={home ? 'home' : 'catalogue'}
+          initial={loading}
+          locale={locale}
+          sort={sort}
+          directoryRouter={router}
+        />
       </DirectoryPresentation>
     </div>
   );

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import {
   ContextChoiceError,
@@ -12,9 +11,7 @@ import type { SetupChoice } from '../src/community/realm-setup';
 
 // Actual field observations, authored UNRUN. Supplied choices establish no native authority.
 // Browser geometry, keyboard activation, RTL layout and native admission remain integration obligations.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/new' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

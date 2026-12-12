@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -18,9 +17,7 @@ import type { CandidateTransport } from '../src/subject/candidate-review';
 // Authored UNRUN under MINIMAL. This uses the existing mounted React/router harness
 // and real supplied fixtures. DOM and width intent establish no physical/browser proof.
 test('candidate family preserves comparison, private whole selection, independent provenance and native recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

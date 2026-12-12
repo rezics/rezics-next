@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { EditableCollectionPage } from '../src/library/collection-load';
 import type { CollectionPublicContext } from '../src/library/collection-public-document';
@@ -16,9 +15,7 @@ function deferred() {
 }
 
 test('a replacement public Collection export stays usable while retired clipboard writes settle', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.com/en/collections/public-list' });
   const writes: { text: string; work: ReturnType<typeof deferred> }[] = [];
   const writeText = mock((text: string) => {

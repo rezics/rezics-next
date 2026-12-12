@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { BuyerOrdersCurrentRead } from '../src/checkout/orders';
@@ -9,9 +8,7 @@ import type { SessionEnv } from '../src/session/client';
 import { order } from './factories/buyer-history';
 
 // Focused mounted-route coverage; original native, receipt reconciliation and browser acceptance remain deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/orders' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),

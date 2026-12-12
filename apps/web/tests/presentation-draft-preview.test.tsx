@@ -125,9 +125,7 @@ test('detached complete input binds the reader, digest and companion while prese
 });
 
 test('mounted editor keeps capture, edits, publication and permanent retirement independent at phone and desktop sizes', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     localStorage: window.localStorage,

@@ -252,7 +252,7 @@ export function RealmSetupPage({
     <article className="@container/setup w-full min-w-0 max-w-3xl wrap-anywhere text-foreground">
       <header className="space-y-3 pb-5">
         <div className="flex flex-wrap items-center gap-x-2">
-          <Link to="/realms/directory" search={{}} preload={false} className={destinationClass}>
+          <Link to="/realms/directory" search={{ view: 'all' }} preload={false} className={destinationClass}>
             <Compass aria-hidden="true" />
             {m.realm_directory_heading()}
           </Link>

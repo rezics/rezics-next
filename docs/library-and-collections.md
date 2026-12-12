@@ -104,6 +104,12 @@ ordered and noted. Dynamic membership derives unique subjects from native facts 
 output. Canonical browsing may combine matching originals into one card but never rewrites curated occurrences.
 Presentation kind and client layout do not change membership or authorization.
 
+Save opens a destination picker with Favorites and the reader’s curated Collections. A saved link is a
+private reference to a page, discussion or post. When the source is itself a Collection, opening the link
+rechecks the original Collection. Saving never expands its contents, grants access, or publishes an
+occurrence in the destination. The curator can still add ordered Subject occurrences with the Collection
+editor. [Private favorites](../services/kernel/src/content/private-favorites.md) owns link storage and removal.
+
 The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
 invalid links and redirects and offers only exact canonical Editions for selection. A repeated link remains a
 separate selectable occurrence. The existing single-member append accepts a quoted Collection revision in

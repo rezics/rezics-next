@@ -674,7 +674,7 @@ test('appearance action source failures offer an unavailable read retry while na
 });
 
 test('The retained Realm appearance editor resolves a same-site image or exact rules revision link through native selection and saves the exact reviewed reference while stale selections and uncertain original writes stay isolated', async () => {
-  const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/realms/${realmId}/manage?section=appearance` });
   const globals = {
     window,

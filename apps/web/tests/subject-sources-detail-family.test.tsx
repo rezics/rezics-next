@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ComponentProps, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import type { SourceFact, SourcesPageData } from '../src/features/catalogue/subject-sources';
@@ -10,8 +9,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 async function mounted(
   run: (readers: { hosts: HTMLElement[]; render: (index: number, node: ReactNode) => Promise<void> }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const globals = [
     'window',

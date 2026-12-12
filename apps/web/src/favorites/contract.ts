@@ -1,15 +1,20 @@
-import type { FavoriteSort } from '@rezics/client';
+import type { FavoritePageKey, FavoriteSort } from '@rezics/client';
 
-export type { FavoriteEntry, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
+export type { FavoriteEntry, FavoritePageKey, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
 
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;
 
-export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
-export type FavoriteStatesRead = { subject: string; kind: 'states'; threadId: string; postIds: string[] };
-export type FavoriteRead = FavoriteListRead | FavoriteStatesRead;
+type Destination = { collectionId?: string };
+export type FavoriteListRead = Destination & { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
+export type FavoriteStatesRead = Destination & { subject: string; kind: 'states'; threadId: string; postIds: string[] };
+export type FavoriteRead =
+  | FavoriteListRead
+  | FavoriteStatesRead
+  | (Destination & { subject: string; kind: 'resource'; resource: FavoritePageKey });
 export type FavoriteCommand =
-  | { kind: 'save'; threadId: string; postId?: string }
+  | (Destination & { kind: 'save'; threadId: string; postId?: string })
+  | (Destination & { kind: 'save'; resource: FavoritePageKey })
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
@@ -36,6 +41,18 @@ function id(value: unknown): string {
   return result;
 }
 
+function pageKey(value: unknown): FavoritePageKey {
+  const { resourceKind, resourceId } = object(value);
+  if (
+    resourceKind !== 'subject' &&
+    resourceKind !== 'zone' &&
+    resourceKind !== 'realm' &&
+    resourceKind !== 'collection'
+  )
+    throw new Error('Invalid favorite page');
+  return { resourceKind, resourceId: id(resourceId) };
+}
+
 export function isFavoriteNote(value: unknown): value is string | null {
   return (
     value === null ||
@@ -54,25 +71,32 @@ export function parseFavoriteSort(value: unknown): FavoriteSort {
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
+  const destination = input.collectionId === undefined ? {} : { collectionId: id(input.collectionId) };
+  if (input.kind === 'resource')
+    return { ...destination, subject, kind: 'resource', resource: pageKey(input.resource) };
   if (input.kind === 'list')
     return {
+      ...destination,
       subject,
       kind: 'list',
       sort: parseFavoriteSort(input.sort),
       ...(input.cursor === undefined ? {} : { cursor: string(input.cursor, 4096) }),
     };
   if (input.kind === 'states' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
-    return { subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
+    return { ...destination, subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
   throw new Error('Invalid favorite read');
 }
 
 export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   const input = object(value);
   const owner = {
+    ...(input.kind === 'save' && input.collectionId !== undefined ? { collectionId: id(input.collectionId) } : {}),
     subject: string(input.subject, 256),
     csrfFingerprint: string(input.csrfFingerprint, 64),
     idempotencyKey: string(input.idempotencyKey, 36),
   };
+  if (input.kind === 'save' && 'resource' in input)
+    return { ...owner, kind: 'save', resource: pageKey(input.resource) };
   if (input.kind === 'save')
     return {
       ...owner,

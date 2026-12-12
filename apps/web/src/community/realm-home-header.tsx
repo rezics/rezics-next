@@ -41,7 +41,7 @@ export function RealmHomeHeader({
   const description = community ? community.description : realm.summary;
   return (
     <section
-      className="min-w-0 space-y-4 text-start text-foreground [overflow-wrap:anywhere]"
+      className="@container/realm min-w-0 space-y-4 text-start text-foreground [overflow-wrap:anywhere]"
       aria-labelledby={headingId}
       data-slot="realm-home-presentation"
     >
@@ -50,8 +50,8 @@ export function RealmHomeHeader({
           <CommunityBanner banner={banner} realmId={realm.id} />
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border pb-3 sm:pb-4">
-        <div className="flex min-w-0 flex-[1_1_22rem] items-start gap-3 sm:gap-4">
+      <div className="group/identity relative flex min-w-0 flex-col items-start gap-x-6 gap-y-2 border-b border-border pb-3 sm:pb-4 @3xl/realm:flex-row @3xl/realm:has-[[data-slot=content-action-trigger]]:pe-12">
+        <div className="flex min-w-0 max-w-full items-start gap-3 sm:gap-4 @max-3xl/realm:group-has-[[data-slot=content-action-trigger]]/identity:pe-12 @3xl/realm:flex-[1_1_20rem]">
           <div className="shrink-0 [&_[data-slot=avatar]]:mt-0 [&_[data-slot=avatar]]:size-14 [&_[data-slot=avatar]]:border-0 sm:[&_[data-slot=avatar]]:size-16">
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
           </div>
@@ -73,7 +73,9 @@ export function RealmHomeHeader({
         {participation ? (
           <div
             data-slot="realm-home-participation"
-            className="min-w-0 max-w-full [&_button]:max-w-full [&_button]:whitespace-normal [&_a]:max-w-full [&_a]:whitespace-normal"
+            role="group"
+            aria-labelledby={headingId}
+            className="ms-auto min-w-0 max-w-full [&_button]:max-w-full [&_button]:whitespace-normal [&_a]:max-w-full [&_a]:whitespace-normal"
           >
             {participation}
           </div>

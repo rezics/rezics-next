@@ -3,7 +3,6 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../src/paraglide/messages.js';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import {
@@ -38,9 +37,7 @@ const subject = () => ({
 async function mounted(
   run: (host: HTMLDivElement, draw: (node: React.ReactNode) => Promise<void>, client: QueryClient) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.invalid/' });
   const restoreDomGlobals = installReactGlobals(
     window,

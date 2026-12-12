@@ -112,7 +112,7 @@ in the application.
 ## Sidebar organization
 
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
-feature that uses them, such as `Discover/Directories/Discovery Card`. Browse general-purpose components
+feature that uses them, such as `Discover/Components/Discovery Card`. Browse general-purpose components
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
 
@@ -141,7 +141,7 @@ exposes a defect. Fix it in the owning implementation and verify the same behavi
 
 Choose the site by its reader's task. A discovery Zone belongs in `Zones/Discovery/<field>`. A work
 encyclopedia belongs in `Zones/Encyclopedia/<work>`. A community belongs in `Realms/Realm - <public name>`.
-Start each site at Home. Use Catalogue for its index. Books and Anime lead Discovery. Their stable
+Start each site at Home. Use Catalogue for its index. Zones and Realms lead Discovery. The Books and Anime
 catalogue links keep the earlier `Index` exports. Put the shared source availability and access outcomes
 under `Zones/Reader/Routed Pages`. Keep a source-specific denial as a hidden regression if it checks
 different source data or permissions. Review distinct configured sources under `Zones/Source Previews`.
@@ -149,17 +149,18 @@ Use [scenario ownership](../../../docs/development/storybook.md#scenario-ownersh
 Subject or shared component should demonstrate a transition.
 [Browse index research](../../../docs/research/storybook-index-browse-codex.md).
 The interactive reader map lives under `Book/Reader/Interactive Map/Harbor Lights`.
-A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
+Discovery homes lead with an ordinary signed-in visit. Keep a separate Guest case for visitor actions.
+The Zones and Realms homes sit with Software in Discovery. Keep the public route, full catalogue and fallback cases together.
 Use the same fixture for related destinations and link to the shared component from the usage guidance.
 
 | Area     | Where to start                                                                                                                     | Responsibility                                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Zones    | `Zones/Discovery/Books/Home`, `Zones/Discovery/Anime/Catalogue`, `Zones/Encyclopedia/The Siltglass Meridian/Home` | Field discovery, a work’s encyclopedia and each site’s navigation. |
-| Book     | `Book/Works/Dream of the Red Chamber`, `Book/Reader/Hosted Book Reader`                                                                         | One book with its metadata, editions, community tabs and reading journey.             |
+| Book     | `Book/Works/Complete Book Overview`, `Book/Reader/Hosted Book Reader`                                                                         | Reader tasks across editions, series, ratings and reading formats.             |
 | Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
-| Discover | `Discover/Search/Header Results`, `Discover/Directories/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
-| Realms   | `Realms/Directory/Browse Realms`, `Realms/Realm - Readers Across Languages`                                                        | Realm discovery, visits, membership and reader destinations.                          |
+| Discover | `Discover/Browse by Type`, `Discover/Search/Header Results`, `Discover/Components/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
+| Realms   | `Realms/Realm - Readers Across Languages`, `Realms/Realm - Little Prince Readers`                                                        | Community visits, membership and reader destinations.                          |
 | Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
 
 Organize a full page around its reader or editor task. A Zone catalogue may contain a Type List. Give the complete

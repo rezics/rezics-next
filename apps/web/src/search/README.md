@@ -5,8 +5,9 @@ The responsive shell serves its native GET field at both widths. While the clien
 focus it, type and submit. A nonce-bound listener tracks whether composition is in progress without storing
 text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
 composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
-field in a full-screen search surface. Scroll-driven Zone header
-replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
+field in a full-screen search surface. A replacement Zone header keeps the same search mount and draft.
+Its icon opens a right-aligned composer on desktop or the full-screen composer on phones. The header waits
+for active search and keyboard focus to leave before switching layouts. Submitting opens results in the same panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
 The desktop query form paints one border, background and shadow around its query row and details.

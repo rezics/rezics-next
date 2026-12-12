@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { PublishInput, PublishResult } from '../src/features/pages/curate';
@@ -20,9 +19,7 @@ function deferred<T>() {
 }
 
 test('default presentation editor protects unsaved drafts and unresolved publication when leaving and preserves edits when staying', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
@@ -309,9 +306,7 @@ test('default presentation editor protects unsaved drafts and unresolved publica
 }, 15000);
 
 test('reader replacement and ABA retire delayed reload, publication and preview completions while retaining only the original reader intent', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,

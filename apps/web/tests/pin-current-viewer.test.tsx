@@ -1,15 +1,13 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { PinMutation } from '../src/library/pins-actions';
 import type { LibraryPinsRead } from '../src/library/pins-read';
 import type { PinControlMode, usePinControlActions } from '../src/library/pin-control';
 import { m } from '../src/paraglide/messages.js';
 
-// UNRUN: deferred-result regressions for integration. Reuse Puck's installed DOM fixture;
-// substitute only observed session/admission and the pin operation transports.
+// Only the session, admission and pin operations use test transports.
 let viewer: { state: 'unknown' | 'signed-in' | 'signed-out'; subject?: string | null; csrfToken: string | null };
 let putAdmitted = true;
 let removeAdmitted = true;
@@ -97,9 +95,7 @@ async function complete(
 }
 
 async function mount(initial: Props = { collectionId: 'b', pins: loaded(), mode: 'collection' }) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/collections/b' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

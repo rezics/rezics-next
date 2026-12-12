@@ -59,3 +59,17 @@ test('date order groups by save day and a same-reader refresh retains the exact 
   expect(html).not.toContain(m.favorites_empty());
   expect(render(entries, { manual: true })).not.toContain('<h2');
 });
+
+test('saved pages reopen through the correct resource owner without a thread address', () => {
+  for (const [resourceKind, path] of [
+    ['subject', '/subjects/work/'],
+    ['zone', '/zones/work'],
+    ['realm', '/realms/work'],
+    ['collection', '/collections/work'],
+  ] as const) {
+    const html = render([{ ...entry, target: { resourceKind, resourceId: 'work', title: 'Field Notes' } }]);
+    expect(html).toContain(path);
+    expect(html).toContain('Field Notes');
+    expect(html).not.toContain('/threads/');
+  }
+});

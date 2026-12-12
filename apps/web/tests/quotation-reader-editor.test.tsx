@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { KernelClient, SubjectRead } from '@rezics/client';
@@ -427,8 +426,7 @@ test('quotation reads bind the relation page, selected Subject and viewer permis
 });
 
 test('quotation page returns from candidate review and names unavailable configuration', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/subjects/work/work/quotations' });
   const keys = [
     'window',

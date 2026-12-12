@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type {
   CreatorOffer,
@@ -13,9 +12,7 @@ import type {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/offers' });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLAnchorElement: window.HTMLAnchorElement,

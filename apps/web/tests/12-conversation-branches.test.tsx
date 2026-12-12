@@ -1,15 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useRef, useState, type ComponentProps } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
 import { conversationPageModel, conversationRowHidden } from '../src/threads/conversation-page-model';
 import recording from '../src/kernel/recorded/thread.json';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/en/threads/one/reading?cursor=opaque%2Fcursor' });
 const restoreDomGlobals = installLayoutGlobals(browser, {
   location: browser.location,

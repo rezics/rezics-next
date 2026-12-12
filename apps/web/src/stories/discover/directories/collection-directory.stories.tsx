@@ -5,7 +5,8 @@ import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
 
 const meta = {
-  title: 'Discover/Directories/Browse Collections',
+  title: 'Discover/Collections',
+  id: 'discover-directories-browse-collections',
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -14,7 +15,7 @@ const meta = {
       },
     },
   },
-  render: () => <PageStory visitor="Signed Out" path="/collections" />,
+  render: () => <PageStory visitor="Signed In" path="/collections" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -91,10 +91,7 @@ test('My reports is a signed-in Library destination without a private operation 
 });
 
 test('mounted history replaces one page, retries the exact cursor, gates exact status and retires on exposure replacement', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/reports?cursor=start%2Ffrontier' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

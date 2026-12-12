@@ -1,5 +1,5 @@
-import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
@@ -19,7 +19,8 @@ const openingTail = /The household looks different when the poems lead the way/;
 const reviewActions = ['content_favorite.states', 'content_favorite.save', 'content_favorite.remove'];
 
 const meta = {
-  title: 'Book/Works/Dream of the Red Chamber',
+  title: 'Book/Works/Complete Book Overview',
+  id: 'book-works-dream-of-the-red-chamber',
   parameters: {
     layout: 'fullscreen',
     reportPreview: true,
@@ -43,6 +44,16 @@ export const Home: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
+    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
+    await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
+    const write = await invitation.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toBeVisible();
+    const composer = new URL(write.getAttribute('href')!, 'https://rezics.invalid');
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+    await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
     const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
     await expect(details).not.toHaveAttribute('open');
     await expect(within(details).getByText(m.subject_book_details_more())).toBeVisible();
@@ -64,7 +75,10 @@ export const Home: Story = {
       await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 1);
     }
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${community.id}`);
     const reviews = within(community);
+    await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
     await expect(articles).toHaveLength(10);
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
@@ -83,8 +97,8 @@ export const Home: Story = {
 };
 
 export const ReviewActions: Story = {
-  name: 'Interaction · favorite, watch and report a review',
-  tags: ['interaction'],
+  name: 'Interaction · save, watch and report a review',
+  tags: ['!dev', 'interaction'],
   parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -97,29 +111,31 @@ export const ReviewActions: Story = {
       await userEvent.click(menu);
       await userEvent.click(await portal.findByText(label, { exact: true }));
     };
-    const close = async (dialog: ReturnType<typeof within>, trigger = menu) => {
+    const closeWatch = async (dialog: ReturnType<typeof within>) => {
       await userEvent.click(dialog.getByRole('button', { name: m.report_copy_recovery_close() }));
-      await waitFor(() => expect(trigger).toHaveFocus());
+      await waitFor(() => expect(menu).toHaveFocus());
     };
     const save = within(review).getByRole('button', { name: m.favorites_save() });
-    await userEvent.click(save);
-    const favorite = within(await portal.findByRole('dialog', { name: m.favorites_heading() }));
-    await userEvent.click(
-      await favorite.findByRole('button', {
-        name: m.favorites_save_target({ subject: m.favorites_discussion() }),
-      }),
-    );
-    await expect(
-      await favorite.findByRole('button', {
-        name: m.favorites_remove_target({ subject: m.favorites_discussion() }),
-      }),
-    ).toBeVisible();
-    await close(favorite, save);
+    const openPicker = async () => {
+      await userEvent.click(save);
+      const picker = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+      await expect(await picker.findByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+      return picker;
+    };
+    const picker = await openPicker();
+    const confirm = await picker.findByRole('button', { name: m.favorites_save(), exact: true });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    await waitFor(() => expect(save).toHaveFocus());
+    const saved = await openPicker();
+    await expect(await saved.findByRole('button', { name: m.favorites_unsave() })).toBeVisible();
+    await userEvent.click(saved.getByRole('button', { name: m.action_cancel() }));
+    await waitFor(() => expect(save).toHaveFocus());
     await select(m.thread_watch_watch());
     const watch = within(await portal.findByRole('dialog', { name: m.thread_watch_watch() }));
     await userEvent.click(await watch.findByRole('button', { name: m.thread_watch_watch() }));
     await expect(await watch.findByRole('button', { name: m.thread_watch_stop() })).toBeVisible();
-    await close(watch);
+    await closeWatch(watch);
     await select(m.report_action());
     const report = await portal.findByRole('dialog', { name: m.report_title() });
     await expect(report).toBeVisible();
@@ -130,7 +146,7 @@ export const ReviewActions: Story = {
 
 export const SaveBookState: Story = {
   name: 'Interaction · save a book and open its shelf',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -162,7 +178,7 @@ export const SaveBookState: Story = {
 
 export const CommunityReviewStars: Story = {
   name: 'Interaction · filter book reviews by star band',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -233,7 +249,7 @@ export const CommunityReviewStars: Story = {
 
 export const OverviewDetailsAndDiscussion: Story = {
   name: 'Interaction · disclose details and open discussion',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await Home.play!(context);
@@ -266,10 +282,10 @@ export const OverviewDetailsAndDiscussion: Story = {
 
 export const ReaderQuestions: Story = {
   name: 'Interaction · open a reader question and return to the list',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory member={false} />,
   play: async (context) => {
-    await classicBookReady(frontPageClassic, false)(context);
+    await classicBookReady(false)(context);
     const canvas = within(context.canvasElement);
     const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     const entry = within(community).getByRole('link', { name: m.subject_questions() });
@@ -351,6 +367,17 @@ export const Discussion: Story = {
     await expect(
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
+  },
+};
+
+export const AskInReadingRealm: Story = {
+  name: 'Interaction · ask a question in the reading realm',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const realms = await canvas.findByRole('region', { name: m.subject_discussion_realms() });
     await userEvent.click(
       within(realms).getByRole('link', {
         name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
@@ -370,7 +397,7 @@ export const Discussion: Story = {
 
 export const ReadCommunityQuotation: Story = {
   name: 'Interaction · read an exact quotation from Discussion',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory view="discussion" />,
   play: async (context) => {
     await atView(context, 'discussion');
@@ -378,43 +405,6 @@ export const ReadCommunityQuotation: Story = {
     const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
     await userEvent.click(within(feed).getByRole('link', { name: 'Truth within illusion' }));
     await expect(await canvas.findByText('假作真時真亦假，無為有處有還無。')).toBeVisible();
-  },
-};
-
-export const RateBook: Story = {
-  name: 'Interaction · rate, change and clear a book rating',
-  tags: ['interaction'],
-  render: () => <ClassicBookStory />,
-  play: async (context) => {
-    await classicBookReady()(context);
-    const canvas = within(context.canvasElement);
-    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
-    const rating = within(section);
-    const actions = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!;
-    await userEvent.click(within(actions).getByRole('link', { name: m.subject_book_rate_label() }));
-    const number = new Intl.NumberFormat(getLocale());
-    const four = await rating.findByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(4) }) });
-    const two = rating.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
-    const control = section.querySelector('[data-slot="rating-control-reserved"]')!;
-    const saved = async (stars: number) => {
-      await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
-      const name = bookRatingText(stars * 2, getLocale());
-      await expect(rating.getByText(name, { exact: true })).toBeVisible();
-      await expect(await within(actions).findByRole('link', { name })).toBeVisible();
-    };
-    await userEvent.click(four);
-    await expect(four).toHaveAttribute('aria-pressed', 'true');
-    await saved(4);
-    await expect(four).toHaveFocus();
-    two.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(two).toHaveAttribute('aria-pressed', 'true');
-    await saved(2);
-    await expect(four).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(rating.getByRole('button', { name: m.subject_rating_control_clear() }));
-    await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
-    await expect(two).toHaveAttribute('aria-pressed', 'false');
-    await expect(await within(actions).findByRole('link', { name: m.subject_book_rate_label() })).toBeVisible();
   },
 };
 
@@ -441,6 +431,8 @@ export const Reviews: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
+    const write = await canvas.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toHaveAttribute('href', expect.stringContaining(`/publish/${PAGE_GLOBAL_CONTEXT}/review`));
     const title = await canvas.findByRole('link', { name: 'A family seen from inside its household' });
     const row = title.closest('article')!;
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
@@ -458,14 +450,29 @@ export const Reviews: Story = {
 };
 
 export const SignedOut: Story = {
+  name: 'Guest',
   parameters: { __id: 'pages-library-books--rich-signed-out' },
   render: () => <ClassicBookStory member={false} />,
-  play: classicBookReady(undefined, false),
+  play: async (context) => {
+    await classicBookReady(false)(context);
+    const canvas = within(context.canvasElement);
+    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
+    const link = await invitation.findByRole('link', { name: m.thread_review_sign_in() });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(signIn.pathname).toBe('/auth/sign-in');
+    const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+    const reviews = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${reviews.id}`);
+    await expect(reviews.querySelector('[data-slot=community-entry]')).toBeNull();
+  },
 };
 
 export const ChangeBookLanguage: Story = {
   name: 'Interaction · change the work language',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await atView(context, 'overview');
@@ -485,7 +492,7 @@ export const ChangeBookLanguage: Story = {
 
 export const CommunityReviewInteraction: Story = {
   name: 'Interaction · read and close one community review',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await Home.play!(context);
@@ -510,7 +517,7 @@ export const CommunityReviewInteraction: Story = {
 
 export const ExpandReview: Story = {
   name: 'Interaction · expand a review and open its detail',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory view="reviews" />,
   play: async (context) => {
     await Reviews.play!(context);

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
@@ -22,8 +21,7 @@ function freeze<T>(value: T): T {
 }
 
 test('specialist and publication reviews retain reference meaning, group order and exact edit addresses without changing prepared operands', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/literary' });
   const restoreDomGlobals = installReactGlobals(window);
   const { createRoot } = await import('react-dom/client');

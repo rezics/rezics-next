@@ -5,9 +5,7 @@ import { act } from 'react';
 import type { AlbumCommand, AlbumTransport } from '../src/features/catalogue/album-profile';
 
 test('Album departure retains mounted nested drafts and native retries, then fences Leave and caller retirement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/catalogue/album' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'navigator HTMLElement HTMLInputElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver'.split(

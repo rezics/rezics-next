@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type {
   RealmClaimApprovalInput,
@@ -19,9 +18,7 @@ import * as start from '../.storybook/react-start';
 
 // Actual panels and controllers with the real session QueryClient cache. Only their foreground
 // server-function results are deferred so each retirement boundary can settle independently.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/0192f3a0-6c1e-7b2a-9d4e-000000000010/claims' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

@@ -2,14 +2,11 @@ import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { discoveryRequest } from '../src/search/search-request';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QuerySharePreview } from '../src/search/query-share-preview';
 import type { QueryShare } from '../src/search/query-share';
 import { m } from '../src/paraglide/messages.js';
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library?cursor=private#search?q=draft' });
 for (const [key, value] of Object.entries({
   window,

@@ -60,9 +60,7 @@ function published(locale: string, route?: string): Extract<PresentationPreview,
 }
 
 async function harness(locale = 'en') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/${locale}/curate/presentation`, width: 390, height: 844 });
   const unexpectedReads: unknown[] = [];
   const restoreDomGlobals = installDomGlobals({

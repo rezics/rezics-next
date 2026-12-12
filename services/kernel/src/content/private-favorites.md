@@ -1,6 +1,6 @@
 # Private Content favorites
 
-A person can save an ordinary discussion or an exact post from its detail page, return to it through Favorites on
+A person can save a Zone, Realm, Subject, Collection, ordinary discussion or exact post, return to it through Favorites on
 another signed-in device, edit a personal note, move the entry to the top, switch date sort and remove it.
 The account menu opens the same private list on desktop and phone. Discussion links open the ordinary thread.
 Post links open the same thread with the exact post selected.
@@ -14,7 +14,7 @@ topic rows in the [December 12 directory review](../../../../ref/web/reference-s
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
 
-Filter the current page by saved note text and by discussion, exact post or unavailable source. Match private
+Filter the current page by saved note text and by saved page, discussion, exact post or unavailable source. Match private
 notes even when the source is withheld. Keep the filters when paging and report matches against the current
 page only. An empty page or a page with no matches keeps its available paging controls. After removing the
 last entry on the final page, return to the previous known page or restart when its cursor is unknown.
@@ -43,7 +43,22 @@ management actions require their respective current client scopes. An entry is p
 The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
 entry. An unknown entry and another person's entry have the same outcomes.
 
-Creating a favorite requires current disclosure of the exact source through Content. The private record stores
+Save opens a destination picker. Only confirming Save or Unsave changes a link. Opening, cancelling,
+or paging through the picker does not save a target. The picker reads one exact state per selected destination. A page is identified by `resourceKind`
+and `resourceId` in both the state and save requests. Content asks the installed Library presentation
+reader for current Subject, Collection, Realm and Zone summaries. A Zone uses its native target adapter.
+Only the source owner supplies the displayed title. Save and Unsave leave following, membership and
+shelf status unchanged. Each destination has one entry for a page across card and hero placements.
+
+Favorites is the default destination. An admitted reader can also open New collection in another tab,
+return to the picker and select the new destination. Creation never saves a link on its own. A nonempty `collectionId` selects the private saved links of
+an active curated Collection owned by this account. Library rechecks that destination on list, state
+and save. Its current curator can read the links on the Collection detail page. Publication, membership,
+search and exports of the curated works do not include these private links. The same source can be saved
+independently to different destinations. A Collection link references its identity once. Self-links are
+rejected. No members, nested links or permissions are copied, traversed or inherited.
+
+Creating a favorite requires current disclosure of the exact source. The private record stores
 the target keys, note and ordering data in the account's home. Source titles and bodies are read in place. On
 each list the same Content policy decides whether to project the source identity and current title. A withheld,
 deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, note and dates.
@@ -54,7 +69,7 @@ disclosure again. Private reads use no-store responses.
 ## Ownership and bounds
 
 Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
-resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per discussion or exact post.
+resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per destination, resource kind, target and optional post.
 Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
 the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
 Receipts and outbox events carry no source identity or note.
@@ -71,7 +86,7 @@ the current owner and sort. Stable entry IDs break ties, and a page resolves onl
 
 The owner index is the entry key `(route, account_id, favorite_id)`. Target uniqueness and the manual and date
 sorts use corresponding owner-prefixed indexes. A save or entry edit makes point index probes. Both date
-directions use the same date index. List work grows with the selected page and its Content disclosure probes.
+directions use the same date index. List work grows with the selected page and its source disclosure probes.
 It skips scanning other accounts and never refills withheld slots. Account erasure closes the Content fence and
 deletes up to 50 favorites at a time using the same owner key. The purge and participant's positive finding
 commit together. Final proof rejects a remaining entry. The native history participant handles enrolled

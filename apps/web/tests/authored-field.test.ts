@@ -11,7 +11,6 @@ import {
   type AuthoredCommand,
 } from '../src/features/catalogue/authored-field';
 import { candidateContext, candidateIsPublic } from '../src/subject/candidates';
-import { dirname } from 'node:path';
 import { m } from '../src/paraglide/messages.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -30,9 +29,7 @@ function AuthoredField(props: Parameters<typeof AuthoredFieldContent>[0]) {
 
 // Resolve the actual label association: React's stable IDs may include colons.
 async function associatedControl(html: string, name: string) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   window.document.body.innerHTML = html;
   const label = Array.from(window.document.querySelectorAll('label')).find(

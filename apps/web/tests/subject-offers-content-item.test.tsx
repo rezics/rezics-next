@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderedDocument } from './support/rendered-document';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,9 +13,7 @@ mock.module('@tanstack/react-start/server', () => import('../.storybook/react-st
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { SubjectOffersView } = await import('../src/checkout/subject-offers-region');
 const { createRoot } = await import('react-dom/client');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 async function rendered(
   run: (ui: {

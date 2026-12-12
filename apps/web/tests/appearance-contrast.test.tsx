@@ -5,7 +5,7 @@ test('A reader can choose and retain higher contrast in the existing appearance 
   // Default controls, real menus and the actual inline bootstrap; no native service or component mocks.
   // The DOM establishes preference behavior, not visual or measured WCAG conformance.
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const queries = new Map<string, ReturnType<typeof query>>();
   function query(media: string, matches = false, legacy = false) {

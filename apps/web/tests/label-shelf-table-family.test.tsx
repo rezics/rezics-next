@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { LabelShelfEntry } from '../src/library/label-shelf-read';
 import * as start from '../.storybook/react-start';
@@ -8,9 +7,7 @@ import * as start from '../.storybook/react-start';
 // Focused table-family outcomes; broader native and rendered acceptance remains with the controller.
 // Keep the real table, menu and native form. Substitute only operation admission and server bindings.
 test('Label-shelf table respects supported selected columns, assignment identity, exact removal operands and honest unavailable facts', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
@@ -360,9 +357,7 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
   expect(selection.removeReceivedObservation(reading, reading.selected[0]!).selected).toHaveLength(1);
   visit.active = false;
   expect(current.receivedReadingIsCurrent(visit, source, reading)).toBe(false);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

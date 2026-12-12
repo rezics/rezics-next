@@ -6,6 +6,7 @@ import {
   FileText,
   Folders,
   Globe,
+  LayoutGrid,
   House,
   Inbox,
   Library,
@@ -34,6 +35,15 @@ import {
 export const defaultNavigation = createNavigation([
   knowledgeNavigation,
   ...threadsNavigation,
+  {
+    id: 'shell.browse',
+    kind: 'navigation',
+    group: 'primary',
+    order: 10,
+    href: '/discover',
+    label: ({ locale }) => m.discover_by_type({}, { locale }),
+    icon: LayoutGrid,
+  },
   {
     id: 'templates.gallery',
     kind: 'navigation',
@@ -70,7 +80,7 @@ export const defaultNavigation = createNavigation([
     group: 'primary',
     order: 30,
     href: '/realms/directory',
-    label: ({ locale }) => m.realm_directory_heading({}, { locale }),
+    label: ({ locale }) => m.following_kind_realm({}, { locale }),
     icon: Globe,
   },
   {
@@ -79,7 +89,7 @@ export const defaultNavigation = createNavigation([
     group: 'primary',
     order: 40,
     href: '/zones',
-    label: ({ locale }) => m.zone_directory_heading({}, { locale }),
+    label: ({ locale }) => m.following_kind_zone({}, { locale }),
     icon: Compass,
   },
   {

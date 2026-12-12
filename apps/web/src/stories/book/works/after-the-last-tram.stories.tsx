@@ -16,7 +16,8 @@ import {
 } from '../../support/book-catalogue-story';
 
 const meta = {
-  title: 'Book/Works/After the Last Tram',
+  title: 'Book/Works/Manga Chapters and Volumes',
+  id: 'book-works-after-the-last-tram',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;
@@ -34,7 +35,7 @@ export const Contents: Story = {
 
 export const MangaChaptersAndVolumes: Story = {
   name: 'Interaction · chapter and volume identity',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   parameters: { __id: 'pages-book-catalogue-stress--manga-chapters-and-volumes' },
   render: () => <CatalogueStory series={mangaCatalogueStress} />,
   play: async (context) => {

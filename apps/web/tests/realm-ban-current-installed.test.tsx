@@ -1,15 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import type { InstalledRealmBanPage } from '../src/community/realm-bans';
 import { admitRealmBanCurrent, observeRealmBanCurrent } from '../src/community/realm-ban-current';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

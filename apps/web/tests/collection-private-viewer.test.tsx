@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useLayoutEffect, type ComponentProps, type ComponentType } from 'react';
 import * as start from '../.storybook/react-start';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
@@ -59,9 +58,7 @@ mock.module('@tanstack/react-start', () => ({
 }));
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/original' });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/collections/original">';
 const restoreDomGlobals = installLayoutGlobals(window, {

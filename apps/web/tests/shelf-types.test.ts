@@ -2,15 +2,12 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 // One source outcome using the existing default page/adapter DOM harness. Native and browser proof are separate.
 test('a reader chooses an indexed Type absent from loaded entries, retains the native predicate and display, and recovers no matches and picker failure', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

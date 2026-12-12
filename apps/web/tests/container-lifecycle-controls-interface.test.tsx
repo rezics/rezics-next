@@ -1,16 +1,13 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { ContainerLifecycleAdapter } from '../src/community/container-lifecycle';
 
 const target = { kind: 'realm', id: '01a1a000-0000-7000-8000-000000000002' } as const;
 
 test('keyboard lifecycle confirmation and exact recovery when refreshed removal has no actions', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/realms/${target.id}/manage?section=lifecycle` });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

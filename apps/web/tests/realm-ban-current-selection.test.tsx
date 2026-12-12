@@ -61,10 +61,7 @@ test('selected current facts and operational absence do not claim a definitive c
 });
 
 test('inspection retry retains one frozen selection and leaves the list frontier and receipts independent', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
   const restoreDomGlobals = installReactGlobals(window, {
     location: window.location,

@@ -1,6 +1,5 @@
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
 import type { FactCommand, FactResult, FactsCurrent } from '../src/features/catalogue/subject-facts';
@@ -11,8 +10,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 async function mounted(
   run: (page: { host: HTMLElement; render: (node: ReactNode) => Promise<void> }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const globals = {
     window,

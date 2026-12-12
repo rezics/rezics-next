@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
@@ -17,9 +16,7 @@ import type { PageAuthor } from '../src/identity/read';
 
 // Authored UNRUN. Mount the delivered components; only request environment/native transport are controlled.
 // This is interface regression coverage, not evidence of native authorization or physical browser layout.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/thread' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

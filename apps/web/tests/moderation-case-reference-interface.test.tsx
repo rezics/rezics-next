@@ -10,10 +10,7 @@ import type { ReporterStatus } from '../src/moderation/reporter-status-model';
 import type { ModerationTarget } from '../src/moderation/target-content';
 import { m } from '../src/paraglide/messages.js';
 
-const { dirname } = await import('node:path');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 const createdAt = '2026-10-01T09:30:00.000Z';
 const deadline = '2027-04-02T09:30:00.000Z';

@@ -135,7 +135,7 @@ test('the production graph route gates unsupported origins and a fresh Global ch
   mock.module('../src/features/pages/graph-browser/actions', () => ({ readSubjectGraphBrowser: read }));
 
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test' + base });
   const names =
     'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(

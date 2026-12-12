@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
 import type {
@@ -12,9 +11,7 @@ import type { SessionEnv } from '../src/session/client';
 import * as start from '../.storybook/react-start';
 
 // Mounted DOM and session composition with deferred BFF responses.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
 const globals = {
   window,

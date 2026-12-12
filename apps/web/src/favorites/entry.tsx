@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { favoriteBatchLimit, type FavoriteStates } from './contract';
+import { SaveDialog } from './save-dialog';
 import {
   favoritesKey,
   readCurrentFavorites,
   useFavoriteAdmission,
-  useFavoriteCommand,
   useFavoritesReader,
   type FavoritesReader,
 } from './current';
@@ -26,7 +26,7 @@ type FavoriteContext = {
   canRemove: boolean;
 };
 
-const FavoritesContext = createContext<FavoriteContext | 'checking' | null>(null);
+const FavoritesContext = createContext<FavoriteContext | null>(null);
 
 export function ThreadFavoriteProvider({
   children,
@@ -44,8 +44,7 @@ export function ThreadFavoriteProvider({
   isCurrent: () => boolean;
 }) {
   const reader = useFavoritesReader();
-  const readAdmission = useFavoriteAdmission('states');
-  const canRead = readAdmission === 'available';
+  const canRead = useFavoriteAdmission('states') === 'available';
   const canSave = useFavoriteAdmission('save') === 'available';
   const canRemove = useFavoriteAdmission('remove') === 'available';
   const ids = [...new Set(postIds)].slice(0, favoriteBatchLimit);
@@ -64,7 +63,7 @@ export function ThreadFavoriteProvider({
   const result = query.data;
   const retryable = query.isError || result?.kind === 'unavailable';
   const states = !retryable && result?.kind === 'states' && result.states.threadId === threadId ? result.states : null;
-  let context: FavoriteContext | 'checking' | null = null;
+  let context: FavoriteContext | null = null;
   if (reader?.current() && pageReady && canRead && (states || retryable)) {
     context = {
       reader,
@@ -80,68 +79,15 @@ export function ThreadFavoriteProvider({
         if (reader.current() && isCurrent() && !query.isFetching) void query.refetch();
       },
     };
-  } else if (reader && (readAdmission === 'unknown' || (canRead && query.isPending && query.isFetching))) {
-    context = 'checking';
   }
   return <FavoritesContext.Provider value={context}>{children}</FavoritesContext.Provider>;
 }
 
-export function FavoriteButton({ postId, showStatus = false }: { postId?: string; showStatus?: boolean }) {
+export function FavoriteButton({ postId }: { postId?: string }) {
   const context = useContext(FavoritesContext);
-  const unavailable = showStatus ? <p role="status">{m.favorites_content_unavailable()}</p> : null;
-  if (context === 'checking') return showStatus ? <p role="status">{m.favorites_checking_content()}</p> : null;
-  if (!context?.reader.csrfToken || (postId && !context.requestedPosts.includes(postId))) return unavailable;
-  const saved = !context.states
-    ? undefined
-    : postId
-      ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
-      : context.states.threadFavoriteId;
-  if (saved !== undefined && (saved ? !context.canRemove : !context.canSave)) return unavailable;
-  return (
-    <FavoriteToggle
-      key={JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId])}
-      context={context}
-      postId={postId}
-      saved={saved}
-      showStatus={showStatus}
-    />
-  );
-}
-
-function FavoriteToggle({
-  context,
-  postId,
-  saved,
-  showStatus,
-}: {
-  context: FavoriteContext;
-  postId: string | undefined;
-  saved: string | null | undefined;
-  showStatus: boolean;
-}) {
-  const { threadId } = context;
-  // Keep the receipt through a failed refresh, but retire it on an observed change of membership.
-  const [membership, setMembership] = useState({ saved });
-  useLayoutEffect(() => {
-    if (saved !== undefined && membership.saved !== saved) setMembership({ saved });
-  }, [membership, saved]);
-  const command = useFavoriteCommand(
-    context.reader,
-    (action) => {
-      if (saved === undefined || context.busy || !context.isCurrent()) return false;
-      if (action.kind === 'remove') return context.canRemove && action.id === saved;
-      return (
-        action.kind === 'save' &&
-        context.canSave &&
-        saved === null &&
-        action.threadId === threadId &&
-        action.postId === postId
-      );
-    },
-    membership,
-  );
-  if (saved === undefined) {
-    if (postId && !showStatus) return null;
+  if (!context?.reader.csrfToken || (postId && !context.requestedPosts.includes(postId))) return null;
+  if (!context.states) {
+    if (postId) return null;
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span role="status">{m.favorites_state_failed()}</span>
@@ -158,36 +104,63 @@ function FavoriteToggle({
       </div>
     );
   }
-  const subject = postId ? m.favorites_post() : m.favorites_discussion();
-  const label = saved ? m.favorites_remove_target({ subject }) : m.favorites_save_target({ subject });
+  const saved = postId
+    ? context.states.posts.some((post) => post.postId === postId && post.favoriteId)
+    : !!context.states.threadFavoriteId;
+  if (!context.canSave && !(saved && context.canRemove)) return null;
+  return (
+    <ThreadSaveButton
+      key={JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId])}
+      placement="thread"
+      threadId={context.threadId}
+      postId={postId}
+      saved={saved}
+      busy={context.busy}
+      current={() => context.reader.current() && context.isCurrent()}
+    />
+  );
+}
+
+type ThreadSaveProps = {
+  threadId: string;
+  postId?: string | undefined;
+  current: () => boolean;
+} & ({ placement: 'card'; className: string } | { placement: 'thread'; saved: boolean; busy: boolean });
+
+/** Feed rows never read membership at rest. An open thread can show its existing batch read. */
+export function ThreadSaveButton(props: ThreadSaveProps) {
+  const { threadId, postId, current } = props;
+  const [open, setOpen] = useState<boolean>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const save = useMemo(() => ({ kind: 'save' as const, threadId, ...(postId ? { postId } : {}) }), [threadId, postId]);
+  const card = props.placement === 'card';
+  const busy = !card && props.busy;
+  const saved = !card && props.saved;
+  const label = saved ? m.favorites_saved() : m.favorites_save();
   return (
     <>
       <Button
+        data-slot={card ? 'feed-save' : 'thread-save'}
+        ref={trigger}
         type="button"
         variant="ghost"
         size="sm"
-        className="min-h-9 px-2 whitespace-normal sm:px-3"
-        aria-label={label}
+        className={card ? props.className : 'min-h-9 px-2 whitespace-normal sm:px-3'}
         title={label}
-        aria-busy={command.busy || context.busy || undefined}
-        aria-disabled={command.busy || context.busy || undefined}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-busy={busy || undefined}
+        aria-disabled={busy || undefined}
         onClick={() => {
-          if (command.busy || context.busy) return;
-          void command.run(
-            saved
-              ? { kind: 'remove', id: saved }
-              : { kind: 'save', threadId, ...(postId === undefined ? {} : { postId }) },
-          );
+          if (!busy && current()) setOpen(true);
         }}
       >
         <Bookmark aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-        <span className="hidden sm:inline">{saved ? m.favorites_saved() : m.favorites_save()}</span>
+        {!card && <span className="hidden sm:inline">{label}</span>}
       </Button>
-      {command.failed ? (
-        <span role="alert" className="text-xs text-destructive">
-          {m.favorites_action_failed()}
-        </span>
-      ) : null}
+      {open !== undefined && (
+        <SaveDialog open={open} onOpenChange={setOpen} save={save} current={current} triggerRef={trigger} />
+      )}
     </>
   );
 }

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { ConsentCommand, ConsentRead, ConsentTransport } from '../src/features/catalogue/statement-consent';
 import { consentFixture } from '../src/kernel/fake/statement-consent';
@@ -18,9 +17,7 @@ const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 
 // This DOM fixture exercises consent actions and keyboard recovery through the page's transport.
 test('Statement consent composes the complete family with isolated confirmation, exact recovery and retired private reads', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

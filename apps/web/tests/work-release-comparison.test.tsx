@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -20,9 +19,7 @@ const { isolatedWorkReading } = await import('../src/features/catalogue/work-rea
 const { m } = await import('../src/paraglide/messages.js');
 
 async function mounted() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.example/en/subjects/game/harbour-game' });
   const keys = [
     'window',

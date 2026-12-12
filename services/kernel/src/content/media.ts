@@ -261,6 +261,12 @@ async function read(client: CommandTransaction, id: string, kind = 'media'): Pro
   return rows[0] ?? null;
 }
 
+function containerRealmId(chain: readonly MediaParent[]) {
+  const placeId = chain.at(-1)?.publication_place_id;
+  if (!placeId) throw new GrantDeniedError();
+  return placeId === GLOBAL_CONTEXT ? null : placeId;
+}
+
 export async function reserveMedia(
   dependencies: MediaDependencies,
   actor: Actor,
@@ -319,7 +325,6 @@ export async function reserveMedia(
   let insertedTransaction: string | undefined;
   let preparedChain: MediaParent[] = [];
   let disclosure: (AccessCheck | null)[] = [];
-  let containerRealmId: string | null = null;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let placeRead: AccessCheck | undefined;
   let subjectCheck: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
@@ -383,8 +388,10 @@ export async function reserveMedia(
           const check = disclosure[i];
           if (check && !(await check(client, time))) return false;
         }
-        if (placeRead && !(await allowRealmRead(placeRead, client, time))) return false;
-        if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), containerRealmId))
+        if (
+          dependencies.realmParticipation &&
+          !realmParticipationMatches(participation.get(time), containerRealmId(current))
+        )
           throw new GrantDeniedError();
         return true;
       },
@@ -467,33 +474,37 @@ export async function reserveMedia(
               ),
         );
       }
-      const thread = preparedChain.at(-1)!;
-      const placeId = thread.publication_place_id!;
-      containerRealmId = placeId === GLOBAL_CONTEXT ? null : placeId;
-      if (containerRealmId) {
-        const resource = { route: route(containerRealmId), id: containerRealmId };
-        placeRead = await accessCheck(
+      const realmId = containerRealmId(preparedChain);
+      // Prepare the lifecycle binding before participation and verify it on the Realm's own snapshot.
+      let readRealmAtAttempt: (() => Promise<boolean>) | undefined;
+      if (realmId) {
+        const resource = { route: route(realmId), id: realmId };
+        const realmRead = await accessCheck(
           dependencies.access,
           actor,
           'realm:read',
           { ...resource, eligibility: realmReadEligibility(resource) },
           commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
         );
+        readRealmAtAttempt = () =>
+          mediaParentSnapshot(dependencies.pool, resource.route, context.deadline, (client) =>
+            allowRealmRead(realmRead, client, attempt.time),
+          );
       }
       if (dependencies.realmParticipation) {
         const proof = await prepareRealmParticipation(
           dependencies.pool,
           dependencies.realmParticipation,
           actor,
-          containerRealmId,
+          realmId,
           attempt.time,
           context.deadline,
         );
         if (!proof.allowed) throw new GrantDeniedError();
         participation.set(attempt.time, proof);
       }
-      // Release the board checkout before parent-at-T authorization and the new
-      // media-only write/initializer. These independent anchors are not atomic.
+      // Release the Realm snapshot before the parent rechecks the chain at the same command time.
+      if (readRealmAtAttempt && !(await readRealmAtAttempt())) throw new GrantDeniedError();
       return base.prepare!(attempt);
     },
     async authorize(tx, attempt, evidence) {

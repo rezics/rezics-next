@@ -1,6 +1,5 @@
 import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { SubjectRead } from '@rezics/client';
 import { act, createElement as h, StrictMode, useState, type ComponentProps, type ReactNode } from 'react';
 import { candidateContext } from '../src/features/catalogue/candidate-context';
@@ -126,8 +125,7 @@ function deferred<T>() {
 }
 
 async function mounted() {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.invalid/en/subjects/${anchor}/anchor/graph` });
   const keys = [
     'window',

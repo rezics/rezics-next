@@ -152,7 +152,7 @@ test('the directory names the applied period and keeps public actions separate t
   for (const sort of ['popular', 'trending'] as const) {
     const section = (state: RealmDiscoveryState, pending = false) =>
       renderToStaticMarkup(
-        <DirectoryPresentation value>
+        <DirectoryPresentation value={{ kind: 'catalogue' }}>
           <RealmDiscoverySection
             locale="en"
             sort={sort}

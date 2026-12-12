@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -213,9 +212,7 @@ test('unfollow sends one authenticated native delete for the selected target', a
 });
 
 // Install the browser before the shared rendering preload initializes portal support.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `${siteOrigin}/en/library/following`, width: 1280, height: 900 });
 window.document.documentElement.lang = 'en';
 const globals = {

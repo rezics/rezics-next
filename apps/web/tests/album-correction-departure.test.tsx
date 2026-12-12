@@ -7,7 +7,7 @@ import type { EditorRead } from '../src/features/catalogue/statement-editor';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('Album departure preserves all private siblings and exact retries, then permanently retires the leaving holder', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/edit' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'document navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLFormElement Element Node MutationObserver ResizeObserver Document DocumentFragment'.split(

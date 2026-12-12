@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
-import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { SubjectPageData } from '../src/features/pages/subject';
@@ -122,9 +121,7 @@ test('bounded preview shares twelve places across streams and never converts inc
 });
 
 test('mounted groups preserve originals, gated evidence, human labels and exact row return across reader replacements', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: `https://site.test/en/subjects/${id(1)}/source` });
   const restoreDomGlobals = installReactGlobals(browser, {
     MutationObserver: browser.MutationObserver,

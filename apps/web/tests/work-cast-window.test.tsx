@@ -128,7 +128,7 @@ function castValue(work: string, realm: string, context: string): OverviewValue 
 }
 
 test('mounted P725 cast stays on its current window, preserves assertion identity and retires stale delivery', async () => {
-  const { Window } = await import(Bun.resolveSync('happy-dom', Bun.resolveSync('@puckeditor/core', import.meta.dir)));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
   const globals = {
     window,

@@ -1,14 +1,11 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { isWithinGlobalSearchQueryLimit } from '../src/search/query-text-limit';
 import { validSuggestionText } from '../src/search/typeahead';
 import type { RecentHistory } from '../src/search/recent-history';
 
 test('global search keeps over-limit drafts correctable and submits only within its UTF-8 budget', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search', width: 1200, height: 800 });
   const globals = {
     window,

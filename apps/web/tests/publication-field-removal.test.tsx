@@ -7,9 +7,7 @@ import type { PublicationCommand } from '../src/features/catalogue/publication-e
 import type { SnakInput } from '../src/features/catalogue/statement-editor';
 
 test('publication fact confirmation preserves drafts, property targets and the original locked command', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/publication' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of [

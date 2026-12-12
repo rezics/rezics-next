@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { EditionMetadata } from '../src/content-editions/edition-api';
@@ -128,9 +127,7 @@ type Viewer = { state: 'signed-in' | 'signed-out' | 'unknown'; subject: string |
 const viewer = (subject = A, csrfToken = 'csrf-current'): Viewer => ({ state: 'signed-in', subject, csrfToken });
 
 async function mounted() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/creator/offers' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

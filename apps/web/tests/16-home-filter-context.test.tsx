@@ -3,7 +3,6 @@ import { homeKindDescriptions } from '../src/features/pages/home-kind-descriptio
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { HomeFeedConsumer } from '../src/features/pages/home-feed';
@@ -29,9 +28,7 @@ import { createReadingHistory, saveReadingEntry } from '../src/shell/reading-his
 import { renderToStaticMarkup } from 'react-dom/server';
 import { selectTrigger, selectValue } from './support/select';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const question = homeQuestionStoryPage().ratingQuestions[0]!;
 const kind = homeKindStoryPage().values[0]!;
 const bookDescriptions = bundledRelease.types[kind.id]?.descriptions as Record<string, string> | undefined;

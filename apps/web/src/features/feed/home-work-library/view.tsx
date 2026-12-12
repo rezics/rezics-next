@@ -3,7 +3,7 @@ import { PersonalRating } from '../../../shell/reader-facts';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { pillClass } from '../action-bar';
-import { BookmarkIcon, StarIcon } from 'lucide-react';
+import { BookMarkedIcon, StarIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -180,11 +180,11 @@ export function HomeWorkLibraryAction({
             type="button"
             variant="secondary"
             size="sm"
-            title={m.favorites_save({}, options)}
+            title={label}
             data-slot="feed-library-action"
             className={pillClass}
           >
-            <BookmarkIcon aria-hidden />
+            <BookMarkedIcon aria-hidden />
             <span className="sr-only">{label}</span>
           </Button>
         }
@@ -204,7 +204,7 @@ export function HomeWorkLibraryAction({
       title={action}
       data-slot="feed-library-action"
     >
-      <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
+      <BookMarkedIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
       <span className="sr-only">{action}</span>
     </a>
   );

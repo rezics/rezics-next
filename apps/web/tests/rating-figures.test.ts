@@ -319,8 +319,7 @@ test('subject and Search render published ready, pending and below-threshold fig
 
 test('horizontal distribution keeps semantic localized bucket counts, true scale steps and all-zero bars', async () => {
   const { RatingDistribution } = await import('../src/features/pages/rating-distribution');
-  const { createRequire } = await import('node:module');
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const histogram = [0, 1203, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (const values of [histogram, histogram.map(() => 0)]) {
     const html = renderToStaticMarkup(

@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useState, type ComponentProps } from 'react';
 import type {
   SubjectLibrarySlotData,
@@ -11,9 +10,7 @@ import * as start from '../.storybook/react-start';
 
 // Composed owning UI regressions with the actual scoped viewer-exposure lifetime and BFF.
 // Only transport outcomes are deferred fixtures; native/browser acceptance remains deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
 const globals = {
   window,

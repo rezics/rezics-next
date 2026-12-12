@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { DiscoverySpotlight } from '../../discovery/discovery-spotlight';
 import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -12,7 +13,9 @@ import { initials } from '../../threads/initials';
 import type { RealmDiscoverySectionProps } from './index';
 
 /** The routed directory already names the active order in its controls. Embedded results need a visible heading. */
-export const DirectoryPresentation = createContext(false);
+export const DirectoryPresentation = createContext<
+  { kind: 'discovery'; zoneId: string | undefined } | { kind: 'catalogue' } | null
+>(null);
 
 function DirectorySkeleton() {
   return (
@@ -42,7 +45,8 @@ export function RealmDiscoverySection({
   onRetry,
   renderActions,
 }: RealmDiscoverySectionProps): ReactElement {
-  const directory = useContext(DirectoryPresentation);
+  const presentation = useContext(DirectoryPresentation);
+  const directory = !!presentation;
   useLoadingFeedback(
     directory && (pending || state.kind === 'loading'),
     state.kind === 'loading' ? 'cover' : 'activity',
@@ -59,6 +63,41 @@ export function RealmDiscoverySection({
     sort === 'popular' ? m.realm_discovery_popular_window({}, options) : m.realm_discovery_trending_window({}, options);
   const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
+  const rows =
+    state.kind === 'ready'
+      ? state.realms.map((realm) => {
+          const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
+          return (
+            <DiscoveryCard
+              key={realm.realmId}
+              layout="row"
+              {...(directory && {
+                className:
+                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6 [&_[data-content-item-slot=title]]:line-clamp-3',
+              })}
+              title={{ text: realm.name }}
+              titleDataSlot="realm-discovery-title"
+              href={href}
+              actions={renderActions?.(realm, href)}
+              introduction={{ text: realm.description }}
+              avatar={{
+                initials: initials(realm.name),
+                fallbackDataSlot: 'realm-discovery-initials',
+                ...(realm.avatar && {
+                  image: {
+                    media: realm.avatar.id,
+                    width: realm.avatar.width,
+                    height: realm.avatar.height,
+                    variants: realm.avatar.variants,
+                    placeholder: realm.avatar.placeholder,
+                    focalPoint: realm.avatar.focalPoint,
+                  },
+                }),
+              }}
+            />
+          );
+        })
+      : [];
   return (
     <section
       data-slot="realm-discovery"
@@ -95,42 +134,14 @@ export function RealmDiscoverySection({
               state.realms.length
                 ? {
                     kind: 'results',
-                    rows: (
-                      <ul className={directory ? 'divide-y divide-border border-y border-border' : 'space-y-1'}>
-                        {state.realms.map((realm) => {
-                          const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
-                          return (
-                            <DiscoveryCard
-                              key={realm.realmId}
-                              layout="row"
-                              {...(directory && {
-                                className:
-                                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6 [&_[data-content-item-slot=title]]:line-clamp-3',
-                              })}
-                              title={{ text: realm.name }}
-                              titleDataSlot="realm-discovery-title"
-                              href={href}
-                              actions={renderActions?.(realm, href)}
-                              introduction={{ text: realm.description }}
-                              avatar={{
-                                initials: initials(realm.name),
-                                fallbackDataSlot: 'realm-discovery-initials',
-                                ...(realm.avatar && {
-                                  image: {
-                                    media: realm.avatar.id,
-                                    width: realm.avatar.width,
-                                    height: realm.avatar.height,
-                                    variants: realm.avatar.variants,
-                                    placeholder: realm.avatar.placeholder,
-                                    focalPoint: realm.avatar.focalPoint,
-                                  },
-                                }),
-                              }}
-                            />
-                          );
-                        })}
-                      </ul>
-                    ),
+                    rows:
+                      presentation?.kind === 'discovery' ? (
+                        <DiscoverySpotlight kind="realms" locale={language} zoneId={presentation.zoneId} items={rows} />
+                      ) : (
+                        <ul className={directory ? 'divide-y divide-border border-y border-border' : 'space-y-1'}>
+                          {rows}
+                        </ul>
+                      ),
                   }
                 : {
                     kind: state.next === null ? 'empty' : 'sparse',

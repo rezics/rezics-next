@@ -88,7 +88,7 @@ export function RealmHomeActions({
   function controls({ following, entry }: FollowActionPresentation) {
     const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="community-home-actions">
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="community-home-actions">
         {startDiscussion()}
         {templateMode !== 'off' ? (
           <Link
@@ -107,7 +107,13 @@ export function RealmHomeActions({
           <RealmFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
         ) : null}
         {membership}
-        <div ref={more}>{moreActions(followEntry)}</div>
+        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
+        <div
+          ref={more}
+          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+        >
+          {moreActions(followEntry)}
+        </div>
       </div>
     );
   }

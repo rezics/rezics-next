@@ -563,6 +563,7 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
   const location = useLocation();
   const currentHref = useContext(ReadingUpdateContext) ? readingHref : location.publicHref;
   const reviewSession = session === 'unknown' ? 'unavailable' : session;
+  const bookReviews = view === 'reviews' && literaryReaderType(frame.type, frame.summary?.types);
   const navigate = Route.useNavigate();
   const nonce = useRouter().options.ssr?.nonce;
   const locale = getLocale();
@@ -618,10 +619,10 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       {...(type.ratio ? { ratio: type.ratio } : {})}
       link={SubjectLink}
       view={view}
-      bookReviews={view === 'reviews' && literaryReaderType(frame.type, frame.summary?.types)}
+      bookReviews={bookReviews}
       label={subjectViewLabel(view)}
       {...(nextHref ? { nextHref } : {})}
-      {...(view === 'reviews'
+      {...(view === 'reviews' && !bookReviews
         ? {
             actions: (
               <WriteReviewAction

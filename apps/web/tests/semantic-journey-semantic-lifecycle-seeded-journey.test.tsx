@@ -6,7 +6,7 @@ import type { ZoneLifecycleResult } from '../src/features/catalogue/lifecycle-zo
 test('owner delete and restore complete through keyboard use on narrow and wide layouts', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/my/zones/edit', width: 390, height: 720 });
   const globals = {
     window,

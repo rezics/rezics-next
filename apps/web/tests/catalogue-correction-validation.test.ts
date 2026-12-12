@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { statementFixture } from '../src/kernel/fake/catalogue-statements';
 import { statementInput } from '../src/features/catalogue/statement-editor';
@@ -8,9 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 
 test('A contributor can find and correct an invalid date without reading an API pointer', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/correction' });
   const restoreDomGlobals = installReactGlobals(window);
   const { createRoot } = await import('react-dom/client');

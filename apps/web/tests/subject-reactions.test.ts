@@ -117,7 +117,11 @@ test(
     try {
       const rail = page.locator(primary);
       expect(await rail.getByRole('button', { name: m.report_action(), exact: true }).count()).toBe(0);
-      await rail.getByRole('button', { name: m.report_more(), exact: true }).click();
+      expect(await rail.getByRole('button', { name: m.report_more(), exact: true }).count()).toBe(0);
+      await page
+        .locator('[data-slot="book-more-actions"]')
+        .getByRole('button', { name: m.report_more(), exact: true })
+        .click();
       await page.getByRole('menuitem', { name: m.report_copy(), exact: true }).waitFor();
       await page.getByRole('menuitem', { name: m.report_action(), exact: true }).click();
       const dialog = page.getByRole('dialog', { name: m.report_title(), exact: true });

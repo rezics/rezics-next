@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import { copiesAddress, copiesQuery, sameCopiesAddress } from '../src/library/copies-query';
@@ -35,9 +34,7 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: () => {},
 }));
 const actions = await import('../src/library/copies-actions');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 
 // Replaces the obsolete owner-local browser assertion that malformed selectors show all copies.

@@ -30,8 +30,9 @@ determines the order of information. Each family reuses its existing release, co
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. Narrow screens use document flow for the same content and actions.
   Present the Library state and collection actions as two aligned controls with the same width and height.
-  Use the theme's primary fill for Library state and its outline treatment for the collection action. Link to
-  hosted reading alongside the other reading destinations.
+  Use the theme's primary fill for Library state and its outline treatment for the collection action. Put hosted
+  reading, admitted public offers and the personal rating under the cover. Let a long expanded control scroll
+  with the page. Keep edition and relation links with the bibliography.
 - **Screen.** Lead with identity and the admitted rating, media, synopsis and principal credits. Give the admitted cast,
   episodes, community and full facts their own regions and existing destinations.
 - **Game.** Lead with admitted media, a short description, release and platform information, principal credits and
@@ -238,14 +239,24 @@ Book community destinations show the current disclosed count beside a large icon
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place.
 
-The Book header links to the reader's rating. Signed-in readers choose a star to submit immediately with the
-existing question-bound write. The control shows the selected value while the write settles. It keeps the existing
-recovery and clear actions. Signed-out readers return to the same work after signing in.
+Show the same five-star control below the cover and in Ratings and Reviews. A signed-in reader can set,
+change or clear one rating from either place. Both controls show the same value, pending state and recovery.
+Signed-out readers return to the same work after signing in. The public average and count remain separate
+beside the title and link to the distribution.
 
-The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
-stay grouped. The [resource More menu](development/feature-design.md#shared-interface-components) owns copying and
-reporting, including from the Subject's feed card. The Reading actions disclosure holds sharing, reactions,
-following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,
+Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
+Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the
+rating under **What do you think?**
+On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
+The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
+Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
+The full Reviews tab places the same link by the list heading and preserves its search, filters and cursor.
+Publication choices and the draft belong on the review page. Keep withheld or denied contributions and
+retry guidance with their source in the review list.
+
+Place the [resource More menu](development/feature-design.md#shared-interface-components) at the top end of
+the Book overview, outside the sticky cover column. Save, copy and report target the displayed Subject.
+The Reading actions disclosure holds sharing, reactions, following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,
 menus and disclosures retain their own Escape behavior.
 Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.

@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
@@ -317,8 +316,7 @@ test('graph work stays response-bounded as the catalogue grows and selection rep
 });
 
 test('graph page offers a table and diagram and recovers keyboard selection without leaking a failed graph', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/subjects/book/anchor/graph' });
   const keys = [
     'window',

@@ -1,9 +1,6 @@
-import { createRequire } from 'node:module';
-
 /** Install before importing any reader module: Base UI captures DOM availability at import time. */
 export function installPostReadingDom() {
-  const require = createRequire(import.meta.url);
-  const { Window } = require(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = require('happy-dom');
   const window = new Window({ url: 'https://site.test/en/#post-retained', width: 1280, height: 900 });
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,

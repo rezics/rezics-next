@@ -10,7 +10,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import { threadLocation } from '../threads/thread-href';
+import { favoriteHref } from './destination';
 import {
   favoriteNoteLimit,
   parseFavoriteSort,
@@ -23,7 +23,7 @@ import { SelectedFavoriteLinks } from './selected-links';
 
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
 
-export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post' | 'unavailable' };
+export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post' | 'resource' | 'unavailable' };
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
@@ -55,12 +55,14 @@ export function FavoritesList({
   recovery?: ReactNode;
   refresh?: () => void;
   noteConflict?: { id: string; phase: 'reload' | 'compare' } | null;
-  moves?: {
-    visit: object;
-    progress: FavoriteMoveBatch | null;
-    submit: (ids: string[], done: () => void) => void;
-    dismiss: () => void;
-  } | undefined;
+  moves?:
+    | {
+        visit: object;
+        progress: FavoriteMoveBatch | null;
+        submit: (ids: string[], done: () => void) => void;
+        dismiss: () => void;
+      }
+    | undefined;
   initialFilters?: FavoriteFilters | undefined;
   returnEntry?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
@@ -98,7 +100,13 @@ export function FavoritesList({
   const showControls = entries.length > 0 || hasPrevious || hasNext || filtered;
   const visible = entries.filter(({ id, target, note }) => {
     if (editing && editor === id) return true;
-    const kind = !target ? 'unavailable' : target.postId ? 'post' : 'discussion';
+    const kind = !target
+      ? 'unavailable'
+      : 'resourceKind' in target
+        ? 'resource'
+        : target.postId
+          ? 'post'
+          : 'discussion';
     return (filters.kind === 'all' || filters.kind === kind) && (!needle || (note && fold(note).includes(needle)));
   });
   const [selected, setSelected] = useState<string[]>([]);
@@ -106,9 +114,7 @@ export function FavoritesList({
   const movable = (entry: FavoriteEntry) =>
     !editing && canUpdate && sort === 'manual' && (hasPrevious || entry !== entries[0]);
   const chosen = visible.filter((entry) => selected.includes(entry.id));
-  const targets = chosen.flatMap(({ target }) =>
-    target ? [{ threadId: target.threadId, postId: target.postId }] : [],
-  );
+  const targets = chosen.flatMap(({ target }) => (target ? [target] : []));
   useLayoutEffect(() => {
     setSelected((previous) => (previous.length ? [] : previous));
   }, [linkVisit, moves?.visit, entries, filters, editing, updating]);
@@ -155,36 +161,37 @@ export function FavoritesList({
     moving.current = false;
     heading.current?.focus();
   }, [loading, updating, recovery, textId, visible]);
-  const detached = editing && draft && !entries.some((entry) => entry.id === editor) ? (
-    <section className="mx-auto max-w-3xl space-y-2 py-4 text-sm">
-      <p role="status">{m.favorites_draft_detached()}</p>
-      {draft.text !== null && (
-        <Textarea
-          aria-label={m.favorites_private_note()}
-          data-favorite-editor=""
-          readOnly
-          value={draft.text}
-          autoComplete="off"
-        />
-      )}
-      <div className="flex flex-wrap gap-2">
-        {!recovery && refresh && (
-          <Button type="button" className={controlClass} disabled={loading || updating} onClick={refresh}>
-            {m.status_retry()}
-          </Button>
+  const detached =
+    editing && draft && !entries.some((entry) => entry.id === editor) ? (
+      <section className="mx-auto max-w-3xl space-y-2 py-4 text-sm">
+        <p role="status">{m.favorites_draft_detached()}</p>
+        {draft.text !== null && (
+          <Textarea
+            aria-label={m.favorites_private_note()}
+            data-favorite-editor=""
+            readOnly
+            value={draft.text}
+            autoComplete="off"
+          />
         )}
-        <Button
-          type="button"
-          variant="outline"
-          className={controlClass}
-          disabled={updating}
-          onClick={() => setDraft(null)}
-        >
-          {draft.text !== null ? m.favorites_draft_discard() : m.action_cancel()}
-        </Button>
-      </div>
-    </section>
-  ) : null;
+        <div className="flex flex-wrap gap-2">
+          {!recovery && refresh && (
+            <Button type="button" className={controlClass} disabled={loading || updating} onClick={refresh}>
+              {m.status_retry()}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            className={controlClass}
+            disabled={updating}
+            onClick={() => setDraft(null)}
+          >
+            {draft.text !== null ? m.favorites_draft_discard() : m.action_cancel()}
+          </Button>
+        </div>
+      </section>
+    ) : null;
   if (recovery)
     return (
       <>
@@ -249,11 +256,15 @@ export function FavoritesList({
                   const kind = event.currentTarget.value;
                   setFilters({
                     ...filters,
-                    kind: kind === 'post' || kind === 'discussion' || kind === 'unavailable' ? kind : 'all',
+                    kind:
+                      kind === 'post' || kind === 'resource' || kind === 'discussion' || kind === 'unavailable'
+                        ? kind
+                        : 'all',
                   });
                 }}
               >
                 <NativeSelectOption value="all">{m.favorites_filter_all()}</NativeSelectOption>
+                <NativeSelectOption value="resource">{m.favorites_pages()}</NativeSelectOption>
                 <NativeSelectOption value="discussion">{m.favorites_filter_discussions()}</NativeSelectOption>
                 <NativeSelectOption value="post">{m.favorites_filter_posts()}</NativeSelectOption>
                 <NativeSelectOption value="unavailable">{m.favorites_content_unavailable()}</NativeSelectOption>
@@ -518,8 +529,9 @@ function FavoriteRow({
     setRemoving(false);
   }, [canRemove, entry]);
   const target = entry.target;
-  const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
-  const title = target?.title || m.threads_untitled();
+  const Icon = !target ? Unlink : 'resourceKind' in target ? Bookmark : target.postId ? MessageCircle : MessagesSquare;
+  const title =
+    target?.title || (target && 'resourceKind' in target ? m.subject_value_unlabelled() : m.threads_untitled());
   return (
     <li ref={rowRef} tabIndex={-1} className="min-w-0 space-y-2 py-4">
       {day && (
@@ -532,15 +544,10 @@ function FavoriteRow({
         {target ? (
           <a
             onClick={onVisit}
-            href={threadLocation(
-              getLocale(),
-              { id: target.threadId, title: target.title },
-              undefined,
-              target.postId ?? undefined,
-            )}
+            href={favoriteHref(getLocale(), target)}
             className="rounded-sm font-semibold leading-6 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
           >
-            {target.postId ? m.favorites_post_in({ title }) : title}
+            {'postId' in target && target.postId ? m.favorites_post_in({ title }) : title}
           </a>
         ) : (
           <p className="font-medium text-muted-foreground">{m.favorites_content_unavailable()}</p>

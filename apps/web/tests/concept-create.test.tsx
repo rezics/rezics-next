@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { createRequire } from 'node:module';
 import { act, createContext, createElement as h, type ReactNode } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { ConceptCreateFact } from '../src/features/catalogue/concept-create';
@@ -69,8 +68,7 @@ const { conceptAdmitCreatedReader } = await import('../src/features/catalogue/co
 admitCreated = conceptAdmitCreatedReader;
 
 async function mounted(run: (page: { host: HTMLElement }) => Promise<void>) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/concept' });
   const names =
     'window document navigator HTMLElement HTMLButtonElement HTMLFormElement HTMLInputElement HTMLSelectElement Element Node DocumentFragment Document ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
@@ -208,9 +206,7 @@ test('Concept fields distinguish scheme from concept and review multilingual ter
 });
 
 async function conceptCreateSession(options?: { token?: string; prepare?: (storage: Storage) => string | undefined }) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/concept' });
   const assigned: string[] = [];
   window.location.assign = ((url: string) => {

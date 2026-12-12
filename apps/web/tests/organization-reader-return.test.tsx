@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { organizationCurrent } from '../src/features/catalogue/organization-reader';
@@ -44,8 +43,7 @@ async function mounted(
     click: (name: string) => Promise<void>;
   }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/organization/studio' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

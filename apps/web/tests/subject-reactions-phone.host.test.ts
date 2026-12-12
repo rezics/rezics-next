@@ -39,7 +39,10 @@ type VisitLocale = 'en' | 'zh-Hans';
 function readingActions(page: Page, locale: VisitLocale) {
   const rail = page.locator('[data-slot="subject-primary-actions"]');
   const summary = rail.locator('summary').filter({ hasText: m.subject_book_reading_actions({}, { locale }) });
-  const menu = rail.getByRole('button', { name: m.report_more({}, { locale }), exact: true });
+  const menu = page.locator('[data-slot="book-more-actions"]').getByRole('button', {
+    name: m.report_more({}, { locale }),
+    exact: true,
+  });
   const reactions = rail.locator('[data-slot="reactions"]');
   return { rail, summary, menu, reactions };
 }
@@ -93,7 +96,7 @@ test(
             expect(await reactions.isVisible()).toBe(false);
             await summary.click();
             await insideViewport(page, rail);
-            await inside(rail, menu);
+            await inside(page.locator('[data-book-lead]'), menu);
             await inside(rail, reactions);
             await checkCounts(reactions, locale, counts === kinds, signedIn);
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -118,7 +121,11 @@ test(
       const cover = await column.locator('[data-slot="book-lead-cover"]').boundingBox();
       await summary.click();
       expect((await rail.boundingBox())!.y).toBeGreaterThanOrEqual(cover!.y + cover!.height - 1);
-      await inside(column, menu);
+      await inside(page.locator('[data-book-lead]'), menu);
+      const title = await page.locator('[data-book-lead] h1').boundingBox();
+      const overflow = await menu.boundingBox();
+      expect(overflow!.x).toBeGreaterThanOrEqual(title!.x + title!.width - 1);
+      expect(Math.abs(overflow!.y - title!.y)).toBeLessThan(8);
       await inside(column, reactions);
       await checkCounts(reactions, 'en', true, true);
     } finally {

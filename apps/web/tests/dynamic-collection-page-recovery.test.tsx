@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { DynamicMembersResult } from '../src/library/collection-load';
 import type { DynamicCollectionPage as Page } from '../src/library/dynamic-collection';
@@ -9,9 +8,7 @@ import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: actual page and shared feedback/member components; native, browser and Storybook
 // acceptance remain controller obligations. No fixture replaces the reader's authority boundary.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/original' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,

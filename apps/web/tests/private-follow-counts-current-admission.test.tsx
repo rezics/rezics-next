@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { FollowCountsPage, FollowCountsSearch, FollowCountsViewer } from '../src/library/private-follow-counts';
@@ -10,9 +9,7 @@ import type { SessionStore } from '../src/session/store';
 
 // UNRUN: mounted, controlled-response regressions for integration; no native or browser proof.
 // Reuse the installed DOM and the established current-viewer mounting pattern.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/follow-counts' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 mock.module('@tanstack/react-start', () => start);

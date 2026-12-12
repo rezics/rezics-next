@@ -1,0 +1,13 @@
+arm,member,action,planned,timed,correct_ms_p50,correct_ms_p95,correct_ms_p99,offered_ms_p50,offered_ms_p95,offered_ms_p99
+control,False,before-next,8,8,0,0,0,0,0,0
+control,False,from-ready,8,8,897.614,1212.736,1212.736,897.614,1212.736,1212.736
+control,False,return,8,8,323.211,379.495,379.495,323.211,379.495,379.495
+control,False,next-text,8,8,895.602,1209.56,1209.56,895.602,1209.56,1209.56
+control,False,back-text,8,8,322.784,379.477,379.477,322.784,379.477,379.477
+control,True,before-next,8,8,1451.279,1748.931,1748.931,1451.279,1748.931,1748.931
+control,True,from-ready,8,8,1123.088,1546.045,1546.045,1123.088,1546.045,1546.045
+control,True,return,8,8,1351.995,1489.48,1489.48,1351.995,1489.48,1489.48
+control,True,next-text,8,8,1014.849,1406.23,1406.23,1014.849,1406.23,1406.23
+control,True,next-after-text,8,8,4.286,313.532,313.532,4.286,313.532,313.532
+control,True,back-text,8,8,1126.333,1350.165,1350.165,1126.333,1350.165,1350.165
+control,True,back-after-text,8,8,195.546,298.918,298.918,195.546,298.918,298.918

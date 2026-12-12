@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { peoplePersonId, peopleProfileFixture } from '../src/kernel/fake/catalogue-people-profile';
@@ -23,8 +22,7 @@ function statement(id: string, target: string) {
 }
 
 test('the mounted Person visit returns to the exact current assertion and keeps unavailable targets unlabeled', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const fixture = peopleProfileFixture('ready', 'zh-Hant', 'person');
   const context = fixture.person.subject.context;
   const assertion = '00000000-0000-4000-8000-00000000d221';

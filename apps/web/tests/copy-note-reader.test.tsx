@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-copies.json';
@@ -8,9 +7,7 @@ import type { CopiesOrigin } from '../src/library/copies-page';
 import type { CopiesPageData, CopyItem } from '../src/library/copies-read';
 
 // UNRUN: focused reader outcomes; native, browser and Storybook verification is deferred.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/copies', width: 390, height: 844 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

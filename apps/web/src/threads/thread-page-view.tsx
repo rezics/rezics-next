@@ -1504,6 +1504,7 @@ export function ThreadReadingPost({
               />
             ) : (
               <ResourceMoreActions
+                favoriteThreadId={post.threadId}
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                 canonicalHref={shareHref}

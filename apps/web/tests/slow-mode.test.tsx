@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { fromPlainText } from '@rezics/document';
 import type { WriteFailure } from '../src/threads/actions';
@@ -38,9 +37,7 @@ test('slow-mode native policy is complete, closed and independent of UI presets'
 });
 
 test('mounted visits retire on equal session replacement, invalidation and fetching', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose' });
   const restoreDomGlobals = installDomGlobals({
     window,
@@ -148,9 +145,7 @@ test('mounted visits retire on equal session replacement, invalidation and fetch
 });
 
 test('setting and composer keep drafts through cooldown, update policy, recover unavailable eligibility and retire private work', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 844 });
   const globals = {
     window,

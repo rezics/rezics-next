@@ -1,7 +1,6 @@
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient } from '@tanstack/react-query';
@@ -22,9 +21,7 @@ import type { SelectedRealmMember } from '../src/community/members/selected-acco
 import { loadRealmBans, writeRealmBan } from '../src/community/realm-bans';
 import { RealmBansControl } from '../src/community/realm-bans-control';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/en/realms/realm/members' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({

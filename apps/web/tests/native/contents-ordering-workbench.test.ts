@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { workPartId, workPartsFixture, workPartsSecondId } from '../../src/kernel/fake/work-parts';
@@ -86,8 +85,7 @@ test('two existing holders keep native-string positions, citations and independe
 });
 
 test('Work Parts stages a bounded page, reviews changed positions and submits independent proposals', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
   const keys = [
     'window',

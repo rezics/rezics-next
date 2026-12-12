@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useLayoutEffect, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ProfileReadResult, ProfileSaveResult, ProfileValues } from '../src/settings/profile-model';
@@ -90,9 +89,7 @@ const profile = (subject = accountId): ProfileValues => ({
 
 // Install the DOM before the preload binds browser-only React portals.
 async function installBrowser() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/settings' });
   const createdUrls: string[] = [];
   const revokedUrls: string[] = [];

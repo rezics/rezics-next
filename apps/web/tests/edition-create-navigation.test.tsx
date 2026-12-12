@@ -9,9 +9,7 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader() {},
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/ja/editions/new' });
 const globals = {
   window,

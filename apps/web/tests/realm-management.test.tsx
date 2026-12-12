@@ -8,7 +8,7 @@ import type { RealmPageData } from '../src/community/realm-page-model';
 import type { CommunityModerationAdvice } from '../src/moderation/community/admission';
 import type { Section } from '../src/community/realm-management/address';
 
-const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/one/manage' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { act, createRef, type ComponentProps } from 'react';
 import accounts from '../src/kernel/recorded/accounts.json';
@@ -50,9 +49,7 @@ function props(post: ThreadPost, extra: Partial<Props> = {}): Props {
 }
 
 async function domWindow(width = 390) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   return new Window({ url: 'https://site.test/en/threads/recovery', width, height: 844 });
 }
 

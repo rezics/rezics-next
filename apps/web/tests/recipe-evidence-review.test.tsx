@@ -1,14 +1,11 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { fromPlainText } from '@rezics/document';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
 import { m } from '../src/paraglide/messages.js';
 
 // Initialize browser-aware primitives before loading the actual review composition, as the editor test does.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 const restoreDomGlobals = installDomGlobals(
   { window, document: window.document, navigator: window.navigator },

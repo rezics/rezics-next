@@ -1,15 +1,12 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 // Default route and HTTP adapters, with constructed responses. This is not native acceptance evidence.
 // Intentionally unrun under minimal verification; the controller owns the focused outcome gate.
 test('a reader chooses personal Library table columns on the actual page and retains them through reload and navigation without extra native queries or mutations', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/library', width: 1280, height: 900 });
   const canonical = window.document.createElement('link');
   canonical.rel = 'canonical';

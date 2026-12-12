@@ -19,9 +19,7 @@ const page: Extract<RulePage, { state: 'new' }> = {
 };
 
 async function mount(save: Props['save'] = async () => ({ ok: false, reason: 'invalid' })) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/rules/new' });
   const restoreDomGlobals = installReactGlobals(window, {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),

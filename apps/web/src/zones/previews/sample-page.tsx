@@ -5,7 +5,7 @@ import { ArrowLeft, BookOpen, Boxes, Gamepad2, ImageOff, LayoutGrid, UsersRound,
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
-import { ZoneReaderPath } from '../reader-path';
+import { ResourceMoreActions } from '../../report/content-actions';
 import { sampleMenu, type SampleDestination, type SampleVisit } from './address';
 import type { DiscoveryHomeData } from './discovery-home';
 import './sample-page.css';
@@ -33,7 +33,17 @@ const sampleZoneMarks = {
   realms: UsersRound,
 } satisfies Record<SampleZone['slug'], LucideIcon>;
 
-export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
+export function SampleFrame({
+  zone,
+  page,
+  visit,
+  follow,
+}: {
+  zone: SampleZone;
+  page: SamplePage;
+  visit: SampleVisit;
+  follow?: ReactNode;
+}) {
   const content = useRef<HTMLDivElement>(null);
   const search = visit.query.toString();
   useEffect(() => {
@@ -52,9 +62,18 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
   const destinations = sampleMenu(zone.menu, visit);
   return (
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
-      <ZoneReaderPath locale={visit.locale} preview />
       <SecondaryNavigation
         branding={{ mark: sampleZoneMarks[zone.slug] }}
+        actions={
+          <>
+            {follow}
+            <ResourceMoreActions
+              target={{ kind: 'zone', id: zone.slug }}
+              canonicalHref={visit.href('')}
+              shareTitle={zone.name}
+            />
+          </>
+        }
         menu={{
           label: m.zone_navigation({}, { locale: 'en' }),
           home: { label: zone.name, href: visit.href('', visit.homeQuery), current: visit.path === '' },

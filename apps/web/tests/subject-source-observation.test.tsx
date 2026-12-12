@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import type {
   SourceObservationInspection,
@@ -152,9 +151,7 @@ test('the consumer admits ten supplied bins and one native history row while pre
 });
 
 test('one selected reading compares with the current head and each explicit history action replaces one bounded page', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const keys =
     'window document navigator HTMLElement Element Node MutationObserver getComputedStyle IS_REACT_ACT_ENVIRONMENT'.split(
@@ -361,9 +358,7 @@ test('one selected reading compares with the current head and each explicit hist
 });
 
 test('a conflict retry replays the exact original cursor and a late retired observation cannot replace its successor', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const keys =
     'window document navigator HTMLElement Element Node MutationObserver getComputedStyle IS_REACT_ACT_ENVIRONMENT'.split(

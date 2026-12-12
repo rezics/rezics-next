@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { mineCollectionsViewerPage as response } from './factories/collections';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { MenuProps } from '@rezics/ui/menu';
 import * as start from '../.storybook/react-start';
@@ -80,9 +79,7 @@ function deferred<T>() {
 }
 
 test('The default My Collections route immediately retires private collections and pins on observed viewer or request replacement and accepts only actual matching prepared-viewer results', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/collections?layout=previews' });
   const restoreDomGlobals = installLayoutGlobals(window, { scrollTo: window.scrollTo.bind(window) });
   const query = await import('../src/kernel/query');

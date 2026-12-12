@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { UI_LOCALES } from '@rezics/composition';
 import { act } from 'react';
 import type { CoverSummary } from '@rezics/ui/cover';
@@ -16,9 +15,7 @@ const picture = (media: string): CoverSummary => ({
 });
 
 test('cover replacement focuses the displayed-locale subject cover group and leaves the previous viewer closed', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book', width: 1280 });
   const image = window.HTMLImageElement.prototype;
   Object.defineProperty(image, 'complete', { configurable: true, get: () => false });
