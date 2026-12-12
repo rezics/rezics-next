@@ -47,7 +47,7 @@ function selectedForm(html: string, operation: string, id: string) {
 
 // The default page's real progressive forms feed the existing session/CSRF/client adapter.
 // This is a transport fixture, not evidence of native label authorization or storage.
-test('Progressive label forms preserve revision and retry identity through rename, conflict, deletion and undo', async () => {
+test('Label forms preserve revision and retry identity through rename, conflict, deletion and undo', async () => {
   const fake = createLibraryLabelsFake({
     labels: [
       { id: 'first', name: 'Winter reads', revision: 9 },

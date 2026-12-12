@@ -42,7 +42,9 @@ test('the empty filtered shelf names its state and offers a localized way back t
       const document = renderedDocument(markup);
       expect(document.querySelector('h1')?.textContent).toBe(m.library_heading({}, { locale }));
       expect(document.body.textContent).toContain(m.library_filter_empty_title({ status }, { locale }));
-      const clear = [...document.querySelectorAll('a')].find((link) => link.textContent === m.library_clear_state({}, { locale }));
+      const clear = [...document.querySelectorAll('a')].find(
+        (link) => link.textContent === m.library_clear_state({}, { locale }),
+      );
       expect(clear?.getAttribute('href')).toBe(`/${locale}/library`);
       queryClient.clear();
     }
@@ -51,7 +53,7 @@ test('the empty filtered shelf names its state and offers a localized way back t
   }
 });
 
-test('layout and size links keep the current shelf window and identify the selected choices without scripts', async () => {
+test('layout and size links keep the shelf window and identify selected choices without scripts', async () => {
   const route = createRootRoute({
     component: () =>
       createElement(DisplayControls, {

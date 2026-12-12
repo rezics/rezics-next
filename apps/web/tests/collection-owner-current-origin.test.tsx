@@ -123,7 +123,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { readViewerExposure, viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { readViewerExposure, viewerExposureLifetime, viewerExposureQuery } =
+  await import('../src/kernel/viewer-exposure');
 const { CollectionRuleCurrent } = await import('../src/library/collection-rule-current');
 const { CollectionPublicationPage } = await import('../src/library/collection-publication-page');
 const { unavailableRuleChoices } = await import('../src/library/collection-rule-read');

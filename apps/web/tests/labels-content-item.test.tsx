@@ -118,7 +118,8 @@ test('Label rows preserve shelf navigation and exact progressive forms through h
     expect(alert.textContent).toContain(m.library_label_stale());
     const descriptions = retained.querySelector('input[name="name"]')!.getAttribute('aria-describedby')!.split(' ');
     expect(descriptions).toContain(alert.id);
-    expect(descriptions.some((id) => refused.querySelector(`[id="${id}"]`)?.textContent === m.library_label_name_input_help())).toBe(true);
+    const help = descriptions.map((id) => refused.querySelector(`[id="${id}"]`)?.textContent);
+    expect(help).toContain(m.library_label_name_input_help());
 
     const hydrationErrors: unknown[] = [];
     await act(async () => {

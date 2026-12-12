@@ -10,7 +10,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
-test('Subject Collection previews preserve localized attribution, navigation and disclosure across page changes', async () => {
+test('Subject Collection previews preserve localized attribution, navigation and access across pages', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );

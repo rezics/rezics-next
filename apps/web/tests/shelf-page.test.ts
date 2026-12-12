@@ -586,7 +586,9 @@ test(
     expect(links(page.html).find((link) => link.text === m.library_nav_all_collections())?.href).toBe(
       '/en/library/collections',
     );
-    expect(links(page.html).find((link) => link.text === m.library_state_planned())?.href).toBe('/en/library?state=planned');
+    expect(links(page.html).find((link) => link.text === m.library_state_planned())?.href).toBe(
+      '/en/library?state=planned',
+    );
     expect(reads().filter((call) => !call.state)).toHaveLength(1);
 
     const filtered = await readPage('/en/library?state=planned', cookie);
