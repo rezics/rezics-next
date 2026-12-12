@@ -38,7 +38,7 @@ test('discussion position is private, revisitable, idempotent and redacted after
     expect((await put(null)).status).toBe(204);
     expect(await read()).toMatchObject({ status: 200, value: { state: 'none' } });
 
-    await seedResourceDenial(fixture.db.pool, routeOf(fixture.boardId)!, fixture.boardId, owner, ['board:read']);
+    await seedResourceDenial(fixture.db.pool, routeOf(fixture.placeId)!, fixture.placeId, owner, ['realm:read']);
     expect((await read()).status).toBe(404);
     expect((await put(null)).status).toBe(404);
 

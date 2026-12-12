@@ -260,8 +260,12 @@ test('an account edits its display name biography links and avatar and chooses i
 test('fields left out of the patch keep their values and a null clears a nullable field', async () => {
   const before = await profile(owner);
   expect((await patch(owner, { biography: null, publicViews: { reviews: true } })).status).toBe(200);
-  expect(await profile(owner)).toEqual({
+  const after = await profile(owner);
+  expect(after.reportProfileVersion).toMatch(/^[a-f0-9]{64}$/);
+  expect(after.reportProfileVersion).not.toBe(before.reportProfileVersion);
+  expect(after).toEqual({
     ...before,
+    reportProfileVersion: after.reportProfileVersion,
     bio: null,
     publicViews: { ...before.publicViews, reviews: true },
   });

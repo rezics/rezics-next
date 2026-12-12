@@ -504,14 +504,15 @@ function containerAuthorization(
   // A non-author never held a revise receipt. Keep today's not_found ahead of
   // the authorship denial. The author's fresh key is refused in the body so an
   // exact replay can pass authorization and return its receipt.
-  function concealErasedRevise(value: Chain): void {
-    if (!revising || !value.posts.some((row) => erasedRow(row))) return;
-    if (value.posts[0]?.author_account_id !== account(actor).accountId) throw new ContentNotFoundError();
+  function concealUnavailableRevise(value: Chain): void {
+    if (!revising || value.posts[0]?.author_account_id === account(actor).accountId) return;
+    if (value.thread.visibility === 'draft' || value.posts.some((row) => erasedRow(row) || row.visibility === 'draft'))
+      throw new ContentNotFoundError();
   }
   async function validate(client: AccessClient, time: AuthoritativeTime) {
     current = await chain(client, threadId, itemId, limit);
     if (!sameChain(prepared, current)) throw new ContentNotFoundError();
-    concealErasedRevise(current);
+    concealUnavailableRevise(current);
     currentPlaceId = current.thread.publication_place_id;
     const realmId = currentPlaceId === GLOBAL_CONTEXT ? null : currentPlaceId;
     if (realmId && (!realmRead || !(await allowRealmRead(realmRead, client, time)))) throw new ContentNotFoundError();
@@ -538,7 +539,7 @@ function containerAuthorization(
           prepared = await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
             chain(client, threadId, itemId, limit),
           );
-          concealErasedRevise(prepared);
+          concealUnavailableRevise(prepared);
           if (revising && prepared.posts[0]?.author_account_id !== account(actor).accountId)
             throw new ContentForbiddenError();
           checks = [];

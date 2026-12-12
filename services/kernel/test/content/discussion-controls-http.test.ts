@@ -1,0 +1,119 @@
+import { fromPlainText } from '@rezics/document';
+import { expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { routeOf } from '../../src/route/route.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { grantResource } from './support/native-board-host.ts';
+import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
+
+test('private unread markers follow the chosen edge and conceal a withdrawn target on both reads and retries', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { recipient: reader, actor: peer } = fixture.accounts;
+    const thread = await fixture.thread();
+    const reply = await fixture.post(thread.id);
+    const path = `/v1/threads/${thread.id}/read-frontier`;
+    const list = '/v1/me/thread-read-frontiers';
+    const read = () => fixture.call(reader, 'GET', path);
+    const through = { expectedVersion: null, mark: { edge: 'through', postId: thread.firstPost.id } };
+    const key = randomUUID();
+    expect((await fixture.call(reader, 'PUT', path, through, key)).status).toBe(204);
+    const first = await read();
+    expect(first.headers.get('cache-control')).toBe('private, no-store');
+    expect(first.value).toEqual({
+      state: 'marked',
+      version: expect.any(String),
+      mark: through.mark,
+      next: { state: 'unread', postId: reply.id },
+    });
+    expect((await fixture.call(reader, 'GET', list)).value.items).toMatchObject([
+      { threadId: thread.id, frontier: first.value },
+    ]);
+    expect((await fixture.call(peer, 'GET', list)).value.items).toEqual([]);
+    expect((await fixture.call(reader, 'PUT', path, through)).status).toBe(409);
+
+    const from = { expectedVersion: first.value.version, mark: { edge: 'from', postId: reply.id } };
+    const secondKey = randomUUID();
+    expect((await fixture.call(reader, 'PUT', path, from, secondKey)).status).toBe(204);
+    expect((await fixture.call(reader, 'PUT', path, through, key)).status).toBe(204);
+    const second = await read();
+    expect(second.value).toMatchObject({ mark: from.mark, next: { state: 'unread', postId: reply.id } });
+    expect(second.value.version).not.toBe(first.value.version);
+
+    await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, reader, ['post:read']);
+    const restart = { state: 'restart', version: second.value.version };
+    expect((await read()).value).toEqual(restart);
+    expect((await fixture.call(reader, 'GET', list)).value.items[0].frontier).toEqual(restart);
+    expect((await fixture.call(reader, 'PUT', path, from, secondKey)).status).toBe(404);
+    expect((await fixture.call(reader, 'PUT', path, { expectedVersion: restart.version, mark: null })).status).toBe(
+      204,
+    );
+    expect((await read()).value).toEqual({ state: 'none' });
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+test('a private discussion list rechecks a Realm on selection and permits deletion after loss of access', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { recipient: reader, actor: peer } = fixture.accounts;
+    const path = '/v1/me/discussion-lists';
+    const slot = 1;
+    const create = { slot, expectedVersion: null, list: { title: 'Reading group', realmIds: [fixture.placeId] } };
+    const key = randomUUID();
+    const select = () => fixture.call(reader, 'GET', path + '?slot=1');
+    expect((await fixture.call(reader, 'PUT', path, create, key)).status).toBe(204);
+    const page = await select();
+    expect(page.headers.get('cache-control')).toBe('private, no-store');
+    expect(page.value.selected).toMatchObject({
+      slot,
+      version: expect.any(String),
+      sources: [{ state: 'available', id: fixture.placeId }],
+    });
+    expect((await fixture.call(peer, 'GET', path + '?slot=1')).value).toEqual({ items: [], selected: null });
+    expect((await fixture.call(reader, 'PUT', path, create)).status).toBe(409);
+
+    await seedResourceDenial(fixture.db.pool, routeOf(fixture.placeId)!, fixture.placeId, reader, ['realm:read']);
+    expect((await select()).value.selected.sources).toEqual([{ state: 'unavailable' }]);
+    expect((await fixture.call(reader, 'PUT', path, create, key)).status).toBe(404);
+    const remove = { slot, expectedVersion: page.value.selected.version, list: null };
+    expect((await fixture.call(reader, 'PUT', path, remove)).status).toBe(204);
+    expect((await select()).value).toEqual({ items: [], selected: null });
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+test('only a place moderator can lock and reopen replies and an old receipt cannot relock the thread', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { recipient: author, actor: peer, principal: moderator, grant } = fixture.accounts;
+    const thread = await fixture.thread();
+    const path = `/v1/threads/${thread.id}/reply-lock`;
+    const lock = { expectedVersion: null, reason: 'concluded' };
+    await grant(moderator, 'moderation:takedown', grantResource(fixture.placeId));
+    expect((await fixture.call(author, 'GET', path)).value).toEqual({ version: null, reason: null, canManage: false });
+    expect((await fixture.call(author, 'PUT', path, lock)).status).toBe(403);
+
+    const key = randomUUID();
+    expect((await fixture.call(moderator, 'PUT', path, lock, key)).status).toBe(204);
+    const locked = await fixture.call(moderator, 'GET', path);
+    expect(locked.value).toEqual({ version: expect.any(String), reason: lock.reason, canManage: true });
+    const reply = { body: fromPlainText('New reply'), licence: 'MIT', subjectIds: [] };
+    const post = () => fixture.call(peer, 'POST', `/v1/threads/${thread.id}/posts`, reply);
+    expect((await post()).status).toBe(409);
+    const open = { expectedVersion: locked.value.version, reason: null };
+    expect((await fixture.call(moderator, 'PUT', path, open)).status).toBe(204);
+    expect((await fixture.call(moderator, 'PUT', path, lock)).status).toBe(409);
+    expect((await fixture.call(moderator, 'PUT', path, lock, key)).status).toBe(204);
+    expect((await post()).status).toBe(201);
+
+    await seedResourceDenial(fixture.db.pool, routeOf(fixture.placeId)!, fixture.placeId, moderator, [
+      'moderation:takedown',
+    ]);
+    expect((await fixture.call(moderator, 'PUT', path, lock, key)).status).toBe(403);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
