@@ -68,6 +68,7 @@ export function ReadingMeetingPreview({
   current: () => boolean;
 }) {
   const preview = useRef<HTMLTextAreaElement>(null);
+  if (typeof window === 'undefined') return null;
   const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(meeting.date));
   const link = new URL(href, window.location.origin).href;
   return (

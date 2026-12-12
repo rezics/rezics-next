@@ -1,32 +1,47 @@
 import { QueryClientContext } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, browserSessionOwner, sessionCsrfToken, useReaderAddress } from '../reader/lifetime/index';
-import { readSavedDiscussions, type SavedDiscussion } from './saved-discussions-read';
-import { threadLocation } from './thread-href';
+import {
+  readSavedDiscussions,
+  readTrackedDiscussions,
+  type SavedDiscussion,
+  type TrackedDiscussion,
+} from './saved-discussions-read';
+import { threadCommentsHref, threadLocation } from './thread-href';
 
+type Tab = 'saved' | 'tracked';
+type Discussion = SavedDiscussion | TrackedDiscussion;
 type Cursor = string | null;
 type PageAddress = { cursor: Cursor; predecessors: readonly Cursor[] };
 const firstPage: PageAddress = { cursor: null, predecessors: [] };
 const maxPredecessors = 8;
 
 type Page = {
+  tab: Tab;
   address: PageAddress;
   signal: AbortSignal;
-  result: Awaited<ReturnType<typeof readSavedDiscussions>> | { state: 'loading' };
+  result: Awaited<ReturnType<typeof readSavedDiscussions | typeof readTrackedDiscussions>> | { state: 'loading' };
 };
 
 type Filters = { title: string; position: SavedDiscussion['position']['state'] | null };
 const unfiltered: Filters = { title: '', position: null };
 
-function displayedTitle(item: SavedDiscussion) {
+function displayedTitle(item: Discussion) {
   return item.title?.trim() || m.threads_untitled();
+}
+
+function hasUnread(item: Discussion) {
+  return 'status' in item && item.status.state === 'unread';
 }
 
 function normalizedTitle(title: string) {
@@ -77,13 +92,18 @@ function SavedDiscussionsDialog({
   const content = useRef<HTMLDivElement>(null);
   const jump = useRef<HTMLElement | null>(null);
   const active = useRef<AbortController | null>(null);
+  // Retain only the inactive tab's page address. Reopening it always makes a fresh, authorized read.
+  const otherPage = useRef(firstPage);
   const [page, setPage] = useState<Page | null>(null);
   const [filters, setFilters] = useState(unfiltered);
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
   function close() {
     active.current?.abort();
     active.current = null;
+    otherPage.current = firstPage;
     setFilters(unfiltered);
+    setUnreadOnly(false);
     setPage(null);
   }
 
@@ -102,27 +122,31 @@ function SavedDiscussionsDialog({
     };
   }, [source]);
 
-  async function load(address: PageAddress) {
+  async function load(address: PageAddress, tab: Tab = page?.tab ?? 'saved') {
     if (!trigger.current || !current() || document.visibilityState === 'hidden') return;
-    if (page?.result.state === 'loading' || active.current?.signal !== page?.signal) return;
+    if ((page?.result.state === 'loading' && page.tab === tab) || active.current?.signal !== page?.signal) return;
     setFilters(unfiltered);
+    setUnreadOnly(false);
     jump.current = null;
     active.current?.abort();
     active.current = new AbortController();
     const { signal } = active.current;
-    content.current?.focus();
+    if (page && tab !== page.tab) otherPage.current = page.address;
+    else content.current?.focus();
     if (signal.aborted || !current()) return;
     // The private read uses POST, so the session middleware requires the current token.
     const csrfToken = sessionCsrfToken();
     if (!csrfToken) {
-      setPage({ address: firstPage, signal, result: { state: 'denied' } });
+      otherPage.current = firstPage;
+      setPage({ tab, address: firstPage, signal, result: { state: 'denied' } });
       return;
     }
     // Stage coordinates only. Retry reads the same target without pushing or popping again.
     const { cursor, predecessors } = address;
-    setPage({ address, signal, result: { state: 'loading' } });
+    setPage({ tab, address, signal, result: { state: 'loading' } });
     try {
-      const result = await readSavedDiscussions({
+      const read = tab === 'saved' ? readSavedDiscussions : readTrackedDiscussions;
+      const result = await read({
         data: { viewerId, ...(cursor ? { cursor } : {}) },
         headers: { 'X-CSRF-Token': csrfToken },
         signal,
@@ -133,13 +157,14 @@ function SavedDiscussionsDialog({
         result.next !== null &&
         (result.next === cursor || predecessors.includes(result.next))
       ) {
-        setPage({ address, signal, result: { state: 'unavailable' } });
+        setPage({ tab, address, signal, result: { state: 'unavailable' } });
         return;
       }
       const reset = result.state === 'denied' || result.state === 'expired';
-      setPage({ address: reset ? firstPage : address, signal, result });
+      if (result.state === 'denied') otherPage.current = firstPage;
+      setPage({ tab, address: reset ? firstPage : address, signal, result });
     } catch {
-      if (!signal.aborted && current()) setPage({ address, signal, result: { state: 'unavailable' } });
+      if (!signal.aborted && current()) setPage({ tab, address, signal, result: { state: 'unavailable' } });
     }
   }
 
@@ -152,16 +177,94 @@ function SavedDiscussionsDialog({
       ? { cursor: result.next, predecessors: [...address.predecessors, address.cursor].slice(-maxPredecessors) }
       : null;
   // Only filter the admitted rows. Cursor navigation always belongs to the unfiltered page.
-  const items = result?.state === 'ready' ? result.items : [];
+  const tracked = page?.tab === 'tracked';
+  const items: Discussion[] = result?.state === 'ready' ? result.items : [];
   const query = normalizedTitle(filters.title);
-  const filtering = Boolean(query || filters.position);
-  const matches = filtering
-    ? items.filter(
+  const filtering = Boolean(query || filters.position || unreadOnly);
+  const matches = tracked
+    ? unreadOnly
+      ? items.filter(hasUnread)
+      : [...items].sort((a, b) => Number(hasUnread(b)) - Number(hasUnread(a)))
+    : items.filter(
         (item) =>
-          (!filters.position || item.position.state === filters.position) &&
+          (!filters.position || ('position' in item && item.position.state === filters.position)) &&
           (!query || normalizedTitle(displayedTitle(item)).includes(query)),
-      )
-    : items;
+      );
+  const panel =
+    page && result ? (
+      <div ref={content} tabIndex={-1} className="min-w-0 space-y-3 text-sm outline-none">
+        {items.length && tracked ? (
+          <Toggle
+            variant="outline"
+            className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+            pressed={unreadOnly}
+            onPressedChange={(pressed) => {
+              if (!page.signal.aborted && current()) setUnreadOnly(pressed);
+            }}
+          >
+            {m.gaptracked_filter()}
+          </Toggle>
+        ) : null}
+        {items.length && !tracked ? (
+          <PageFilters
+            filters={filters}
+            change={(next) => {
+              if (page.signal.aborted || !current()) return false;
+              setFilters(next);
+              return true;
+            }}
+          />
+        ) : null}
+        <p role="status" className={matches.length && (tracked || !filtering) ? 'sr-only' : undefined}>
+          {pageStatus(page, filtering ? matches.length : undefined)}
+        </p>
+        {matches.length > 0 ? (
+          <ul className="max-h-[45dvh] divide-y overflow-y-auto overscroll-contain">
+            {matches.map((item) => (
+              <SavedDiscussionLink
+                key={item.threadId}
+                item={item}
+                current={() => !page.signal.aborted && current()}
+                origin={returnFor(item.threadId)}
+                onResume={(post) => {
+                  jump.current = post;
+                  close();
+                }}
+              />
+            ))}
+          </ul>
+        ) : null}
+        {result.state !== 'loading' ? (
+          <div className="flex flex-wrap gap-2">
+            {(address.cursor && previous !== null) || result.state === 'expired' ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => void load(firstPage)}>
+                {m.library_collections_first_page()}
+              </Button>
+            ) : null}
+            {previous !== undefined ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void load({ cursor: previous, predecessors: address.predecessors.slice(0, -1) })}
+              >
+                {m.public_account_previous_page()}
+              </Button>
+            ) : null}
+            {result.state !== 'expired' ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => void load(address)}>
+                {result.state === 'ready' ? m.thread_saved_discussions_refresh() : m.changes_retry()}
+              </Button>
+            ) : null}
+            {next ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => void load(next)}>
+                {m.threads_next_page()}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    ) : null;
   const title = m.thread_saved_discussions_title();
   return (
     <>
@@ -185,75 +288,32 @@ function SavedDiscussionsDialog({
           if (!open) close();
         }}
         title={title}
-        description={m.thread_saved_discussions_private()}
+        description={tracked ? m.gaptracked_private() : m.thread_saved_discussions_private()}
         closeLabel={m.post_sections_close()}
         finalFocus={() => {
           if (!current()) return false;
           const post = jump.current;
-          return post?.isConnected && !post.closest('[hidden], [inert]') ? post : trigger.current ?? false;
+          return post?.isConnected && !post.closest('[hidden], [inert]') ? post : (trigger.current ?? false);
         }}
       >
-        {page && result ? (
-          <div ref={content} tabIndex={-1} className="min-w-0 space-y-3 text-sm outline-none">
-            {items.length > 0 ? (
-              <PageFilters
-                filters={filters}
-                change={(next) => {
-                  if (page.signal.aborted || !current()) return false;
-                  setFilters(next);
-                  return true;
-                }}
-              />
-            ) : null}
-            <p role="status" className={items.length && !filtering ? 'sr-only' : undefined}>
-              {pageStatus(page, filtering ? matches.length : undefined)}
-            </p>
-            {matches.length > 0 ? (
-              <ul className="max-h-[45dvh] divide-y overflow-y-auto overscroll-contain">
-                {matches.map((item) => (
-                  <SavedDiscussionLink
-                    key={item.threadId}
-                    item={item}
-                    current={() => !page.signal.aborted && current()}
-                    origin={returnFor(item.threadId)}
-                    onResume={(post) => {
-                      jump.current = post;
-                      close();
-                    }}
-                  />
-                ))}
-              </ul>
-            ) : null}
-            {result.state !== 'loading' ? (
-              <div className="flex flex-wrap gap-2">
-                {(address.cursor && previous !== null) || result.state === 'expired' ? (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void load(firstPage)}>
-                    {m.library_collections_first_page()}
-                  </Button>
-                ) : null}
-                {previous !== undefined ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void load({ cursor: previous, predecessors: address.predecessors.slice(0, -1) })}
-                  >
-                    {m.public_account_previous_page()}
-                  </Button>
-                ) : null}
-                {result.state !== 'expired' ? (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void load(address)}>
-                    {result.state === 'ready' ? m.thread_saved_discussions_refresh() : m.changes_retry()}
-                  </Button>
-                ) : null}
-                {next ? (
-                  <Button type="button" size="sm" variant="outline" onClick={() => void load(next)}>
-                    {m.threads_next_page()}
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+        {page ? (
+          <Tabs
+            value={page.tab}
+            onValueChange={(tab) => {
+              if ((tab === 'saved' || tab === 'tracked') && page.tab !== tab) void load(otherPage.current, tab);
+            }}
+          >
+            <TabsList aria-label={title} activateOnFocus={false} className="w-full group-data-horizontal/tabs:h-auto">
+              <TabsTrigger value="saved" className="h-auto min-h-9 whitespace-normal wrap-anywhere">
+                {m.gaptracked_places()}
+              </TabsTrigger>
+              <TabsTrigger value="tracked" className="h-auto min-h-9 whitespace-normal wrap-anywhere">
+                {m.gaptracked_title()}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="saved">{tracked ? null : panel}</TabsContent>
+            <TabsContent value="tracked">{tracked ? panel : null}</TabsContent>
+          </Tabs>
         ) : null}
       </ResponsiveDialog>
     </>
@@ -314,25 +374,45 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
   );
 }
 
-function pageStatus({ result, address }: Page, matches: number | undefined) {
+function pageStatus({ tab, result, address }: Page, matches: number | undefined) {
+  const tracked = tab === 'tracked';
   switch (result.state) {
     case 'loading':
-      return m.thread_saved_discussions_loading();
+      return tracked ? m.gaptracked_loading() : m.thread_saved_discussions_loading();
     case 'denied':
       return m.thread_saved_discussions_denied();
     case 'expired':
       return m.thread_review_cursor_expired();
     case 'unavailable':
-      return m.thread_saved_discussions_unavailable();
+      return tracked ? m.thread_unread_failed() : m.thread_saved_discussions_unavailable();
     case 'ready':
       if (result.items.length) {
+        if (tracked) return matches === 0 ? m.thread_saved_discussions_no_matches() : m.gaptracked_loaded();
         if (matches === undefined) return m.thread_saved_discussions_loaded();
         return matches
           ? m.thread_saved_discussions_matches({ count: matches, total: result.items.length })
           : m.thread_saved_discussions_no_matches();
       }
       if (result.next) return m.public_read_sparse();
+      if (tracked) return address.cursor ? m.gaptracked_end() : m.gaptracked_empty();
       return address.cursor ? m.thread_saved_discussions_end() : m.thread_saved_discussions_empty();
+  }
+}
+
+function linkTarget(item: Discussion) {
+  if ('position' in item && item.position.state === 'saved')
+    return { post: item.position.postId, action: m.thread_reading_position_resume() };
+  if ('position' in item)
+    return { notice: m.thread_saved_discussions_missing(), action: m.thread_reading_position_restart() };
+  switch (item.status.state) {
+    case 'unread':
+      return { post: item.status.postId, action: m.thread_unread_jump() };
+    case 'caught_up':
+      return { notice: m.thread_unread_caught_up(), action: m.board_feed_open_thread() };
+    case 'restart':
+      return { notice: m.thread_unread_missing(), action: m.thread_reading_position_restart() };
+    case 'more':
+      return { cursor: item.status.cursor, notice: m.gaptracked_more(), action: m.thread_unread_more() };
   }
 }
 
@@ -342,12 +422,45 @@ function SavedDiscussionLink({
   origin,
   onResume,
 }: {
-  item: SavedDiscussion;
+  item: Discussion;
   current(): boolean;
   origin: string | undefined;
   onResume(post: HTMLElement | null): void;
 }) {
-  const post = item.position.state === 'saved' ? item.position.postId : undefined;
+  const router = useRouter({ warn: false });
+  const { post, cursor, action, notice } = linkTarget(item);
+  const thread = { id: item.threadId, title: item.title };
+  const label = (
+    <>
+      <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+        <span>{item.kind === 'review' ? m.home_feed_kind_review() : m.home_card_kind_discussion()}</span>
+        {notice ? <span>{notice}</span> : null}
+      </span>
+      <bdi className="block font-medium">{displayedTitle(item)}</bdi>
+      <span className="block underline underline-offset-4">{action}</span>
+    </>
+  );
+  if (cursor) {
+    // Keep the private continuation out of ordinary links and prefetch. It belongs to this signed-in visit.
+    return (
+      <li>
+        <Button
+          type="button"
+          variant="ghost"
+          className="block h-auto w-full space-y-1 rounded-sm px-2 py-3 text-start font-normal whitespace-normal wrap-anywhere"
+          disabled={!router}
+          onClick={() => {
+            if (!router || !current()) return;
+            const href = threadLocation(getLocale(), thread, cursor, undefined, undefined, origin);
+            onResume(null);
+            void router.navigate({ href: threadCommentsHref(href) });
+          }}
+        >
+          {label}
+        </Button>
+      </li>
+    );
+  }
   function guard(event: SyntheticEvent<HTMLAnchorElement>) {
     if (!current()) event.preventDefault();
   }
@@ -355,30 +468,32 @@ function SavedDiscussionLink({
     <li>
       <a
         className="block space-y-1 rounded-sm px-2 py-3 wrap-anywhere hover:bg-muted focus-visible:outline-2"
-        href={threadLocation(getLocale(), { id: item.threadId, title: item.title }, undefined, post, undefined, origin)}
+        href={threadLocation(getLocale(), thread, undefined, post, undefined, origin)}
         onAuxClick={guard}
         onContextMenu={guard}
         onDragStart={guard}
         onClick={(event) => {
           guard(event);
-          if (event.defaultPrevented || event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.altKey ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey
+          )
             return;
           const link = event.currentTarget;
           if (link.pathname !== location.pathname || link.search !== location.search) return;
           // A same-page fragment jump leaves the dialog mounted. Hand focus to the admitted occurrence.
           const target = post ? document.getElementById(`post-${post}`) : null;
           const list = target?.closest('ol');
-          onResume(list?.id === `thread-${item.threadId}` && list.getAttribute('aria-hidden') !== 'true' ? target : null);
+          onResume(
+            list?.id === `thread-${item.threadId}` && list.getAttribute('aria-hidden') !== 'true' ? target : null,
+          );
         }}
       >
-        <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-          <span>{item.kind === 'review' ? m.home_feed_kind_review() : m.home_card_kind_discussion()}</span>
-          {!post ? <span>{m.thread_saved_discussions_missing()}</span> : null}
-        </span>
-        <bdi className="block font-medium">{displayedTitle(item)}</bdi>
-        <span className="block underline underline-offset-4">
-          {post ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
-        </span>
+        {label}
       </a>
     </li>
   );

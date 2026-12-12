@@ -4911,6 +4911,44 @@ rounds batch the selected threads, publication places, openings and up to 33 pos
 They compare current disclosure witnesses without loading post bodies. Only the account and returned threads
 contribute session anchors. The account owner and session fence are checked before returning the page.
 
+## Private unread markers
+
+`GET /v1/threads/{id}/read-frontier` observes a signed-in reader's explicit boundary. A marker
+`from` a post starts there. A marker `through` a post starts strictly after its native creation
+timestamp and ID. A readable opening is required. The response distinguishes no marker, restart after
+a lost source, a disclosed next post, more replies to examine and a currently exhausted range.
+
+`GET /v1/me/thread-read-frontiers` selects four account keys in thread ID order with one lookahead.
+The encrypted continuation binds viewer, client, delegation, authentication epoch, page size and home
+epoch. A bounded seek per selected marker takes at most 20 successors and one lookahead in one native
+snapshot. Both endpoints use the position reader's two disclosure rounds over at most 168 opening and
+post references before deduplication. A sparse window with more candidates uses the existing encrypted
+thread posts continuation after the examined range. No concealed ID or timestamp is returned as a key.
+The list omits unreadable openings and never refills. The reader checks the selected marker versions,
+owner and current session before returning private, uncached results.
+
+`PUT /v1/threads/{id}/read-frontier` takes `expectedVersion` and a nullable `mark`. The first write uses
+a null version. Clear sends a null mark. A stale observation returns 409. The saved reading position,
+Inbox, watches and progress have independent lifecycles. An ordinary read never advances any of them.
+
+## Private Realm lists
+
+`GET /v1/me/discussion-lists` returns up to eight personal slot numbers, versions and names. Only an
+explicit `slot` selection resolves its one to four ordered Realm IDs. Each active head must survive a
+second current Community read with the same revision. Missing or changed sources leave an unavailable
+position. The response includes no stored Realm labels. A changed list version invalidates the selection.
+The [Following panel](../../../../apps/web/src/library/following-reading/mixed-reading.md) additionally
+requires a current Realm follow before showing a source. A stored ID grants no authority to read it.
+
+`PUT /v1/me/discussion-lists` takes a slot, expected version and either a complete list or null to
+delete. A new list uses a null version. A name is trimmed and contains 1–64 Unicode characters.
+IDs must be distinct and currently readable on save. Removing a list does not require access to its
+former sources. Replacing a different version returns 409.
+
+Both private commands use account update authorization, owner-scoped command receipts and the account
+erasure fence. Changes assign a fresh version and emit an empty owner event. Exact retries retain
+the original command identity. The bounded account cleanup includes both tables and their history.
+
 ## Current thread reading page
 
 `GET /v1/threads/{id}/reading-page` composes the existing `readThread` and encrypted-cursor `listThreadPosts` readers.

@@ -11,6 +11,11 @@ review. These links share the existing Following return and contain only the can
 and optional public review fragment. The destination admits each visit independently. A follow has no unread
 change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
 
+## Reading across Realms
+
+Open [Read across Realms](mixed-reading.md) to select followed communities, reuse a private list,
+read a bounded window of their discussions and continue in a source community.
+
 ## Reviewing recent encyclopedia changes
 
 On the signed-in Subjects page, open Recent encyclopedia changes and choose up to four entries from the
