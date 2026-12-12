@@ -174,6 +174,7 @@ test('composed personal reads skip reaction fanout and retain exact author revis
   expect(result.reactions).toEqual({});
   expect(result.reviewVotes).toEqual({
     [revisionId]: { questionId: 'question-one', units: 5, revision: 7 },
+    [`${revisionId}/question-one`]: { questionId: 'question-one', units: 5, revision: 7 },
   });
   expect(fixture.calls.map((call) => call.kind)).toEqual(['thread', 'vote']);
   expect(fixture.calls.every((call) => call.signal === controller.signal)).toBe(true);

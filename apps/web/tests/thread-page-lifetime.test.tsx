@@ -244,7 +244,7 @@ const personalReader = spyOn(readModule, 'readThreadPersonal').mockImplementatio
   return work.promise;
 });
 
-const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
+const { isCancelledError, QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { createRoot, hydrateRoot } = await import('react-dom/client');
@@ -417,7 +417,7 @@ function erasedPageFor(threadId: string, body = 'Erased page body') {
       body: null,
       sha256: null,
       availability: 'erased' as const,
-      restorableUntil: '2026-11-10T00:00:00.000Z',
+      restorableUntil: new Date(Date.now() + 86_400_000).toISOString(),
     } as ThreadReadingPage['posts']['posts'][number],
   ];
   return page;
@@ -770,7 +770,9 @@ test('a public thread rereads reply advice for the signed-in browser viewer', as
     expect(personalReads).toHaveLength(1);
     await page.settlePersonal(0, personalFor(threadId, id(41)));
     expect(page.host.querySelector('input[name="idempotency_key"]')).not.toBeNull();
-    expect(page.host.querySelector<HTMLButtonElement>('button[data-slot="feed-reply-action"]')?.disabled).toBe(false);
+    expect(
+      page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)?.disabled,
+    ).toBe(false);
     expect(page.host.textContent).toContain('Public page before session preparation');
     expect(pageReads).toHaveLength(2);
 
@@ -878,7 +880,7 @@ test('the reply composer shows the selected post excerpt and author without a pr
   try {
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
     await page.settlePersonal(0, personalFor(threadId, id(41)));
-    const reply = page.host.querySelector<HTMLButtonElement>('[data-slot="feed-reply-action"]');
+    const reply = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
     expect(reply?.disabled).toBe(false);
     await act(async () => reply!.click());
     const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
@@ -1190,7 +1192,10 @@ test('session, query, route, locale and mounted connection retirement reject pen
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       });
       if (retirement === 'route') {
-        expect(page.client.getQueryData(queryKey)).toEqual(
+        // Session reads keep their expected slug out of the shared slug cache.
+        const returnedKey = threadPageQuery(threadId, undefined, 'session', slug).queryKey;
+        expect(page.client.getQueryData(queryKey)).toBeUndefined();
+        expect(page.client.getQueryData(returnedKey)).toEqual(
           expect.objectContaining({ thread: expect.objectContaining({ title: 'Private page title' }) }),
         );
         expect(page.host.textContent).toContain('Returned route body');
@@ -1244,7 +1249,7 @@ test('a superseding refresh owns the result and the earlier response cannot publ
     });
     expect(page.client.getQueryData(queryKey)).toBeUndefined();
     expect(page.host.textContent).not.toContain('Superseded refresh body');
-    expect(rememberedThreadSlug(threadId)).toBe('private-page-title');
+    expect(rememberedThreadSlug(threadId)).toBeUndefined();
 
     await act(async () => {
       pageReads[2]!.work.resolve(pageFor(threadId, { privateRead: true, body: 'Superseding refresh body' }));
@@ -1480,14 +1485,16 @@ test('a healthy restore refresh survives its own cancellation and removal of the
       body: null,
       sha256: null,
       availability: 'erased' as const,
-      restorableUntil: '2026-11-10T00:00:00.000Z',
+      restorableUntil: new Date(Date.now() + 86_400_000).toISOString(),
     } as ThreadReadingPage['posts']['posts'][number];
     fixture.posts.posts = [erased];
     await page.settlePage(0, fixture);
     await page.settlePersonal(0, personalFor(threadId, id(41)));
 
     const backgroundQuery = threadPageQuery(threadId, undefined, 'session', slug);
-    const backgroundRead = page.client.fetchQuery({ ...backgroundQuery, staleTime: 0, retry: false });
+    const backgroundRead = page.client
+      .fetchQuery({ ...backgroundQuery, staleTime: 0, retry: false })
+      .catch((error: unknown) => error);
     await act(async () => {
       await Promise.resolve();
     });
@@ -1507,7 +1514,7 @@ test('a healthy restore refresh survives its own cancellation and removal of the
 
     await act(async () => {
       pageReads[1]!.work.resolve(pageFor(threadId, { privateRead: true, body: 'Cancelled background result' }));
-      await backgroundRead.catch(() => undefined);
+      expect(isCancelledError(await backgroundRead)).toBe(true);
       await Promise.resolve();
     });
     await act(async () => {
@@ -2124,7 +2131,7 @@ test('a restore callback cannot start its old page refresh after the reader reti
       body: null,
       sha256: null,
       availability: 'erased' as const,
-      restorableUntil: '2026-11-10T00:00:00.000Z',
+      restorableUntil: new Date(Date.now() + 86_400_000).toISOString(),
     } as ThreadReadingPage['posts']['posts'][number];
     fixture.posts.posts = [erased];
     await page.settlePage(0, fixture);
@@ -2278,7 +2285,7 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
         'composed slow-mode preparing',
       );
       expect(route.host.textContent).toContain(m.slow_mode_preparing());
-      const reply = route.host.querySelector<HTMLButtonElement>('button[data-slot="feed-reply-action"]');
+      const reply = route.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
       expect(reply?.disabled).toBe(!allowed);
       const reactionGroup = [...route.host.querySelectorAll<HTMLElement>('[role="group"]')].find(
         (group) => group.getAttribute('aria-label') === m.reaction_reactions(),
@@ -2315,7 +2322,9 @@ test('a personal read cannot replace the composed page account or its denied adv
     page.composed = composed;
     await route.settlePage(0, page);
     expect(personalReads).toHaveLength(0);
-    expect(route.host.querySelector<HTMLButtonElement>('button[data-slot="feed-reply-action"]')?.disabled).toBe(true);
+    expect(
+      route.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)?.disabled,
+    ).toBe(true);
   } finally {
     await route.dispose();
   }
