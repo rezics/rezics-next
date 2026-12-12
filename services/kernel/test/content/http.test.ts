@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import type { KernelClient } from '@rezics/client';
-import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { isProblemSchema } from '../../src/http/openapi.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -73,15 +73,7 @@ describe('content HTTP with native database adapters', () => {
       writeRate: createWriteRateLimiter({ secret: 'content-http-test-only-secret-at-least-32-bytes' }),
     });
     anonymousApp = createKernel({ pool: db.pool, routeKey, tokens });
-    const policy = await readPublicationPolicy(
-      db.pool,
-      { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
-      Date.now() + 10_000,
-    );
-    if (!policy) throw new Error('Missing Global discussion policy');
-    boardId = policy;
-    await fixture.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
-    await fixture.grant(actor.accountId, 'board:read', { route: 0, id: boardId });
+    boardId = await grantGlobalDiscussion(fixture);
   });
   afterAll(async () => {
     await fixture?.close();
