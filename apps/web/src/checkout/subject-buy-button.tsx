@@ -1,6 +1,7 @@
 import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
+import { cn } from '@rezics/ui/utils';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -33,20 +34,38 @@ export function SubjectBuyButton({
       UUID.test(offer.id) &&
       hasPurchaseTerms(offer.moneyUnit, offer.taxBehavior, capturedBenefit(offer.contentEdition, offer.targetSubjectId)),
   );
-  const external = channels.flatMap(({ platform, url, market, language, itemId }, index) => {
+  const external = channels.flatMap(({ platform, url, market, language, itemId, listing }, index) => {
     const destination = purchaseDestination(url);
     if (!destination || !platform.trim()) return [];
+    const outbound = {
+      target: '_blank',
+      rel: 'noreferrer noopener nofollow ugc',
+      onClick: listing?.navigate,
+      onAuxClick: listing?.navigate,
+    };
     return [
-      <a key={index} className={row} href={destination.href} rel="noreferrer noopener nofollow ugc">
-        <span className="grid min-w-0 gap-1">
-          <bdi className="font-semibold">{platform}</bdi>
-          {(market || language || itemId) && <bdi>{[market, language, itemId].filter(Boolean).join(' · ')}</bdi>}
-          <bdi dir="ltr" className="text-muted-foreground">
-            {destination.host}
-          </bdi>
-        </span>
-        <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
-      </a>,
+      <div key={index} className="min-w-0">
+        <a className={row} href={destination.href} {...outbound}>
+          <span className="grid min-w-0 gap-1">
+            <bdi className="font-semibold">{platform}</bdi>
+            {(market || language || itemId) && <bdi>{[market, language, itemId].filter(Boolean).join(' · ')}</bdi>}
+            <bdi dir="ltr" className="text-muted-foreground">
+              {destination.host}
+              {listing?.path}
+              {listing?.ordinal && ` (${listing.ordinal})`}
+            </bdi>
+          </span>
+          <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+        </a>
+        {listing?.sources.map((value) => {
+          const source = purchaseDestination(value);
+          return source ? (
+            <a key={value} className={cn(row, 'justify-start text-xs text-primary')} href={source.href} {...outbound}>
+              {m.subject_source({}, { locale })} <bdi dir="ltr">{source.host}</bdi>
+            </a>
+          ) : null;
+        })}
+      </div>,
     ];
   });
   if (!native.length && !external.length) return null;
@@ -74,6 +93,9 @@ export function SubjectBuyButton({
         </a>
       ))}
       {includeStores && external}
+      {includeStores && external.length > 0 && (
+        <p className="max-w-xs p-3 text-xs text-muted-foreground">{m.game_reader_external_notice({}, { locale })}</p>
+      )}
     </div>
   );
   return (
@@ -83,7 +105,7 @@ export function SubjectBuyButton({
           data-slot="button"
           href={offerReviewHref(single, locale)}
           onClick={check}
-          className={buttonVariants({ className: primary })}
+          className={cn(buttonVariants(), primary)}
           aria-label={nativeTitle}
         >
           {buy}
@@ -107,7 +129,7 @@ export function SubjectBuyButton({
           <Button
             type="button"
             aria-label={title}
-            className="h-auto min-h-11 w-11 shrink-0 rounded-s-none before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-primary-foreground/40 relative"
+            className="relative h-auto min-h-11 w-11 shrink-0 rounded-s-none before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-primary-foreground/40"
           >
             <ChevronDown aria-hidden="true" className="size-4" />
           </Button>

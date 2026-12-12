@@ -135,9 +135,10 @@ next to their own actions. Buy appears only when the current Subject has an acti
   Buy first asks which REZICS offer to review. The arrow lists REZICS offers first, then external stores.
 - With only external stores, **both** controls open the chooser, even for one store. Each link shows the
   platform, actual HTTPS host and available market, language and item details. The store receives no
-  referrer. Returning with Back keeps the original Subject or Zone address.
+  referrer. External sites open separately and leave the original Subject or Zone address in place.
 - [Channel selection](subject-purchase-channels.ts) uses the current Subject's visible, best-ranked
-  `rezics:distributedOn` statements. Each row needs a disclosed Platform label and one safe
+  `rezics:distributedOn` statements in the current relation preview. Rank applies independently per
+  platform and market slot. Each row needs a disclosed Platform label and one safe
   `rezics:purchaseUrl`. Qualifiers stay on that statement. Market and language labels come from the
   related Subject and the listing language respectively. A related work or representative edition
   cannot supply a store for this Subject.

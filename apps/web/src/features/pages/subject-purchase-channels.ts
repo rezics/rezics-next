@@ -26,7 +26,16 @@ export function subjectPurchaseChannels(
 ): PurchaseChannel[] {
   const channels: PurchaseChannel[] = [];
   const seen = new Set<string>();
-  for (const row of bestRank(statements)) {
+  // A preferred value wins only inside its own relation slot, before checking visibility.
+  const slots = new Map<string, Stmt[]>();
+  for (const row of statements) {
+    if (row.value.type !== 'value' || typeof row.value.content !== 'string') continue;
+    const key = JSON.stringify([row.value.content, qualifier(row, 'rezics:market', 'wikibase-item')]);
+    const slot = slots.get(key);
+    if (slot) slot.push(row);
+    else slots.set(key, [row]);
+  }
+  for (const row of Array.from(slots.values()).flatMap(bestRank)) {
     if (
       row.property.id !== 'rezics:distributedOn' ||
       row.property.data_type !== 'wikibase-item' ||
@@ -44,7 +53,8 @@ export function subjectPurchaseChannels(
     const marketId = qualifier(row, 'rezics:market', 'wikibase-item');
     const languageId = qualifier(row, 'schema:inLanguage', 'string');
     if (!platform || !destination || itemId === null || marketId === null || languageId === null) continue;
-    const market = marketId && Object.hasOwn(related, marketId) && pageText(related[marketId]?.labels, locale).text.trim();
+    const market =
+      marketId && Object.hasOwn(related, marketId) && pageText(related[marketId]?.labels, locale).text.trim();
     const language = languageId && languageName(languageId, locale);
     if ((marketId && !market) || (languageId && !language)) continue;
     const key = JSON.stringify([entry.redirect ?? row.value.content, destination.href, marketId, languageId, itemId]);

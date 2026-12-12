@@ -1776,6 +1776,25 @@ export function SubjectPage({
                         </SubjectCommunityVerificationContext.Provider>
                       </SubjectCommunityContext.Provider>
                     </SubjectCommunityRefreshContext.Provider>
+                  ) : overview &&
+                  read?.subject.type === gameReleaseType &&
+                  !page.account &&
+                  !read.account &&
+                  read.subject.context === factsContext &&
+                  releasedDefinitions &&
+                  page.catalogue?.digest ? (
+                    <GameReleaseLinks
+                      source={page}
+                      reader={page.requestedReader ?? null}
+                      realm={realm}
+                      spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
+                      subject={read.subject}
+                      locale={locale}
+                      digest={page.catalogue.digest}
+                      definitions={releasedDefinitions}
+                    >
+                      {overviewHeader}
+                    </GameReleaseLinks>
                   ) : (
                     overviewHeader
                   )}
@@ -1869,24 +1888,6 @@ export function SubjectPage({
                       locale={locale}
                       link={ContextLink}
                       {...(read.documents !== undefined ? { documents: read.documents } : {})}
-                    />
-                  ) : null}
-                  {overview &&
-                  read?.subject.type === gameReleaseType &&
-                  !page.account &&
-                  !read.account &&
-                  read.subject.context === factsContext &&
-                  releasedDefinitions &&
-                  page.catalogue?.digest ? (
-                    <GameReleaseLinks
-                      source={page}
-                      reader={page.requestedReader ?? null}
-                      realm={realm}
-                      spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
-                      subject={read.subject}
-                      locale={locale}
-                      digest={page.catalogue.digest}
-                      definitions={releasedDefinitions}
                     />
                   ) : null}
                   {overview && read && !page.account && releaseReading ? (

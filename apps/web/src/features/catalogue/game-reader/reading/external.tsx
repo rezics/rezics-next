@@ -3,7 +3,9 @@ import type { Release } from '@rezics/definitions';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ExternalLink } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type MouseEventHandler, type ReactNode, type Ref } from 'react';
+import { useFeatureSlots } from '../../../../shell/feature-slots';
+import { GameStoreContext, type PurchaseChannel } from '../../../../subject/purchase-channel';
 import { m } from '../../../../paraglide/messages.js';
 import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
 import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../external';
@@ -13,6 +15,7 @@ import { useReaderFocus } from './focus';
 type Props = {
   subject: SubjectRead['subject'];
   locale: string;
+  children?: ReactNode;
 };
 
 export function GameReleaseLinks({
@@ -54,7 +57,7 @@ export function GameReleaseLinks({
       fields={gameDestinationFields(definitions, subject.type)}
       current={reading.isCurrent}
     />
-  ) : null;
+  ) : props.children ?? null;
 }
 
 export function GameExternalLinks({
@@ -62,23 +65,44 @@ export function GameExternalLinks({
   locale,
   fields,
   current,
+  children,
 }: Props & { fields: readonly string[]; current: () => boolean }) {
   const reading = gameExternalReading(subject, fields);
-  if (!reading.links.length && !reading.version) return null;
-  return <GameActions reading={reading} current={current} locale={locale} />;
+  const { subjectPurchase } = useFeatureSlots();
+  const group = useRef<HTMLDivElement>(null);
+  const focus = useReaderFocus(current, () => group.current?.focus());
+  const stores: PurchaseChannel[] = [];
+  const links = reading.links.filter(({ property, url, sources, path, ordinal }) => {
+    // Standalone readers and the release companion have no Subject header to receive a store.
+    if (!children || !subjectPurchase?.publicRegion || property !== 'rezics:gameStoreUrl') return true;
+    stores.push({
+      platform: m.game_reader_external_store({}, { locale: locale as never }),
+      url: url.href,
+      listing: { sources: sources.map((source) => source.href), path, ordinal, navigate: focus.navigate },
+    });
+    return false;
+  });
+  return (
+    <>
+      {children && <GameStoreContext value={{ subjectId: subject.id, stores }}>{children}</GameStoreContext>}
+      {(links.length > 0 || reading.version) && (
+        <GameActions reading={{ ...reading, links }} group={group} navigate={focus.navigate} locale={locale} />
+      )}
+    </>
+  );
 }
 
 function GameActions({
   reading,
-  current,
+  group,
+  navigate,
   locale,
 }: {
   reading: ReturnType<typeof gameExternalReading>;
-  current: () => boolean;
+  group: Ref<HTMLDivElement>;
+  navigate: MouseEventHandler<HTMLAnchorElement>;
   locale: string;
 }) {
-  const group = useRef<HTMLDivElement>(null);
-  const focus = useReaderFocus(current, () => group.current?.focus());
   const o = { locale: locale as never };
   const labels = {
     'rezics:gamePlayUrl': m.game_reader_external_play({}, o),
@@ -88,8 +112,8 @@ function GameActions({
   const external = {
     target: '_blank',
     rel: 'noopener noreferrer nofollow',
-    onClick: focus.navigate,
-    onAuxClick: focus.navigate,
+    onClick: navigate,
+    onAuxClick: navigate,
   };
   return (
     <div data-slot="game-external-links" className="min-w-0 space-y-2 wrap-anywhere" tabIndex={-1} ref={group}>

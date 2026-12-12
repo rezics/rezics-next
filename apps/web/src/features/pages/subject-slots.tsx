@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
 import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
-import type { PurchaseChannel } from '../../subject/purchase-channel';
+import { GameStoreContext, purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from './subject-visit-navigation';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -60,6 +60,7 @@ export function SubjectPurchaseSlot({
   region?: 'both' | 'public' | 'private';
 }) {
   const { subjectPurchase } = useFeatureSlots();
+  const game = useContext(GameStoreContext);
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -69,11 +70,12 @@ export function SubjectPurchaseSlot({
   const PublicRegion = region === 'private' ? undefined : subjectPurchase.publicRegion;
   const privateRegion = region === 'public' ? undefined : subjectPurchase.privateRegion;
   if (!PublicRegion && !privateRegion) return null;
+  const channels = purchaseChannels(context.channels, game?.subjectId === context.subjectId ? game.stores : []);
   const publicContext = Object.freeze({
     subjectId: context.subjectId,
     subjectType: context.subjectType,
     locale: context.locale,
-    ...(context.channels?.length ? { channels: context.channels } : {}),
+    ...(channels.length ? { channels } : {}),
   });
   return (
     <PurchaseContext.Provider value={publicContext}>

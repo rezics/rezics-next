@@ -185,7 +185,9 @@ export function SubjectOffersView({
       <div className="flex min-w-0 flex-col gap-2">
         {buy}
         {compact ? (
-          <NativeDisclosure label={m.subject_purchase_heading({}, { locale: language })}>{choices}</NativeDisclosure>
+          <NativeDisclosure label={m.subject_purchase_heading({}, { locale: language })} open={Boolean(onRestart)}>
+            {choices}
+          </NativeDisclosure>
         ) : (
           choices
         )}

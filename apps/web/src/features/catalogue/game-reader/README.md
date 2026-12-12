@@ -43,6 +43,11 @@ Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`s
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
 exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
 
+The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
+the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
+the Store statement's source links. Standalone readers and the release companion retain direct Store links.
+Play and Download stay separate from Buy.
+
 Work actions appear before Editions. Primary edition cards open the public release overview in the same locale
 and Realm. The explicit correction link keeps the signed-in release companion and its curated installation review.
 Both read only the release's own statements and show one unambiguous version when supplied.

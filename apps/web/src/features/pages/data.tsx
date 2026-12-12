@@ -840,6 +840,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             if (
               part.property.data_type === 'url' &&
               !isGameDestinationProperty(part.property.id) &&
+              part.property.id !== 'rezics:purchaseUrl' &&
               part.value.type === 'value' &&
               typeof part.value.content === 'string'
             )
