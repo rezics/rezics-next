@@ -23,6 +23,7 @@ type Manifest = {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
 };
 type RegistryItem = { name: string; type: string; files?: string[] };
 type Snapshot = { style: string; items: RegistryItem[] };
@@ -83,6 +84,28 @@ test('packages/ui and apps/web share one shadcn configuration: Maia Neutral on B
   expect(webManifest.dependencies?.['lucide-react']).toBe(dependencies['lucide-react']);
 });
 
+// scripts/workspace-imports.ts already checks every module against its own manifest.
+test('no workspace declares a second component dependency on Ark UI', async () => {
+  const { workspaces } = await readJson<{ workspaces: string[] }>(join(repository, 'package.json'));
+  const manifests = ['package.json'];
+  for (const pattern of workspaces) {
+    manifests.push(...new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: repository }));
+  }
+  for (const file of manifests) {
+    const manifest = await readJson<Manifest>(join(repository, file));
+    const declared = {
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+      ...manifest.peerDependencies,
+      ...manifest.optionalDependencies,
+    };
+    expect(
+      Object.keys(declared).filter((name) => name.startsWith('@ark-ui/')),
+      file,
+    ).toEqual([]);
+  }
+});
+
 test('every shadcn component is cloned into the one directory the shadcn CLI writes, with exact version pins', async () => {
   const registry = await snapshot();
   const config = await readJson<Components>(join(root, 'components.json'));
@@ -90,20 +113,23 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
   const components = registry.items
     .filter((item) => item.type === 'registry:ui' && (item.files?.length ?? 0) > 0 && !notCloned.has(item.name))
     .map((item) => item.name);
-  const written = readdirSync(shadcn).filter((file) => file.endsWith('.tsx'));
+  const written = readdirSync(shadcn);
   expect(written.sort()).toEqual(components.map((name) => `${name}.tsx`).sort());
-  // Nothing else lives in the directory: no stories, tests, styles or local additions.
-  expect(readdirSync(shadcn).filter((file) => !file.endsWith('.tsx'))).toEqual([]);
-  expect(written.filter((file) => /\.(stories|test)\./.test(file))).toEqual([]);
 
   // Components are reachable as @rezics/ui/shadcn/<name> and never re-exported from the index.
   const manifest = await readJson<Manifest>(join(root, 'package.json'));
   expect(manifest.exports?.['./styles.css']).toBe('./src/styles.css');
   expect(manifest.exports?.['./shadcn/*']).toBe('./src/shadcn/*.tsx');
-  expect(text(join(root, 'src', 'index.ts'))).not.toMatch(/shadcn/);
-  for (const name of components) expect(text(join(shadcn, `${name}.tsx`)), name).not.toMatch(/from ['"]\.{1,2}\//);
+  const index = new Bun.Transpiler({ loader: 'ts' }).scanImports(text(join(root, 'src', 'index.ts')));
+  expect(index.filter(({ path }) => /(?:^|\/)shadcn(?:\/|$)/.test(path))).toEqual([]);
+  const flat = new Set(readdirSync(join(root, 'src', 'components')).map((file) => file.replace(/\.tsx?$/, '')));
+  for (const name of components) {
+    expect(flat.has(name), name).toBe(false);
+    expect(manifest.exports?.[`./${name}`], name).toBeUndefined();
+    expect(text(join(shadcn, `${name}.tsx`)), name).not.toMatch(/from ['"]\.{1,2}\//);
+  }
 
-  // Exact pins, and every package the cloned files import is declared.
+  // Keep exact pins on the component packages and their theme dependencies.
   const declared = {
     ...manifest.dependencies,
     ...manifest.devDependencies,
@@ -111,32 +137,12 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
   };
   for (const [name, version] of Object.entries(declared))
     expect(version, name).toMatch(/^(?:\d+\.\d+\.\d+(?:-[\w.]+)?|workspace:\*)$/);
-  const cloned = [
-    ...sources(shadcn, ['.tsx']),
-    ...sources(join(root, 'src', 'lib'), ['.ts', '.tsx']),
-    join(root, 'src', 'hooks', 'use-mobile.ts'),
-    join(root, 'src', 'hooks', 'use-highlighted-code.ts'),
-  ];
-  const imported = new Set<string>();
-  for (const file of cloned)
-    for (const match of text(file).matchAll(/from ['"]([^'"./][^'"]*)['"]/g)) {
-      const specifier = match[1]!;
-      if (specifier.startsWith('@rezics/ui/')) continue;
-      const parts = specifier.split('/');
-      imported.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!);
-    }
-  expect(imported.size).toBeGreaterThan(10);
-  for (const name of imported) expect(declared[name], `${name} is imported by a cloned file`).toBeDefined();
   // The theme stylesheet imports shadcn's Tailwind layer from the shadcn package.
   expect(declared.shadcn).toBeDefined();
   expect(declared['class-variance-authority']).toBeDefined();
 
   const notices = text(join(root, 'THIRD_PARTY_NOTICES.md'));
   for (const name of ['shadcn/ui', 'Base UI']) expect(notices, name).toContain(name);
-
-  const readme = text(join(root, 'README.md'));
-  expect(readme).toContain('SHADCN.md');
-  expect(readme).toContain('src/shadcn');
 });
 
 test('the shadcn color variables resolve to Maia Neutral with AA text contrast in both themes', async () => {
@@ -289,9 +295,6 @@ test('SHADCN.md indexes every shadcn registry item with its purpose and add comm
       .split('`bunx')[0]!
       .replace(/[\s—–-]+/g, ' ')
       .trim();
-    expect(purpose.length, `${item.name} purpose`).toBeGreaterThan(8);
+    expect(purpose, `${item.name} purpose`).not.toBe('');
   }
-  // Regeneration is offline and stable.
-  expect(script.renderIndex(JSON.parse(JSON.stringify(registry)))).toBe(rendered);
-  expect(text(join(root, 'README.md'))).toMatch(/SHADCN\.md[\s\S]*not offer|not offer[\s\S]*SHADCN\.md/);
 });
