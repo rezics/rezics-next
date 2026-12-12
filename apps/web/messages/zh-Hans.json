@@ -11756,6 +11756,8 @@
   "revision_return_to_history": "返回修订历史",
   "revision_return_unavailable": "此修订在此标签页中没有历史选择。先前的选择无法恢复。当前讨论串的链接只在可用时显示。",
   "revision_return_unsupported": "不能从此处在同一标签页返回此修订。请从当前讨论串重新开始历史记录，然后在此打开该修订。",
+  "rm_admit_my_account_id": "我的账号 ID",
+  "rm_admit_private_share": "如需加入，请复制此 ID，私下发给 Realm 所有者。",
   "route_error_description": "无法加载此页面。你可以重试或前往其他页面。",
   "route_loading_description": "页面加载中。你仍可使用导航。",
   "route_loading_detail": "正在加载详细内容…",

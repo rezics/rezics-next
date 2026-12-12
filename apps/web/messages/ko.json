@@ -11756,6 +11756,8 @@
   "revision_return_to_history": "수정 기록으로 돌아가기",
   "revision_return_unavailable": "이 탭에는 이 수정본의 기록 선택이 없습니다. 이전 선택은 복원할 수 없습니다. 현재 스레드로 가는 링크는 사용할 수 있을 때만 나타납니다.",
   "revision_return_unsupported": "여기서는 이 수정본으로 같은 탭에서 돌아갈 수 없습니다. 현재 스레드에서 기록을 다시 시작한 다음, 여기서 수정본을 여세요.",
+  "rm_admit_my_account_id": "내 계정 ID",
+  "rm_admit_private_share": "가입하려면 이 ID를 복사해 Realm 소유자에게 비공개로 전달하세요.",
   "route_error_description": "페이지를 불러오지 못했습니다. 다시 시도하거나 다른 페이지로 이동할 수 있습니다.",
   "route_loading_description": "페이지를 불러오고 있습니다. 탐색 메뉴는 계속 사용할 수 있습니다.",
   "route_loading_detail": "상세 정보 불러오는 중…",
