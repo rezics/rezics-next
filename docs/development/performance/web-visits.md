@@ -190,6 +190,12 @@ independent preferences and the existing native decisions on admitted paths. Any
 private answer must retire on withdrawal. Reject a gain that loses a required action,
 substitutes a stale read or moves an equal cost into another observation.
 
+The [slot](../../../apps/web/README.md#subject-library-slot) already requests the label gate for the
+same viewer. A fresh omission can avoid up to 21 further entry reads. An admitted entry may start
+later by the residual duration of the gate after the public page and credential complete. No
+additional exposure request is funded. Keep the remaining 12 Follow lookups until there is a
+current observation that cannot omit a newly admitted Realm from the person's rating sources.
+
 ## F1, F2 and R1 · Reading, returning and voting
 
 On Web `4cbd38d844ead` with Kernel `499fa3b81f485`, 178 of 199 planned steps succeeded. Three source
