@@ -1,4 +1,5 @@
 import type { Kernel } from '@rezics/client';
+import { sameManuscriptRoute } from './reporter-history/manuscript';
 
 type NativeReport = Kernel['~Routes']['v1']['reports'][':id']['get']['response'][200]['report'];
 /** Narrow the installed reporter branch; inspection is a different native response. */
@@ -36,11 +37,13 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
       record.target.kind !== 'post' &&
       record.target.kind !== 'subject' &&
       record.target.kind !== 'realm' &&
+      record.target.kind !== 'manuscript' &&
       record.target.kind !== 'account') ||
     !('id' in record.target) ||
     !isReporterStatusId(record.target.id) ||
     !('revisionId' in record) ||
     (record.revisionId !== null && (record.target.kind === 'account' || !isReporterStatusId(record.revisionId))) ||
+    (record.target.kind === 'manuscript' && !sameManuscriptRoute(record.target.id, record.revisionId)) ||
     !('reason' in record) ||
     (record.reason !== 'off_topic' &&
       record.reason !== 'inappropriate' &&
