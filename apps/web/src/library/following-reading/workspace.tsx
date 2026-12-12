@@ -90,6 +90,7 @@ export function FollowingWorkspace({
             <Link
               key={value}
               to="/library/following"
+              activeOptions={{ exact: true }}
               search={value === 'all' ? {} : { kind: value }}
               aria-current={kind === value ? 'page' : undefined}
               className={buttonVariants({ variant, className: filterClass })}

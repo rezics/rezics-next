@@ -99,6 +99,7 @@ test('native reads select a complete kind, retain it on stale restart, and omit 
 
 test('unavailable kind retires inspection and destinations without presenting an empty population', async () => {
   const { mountFollowing, follow, page } = await import('./helpers/following-reading');
+  const { m } = await import('../src/paraglide/messages.js');
   const row = follow('realm');
   row.destination = { kind: 'realm', realmId: row.targetId, address: 'reading' };
   const view = await mountFollowing(page(row), async (input) => ({ ...input, result: { state: 'unavailable' } }));
@@ -108,9 +109,15 @@ test('unavailable kind retires inspection and destinations without presenting an
     await view.replace({ signedIn: true, follows: [], next: null, kindUnavailable: true });
     expect(view.host.querySelector('[role="dialog"] h2')).toBeNull();
     expect(view.host.querySelector('a[href*="/realms/"]')).toBeNull();
-    expect(view.host.querySelector('[role="alert"]')?.textContent).toContain('currently unavailable');
-    expect(view.host.textContent).not.toContain('You aren’t following');
-    expect(view.host.querySelector('nav a[aria-current="page"]')?.textContent).toBe('All kinds');
+    expect(view.host.querySelector('[role="alert"]')?.textContent).toBe(m.following_kind_unavailable());
+    expect(view.host.querySelector('[data-follow-target], [data-slot="empty-state"]')).toBeNull();
+    expect(view.host.textContent).not.toContain(m.library_following_empty());
+    expect(view.host.textContent).not.toContain(m.library_following_page_empty());
+    expect(view.host.querySelector('a[href="/en/library/follow-counts"]')).toBeNull();
+    const { within } = await import('@testing-library/dom');
+    const restart = within(view.host).getByRole('link', { name: m.library_directory_address_first_page() });
+    expect(restart.getAttribute('href')).toBe('/en/library/following');
+    expect(view.host.querySelector('nav a[aria-current="page"]')?.textContent).toBe(m.following_kind_all());
   } finally {
     await view.dispose();
   }

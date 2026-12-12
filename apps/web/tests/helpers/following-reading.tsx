@@ -46,6 +46,7 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
   for (const name of [
     'HTMLElement',
     'HTMLButtonElement',
+    'HTMLAnchorElement',
     'Element',
     'Node',
     'NodeFilter',
@@ -71,12 +72,31 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
+  const { LibraryApplicationContext } = await import('../../src/library/application');
+  const { libraryApplication } = await import('../../src/session/library-application');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../../src/kernel/viewer-exposure');
   const { MineFollowingPageView } = await import('../../src/library/mine-following-page');
   const { sessionQuery } = await import('../../src/session/query');
-  const { setLocale } = await import('../../src/paraglide/runtime.js');
-  setLocale('en', { reload: false });
+  const { getLocale, overwriteGetLocale } = await import('../../src/paraglide/runtime.js');
+  const setLocale = (locale: 'en' | 'ja') => {
+    window.document.documentElement.lang = locale;
+    window.history.replaceState(window.history.state, '', `/${locale}/library/following${window.location.search}`);
+    overwriteGetLocale(() => locale);
+  };
+  setLocale('en');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'current-csrf' });
+  const lifetime = viewerExposureLifetime(client);
+  const releaseAdmission = lifetime.subscribe(() => {});
+  const setAdmission = (admitted: string[]) => {
+    const viewer = lifetime.getSnapshot();
+    if (viewer.state !== 'signed-in') throw new Error('Expected current Following viewer');
+    client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
+      subject: viewer.observation.subject,
+      admitted,
+    });
+  };
+  setAdmission(['personal_library', 'collections']);
   let replace!: (next: MineFollowingPage) => void;
   let refreshes = 0;
   const rootRoute = createRootRoute();
@@ -105,8 +125,8 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
     routeTree: rootRoute.addChildren([route]),
     history: createMemoryHistory({ initialEntries: ['/library/following'] }),
   });
-  const host = window.document.createElement('main') as unknown as HTMLElement;
-  window.document.body.append(host);
+  const host = document.createElement('main');
+  document.body.append(host);
   const root = createRoot(host);
   const settle = async (action: () => unknown = () => {}) => {
     await act(async () => {
@@ -114,27 +134,23 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
       await new Promise((done) => setTimeout(done, 5));
     });
   };
-  const admit = async (admitted = ['personal_library', 'collections']) =>
-    settle(() =>
-      client.setQueriesData(
-        { predicate: ({ queryKey }) => queryKey[0] === 'exposure' && queryKey[1] === 'viewer' },
-        { subject: client.getQueryData(sessionQuery.queryKey)?.subject, admitted },
-      ),
-    );
+  const admit = (admitted = ['personal_library', 'collections']) => settle(() => setAdmission(admitted));
   await router.load();
   await settle(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <LibraryApplicationContext value={libraryApplication}>
+          <RouterProvider router={router} />
+        </LibraryApplicationContext>
       </QueryClientProvider>,
     ),
   );
-  await admit();
   return {
     host,
     window,
     client,
     settle,
+    setLocale,
     admit,
     router,
     get refreshes() {
@@ -159,7 +175,9 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
     },
     async dispose() {
       await settle(() => root.unmount());
+      releaseAdmission();
       client.clear();
+      overwriteGetLocale(getLocale);
       host.remove();
       await window.happyDOM.close();
       for (const [key, value] of previous) {
