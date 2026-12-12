@@ -108,6 +108,54 @@ export const Current: Story = {
     await expect(
       review.findByText(m.work_parts_candidate({ candidate: '00000000-0000-4000-8000-000000000804' })),
     ).resolves.toBeVisible();
+    await userEvent.click(draft.getByRole('button', { name: m.rwworkpart_return() }));
+    await expect(within(canvasElement).getByRole('button', { name: m.work_parts_correct() })).toHaveFocus();
+    await expect(draft.getByText(m.relation_proposed())).toBeVisible();
+  },
+};
+export const RepeatedMembership: Story = {
+  args: { scenario: 'repeated' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rows = await canvas.findAllByRole('listitem', { name: 'Volume Two' });
+    await expect(rows).toHaveLength(2);
+    const first = within(rows[0]!);
+    const second = within(rows[1]!);
+    await expect(second.getByRole('link', { name: 'https://example.org/contents/two/b' })).toBeVisible();
+    await expect(second.getByText(m.work_parts_order_missing())).toBeVisible();
+    await expect(first.queryByText(m.work_parts_order_missing())).toBeNull();
+    const missing = second.getByRole('button', { name: m.work_parts_correct() });
+    await userEvent.click(missing);
+    const unpositioned = await canvas.findByRole('region', { name: m.rw_relations_draft({ number: '1' }) });
+    await expect(missing).toHaveAttribute('aria-controls', unpositioned.id);
+    await expect(unpositioned).toHaveTextContent(m.work_parts_order_missing());
+
+    const original = first.getByRole('button', { name: m.work_parts_correct() });
+    original.focus();
+    await userEvent.keyboard('{Enter}');
+    const draft = within(await canvas.findByRole('region', { name: m.rw_relations_draft({ number: '2' }) }));
+    await expect(draft.getByRole('heading', { name: m.relation_title() })).toHaveFocus();
+    await userEvent.click(draft.getByRole('button', { name: m.relation_open() }));
+    const position = await draft.findByRole('textbox', {
+      name: pickText(bundledRelease.properties['schema:position']!.labels, getLocale()).text,
+    });
+    await userEvent.clear(position);
+    await userEvent.type(position, '2a');
+    const close = draft.getByRole('button', { name: m.work_parts_draft_close() });
+    await userEvent.click(close);
+    const question = await draft.findByRole('group', {
+      name: m.candidate_confirm_title({ action: m.work_parts_draft_discard() }),
+    });
+    await userEvent.click(within(question).getByRole('button', { name: m.candidate_cancel() }));
+    await expect(close).toHaveFocus();
+    const back = draft.getByRole('button', { name: m.rwworkpart_return() });
+    await expect(back).toHaveAttribute('aria-controls', original.id);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(original).toHaveFocus();
+    await userEvent.click(within(unpositioned).getByRole('button', { name: m.rwworkpart_return() }));
+    await expect(missing).toHaveFocus();
+    await expect(position).toHaveValue('2a');
   },
 };
 export const Partial: Story = {

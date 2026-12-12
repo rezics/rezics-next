@@ -216,6 +216,8 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => panels[0]!.textContent!.includes('Volume Ten'));
     expect(host.ownerDocument.activeElement).toBe(sliceStatus);
     expect(button(m.work_parts_more(), panels[0])).toBeUndefined();
+    expect(button(m.rwworkpart_return(), correction)).toBeUndefined();
+    expect(correction.textContent).toContain(m.work_parts_order_absent());
     expect(position.value).toBe('3');
     expect(host.contains(position)).toBe(true);
     expect(left.calls).toHaveLength(beforeMore + 2);
@@ -239,8 +241,36 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => panels[0]!.querySelector('li h2')?.textContent === 'Volume Two');
     expect(host.ownerDocument.activeElement).toBe(button(m.work_parts_restart(), panels[0]));
     expect(left.calls.at(-1)!.query).not.toHaveProperty('cursor');
+    const remounted = button(m.work_parts_correct(), panels[0]);
+    expect(button(m.rwworkpart_return(), correction).getAttribute('aria-controls')).toBe(remounted.id);
+    const beforeReturn = left.calls.length;
+    await click(m.rwworkpart_return(), correction);
+    expect(host.ownerDocument.activeElement).toBe(remounted);
+    expect(left.calls).toHaveLength(beforeReturn);
     expect(position.value).toBe('3');
     expect(right.calls).toHaveLength(0);
+
+    // The two occurrences share a holder, title, property and target. Only their statements distinguish them.
+    const repeated = workPartsFixture('repeated');
+    await show(repeated);
+    const occurrences = host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]');
+    expect(occurrences).toHaveLength(2);
+    const earlier = button(m.work_parts_correct(), occurrences[0]);
+    const later = button(m.work_parts_correct(), occurrences[1]);
+    expect(earlier.id).not.toBe(later.id);
+    expect(occurrences[0]!.textContent).not.toContain(m.work_parts_order_missing());
+    expect(occurrences[1]!.textContent).toContain(m.work_parts_order_missing());
+    await click(m.work_parts_correct(), occurrences[1]);
+    await click(m.work_parts_correct(), occurrences[0]);
+    const laterDraft = host.ownerDocument.getElementById(later.getAttribute('aria-controls')!)!;
+    expect(laterDraft.textContent).toContain(m.work_parts_order_missing());
+    await click(m.rwworkpart_return(), laterDraft);
+    expect(host.ownerDocument.activeElement).toBe(later);
+    await click(m.work_parts_draft_close(), laterDraft);
+    expect(host.ownerDocument.activeElement).toBe(later);
+    expect(later.hasAttribute('aria-controls')).toBe(false);
+    expect(host.ownerDocument.getElementById(earlier.getAttribute('aria-controls')!)).not.toBeNull();
+    expect(repeated.calls).toHaveLength(0);
 
     const recovery = workPartsFixture('partial');
     const seed = ready(recovery.snapshot());
@@ -483,6 +513,12 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => !!button(m.candidate_accept()));
     expect(action.calls.filter((call) => call.method === 'POST')).toEqual([post, post]);
     expect(action.receipts.size).toBe(1);
+    const submitted = button(m.work_parts_correct());
+    const submittedDraft = host.ownerDocument.getElementById(submitted.getAttribute('aria-controls')!)!;
+    await click(m.rwworkpart_return(), submittedDraft);
+    expect(host.ownerDocument.activeElement).toBe(submitted);
+    expect(host.contains(submittedDraft)).toBe(true);
+    expect(action.calls.filter((call) => call.method === 'POST')).toEqual([post, post]);
     await click(m.candidate_accept());
     expect(action.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(0);
     await click(m.candidate_accept());
