@@ -8,6 +8,7 @@ import { HostedReleaseActivationVisit, preparedActivationReview } from './hosted
 import { HostedReleaseActivationView } from './hosted-release-activation-view';
 import { activationCopy } from './hosted-release-activation-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
+import { sealedStageLocator } from './hosted-release-preparation-locator';
 
 export type HostedReleaseActivationBinding = {
   source: HistoricalReaderSource;
@@ -28,8 +29,28 @@ export function HostedReleaseActivationEntry(props: Props) {
   useEffect(() => {
     if (!review) return;
     const visit = new HostedReleaseActivationVisit({ owner, review, locale, source, csrfToken, native });
+    const locator = sealedStageLocator(owner);
+    // A historical stage can still recover a receipt. Never suggest it as a new release of a changed Book.
+    if (visit.isCurrent()) {
+      if (
+        owner.item.headRevisionId === review.expectedHeadRevisionId &&
+        owner.item.publicationId === review.expectedPublicationId
+      )
+        locator.remember(review.stageId);
+      else locator.forget(review.stageId);
+    }
+    const stop = visit.subscribe(() => {
+      const state = visit.snapshot();
+      if (state.kind === 'active' && state.receipt && visit.isCurrent()) {
+        locator.forget(review.stageId);
+        stop();
+      }
+    });
     setMounted({ props, visit });
-    return visit.dispose;
+    return () => {
+      stop();
+      visit.dispose();
+    };
   }, [owner, prepared, review, locale, source, csrfToken, native]);
   if (!review) return <p role="alert">{releaseCopy[locale].unavailable}</p>;
   if (

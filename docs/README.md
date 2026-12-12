@@ -1,8 +1,8 @@
 # How REZICS works
 
 REZICS is a community platform where people discuss what they care about, build a shared encyclopedia
-and publish and read books. Each of these works on its own. A reader can also start with a chapter, look up
-a character, join a discussion about that character and return to the same paragraph.
+and publish and read books. Each of these works on its own. A reader can also bookmark a passage, look up
+a character, join a discussion about that character and use the bookmark to return to the same paragraph.
 
 ## Where things belong
 

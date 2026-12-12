@@ -121,16 +121,29 @@ export function RealmCommunityPolls({
   const { refetch, dataUpdatedAt } = directory;
   useEffect(() => {
     if (!openPage) return;
-    const next = Math.min(...openPage.items.map(closingTime).filter((time) => time > dataUpdatedAt));
+    // A server response can arrive after the deadline, or the reader's clock can be fast.
+    // Give an overdue open poll another server read without spinning on that same deadline.
+    const next = Math.min(
+      ...openPage.items
+        .map(closingTime)
+        .filter(Number.isFinite)
+        .map((time) => (time > dataUpdatedAt ? time + 250 : dataUpdatedAt + 30_000)),
+    );
     if (!Number.isFinite(next)) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     function schedule() {
-      const remaining = next + 250 - Date.now();
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const remaining = next - Date.now();
       if (remaining > 0) timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
       else void refetch({ cancelRefetch: false });
     }
     schedule();
-    return () => clearTimeout(timer);
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
   }, [openPage, refetch, dataUpdatedAt]);
 
   const heading = useId();

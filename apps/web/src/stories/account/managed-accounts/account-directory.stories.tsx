@@ -1,16 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { ManagedAccountsPage } from '../../../accounts/management/pages';
 import {
   archive,
   automation,
   human,
+  inventoryExample,
   organization,
   readingGroup,
   selectManagementStory,
 } from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 import { directoryLinkName, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Directory',
@@ -38,6 +41,7 @@ export const Current: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     await expect(await main.findByText(m.managed_current())).toBeVisible();
+    await expect(main.queryByRole('searchbox', { name: m.rwacclocate_scope() })).toBeNull();
     await expect(await main.findByText(m.managed_reconciling())).toBeVisible();
     await expect(main.getByRole('link', { name: directoryLinkName(organization) })).toHaveAttribute(
       'href',
@@ -70,6 +74,83 @@ export const Current: Story = {
     await expect(within(missing).queryByRole('link')).toBeNull();
     await expect(within(missing).getByText(m.rw_account_pending())).toBeVisible();
     await expect(missing.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(m.managed_reconciling());
+  },
+};
+
+function loadedDirectory() {
+  const inventory = inventoryExample();
+  inventory.organizations.next = 'groups-2';
+  inventory.organizations.items.push(
+    { account: readingGroup, role: 'member', navigation: { state: 'unavailable' } },
+    {
+      account: {
+        ...organization,
+        id: '01a1a000-0000-7000-8000-000000000109',
+        displayName: 'Bibliothèque des traductions indépendantes · 国際翻訳読書会',
+        handle: null,
+      },
+      role: 'owner',
+      navigation: { state: 'admitted' },
+    },
+  );
+  inventory.responsibilities.next = 'operators-2';
+  inventory.responsibilities.items.push({
+    account: archive,
+    accountId: archive.id,
+    reservationId: '01a1a000-0000-7000-8000-000000000110',
+    state: 'reconciling',
+    navigation: { state: 'unavailable' },
+  });
+  return inventory;
+}
+
+function DirectoryExample() {
+  const [value, replace] = useState(loadedDirectory);
+  return (
+    <PatternStory visitor="Signed In" path="/accounts">
+      <main className="mx-auto max-w-5xl p-4">
+        <ManagedAccountsPage
+          page={{ state: 'ready', value, issuer: null, organizationsAvailable: false }}
+          retry={() => replace(loadedDirectory())}
+        />
+      </main>
+    </PatternStory>
+  );
+}
+
+export const LocateLoadedAccount: Story = {
+  render: () => <DirectoryExample />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const finder = within(main.getByRole('search', { name: m.rwacclocate_scope() }));
+    const input = finder.getByRole('searchbox');
+    const operator = main.getByRole('link', { name: directoryLinkName(automation) });
+    const pending = main.getByRole('heading', { name: archive.displayName }).closest('li')!;
+    await userEvent.type(input, 'ATLAS');
+    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_organizations_title());
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_operated_title());
+    await userEvent.keyboard('{Enter}');
+    await expect(operator).toHaveFocus();
+    await userEvent.clear(input);
+    await userEvent.type(input, '@night-train');
+    await userEvent.click(finder.getByRole('button', { name: m.reader_find_next() }));
+    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_reconciling());
+    await userEvent.click(finder.getByRole('button', { name: m.rwacclocate_jump() }));
+    await expect(pending).toHaveFocus();
+    await expect(within(pending).queryByRole('link', { name: directoryLinkName(archive) })).toBeNull();
+    await userEvent.click(finder.getByRole('button', { name: m.profile_activity_search_clear() }));
+    await expect(input).toHaveFocus();
+    await userEvent.type(input, '翻訳');
+    await expect(finder.getByRole('status')).toHaveTextContent('Bibliothèque');
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.type(input, '@not-here');
+    await expect(finder.getByRole('status')).toHaveTextContent(m.rw_access_no_matches());
+    await expect(finder.queryByRole('button', { name: m.rwacclocate_jump() })).toBeNull();
+    await expect(operator).toBeVisible();
+    await userEvent.click(main.getByRole('button', { name: m.managed_refresh() }));
+    await expect(main.getByRole('searchbox')).toHaveValue('');
   },
 };
 export const Empty: Story = {

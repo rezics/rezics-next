@@ -6,9 +6,11 @@ import { realmReadingSelection, realmShelfReturn } from '../realm-reading-return
 import type { PublishedSubject, RealmHome } from '../realm-page-model';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useShelfList } from '../realm-queries';
+import { CategoryLocator } from './category-locator';
 import { CategoryRow } from './category-row';
 import { categoryPresentation } from './category-presentation';
 import { RealmShelfSection } from './shelf-section';
+import { CategoryReference } from './tag-reference';
 
 export function CategoryShelf({
   category,
@@ -88,6 +90,8 @@ export function CategoryShelf({
     returnTo,
   ]);
   const ready = Boolean(shelf.continuation || shelf.failure);
+  const identity = shelf.category?.key === category && !shelf.failure ? shelf.category : null;
+  const confirmed = () => Boolean(identity && current() && !shelf.busy && shelf.continuation?.current());
   return (
     <RealmShelfSection
       node={category}
@@ -107,8 +111,22 @@ export function CategoryShelf({
         <p className="min-w-0 flex-1 basis-56 text-sm leading-relaxed text-muted-foreground">
           {presentation.guide()}
         </p>
-        {shelf.category?.key === category && !shelf.failure ? <Follow targetId={shelf.category.id} /> : null}
+        {identity && (
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+            <Follow targetId={identity.id} />
+            {confirmed() && <CategoryReference category={category} path={returnTo} current={confirmed} />}
+          </div>
+        )}
       </div>
+      {identity && (
+        <CategoryLocator
+          key={JSON.stringify([realm.id, locale, identity.id])}
+          items={shelf.items}
+          locale={locale}
+          category={category}
+          current={current}
+        />
+      )}
       {shelf.items.length ? (
         <ul role="list" aria-label={title} className="min-w-0 sm:space-y-1">
           {shelf.items.map((subject) => (
