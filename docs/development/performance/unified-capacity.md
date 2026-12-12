@@ -609,7 +609,7 @@ The [lock samples](models/layout_homes.csv) give lower bounds of 6/20, 4/20,
 4/20 and 12/19 for shared pages. The last arm missed one sample. The index
 grew 7.86 times. Create retries and cost changed sign on reversal. Reject the
 layout change. Keep [resource samples](models/layout_resources.csv) and the
-[commit-to-proof intervals](models/layout_births.csv) with their own arms.
+[publication and Search intervals](models/layout_births.csv) with their own arms.
 
 ##### Who detects the retry?
 

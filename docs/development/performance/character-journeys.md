@@ -327,6 +327,26 @@ locator work. Only four of the 34 remaining conflicts were inside the original
 100 ms. Even if those four were free to correct within their observed times,
 854 of 1,008 Overviews would still be late or unusable.
 
+### When a Character has no discussion yet
+
+A contributor can publish a sourced Character before a Realm or discussion exists.
+Do not make a visitor restart a still-empty discussion solely because a receiver
+advanced the Subject home. [Content](../../../services/kernel/src/content/README.md)
+compares both authorized observations and the original candidate anchor. Only a
+raw empty, unfiltered first Global discussion can repeat the same bounded range
+on the final Subject snapshot. A change in security revision, label, visibility,
+place, authority or epoch disqualifies it. Even one new concealed key prevents
+confirmation. Use the actual final reference for context, entry and session.
+
+The archive lacks raw counts, the intermediate anchor and security revisions.
+Assume for a ceiling that all 85 position losses meet these conditions. That
+would add 51 range reads over 273,083 control submissions and 34 over 272,769
+inline. Holding elapsed time fixed would allow at most 118 and 154 pages under
+100 ms, gains of six and four. The separate loss of posting advice remains open.
+Reject any recovered response without an identical second range on the final
+authorized snapshot, unchanged posting evidence and the actual committed source.
+Count empty retries, active changes, direct links and worker work separately.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers

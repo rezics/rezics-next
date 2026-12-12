@@ -2773,9 +2773,23 @@ Subject/place observation captured before foreign-home work; `finish()` repeats 
 all page or action work is complete.
 Preparation releases the Subject home before opening the Realm home. After bounded native candidate disclosure,
 `finish` repeats ordinary Realm/Subject reads and compares the actual observations, including the Semantic source
-component and Realm head. A current denial returns 404; a changed observation returns the ordinary 503
+component and Realm head. A current denial returns 404. A changed observation normally returns the ordinary 503
 `dependency_unavailable` problem, preserving the caller's input cursor for retry. Operational failures propagate;
 they cannot become a missing label or a successful empty page. The Author list keeps its existing response schema.
+
+A raw empty, unfiltered first Global discussion can establish a new empty result at the final Subject
+position. This applies only after both posting entries are current with matching authority. The original
+and final Subject, selected label, visibility, security revision and place must still agree. Initial
+context, candidate and final context must show one active home and epoch in nondecreasing order.
+Only a strict advance can trigger the additional lookup. Confirm the identical native first range once
+on the fresh authorized final Subject snapshot. A single new raw key, even a concealed one, fails the
+page. The first lookup returned no rows, so both lookups together still return at most four times the
+requested limit in raw keys. No second checkout, cursor advance or candidate disclosure is allowed.
+
+The final partition row anchors the result and session. Use its actual Subject source in both context
+and entry, retaining the original policy and Access observations. A conflicting observation on that
+home still fails the page. Never apply this rule to a filtered or continued page, a review, a Realm,
+a combined community feed, or an empty response produced by suppressing candidates.
 
 For example, a readable unlabeled empty Global review page has
 `{threads:[],next:null,reactionsAsOf:null,context:{subject:{id,label:null,source:{partition,epoch,position}},place:{kind:"global",id},kind:"review"}}`.
