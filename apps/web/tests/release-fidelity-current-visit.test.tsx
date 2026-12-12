@@ -1,4 +1,4 @@
-import { chooseSelect } from './select-interaction';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState } from 'react';
@@ -96,7 +96,10 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
   let setContext: (context: string) => void;
   const host = window.document.createElement('div');
   window.document.body.append(host);
-  host.addEventListener('click', (event) => event.preventDefault());
+  host.addEventListener('click', (event) => {
+    if (event.target instanceof window.Element && event.target.closest('a[href]')) event.preventDefault();
+  });
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -120,7 +123,9 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
   const render = () =>
     root.render(
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <PageVisitBinding>
+          <RouterProvider router={router} />
+        </PageVisitBinding>
       </QueryClientProvider>,
     );
   await act(async () => {
@@ -145,8 +150,9 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
     stream: async (key: string) => {
       const label = streamLabels.get(key);
       if (!label) throw new Error(`Missing stream: ${key}`);
-      const trigger = host.querySelector('[data-slot="release-related"] [role="combobox"]')!;
-      if (trigger.textContent !== label) await chooseSelect(trigger as unknown as HTMLElement, label);
+      const trigger = host.querySelector<HTMLElement>('[data-slot="release-related"] [role="combobox"]')!;
+      if (selectValue(trigger) !== key) await chooseSelect(trigger, label);
+      expect(selectValue(trigger)).toBe(key);
     },
     context: async (next: string) => {
       await act(async () => {
@@ -171,11 +177,17 @@ test('selected Context release visit keeps exact duplicate occurrence, date, evi
   try {
     await visit.stream('forward:rezics:releaseSupersedes');
     await visit.click(visit.button(m.release_fidelity_next({}, o)));
-    await eventually(() =>
-      expect(visit.host.querySelectorAll('[data-slot="release-related"] ul > li')).toHaveLength(2),
-    );
-    await visit.click(visit.host.querySelector('[data-slot="release-related"] ul > li button')!);
-    await eventually(() => expect(visit.host.querySelector('[data-slot="release-detail-facts"]')).not.toBeNull());
+    const rows = () => visit.host.querySelectorAll<HTMLElement>('[data-slot="release-related"] > ul > li');
+    await eventually(() => expect(rows()).toHaveLength(2));
+    const first = rows()[0]!;
+    const occurrence = first.querySelector<HTMLElement>('[data-release-occurrence]')!.dataset.releaseOccurrence;
+    expect(occurrence).toBeTruthy();
+    const sibling = rows()[1]!.querySelector<HTMLElement>('[data-release-occurrence]')!.dataset.releaseOccurrence;
+    expect(sibling).toBeTruthy();
+    expect(sibling).not.toBe(occurrence);
+    await visit.click(first.querySelector('[data-release-inspect]')!);
+    await eventually(() => expect(rows()[0]!.querySelector('[data-slot="release-detail-facts"]')).not.toBeNull());
+    expect(rows()[1]!.querySelector('[data-slot="release-detail"]')).toBeNull();
     expect(visit.host.textContent).toContain('Original work 原作');
     expect(visit.host.querySelector('[data-slot="release-context"]')?.textContent).toContain(selectedContext);
     expect(visit.host.textContent).toContain(m.release_fidelity_date_tba({}, o));
@@ -184,7 +196,7 @@ test('selected Context release visit keeps exact duplicate occurrence, date, evi
     expect(visit.host.textContent).toContain('https://vndb.org/r200');
     expect(visit.host.textContent).toContain('https://vndb.org/r123');
     expect(visit.host.querySelector('[data-slot="release-work"] a[href*="/subjects/"]') === null).toBe(true);
-    const link = visit.host.querySelector<HTMLAnchorElement>('[data-slot="release-related"] li a')!;
+    const link = rows()[0]!.querySelector<HTMLAnchorElement>('[data-slot="list-row-link"]')!;
     const destination = new URL(link.href);
     expect(destination.searchParams.get('context')).toBe(selectedContext);
     const back = destination.searchParams.get('via')!;
@@ -203,6 +215,9 @@ test('selected Context release visit keeps exact duplicate occurrence, date, evi
     expect(data.calls.find((call) => call.path.endsWith(source))?.session).toBeNull();
     expect(data.calls.every((call) => !oldSession || call.session !== oldSession)).toBe(true);
     expect(visit.host.querySelectorAll('[aria-current="location"]')).toHaveLength(1);
+    expect(rows()[0]!.dataset.selectedOccurrence).toBe(occurrence);
+    expect(visit.window.document.activeElement).toBe(rows()[0]!.querySelector('[data-release-inspect]'));
+    expect(rows()[1]!.hasAttribute('aria-current')).toBe(false);
     data.remove();
     data.calls.length = 0;
     await act(async () => {

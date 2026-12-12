@@ -61,7 +61,6 @@ function GrantPermissions({ grant }: { grant: Grant }) {
         <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-primary">
           {m.access_review_expansion()} ({grant.actions.length})
         </NativeDisclosureSummary>
-        <code className="mb-3 block break-all text-xs text-muted-foreground">{grant.role}</code>
         {grant.actions.length ? <PermissionExpansion actions={grant.actions} /> : <p>{m.access_role_unavailable()}</p>}
       </details>
     );
@@ -174,6 +173,7 @@ export function GrantList({
                         ...(subject.kind !== 'active_accounts'
                           ? [[m.access_identity_subject_id(), subject.id] as const]
                           : []),
+                        ...(grant.role ? [[m.access_named_role(), grant.role] as const] : []),
                         [m.access_identity_valid(), grant.valid],
                       ]}
                     />

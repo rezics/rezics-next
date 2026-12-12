@@ -571,18 +571,31 @@ test('late reservation recovery cannot survive cancellation, removal, replacemen
   }
 });
 
-test('a known reservation without an injected resume binding stays unknown instead of reserving another upload', async () => {
+test('an unavailable resume keeps the reservation and preview without reserving another upload', async () => {
   const editor = recoveryEditor();
   const boundary = await mountedRecovery(editor, false);
   await submit(boundary.controller);
   boundary.calls[0]!.result.reject(refusal('unavailable', 'retained-reservation'));
   await settle();
-  boundary.controller.retry();
-  expect(boundary.calls).toHaveLength(1);
-  expect(boundary.controller.canRetry()).toBe(false);
-  expect(boundary.controller.snapshot()).toMatchObject({ phase: 'error', url: boundary.created[0] });
-  expect(editor.snapshot().draft?.avatar).toEqual(profile().avatar);
-  boundary.disconnect();
+  try {
+    expect(boundary.controller.canRetry()).toBe(true);
+    boundary.controller.retry();
+    expect(boundary.controller.snapshot()).toMatchObject({ phase: 'uploading', stage: 'processing' });
+    expect(boundary.controller.canRetry()).toBe(false);
+    boundary.controller.retry();
+    await settle();
+    expect(boundary.calls).toHaveLength(1);
+    expect(boundary.controller.snapshot()).toMatchObject({
+      phase: 'error',
+      stage: 'processing',
+      failure: { reason: 'unavailable' },
+      url: boundary.created[0],
+    });
+    expect(boundary.controller.canRetry()).toBe(true);
+    expect(editor.snapshot().draft?.avatar).toEqual(profile().avatar);
+  } finally {
+    boundary.disconnect();
+  }
 });
 
 test('phase deadlines retire stalled crop and upload work, close a late bitmap, and fence a successor selection', async () => {
