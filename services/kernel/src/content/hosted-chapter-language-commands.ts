@@ -35,7 +35,7 @@ export type HostedChapterLanguageInput = Readonly<{
   makeDefault?: boolean;
 }>;
 
-/** One exact association, one draft occurrence update, native receipt and owner CAS. */
+/** One draft occurrence update, native receipt and owner CAS. */
 export async function bindHostedChapterLanguage(
   deps: HostedCommandDependencies,
   actor: Actor,
@@ -108,7 +108,8 @@ export async function bindHostedChapterLanguage(
   )
     throw new InvalidHostedStructureError('The chapter has no canonical ordered draft');
   validateHostedTarget(chapter.target, catalogueId);
-  const isDefault = input.makeDefault || input.language === chapter.bodyLanguages?.defaultLanguage;
+  const previousDefault = chapter.bodyLanguages?.defaultLanguage ?? null;
+  const isDefault = input.makeDefault || input.language === previousDefault;
   if (isDefault && input.target !== null && !sameHostedTarget(input.target, chapter.target))
     throw new InvalidHostedStructureError('The canonical default target must remain unchanged');
   const revisionId = newId(route);
@@ -127,6 +128,10 @@ export async function bindHostedChapterLanguage(
     async (tx, { transactionId, time }) => {
       const current = await hostedCatalogue(tx, catalogueId, true);
       if (!current || current.head_revision_id !== input.expectedRevisionId) throw new RevisionPreconditionError();
+      // A repin changes the canonical chapter without rewriting its default binding.
+      // Freeze that choice before the new version turns it into an independent alternative.
+      if (input.makeDefault && previousDefault !== null && previousDefault !== input.language)
+        await writeHostedLanguageBinding(tx, catalogueId, occurrenceId, previousDefault, chapter.title, chapter.target);
       const version = await writeHostedLanguageBinding(
         tx,
         catalogueId,
@@ -139,7 +144,7 @@ export async function bindHostedChapterLanguage(
         ? input.language
         : input.target === null && isDefault
           ? null
-          : (chapter.bodyLanguages?.defaultLanguage ?? null);
+          : previousDefault;
       await commitHostedVersionDraftUpdate(tx, catalogueId, {
         revisionId,
         expectedRevisionId: input.expectedRevisionId,

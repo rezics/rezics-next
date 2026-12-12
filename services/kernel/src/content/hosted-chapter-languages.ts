@@ -72,22 +72,23 @@ async function bodyMetadata(
   context: ReadContext,
 ) {
   const { occurrenceId, target, selectedLanguage } = body;
-  const ordinary = await prepareHostedTargetMetadata(deps, target, context);
-  if (ordinary) return ordinary;
-  return view.kind === 'publication'
-    ? prepareHostedBookTargetMetadata(
-        deps,
-        target,
-        {
-          catalogueId: view.catalogueId,
-          publicationId: view.revisionId,
-          occurrenceId,
-          sourceRevisionId: target.revisionId,
-        },
-        context,
-        selectedLanguage,
-      )
-    : null;
+  if (view.kind === 'structure') return prepareHostedTargetMetadata(deps, target, context);
+  if ('postId' in target) {
+    const ordinary = await prepareHostedTargetMetadata(deps, target, context);
+    if (ordinary) return ordinary;
+  }
+  return prepareHostedBookTargetMetadata(
+    deps,
+    target,
+    {
+      catalogueId: view.catalogueId,
+      publicationId: view.revisionId,
+      occurrenceId,
+      sourceRevisionId: target.revisionId,
+    },
+    context,
+    selectedLanguage,
+  );
 }
 
 function bindingBody(chapter: Chapter, binding: HostedLanguageBinding): HostedSelectedBody | null {
