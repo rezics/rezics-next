@@ -1,5 +1,5 @@
+import { ResourceDetails } from '../resource-details';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ArrowLeftIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -34,12 +34,9 @@ export function savedQueryRowFragment(id: string) {
 
 export function SavedQueryReference({ id }: { id: string }) {
   return (
-    <details className="min-w-0 max-w-full text-sm">
-      <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
-        {m.library_saved_query_management_collection_id()}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.library_saved_query_management_collection_id()} className="text-sm">
       <code className="block max-w-full select-all pb-2 text-xs text-foreground [overflow-wrap:anywhere]">{id}</code>
-    </details>
+    </ResourceDetails>
   );
 }
 

@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -140,7 +140,7 @@ export function FollowingInspection({
       }
       className="min-w-0 space-y-4 wrap-anywhere"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.stopPropagation();
           close();
         }
@@ -274,10 +274,7 @@ export function FollowingInspection({
           </a>
         ) : null}
       </div>
-      <details className="group min-w-0 border-t border-border pt-2">
-        <LibraryDisclosureSummary className="py-2 text-sm text-muted-foreground outline-offset-4">
-          {m.following_reading_details()}
-        </LibraryDisclosureSummary>
+      <ResourceDetails label={m.following_reading_details()} locale={locale} className="text-sm">
         <div className="min-w-0 space-y-5 pt-3">
           <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
             <p>{reason}</p>
@@ -308,7 +305,7 @@ export function FollowingInspection({
             ) : null}
           </dl>
         </div>
-      </details>
+      </ResourceDetails>
       <Button className="ui-control" variant="outline" onClick={close}>
         {m.following_reading_return_controls()}
       </Button>

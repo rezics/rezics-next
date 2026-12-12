@@ -1,7 +1,7 @@
+import { ResourceDetails } from '../../resource-details';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { CollectionTypeOption } from '../collection-presentation';
-import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ReleasedTypeChoices } from '../collection-presentation-review/type-options';
 
 import { EvidenceDetails } from '../archive-progress-recovery/review';
@@ -47,10 +47,9 @@ function RecoveryPresentationSummary({
         </div>
       </dl>
       {choice.releaseDigest ? (
-        <details>
-          <LibraryDisclosureSummary>{m.library_archive_recovery_presentation_release()}</LibraryDisclosureSummary>
+        <ResourceDetails label={m.library_archive_recovery_presentation_release()} className="text-sm">
           <code className="break-all">{choice.releaseDigest}</code>
-        </details>
+        </ResourceDetails>
       ) : null}
     </div>
   );

@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { progressView, type ProgressLabelInput } from '../progress-label';
@@ -32,9 +32,9 @@ export function ReceivedProgress({ progress, locale }: { progress: ProgressLabel
       <p className="h-auto font-medium break-words" aria-describedby={descriptionId}>
         {view?.text ?? m.library_received_reading_value_unavailable()}
       </p>
-      <details className="min-w-0 rounded-lg bg-muted/30 p-3">
-        <LibraryDisclosureSummary className="text-sm">{m.library_labels_reading_details()}</LibraryDisclosureSummary>
-        <p id={descriptionId} className="pb-3 text-sm text-muted-foreground">
+      <p className="sr-only" id={descriptionId}>{m.library_received_reading_session_observation()}</p>
+      <ResourceDetails label={m.library_labels_reading_details()} locale={locale} className="text-sm">
+        <p className="pb-3 text-sm text-muted-foreground">
           {m.library_received_reading_session_observation()}
         </p>
         <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 text-sm">
@@ -68,7 +68,7 @@ export function ReceivedProgress({ progress, locale }: { progress: ProgressLabel
           ) : null}
         </dl>
         <p className="pt-3 text-sm text-muted-foreground">{meaning}</p>
-      </details>
+      </ResourceDetails>
     </div>
   );
 }

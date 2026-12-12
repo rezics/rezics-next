@@ -1,7 +1,7 @@
+import { ResourceDetails } from '../../resource-details';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import type { PersonalEntry, PersonalEntryObservation, PersonalEntrySourceCorrection } from '@rezics/client';
 import { m } from '../../paraglide/messages.js';
-import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { AnnotationDraft, AnnotationConfirmation, AnnotationField, AnnotationIssues } from './contract';
 import { AnnotationEditor, type AnnotationEditorRefs } from './annotation-editor';
 import { AnnotationNote, AnnotationPriority, AnnotationReview, AnnotationSaved } from './annotation-review';
@@ -332,8 +332,7 @@ export function EntryWorkspace({
                       </div>
                     </dl>
 
-                    <details className="mt-2 space-y-2 text-sm">
-                      <LibraryDisclosureSummary>{m.library_insights_exact_details()}</LibraryDisclosureSummary>
+                    <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
                       <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
                       <dl className="space-y-2">
                         {!distinguishRecords ? (
@@ -349,7 +348,7 @@ export function EntryWorkspace({
                           <dd className="break-words">{observation.recordedAt}</dd>
                         </div>
                       </dl>
-                    </details>
+                    </ResourceDetails>
 
                     <Button
                       size="sm"

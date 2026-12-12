@@ -365,6 +365,11 @@ function DynamicCollectionPageLifetime({
               ) : null}
               <CollectionReadActions
                 key={observation}
+                details={
+                  <p className="text-sm text-muted-foreground">
+                    {saved ? m.collection_presentation_dynamic_help() : m.library_collection_builtin_rule()}
+                  </p>
+                }
                 id={current.id}
                 current={() => active.current && observed.current === observation}
                 onShare={() => copyLink(`/${locale}/collections/${encodeURIComponent(current.id)}`)}
@@ -578,11 +583,6 @@ function DynamicCollectionPageLifetime({
                 isCurrent={() => active.current}
               />
             ) : null
-          }
-          details={
-            <p className="text-sm text-muted-foreground">
-              {saved ? m.collection_presentation_dynamic_help() : m.library_collection_builtin_rule()}
-            </p>
           }
         />
         <CoverSources cover={current.cover} locale={locale} />

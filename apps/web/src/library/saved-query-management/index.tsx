@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -335,10 +335,7 @@ function SavedQueryManagementLifetime({
                   </>
                 )}
               </dl>
-              <details className="min-w-0">
-                <LibraryDisclosureSummary className="rounded-md py-2 text-muted-foreground">
-                  {m.catalogue_technical_details()} · {m.library_saved_query_management_collection_id()}
-                </LibraryDisclosureSummary>
+              <ResourceDetails label={`${m.catalogue_technical_details()} · ${m.library_saved_query_management_collection_id()}`} className="text-sm">
                 <dl className="grid min-w-0 gap-2 pt-2">
                   <dt className="font-medium">{m.library_saved_query_management_collection_id()}</dt>
                   <dd className="select-text break-all font-mono">{state.intent.command.request.data.collectionId}</dd>
@@ -347,7 +344,7 @@ function SavedQueryManagementLifetime({
                   </dt>
                   <dd>{state.intent.command.request.data.revision}</dd>
                 </dl>
-              </details>
+              </ResourceDetails>
             </div>
           ) : canUpdate ? (
             <CollectionMetadataEditor

@@ -27,9 +27,10 @@ import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Menu } from '@rezics/ui/menu';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { cn } from '@rezics/ui/utils';
-import { EllipsisIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
 
 import type { CopyProfile, CopySubjectResult } from './copies-profiles';
 import { adoptCopyConflictDraft, CopyConflictReview, type ConflictReview } from './copy-conflict-review';
@@ -1018,6 +1019,23 @@ export function CopyRow({
   const guardOpen = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!canOpen?.()) event.preventDefault();
   };
+  const rowMenu = (details: MenuEntry[]) => (
+    <Menu
+      title={m.library_copy_more_actions()}
+      trigger={
+        <ContentActionTrigger
+          size="icon"
+          aria-label={m.library_copy_more_actions()}
+          ref={launcher}
+          data-copy-edit-id={onEdit ? copy.id : undefined}
+        />
+      }
+      entries={[
+        ...(onEdit ? [{ type: 'item' as const, label: m.library_copy_edit(), onSelect: () => onEdit(launcher.current) }] : []),
+        ...details,
+      ]}
+    />
+  );
   return (
     <ContentItem
       as={as}
@@ -1110,7 +1128,7 @@ export function CopyRow({
               collapseLabel={m.library_copy_note_reader_collapse_note()}
             />
           ) : null}
-          <CopyInventoryHistory copy={copy} />
+          {detailActions ? <CopyInventoryHistory copy={copy} /> : null}
         </div>
       }
       preview={
@@ -1135,30 +1153,10 @@ export function CopyRow({
               </Link>
             ) : null}
             {comparison ? <CopyInventorySelect {...comparison} title={title} /> : null}
-            {onEdit ? (
-              <Menu
-                title={m.library_copy_more_actions()}
-                trigger={
-                  <Button
-                    className="ui-touch-target"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={m.library_copy_more_actions()}
-                    ref={launcher}
-                    data-copy-edit-id={copy.id}
-                  >
-                    <EllipsisIcon aria-hidden="true" />
-                  </Button>
-                }
-                entries={[
-                  {
-                    type: 'item',
-                    label: m.library_copy_edit(),
-                    onSelect: () => onEdit(launcher.current),
-                  },
-                ]}
-              />
+            {hasUnresolvedHistory(copy) ? (
+              <CopyInventoryHistory copy={copy} triggerRef={launcher} renderMenu={rowMenu} />
+            ) : onEdit ? (
+              rowMenu([])
             ) : null}
           </div>
         )

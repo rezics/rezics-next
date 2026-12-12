@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from './disclosure-summary';
+import { ResourceDetails } from '../resource-details';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { CollectionFilterParams } from './collection-filter-params';
 import { collectionFilterAddress } from './collection-filter-params';
@@ -71,8 +71,7 @@ export function CollectionFilterAddressState({
           </div>
         </div>
       ) : null}
-      <details>
-        <LibraryDisclosureSummary>{m.collection_filter_address_inspect()}</LibraryDisclosureSummary>
+      <ResourceDetails label={m.collection_filter_address_inspect()} className="text-sm">
         <a className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })} href={original}>
           {m.collection_filter_address_original()}
         </a>
@@ -88,7 +87,7 @@ export function CollectionFilterAddressState({
           ))}
         </ul>
         {Object.keys(params.selectedLabels).length ? <p>{m.collection_filter_address_labels()}</p> : null}
-      </details>
+      </ResourceDetails>
     </div>
   );
 }

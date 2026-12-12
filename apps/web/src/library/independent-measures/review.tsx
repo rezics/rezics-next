@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { IndependentMeasure, MeasureEdit } from './contract';
@@ -67,8 +67,7 @@ export function IndependentMeasuresReview({
           </Button>
         ) : null}
       </div>
-      <details className="text-sm text-muted-foreground">
-        <LibraryDisclosureSummary>{m.library_progress_details()}</LibraryDisclosureSummary>
+      <ResourceDetails label={m.library_progress_details()} className="text-sm">
         <p>{m.library_progress_measures_shared_revision({ revision })}</p>
         <ul className="mt-2 space-y-1">
           {measures.map((measure) => (
@@ -77,7 +76,7 @@ export function IndependentMeasuresReview({
             </li>
           ))}
         </ul>
-      </details>
+      </ResourceDetails>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { hostedBookHref } from '../books/reader/address';
@@ -1883,10 +1884,7 @@ function SessionEditor({
           </dl>
         ) : null}
         {session.meaning !== 'known' ? (
-          <details className="text-sm text-muted-foreground">
-            <LibraryDisclosureSummary className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.library_progress_details()}
-            </LibraryDisclosureSummary>
+          <ResourceDetails label={m.library_progress_details()} className="text-sm">
             <dl className="grid min-w-0 grid-cols-2 gap-3">
               <div>
                 <dt>{m.library_progress_mode()}</dt>
@@ -1901,7 +1899,7 @@ function SessionEditor({
                 </dd>
               </div>
             </dl>
-          </details>
+          </ResourceDetails>
         ) : null}
         {session.total && session.mode === 'scalar_amount' && session.amount === null ? (
           <p className="text-sm text-muted-foreground">
@@ -2212,8 +2210,7 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
         ? m.library_progress_cursor_meaning()
         : m.library_progress_units_meaning();
   return (
-    <details className="space-y-3 text-sm text-muted-foreground">
-      <LibraryDisclosureSummary>{m.library_progress_profile_rules()}</LibraryDisclosureSummary>
+    <ResourceDetails label={m.library_progress_profile_rules()} className="text-sm">
       <p>
         {m.library_progress_mode()}: <code className="break-all">{session.mode}</code>
         {measures.some((measure) => measure.unit === session.unit) ? null : (
@@ -2271,6 +2268,6 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
         ))}
       </ul>
       <p className="text-sm text-muted-foreground">{m.library_progress_completion_explicit()}</p>
-    </details>
+    </ResourceDetails>
   );
 }

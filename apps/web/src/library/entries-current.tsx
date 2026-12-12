@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
@@ -155,12 +156,9 @@ export function DisplayControls({
     </>
   );
   const guidance = compact ? (
-    <details className="min-w-0 text-sm">
-      <LibraryDisclosureSummary className="rounded-md px-2 text-sm text-muted-foreground hover:text-foreground">
-        {m.library_shelf_view_details()}
-      </LibraryDisclosureSummary>
+    <ResourceDetails label={m.library_shelf_view_details()} locale={locale} className="text-sm">
       <div className="flex max-w-xl flex-wrap gap-2">{viewDetails}</div>
-    </details>
+    </ResourceDetails>
   ) : (
     viewDetails
   );

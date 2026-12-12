@@ -1,4 +1,3 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -11,7 +10,7 @@ import type { ProgressChoices } from '../progress-profile';
 
 import { ProgressRecoveryJourney, type Snapshot } from './controller';
 import type { ReviewInput } from './native';
-import { Evidence, EvidenceDetails, progressModeLabel } from './review';
+import { EvidenceDetails, progressModeLabel } from './review';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 
@@ -82,12 +81,7 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
   return (
     <section className="space-y-4">
       <h2 className="text-xl font-semibold">{m.library_archive_progress_mapping()}</h2>
-      <details>
-        <LibraryDisclosureSummary className={`${action} cursor-pointer`}>
-          {m.library_archive_progress_source()}
-        </LibraryDisclosureSummary>
-        <Evidence value={source} />
-      </details>
+      <EvidenceDetails title={m.library_archive_progress_source()} value={source} />
       {measures.length ? (
         <IndependentMeasuresReadout
           revision={source.revision}

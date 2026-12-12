@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { CopyPlatformPicker } from './copy-edition-picker';
 import { LockKeyholeIcon } from 'lucide-react';
 import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
@@ -45,12 +46,9 @@ export { RuleEditLink } from './saved-query-results';
 
 function TechnicalDetails({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
   return (
-    <details id={id} className="min-w-0 text-sm">
-      <LibraryDisclosureSummary className="rounded-md text-muted-foreground">
-        {m.catalogue_technical_details()} · {label}
-      </LibraryDisclosureSummary>
+    <ResourceDetails label={`${m.catalogue_technical_details()} · ${label}`} id={id} className="text-sm">
       <div className="flex min-w-0 flex-col gap-2 pt-2">{children}</div>
-    </details>
+    </ResourceDetails>
   );
 }
 
@@ -887,13 +885,10 @@ function RuleForm({
                   <h2 className="break-words text-lg font-semibold">{base.title}</h2>
                   <p className="text-sm text-muted-foreground">{m.library_rule_privacy_help()}</p>
                 </div>
-                <details className="min-w-0 max-w-prose space-y-2 text-sm sm:max-w-md">
-                  <LibraryDisclosureSummary className="min-h-9 content-center sm:text-end">
-                    {m.library_rule_details()}
-                  </LibraryDisclosureSummary>
+                <ResourceDetails label={m.library_rule_details()} className="text-sm">
                   <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
                   <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
-                </details>
+                </ResourceDetails>
               </header>
             )
           }

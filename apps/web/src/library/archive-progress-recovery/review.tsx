@@ -1,9 +1,8 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { ImportComparison, ImportComparisonSide } from '../../features/import-review/comparison';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { actionClass } from '../private-export/controls';
 import type { Application, Result, Review, ReviewInput } from './native';
 
 export function Evidence({ value }: { value: unknown }) {
@@ -21,10 +20,9 @@ export function EvidenceDetails({
   title?: string;
 }) {
   return (
-    <details className="min-w-0">
-      <LibraryDisclosureSummary className={`${actionClass} cursor-pointer`}>{title}</LibraryDisclosureSummary>
+    <ResourceDetails label={title} className="text-sm">
       <Evidence value={value} />
-    </details>
+    </ResourceDetails>
   );
 }
 function Fact({ title, children }: { title: string; children: ReactNode }) {

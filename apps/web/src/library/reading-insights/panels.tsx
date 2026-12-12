@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { ReportedMonths, monthLink } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
@@ -39,8 +40,7 @@ function Coverage({ value }: { value: { initializedSessions: string | null; reta
 }
 function Snapshot({ value }: { value: { revision: string; source?: string; retainedSourceRevision?: string } }) {
   return (
-    <details className="text-sm">
-      <LibraryDisclosureSummary className="py-3">{m.library_insights_exact_details()}</LibraryDisclosureSummary>
+    <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
       <Facts
         values={[
           [m.library_insights_snapshot(), value.revision],
@@ -50,7 +50,7 @@ function Snapshot({ value }: { value: { revision: string; source?: string; retai
             : [[m.library_insights_retained_revision(), value.retainedSourceRevision] as const]),
         ]}
       />
-    </details>
+    </ResourceDetails>
   );
 }
 function Unavailable({
@@ -96,10 +96,9 @@ export function InsightsPanel<T>({
         <>
           <div role="status">
             <p>{m.library_insights_failed()}</p>
-            <details className="text-sm">
-              <LibraryDisclosureSummary className="py-3">{m.library_insights_exact_details()}</LibraryDisclosureSummary>
+            <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
               <code>{value.reason}</code>
-            </details>
+            </ResourceDetails>
           </div>
           {failedContent}
         </>
@@ -263,24 +262,18 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
             <tbody key={row.key}>
               <tr>
                 <th scope="row" className={cell}>
-                  {row.label}
+                  <div className="flex items-start justify-between gap-1">
+                    <span className="min-w-0">{row.label}</span>
+                    {row.profile ? (
+                      <ResourceDetails label={`${m.library_insights_exact_details()} · ${row.label}`} className="text-sm">
+                        <ProfilePin value={row.profile} />
+                      </ResourceDetails>
+                    ) : null}
+                  </div>
                 </th>
                 <td className={cell}>{row.completedOccurrences}</td>
                 <td className={cell}>{row.repeatOccurrencesWithinProfile}</td>
               </tr>
-              {row.profile ? (
-                <tr>
-                  <td colSpan={3} className="border-b">
-                    <details className="pb-2">
-                      <LibraryDisclosureSummary>
-                        {m.library_insights_exact_details()}
-                        <span className="sr-only"> · {row.label}</span>
-                      </LibraryDisclosureSummary>
-                      <ProfilePin value={row.profile} />
-                    </details>
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           ))}
         </table>
@@ -353,10 +346,7 @@ function ProgressScope({
                 <p className="text-sm text-muted-foreground">{m.library_insights_cursor_help()}</p>
               ) : null}
               <GroupCounts value={group} />
-              <details className="text-sm">
-                <LibraryDisclosureSummary className="py-3">
-                  {m.library_insights_exact_details()}
-                </LibraryDisclosureSummary>
+              <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
                 <div className="space-y-4">
                   <ProfilePin value={meaning.profilePin} />
                   <Facts
@@ -375,7 +365,7 @@ function ProgressScope({
                     ]}
                   />
                 </div>
-              </details>
+              </ResourceDetails>
             </li>
           );
         })}

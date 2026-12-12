@@ -14,7 +14,8 @@ import { ProgressChoice } from './progress-actions';
 import { Input } from '@rezics/ui/shadcn/input';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import type { CoverRatio } from '@rezics/ui/cover';
-import { EllipsisIcon } from 'lucide-react';
+import { ContentActionTrigger } from '@rezics/ui/content-actions';
+import { ResourceDetails } from '../resource-details';
 import { progressIndexSubjects } from './progress-subjects';
 import { ProgressPicker, pickerSubject, type ProgressPickerSubject } from './progress-picker';
 import { ProgressRow } from '@rezics/ui/progress-row';
@@ -2037,61 +2038,59 @@ function SessionRow({
               value={!session.unitLabel || progress?.percent == null ? null : progress.percent / 100}
               label={progress?.text ?? m.home_continue_in_progress()}
               menu={
-                entries.length ? (
-                  <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
-                    <Menu
-                      title={m.library_collection_actions()}
-                      trigger={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={m.library_collection_actions()}
-                          className="max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]"
-                        >
-                          <EllipsisIcon aria-hidden="true" />
-                        </Button>
-                      }
-                      entries={entries}
-                    />
-                  </ListRowControl>
-                ) : null
+                <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
+                  <ResourceDetails
+                    label={m.library_progress_details()}
+                    className="text-sm"
+                    renderMenu={(details, triggerRef) => (
+                      <Menu
+                        title={m.library_collection_actions()}
+                        trigger={
+                          <ContentActionTrigger
+                            ref={triggerRef}
+                            size="icon-xs"
+                            aria-label={m.library_collection_actions()}
+                            className="max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]"
+                          />
+                        }
+                        entries={[...entries, ...details]}
+                      />
+                    )}
+                  >
+                    <div className="mt-2 flex flex-col gap-2">
+                      {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
+                      <dl>
+                        <dt>
+                          {m.library_progress_mode()} / {m.library_progress_unit()}
+                        </dt>
+                        <dd>
+                          <code className="break-all">
+                            {session.mode} / {session.unit}
+                          </code>
+                        </dd>
+                      </dl>
+                    </div>
+                    {restrictedActions.length ? (
+                      <div className="mt-3">
+                        <p className="font-medium">{m.library_progress_discovery_actions()}</p>
+                        <ul className="mt-2 space-y-1">
+                          {restrictedActions.map(([label, action]) => (
+                            <li key={label}>
+                              {label}:{' '}
+                              {action.reason === 'session_not_active'
+                                ? m.library_progress_discovery_action_not_active()
+                                : m.library_progress_discovery_action_not_authorized()}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </ResourceDetails>
+                </ListRowControl>
               }
             />
           </div>
           {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
-          <details className="text-sm text-muted-foreground">
-            <LibraryDisclosureSummary className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.library_progress_details()}
-            </LibraryDisclosureSummary>
-            <div className="mt-2 flex flex-col gap-2">
-              {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
-              <dl>
-                <dt>
-                  {m.library_progress_mode()} / {m.library_progress_unit()}
-                </dt>
-                <dd>
-                  <code className="break-all">
-                    {session.mode} / {session.unit}
-                  </code>
-                </dd>
-              </dl>
-            </div>
-            {restrictedActions.length ? (
-              <div className="mt-3">
-                <p className="font-medium">{m.library_progress_discovery_actions()}</p>
-                <ul className="mt-2 space-y-1">
-                  {restrictedActions.map(([label, action]) => (
-                    <li key={label}>
-                      {label}:{' '}
-                      {action.reason === 'session_not_active'
-                        ? m.library_progress_discovery_action_not_active()
-                        : m.library_progress_discovery_action_not_authorized()}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </details>
           {confirming ? (
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">

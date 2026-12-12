@@ -1,7 +1,7 @@
+import { ResourceDetails } from '../resource-details';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { ReportedYearSummary } from './private-diary/native';
 import { reportPresentation } from './private-diary/presentation';
 
@@ -86,8 +86,7 @@ export function ReportedMonths({
           ))}
         </tbody>
       </table>
-      <details className="border-y text-sm">
-        <LibraryDisclosureSummary className="font-medium">{m.rw_progress_month_details()}</LibraryDisclosureSummary>
+      <ResourceDetails label={m.rw_progress_month_details()} className="text-sm">
         <dl className="divide-y">
           {rows.map(({ month, label, row }) => {
             const { counts, unknownProfile, finishPrecision } = reportPresentation(summary, row, getLocale());
@@ -107,7 +106,7 @@ export function ReportedMonths({
             );
           })}
         </dl>
-      </details>
+      </ResourceDetails>
     </div>
   );
 }

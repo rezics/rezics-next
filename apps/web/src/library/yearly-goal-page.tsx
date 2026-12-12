@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ProgressRow } from '@rezics/ui/progress-row';
@@ -515,14 +516,13 @@ function YearlyGoalScreen({
                     </div>
                   )}
                   {snapshot.target.state !== 'unavailable' ? (
-                    <details className="text-sm text-muted-foreground">
-                      <LibraryDisclosureSummary>{m.library_insights_exact_details()}</LibraryDisclosureSummary>
+                    <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
                       <p>
                         {snapshot.target.revision === null
                           ? m.library_yearly_goal_never_set()
                           : m.library_yearly_goal_target_revision({ revision: snapshot.target.revision })}
                       </p>
-                    </details>
+                    </ResourceDetails>
                   ) : null}
                   {(snapshot.viewer.actions.editTarget.allowed || snapshot.viewer.actions.clearTarget.allowed) &&
                   snapshot.target.state !== 'unavailable' ? (

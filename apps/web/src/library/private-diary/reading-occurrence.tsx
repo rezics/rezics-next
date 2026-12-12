@@ -1,5 +1,8 @@
+import { ContentActionTrigger } from '@rezics/ui/content-actions';
+import { Menu } from '@rezics/ui/menu';
+import { ResourceDetails } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -93,6 +96,9 @@ export function ReadingDay({
 }: ReadingWindow & { group: { date: string; offset: number; rows: DiaryOccurrence[] } }) {
   const prefix = useId();
   const chooser = useRef<HTMLDetailsElement>(null);
+  // A new page can reuse an occurrence ID with different private facts.
+  const [review, setReview] = useState<{ page: DiaryPage; index: number }>();
+  if (review && review.page !== reading.page) setReview(undefined);
   const locale = getLocale();
   const date = recordedDayLabel(group.date, locale);
   const clock =
@@ -121,23 +127,19 @@ export function ReadingDay({
           <div className="divide-y pb-2">
             {group.rows.map((row, index) => {
               const title = occurrenceTitle(row);
-              const target = `${prefix}-review-${index}`;
               return (
                 <Button
                   size="sm"
                   key={`${index}:${row.id}`}
                   id={`${prefix}-choice-${index}`}
-                  aria-controls={target}
+                  aria-haspopup="dialog"
                   type="button"
                   variant="ghost"
                   className="ui-control-sm w-full scroll-mt-28 justify-start gap-3 px-1 py-2 text-start"
-                  onClick={(event) => {
-                    const review = event.currentTarget.ownerDocument.getElementById(target);
-                    const summary = review?.querySelector('summary');
-                    if (!review || !summary || !chooser.current) return;
+                  onClick={() => {
+                    if (!chooser.current) return;
                     chooser.current.open = false;
-                    review.setAttribute('open', '');
-                    summary.focus();
+                    setReview({ page: reading.page, index });
                   }}
                 >
                   <time
@@ -172,6 +174,8 @@ export function ReadingDay({
             key={`${index}:${occurrence.id}`}
             occurrence={occurrence}
             position={group.offset + index + 1}
+            open={review?.page === reading.page && review?.index === index}
+            onOpenChange={(open) => setReview(open ? { page: reading.page, index } : undefined)}
             day={clock ? { date, prefix, index } : undefined}
           />
         ))}
@@ -187,24 +191,22 @@ function ReadingOccurrence({
   address,
   returnTo,
   position,
+  open,
+  onOpenChange,
   canOpenSession,
   day,
 }: ReadingWindow & {
   occurrence: DiaryOccurrence;
   position: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   day: { date: string; prefix: string; index: number } | undefined;
 }) {
   const choiceId = day ? `${day.prefix}-choice-${day.index}` : undefined;
   const occurrenceId = 'diary-occurrence-' + occurrence.id;
   const returned = canOpenSession && address.focus === occurrence.id;
-  const disclosure = useRef<HTMLDetailsElement>(null);
-  // A replacement window can repeat this occurrence with different private facts.
-  useLayoutEffect(() => {
-    const node = disclosure.current;
-    return () => {
-      if (node) node.open = false;
-    };
-  }, [page]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnChoice = useRef<HTMLElement | null>(null);
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
   const title = occurrenceTitle(occurrence);
   const versionAttached = occurrence.versionSubjectId !== null;
@@ -245,10 +247,12 @@ function ReadingOccurrence({
         onClick={(event) => {
           const choice = event.currentTarget.ownerDocument.getElementById(choiceId);
           const menu = choice?.closest('details');
-          if (!choice || !menu || !disclosure.current) return;
-          disclosure.current.open = false;
+          if (!choice || !menu) return;
           menu.open = true;
-          choice.focus();
+          if (open) {
+            returnChoice.current = choice;
+            onOpenChange(false);
+          } else choice.focus();
         }}
       >
         {m.rwdiaryspot_back({ date: day.date })}
@@ -288,18 +292,32 @@ function ReadingOccurrence({
               <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
             </div>
           </dl>
-          <details
-            ref={disclosure}
-            id={day ? `${day.prefix}-review-${day.index}` : undefined}
-            className="min-w-0 border-t"
+          <ResourceDetails
+            label={m.library_diary_review_details()}
+            open={open}
+            onOpenChange={onOpenChange}
+            triggerRef={trigger}
+            finalFocus={() => {
+              const target = returnChoice.current;
+              returnChoice.current = null;
+              return target?.isConnected ? target : trigger.current ?? false;
+            }}
+            renderMenu={(entries, triggerRef) => (
+              <Menu
+                title={m.report_more()}
+                entries={entries}
+                trigger={
+                  <ContentActionTrigger
+                    ref={triggerRef}
+                    id={canOpenSession ? undefined : occurrenceId}
+                    aria-label={m.report_more()}
+                    aria-describedby={choiceId}
+                    className="ui-touch-target scroll-mt-28"
+                  />
+                }
+              />
+            )}
           >
-            <LibraryDisclosureSummary
-              id={canOpenSession ? undefined : occurrenceId}
-              aria-describedby={choiceId}
-              className="scroll-mt-28 rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
-            >
-              {m.library_diary_review_details()}
-            </LibraryDisclosureSummary>
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
               <p>
                 <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
@@ -335,9 +353,9 @@ function ReadingOccurrence({
                 </div>
               </dl>
               <AssessmentReading occurrence={occurrence} />
-              {!returned ? backToDay : null}
+              {backToDay}
             </div>
-          </details>
+          </ResourceDetails>
         </div>
       }
       actions={

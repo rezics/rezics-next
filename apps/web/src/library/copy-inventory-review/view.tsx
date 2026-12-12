@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -191,10 +191,7 @@ function ReceivedCopy({
         <div className="min-w-0 border-t border-border py-3">
           <dt className="sr-only">{m.library_copy_compare_identifiers()}</dt>
           <dd>
-            <details>
-              <LibraryDisclosureSummary className="rounded-md py-2 text-sm text-primary underline underline-offset-4">
-                {m.library_copy_compare_identifiers()}
-              </LibraryDisclosureSummary>
+            <ResourceDetails label={m.library_copy_compare_identifiers()} className="text-sm">
               <dl className="space-y-2 pt-2 text-sm">
                 <div>
                   <dt className="font-medium">{m.library_copy_compare_id()}</dt>
@@ -209,7 +206,7 @@ function ReceivedCopy({
                   </dd>
                 </div>
               </dl>
-            </details>
+            </ResourceDetails>
           </dd>
         </div>
       </dl>
@@ -255,10 +252,7 @@ function RetiredObservation({
           ? m.library_copy_compare_changed_position({ position: copies.indexOf(current) + 1 })
           : m.library_copy_compare_missing_record()}
       </p>
-      <details>
-        <LibraryDisclosureSummary className="rounded-md py-2 text-primary underline underline-offset-4">
-          {m.library_copy_compare_previous_identity()}
-        </LibraryDisclosureSummary>
+      <ResourceDetails label={m.library_copy_compare_previous_identity()} className="text-sm">
         <dl className="space-y-2 py-2">
           <div>
             <dt className="font-medium">{m.library_copy_compare_id()}</dt>
@@ -281,7 +275,7 @@ function RetiredObservation({
             </div>
           ) : null}
         </dl>
-      </details>
+      </ResourceDetails>
       {current ? (
         <Button
           type="button"

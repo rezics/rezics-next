@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FilterDocument } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
@@ -441,14 +442,11 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
           </ul>
         </div>
       )}
-      <details className="min-w-0">
-        <LibraryDisclosureSummary className="underline underline-offset-4">
-          {m.saved_filter_review_exact()}
-        </LibraryDisclosureSummary>
+      <ResourceDetails label={m.saved_filter_review_exact()} className="text-sm">
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
           {JSON.stringify(geo ? { ...(filter ? { filter } : {}), geo, sort } : filter, null, 2)}
         </pre>
-      </details>
+      </ResourceDetails>
     </section>
   );
 });

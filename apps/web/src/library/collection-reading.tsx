@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
 import { MemberReadingDetail, MemberReadingItem } from '@rezics/ui/list-presentation';
@@ -32,20 +33,13 @@ import { completedBookPositions, type CollectionViewerProjection } from './colle
 import { libraryTitleValue } from './title';
 
 /** Native disclosures keep command owners mounted, including drafts and uncertain original intents. */
-export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details?: ReactNode }) {
-  if (!actions && !details) return null;
+export function CollectionReadingTools({ actions }: { actions: ReactNode }) {
+  if (!actions) return null;
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
-      {actions ? (
-        <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
-          <div className="min-w-0 space-y-4">{actions}</div>
-        </NativeDisclosure>
-      ) : null}
-      {details ? (
-        <NativeDisclosure label={m.collection_reading_view_details()} data-collection-reading-disclosure="details">
-          {details}
-        </NativeDisclosure>
-      ) : null}
+      <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
+        <div className="min-w-0 space-y-4">{actions}</div>
+      </NativeDisclosure>
     </div>
   );
 }
@@ -55,29 +49,40 @@ export function CollectionReadActions({
   id,
   current,
   onShare,
+  details,
 }: {
+  details: ReactNode;
   id: string;
   current: () => boolean;
   onShare: () => void | Promise<void>;
 }) {
   return (
-    <ResourceMoreActions
-      target={{ kind: 'collection', id }}
-      labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
-      canonicalHref={`/${getLocale()}/collections/${encodeURIComponent(id)}`}
-      sourceIsCurrent={current}
-      showCopyLink={false}
-      extraEntries={[
-        {
-          type: 'item',
-          icon: <Share2Icon />,
-          label: m.library_collection_share(),
-          onSelect: () => {
-            if (current()) void onShare();
-          },
-        },
-      ]}
-    />
+    <ResourceDetails
+      label={m.collection_reading_view_details()}
+      renderMenu={(entries, triggerRef) => (
+        <ResourceMoreActions
+          target={{ kind: 'collection', id }}
+          labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
+          canonicalHref={`/${getLocale()}/collections/${encodeURIComponent(id)}`}
+          sourceIsCurrent={current}
+          showCopyLink={false}
+          triggerRef={triggerRef}
+          extraEntries={[
+            ...entries,
+            {
+              type: 'item',
+              icon: <Share2Icon />,
+              label: m.library_collection_share(),
+              onSelect: () => {
+                if (current()) void onShare();
+              },
+            },
+          ]}
+        />
+      )}
+    >
+      {details}
+    </ResourceDetails>
   );
 }
 

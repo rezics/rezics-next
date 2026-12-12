@@ -43,6 +43,7 @@ export function ReceivedAssignmentReader({
       data-received-assignment-reader=""
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || !isCurrent()) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
         close();

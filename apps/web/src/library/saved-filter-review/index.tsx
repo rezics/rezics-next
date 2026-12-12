@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { ResourceDetails } from '../../resource-details';
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   collectionFacetRequest,
@@ -538,10 +538,7 @@ function ReviewContent({
         ) : null}
         {page.current.state !== 'ready' ? <p role="status">{m.saved_filter_review_current_unavailable()}</p> : null}
       </div>
-      <details className="min-w-0">
-        <LibraryDisclosureSummary className="py-2 underline underline-offset-4">
-          {m.saved_filter_review_exact()}
-        </LibraryDisclosureSummary>
+      <ResourceDetails label={m.saved_filter_review_exact()} className="text-sm">
         <dl className="grid min-w-0 gap-2 border-t border-border py-3 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-sm font-medium">{m.saved_filter_review_accepted_release()}</dt>
@@ -561,7 +558,7 @@ function ReviewContent({
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
           {JSON.stringify(geo ? { filter, geo, sort } : filter, null, 2)}
         </pre>
-      </details>
+      </ResourceDetails>
       {filter ? (
         <div className="min-w-0 space-y-2 border-t border-border pt-3">
           <p className="text-sm text-muted-foreground">{m.saved_filter_review_value_help()}</p>
