@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { documentJsonSchema } from '../src/schema.ts';
+import { documentJsonSchema } from '../src/published-schema.ts';
 
 export async function generateDocumentSchemas(check = false): Promise<void> {
   for (const profile of ['core', 'text', 'blocks'] as const) {

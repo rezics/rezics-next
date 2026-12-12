@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT } from './page-context.ts';
-import Type, { type TSchema } from 'typebox';
+import type { TSchema } from 'typebox/type';
+import * as Type from './schema-builders.ts';
 import type { FilterDocument } from '@rezics/filter';
 import { bookEditorialComponent, type BookEditorialRead } from './book-editorial.ts';
 import { bookFeedComponent, type BookFeedRead } from './book-feed-component.ts';

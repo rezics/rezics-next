@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import Type from 'typebox';
+import * as Type from './schema-builders.ts';
 import type { CompositionNode } from './registry.ts';
 import { localizedText, plainText } from './strings.ts';
 

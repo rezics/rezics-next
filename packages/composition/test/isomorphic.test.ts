@@ -33,3 +33,9 @@ test('the package entry reaches no Node built-in module', () => {
   );
   expect(found).toEqual([]);
 });
+
+test('browser composition reaches the bounded constructor imports through the public type entry', () => {
+  const graph = reachable(join(root, 'src', 'index.ts'));
+  const typebox = [...graph.values()].flat().filter((id) => id === 'typebox' || id.startsWith('typebox/'));
+  expect([...new Set(typebox)]).toEqual(['typebox/type']);
+});

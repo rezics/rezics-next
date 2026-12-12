@@ -4,7 +4,8 @@ import {
   parseGeoSearchCriteria,
   type GeoSearchCriteria,
 } from '@rezics/geo-contract';
-import Type, { type TSchema } from 'typebox';
+import type { TSchema } from 'typebox/type';
+import * as Type from './schema-builders.ts';
 
 type CatalogueTypeListSort = 'name' | 'collections';
 export type GeoTypeListOptions = {
