@@ -1399,6 +1399,7 @@ export declare function EVENT_TYPES(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reply-lock.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.thread.accepted-answer.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.footprint.changed.v1': Type.TObject<{
         id: Type.TString;

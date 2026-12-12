@@ -73,6 +73,7 @@ import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
 import { ThreadPageError } from './thread-page-error';
 import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
+import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { PostQuoteCopy } from './post-quote-copy';
 import { PostAuthorFollow } from './post-author-follow';
 import { isMentionHandle } from '../kernel/mention-handles';
@@ -857,6 +858,8 @@ export function ThreadReadingPost({
   replyCount,
   firstReplyAnchor,
   replyPending,
+  replyUnavailable = false,
+  onQuoteReply,
   onReply,
   acceptedAnswerAction,
   acceptedAnswerFeedback,
@@ -898,6 +901,8 @@ export function ThreadReadingPost({
   replyCount?: ConversationReplyCount | undefined;
   firstReplyAnchor?: string | undefined;
   replyPending: boolean;
+  replyUnavailable?: boolean;
+  onQuoteReply?: ReplyQuoteReceiver | undefined;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
@@ -1435,6 +1440,7 @@ export function ThreadReadingPost({
               : undefined
           }
           replyCount={replyCount}
+          replyUnavailable={replyUnavailable}
           reply={
             target.kind === 'thread'
               ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
@@ -1600,6 +1606,7 @@ export function ThreadReadingPost({
               postId={post.id}
               revisionId={post.revisionId}
               frame={itemElement}
+              onQuoteReply={signedIn && personalReady && !replyPending && !replyUnavailable ? onQuoteReply : undefined}
               isCurrent={() => current()}
             />
           ) : null}

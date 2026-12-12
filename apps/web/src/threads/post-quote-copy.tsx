@@ -11,6 +11,7 @@ import {
   selectedPostQuote,
   subscribePostSelection,
 } from './post-quote-selection';
+import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { copyPostReferenceDestination } from './post-reference-copy';
 
 type Props = {
@@ -18,16 +19,17 @@ type Props = {
   revisionId: string;
   frame: RefObject<HTMLElement | null>;
   isCurrent: () => boolean;
+  onQuoteReply?: ReplyQuoteReceiver | undefined;
 };
 
 export function PostQuoteCopy(props: Props) {
   return <QuoteAction key={`${props.postId}:${props.revisionId}`} {...props} />;
 }
 
-function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
-  const [state, setState] = useState<'hidden' | 'ready' | 'pending' | 'copied' | { quote: PostQuote; href: string }>(
-    'hidden',
-  );
+function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Props) {
+  const [state, setState] = useState<
+    'hidden' | 'ready' | 'pending' | 'copied' | 'reply-unavailable' | { quote: PostQuote; href: string }
+  >('hidden');
   const field = useRef<HTMLTextAreaElement>(null);
   const manual = typeof state === 'object' ? state : null;
   const current = useRef(isCurrent);
@@ -56,9 +58,13 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
     };
   }, [frame, postId, revisionId]);
 
-  async function copy() {
+  function capture() {
     const element = frame.current;
-    if (!element || !current.current() || state === 'pending') return;
+    if (state === 'pending') return;
+    if (!element || !current.current()) {
+      setState('hidden');
+      return;
+    }
     const quote = capturePostQuote(element, postId);
     const origin = element.ownerDocument.location.origin;
     const href = origin + exactRevisionHref({ postId, revisionId }, getLocale());
@@ -66,6 +72,23 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
       setState('hidden');
       return;
     }
+    return { element, quote, href };
+  }
+
+  function quoteInReply() {
+    if (!onQuoteReply || manual) return;
+    const selection = capture();
+    if (!selection) return;
+    const { quote, href } = selection;
+    // The range belongs to this frame. Only plain text and its exact source leave it.
+    const added = /^https?:\/\//.test(href) && onQuoteReply({ text: quote.text, href });
+    setState(added ? 'hidden' : 'reply-unavailable');
+  }
+
+  async function copy() {
+    const selection = capture();
+    if (!selection) return;
+    const { element, quote, href } = selection;
     const ticket = ++attempt.current;
     setState('pending');
     let copied = false;
@@ -110,9 +133,22 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
       >
         {m.post_quote_copy()}
       </Button>
+      {onQuoteReply && !manual && state !== 'pending' ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto max-w-full whitespace-normal"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={quoteInReply}
+        >
+          {m.post_quote_reply()}
+        </Button>
+      ) : null}
       <span role="status">
         {state === 'pending' ? m.post_quote_copy_pending() : null}
         {state === 'copied' ? m.post_quote_copied() : null}
+        {onQuoteReply && state === 'reply-unavailable' ? m.post_quote_reply_unavailable() : null}
         {manual ? m.post_quote_copy_failed() : null}
       </span>
       {manual ? (

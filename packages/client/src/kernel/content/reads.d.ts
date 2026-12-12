@@ -231,11 +231,20 @@ export declare function discloseBoardPageThreads(dependencies: ContentReadDepend
     boardAnchor: AnchoredPosition;
     parentAllowed: boolean;
 }>>;
+export declare function readReplyClosures(deps: Pick<ContentReadDependencies, 'pool'>, ids: readonly string[], deadline: number): Promise<{
+    closed: Set<string>;
+    anchors: {
+        partition: Partition;
+        epoch: number;
+        position: bigint;
+    }[];
+}>;
 export type BoardPageActionEvidence = Readonly<{
     createThread: boolean;
     threads: ReadonlyMap<string, Readonly<{
         reply: boolean;
         react: boolean;
+        locked?: boolean;
     }>>;
     anchors: readonly AnchoredPosition[];
 }>;

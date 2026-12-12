@@ -43,6 +43,7 @@ export function OwnDraftEditor({
   const key = useRef(crypto.randomUUID());
   const controller = useRef<AbortController | null>(null);
   const [uncertain, setUncertain] = useState<AbortSignal | null>(null);
+  const [lockedThread, setLockedThread] = useState<string>();
   const [readback, setReadback] = useState<{ sequence: number; result: OwnDraftReadback } | 'reading' | null>(null);
   const readVisit = useId();
   const readSequence = useRef(0);
@@ -125,6 +126,7 @@ export function OwnDraftEditor({
         );
         if (request.signal.aborted || !current()) return { ok: false as const, reason: 'unavailable' as const };
         if (!result.ok && result.reason === 'unavailable') setUncertain(request.signal);
+        if (!result.ok && result.reason === 'thread-locked') setLockedThread(entry.threadId);
         if (!result.ok && result.reason === 'stale' && result.currentPost) {
           const post = result.currentPost;
           if (
@@ -169,7 +171,7 @@ export function OwnDraftEditor({
         revisionId={selection.revision}
         idempotencyKey={key.current}
         containerId={entry.threadId}
-        allowPublish={!!admittedOwnDraftAction(entry, identity.accountId, 'publish')}
+        allowPublish={lockedThread !== entry.threadId && !!admittedOwnDraftAction(entry, identity.accountId, 'publish')}
         onCancel={onCancel}
         onRevisionReplacement={onRevisionReplacement}
         onSubmit={submit('save')}

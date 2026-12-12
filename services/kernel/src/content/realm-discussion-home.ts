@@ -7,6 +7,7 @@ import {
   ContentNotFoundError,
   observeBoardRecords,
   readRealmRecentActionEvidence,
+  readReplyClosures,
   withViewerReactions,
 } from './reads.ts';
 import {
@@ -51,8 +52,12 @@ export function createRealmHomeDiscussionObservationReader(
           context.actor.kind === 'account' && participation.allowed
             ? await readRealmRecentActionEvidence(deps, actionSelections, context)
             : undefined;
+        const closed = context.actor.kind === 'anonymous'
+          ? (await readReplyClosures(deps, threadIds, context.deadline)).closed
+          : undefined;
         return new Map(
-          threadIds.map((id) => [id, boardThreadActions(context.actor, participation.status, evidence?.get(id))]),
+          threadIds.map((id) => [id, boardThreadActions(context.actor, participation.status,
+            closed?.has(id) ? { locked: true, reply: false, react: false } : evidence?.get(id))]),
         );
       } catch (error) {
         if (error instanceof ContentNotFoundError) throw new AccessUnavailableError('contention');

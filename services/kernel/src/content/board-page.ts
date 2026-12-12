@@ -234,10 +234,10 @@ function advice(actor: Actor, participation: BoardAdvice, allowed: boolean): Boa
 export function boardThreadActions(
   actor: Actor,
   participation: BoardAdvice,
-  evidence: Readonly<{ reply: boolean; react: boolean }> | undefined,
+  evidence: Readonly<{ reply: boolean; react: boolean; locked?: boolean }> | undefined,
 ): BoardOpeningCard['actions'] {
   return {
-    reply: advice(actor, participation, evidence?.reply === true),
+    reply: evidence?.locked ? 'denied' : advice(actor, participation, evidence?.reply === true),
     react: advice(actor, participation, evidence?.react === true),
     share: 'available',
   };

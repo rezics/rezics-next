@@ -110,6 +110,11 @@ export declare const PROBLEMS: {
         readonly title: 'Offer Terms Changed';
         readonly retryable: false;
     };
+    readonly thread_locked: {
+        readonly status: 409;
+        readonly title: 'Discussion Closed to New Replies';
+        readonly retryable: false;
+    };
     readonly media_unavailable: {
         readonly status: 409;
         readonly title: 'Media Unavailable';

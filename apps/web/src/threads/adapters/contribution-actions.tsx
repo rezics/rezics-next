@@ -1,4 +1,5 @@
 import type { DocumentSnapshot } from '@rezics/document';
+import { useState } from 'react';
 import { replyToThread, type CreatedPost } from '../actions';
 import { draftFetch, PostComposer } from '../composer';
 import type { ReplyCommand } from '../reply-context-intent';
@@ -57,12 +58,14 @@ export function ThreadReactionAdapter({
 
 /** Existing reply composer and native post.create owner. */
 export function ThreadReplyAdapter<Context>(props: ContributionReplyMount<Context>) {
+  // A profile row owns one admission. Keep the editor after a refusal until a new visit supplies fresh advice.
+  const [locked, setLocked] = useState(false);
   return (
     <PostComposer<CreatedPost, Context>
       initialKey={props.initialKey}
       localDraft={props.localDraft}
       canSubmit={props.canSubmit}
-      canStart={props.canStart}
+      canStart={props.canStart && !locked}
       containerId={props.containerId}
       boardId={props.boardId}
       replyTargetId={props.replyTargetId}
@@ -90,6 +93,7 @@ export function ThreadReplyAdapter<Context>(props: ContributionReplyMount<Contex
           headers: { 'X-CSRF-Token': credential },
           fetch: draftFetch(command.body as DocumentSnapshot),
         });
+        if (!result.ok && result.reason === 'thread-locked' && props.canDispatch(command)) setLocked(true);
         return result.ok ? { ok: true as const, value: result.post } : result;
       }}
       onSuccess={() => {

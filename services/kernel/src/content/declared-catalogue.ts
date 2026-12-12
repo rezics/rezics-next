@@ -12,6 +12,7 @@ export function contentDeclaredEvents() {
     ...HOSTED_CHAPTER_EVENTS,
     ...REPORT_LOCATOR_EVENTS,
     ...REVISION_DISCLOSURE_EVENTS,
+    'com.rezics.content.thread.reply-lock.changed.v1': Type.Object({}, { additionalProperties: false }),
     'com.rezics.content.thread.accepted-answer.changed.v1': Type.Object({}, { additionalProperties: false }),
   });
 }

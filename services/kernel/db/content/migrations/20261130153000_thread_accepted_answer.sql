@@ -1,6 +1,13 @@
 -- migrate:up
 
 ALTER TABLE content.thread
+  ADD COLUMN reply_lock_version uuid,
+  ADD COLUMN reply_lock_reason text,
+  ADD CONSTRAINT thread_reply_lock_check CHECK (
+    (reply_lock_version IS NULL AND reply_lock_reason IS NULL)
+    OR (kind = 'discussion' AND reply_lock_version IS NOT NULL
+      AND (reply_lock_reason IS NULL OR reply_lock_reason IN ('off_topic', 'safety', 'concluded')))
+  ),
   ADD COLUMN answer_selection_id uuid,
   ADD COLUMN accepted_answer_post_id uuid,
   ADD COLUMN accepted_answer_revision_id uuid,

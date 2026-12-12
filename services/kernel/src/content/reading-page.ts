@@ -16,6 +16,7 @@ import {
   ContentNotFoundError,
   withThreadReadAdmission,
   prepareThreadPostPage,
+  readReplyClosures,
   readThread,
   readPost,
   withReactionCountsAndCoverage,
@@ -543,6 +544,7 @@ function projectedReferences(
     viewerActions?: readonly { action: string; operations: readonly string[] }[];
   }>[],
   watch: ReadingWatchState | ReadonlyMap<string, ReadingWatchState>,
+  closed: ReadonlySet<string>,
 ): ReadingReference[] {
   const byKey = new Map(results.map((result) => [`${result.type}/${result.id}`, result]));
   return references.map((reference) => {
@@ -556,7 +558,9 @@ function projectedReferences(
     const operations = applicableBindings(bindings, reference.type, reference.id).map((binding) => ({
       action: binding.action,
       operationId: binding.operationId,
-      state: readingPageOperationState(actor, binding.operationId, permitted, guestSecurity, referenceWatch),
+      state: binding.operationId === 'post.create' && closed.has(reference.id)
+        ? ('denied' as const)
+        : readingPageOperationState(actor, binding.operationId, permitted, guestSecurity, referenceWatch),
     }));
     return { ...reference, state: 'current', operations };
   });
@@ -1256,6 +1260,12 @@ export async function createContentReadingCardBatch(
         }
         let projectedActions: ReadingReference[] = [];
         if (actionState === 'current' && actionRuntime && catalogueReady) {
+          const policy = await readReplyClosures(
+            dependencies,
+            visibleActionRefs.flatMap((ref) => ref.type === 'content.thread' ? [ref.id] : []),
+            deadline,
+          );
+          finalAnchors.push(...policy.anchors);
           const visible = projectedReferences(
             actor,
             actionRuntime.bindings,
@@ -1263,6 +1273,7 @@ export async function createContentReadingCardBatch(
             visibleActionRefs,
             actionResults,
             finalWatch,
+            policy.closed,
           );
           projectedActions = [...visible, ...withheldActionRefs];
         }
@@ -1674,6 +1685,7 @@ export async function readContentReadingPage(
     }
   }
 
+  const replyPolicy = await readReplyClosures(dependencies, thread.kind === 'discussion' ? [threadId] : [], deadline);
   if (actionRuntime && actionState === 'current') {
     projected = projectedReferences(
       actor,
@@ -1682,6 +1694,7 @@ export async function readContentReadingPage(
       actionRefs,
       actionResults,
       watch,
+      replyPolicy.closed,
     );
     const replyReference = projected.find(
       (reference) => reference.type === 'content.thread' && reference.id === thread.id,
@@ -1763,6 +1776,7 @@ export async function readContentReadingPage(
       finalThread.anchor,
       finalSelection.page.anchor,
       finalPolicy.anchor,
+      ...replyPolicy.anchors,
       ...confirmedActivity.anchors,
       ...(pollMarker?.value ? [pollMarker.anchor] : []),
       ...(answer ? [answer.anchor] : []),

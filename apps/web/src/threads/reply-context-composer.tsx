@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
@@ -26,6 +28,8 @@ export function ThreadReplyComposer({
   initialKey: string;
   initialBody?: import('@rezics/document').DocumentSnapshot;
   canSubmit?: boolean;
+  canStart?: boolean;
+  quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
   slowModeSource?: SlowModeVisitOwner;
   slowModeSelection?: SlowModeVisitOwner;
