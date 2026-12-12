@@ -122,8 +122,12 @@ async function withPage(
   }
 }
 
-function field(row: Element, label: string) {
-  const terms = [...row.querySelectorAll('dt')].filter((term) => term.textContent === label);
+function field(row: Element, label: string, placement: 'primary' | 'record' = 'primary') {
+  const terms = [...row.querySelectorAll('dt')].filter((term) => {
+    const summary = term.closest('details')?.querySelector('summary');
+    const recorded = summary?.textContent === m.rwstatement_units();
+    return term.textContent === label && recorded === (placement === 'record');
+  });
   expect(terms).toHaveLength(1);
   return terms[0]!.nextElementSibling!;
 }
@@ -194,13 +198,17 @@ test('Creator statement lines use the shared item surface while retaining every 
       [m.statements_fee(), '$0.57', '57'],
       [m.statements_dispute_fee(), '-$0.02', '-2'],
       [m.statements_net(), '-$11.01', '-1101'],
-    ])
-      expect(field(rows[0]!, label!).textContent).toBe(
+    ]) {
+      expect(field(rows[0]!, label!).textContent).toBe(display!);
+      expect(field(rows[0]!, label!, 'record').textContent).toBe(
         m.money_formatted_recorded_minor({ display: display!, amount: amount!, currency: 'USD', exponent: '2' }),
       );
-    expect(field(rows[1]!, m.statements_net()).textContent).toBe(
+    }
+    expect(field(rows[1]!, m.statements_net()).textContent).toBe('-¥315');
+    expect(field(rows[1]!, m.statements_net(), 'record').textContent).toBe(
       m.money_formatted_recorded_minor({ display: '-¥315', amount: '-315', currency: 'JPY', exponent: '0' }),
     );
+    expect(rows[2]!.querySelector('details')).toBeNull();
     for (const [label, amount] of [
       [m.statements_gross(), '1000'],
       [m.statements_tax(), '200'],
@@ -319,7 +327,14 @@ test('the statement keeps recorded royalties independent of the line window and 
     const share = field(accounting, m.statements_creator_share());
     expect(share.closest('details')).toBeNull();
     expect(share.querySelector('strong')?.textContent).toBe('-$3.15');
-    expect(share.textContent).toBe(
+    expect(share.textContent).toBe('-$3.15');
+    expect(field(accounting, m.statements_net()).textContent).toBe('-$3.50');
+    expect(accounting.textContent).toContain(m.statements_amount_note());
+    const recordedShare = field(accounting, m.statements_creator_share(), 'record');
+    const records = recordedShare.closest('details')!;
+    expect(records.open).toBe(false);
+    expect(records.querySelectorAll('dd')).toHaveLength(9);
+    expect(recordedShare.textContent).toBe(
       m.money_formatted_recorded_minor({ display: '-$3.15', amount: '-315', currency: 'USD', exponent: '2' }),
     );
     expect(field(accounting, m.statements_refunds()).closest('details')).toBe(breakdown);
@@ -332,9 +347,13 @@ test('the statement keeps recorded royalties independent of the line window and 
     expect(link(host, m.statements_payment_heading()).hash).toBe('#statement-payment');
     await act(async () => breakdown.querySelector('summary')!.click());
     expect(breakdown.open).toBe(true);
+    expect(records.open).toBe(false);
+    await act(async () => records.querySelector('summary')!.click());
+    expect(records.open).toBe(true);
     await show(initial([creatorLineFixture]));
     expect(share.isConnected).toBe(true);
     expect(breakdown.open).toBe(true);
+    expect(records.open).toBe(true);
     expect(host.querySelector('#statement-payment')?.closest('details')).toBeNull();
     await show({ ...initial([]), page: { kind: 'denied' } });
     expect(host.querySelector('details, #statement-payment, #statement-lines, a[href^="#"]')).toBeNull();
