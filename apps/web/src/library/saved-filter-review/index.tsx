@@ -1,5 +1,5 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   collectionFacetRequest,
   loadCollectionFacetValues,
@@ -39,34 +39,10 @@ type ReviewAuthority = {
   isOwnerCurrent: () => boolean;
 };
 
-type ReviewContext = { scope: SavedFilterReviewScope; authority: ReviewAuthority };
-const SavedFilterReviewContext = createContext<ReviewContext | null>(null);
-
-export function useSavedFilterReviewContext() {
-  return useContext(SavedFilterReviewContext);
-}
-
-/** The private review boundary is mounted only for an ordinary saved Collection's displayed owner. */
-export function SavedFilterReviewScopeBoundary({
-  scope,
-  children,
-}: {
-  scope: SavedFilterReviewScope | null;
-  children: ReactNode;
-}) {
-  if (!scope) return children;
-  return <CurrentSavedFilterReviewScope scope={scope}>{children}</CurrentSavedFilterReviewScope>;
-}
-
-function CurrentSavedFilterReviewScope({ scope, children }: { scope: SavedFilterReviewScope; children: ReactNode }) {
+/** The displayed owner requests saved filters independently from the full rule. */
+export function SavedFilterReviewEntry({ scope }: { scope: SavedFilterReviewScope }) {
   const authority = useCollectionOwnerCurrent(JSON.stringify(['saved-filter-review', scope.id]), true);
-  return <SavedFilterReviewContext.Provider value={{ scope, authority }}>{children}</SavedFilterReviewContext.Provider>;
-}
-
-/** Rendered by the existing Collection filter-address feedback, keeping review beside applied route filters. */
-export function SavedFilterReviewEntry() {
-  const context = useSavedFilterReviewContext();
-  return context ? <SavedFilterReviewPanel scope={context.scope} authority={context.authority} /> : null;
+  return <SavedFilterReviewPanel scope={scope} authority={authority} />;
 }
 
 type ReviewPanelProps = {
@@ -102,7 +78,7 @@ type ReviewInteractionIntent = {
 };
 
 const emptyLabels = () => ({}) as Record<string, Record<string, Record<string, string>>>;
-const reviewButtonClass = 'h-auto min-h-7 min-w-0 max-w-full break-words';
+const reviewButtonClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 /** Kept injectable so focused stories can exercise refusal and retired-reader outcomes without a fake native result. */
 export function SavedFilterReviewPanel({
