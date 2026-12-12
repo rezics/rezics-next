@@ -137,11 +137,9 @@ export interface ContentDisclosureDriver {
   /** Actual read and exact-history grants, including authorized erased tombstones. */
   grantRead(persona: Persona, target: Target): Promise<void>;
   setModeration(persona: 'moderator', target: Target, mode: 'allow' | 'deny' | 'revoke'): Promise<void>;
-  /**
-   * Fail the actual authoritative container/evidence read, not the evaluator.
-   * Preserve catalogue anonymous flags so missing trusted public eligibility
-   * cannot be concealed by changing the catalogue's anonymous allowance.
-   */
+  /** Remove only the seeded discussion policy, leaving the projected candidate and Realm in place. */
+  dropDiscussionPolicy(place: Place, threadId: string): Promise<void>;
+  /** Mark the actual place partition as moved. Keep anonymous catalogue permissions unchanged. */
   movePlacePartition(place: Place): Promise<void>;
   /** drain resumes delivery to a bounded barrier; replay redelivers prior effects. */
   projection(mode: 'pause' | 'drain' | 'replay'): Promise<void>;

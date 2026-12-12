@@ -304,7 +304,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   const projectionPartitions = new Set<number>();
   const moderation = new Map<string, 'allow' | 'deny' | 'revoke'>();
   let serial = 0;
-  let editCount = 0;
   let definitionsReady = false;
   let paused = false;
   let workerStarting: Promise<void> | undefined;
@@ -751,8 +750,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     if (!threadId) throw new Error(`Post ${target.id} has no captured containing thread`);
     projectionPartitions.add(partitionOf(requiredRoute(threadId)));
     rememberCommand(threadId, headerKey, 'author', 'content.post.revise', partitionOf(requiredRoute(postId)));
-    editCount += 1;
-    if (editCount >= 2) void ensureWorker().catch(() => {});
     return revisionFromView(post);
   }
 
@@ -810,6 +807,18 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       [requiredRoute(target.id), target.id],
     );
     if (result.rowCount !== 1) throw new Error(`Protect changed ${result.rowCount ?? 0} ${target.kind} rows`);
+  }
+
+  async function dropDiscussionPolicy({ realmId, policyId }: Place, threadId: string): Promise<void> {
+    // Inject a missing lookup while its local projection still points at the live source.
+    const deleted = await pool.query(
+      `DELETE FROM content.publication_policy AS p
+       WHERE p.route=$1 AND p.board_id=$2 AND p.realm_id=$3 AND p.purpose='discussion'
+         AND EXISTS (SELECT 1 FROM content.publication_policy_thread AS candidate
+                     WHERE candidate.route=p.route AND candidate.board_id=p.board_id AND candidate.thread_id=$4)`,
+      [requiredRoute(policyId), policyId, realmId, threadId],
+    );
+    if (deleted.rowCount !== 1) throw new Error('Missing projected discussion or policy');
   }
 
   async function movePlacePartition({ partition }: Place): Promise<void> {
@@ -1081,12 +1090,11 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       body: { authorId: accountId('author') },
     });
     if (response.status !== 202) return { response };
-    const workerReady = persona === 'author' ? ensureWorker() : undefined;
     const partition = partitionOf(requiredRoute(thread.id));
     const reference = rememberCommand(thread.id, key, persona, 'content.author-erasure', partition);
     projectionPartitions.add(partition);
     const value = await response.clone().json();
-    await workerReady;
+    await ensureWorker();
     try {
       await settleErasure(thread.id, accountId('author'));
     } catch (error) {
@@ -1198,8 +1206,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         const id = text(view, 'id');
         const targetView = asRecord(view.target, 'report target');
         const kind = text(targetView, 'kind');
-        if (kind !== 'thread' && kind !== 'post')
-          throw new Error(`Unexpected report target ${kind}`);
+        if (kind !== 'thread' && kind !== 'post') throw new Error(`Unexpected report target ${kind}`);
         const revisionId = view.revisionId;
         const evidence = view.evidence;
         if (revisionId !== null && typeof revisionId !== 'string') throw new Error('Report revision is missing');
@@ -1338,9 +1345,9 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
           errors.push(error);
         }
       };
+      if (workerStarting) await release(() => workerStarting!);
       if (workerStop) await release(workerStop);
       else if (workerAbort) await release(workerAbort);
-      if (workerStarting) await release(() => workerStarting!);
       await release(() => {
         storageServer?.stop(true);
       });
@@ -1410,6 +1417,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       await createGrant(accountId('suspended'), target, MODERATION_ACTIONS);
       moderation.set(key, 'allow');
     },
+    dropDiscussionPolicy,
     movePlacePartition,
     projection,
     async expireCursors() {
