@@ -1,0 +1,5 @@
+trial,order_ok,actual_order,plan,pass_seen,completion,turns,correct,matched,measured,eligible
+A1,True,A1-B1-B2-A2,True,0,False,50,49,True,49,False
+B1,True,A1-B1-B2-A2,True,0,False,50,49,True,49,False
+B2,True,A1-B1-B2-A2,True,0,False,50,49,True,49,False
+A2,True,A1-B1-B2-A2,True,0,False,50,49,True,49,False
