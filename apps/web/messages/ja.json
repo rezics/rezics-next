@@ -530,6 +530,8 @@
   "av_verified": "{subject} の認証済み代表者",
   "av_withdraw": "申請を取り下げる",
   "av_withdrawn": "申請取り下げ済み",
+  "bd_chips_limit": "このページの絞り込み条件は上限の{limit}件に達しました。別の条件を追加するには、選択した条件を1つ解除してください。",
+  "bd_chips_review": "「{title}」の絞り込み条件を確認",
   "bd_collection_browse": "公開の書籍コレクションを見る",
   "bd_collection_close": "選択画面を閉じる",
   "bd_collection_next": "次のページ",

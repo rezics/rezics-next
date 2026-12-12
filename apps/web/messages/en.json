@@ -530,6 +530,8 @@
   "av_verified": "Verified representative of {subject}",
   "av_withdraw": "Withdraw application",
   "av_withdrawn": "Application withdrawn",
+  "bd_chips_limit": "All {limit} filters for this page are in use. Remove one to add another.",
+  "bd_chips_review": "Review filters in “{title}”",
   "bd_collection_browse": "Browse public book Collections",
   "bd_collection_close": "Close picker",
   "bd_collection_next": "Next page",

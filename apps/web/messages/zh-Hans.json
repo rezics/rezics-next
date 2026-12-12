@@ -530,6 +530,8 @@
   "av_verified": "{subject} 的认证代表",
   "av_withdraw": "撤回申请",
   "av_withdrawn": "申请已撤回",
+  "bd_chips_limit": "本页已选满 {limit} 个筛选条件。请先移除一个，再添加其他条件。",
+  "bd_chips_review": "查看「{title}」的筛选条件",
   "bd_collection_browse": "浏览公开图书合集",
   "bd_collection_close": "关闭选择器",
   "bd_collection_next": "下一页",
