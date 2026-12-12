@@ -233,7 +233,14 @@ export const OlderPublicationChanges: Story = {
   },
   play: async ({ canvasElement }) => {
     const view = within(await within(canvasElement).findByRole('article'));
-    await userEvent.click(within(view.getByRole('group', { name: m.rw_insights_range() })).getAllByRole('button')[1]!);
+    const ranges = within(view.getByRole('group', { name: m.rw_insights_range() }));
+    const recent = ranges.getByRole('button', { pressed: true });
+    const previous = ranges.getByRole('button', { pressed: false });
+    await expect(recent).not.toHaveTextContent(m.rw_insights_unchecked());
+    await expect(previous).toHaveTextContent(m.rw_insights_unchecked());
+    await userEvent.click(previous);
+    await expect(previous).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.getByText(m.rw_insights_partial())).toBeVisible();
     await expect(view.getByText(m.rw_insights_unclassified())).toBeVisible();
     await expect(view.getByRole('link', { name: (name) => name.includes(id(7)) })).toHaveAttribute(
       'href',

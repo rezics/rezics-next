@@ -118,7 +118,12 @@ export function LocalWritingDraftControls({
   const exportField = useRef<HTMLTextAreaElement>(null);
   const [exportText, setExportText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState<{
+    draft: LocalWritingDraft;
+    revision: string;
+    title: string;
+    body: DocumentSnapshot;
+  } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   useRedaction(host, draft);
   useLayoutEffect(() => {
@@ -133,6 +138,16 @@ export function LocalWritingDraftControls({
   const blocked = suspended || state.pending;
   const preview = state.preview;
   const unavailable = state.issue !== null;
+  const canRestore = !blocked && !restoreDisabled && !unavailable && preview?.state === 'unsent';
+  const reviewed = (current: ReturnType<typeof live>) =>
+    confirmRestore?.draft === draft &&
+    confirmRestore.revision === preview?.revision &&
+    confirmRestore.title === current.title &&
+    confirmRestore.body === current.body;
+  // The composer can replace its live snapshot independently of the saved browser revision.
+  useLayoutEffect(() => {
+    if (confirmRestore && (!canRestore || !hasLiveWriting || !reviewed(live()))) setConfirmRestore(null);
+  });
   const exportLive = () => {
     if (draft.signal.aborted) return;
     const current = live();
@@ -141,14 +156,15 @@ export function LocalWritingDraftControls({
     setExportText(`${current.title}${current.title ? '\n\n' : ''}${documentText(current.body)}`);
   };
   const restore = () => {
-    if (blocked || restoreDisabled || draft.signal.aborted) return;
-    if (hasLiveWriting && !confirmRestore) {
-      setConfirmRestore(true);
+    if (!canRestore || !preview || draft.signal.aborted) return;
+    const current = live();
+    if (hasLiveWriting && !reviewed(current)) {
+      setConfirmRestore({ draft, revision: preview.revision, ...current });
       return;
     }
     const payload = draft.restore();
     if (payload) {
-      setConfirmRestore(false);
+      setConfirmRestore(null);
       onRestore(payload);
     }
   };
@@ -172,14 +188,14 @@ export function LocalWritingDraftControls({
           {preview.payload.attachmentRepair ? <p>{m.thread_draft_attachments()}</p> : null}
           {confirmRestore ? <p role="alert">{m.thread_draft_replace_live()}</p> : null}
           <div className="flex min-w-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              className={action}
-              disabled={blocked || restoreDisabled || preview.state === 'unknown' || unavailable}
-              onClick={restore}
-            >
+            <Button type="button" className={action} disabled={!canRestore} onClick={restore}>
               {confirmRestore ? m.thread_draft_confirm_restore() : m.thread_draft_restore()}
             </Button>
+            {confirmRestore ? (
+              <Button type="button" variant="outline" className={action} onClick={() => setConfirmRestore(null)}>
+                {m.thread_portable_keep()}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -187,7 +203,7 @@ export function LocalWritingDraftControls({
               disabled={blocked}
               onClick={() => {
                 draft.discard();
-                setConfirmRestore(false);
+                setConfirmRestore(null);
               }}
             >
               {m.thread_draft_discard()}

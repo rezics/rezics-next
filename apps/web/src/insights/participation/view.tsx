@@ -14,8 +14,8 @@ import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { threadLocation } from '../../threads/thread-href';
-import type { Count } from '../activity';
-import { dates } from '../format';
+import { count, dates } from '../format';
+import { DurationSelector, PeriodLabel } from '../period';
 import { participationHref, type Filters } from './address';
 import { compareDiscussions, type Observation, type Result } from './contract';
 
@@ -33,11 +33,6 @@ function time(at: string) {
   return label + ' UTC';
 }
 
-function count({ value, partial }: Count) {
-  const number = value.toLocaleString(getLocale());
-  return partial ? (value ? m.rw_insights_at_least({ count: number }) : m.rw_insights_unknown()) : number;
-}
-
 type Controls = { filters: Filters; onFilter: (filters: Filters) => void };
 
 function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Observation; busy: boolean }) {
@@ -48,7 +43,6 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
   const selected = comparison[window];
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
-  const dayLabel = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' });
 
   function change(event: MouseEvent, next: Filters) {
     if (
@@ -68,23 +62,12 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
     <section aria-label={m.rw_activity_new()} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-lg font-semibold">{m.rw_activity_new()}</h2>
-        <div className="flex flex-wrap gap-1" role="group" aria-label={m.rw_insights_periods()}>
-          {(['7', '28'] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              className={control}
-              aria-pressed={days === value}
-              aria-controls={listId}
-              disabled={busy}
-              focusableWhenDisabled
-              variant={days === value ? 'secondary' : 'ghost'}
-              onClick={(event) => change(event, { ...filters, days: value })}
-            >
-              {dayLabel.format(Number(value))}
-            </Button>
-          ))}
-        </div>
+        <DurationSelector
+          days={days}
+          controls={listId}
+          busy={busy}
+          onDays={(value, event) => change(event, { ...filters, days: value })}
+        />
       </div>
       <p className={subtle}>{m.rw_activity_scope()}</p>
       <div
@@ -107,7 +90,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
               focusableWhenDisabled
               onClick={(event) => change(event, { ...filters, window: value })}
             >
-              <span>{value === 'current' ? m.rw_activity_recent() : m.rw_insights_previous()}</span>
+              <PeriodLabel period={value} selected={window === value} />
               <strong className="text-2xl font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-3xl">
                 {count(summary.count)}
               </strong>
@@ -119,7 +102,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
                   />
                 </span>
               )}
-              <span className="text-xs leading-5 font-normal break-keep wrap-anywhere tabular-nums sm:text-sm">
+              <span className="text-sm font-normal break-keep wrap-anywhere tabular-nums">
                 {dates(summary.period, locale)}
               </span>
             </Button>
@@ -127,8 +110,8 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
         })}
       </div>
       <div className="space-y-1 py-3 text-sm text-muted-foreground" role="status">
-        {paged && <p>{m.rw_activity_partial()}</p>}
-        {page.missingDates && <p>{m.rw_activity_undated()}</p>}
+        {paged && <p className="font-medium text-foreground">{m.rw_activity_partial()}</p>}
+        {page.missingDates && <p className="font-medium text-foreground">{m.rw_activity_undated()}</p>}
         {!selected.count.partial && <p>{m.rw_insights_covered()}</p>}
       </div>
       <div id={listId} className="min-w-0">

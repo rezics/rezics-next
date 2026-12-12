@@ -210,7 +210,10 @@ async function selectStreams(deps: HostedDependencies, works: readonly HostedCha
   );
 }
 
-export type HostedBookSerialStart = Readonly<{ startedAt: string }>;
+export type HostedBookSerialStart = Readonly<{
+  startedAt: string;
+  startChapter: HostedChapterRelease;
+}>;
 
 /** The first explicitly published main chapter is a witness, not a fallback order.
  * Both its original publication and the current occurrence must still be disclosed. */
@@ -234,7 +237,7 @@ export async function readHostedBookSerialStarts(
     }
     const current = await disclose(deps, row, context);
     if (current?.item.chapterRole !== 'main' || !(await finishStream(deps, stream, context))) return;
-    starts.set(stream.workId, { startedAt });
+    starts.set(stream.workId, { startedAt, startChapter: current.item });
   });
   return starts;
 }

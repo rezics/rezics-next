@@ -129,10 +129,13 @@ mock.module('../src/library/progress-server', () => ({
   },
 }));
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { within, userEvent } = await import('storybook/test');
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { CurrentViewerProgressIndexPage, ProgressIndexPage } = await import('../src/library/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
@@ -225,11 +228,14 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
     });
   };
   admit();
-  const params = new URLSearchParams({ subjectId: initial.requested.subjectId });
+  const params = new URLSearchParams();
+  if (initial.requested.subjectId) params.set('subjectId', initial.requested.subjectId);
   if (initial.requested.cursor) params.set('cursor', initial.requested.cursor);
   const router = createRouter({
     routeTree: createRootRoute(),
-    history: createMemoryHistory({ initialEntries: [`/${initial.locale}/library/progress?${params}`] }),
+    history: createMemoryHistory({
+      initialEntries: [`/${initial.locale}/library/progress${params.size ? `?${params}` : ''}`],
+    }),
     rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
   });
   await router.load();
@@ -245,20 +251,22 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
       root.render(
         <StrictMode>
           <QueryClientProvider client={client}>
-            <RouterContextProvider router={router}>
-              {standalone ? (
-                <ProgressIndexPage page={loader.page} />
-              ) : (
-                <CurrentViewerProgressIndexPage
-                  loader={loader}
-                  requested={{
-                    ...(initial.requested.subjectId ? { subjectId: initial.requested.subjectId } : {}),
-                    ...(initial.requested.cursor ? { cursor: initial.requested.cursor } : {}),
-                  }}
-                  returnSelection={returnSelection}
-                />
-              )}
-            </RouterContextProvider>
+            <LibraryApplicationContext value={libraryApplication}>
+              <RouterContextProvider router={router}>
+                {standalone ? (
+                  <ProgressIndexPage page={loader.page} cursor={initial.requested.cursor} />
+                ) : (
+                  <CurrentViewerProgressIndexPage
+                    loader={loader}
+                    requested={{
+                      ...(initial.requested.subjectId ? { subjectId: initial.requested.subjectId } : {}),
+                      ...(initial.requested.cursor ? { cursor: initial.requested.cursor } : {}),
+                    }}
+                    returnSelection={returnSelection}
+                  />
+                )}
+              </RouterContextProvider>
+            </LibraryApplicationContext>
           </QueryClientProvider>
         </StrictMode>,
       ),
@@ -272,7 +280,9 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
     });
   const callback = (kind: Kind) => {
     if (kind === 'start') {
-      const props = propsOf<{ onSubmit: (event: { preventDefault(): void }) => unknown }>(host.querySelector('form')!);
+      const props = propsOf<{ onSubmit: (event: { preventDefault(): void }) => unknown }>(
+        host.querySelector('[data-progress-start] form')!,
+      );
       return () => {
         void props.onSubmit({ preventDefault() {} });
       };
@@ -327,39 +337,56 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
   };
 }
 
-test('Progress index later-page recovery preserves subject scope and unknown native unit facts remain available in optional details.', async () => {
+test('Progress windows preserve subject scope and locale and distinguish a sparse page from an empty list', async () => {
   for (const locale of ['en', 'ja'])
     for (const subjectId of ['', id(1)])
       for (const cursor of [null, 'earlier/opaque+=='])
         for (const next of [null, 'next/opaque+==']) {
           const initial = envelope({ locale, subjectId, cursor, next });
+          const filter = subjectId ? { subjectId } : {};
           const h = await mount(initial);
           try {
-            expect(h.host.textContent).toContain(
-              cursor || next ? m.library_progress_page_empty() : m.library_progress_empty(),
-            );
-            if (cursor || next) expect(h.host.textContent).not.toContain(m.library_progress_empty());
-            const first = h.view.queryByRole('link', { name: m.library_collections_first_page(), exact: true });
-            const more = h.view.queryByRole('link', { name: m.library_progress_more(), exact: true });
+            const empty = subjectId
+              ? m.library_progress_discovery_empty_filtered()
+              : m.library_progress_discovery_empty_owner();
+            expect(h.host.textContent).toContain(cursor || next ? m.library_progress_page_empty() : empty);
+            if (cursor || next) expect(h.host.textContent).not.toContain(empty);
+            const first = h.view.queryByRole('button', { name: m.library_collections_first_page(), exact: true });
+            const more = h.view.queryByRole('button', { name: m.library_progress_more(), exact: true });
             expect(!!first).toBe(!!cursor);
             expect(!!more).toBe(!!next);
-            for (const link of [first, more].filter((link): link is HTMLElement => link !== null)) {
-              const target = new URL(link.getAttribute('href')!, 'https://rezics.test');
-              expect(target.pathname).toBe(`/${locale}/library/progress`);
-              expect(target.searchParams.get('subjectId')).toBe(subjectId);
-              expect(target.searchParams.get('cursor')).toBe(link === first ? null : next);
-            }
             expect(reads).toHaveLength(0);
             expect(writes).toHaveLength(0);
             expect(choices).not.toHaveBeenCalled();
-            if (first) {
-              await h.click(first);
-              expect(h.router.state.location.search).toEqual({ subjectId });
+            if (first || more) {
+              await h.click(first ?? more!);
+              expect(h.router.state.location.search).toEqual(first ? filter : { ...filter, cursor: next });
+              expect(h.router.history.location.pathname).toBe(`/${locale}/library/progress`);
             }
           } finally {
             await h.close();
           }
         }
+});
+
+test('Standalone progress links retain the current filters without exposing an empty subject ID', async () => {
+  for (const locale of ['en', 'ja'])
+    for (const subjectId of ['', id(1)]) {
+      const next = 'next/opaque+==';
+      const h = await mount(envelope({ locale, subjectId, next }), true);
+      try {
+        const first = h.view.getByRole('link', { name: m.library_collections_first_page(), exact: true });
+        const more = h.view.getByRole('link', { name: m.library_progress_more(), exact: true });
+        for (const link of [first, more]) {
+          const target = new URL(link.getAttribute('href')!, 'https://rezics.test');
+          expect(target.pathname).toBe(`/${locale}/library/progress`);
+          expect(target.searchParams.get('subjectId')).toBe(subjectId || null);
+          expect(target.searchParams.get('cursor')).toBe(link === first ? null : next);
+        }
+      } finally {
+        await h.close();
+      }
+    }
 });
 
 test('missing returned session offers first-page and current-work recovery while dropping saved cursors', async () => {
@@ -448,7 +475,7 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
 
   const first = await mount(envelope({ cursor: null }), true);
   try {
-    expect(first.host.textContent).toContain(m.library_progress_empty());
+    expect(first.host.textContent).toContain(m.library_progress_discovery_empty_filtered());
     expect(first.view.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
   } finally {
     await first.close();
@@ -461,7 +488,7 @@ test('First and next page controls reject retired locale, admission and returned
     const h = await mount(initial);
     try {
       const navigation = [m.library_collections_first_page(), m.library_progress_more()].map((name) =>
-        h.view.getByRole('link', { name, exact: true }),
+        h.view.getByRole('button', { name, exact: true }),
       );
       await tick(() => {
         if (boundary === 'locale') setLocale('de', { reload: false });
@@ -473,11 +500,7 @@ test('First and next page controls reject retired locale, admission and returned
             .at(-1)!;
           h.client.setQueryData(query.queryKey, { ...initial, requested: { ...initial.requested, subjectId: id(9) } });
         }
-        for (const link of navigation) {
-          const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-          link.dispatchEvent(click as unknown as MouseEvent);
-          expect(click.defaultPrevented).toBe(true);
-        }
+        for (const button of navigation) button.click();
         expect(reads).toHaveLength(0);
       });
       expect(h.router.state.location.search).toEqual(initial.requested);
@@ -493,12 +516,14 @@ test('Current private authority and original uncertain mutation intent remain ex
     const initial = envelope({ sessions: [session()], next: 'next/opaque+==' });
     const h = await mount(initial);
     try {
-      if (kind === 'start')
-        await tick(() =>
-          propsOf<{ onChange: (event: { target: { value: string } }) => void }>(
-            h.host.querySelector('[name="total"]')!,
-          ).onChange({ target: { value: '0.123456' } }),
-        );
+      if (kind === 'start') {
+        const start = h.host.querySelector<HTMLDetailsElement>('[data-progress-start]')!;
+        await h.click(start.querySelector('summary')!);
+        expect(start.open).toBe(true);
+        const total = start.querySelector<HTMLInputElement>('[name="total"]')!;
+        await tick(() => h.user.type(total, '0.123456'));
+        expect(total.value).toBe('0.123456');
+      }
       const submit = await h.prepare(kind);
       await tick(() => {
         submit();
@@ -530,17 +555,14 @@ test('Current private authority and original uncertain mutation intent remain ex
       expect(writes[1]!.headers).toBe(first.headers);
       const retired = h.callback(kind);
       const navigation = [m.library_collections_first_page(), m.library_progress_more()].map((name) =>
-        h.view.getByRole('link', { name, exact: true }),
+        h.view.getByRole('button', { name, exact: true }),
       );
       await tick(() => {
         h.rotate('B');
-        for (const link of navigation) {
-          const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-          link.dispatchEvent(click as unknown as MouseEvent);
-          expect(click.defaultPrevented).toBe(true);
-        }
+        for (const button of navigation) button.click();
         retired();
       });
+      expect(h.router.state.location.search).toEqual(initial.requested);
       expect(writes).toHaveLength(2);
       expect(h.host.textContent).not.toContain('Private A');
       expect(reads).toHaveLength(1);

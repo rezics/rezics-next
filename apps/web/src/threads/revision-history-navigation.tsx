@@ -64,6 +64,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
   const helpId = `${prefix}-help`;
   const statusId = `${prefix}-status`;
   const [selected, setSelected] = useState<number | null>(null);
+  const [restored, setRestored] = useState(false);
   const [destination, setDestination] = useState('');
   const focusIntent = useRef<FocusIntent | null>(null);
   const handledReturn = useRef<string | undefined>(undefined);
@@ -95,6 +96,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
       ({ revision }) => revision.id === returnSelection.postId && revision.revisionId === returnSelection.revisionId,
     );
     if (index < 0) return;
+    setRestored(true);
     setSelected(index);
     setDestination(String(index));
     if (returnSelection.focusOwned() && document.activeElement === document.body) {
@@ -124,6 +126,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
 
   function inspect(index: number, handoff = false) {
     if (!ownsInteraction() || !Number.isSafeInteger(index) || index < 0 || index >= current.current.length) return;
+    if (index !== current.current.selected) setRestored(false);
     focusIntent.current = handoff ? { index, source: document.activeElement } : null;
     // Jumping to the inspected row still needs a focus handoff even when React can retain the same index.
     if (index === selected && handoff) {
@@ -141,6 +144,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
     const inspector = document.getElementById(`${prefix}-detail-${index}`);
     // Do not steal focus from another control when a retained callback runs after focus moved away.
     if (inspector?.contains(document.activeElement)) trigger?.focus();
+    setRestored(false);
     setSelected(null);
   }
 
@@ -283,6 +287,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
               active={active}
               isCurrent={ownsInteraction}
               expanded={inspecting === summary.index}
+              restored={restored && returnSelection?.revisionId === summary.revisionId}
               triggerId={`${prefix}-inspect-${summary.index}`}
               inspectorId={`${prefix}-detail-${summary.index}`}
               mentions={mentions}

@@ -11,7 +11,10 @@ test('Zone continuation and return keep the kind and suspend opening until a fre
     await h.settle(() =>
       h.router.navigate({ to: '/library/following', search: { kind: 'zone', cursor: 'native/current+' } }),
     );
-    expect(h.host.querySelector('nav a[aria-current="page"]')?.textContent).toBe('Zones');
+    const kinds = h.host.querySelector(`nav[aria-label="${m.following_kind_label()}"]`)!;
+    expect([...kinds.querySelectorAll('a[aria-current="page"]')].map((link) => link.textContent)).toEqual([
+      m.following_kind_zone(),
+    ]);
     expect(h.host.querySelector('a[href*="native%2Fnext"]')?.getAttribute('href')).toContain('kind=zone');
     const trigger = await h.inspect(spaceId);
     const link = h.host.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
@@ -47,14 +50,13 @@ test.each(['native replacement', 'locale', 'exposure', 'account'] as const)(
   'Zone inspection retires on %s',
   async (change) => {
     const h = await mountFollowing(page(zone));
-    const { setLocale } = await import('../src/paraglide/runtime.js');
     try {
       await h.inspect(spaceId);
       if (change === 'native replacement') await h.replace(page({ ...zone, destination: { kind: 'unavailable' } }));
       else if (change === 'exposure') await h.admit([]);
       else if (change === 'account') await h.account('other');
       else {
-        setLocale('ja', { reload: false });
+        h.setLocale('ja');
         await h.replace(page(zone));
       }
       expect(h.host.querySelector('[role="dialog"]')).toBeNull();
@@ -65,7 +67,6 @@ test.each(['native replacement', 'locale', 'exposure', 'account'] as const)(
           `/ja/zones/${spaceId}`,
         );
     } finally {
-      setLocale('en', { reload: false });
       await h.dispose();
     }
   },
@@ -73,11 +74,10 @@ test.each(['native replacement', 'locale', 'exposure', 'account'] as const)(
 
 test('a fresh translated page restores the returned target by identity rather than English control text', async () => {
   const h = await mountFollowing(page(follow('subject')));
-  const { setLocale } = await import('../src/paraglide/runtime.js');
   try {
     const frontier = followingReturnFrontier('ja', 'owner', null, 'all', spaceId)!;
     await h.settle(() => {
-      setLocale('ja', { reload: false });
+      h.setLocale('ja');
       h.window.history.replaceState(followingReturnLocationState(frontier), '', '/ja/library/following');
     });
     await h.replace(page(follow('subject')));
@@ -87,7 +87,6 @@ test('a fresh translated page restores the returned target by identity rather th
     expect(h.window.history.state.followingReturn).toBeUndefined();
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
   } finally {
-    setLocale('en', { reload: false });
     await h.dispose();
   }
 });
@@ -95,7 +94,12 @@ test('a fresh translated page restores the returned target by identity rather th
 test('keyboard close restores only the current trigger; ordinary links keep the localized destination and native continuation', async () => {
   const h = await mountFollowing({ ...page(follow('subject')), next: 'opaque/page+' });
   try {
-    const destination = h.host.querySelector<HTMLAnchorElement>('[data-follow-target-type="subject"] a')!;
+    const { within } = await import('@testing-library/dom');
+    const subject = h.host.querySelector<HTMLElement>('[data-follow-target-type="subject"]')!;
+    const destination = within(subject).getByRole('link', { name: 'subject title' });
+    const open = within(subject).getByRole('link', { name: m.following_reading_open({ title: 'subject title' }) });
+    expect(destination.getAttribute('href')).toContain(`/en/subjects/${spaceId}/`);
+    expect(open.getAttribute('href')).toBe(destination.getAttribute('href'));
     destination.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await h.settle(() =>
       destination.dispatchEvent(new h.window.MouseEvent('click', { button: 0, bubbles: true, cancelable: true })),
@@ -146,24 +150,27 @@ test('keyboard close restores only the current trigger; ordinary links keep the 
 test('clipboard refusal is honest and delayed success cannot restore feedback or focus after source replacement', async () => {
   const h = await mountFollowing(page(follow('subject')));
   try {
-    await h.inspect(spaceId);
+    const oldTrigger = await h.inspect(spaceId);
     const discloseReferences = () =>
       h.settle(() => h.host.querySelector<HTMLElement>('[role="dialog"] summary')!.click());
     await discloseReferences();
-    const copy = () => h.host.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label^="Copy "]')!;
+    const { within } = await import('@testing-library/dom');
+    const copy = () =>
+      within(within(h.host).getByRole('dialog')).getByRole('button', {
+        name: m.following_reading_copy_reference({ label: m.following_reading_subject_id() }),
+      });
     h.window.navigator.clipboard.writeText = async () => {
       throw new Error('clipboard denied');
     };
     await h.settle(() => copy().click());
-    expect(h.host.textContent).toContain('Could not copy');
+    expect(h.host.textContent).toContain(m.following_reading_copy_failed());
     const pending = deferred<void>();
     h.window.navigator.clipboard.writeText = () => pending.promise;
     await h.settle(() => copy().click());
-    const oldTrigger = h.host.querySelector<HTMLButtonElement>('button[aria-label^="Inspect "]')!;
     await h.replace(page(follow('subject')));
     await h.settle(() => pending.resolve());
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
-    expect(h.host.textContent).not.toContain('Copied');
+    expect(h.host.textContent).not.toContain(m.following_reading_copied());
     expect(h.window.document.activeElement).not.toBe(oldTrigger);
     await h.inspect(spaceId);
     await discloseReferences();
@@ -173,7 +180,7 @@ test('clipboard refusal is honest and delayed success cannot restore feedback or
     await h.account('other');
     await h.settle(() => accountCopy.resolve());
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
-    expect(h.host.textContent).not.toContain('Copied');
+    expect(h.host.textContent).not.toContain(m.following_reading_copied());
   } finally {
     await h.dispose();
   }
@@ -199,11 +206,11 @@ test('supplied Realm membership navigation suspends the private journey until a 
   }));
   try {
     await h.inspect(realmId);
-    const action = [...h.host.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')].find((link) =>
-      link.href.endsWith(`/realms/${realmId}`),
-    )!;
+    const { within } = await import('@testing-library/dom');
+    const dialog = within(h.host).getByRole('dialog');
+    const action = within(dialog).getByRole('link', { name: m.realm_membership_label() });
     expect(action.getAttribute('href')).toBe(`/en/realms/${realmId}`);
-    expect(action.target).toBe('');
+    expect(action.hasAttribute('target')).toBe(false);
     expect(action.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(true);
     await h.settle(() => h.window.dispatchEvent(new h.window.Event('pagehide')));
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();

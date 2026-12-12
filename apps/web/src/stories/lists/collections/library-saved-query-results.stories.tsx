@@ -147,12 +147,28 @@ export const OwnerWithoutRuleGrant: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    const review = await canvas.findByRole('button', { name: m.library_rule_results_review() });
+    const summary = await canvas.findByText(m.library_rule_results_heading(), { selector: 'summary' });
+    const disclosure = summary.closest('details')!;
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(disclosure.querySelector('a')).toBeNull();
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(disclosure).toHaveAttribute('open');
+    const review = await within(disclosure).findByRole('button', { name: m.library_rule_results_review() });
+    await expect(within(disclosure).getByRole('button', { name: m.saved_filter_review_open() })).toBeEnabled();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
     await userEvent.click(review);
     await expect(await canvas.findByRole('button', { name: m.library_rule_results_close() })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.library_publication_heading() })).toBeVisible();
+    const publish = canvas.getByRole('link', { name: m.library_publication_heading() });
+    await expect(publish).toBeVisible();
+    await expect(disclosure.contains(publish)).toBe(false);
+    await userEvent.click(within(disclosure).getByRole('button', { name: m.library_rule_results_close() }));
+    await expect(within(disclosure).getByRole('button', { name: m.library_rule_results_review() })).toBeVisible();
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(summary).toHaveFocus();
   },
 };
 
@@ -162,6 +178,7 @@ export const Empty: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_collection_empty())).toBeVisible();
+    await expect(canvas.queryByText(m.library_rule_results_heading(), { selector: 'summary' })).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_preparing())).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_unavailable())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();

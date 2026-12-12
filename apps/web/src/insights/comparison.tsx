@@ -7,8 +7,9 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { workbenchTriageOutcome, workbenchTriageTargetKind } from '../moderation/workbench-triage/labels';
 import { comparison, dailyActivity, series, type Activity, type Days, type Event, type Measure } from './activity';
-import { count, dates, dayLabel, timestamp } from './format';
+import { count, dates, timestamp } from './format';
 import { bookInsightsHref, caseHref } from './links';
+import { DurationSelector, PeriodLabel, windowLabel } from './period';
 import { EventMark, Timeline } from './timeline';
 
 function measureLabel(name: Measure) {
@@ -77,10 +78,6 @@ type Props = { activity: Activity; days: Days; onDays: (days: Days) => void };
 type Window = 'current' | 'previous';
 type Summary = ReturnType<typeof comparison>[Window] & { buckets: ReturnType<typeof dailyActivity> };
 
-function windowLabel(window: Window) {
-  return window === 'current' ? m.rw_activity_recent() : m.rw_insights_previous();
-}
-
 function EventExplorer({
   activity,
   days,
@@ -143,28 +140,13 @@ export function Comparison({ activity, days, onDays }: Props) {
   const selected = windows[window];
   const buckets = [...windows.current.buckets, ...windows.previous.buckets];
   const peak = Math.max(1, ...buckets.map((day) => day.events.length));
-  const unclassified = buckets.some((day) => day.segments.has('unclassified'));
+  const unclassified = (key: Window) => windows[key].buckets.some((day) => day.segments.has('unclassified'));
+  const hasUnclassified = unclassified('current') || unclassified('previous');
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{m.rw_insights_periods()}</h2>
-        <div className="flex gap-1 rounded-full bg-muted p-1" role="group" aria-label={m.rw_insights_periods()}>
-          {(['7', '28'] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              aria-pressed={days === value}
-              aria-controls={chartId}
-              className="min-h-10 pointer-coarse:min-h-11"
-              variant={days === value ? 'default' : 'ghost'}
-              onClick={() => {
-                if (days !== value) onDays(value);
-              }}
-            >
-              {dayLabel(Number(value))}
-            </Button>
-          ))}
-        </div>
+        <DurationSelector days={days} controls={chartId} onDays={onDays} />
       </div>
       <div className="grid grid-cols-2 gap-2 border-b" role="group" aria-label={m.rw_insights_range()}>
         {(['current', 'previous'] as const).map((key) => (
@@ -177,10 +159,11 @@ export function Comparison({ activity, days, onDays }: Props) {
             aria-controls={chartId}
             onClick={() => setWindow(key)}
           >
-            <span>{windowLabel(key)}</span>
+            <PeriodLabel period={key} selected={window === key} />
             <span className="max-w-full text-sm font-semibold break-keep wrap-anywhere tabular-nums min-[360px]:text-base sm:text-xl">
               {dates(windows[key].period)}
             </span>
+            {unclassified(key) && <span className="max-w-full wrap-anywhere">{m.rw_insights_unchecked()}</span>}
           </Button>
         ))}
       </div>
@@ -211,10 +194,10 @@ export function Comparison({ activity, days, onDays }: Props) {
         </dl>
         <div className="space-y-1 text-sm text-muted-foreground">
           {activity.more && <p className="font-medium text-foreground">{m.rw_insights_partial()}</p>}
-          {unclassified && <p>{m.rw_insights_unclassified()}</p>}
-          <p>
-            {m.rw_insights_checked({ time: timestamp(activity.observedAt) })}
-            {!activity.more && ' · ' + m.rw_insights_covered()}
+          {hasUnclassified && <p className="text-foreground">{m.rw_insights_unclassified()}</p>}
+          <p className="flex flex-wrap gap-x-3">
+            {!activity.more && !hasUnclassified && <span>{m.rw_insights_covered()}</span>}
+            <span>{m.rw_insights_checked({ time: timestamp(activity.observedAt) })}</span>
           </p>
           <NativeDisclosure label={m.rw_insights_method()}>
             {activity.kind === 'realm' ? m.rw_insights_report_scope() : m.rw_insights_book_scope()}

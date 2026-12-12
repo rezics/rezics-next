@@ -6,6 +6,11 @@ not permission. The result must match both the selected parent and thread exactl
 current author, bounded spoiler-free excerpt, licence and exact revision link; refusals, erasure, withholding and
 failed reads share the existing generic unavailable state.
 
+The composer keeps the local post jump and offers the exact revision of the disclosed target when supplied.
+That link and the recovered off-page revision link open in a separate tab under the destination's own admission.
+The writing tab keeps its mounted editor and selection. Choosing another post or cancelling changes the target
+without copying excerpts into the draft. The reply command still addresses the post, never a pinned revision.
+
 `ThreadReading` binds its shared `ReplyParentReader` to the original thread, page read authority, disclosed posts
 and authors, page admission and reader account, and the existing QueryClient's browser session observation. The
 observation reads the public session cache and subscribes to its notifications, without fetching a session or

@@ -173,7 +173,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   expect(initial.items.map((row) => row.occurrenceId)).toEqual([two, b.first.occurrenceId, one]);
   expect(initial.items[0]!.releaseRevisionId).toBe(secondPublication);
   const clocks = initial.items.map((row) => row.releasedAt);
-  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt });
+  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: initial.items[0] });
   expect(initial.items[2]).not.toHaveProperty('chapterRole');
   expect((await page([a.work])).items).toHaveLength(2);
   expect((await page([a.work], { order: 'updated' })).items).toEqual([initial.items[0]!]);
@@ -211,7 +211,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   const current = await page(works);
   expect(current.items.map((row) => row.releasedAt)).toEqual(clocks);
   expect(current.items[0]!.releaseRevisionId).toBe(restored);
-  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt });
+  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: current.items[0] });
 });
 
 test('ambiguous streams withhold activity and a tied publication continues by occurrence', async () => {
@@ -339,7 +339,7 @@ test('only an explicitly published main chapter starts the serial and clearing i
   const rows = (await page([a.work])).items;
   const main = rows.find((row) => row.occurrenceId === two)!;
   expect(main.chapterRole).toBe('main');
-  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt });
+  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt, startChapter: main });
   const changed = await f.native.command(
     a.path + ':updateDraftPoint',
     {
@@ -351,7 +351,7 @@ test('only an explicitly published main chapter starts the serial and clearing i
     },
     200,
   );
-  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt });
+  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt, startChapter: main });
   await f.native.command(
     a.path + ':publish',
     {

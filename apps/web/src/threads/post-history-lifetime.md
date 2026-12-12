@@ -169,6 +169,12 @@ restores selection; a withdrawn or missing revision offers a fresh first-page re
 same cursor. Reloads, new tabs, stale account/source generations and changed routes have no active receipt and
 show only the existing safely admitted thread fallback, when available. No cursor chain or browser storage is used.
 
+The restored notice belongs to the selected inspector. Changing or collapsing the selection dismisses it,
+even if the reader later selects the same row again. For an available document the reader can jump directly
+to the selected revision's actions without opening a comparison or requesting another page. Exact links and
+copy stay beside that revision's ID, before the comparison. A loaded comparison can be closed from either
+end, returning focus to its trigger with the selected document still open.
+
 Each row has a normal expand/collapse button. Up/Down and Home/End move focus between those buttons without
 selecting or reading; Enter and Space use native button activation. The loaded-only select and explicit Inspect
 button can reach any returned position, while Previous/Next stop at the ends of the loaded window. Inspector

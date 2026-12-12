@@ -70,7 +70,8 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
-const { within, userEvent } = await import('storybook/test');
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { ProgressSessionPage } = await import('../src/library/progress-session');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
@@ -396,19 +397,26 @@ test('Unknown meaning and recording limits stay beside the current value and rec
     const details = summary.closest('details')!;
     expect(summary.tagName).toBe('SUMMARY');
     expect(details.hasAttribute('open')).toBe(false);
+    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
     expect(summary.className).toContain('focus-visible:outline');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
+    await act(async () => h.user.click(summary));
+    expect(details.open).toBe(true);
     expect(definitions(details)).toEqual([
       [m.library_progress_mode(), 'cursor_position'],
       [m.library_progress_unit(), 'historic-unit-x'],
     ]);
+    await act(async () => h.user.click(summary));
+    expect(details.open).toBe(false);
+    expect(window.document.activeElement).toBe(summary);
     const unavailable = h.body.getByText(m.library_progress_recording_unavailable());
     expect(unavailable.closest('details')).toBeNull();
     expect(unavailable.parentElement!.querySelector('button')!.textContent).toBe(m.library_progress_retry());
     expect(h.body.queryByRole('button', { name: m.library_progress_update() })).toBeNull();
     expect(h.body.getByRole('link', { name: m.library_progress_new_session() })).toBeDefined();
-    expect(h.body.getByRole('button', { name: m.library_collection_actions() })).toBeDefined();
+    expect(h.body.getByRole('button', { name: m.library_progress_complete() })).toBeDefined();
+    expect(h.body.getByRole('button', { name: m.library_progress_abandon() })).toBeDefined();
     expect(h.body.queryByRole('progressbar')).toBeNull();
     expect(definitions(h.rows()[0]!)).toEqual([
       [m.library_progress_locator(), '  original:part~3  '],

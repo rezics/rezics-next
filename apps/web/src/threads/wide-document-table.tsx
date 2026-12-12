@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { WideDocumentDescriptor } from './wide-document-reading';
@@ -63,5 +63,75 @@ export function WideDocumentTable({
         </table>
       </div>
     </section>
+  );
+}
+
+export function TableInspectionView({
+  inspection,
+  locale,
+  isCurrent,
+}: {
+  isCurrent: () => boolean;
+  inspection: Extract<WideDocumentInspection, { kind: 'table' }>;
+  locale: string;
+}) {
+  const options = { locale: locale as never };
+  const region = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLTableSectionElement>(null);
+
+  function selectCells() {
+    if (!isCurrent()) return;
+    const cells = body.current;
+    // A spoiler can mount concealed again inside the dialog. Never select its hidden descendants.
+    if (!cells || cells.querySelector('[aria-hidden="true"]')) return;
+    const selection = cells.ownerDocument.getSelection();
+    if (!selection) return;
+    region.current?.focus({ preventScroll: true });
+    // Keep native table copying, including spans and line breaks, without the caption or controls.
+    selection.selectAllChildren(cells);
+  }
+
+  return (
+    <div className="group/inspection flex min-h-0 min-w-0 flex-col gap-2">
+      <div className="shrink-0 group-has-[tbody_[aria-hidden=true]]/inspection:hidden">
+        <Button
+          type="button"
+          variant="outline"
+          className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+          onClick={selectCells}
+        >
+          {m.editor_table_select_table({}, options)}
+        </Button>
+      </div>
+      <div
+        ref={region}
+        aria-keyshortcuts="Control+A Meta+A"
+        className="wide-document-inspector-table-scroll"
+        role="region"
+        aria-label={m.wide_document_table_scroll({}, options)}
+        tabIndex={0}
+        lang={inspection.language}
+        dir={inspection.direction}
+        onKeyDown={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.target !== event.currentTarget ||
+            !(event.ctrlKey || event.metaKey) ||
+            event.altKey ||
+            event.shiftKey ||
+            event.key.toLowerCase() !== 'a'
+          ) {
+            return;
+          }
+          event.preventDefault();
+          selectCells();
+        }}
+      >
+        <table>
+          {inspection.caption !== undefined ? <caption>{inspection.caption}</caption> : null}
+          <tbody ref={body}>{inspection.children}</tbody>
+        </table>
+      </div>
+    </div>
   );
 }

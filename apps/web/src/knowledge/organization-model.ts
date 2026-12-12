@@ -306,9 +306,10 @@ export class KnowledgeOrganizationReading {
         void this.send(snapshot);
       },
       cancel: () => {
-        if (!active() || snapshot.command === 'sending' || snapshot.command === 'uncertain') return;
+        if (!active() || !snapshot.source || (snapshot.command !== 'idle' && snapshot.command !== 'review')) return;
         this.publish({ ...snapshot, source: undefined, review: undefined, previous: undefined, command: 'idle' });
-        void this.open(restart(this.currentFrontier));
+        // Reauthorize the original sibling page. Only an explicit restart drops its cursor and revision.
+        void this.open(snapshot.source.frontier);
       },
       history: () => {
         if (!browse()) return;

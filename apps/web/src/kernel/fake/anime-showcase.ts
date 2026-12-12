@@ -11,6 +11,7 @@ import {
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import { fromPlainText } from '@rezics/document';
+import type { SubjectOffersPage } from '../../checkout/subject-offers';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import {
   anime,
@@ -43,10 +44,10 @@ import { storyViewerId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
-export type AnimeScenario = 'rich' | 'failure' | 'failed-episodes' | 'withheld-episodes' | 'withheld-cover';
+type AnimeFailure = 'failure' | 'failed-episodes' | 'failed-counts' | 'failed-own-reaction' | 'failed-listings';
+export type AnimeScenario = 'rich' | AnimeFailure | 'withheld-episodes' | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
-let failPage = false;
-let failEpisodes = false;
+let failureShown = false;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
 const entries = new Map<string, { state: string; revision: number }>();
 const votes = new Map<string, { units: number; revision: number }>();
@@ -62,6 +63,25 @@ const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const sparse = (id: string) => id === animeSeasons[2]!.id;
 
+function failOnce(failure: AnimeFailure) {
+  if (scenario !== failure || failureShown) return false;
+  failureShown = true;
+  return true;
+}
+
+/** The Series has no supplied totals. Only the companion film has an authored reaction history. */
+function reactionSummary(id: string) {
+  if (id === anime.id) return { counts: [], watermark: null };
+  if (id !== animeSpecial.id) return;
+  return {
+    counts: [
+      { kind: 'like', count: filmReaction === 'like' ? 19 : 18 },
+      ...(filmReaction && filmReaction !== 'like' ? [{ kind: filmReaction, count: 1 }] : []),
+    ],
+    watermark: null,
+  };
+}
+
 /** Installed Library vocabulary; Season, Series and Episode keep independent saved state. */
 function activeState(id: string) {
   const type = animeSubjectMap.get(id)!.type;
@@ -72,8 +92,7 @@ function activeState(id: string) {
 }
 export function selectAnimeShowcase(next?: AnimeScenario) {
   scenario = next;
-  failPage = next === 'failure';
-  failEpisodes = next === 'failed-episodes';
+  failureShown = false;
   filmReaction = null;
   entries.clear();
   votes.clear();
@@ -268,6 +287,9 @@ export function animeShowcasePage(
           freshness,
         },
       };
+    } else if (read.kind === 'reactions') {
+      const summary = reactionSummary(read.id);
+      if (summary) reads[key] = { status: 200, body: summary };
     } else if (read.kind === 'subjectThreads') {
       const page = windowOf(
         read.place === GLOBAL ? threads(read.threadKind, id, options.member ?? false) : [],
@@ -305,8 +327,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as PageInput;
   const id = input.target.subject;
   if (!isAnimeShowcase(id)) return;
-  if (failPage && id === anime.id) {
-    failPage = false;
+  if (id === anime.id && failOnce('failure')) {
     return { status: 503, code: 'dependency_unavailable' };
   }
   return {
@@ -456,32 +477,35 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/offers$/,
-    story: ({ match }) =>
-      match?.[1] === animeSpecial.id ? { status: 200, offers: [], next: null, projectionState: 'ready' } : undefined,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (id !== anime.id && id !== animeSpecial.id) return;
+      if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      if (id === anime.id && failOnce('failed-listings')) return { status: 503, code: 'dependency_unavailable' };
+      const page: SubjectOffersPage = { offers: [], next: null, projectionState: 'ready' };
+      return { status: 200, ...page };
+    },
   },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
-    story: ({ match }) =>
-      match?.[1] === animeSpecial.id
-        ? {
-            status: 200,
-            counts: [
-              { kind: 'like', count: filmReaction === 'like' ? 19 : 18 },
-              ...(filmReaction && filmReaction !== 'like' ? [{ kind: filmReaction, count: 1 }] : []),
-            ],
-            watermark: null,
-          }
-        : undefined,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (!id) return;
+      if (id === anime.id && failOnce('failed-counts')) return { status: 503, code: 'dependency_unavailable' };
+      const summary = reactionSummary(id);
+      if (summary) return { status: 200, ...summary };
+    },
   },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/reaction$/,
     story: ({ request, match }) => {
-      if (match?.[1] !== animeSpecial.id) return;
-      return request.headers.has('authorization')
-        ? { status: 200, kind: filmReaction }
-        : { status: 401, code: 'unauthorized' };
+      const id = match?.[1];
+      if (id !== anime.id && id !== animeSpecial.id) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      if (id === anime.id && failOnce('failed-own-reaction')) return { status: 503, code: 'dependency_unavailable' };
+      return { status: 200, kind: id === anime.id ? null : filmReaction };
     },
   },
   ...(['PUT', 'DELETE'] as const).map((method): FakeRoute => ({
@@ -577,8 +601,7 @@ export const routes: FakeRoute[] = [
       const property = query.get('property')!;
       const inverse = match![2] === 'links';
       const seriesMembership = inverse && property === 'schema:isPartOf' && id === anime.id;
-      if (seriesMembership && failEpisodes) {
-        failEpisodes = false;
+      if (seriesMembership && failOnce('failed-episodes')) {
         return { status: 503, code: 'dependency_unavailable' };
       }
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));

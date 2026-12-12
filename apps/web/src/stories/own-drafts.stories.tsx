@@ -1,7 +1,7 @@
 import { fromMarkdown, fromPlainText, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   ownDraftStoryBody,
   ownDraftStoryEntry as entry,
@@ -284,7 +284,7 @@ function OwnDraftStory(args: StoryArgs) {
   );
   const localWritingReader = useMemo(() => browserReaderFor(args.scenario), [args.scenario]);
   return (
-    <main>
+    <main className="min-w-0 px-4 py-5 sm:px-6">
       {args.scenario === 'structured-save' || args.scenario === 'structured-publish' ? (
         <aside role="note" className="border-b border-border bg-muted p-4 text-sm">
           Illustrative successful command and current read using installed contracts. This fixture does not establish
@@ -314,21 +314,63 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
+export const FindAndResume: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    const options = { locale: args.locale };
+    const field = () => view.findByRole('searchbox', { name: m.rwdraftfind_label({}, options) });
+    const search = await field();
+    const address = window.location.href;
+    await userEvent.type(search, 'Everyday');
+    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.keyboard('  FOX');
+    const row = view.getByRole('listitem');
+    await expect(row).toHaveTextContent('What changes when the fox learns the sound of footsteps?');
+    await userEvent.keyboard('{Enter}');
+    await expect(within(row).getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus();
+    await expect(view.queryByRole('article')).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('article')).toHaveTextContent(ownDraftStoryBody);
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_return({}, options) }));
+    const restored = await field();
+    await expect(restored).toHaveValue('Everyday  FOX');
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus());
+    await userEvent.clear(restored);
+    await userEvent.type(restored, 'translation say why');
+    await expect(view.getByText(m.rwdraftfind_no_match({}, options))).toBeVisible();
+    await expect(view.queryByText(m.own_drafts_empty({}, options))).not.toBeInTheDocument();
+    await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
+    await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear({}, options) }));
+    await expect(restored).toHaveFocus();
+    await expect(view.getAllByRole('listitem')).toHaveLength(3);
+    await userEvent.keyboard('reviews');
+    await expect(view.getByRole('listitem')).toHaveTextContent('A desert drawn from memory');
+    await userEvent.keyboard('{Escape}');
+    await expect(restored).toHaveValue('');
+    await expect(window.location.href).toBe(address);
+  },
+};
 export const InitialEmpty: Story = { args: { scenario: 'empty' } };
 export const EmptyTerminalReturn: Story = {
   args: { scenario: 'empty-terminal' },
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
+    const search = { name: m.rwdraftfind_label({}, { locale: args.locale }) };
+    await userEvent.type(await view.findByRole('searchbox', search), 'fox');
     await userEvent.click(
       await view.findByRole('button', { name: m.own_drafts_continue({}, { locale: args.locale }) }),
     );
     await expect(view.findByText(m.own_drafts_empty({}, { locale: args.locale }))).resolves.toBeVisible();
+    await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
     await expect(
       view.findByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }),
     ).resolves.toBeVisible();
     await expect(
       view.findByRole('button', { name: m.own_drafts_restart({}, { locale: args.locale }) }),
     ).resolves.toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }));
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
 };
 export const PreparingWithRows: Story = { args: { scenario: 'preparing' } };
@@ -364,7 +406,7 @@ const selectDraft: NonNullable<Story['play']> = async ({ canvasElement, args }) 
   inspect[0]!.focus();
   await userEvent.keyboard('{Enter}');
   const body = await view.findByRole('article');
-  await expect(body).toHaveTextContent('The exact selected draft body');
+  await expect(body).toHaveTextContent(ownDraftStoryBody);
   await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
 };
 

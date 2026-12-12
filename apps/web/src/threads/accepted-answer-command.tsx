@@ -11,8 +11,14 @@ type Phase = 'pending' | 'stale' | 'denied' | 'unavailable' | 'changed';
 type Attempt = { owner: Owner; answer: Answer; phase: Phase };
 type Confirmation = { scope: object; selectionId: string; action: 'accepted' | 'replaced' | 'cleared' };
 
-function sameAnswer(first: Answer, second: Answer): boolean {
-  return first?.postId === second?.postId && first?.revisionId === second?.revisionId;
+// A concealed selection still exists even though the private read omits its reply identity.
+function hasSelection(selection: Selection): boolean {
+  return selection.answer !== null || selection.canClear === true;
+}
+
+function matchesChange(selection: Selection, answer: Answer): boolean {
+  if (!answer) return !hasSelection(selection);
+  return selection.answer?.postId === answer.postId && selection.answer.revisionId === answer.revisionId;
 }
 
 export function useAcceptedAnswerCommand(
@@ -53,12 +59,12 @@ export function useAcceptedAnswerCommand(
         current.current?.scope === value.owner.scope &&
         selection?.selectionId &&
         selection.selectionId !== value.owner.selection.selectionId &&
-        sameAnswer(selection.answer, value.answer)
+        matchesChange(selection, value.answer)
       ) {
         setConfirmation({
           scope: value.owner.scope,
           selectionId: selection.selectionId,
-          action: !value.answer ? 'cleared' : value.owner.selection.answer ? 'replaced' : 'accepted',
+          action: !value.answer ? 'cleared' : hasSelection(value.owner.selection) ? 'replaced' : 'accepted',
         });
       }
       if (!owns(value.owner)) return;

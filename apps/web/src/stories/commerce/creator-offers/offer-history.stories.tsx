@@ -76,7 +76,9 @@ export const History: Story = {
       'href',
       `/${getLocale()}/creator/offers/new`,
     );
-    const inspect = within(delistedRow).getByRole('button', {
+    const historyActions = within(delistedRow).getByRole('group', { name: delistedCreatorOfferFixture.title });
+    await expect(within(historyActions).getAllByRole('button')).toHaveLength(1);
+    const inspect = within(historyActions).getByRole('button', {
       name: m.creator_inspect_trigger_label({
         title: creatorOfferFixture.title,
         id: delistedCreatorOfferFixture.id,
@@ -91,8 +93,36 @@ export const History: Story = {
     await expect(within(inspection).queryByRole('link')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect(inspect).toHaveFocus();
+    const actions = within(activeRow).getByRole('group', { name: creatorOfferFixture.title });
+    await expect(actions).toHaveAccessibleDescription(
+      m.creator_inspect_row_basis({ revision: creatorOfferFixture.revision }),
+    );
+    const review = within(actions).getByRole('button', {
+      name: m.creator_inspect_trigger_label({
+        title: creatorOfferFixture.title,
+        id: creatorOfferFixture.id,
+        revision: creatorOfferFixture.revision,
+      }),
+    });
+    const manage = within(actions).getByRole('button', {
+      name: m.creator_offer_controls_manage_offer({ title: creatorOfferFixture.title }),
+    });
+    review.focus();
+    await userEvent.tab();
+    await expect(manage).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(manage).toHaveAttribute('aria-expanded', 'true');
+    await expect(within(actions).getByRole('textbox', { name: m.creator_amount() })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(manage).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.tab();
+    await expect(within(activeRow).getByText(m.commerce_full_title(), { exact: true })).toHaveFocus();
+    await userEvent.tab();
     const activeDetails = within(activeRow).getByText(m.creator_offers_technical_details(), { exact: true });
+    await expect(activeDetails).toHaveFocus();
     await userEvent.click(activeDetails);
+    await expect(manage.getBoundingClientRect().bottom).toBeLessThanOrEqual(activeDetails.getBoundingClientRect().top);
+    await expect(review.getBoundingClientRect().bottom).toBeLessThanOrEqual(activeDetails.getBoundingClientRect().top);
     await expect(within(activeRow).getByText(creatorOfferFixture.id)).toBeVisible();
     await expect(within(activeRow).getByText(String(creatorOfferFixture.revision))).toBeVisible();
     const resource = creatorOfferFixture.contentEdition!.benefit.resource;
