@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId } from '../../src/route/route.ts';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
 
 let system: NativeContentSystem;
@@ -42,7 +43,7 @@ async function snapshot() {
   // Include durable command effects as well as content and Access history.
   return Promise.all(
     [
-      'content.board',
+      'content.publication_policy',
       'content.thread',
       'content.post',
       'content.revision',
@@ -62,12 +63,7 @@ async function snapshot() {
 async function seed(baseRoute = 0x7500) {
   const pool = system.database.pool;
   const authorId = system.actors.author.actor.accountId;
-  const boardId = newId(baseRoute + 16);
-  await pool.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Unmoderated board','published',1,$4)`,
-    [routeOf(boardId), boardId, newId(baseRoute + 16), newId(baseRoute + 16)],
-  );
+  const { policyId: boardId, realmId } = await seedDiscussionPlace(pool, baseRoute + 16, authorId);
   const targets = [];
   for (const [index, kind] of ['thread', 'post', 'erase', 'media'].entries()) {
     const route = baseRoute + 32 + index * 16;
@@ -82,10 +78,9 @@ async function seed(baseRoute = 0x7500) {
       await client.query('BEGIN');
       await client.query('SET CONSTRAINTS ALL DEFERRED');
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-        VALUES ($1,$2,$3,$4,'Staff fixture','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, threadId, authorId, boardId, transactionId],
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
+        VALUES ($1,$2,$3,$4,'Staff fixture','published',1,$5,$6)`,
+        [route, threadId, authorId, boardId, transactionId, realmId],
       );
       await client.query(
         `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id,created_at)
@@ -147,14 +142,14 @@ async function seed(baseRoute = 0x7500) {
     (
       await pool.query(
         'SELECT count(*)::int AS count FROM access.resource_role_grant WHERE resource_id = ANY($1::uuid[])',
-        [[boardId, ...targets.map((target) => target.id)]],
+        [[realmId, boardId, ...targets.map((target) => target.id)]],
       )
     ).rows[0]!.count,
   ).toBe(0);
   expect(
     (
       await pool.query('SELECT count(*)::int AS count FROM access.resource_grant WHERE resource_id = ANY($1::uuid[])', [
-        [boardId, ...targets.map((target) => target.id)],
+        [realmId, boardId, ...targets.map((target) => target.id)],
       ])
     ).rows[0]!.count,
   ).toBe(0);

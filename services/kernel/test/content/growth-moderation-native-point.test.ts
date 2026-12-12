@@ -15,6 +15,7 @@ import {
   type GrowthDatabase,
   type Population,
 } from '../support/growth.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 import { observeSql } from './support/sql-observer.ts';
 import {
   capturePointEvent,
@@ -94,7 +95,6 @@ async function call(path: string, bearer: string, key: string) {
 /** Noise stays on the measured board, thread and post anchors, never a cheaper container. */
 async function population(target: PointTarget, kind: PointKind): Promise<Population> {
   const pool = fixture.system.database.pool;
-  const board = await storedTarget(pool, 'board', target.boardId);
   const thread = await storedTarget(pool, 'thread', target.threadId);
   const post = await storedTarget(pool, 'post', target.postId);
   const revision = (await retainedRevisions(pool, target.postId))[0]!;
@@ -103,16 +103,12 @@ async function population(target: PointTarget, kind: PointKind): Promise<Populat
     hotPartition: partitionOf(routeOf(targetId(target, kind))!),
     hotShare: 1,
     rows({ ordinal }) {
-      const boardId = newId(target.boardRoute);
       const threadId = newId(target.threadRoute);
       const postId = newId(target.postRoute);
       const revisionId = newId(target.postRoute);
       const transaction = randomUUID();
       const at = new Date(Date.UTC(2020, 0, 1) + ordinal);
       return {
-        'content.board': [
-          { ...board, board_id: boardId, subject_id: newId(target.boardRoute), recorded_transaction_id: transaction },
-        ],
         'content.thread': [
           {
             ...thread,
@@ -165,7 +161,27 @@ async function population(target: PointTarget, kind: PointKind): Promise<Populat
   };
 }
 
-for (const kind of ['board', 'thread', 'post'] as const) {
+async function growTargets(
+  database: GrowthDatabase,
+  target: PointTarget,
+  noise: Population,
+  scale: number,
+  previous: number,
+) {
+  const from = previous * 64;
+  const to = scale * 64;
+  for (let offset = from; offset < to; offset += 2048) {
+    const count = Math.min(to - offset, 2048);
+    await seedDiscussionPlaces(
+      database.admin,
+      fixture.author.accountId,
+      Array.from({ length: count }, () => newId(target.boardRoute)),
+    );
+  }
+  await seed(database, noise, { from, to });
+}
+
+for (const kind of ['thread', 'post'] as const) {
   test(`Native ${kind} point commands retain strict raw bounds as same-anchor revisions and targets grow`, async () => {
     const target = await fixture.fresh(`Growth ${kind} target`, true);
     const id = targetId(target, kind);
@@ -181,10 +197,10 @@ for (const kind of ['board', 'thread', 'post'] as const) {
         bounds,
         rule: 'series',
         async grow(database, scale, previous) {
-          await seed(database, noise, { from: previous * 64, to: scale * 64 });
+          await growTargets(database, target, noise, scale, previous);
           const counts = (
             await database.admin.query<{ boards: string; threads: string; posts: string; revisions: string }>(
-              `SELECT (SELECT count(*) FROM content.board WHERE route=$1) AS boards,
+              `SELECT (SELECT count(*) FROM content.publication_policy WHERE route=$1) AS boards,
                     (SELECT count(*) FROM content.thread WHERE route=$2 AND board_id=$3) AS threads,
                     (SELECT count(*) FROM content.post WHERE route=$2 AND thread_id=$4) AS posts,
                     (SELECT count(*) FROM content.revision WHERE route=$2 AND post_id=$5) AS revisions`,
@@ -315,7 +331,7 @@ test('Native point replay and rollback have no extra event; genuine erasure prod
     bounds,
     rule: 'series',
     async grow(database, scale, previous) {
-      await seed(database, noise, { from: previous * 64, to: scale * 64 });
+      await growTargets(database, target, noise, scale, previous);
     },
     async operation() {
       const replay = await call(`/v1/posts/${target.postId}:erase`, fixture.author.bearer, key);
