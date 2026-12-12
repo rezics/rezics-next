@@ -98,6 +98,13 @@ const resolutionSchema = v.strictObject({
       sha256: digest,
       authorId: hostedId,
       licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+      subjectIds: v.exactOptional(
+        v.pipe(
+          v.array(hostedId),
+          v.maxLength(128),
+          v.check((ids) => new Set(ids).size === ids.length),
+        ),
+      ),
     }),
   ),
 });
@@ -203,9 +210,29 @@ export function createHostedCatalogueApi(
     const result = v.safeParse(metadataSchema, data);
     return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;
   };
-  const decodeResolution = (data: unknown): HostedResolution | null => {
-    const result = v.safeParse(resolutionSchema, data);
-    return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;
+  // Subject references belong only to the exact published manuscript document.
+  const validResolution = (
+    value: v.InferOutput<typeof resolutionSchema>,
+    id: string,
+    occurrenceId: string,
+    query: HostedQuery,
+  ) => {
+    const { occurrence: row, document } = value;
+    if (value.catalogueId !== id || row.occurrenceId !== occurrenceId || !validRow(row, id)) return false;
+    if (document?.subjectIds === undefined) return true;
+    return (
+      value.kind === 'publication' &&
+      value.sourceRevisionId !== null &&
+      (query.revisionId === undefined || value.revisionId === query.revisionId) &&
+      row.availability === 'available' &&
+      row.kind === 'chapter' &&
+      'documentId' in row.target &&
+      document.sha256 === row.target.sha256 &&
+      query.targetPostId === undefined &&
+      (query.targetDocumentId === undefined || row.target.documentId === query.targetDocumentId) &&
+      (query.targetRevisionId === undefined || row.target.revisionId === query.targetRevisionId) &&
+      (query.targetSha256 === undefined || document.sha256 === query.targetSha256)
+    );
   };
   return {
     languages: (id, occurrenceId, query) =>
@@ -231,7 +258,7 @@ export function createHostedCatalogueApi(
             .body.get({ ...options, query }),
         (data) => {
           const result = v.safeParse(bodySchema, data);
-          return result.success && validRow(result.output.occurrence, id) ? result.output : null;
+          return result.success && validResolution(result.output, id, occurrenceId, query) ? result.output : null;
         },
       ),
     catalogue: (id, query) =>
@@ -286,7 +313,10 @@ export function createHostedCatalogueApi(
             .hostedCatalogues({ id })
             .occurrences({ occurrenceId })
             .get({ ...options, query }),
-        decodeResolution,
+        (data) => {
+          const result = v.safeParse(resolutionSchema, data);
+          return result.success && validResolution(result.output, id, occurrenceId, query) ? result.output : null;
+        },
       ),
     navigate: (id, occurrenceId, query) =>
       read(
