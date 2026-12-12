@@ -7,7 +7,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import {
   ContentSection,
   ContentSectionBody,
-  ContentSectionDescription,
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
@@ -253,7 +252,6 @@ export function ManagedAccountDetailCard({
         <ContentSectionTitle className="min-w-0">
           <h2 id="settings-account-heading">{m.managed_detail_title()}</h2>
         </ContentSectionTitle>
-        <ContentSectionDescription>{m.settings_managed_read_only()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-5 sm:space-y-6">
         {waiting ? (
@@ -370,7 +368,9 @@ export function ManagedAccountDetailCard({
               >
                 <div className="space-y-1">
                   <h3 className="text-base font-semibold">{m.managed_operated_title()}</h3>
-                  <p className="text-sm text-muted-foreground">{m.managed_responsibility_text()}</p>
+                  {responsibilities.page?.items.length ? (
+                    <p className="text-sm text-muted-foreground">{m.managed_responsibility_text()}</p>
+                  ) : null}
                 </div>
                 {responsibilities.pending ? (
                   <p className={statusClassName} role="status">
@@ -410,7 +410,11 @@ export function ManagedAccountDetailCard({
                         ))}
                       </ul>
                     ) : (
-                      <p className={statusClassName}>{m.managed_no_responsibilities()}</p>
+                      <p className={statusClassName}>
+                        {responsibilities.page.next
+                          ? m.settings_managed_no_responsibilities_page()
+                          : m.managed_no_responsibilities()}
+                      </p>
                     )}
                     {!responsibilities.failure ? (
                       <Paging

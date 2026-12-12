@@ -111,7 +111,7 @@ export function MessagingDirectory({
       (conversation.canSend && conversation.canReadHistory
         ? conversation.preview === null
           ? m.messaging_chat_deleted_message()
-          : conversation.preview || m.messaging_chat_empty_history()
+          : conversation.preview
         : m.messaging_page_conversation_closed());
     const Icon = conversation.kind === 'group' ? Users : MessageCircle;
     return (
@@ -133,7 +133,7 @@ export function MessagingDirectory({
               <bdi>{conversation.title}</bdi>
               {conversation.kind === 'group' && !request ? ` · ${m.messaging_start_group_label()}` : null}
               {labelSuffix ? ` · ${labelSuffix}` : null}
-              {!request ? <bdi> · {preview}</bdi> : null}
+              {!request && preview ? <bdi> · {preview}</bdi> : null}
             </>
           ),
         })}
@@ -153,9 +153,11 @@ export function MessagingDirectory({
           >
             <bdi>{conversation.title}</bdi>
           </div>
-          <p className={`mt-0.5 text-sm text-muted-foreground ${request ? 'wrap-anywhere' : 'truncate'}`}>
-            <bdi>{preview}</bdi>
-          </p>
+          {preview ? (
+            <p className={`mt-0.5 text-sm text-muted-foreground ${request ? 'wrap-anywhere' : 'truncate'}`}>
+              <bdi>{preview}</bdi>
+            </p>
+          ) : null}
         </div>
         <div className="flex max-w-[36%] shrink-0 flex-col items-end gap-1 text-end text-xs text-muted-foreground wrap-anywhere">
           {Number.isFinite(Date.parse(conversation.updatedAt)) ? (
@@ -238,7 +240,7 @@ export function MessagingDirectory({
               ))}
             </div>
           </div>
-          <p id={scopeId} className={loadMore && matches.length ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}>
+          <p id={scopeId} className={loadMore && filtering ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}>
             {m.rwmessagefind_scope()}
           </p>
           {!matches.length ? (

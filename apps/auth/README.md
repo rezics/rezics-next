@@ -149,8 +149,8 @@ to the installed zero-selector review pages. Destination-native advice determine
 authentication requirements. Home availability is unknown; even a successful private identity read grants nothing.
 Creation keeps the native forms, deliberate review, continuation markers and Stay/Leave protections with their owners.
 
-Decision: group identity/lifecycle, security and account creation separately; exact-target tasks get explanations and
-attached Security exits because Auth has no admitted local directory entry to reuse.
+Home groups personal actions, including a single Security link, beside account creation. A disclosure below the
+links explains how to prepare for tasks that require a specific account. There is no local account directory.
 
 Membership needs an exact organization selection; organization deletion needs its exact ID. Operator transfer needs
 the exact actor/source/destination request and destination acceptance before source submission. Session opening needs

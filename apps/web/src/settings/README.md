@@ -44,7 +44,10 @@ confirmed Reading choices disabled with read-only guidance.
 
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
-return to the localized directory with the remaining query context. Account security opens the configured Auth
+return to the localized directory with the remaining query context. Management links belong to the selected
+account. A link opens a review and conveys no authority. Account changes explains how to resume an uncertain
+operation. A responsibility window with a continuation can be empty before later holds appear.
+Account security opens the configured Auth
 destination. Payment methods and contribution progress keep their own access checks. An author opens
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
 page as the encyclopedia. Settings never loads the author's proposal list.
