@@ -14,8 +14,9 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 4. **Land on local `dev` and publish that commit.** Use the landing train for registered tasks. For other tasks,
    run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree.
    The command waits for the dev lane within the configured directory lease deadline, then checks current local
-   and Origin `dev`. If the wait expires, the task remains available to retry. When Origin has advanced beyond
-   the reviewed tip, integrate and review the new base before publishing.
+   and Origin `dev`. Each `git ls-remote` lookup has a 15-second timeout and retries once on timeout.
+   If the lease wait or both lookups time out, the task remains available to retry. When Origin has advanced
+   beyond the reviewed tip, integrate and review the new base before publishing.
    The command advances local `dev` to the exact reviewed tip before pushing that commit to Origin. Disjoint
    edits in the primary checkout can stay in place. If incoming changes overlap local edits, finish or move
    those edits first. If the push fails, retain the local integration and task branch for retry.
