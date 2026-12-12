@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -281,19 +282,9 @@ test('replacement of the current source, release, viewer, context, locale, view 
 test('first actual default preferences bind; later preference or authority replacements never revive old links', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
+  const restoreDomGlobals = installReactGlobals(browser, {
     MutationObserver: browser.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -352,8 +343,7 @@ test('first actual default preferences bind; later preference or authority repla
     }
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 });
@@ -362,19 +352,9 @@ test('first actual default preferences bind; later preference or authority repla
 test('one selected occurrence keeps its original inverse holder, qualifiers and separate reference groups', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
+  const restoreDomGlobals2 = installReactGlobals(browser, {
     MutationObserver: browser.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -456,8 +436,7 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     expect(host.querySelector('[data-slot="manga-occurrence-evidence"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals2();
     await browser.happyDOM.close();
   }
 });

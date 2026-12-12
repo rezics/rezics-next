@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import type { ChangesRead } from '../src/features/catalogue/subject-changes';
 import type { OverviewValue, Section } from '../src/features/pages/overview';
@@ -56,8 +55,7 @@ test('relation readers and history keep exact selection across continuation keyb
     import('../src/session/query'),
     import('../src/paraglide/runtime.js'),
   ]);
-  const testingLibrary = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testingLibrary));
+  const { default: userEvent } = await import('@testing-library/user-event');
   setLocale('zh-Hans', { reload: false });
   const subject = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
   const value = {

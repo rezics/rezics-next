@@ -159,6 +159,7 @@ const occurrence = t.Union([
 export const HostedPageSchema = t.Object(
   {
     ...revision,
+    originChapter: t.Optional(t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })),
     items: t.Array(occurrence, { maxItems: HOSTED_PAGE_LIMIT }),
     nextCursor: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
   },

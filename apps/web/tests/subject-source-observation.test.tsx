@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import type {
@@ -157,13 +158,7 @@ test('one selected reading compares with the current head and each explicit hist
     'window document navigator HTMLElement Element Node MutationObserver getComputedStyle IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const { setLocale, m } = await import('../src/paraglide/runtime.js').then(async (runtime) => ({
     setLocale: runtime.setLocale,
@@ -350,10 +345,7 @@ test('one selected reading compares with the current head and each explicit hist
     await act(async () => root.unmount());
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 
@@ -364,13 +356,7 @@ test('a conflict retry replays the exact original cursor and a late retired obse
     'window document navigator HTMLElement Element Node MutationObserver getComputedStyle IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals2 = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
@@ -493,10 +479,7 @@ test('a conflict retry replays the exact original cursor and a late retired obse
     await act(async () => root.unmount());
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals2();
   }
 });
 

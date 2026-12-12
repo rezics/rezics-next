@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { mapDefinition } from './subject-maps.ts';
+import { atlasDefinition, isAtlasReference } from './atlas-reference.ts';
 import { boardDefinition, subjectDefinition, subjectExtension, previewUploads } from './subject-boards.ts';
 import canonicalize from 'canonicalize';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
@@ -113,6 +114,12 @@ function plainContainer(value: unknown): value is Record<string, unknown> {
 function blockIds(block: DocumentNode): string[] | null {
   const ids: string[] = [];
   const visit = (node: DocumentNode): boolean => {
+    if (
+      node.attrs?.definition === atlasDefinition &&
+      node.attrs.version === '1' &&
+      (node.type !== 'extensionBlock' || !isAtlasReference(node.attrs.payload))
+    )
+      return false;
     if (
       (node.attrs?.definition === mapDefinition ||
         node.attrs?.definition === boardDefinition ||

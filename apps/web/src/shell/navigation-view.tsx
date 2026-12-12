@@ -12,6 +12,7 @@ import {
   Library,
   LayoutTemplate,
   Map,
+  MapPinned,
   ReceiptText,
   ShieldCheck,
 } from 'lucide-react';
@@ -64,6 +65,25 @@ export const defaultNavigation = createNavigation([
     icon: LayoutTemplate,
     signedIn: true,
     label: ({ locale }) => m.tpl_gallery_new({}, { locale }),
+  },
+  {
+    id: 'atlas.gallery',
+    kind: 'navigation',
+    group: 'primary',
+    order: 23,
+    href: '/atlases',
+    icon: MapPinned,
+    label: ({ locale }) => m.atlas_gallery_title({}, { locale }),
+  },
+  {
+    id: 'atlas.create',
+    kind: 'creation',
+    group: 'create',
+    order: 23,
+    href: '/atlases/new',
+    signedIn: true,
+    icon: MapPinned,
+    label: ({ locale }) => m.atlas_gallery_new({}, { locale }),
   },
   {
     id: 'semantic.catalogue',

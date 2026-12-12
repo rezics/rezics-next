@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { queryOptions } from '@tanstack/react-query';
 import { act, Suspense } from 'react';
 import { selectValue } from './support/select';
@@ -88,9 +87,7 @@ type TestRouter = ReturnType<typeof createRouter>;
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
-const require = createRequire(import.meta.url);
-const storybook = createRequire(require.resolve('storybook/test'));
-const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
 notifyManager.setScheduler((callback) => callback());
 

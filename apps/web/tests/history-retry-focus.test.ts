@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import type { RecentEntry, RecentHistory, RecentHistoryOwner } from '../src/search/recent-history';
 
@@ -19,9 +18,7 @@ const { createRoot } = await import('react-dom/client');
 const { RecentHistoryView } = await import('../src/search/recent');
 const { RecentPanel } = await import('../src/search/recent-panel');
 const { m } = await import('../src/paraglide/messages.js');
-const require = createRequire(import.meta.url);
-const storybook = createRequire(require.resolve('storybook/test'));
-const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
 const host = document.createElement('main');
 document.body.append(host);

@@ -1,9 +1,8 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { userEvent } from 'storybook/test';
+import type { userEvent } from '@testing-library/user-event';
 import * as start from '../.storybook/react-start';
 import { ReportsBulkControls, ReportsBulkRefreshFailure } from '../src/moderation/reports-bulk-controls';
 import { createReportsBulkAction, type BulkItemState } from '../src/moderation/reports-bulk-action';
@@ -55,9 +54,7 @@ async function withView(
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
   });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main') as unknown as HTMLElement;

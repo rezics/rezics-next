@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-follows.json';
@@ -85,9 +84,7 @@ test('Following uses shared item headings and independent native actions while p
   const edgeRead = spyOn(followActions, 'readFollowState').mockImplementation(() => {
     throw new Error('Following already supplies its own edge state');
   });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   let replacePage!: (next: MineFollowingPage) => void;
   const rootRoute = createRootRoute();

@@ -26419,6 +26419,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -26598,6 +26599,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -27316,6 +27318,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         revisionId: string;
                                         kind: "publication" | "structure";
                                         sourceRevisionId: string | null;
+                                        originChapter?: number;
                                         items: ({
                                             occurrenceId: string;
                                             parentId: string | null;

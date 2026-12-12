@@ -148,10 +148,8 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { createRequire } = await import('node:module');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { RecipeEditor } = await import('../src/features/catalogue/recipe-editor-view');
   const { RecipeEditorEntry } = await import('../src/features/catalogue/recipe-editor-entry');

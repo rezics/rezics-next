@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CandidateViewerActions } from '../src/subject/candidate-contract';
@@ -15,7 +14,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('People credit and Addon base references share installed parts without changing reads, controls or disclosure lifetimes', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/people' });
   const extraReads: string[] = [];
@@ -58,9 +56,8 @@ test('People credit and Addon base references share installed parts without chan
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const previousLocale = getLocale();
   setLocale('en', { reload: false });

@@ -3,7 +3,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 // and private SSR acceptance remain with integration; static markup is not SSR authority proof.
 import { chooseSelect } from './support/select';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { fromPlainText } from '@rezics/document';
 import type { AuthoredRead } from '../src/features/catalogue/authored-field';
@@ -43,9 +42,8 @@ async function mountedFamily() {
   try {
     mock.module('cloudflare:workers', () => ({ env: {} }));
     const { mountAuthoringFixture } = await import('./helpers/authoring-mount');
-    const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-    const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-    const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+    const { within } = await import('@testing-library/dom');
+    const { default: userEvent } = await import('@testing-library/user-event');
     const buttons = spyOn(await import('@rezics/ui/shadcn/button'), 'Button');
     const editors = spyOn(await import('../src/editor/preferred-rich-text-editor'), 'PreferredRichTextEditor');
     const { AuthoredField } = await import('../src/features/catalogue/authored-field-view');

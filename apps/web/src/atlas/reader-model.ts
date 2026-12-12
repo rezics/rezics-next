@@ -1,0 +1,203 @@
+import type { SubjectMap } from '@rezics/document';
+import {
+  compareAtlasEvents,
+  type AtlasDefinition,
+  type AtlasEvent,
+  type AtlasReference,
+  type AtlasSheet,
+  type AtlasWindow,
+} from '@rezics/document/atlas';
+import type { MapViewport } from '../threads/subject-boards/map-canvas';
+import { initialLayers, type MapView } from '../threads/subject-boards/map-reading';
+
+export type ReadingContext = {
+  chapter?: number | undefined;
+  choices?: ReadonlySet<string> | undefined;
+  revealed: ReadonlySet<AtlasWindow>;
+};
+
+type Time = { at: number; branch: string | undefined };
+export type Visit = Time &
+  Omit<MapView, 'layers'> & {
+    step: number;
+    sheet: string;
+    event: string | undefined;
+    // The address is a request. Only a reader action can turn on a native spoiler layer.
+    requestedLayers: readonly string[] | undefined;
+    layers: MapView['layers'] | null;
+    position: { current: MapViewport | null };
+  };
+
+export function inWindow(item: AtlasWindow, time: Time) {
+  return (
+    (item.from === undefined || time.at >= item.from) &&
+    (item.until === undefined || time.at <= item.until) &&
+    (item.branch === undefined || time.branch === item.branch)
+  );
+}
+
+export function disclosed(item: AtlasWindow, context: ReadingContext) {
+  return (
+    context.revealed.has(item) ||
+    (!item.spoiler &&
+      (item.chapter === undefined || (context.chapter !== undefined && context.chapter >= item.chapter)) &&
+      (item.choice === undefined || !!context.choices?.has(item.choice)))
+  );
+}
+
+export function sheetPath(sheets: ReadonlyMap<string, AtlasSheet>, key: string) {
+  const path: AtlasSheet[] = [];
+  let sheet = sheets.get(key);
+  while (sheet && !path.includes(sheet)) {
+    path.unshift(sheet);
+    sheet = sheet.parent ? sheets.get(sheet.parent) : undefined;
+  }
+  return path;
+}
+
+export function onTimeline(path: readonly AtlasSheet[], time: Time) {
+  return path.length > 0 && path.every((part) => inWindow(part, time));
+}
+
+export function visitSheet(time: Time, sheet: string, event?: AtlasEvent): Visit {
+  return {
+    step: 0,
+    at: event?.at ?? time.at,
+    branch: time.branch,
+    sheet,
+    event: event?.key,
+    selection: event?.marker ?? null,
+    requestedLayers: undefined,
+    layers: null,
+    hide: false,
+    notesOnly: false,
+    query: '',
+    position: { current: null },
+  };
+}
+
+export function firstVisit(definition: AtlasDefinition, view?: AtlasReference): Visit {
+  const { start, end, initial, branches, sheets } = definition;
+  const time = {
+    at: view?.at !== undefined && view.at >= start && view.at <= end ? view.at : initial,
+    branch: view?.branch && branches.includes(view.branch) ? view.branch : branches[0],
+  };
+  // A stale branch or date must never redirect an old marker to the default story.
+  if ((view?.at !== undefined && time.at !== view.at) || (view?.branch !== undefined && time.branch !== view.branch))
+    return visitSheet(time, '');
+  const index = new Map(sheets.map((item) => [item.key, item]));
+  const sheet = view?.sheet ?? (sheets.find((item) => onTimeline(sheetPath(index, item.key), time)) ?? sheets[0]!).key;
+  return {
+    ...visitSheet(time, sheet),
+    requestedLayers: view?.layers,
+    selection: view?.marker ?? null,
+  };
+}
+
+// The drawing, Subject data and private notes stay out of the navigation history.
+export function follow(trail: Visit[], next: Visit) {
+  return [...trail.slice(-63), { ...next, step: trail.at(-1)!.step + 1 }];
+}
+
+export function eventVisit(visit: Visit, event: AtlasEvent) {
+  const next = visitSheet(visit, event.sheet, event);
+  if (event.sheet === visit.sheet) {
+    next.layers = visit.layers;
+    next.requestedLayers = visit.requestedLayers;
+  }
+  return next;
+}
+
+export function ascend(trail: Visit[], key: string) {
+  const index = trail.findLastIndex((item) => item.sheet === key);
+  return index < 0 ? follow(trail, visitSheet(trail.at(-1)!, key)) : trail.slice(0, index + 1);
+}
+
+export function mapView(visit: Visit, map: SubjectMap): MapView {
+  const { selection, query, hide, notesOnly, requestedLayers } = visit;
+  const layers = visit.layers ?? initialLayers(map);
+  return {
+    selection,
+    query,
+    hide,
+    notesOnly,
+    layers: !visit.layers && requestedLayers ? new Set(requestedLayers.filter((key) => layers.has(key))) : layers,
+  };
+}
+
+export function viewReference(id: string, revision: number, visit: Visit, map: SubjectMap): AtlasReference {
+  const { selection, layers } = mapView(visit, map);
+  const visible = map.layers.filter((layer) => !layer.spoiler && layers.has(layer.key));
+  const selected = map.markers.find((item) => item.key === selection && layers.has(item.layer));
+  return {
+    id,
+    revision,
+    sheet: visit.sheet,
+    at: visit.at,
+    ...(visit.branch ? { branch: visit.branch } : {}),
+    ...(visible.length === initialLayers(map).size ? {} : { layers: visible.map((layer) => layer.key) }),
+    ...(selected ? { marker: selected.key } : {}),
+  };
+}
+
+export function atlasIndex(definition: AtlasDefinition, time: Time, context: ReadingContext) {
+  const sheets = new Map(definition.sheets.map((sheet) => [sheet.key, sheet]));
+  const paths = new Map(definition.sheets.map((sheet) => [sheet.key, sheetPath(sheets, sheet.key)]));
+  const gates = new Map(
+    definition.sheets.map((sheet) => [sheet.key, paths.get(sheet.key)!.find((part) => !disclosed(part, context))]),
+  );
+  const available = definition.sheets.filter((sheet) => onTimeline(paths.get(sheet.key)!, time));
+  const visible = available.filter((sheet) => !gates.get(sheet.key));
+  const events = definition.events
+    .filter((event) => {
+      if (!inWindow(event, time) || gates.get(event.sheet)) return false;
+      const sheet = sheets.get(event.sheet);
+      const then = { at: event.at ?? time.at, branch: time.branch };
+      if (!sheet || !onTimeline(paths.get(sheet.key)!, then)) return false;
+      const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
+      return !binding || (inWindow(binding, then) && disclosed(binding, context));
+    })
+    .sort(compareAtlasEvents);
+  return {
+    sheets,
+    paths,
+    gates,
+    available,
+    visible,
+    events: events.filter((event) => disclosed(event, context)),
+    concealed: events.filter((event) => !disclosed(event, context)),
+  };
+}
+
+export function sheetMap(sheet: AtlasSheet, map: SubjectMap, visit: Visit, context: ReadingContext) {
+  const bindings = new Map(sheet.bindings.map((item) => [item.marker, item]));
+  const view = mapView(visit, map);
+  const markers = map.markers.filter((marker) => {
+    const item = bindings.get(marker.key);
+    return !item || (inWindow(item, visit) && disclosed(item, context));
+  });
+  const hidden = map.markers.flatMap((marker) => {
+    const item = bindings.get(marker.key);
+    return item && view.layers.has(marker.layer) && inWindow(item, visit) && !disclosed(item, context) ? [item] : [];
+  });
+  const selected = markers.find((marker) => marker.key === view.selection);
+  const closed =
+    selected && !view.layers.has(selected.layer) ? map.layers.find((layer) => layer.key === selected.layer) : undefined;
+  const pending = view.selection ? bindings.get(view.selection) : undefined;
+  const prompt =
+    pending &&
+    inWindow(pending, visit) &&
+    !disclosed(pending, context) &&
+    map.markers.some((marker) => marker.key === pending.marker)
+      ? pending
+      : undefined;
+  return {
+    map: { ...map, markers },
+    view,
+    bindings,
+    hidden: hidden.filter((item) => item !== prompt),
+    closed,
+    prompt,
+    missing: !!view.selection && !selected,
+  };
+}

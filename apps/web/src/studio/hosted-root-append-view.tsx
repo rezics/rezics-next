@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -174,6 +175,7 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
                 <dd>{selection.revision.exact.sha256}</dd>
               </dl>
               <DocumentBody
+                renderExtension={previewBookAtlas}
                 document={selection.revision.body}
                 visitKey={JSON.stringify([selection.revision.exact, locale])}
               />

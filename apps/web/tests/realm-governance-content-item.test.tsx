@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { RealmClaimSnapshot } from '../src/community/realm-claim';
@@ -232,8 +231,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
 
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

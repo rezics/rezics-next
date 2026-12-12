@@ -1,6 +1,5 @@
 import { selectOptions } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import {
   createMemoryHistory,
@@ -113,7 +112,6 @@ test('relation public intent is closed, bounded, and separate from legacy route 
 });
 
 test('mounted menu and production relation route gate unsupported origins before reads and retire A/B/A sessions', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test', width: 1280, height: 900 });
   const globalNames =
@@ -201,12 +199,8 @@ test('mounted menu and production relation route gate unsupported origins before
   }));
 
   const { createRoot } = await import('react-dom/client');
-  const { waitFor, within } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
-  );
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { waitFor, within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');

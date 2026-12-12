@@ -72,7 +72,9 @@ import {
   type PageContinuation,
 } from '@rezics/composition';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
@@ -1779,7 +1781,19 @@ export function SubjectPage({
                   )}
                   {bookTop && bar}
                   {overview && !page.account && read && (
-                    <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+                    <div className="flex min-w-0 flex-wrap gap-2">
+                      <a
+                        href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
+                        className={buttonVariants({
+                          variant: 'outline',
+                          size: 'sm',
+                          className: 'h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11',
+                        })}
+                      >
+                        {m.atlas_entry_subject()}
+                      </a>
+                      <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+                    </div>
                   )}
                   {overview && recipeReturnInput.kind !== 'absent' && (
                     <RecipeCurrentVisitReturn

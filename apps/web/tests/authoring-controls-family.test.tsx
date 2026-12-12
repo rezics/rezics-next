@@ -1,5 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useLayoutEffect, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -50,11 +50,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -68,8 +64,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const mediaState = await import('../src/threads/media-state');
   const upload = await import('../src/threads/upload');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const originalLocale = getLocale();
   setLocale('de', { reload: false });
@@ -581,9 +576,6 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     uploadSpy.mockRestore();
     setLocale(originalLocale, { reload: false });
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

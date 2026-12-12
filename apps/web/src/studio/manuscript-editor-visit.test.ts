@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, normalizeDocument } from '@rezics/document';
+import { atlasDefinition } from '@rezics/document/atlas';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { HostedDraftPointRequest, HostedOwnedBook, HostedRootAppendRequest } from './hosted-contract';
 import type { ManuscriptNative, ManuscriptView } from './manuscript-contract';
@@ -194,6 +195,37 @@ test('pending snapshots and uploads cannot save an older body, and saving leaves
   expect(appends[0]?.body.expectedRevisionId).toBe(structure);
   expect(visit.snapshot().phase).toBe('placed');
   expect(creates).toBe(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('an Atlas-only chapter saves its pinned view and author note without changing the placement', async () => {
+  const payload = { id: id(12), revision: 7, sheet: 'coast', layers: ['route'], note: 'From the pier' };
+  const body = normalizeDocument({
+    version: 'rezics-document-v1',
+    profile: 'blocks',
+    doc: {
+      type: 'doc',
+      content: [
+        {
+          type: 'extensionBlock',
+          attrs: { id: 'chart', definition: atlasDefinition, version: '1', fallback: 'Atlas', payload },
+        },
+      ],
+    },
+  });
+  let latest = chapter;
+  const { visit, unexpected } = setup(placed, {
+    readDocument: async () => ok(latest),
+    reviseDocument: async (command) => {
+      latest = { ...updated, ...command.body };
+      return ok(exactTarget(latest));
+    },
+  });
+  await visit.open();
+  visit.edit({ body }, 'ready');
+  await visit.save();
+  expect(visit.snapshot().saved?.body).toEqual(body);
+  expect(visit.snapshot().saved?.subjectIds).toEqual([]);
   expect(unexpected).toEqual([]);
 });
 

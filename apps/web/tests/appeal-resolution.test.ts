@@ -215,7 +215,6 @@ test('reviewers see the confirmed upheld or reversed statement and authority fai
 });
 
 test('the mounted appeal form locks an uncertain decision and retires retries with its owner', async () => {
-  const { dirname } = await import('node:path');
   const { Window } = await import('happy-dom');
   const window = new Window({ url: workbenchUrl });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -237,8 +236,7 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
   const { sessionQuery } = await import('../src/session/query');
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

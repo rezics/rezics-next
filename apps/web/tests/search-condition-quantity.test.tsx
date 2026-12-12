@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type ReactNode } from 'react';
@@ -31,7 +32,7 @@ async function mounted(
 ) {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -47,10 +48,7 @@ async function mounted(
     IS_REACT_ACT_ENVIRONMENT: true,
     requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
     cancelAnimationFrame: (id: number) => window.cancelAnimationFrame(id),
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   let root: Root | undefined;
   try {
     const { createRoot } = await import('react-dom/client');
@@ -68,10 +66,7 @@ async function mounted(
     );
   } finally {
     if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }

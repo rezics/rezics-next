@@ -20,6 +20,7 @@ export type LibraryDestination =
   | 'collections'
   | 'follow-counts'
   | 'progress'
+  | 'exploration'
   | 'logs'
   | 'goals'
   | 'insights'
@@ -181,6 +182,12 @@ function managementDestinations(
     });
   }
   destinations.push(
+    {
+      id: 'exploration',
+      label: m.atlas_entry_exploration(),
+      href: `/${locale}/library/exploration`,
+      current: current === 'exploration',
+    },
     {
       id: 'insights',
       label: m.library_insights_title(),

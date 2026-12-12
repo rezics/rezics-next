@@ -782,6 +782,7 @@ function RealmHome({
       returnTo={participationReturn}
       locale={locale}
       session={followSession}
+      atlasHome={nativeReader && !orphaned && (!visit || currentView === 'home') ? nativeObservation : null}
       moreActions={homeActions}
       discussion={
         showViews &&

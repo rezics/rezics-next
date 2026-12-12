@@ -2,7 +2,6 @@ import './support/ensure-document.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LibraryPinsRead } from '../src/library/pins-read';
@@ -74,9 +73,7 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
   });
   const invalidate = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const unpin = spyOn(actions, 'unpinCollection').mockResolvedValue({ ok: true, revision: 8 });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div');
   window.document.body.append(host);

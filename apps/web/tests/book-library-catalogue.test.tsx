@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -37,9 +38,7 @@ for (const key of [
   'sessionStorage',
 ])
   globals[key] = Reflect.get(window, key);
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 // Install the browser before live application imports capture browser-only read eligibility.
 const actualStart = await import('@tanstack/react-start');
 const actualServer = await import('@tanstack/react-start/server');
@@ -150,10 +149,7 @@ afterAll(async () => {
   client.clear();
   await window.happyDOM.close();
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('entry resolves exactly three released Types, preserves partial metadata and offers no missing destinations', async () => {

@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectOptions } from './support/select';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AddonRead, AddonTransport } from '../src/features/catalogue/addon-profile';
@@ -14,7 +13,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('add-on initial creation preserves explicit bases, independent corrections, evidence and exact creation ownership', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/addon' });
   const extraIO: string[] = [];
@@ -52,9 +50,8 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);

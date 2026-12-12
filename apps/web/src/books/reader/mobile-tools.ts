@@ -16,6 +16,7 @@ const interactive = [
   '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]:not([tabindex^="-"])',
   '[data-slot="post-reading-controls"]',
+  '[data-slot="subject-map"]',
   '[role="button"]',
   '[role="link"]',
   '[role="checkbox"]',

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type {
   CreatorOffer,
@@ -41,8 +40,7 @@ const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const originalLocale = getLocale;
 overwriteGetLocale(() => 'en');
-const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document });
 const guard = { isCurrent: () => true, csrfToken: () => 'current-csrf' };
 const id = (n: number) => `019a2100-0000-7000-8000-${String(n).padStart(12, '0')}`;

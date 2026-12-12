@@ -29,6 +29,21 @@ Existing [reader stories](../../stories/book/reader/hosted-book-reader.stories.t
 composition changes. The production route and subscription retirement witnesses remain in
 [hosted-book-reader.test.tsx](../../../tests/hosted-book-reader.test.tsx).
 
+## Atlas references
+
+A Blocks chapter or public opening can show an Atlas beside the passage. The reference selects a released
+revision or follows the Atlas publication. Its original Post sources are checked separately for this viewer.
+Losing a source hides its map while the chapter remains readable. Offline chapters and print retain the
+authored fallback. Unknown extension versions keep that fallback in every reader. While focus is in the
+map, arrow keys stay with the map. Chapter search skips its interactive controls and private progress.
+
+Chapter conditions use the chapter's one-based place among chapters in the selected release, including
+chapters in earlier parts. The first previous-chapter page carries `originChapter` for the exact release.
+A sibling position, a title, a checkpoint and the placement in a newer release
+cannot establish it. Without a confirmed ordinal the reader can still reveal a spoiler deliberately.
+The opening has no chapter number. [Interactive reading](../../narrata/README.md#atlas-blocks-in-a-passage)
+uses confirmed options instead.
+
 ## Chapter body languages
 
 The reader offers actual published chapter title/body languages and Automatic under Content's

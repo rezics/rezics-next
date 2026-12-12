@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ChangeEvent } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
@@ -15,15 +14,13 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { window, contributor } = installCatalogueCreationDom();
 
 test('People keyboard addition and removal retain sibling identities and obey current locks', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/catalogue/people');
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
   const { peopleProfileFixture } = await import('../src/kernel/fake/catalogue-people-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
+  const { within } = await import('@testing-library/dom');
   const { user } = contributor();
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);

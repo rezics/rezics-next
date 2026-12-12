@@ -1,7 +1,6 @@
 import { selectValue, selectTrigger } from './support/select';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import { catalogueEditor, useCurrentReadingVisible } from '../src/features/catalogue/editor-lifetime';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -868,8 +867,7 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
     const { mangaFixture, mangaVolumeId, mangaSeriesId } = await import('../src/kernel/fake/catalogue-manga-profile');
     const { readMangaProfile } = await import('../src/features/catalogue/manga-profile');
     const { m } = await import('../src/paraglide/messages.js');
-    const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-    const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+    const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup({ document });
     const fixture = mangaFixture();
     const ready = await readMangaProfile(fixture.client, mangaVolumeId);

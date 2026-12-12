@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown, fromPlainText, parseDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
@@ -120,7 +119,6 @@ test('existing admission still rejects oversized and over-depth snapshots before
 });
 
 test('mounted published reader jumps, dismisses, returns and retires current/revision/viewer targets without requests', async () => {
-  const require = createRequire(import.meta.url);
   const { window } = dom;
   // The shared harness stubs scrollTo. This journey observes Happy DOM's real scroll offsets.
   Reflect.deleteProperty(window, 'scrollTo');
@@ -145,9 +143,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
   const supplied = preparedPostReading(1);

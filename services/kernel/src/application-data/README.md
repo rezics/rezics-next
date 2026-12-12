@@ -21,7 +21,17 @@ checks current authority. All responses use private, no-store caching. Error res
 | Namespace | Path | Exact client | Read | Write |
 | --- | --- | --- | --- | --- |
 | `launcher` | `/launcher` | `rezics-launcher` | `app_data:read` | `app_data:write` |
+| `atlas` | `/atlas/exploration` | `rezics-website` | `app_data:read` | `app_data:write` |
 | `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |
+
+## Atlas exploration
+
+The [Atlas journal](atlas.ts) stores a single private [exploration record](../../../../packages/document/src/atlas.ts).
+A read returns the journal or null, its generation and revision, and current write advice. A write replaces
+the journal against both counters. A null replacement clears the singleton namespace under the same lock.
+The new generation invalidates old clients even if a later record reaches the previous revision. Launcher
+credentials, Atlas editors and Realm roles cannot grant access to a player's journal. Clearing a namespace
+preserves the others. See [World atlases](../../../../docs/atlas.md) for consent and recovery.
 
 ## Browser game saves
 

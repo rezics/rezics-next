@@ -217,9 +217,7 @@ test('an uncertain selected resolution fences refresh and retries its original c
     },
   );
   const textarea = host.querySelector('textarea')!;
-  const { createRequire } = await import('node:module');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: browser.document });
   await act(async () => {
     await user.type(textarea, '  Review this.  ');
@@ -295,9 +293,7 @@ test.each([false, true])('mounted exact retry receives covered cross-home select
   expect(new URL(requests[0]!).searchParams.get('cursor')).toBe('captured');
   if (resolved) return;
 
-  const { createRequire } = await import('node:module');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: browser.document });
   await act(async () => user.type(host.querySelector('textarea')!, '  Original review.  '));
   await click(button(m.moderation_appeal_uphold_action()));

@@ -5,7 +5,7 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import type { Persona } from '../../../../../specs/content-user-cases-driver.ts';
 import { accountDeletionRuntime } from '../../support/account-deletion.ts';
 import { subjectConsumer } from '../../../src/search/consumer-name.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
+import type { WorkClient } from '../../../src/work/client.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import {
   createNativeContentSystemWithWriteRateOverrides,
@@ -150,41 +150,56 @@ export async function startUserCasesWorker(system: NativeContentSystem, prefix: 
   return { stop, diagnostics: () => output, child };
 }
 
+const periodicSweeps = new Set([
+  'library.followCountDiscovery',
+  'library.followCountSweep',
+  'library.followCountSweepBatch',
+]);
+
 /** Observe executor/checkpoint quiescence, without constructing or inspecting any product result. */
 export async function settleUserCasesWorker(
   system: NativeContentSystem,
   worker: Awaited<ReturnType<typeof startUserCasesWorker>>,
+  work: WorkClient,
   prefix: string,
 ): Promise<void> {
-  const work = await createWorkClient(system.database.pool.options.connectionString!, system.database.pool);
   const deadline = Date.now() + 90_000;
   const consumers = ['effects', 'semantic_links'];
   if (process.env.OPENSEARCH_URL) consumers.push(subjectConsumer(prefix, 1));
-  try {
-    for (;;) {
-      if (worker.child.exitCode !== null || /Relay .* (?:stopped|failed)/.test(worker.diagnostics()))
-        throw new Error(`Production worker failed: ${worker.diagnostics()}`);
-      const workflows = (await work.listWorkflows({ limit: 10_000 })).filter(
-        (row) => row.status !== 'SUCCESS' && row.status !== 'DELAYED',
-      );
-      const failed = workflows.filter((row) =>
-        ['ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'].includes(row.status),
-      );
-      if (failed.length)
-        throw new Error(`Production workflows failed: ${JSON.stringify(failed)}\n${worker.diagnostics()}`);
-      const behind = await system.database.pool.query(
-        `
-        SELECT 1 FROM core.partition p
-        CROSS JOIN unnest($1::text[]) AS consumer(name)
-        LEFT JOIN core.consumer_checkpoint c ON c.partition_no=p.partition_no AND c.consumer=consumer.name
-        WHERE p.position > COALESCE(c.position, 0) LIMIT 1`,
-        [consumers],
-      );
-      if (!behind.rowCount && workflows.length === 0) return;
-      if (Date.now() >= deadline)
-        throw new Error(`Worker did not settle: ${JSON.stringify(workflows)}\n${worker.diagnostics()}`);
-    }
-  } finally {
-    await work.close();
+  let previous: string | undefined;
+  for (;;) {
+    // The effects relay enqueues before advancing its checkpoint. Scan workflows after
+    // the checkpoint, then confirm no workflow advanced a partition during that scan.
+    const { rows } = await system.database.pool.query<{ position: string }>(
+      `SELECT (SELECT sum(position)::text FROM core.partition) AS position
+       WHERE NOT EXISTS (
+         SELECT 1 FROM core.partition p
+         CROSS JOIN unnest($1::text[]) AS consumer(name)
+         LEFT JOIN core.consumer_checkpoint c ON c.partition_no=p.partition_no AND c.consumer=consumer.name
+         WHERE p.position > COALESCE(c.position, 0)
+       )`,
+      [consumers],
+    );
+    const position = rows[0]?.position;
+    const workflows = await work.listWorkflows({
+      status: ['PENDING', 'ENQUEUED', 'SUSPENDED', 'ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'],
+      loadInput: false,
+      limit: 10_000,
+    });
+    if (worker.child.exitCode !== null || /Relay .* (?:stopped|failed)/.test(worker.diagnostics()))
+      throw new Error(`Production worker failed: ${worker.diagnostics()}`);
+    const failed = workflows.filter((row) =>
+      ['ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED'].includes(row.status),
+    );
+    if (failed.length)
+      throw new Error(`Production workflows failed: ${JSON.stringify(failed)}\n${worker.diagnostics()}`);
+    // Periodic sweeps can overlap indefinitely. Their failures and all requested work still count.
+    const pending = workflows.filter(
+      (row) => !periodicSweeps.has(row.workflowName) || (row.status !== 'PENDING' && row.status !== 'ENQUEUED'),
+    );
+    if (typeof position === 'string' && position === previous && pending.length === 0) return;
+    previous = pending.length === 0 ? position : undefined;
+    if (Date.now() >= deadline)
+      throw new Error(`Worker did not settle: ${JSON.stringify(pending)}\n${worker.diagnostics()}`);
   }
 }

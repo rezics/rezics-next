@@ -15,7 +15,14 @@ export const gameSaveAccess = {
   write: 'game_save:write',
 } as const;
 
-const products = [launcherAccess, gameSaveAccess] as const;
+export const atlasAccess = {
+  clientId: WEBSITE_CLIENT_ID,
+  operation: 'application_data.atlas',
+  read: 'app_data:read',
+  write: 'app_data:write',
+} as const;
+
+const products = [launcherAccess, atlasAccess, gameSaveAccess] as const;
 export type ApplicationAccess = (typeof products)[number];
 
 /** Restrict discovery to the same product credential as the mounted operation. */

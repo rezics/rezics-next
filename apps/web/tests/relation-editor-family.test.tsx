@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
-import { dirname } from 'node:path';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { RelationTransport, RelationConfirmation } from '../src/subject/relation-candidates';
 
@@ -24,9 +23,8 @@ async function mounted() {
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { RelationEditor, QualifierInput } = await import('../src/features/catalogue/relation-editor');
   const { relationFixture, relationProperty, relationActor, relationRole } =
     await import('../src/kernel/fake/catalogue-relations');

@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { CharacterCommand, CharacterTransport } from '../src/features/catalogue/character-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import * as start from '../.storybook/react-start';
@@ -13,15 +12,13 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { window, contributor } = installCatalogueCreationDom();
 
 test('Character creation protects local work, preserves unknown retries on Stay and retires on Leave', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/catalogue/character');
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useRouter } =
     await import('@tanstack/react-router');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { CharacterProfileCreate } = await import('../src/features/catalogue/character-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture } = await import('../src/kernel/fake/catalogue-character-profile');

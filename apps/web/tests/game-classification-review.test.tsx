@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
@@ -14,7 +14,6 @@ const extraPlatform = '00000000-0000-4000-8000-00000000f105';
 const extraUrl = 'https://archive.example/game/cited-platform';
 
 test('Game classification reuses evidence, reviews the changed set, repairs one holder, and keeps independent sealed outcomes', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
@@ -29,9 +28,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { GameClassifications } = await import('../src/features/catalogue/game-profile-fields');
   const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -41,9 +38,8 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = gameProfileFixture('ready', 'en', true);
   const platformStatement = fixture.publicRead.subject.statements['schema:gamePlatform']![0]!;
@@ -215,8 +211,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     client.clear();
     await window.happyDOM.abort();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

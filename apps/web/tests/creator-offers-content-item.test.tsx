@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { CreatorOfferMutation, CreatorOfferResult, CreatorOffersPageData } from '../src/checkout/creator-offers';
 
@@ -38,8 +37,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
   const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });
   const first = { ...creatorOfferFixture, title: 'Captured title / '.repeat(12) + '無空白の長い題名'.repeat(16) };
   const second = {

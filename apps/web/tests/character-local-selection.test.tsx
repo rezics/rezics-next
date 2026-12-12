@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { CharacterCommand } from '../src/features/catalogue/character-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import type { RelationProposal, RelationResult } from '../src/subject/relation-candidates';
@@ -21,7 +20,6 @@ mock.module('@rezics/ui/entity-picker', () => ({
 }));
 
 test('Character local choices preserve exact recovery on Stay and fence abandoned holders and picker callbacks', async () => {
-  const require = createRequire(import.meta.url);
   const { window } = dom;
   window.history.replaceState(null, '', '/en/catalogue/character');
   const { act } = await import('react');
@@ -32,9 +30,8 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
   const { characterProfileFixture, characterProfileId } =
     await import('../src/kernel/fake/catalogue-character-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const fixture = characterProfileFixture();
   const loads: { id?: string; work?: string }[] = [],
     creates: CharacterCommand[] = [],

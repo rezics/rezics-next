@@ -26606,6 +26606,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -26785,6 +26786,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -27503,6 +27505,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                         revisionId: string;
                                         kind: "publication" | "structure";
                                         sourceRevisionId: string | null;
+                                        originChapter?: number;
                                         items: ({
                                             occurrenceId: string;
                                             parentId: string | null;

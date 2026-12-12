@@ -6,7 +6,6 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -144,9 +143,7 @@ async function mountHomeFixture() {
     PointerEvent: browser.PointerEvent,
     CSS: browser.CSS,
   });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: browser.document });
   const { createRoot } = await import('react-dom/client');
   const host = browser.document.createElement('div') as unknown as HTMLDivElement;

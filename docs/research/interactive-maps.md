@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-13. Public manuals, product listings and indexed controls describe the interactions below.
 No signed-in walkthrough or storage audit was performed. The [Post map contract](../../apps/web/src/threads/subject-boards/maps.md)
-owns the REZICS decisions.
+and [world atlas](../atlas.md) own the REZICS decisions.
 
 ## What an author needs
 
@@ -44,10 +44,13 @@ locations or inferring a reader's chapter from checked items.
 | Points, paths, areas, named layers, colors and symbols | Post map | Closed map payload | Workshop, canvas and list | No |
 | Current Subject cards and links | Existing previews | Batched Subject read | Selected marker | No |
 | Chapter or era groups, spoiler defaults | Configurable with named layers | Per-layer flag | Explicit reveal | No |
-| Search, expansion, zoom and completion | Local reading choices | No server state required | Reader and device-local checks | No |
-| Custom icon uploads, nested maps, separate revision history for reusable maps, synchronized checks | Missing capabilities | No dedicated model | No | No |
-| Automatic story progress, privileged fog, GIS transforms, live multiplayer, public map directory | Outside this Post feature | Independent product decisions | No | No |
+| Search, expansion and zoom | Local reading choices | No server state required | Drawing and index | No |
+| Nested maps, floors, portals, timeline and branches | Atlas sheets and events | Versioned definitions | Studio and reader | No |
+| Reusable maps and discovery | Personal and Realm publication | History, release audience, current sources | Directory, embeds and pinned game links | No |
+| Shared checks, playthroughs and private notes | Stable targets | Private Application Data | Browser, optional account sync and Library | No |
+| Story context | Optional reveal hints | Chapter positions and confirmed choices | Hosted and Narrata readers | No |
+| Custom icon uploads, privileged fog, GIS transforms and live multiplayer | Outside this feature | Independent product decisions | No | No |
 
 The workshop does not offer JSON source editing. Existing portable writing retains validated structure and strips
-uploads. A future reusable atlas would need to decide who publishes each revision, who can replace a drawing and
-how references behave when a map is withdrawn. A general link to a Post does not transfer those rights.
+uploads. An Atlas adds its own publication history. Each underlying drawing still belongs to the exact
+Post revision. A general link to a Post does not transfer those rights.

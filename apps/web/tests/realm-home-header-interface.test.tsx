@@ -172,6 +172,7 @@ test('the discussion link follows current participation independently of members
         targetId={targetId}
         Follow={({ renderAction }) => renderAction?.({ following: false, entry: null }) ?? null}
         moreActions={() => null}
+        atlasHome={current ? observation : null}
         discussion={{ observation, current: () => current }}
       />
     );
@@ -202,6 +203,13 @@ test('the discussion link follows current participation independently of members
       expect(link.getAttribute('href')).toBe(`/discussions/new/${targetId}`);
       expect(link.getAttribute('role')).not.toBe('button');
     }
+    const atlasSelector = 'a[href*="/atlases"]';
+    const atlas = new URL(joined!.querySelector<HTMLAnchorElement>(atlasSelector)!.href);
+    expect(atlas.pathname).toBe('/en/atlases');
+    expect(Object.fromEntries(atlas.searchParams)).toEqual({ scope: 'realm', realmId: targetId });
+    // A visitor can start a discussion without being able to enter the Realm's Atlas directory.
+    expect(eligible!.querySelector(atlasSelector)).toBeNull();
+    expect(withheld.at(-1)!.querySelector(atlasSelector)).toBeNull();
     expect(guest!.querySelector('button')!.textContent).toContain(m.board_start_thread());
     expect(guest!.querySelector('a')).toBeNull();
     expect(withheld).toHaveLength(7);

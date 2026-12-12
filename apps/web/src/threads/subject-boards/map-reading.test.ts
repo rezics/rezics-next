@@ -3,16 +3,7 @@ import { documentVersion, subjectExtension, type SubjectMap } from '@rezics/docu
 import { prepareWriting } from '../local-writing-draft';
 import { admitWriting, exportWriting } from '../portable-writing';
 import { revisionDocumentImageIds } from '../exact-revision-media';
-import {
-  initialLayers,
-  markerHref,
-  markerTarget,
-  progressKey,
-  readProgress,
-  searchMarkers,
-  toggleKey,
-  writeProgress,
-} from './map-reading';
+import { initialLayers, mapChecks, markerHref, markerTarget, searchMarkers, toggleKey } from './map-reading';
 import { mapInput, readInput } from './model';
 
 const subjectId = '11111111-1111-4111-8111-111111111111';
@@ -47,6 +38,9 @@ test('search matches a current Subject title, alias and note only in the reveale
   }
   expect(searchMarkers(markers, 'Mira', () => undefined)).toEqual([]);
   expect(searchMarkers(markers, 'vault', () => undefined)).toEqual([]);
+  const hidden = mapChecks(markers, new Set(), undefined, new Map([['secret', 'missed train']]));
+  expect(hidden.notes.size).toBe(0);
+  expect(searchMarkers(markers, 'missed train', () => undefined, hidden.notes)).toEqual([]);
   expect(toggleKey(visible, 'end').has('end')).toBe(true);
   expect(visible.has('end')).toBe(false);
 });
@@ -59,17 +53,6 @@ test('links to overlapping pins use the exact revision and occurrence without re
   expect(markerTarget({ ...source, occurrenceId: 'other' }, map, url.hash)).toBeUndefined();
   expect(markerTarget(source, map, markerHref(source, 3, 'en').slice(url.pathname.length))).toBeUndefined();
   expect(initialLayers(map).has('end')).toBe(false);
-});
-
-test('progress cannot cross readers, revisions or map occurrences, and stores no authored text', () => {
-  const key = progressKey(source, 'reader');
-  expect(progressKey(source, 'other')).not.toBe(key);
-  expect(progressKey({ ...source, revisionId: 'second' }, 'reader')).not.toBe(key);
-  expect(progressKey({ ...source, occurrenceId: 'other' }, 'reader')).not.toBe(key);
-  const visited = new Set(['secret']);
-  expect(writeProgress(map, visited)).toBe('01');
-  expect(readProgress(map, '01')).toEqual(visited);
-  for (const value of ['1', '10x', '2a', null]) expect(readProgress(map, value).size).toBe(0);
 });
 
 test('a map survives draft repair without borrowing an attachment from another revision', () => {

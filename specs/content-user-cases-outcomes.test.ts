@@ -135,7 +135,6 @@ async function publishedReviews() {
   const rest: Thread[] = [];
   for (const actor of fixture.voters.slice(1)) rest.push(await review(actor));
   const changedVote = await vote(fixture.reader, fixture.subjectId, 18);
-  await driver.effects('drain');
   return { originalVote, changedVote, first, visible: [first, ...rest] };
 }
 
@@ -163,6 +162,7 @@ describe('review-from-vote', () => {
   test('review-from-vote: citation keeps its publication-time units and revision after the private vote changes', async () => {
     const { first, originalVote, changedVote } = await publishedReviews();
     expect(changedVote.revision).toBeGreaterThan(originalVote.revision);
+    await driver.effects('drain');
     const listed = (await reviews()).items.find((item) => item.id === first.id)!;
     expect(listed.firstPost.voteCitation).toEqual(citation(originalVote));
     const exact = ok(await driver.readRevision(first.firstPost.id, first.firstPost.revisionId, null));
@@ -178,10 +178,12 @@ describe('review-from-vote', () => {
     const { first, originalVote, visible } = await publishedReviews();
     const draft = await review(fixture.outsider, { visibility: 'draft' });
     const protectedReview = await review(fixture.priorVoters[0]!, { visibility: 'protected' });
+    const hidden = await review(fixture.moderator);
     ok(await driver.joinPrivateRealm(fixture.reader, options(fixture.moderator)), 202);
     await driver.effects('drain');
+    const published = (await reviews()).items.find((item) => item.id === hidden.id);
+    expect(published?.firstPost.id).toBe(hidden.firstPost.id);
     const privateReview = await review(fixture.reader, { placeId: fixture.privateRealmId });
-    const hidden = await review(fixture.moderator);
     ok(await driver.takeDownPost(hidden.firstPost.id, options(fixture.moderator)));
     const before = ok(await driver.readRevision(first.firstPost.id, first.firstPost.revisionId, null));
     const revised = ok(
@@ -242,12 +244,14 @@ function context(figure: Figure, count: number) {
   });
 }
 async function matchingFigures(subjectId: string, count: number) {
-  const page = ok(await driver.subjectFigure(subjectId, null));
-  const card = ok(await driver.searchCard(subjectId, null));
-  expect(card.subjectId).toBe(subjectId);
-  context(page, count);
-  expect(card.figure).toEqual(page);
-  return page;
+  const page = await driver.subjectFigure(subjectId, null);
+  const card = await driver.searchCard(subjectId, null);
+  const figure = ok(page);
+  context(figure, count);
+  expect(ok(card)).toEqual({ subjectId, figure });
+  for (const { response } of [page, card])
+    expect(await response.clone().text()).not.toContain(fixture.privateRealmId);
+  return figure;
 }
 function noNumber(figure: Figure) {
   expect(['insufficient_data', 'updating']).toContain(figure.state);
@@ -335,7 +339,6 @@ describe('subject-rating-context', () => {
       freshness: { updating: false },
     });
     expect(privateFigure.histogram?.[20]).toBe(10);
-    expect(await matchingFigures(fixture.subjectId, 15)).toEqual(before);
     for (const viewer of [null, fixture.outsider]) {
       const result = await driver.realmFigure(fixture.subjectId, fixture.privateRealmId, viewer);
       const empty = {
@@ -350,12 +353,7 @@ describe('subject-rating-context', () => {
         figures: [empty],
       });
     }
-    for (const result of [
-      await driver.subjectFigure(fixture.subjectId, null),
-      await driver.searchCard(fixture.subjectId, null),
-    ]) {
-      expect(await result.response.clone().text()).not.toContain(fixture.privateRealmId);
-    }
+    expect(await matchingFigures(fixture.subjectId, 15)).toEqual(before);
   });
 });
 
@@ -411,10 +409,19 @@ async function pageCase(kind: Sort | 'posts', visibility: 'public' | 'protected'
         : { kind: 'threads', realmId: setup.realmId, sort: kind, actor: fixture.reader, limit: 2 };
     const first = ok(await driver.page(request));
     expect(first.items).toHaveLength(2);
-    expect(first.next).not.toBeNull();
-    if (continuation) request = { ...request, cursor: first.next! };
-    const baseline = ok(await driver.page(request));
-    expect(baseline.items).toHaveLength(2);
+    expect(first.next).toEqual(expect.any(String));
+    let baseline = first;
+    const ids = first.items.map((item) => item.id);
+    if (continuation) {
+      request = { ...request, cursor: first.next! };
+      baseline = ok(await driver.page(request));
+      expect(baseline.items).toHaveLength(2);
+      ids.push(...baseline.items.map((item) => item.id));
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+    const seeded =
+      kind === 'posts' ? setup.posts.filter((post) => post.threadId === setup.threads[0]!.id) : setup.threads;
+    expect(seeded.map((item) => item.id)).toEqual(expect.arrayContaining(ids));
     const control = await driver.holdPage(request);
     try {
       await control.reached;

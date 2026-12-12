@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type {
   CommunityKind,
@@ -47,10 +46,8 @@ test('Subject discussion and review summaries keep native read destinations and 
     await import('../src/features/pages/subject-community-view');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
-  const { within } = await import(storybook.resolve('@testing-library/dom'));
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { within } = await import('@testing-library/dom');
   const user = userEvent.setup({ document: window.document });
   const previousLocale = getLocale();
   const locale = 'fr';

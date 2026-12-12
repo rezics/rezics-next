@@ -1,13 +1,11 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { allowedCreateAuthority, type CreateAuthority } from '../src/features/catalogue/identity-intake';
 import type { CreateType } from '../src/features/catalogue/create-subject';
 
 async function renderCreator(eligibility: () => Promise<CreateAuthority>, scenario: 'ready' | 'uncertain' = 'ready') {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/new' });
   const restoreDomGlobals = installLayoutGlobals(window);
@@ -15,9 +13,8 @@ async function renderCreator(eligibility: () => Promise<CreateAuthority>, scenar
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { withPageVisitHost } = await import('./helpers/subject-render');
   const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');

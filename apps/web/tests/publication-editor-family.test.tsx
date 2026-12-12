@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useSyncExternalStore } from 'react';
 import type { CreateFailure } from '../src/features/catalogue/create-subject';
 import { allowedCreateAuthority, type CreateAuthority } from '../src/features/catalogue/identity-intake';
@@ -34,17 +34,14 @@ test('independent publication creation, local corrections, immutable recovery an
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   window.scrollTo = () => {};
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider, useRouterState } =
     await import('@tanstack/react-router');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { publicationFixture, publicationCreatedId } = await import('../src/kernel/fake/publication-editor');
@@ -937,10 +934,7 @@ test('independent publication creation, local corrections, immutable recovery an
     client.clear();
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);
 
@@ -966,17 +960,14 @@ test('publication creation uses Global Context eligibility independently of the 
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   window.scrollTo = () => {};
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals2 = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, defaultParseSearch, RouterProvider } =
     await import('@tanstack/react-router');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
   const { PublicationIsbnWorkPicker } = await import('../src/features/catalogue/publication-isbn-work-picker');
   const { publicationEditorSearch } = await import('../src/features/catalogue/publication-editor-address');
@@ -1296,9 +1287,6 @@ test('publication creation uses Global Context eligibility independently of the 
     client.clear();
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals2();
   }
 }, 30_000);

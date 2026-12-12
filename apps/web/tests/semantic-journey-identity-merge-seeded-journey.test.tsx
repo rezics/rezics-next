@@ -8,8 +8,6 @@ const vndb = '00000000-0000-4000-8000-000000000007';
 const operation = '00000000-0000-4000-8000-000000000100';
 
 test('Person review admits merge through keyboard use and follows independent public readback', async () => {
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/imports/review', width: 375, height: 720 });
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -19,9 +17,8 @@ test('Person review admits merge through keyboard use and follows independent pu
   });
 
   const { createRoot } = await import('react-dom/client');
-  const testing = require(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { ProviderPersonReview } = await import('../src/features/import-review/person-identity-view');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime');

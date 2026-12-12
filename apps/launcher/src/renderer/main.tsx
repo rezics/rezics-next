@@ -41,6 +41,7 @@ import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, instanceMetadata } from './installed-games';
+import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library-covers';
 import { CloudWorkspace } from './cloud-workspace';
 import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
@@ -689,6 +690,11 @@ function Game({
           automatic={automaticBackup}
         />
       ),
+    },
+    {
+      id: 'atlas',
+      label: 'Atlas',
+      content: <GameAtlasPanel key={instance.id} api={api} instance={instance} />,
     },
     ...panels
       .filter(({ placement }) => placement === 'utility')

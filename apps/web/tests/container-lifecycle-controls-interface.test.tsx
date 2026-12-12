@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { ContainerLifecycleAdapter } from '../src/community/container-lifecycle';
 
@@ -22,8 +21,7 @@ test('keyboard lifecycle confirmation and exact recovery when refreshed removal 
   const { createRoot } = await import('react-dom/client');
   const { ContainerLifecycleControls } = await import('../src/community/container-lifecycle-controls');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = document.createElement('main');
   document.body.append(host);

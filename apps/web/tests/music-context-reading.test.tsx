@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
@@ -137,27 +138,14 @@ const window = new Window({
   url: `https://site.test/en/subjects/${anchor}/harbor-stage/music-context`,
   width: 390,
 });
-const globals = {
+const restoreDomGlobals = installLayoutGlobals(
   window,
-  document: window.document,
-  navigator: window.navigator,
-  scrollTo: window.scrollTo.bind(window),
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  HTMLButtonElement: window.HTMLButtonElement,
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  getComputedStyle: window.getComputedStyle.bind(window),
-  ResizeObserver: window.ResizeObserver,
-  MutationObserver: window.MutationObserver,
-  Node: window.Node,
-  DocumentFragment: window.DocumentFragment,
-  Document: window.Document,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+  {
+    scrollTo: window.scrollTo.bind(window),
+    HTMLButtonElement: window.HTMLButtonElement,
+  },
+  { preserveWritability: true },
+);
 
 const { MusicContextProfile } = await import('../src/features/pages/music-context-profile');
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
@@ -438,8 +426,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     ]);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

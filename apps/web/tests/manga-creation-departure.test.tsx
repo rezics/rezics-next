@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { MangaCommand, MangaTransport } from '../src/features/catalogue/manga-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
@@ -44,9 +44,7 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
   for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia'])
     globals[key] = window[key].bind(window);
   globals.scrollTo = () => {};
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -57,9 +55,8 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
   const { sessionQuery } = await import('../src/session/query');
   const { mangaFixture, mangaSeriesId } = await import('../src/kernel/fake/catalogue-manga-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = document.createElement('main');
   document.body.append(host);
@@ -371,7 +368,6 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
     client.clear();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

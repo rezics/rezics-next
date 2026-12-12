@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import './support/ensure-document';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -218,10 +219,7 @@ test.each([
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: network as unknown as typeof fetch,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals)) {
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installDomGlobals(globals);
   window.fetch = globals.fetch;
 
   const { createRoot } = await import('react-dom/client');
@@ -377,10 +375,7 @@ test.each([
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

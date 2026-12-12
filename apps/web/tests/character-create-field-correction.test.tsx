@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { CharacterCommand, CharacterTransport } from '../src/features/catalogue/character-profile';
 import type { CreateFailure, CreateResult } from '../src/features/catalogue/create-subject';
@@ -14,8 +13,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
+  const { within } = await import('@testing-library/dom');
   const { CharacterProfileCreate } = await import('../src/features/catalogue/character-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture } = await import('../src/kernel/fake/catalogue-character-profile');

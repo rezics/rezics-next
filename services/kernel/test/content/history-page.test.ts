@@ -2,12 +2,12 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun
 import { documentText, fromPlainText } from '@rezics/document';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import * as contentAccess from '../../src/content/access-port.ts';
-import * as revisionPages from '../../src/content/revision-pages.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createContentDisclosureDriver } from './disclosure-driver.ts';
 import { createReviewLifecycleFixture } from './review-native-lifecycle-fixture.ts';
+import { emptyContinuation, expectWithheldDuringSelection, recordedKeys } from './support/history-selection.ts';
 import * as nativeSystem from './support/native-system.ts';
 
 setDefaultTimeout(180_000);
@@ -113,22 +113,30 @@ test('a changed source withholds all selected bodies and same-cursor retry retai
   const { post, path } = await fixture();
   const second = await driver.edit(post, 'Second revision');
   const first = await page(`${path}?limit=1`);
+  expect(first.revisions[0].revisionId).toBe(post.revision.id);
+  expect(first.next).toBeTruthy();
   const nextPath = `${path}?limit=1&cursor=${encodeURIComponent(first.next)}`;
-  const select = revisionPages.pageRevisionCandidates;
-  const observation = spyOn(revisionPages, 'pageRevisionCandidates').mockImplementationOnce(async (...args) => {
-    const selected = await select(...args);
-    await driver.edit({ ...post, revision: second }, 'Changed during selection');
-    return selected;
-  });
-  try {
-    const response = await read(nextPath);
-    expect(response.status).toBe(404);
-    expect(response.headers.get(SESSION_HEADER)).toBeNull();
-    expect(await response.text()).not.toContain('Second revision');
-  } finally {
-    observation.mockRestore();
-  }
+  const { pool } = system.database;
+  const keys = await recordedKeys(pool, post.id);
+  expect(keys.map((key) => key.id)).toEqual([post.revision.id, second.id]);
+  const control = await page(nextPath);
+  expect(control.revisions).toHaveLength(1);
+  expect(control.revisions[0].revisionId).toBe(second.id);
+  expect(documentText(control.revisions[0].body)).toBe('Second revision');
+  expect(control.next).toBeNull();
+  const body = await expectWithheldDuringSelection(
+    pool,
+    { postId: post.id, after: keys[0]!, limit: 1 },
+    () => read(nextPath),
+    async () => {
+      const revised = await driver.edit({ ...post, revision: second }, 'Changed during selection');
+      expect(revised.id).not.toBe(second.id);
+    },
+  );
+  expect(body).not.toContain(second.id);
+  expect(body).not.toContain('Second revision');
   const retry = await page(nextPath);
+  expect(retry.revisions).toHaveLength(1);
   expect(retry.revisions[0].revisionId).toBe(second.id);
   expect(documentText(retry.revisions[0].body)).toBe('Second revision');
 });
@@ -160,22 +168,23 @@ test('authenticated history rechecks the original revisions after Access evidenc
   }
 });
 
-test('current takedown during hydration withholds the page, including an empty selection', async () => {
-  const { post, path } = await fixture();
-  const select = revisionPages.pageRevisionCandidates;
-  const observation = spyOn(revisionPages, 'pageRevisionCandidates').mockImplementationOnce(async (...args) => {
-    await select(...args);
-    const removed = await driver.takedown('moderator', post, crypto.randomUUID());
-    expect(removed.response.status).toBe(200);
-    return { candidates: [], nextKey: null };
-  });
-  try {
-    const response = await read(path);
-    expect(response.status).toBe(404);
-    expect(response.headers.get(SESSION_HEADER)).toBeNull();
-  } finally {
-    observation.mockRestore();
-  }
+test('current takedown after an empty selection withholds the page', async () => {
+  const target = await fixture();
+  const { post } = target;
+  const { path, after } = await emptyContinuation(system, target, 'revisions');
+  expect(await page(path)).toMatchObject({ revisions: [], next: null });
+  const body = await expectWithheldDuringSelection(
+    system.database.pool,
+    { postId: post.id, after, limit: 20 },
+    () => read(path),
+    async () => {
+      const removed = await driver.takedown('moderator', post, crypto.randomUUID());
+      expect(removed.response.status).toBe(200);
+      expect((await driver.observe(post)).visibility).toBe('taken_down');
+    },
+  );
+  expect(body).not.toContain(post.revision.id);
+  expect(body).not.toContain('First revision');
 });
 
 test('history keeps the recorded review score, question scale and current title', async () => {

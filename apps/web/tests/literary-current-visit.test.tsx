@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FactCommand } from '../src/features/catalogue/subject-facts';
@@ -290,12 +290,9 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     'cancelAnimationFrame',
   ])
     globals[key] = Reflect.get(window, key);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
-  const testing = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: reader, csrfToken: 'session-token' });
   const previousLocale = getLocale();
@@ -508,9 +505,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     client.clear();
     window.happyDOM.abort();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });
 

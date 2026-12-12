@@ -9,6 +9,8 @@ import {
   type SubjectBoard,
   type SubjectPreview,
 } from '@rezics/document';
+import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
+import { atlasBlock } from '../../atlas/embed-model';
 import type { DocumentExtensionInput } from '@rezics/editor';
 import { m } from '../../paraglide/messages.js';
 import { pollSubjectLookup } from '../community-poll-subject';
@@ -52,6 +54,14 @@ export function boardInput(payload: SubjectBoard): DocumentExtensionInput {
 
 export function mapInput(payload: SubjectMap): DocumentExtensionInput {
   return { inline: false, definition: mapDefinition, version: '1', payload, fallback: payload.title };
+}
+
+export function atlasInput(payload: AtlasReference): DocumentExtensionInput {
+  return { inline: false, definition: atlasDefinition, version: '1', payload, fallback: m.atlas_embed_title() };
+}
+
+export function readAtlasInput(input: DocumentExtensionInput) {
+  return atlasBlock({ type: input.inline ? 'extensionInline' : 'extensionBlock', attrs: input });
 }
 
 export function readInput(input: DocumentExtensionInput) {
