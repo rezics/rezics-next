@@ -1,3 +1,4 @@
+import { createConversationActivityEffect } from '../../../src/content/conversation-activity.ts';
 import { deliverAuthorItems } from './deliver-author-items.ts';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
@@ -42,7 +43,9 @@ export async function createContextReview(
   });
   if (result.response.status !== 201)
     throw new Error(`Could not create review: ${result.response.status} ${result.text}`);
-  await deliverAuthorItems(result.value.thread.id, fixture.system.database.pool);
+  await deliverAuthorItems(result.value.thread.id, fixture.system.database.pool, [
+    createConversationActivityEffect(fixture.system.database.pool),
+  ]);
   return {
     threadId: result.value.thread.id as string,
     openingId: result.value.thread.firstPost.id as string,
@@ -80,7 +83,9 @@ export async function createContextReply(
   });
   if (result.response.status !== 201)
     throw new Error(`Could not create reply: ${result.response.status} ${result.text}`);
-  await deliverAuthorItems(result.value.post.id, fixture.system.database.pool);
+  await deliverAuthorItems(result.value.post.id, fixture.system.database.pool, [
+    createConversationActivityEffect(fixture.system.database.pool),
+  ]);
   return { id: result.value.post.id as string, revisionId: result.value.post.revisionId as string };
 }
 
