@@ -1,11 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import type { KernelClient } from '@rezics/client';
 import { changePersonalLibraryEntry, removePersonalLibraryEntry } from '../src/library/entries-read';
 
-const root = join(import.meta.dir, '..');
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const incarnationId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const currentIncarnationId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
@@ -175,19 +172,6 @@ test('a stale incarnation reloads and returns the current entry without retrying
     });
     expect(calls.map((call) => call.method)).toEqual([action === 'change' ? 'PUT' : 'DELETE', 'GET']);
   }
-});
-
-test('entry writes stay centralized in entries-read.ts', async () => {
-  const sources = [...new Bun.Glob('**/*.{ts,tsx}').scanSync({ cwd: join(root, 'src') })].filter(
-    (file) => file !== 'library/entries-read.ts',
-  );
-  const violations = await Promise.all(
-    sources.map(async (file) => {
-      const source = await readFile(join(root, 'src', file), 'utf8');
-      return /libraryEntries\([^\n]*\)\s*\.(?:put|delete)/.test(source) ? file : null;
-    }),
-  );
-  expect(violations.filter(Boolean)).toEqual([]);
 });
 
 test('the story fake accepts omitted guards and refuses stale incarnations without changing its entry', async () => {

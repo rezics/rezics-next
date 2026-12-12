@@ -13,9 +13,6 @@
     "tests/library-collection-cost.test.ts": {
       "wall": 0.0777
     },
-    "tests/composition-imports.test.ts": {
-      "wall": 1.0827
-    },
     "tests/curate-presentation.test.ts": {
       "wall": 0.8615
     },
