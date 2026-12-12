@@ -105,10 +105,39 @@ export function profileSnapshot(value: unknown): PresentationProfile {
   return profile;
 }
 
+type Entry = { profile: PresentationProfile; bytes: number };
+
 /** Private to presentation: no database, authorization, active-head or negative state is retained. */
 export class ProfileCache {
-  readonly #entries = new Map<string, { profile: PresentationProfile; bytes: number }>();
+  readonly #entries = new Map<string, Entry>();
   #bytes = 0;
+  #serialized: { entry: Entry; text: string; bytes: number } | undefined;
+
+  get serializedBytes(): number {
+    return this.#serialized?.bytes ?? 0;
+  }
+
+  #touch(digest: string, entry: Entry): PresentationProfile {
+    this.#entries.delete(digest);
+    this.#entries.set(digest, entry);
+    return entry.profile;
+  }
+
+  /** The owning snapshot supplies the actual JSONB text on every call.
+   * Reuse the validation only for the exact text and its still-resident digest entry.
+   */
+  readStoredText(digest: string, text: string): PresentationProfile {
+    if (typeof text !== 'string') throw new ProfileInputError([{ pointer: '', code: 'invalid' }]);
+    const hit = this.#entries.get(digest);
+    if (hit && this.#serialized?.entry === hit && this.#serialized.text === text) return this.#touch(digest, hit);
+
+    const profile = this.read(digest, JSON.parse(text));
+    const entry = this.#entries.get(digest);
+    const bytes = Buffer.byteLength(text, 'utf8');
+    // Spend only spare canonical capacity. Never evict a profile to keep a second representation.
+    if (entry && this.#bytes + bytes <= MAX_BYTES()) this.#serialized = { entry, text, bytes };
+    return profile;
+  }
 
   /** Canonical payload accounting, excluding object/Map overhead and transient read/validation work. */
   get retained(): { entries: number; bytes: number } {
@@ -121,11 +150,7 @@ export class ProfileCache {
     const profile = profileSnapshot(body);
     if (profileDigest(profile) !== digest) throw new Error('Stored presentation profile digest mismatch');
     const hit = this.#entries.get(digest);
-    if (hit) {
-      this.#entries.delete(digest);
-      this.#entries.set(digest, hit);
-      return hit.profile;
-    }
+    if (hit) return this.#touch(digest, hit);
 
     const snapshot = profile;
     const canonical = canonicalize(snapshot);
@@ -136,11 +161,13 @@ export class ProfileCache {
     while (this.#entries.size >= MAX_ENTRIES || this.#bytes + bytes > MAX_BYTES()) {
       const oldest = this.#entries.entries().next().value;
       if (!oldest) break;
+      if (this.#serialized?.entry === oldest[1]) this.#serialized = undefined;
       this.#entries.delete(oldest[0]);
       this.#bytes -= oldest[1].bytes;
     }
     this.#entries.set(digest, { profile: snapshot, bytes });
     this.#bytes += bytes;
+    if (this.#bytes + this.serializedBytes > MAX_BYTES()) this.#serialized = undefined;
     return snapshot;
   }
 }

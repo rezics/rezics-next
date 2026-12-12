@@ -172,6 +172,47 @@ function largeProfile(): PresentationProfile {
   return body;
 }
 
+test('an active body reuses validation only for identical stored text and a resident digest', () => {
+  class CountingCache extends ProfileCache {
+    validations = 0;
+    override read(digest: string, body: unknown) {
+      this.validations++;
+      return super.read(digest, body);
+    }
+  }
+  const cache = new CountingCache();
+  const body = profile('Native 界');
+  const digest = profileDigest(body);
+  const text = JSON.stringify(body);
+  const first = cache.readStoredText(digest, text);
+  expect(Object.isFrozen(first.generic)).toBe(true);
+  expect(cache.serializedBytes).toBe(Buffer.byteLength(text, 'utf8'));
+  expect(cache.readStoredText(digest, text)).toBe(first);
+  expect(cache.validations).toBe(1);
+
+  expect(() => cache.readStoredText(digest, '{}')).toThrow(ProfileInputError);
+  expect(() => cache.readStoredText(digest, JSON.stringify(profile('Changed')))).toThrow(
+    'Stored presentation profile digest mismatch',
+  );
+  expect(() => cache.readStoredText(profileDigest(profile('Other')), text)).toThrow(
+    'Stored presentation profile digest mismatch',
+  );
+  expect(cache.readStoredText(digest, text)).toBe(first);
+  expect(cache.validations).toBe(4);
+
+  const equivalent = JSON.stringify(body, null, 2);
+  expect(cache.readStoredText(digest, equivalent)).toBe(first);
+  expect(cache.readStoredText(digest, equivalent)).toBe(first);
+  expect(cache.validations).toBe(5);
+  for (let n = 0; n < 4; n++) {
+    const other = profile('Other ' + n);
+    cache.read(profileDigest(other), other);
+  }
+  expect(cache.serializedBytes).toBe(0);
+  expect(cache.readStoredText(digest, equivalent)).not.toBe(first);
+  expect(cache.validations).toBe(10);
+});
+
 test('retention accounts exact canonical UTF-8 bytes and LRU order independently of history', () => {
   const cache = new ProfileCache();
   const bodies = Array.from({ length: 9 }, (_, n) => profile(`界 ${n}`));
@@ -203,7 +244,13 @@ test('retention accounts exact canonical UTF-8 bytes and LRU order independently
 test('four maximum-size valid multibyte bodies retain exactly four MiB and failures retain nothing extra', () => {
   const cache = new ProfileCache();
   const bodies = Array.from({ length: 5 }, largeProfile);
-  const snapshots = bodies.slice(0, 4).map((body) => cache.read(profileDigest(body), body));
+  const snapshots = bodies.slice(0, 4).map((body, index) => {
+    if (index !== 0) return cache.read(profileDigest(body), body);
+    const saved = cache.readStoredText(profileDigest(body), JSON.stringify(body));
+    expect(cache.serializedBytes).toBeGreaterThan(0);
+    return saved;
+  });
+  expect(cache.serializedBytes).toBe(0);
   expect(cache.retained).toEqual({ entries: 4, bytes: 4 * MAX_PROFILE_BYTES });
   const before = cache.retained;
   expect(() => cache.read(profileDigest(bodies[0]!), { format: PROFILE_FORMAT })).toThrow(ProfileInputError);

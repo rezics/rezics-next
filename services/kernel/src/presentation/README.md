@@ -190,8 +190,11 @@ and page limits, and each dispatched route's own Cost bound. These are source-de
 
 - Touches: latest partition-0 activation by `(route, head)` with `LIMIT 1`, then the referenced profile by
   `(route, digest)` on every lookup, including a warm cache. The database remains the active-head and existence authority.
-- Bound: two data statements, constant rows and logarithmic indexed blocks in `H` and `P`, independent of earlier
-  heads; body validation and retained payload obey the profile-read bounds above.
+- A single joined statement reads both keys and the actual JSONB text. Its indexed work is logarithmic in H and P.
+  The exact text and a still-resident validated digest entry prove the same platform validation and digest on a hit.
+  Changed text takes the full validation path, including a change under the same digest. The comparison stays linear
+  in the selected body size. At most one text copy uses spare space inside the existing 4 MiB payload limit. A
+  canonical entry always takes priority. No activation, permission, session, read plan or response is retained.
 - Growth check: original “Active profile lookup stays within its bound as P grows” and the 1x/8x/64x retention
   lifecycle case in `test/presentation/growth-profiles.test.ts`; real-Access publication, activation CAS, receipts,
   sessions, explicit Global grants and denials across eviction in `test/presentation/profiles.test.ts`.
