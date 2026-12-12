@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { renderBookAtlas } from './atlas';
 import { DocumentBody } from '../../document-body';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../../paraglide/runtime.js';
@@ -122,6 +123,7 @@ function OpeningRead({
       </header>
       <DocumentBody
         document={opening.body}
+        renderExtension={renderBookAtlas}
         locale={locale}
         visitKey={opening.revisionId}
         renderImage={(occurrence) => (

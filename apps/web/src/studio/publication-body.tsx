@@ -2,6 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -25,6 +26,7 @@ export function ArticlePublicationBody({ review, isCurrent }: { review: Publicat
   if (!snapshot || review.target.kind !== 'article') return null;
   return (
     <PostReadingBody
+      renderExtension={previewBookAtlas}
       document={snapshot.body}
       readerIdentity={review}
       isReaderCurrent={isCurrent}
