@@ -71,12 +71,7 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
           )}
         </>
       }
-      trailing={
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-          {action}
-          <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
-        </span>
-      }
+      trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
     />
   );
 }
