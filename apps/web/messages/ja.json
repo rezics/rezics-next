@@ -12314,6 +12314,7 @@
   "rwqueuechoice_resume": "コンテキスト検索を再開",
   "rwqueuechoice_unavailable": "コンテキストを確認できませんでした。もう一度検索するか、グローバルを選択してください。",
   "rwquoteplace_back": "引用 {number} に戻る",
+  "rwrealmcounts_followers": "Realm のフォロワー数",
   "rwrealmrevision_address": "リビジョンのアドレス",
   "rwrealmrevision_return": "ブラウザーの「戻る」で、保存済みの Realm の外観とルールに戻れます。",
   "rwreplies_all": "すべて",

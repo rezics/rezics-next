@@ -79,6 +79,11 @@ export const Manager: Story = {
         expect.stringContaining(`/insights/${path}/${interfaceRealmId}`),
       );
     }
+    const followers = view.getByRole('link', { name: m.rwrealmcounts_followers() });
+    await expect(followers).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/follow-counts?targetType=realm&targetId=${interfaceRealmId}`,
+    );
     await expect(view.getByText(m.realm_appearance_no_rules())).toBeVisible();
   },
 };
@@ -106,6 +111,10 @@ export const SectionMenu: Story = {
       await expect(view.queryByRole('button', { name })).toBeNull();
     }
     const nav = within(await body.findByRole('region', { name: m.rw_realm_manage() }));
+    await expect(nav.getByRole('link', { name: m.rwrealmcounts_followers() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/follow-counts?targetType=realm&targetId=${interfaceRealmId}`,
+    );
     await userEvent.click(nav.getByRole('link', { name: m.rw_realm_community() }));
     const heading = await view.findByRole('heading', { level: 1, name: m.rw_realm_community() });
     await waitFor(() => {
@@ -146,7 +155,12 @@ export const ReportsOnly: Story = {
       'href',
       expect.stringContaining(`/insights/realms/${interfaceRealmId}`),
     );
-    for (const label of [m.realm_view_settings(), m.realm_bans_heading(), m.rw_realm_community()]) {
+    for (const label of [
+      m.realm_view_settings(),
+      m.realm_bans_heading(),
+      m.rw_realm_community(),
+      m.rwrealmcounts_followers(),
+    ]) {
       await expect(nav.queryByRole('link', { name: label })).toBeNull();
     }
   },
@@ -175,6 +189,7 @@ export const Member: Story = {
     await expect(view.queryByRole('region', { name: m.realm_appearance_heading() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.rw_activity_title() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.rwrealmcounts_followers() })).toBeNull();
     await expect(view.getByRole('link', { name: m.rw_realm_view() })).toHaveAttribute(
       'href',
       `/${getLocale()}${publicPath}`,

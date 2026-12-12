@@ -12314,6 +12314,7 @@
   "rwqueuechoice_resume": "繼續搜尋情境",
   "rwqueuechoice_unavailable": "無法檢查此情境。請重新搜尋或選擇全域。",
   "rwquoteplace_back": "返回第 {number} 則引文",
+  "rwrealmcounts_followers": "社群追蹤人數",
   "rwrealmrevision_address": "修訂版本網址",
   "rwrealmrevision_return": "使用瀏覽器的「上一頁」按鈕，返回已儲存的 Realm 外觀與規則。",
   "rwreplies_all": "全部",
