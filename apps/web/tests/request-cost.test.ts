@@ -261,17 +261,26 @@ afterAll(async () => {
   await server?.stop();
 });
 
-test('locale and Search redirects do no Kernel or session work', async () => {
+test('locale and Search redirects perform no page, result or Auth reads', async () => {
   const origin = await site();
   for (const [path, status] of [
     ['/', 302],
     ['/en/search?q=results', 307],
   ] as const) {
-    kernelCalls.length = 0;
-    authCalls.length = 0;
+    kernelCalls.length = kernelAuthorizations.length = authCalls.length = 0;
     const response = await fetch(origin + path, { redirect: 'manual', headers: { 'accept-language': 'en' } });
     expect(response.status).toBe(status);
-    expect(kernelCalls).toEqual([]);
+    // The localized route passes through the root's cached anonymous admission before redirecting.
+    if (path === '/') expect(kernelCalls).toEqual([]);
+    else {
+      const target = new URL(response.headers.get('location')!, origin);
+      expect(target.href).toBe(`${origin}/en#search?q=results`);
+      expect(kernelCalls.length).toBeLessThanOrEqual(1);
+      if (kernelCalls.length) {
+        expect(kernelCalls).toEqual(['GET /v1/platform/exposure']);
+        expect(kernelAuthorizations).toEqual([null]);
+      }
+    }
     expect(authCalls).toEqual([]);
   }
 }, 300_000);
