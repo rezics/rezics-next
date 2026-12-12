@@ -239,6 +239,7 @@ export const AuthorityRestartRetainsCandidate: Story = {
     const { canvas, copy } = await checkToReady(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.restart);
+    await userEvent.click(canvas.getByText(m.catalogue_technical_details(), { selector: 'summary' }));
     await expect(canvas.getByText(id(31), { exact: true })).toBeVisible();
     await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.restartAction }));

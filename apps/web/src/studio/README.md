@@ -1327,7 +1327,10 @@ page at the retained source revision. A changed pointer requires fresh review; n
 while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
 progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
 
-Available chapter choices show the pinned default body revision and its declared language from that outline page.
+After reload, the acknowledged count and the current draft page show what can be continued. Checkboxes only
+represent unsent choices on that page. Technical details hold input and stage identifiers, placement and parent
+addresses and the source document. Available chapter choices show the pinned default body revision and its
+declared language from that outline page.
 Adding an occurrence submits its default body and all associated language alternatives together.
 
 Selection sources read before design: the [Prepared Book publication contract](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
@@ -1386,7 +1389,8 @@ page reads Content's authorized comparison for the same catalogue, stage and can
 the returned source revision and publication before showing added, changed or removed chapter-language targets.
 Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
 order. A details-only change requires matching source kind, source IDs, revision and digest.
-Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
+Show the change, language, titles and default or alternative role first. Technical details provide the exact
+occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
 Comparison reads never advance the authority pass or send an activation command. If the opening is private,
 the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
 A Book started from a Post keeps the article publication flow.
