@@ -299,6 +299,7 @@
   "album_tracks_unconfigured": "トラックまたはリリースの詳細は利用できません。トラック一覧は想定していません。",
   "album_tracks_withheld": "このアルバムまたは所属関係は、あなたには開示されていません。",
   "arc_point_publish_manuscript": "確定すると、この章のこの版と、関連付けられたすべての言語版が公開されます。",
+  "arc_point_renew_consent": "この版をこの本で使用する許可を更新する",
   "arc_point_replace_help": "置き換えても公開中の章の題名、親項目、順序は変わりません。下書きで固定した本文、既定の言語、関連付けたすべての言語版が適用されます。",
   "arc_reader_appearance_label": "絞り込まれた登場",
   "arc_reader_appearances": "この作品で、このアークに該当する登場のみ",
