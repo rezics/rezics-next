@@ -13,9 +13,15 @@ const RouterLink: CoverCardLink = ({ href, children, ...props }) =>
 
 const qualifiedCredit = (
   <ul>
-    <li>Adapted from <a href="/sources/book">Source book</a></li>
-    <li>Writer: <a href="/credits/writer">A. Author</a></li>
-    <li>Character: <a href="/credits/character">Mira</a></li>
+    <li>
+      Adapted from <a href="/sources/book">Source book</a>
+    </li>
+    <li>
+      Writer: <a href="/credits/writer">A. Author</a>
+    </li>
+    <li>
+      Character: <a href="/credits/character">Mira</a>
+    </li>
   </ul>
 );
 
