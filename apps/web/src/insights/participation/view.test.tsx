@@ -26,7 +26,7 @@ const page: Observation = {
   missingDates: false,
 };
 const filters: Filters = { days: '7', window: 'current', from: '/' + locale + '/realms/by-address/readers?view=about' };
-function show(result: Result | null, applied = filters, busy = false) {
+function show(result: Result | null, applied = filters, busy = false, previous?: string) {
   return renderToStaticMarkup(
     <ParticipationView
       owner="private"
@@ -34,6 +34,7 @@ function show(result: Result | null, applied = filters, busy = false) {
       result={result}
       busy={busy}
       filters={applied}
+      paging={{ previous, track: () => {} }}
       current={() => true}
       onFilter={() => {}}
       onRead={() => {}}
@@ -110,9 +111,27 @@ test('sparse, empty, undated and final continuation pages never confuse lower bo
   expect(undated).not.toContain(m.rw_activity_partial());
   const last = show({ ...page, selection: { ...selection, cursor: 'last' } });
   expect(last).toContain(m.realms_first_page());
+  expect(last).not.toContain(m.rwrealmperiod_previous());
   expect(last).toContain(m.rw_activity_partial());
   expect(last).not.toContain(m.rw_insights_covered());
   expect(show({ ...page, discussions: [] })).toContain(m.rw_insights_covered());
+});
+
+test('a known previous window keeps the selected period and admitted origin without reusing other cursors', () => {
+  const targeted = { ...filters, days: '28', window: 'previous' } as const;
+  const result = { ...page, selection: { ...selection, cursor: 'here' }, discussions: [], next: 'after' };
+  const html = show(result, targeted, false, 'before/+window=');
+  const href = (key: string) =>
+    html.match(new RegExp('<a [^>]*href="([^"]+)"[^>]*data-history-return-key="' + key + '"'))?.[1]?.replaceAll(
+      '&amp;',
+      '&',
+    );
+  expect(html).toContain(m.rwrealmperiod_previous());
+  expect(href('previous')).toBe('/' + locale + participationHref(realmId, targeted, 'before/+window='));
+  expect(href('first')).toBe('/' + locale + participationHref(realmId, targeted, null));
+  expect(href('next')).toBe('/' + locale + participationHref(realmId, targeted, 'after'));
+  expect(html).toContain(m.rw_activity_empty_page());
+  expect(html).not.toContain(m.rw_insights_covered());
 });
 
 test('no retained titles, discussion links or workspace actions after refusal, expiry or failure', () => {
@@ -123,7 +142,9 @@ test('no retained titles, discussion links or workspace actions after refusal, e
     { kind: 'expired' },
     { kind: 'closed' },
   ] as const) {
-    const output = show(result);
+    const output = show(result, filters, false, 'earlier/+window=');
+    expect(output).not.toContain(m.rwrealmperiod_previous());
+    expect(output).not.toContain('earlier');
     expect(output).not.toContain(row.title);
     expect(output).not.toContain(page.title);
     expect(output).not.toContain('/manage');

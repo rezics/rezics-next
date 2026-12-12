@@ -1,7 +1,7 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
 import { realmDiscussionsHref } from '../../community/realm-community/discussion-address';
@@ -19,6 +19,7 @@ import { count, dates } from '../format';
 import { DurationSelector, PeriodLabel } from '../period';
 import { participationHref, type Filters } from './address';
 import { compareDiscussions, type Observation, type Result } from './contract';
+import type { PeriodPages } from './period-pages';
 import { usePeriodQuestions } from './period-questions';
 
 const subtle = 'text-sm text-muted-foreground';
@@ -75,7 +76,13 @@ function FollowUp({ page }: { page: Observation }) {
   );
 }
 
-type Controls = { filters: Filters; onFilter: (filters: Filters) => void; replacing?: boolean };
+type Controls = {
+  filters: Filters;
+  onFilter: (filters: Filters) => void;
+  replacing?: boolean;
+  paging?: PeriodPages | undefined;
+  current: () => boolean;
+};
 
 function plainClick(event: MouseEvent) {
   return (
@@ -90,6 +97,8 @@ function DiscussionList({
   onFilter,
   busy,
   replacing,
+  paging,
+  current,
 }: Controls & { owner: string; page: Observation; busy: boolean }) {
   const listId = useId();
   const { days, window } = filters;
@@ -101,8 +110,17 @@ function DiscussionList({
   const paged = !!cursor || !!page.next;
 
   function change(event: MouseEvent, next: Filters) {
-    if (busy || !plainClick(event)) return;
-    if (next.days !== days || next.window !== window) onFilter(next);
+    if (busy || !plainClick(event) || !current()) return;
+    if (next.days !== days || next.window !== window) {
+      paging?.track('period', next);
+      onFilter(next);
+    }
+  }
+
+  function move(event: MouseEvent, direction: 'first' | 'next' | 'previous') {
+    if (!plainClick(event)) return;
+    if (replacing || !current()) return event.preventDefault();
+    if (direction !== 'first') paging?.track(direction, filters);
   }
 
   return (
@@ -206,28 +224,43 @@ function DiscussionList({
       </div>
       {paged && (
         <nav
-          className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+          className="flex flex-wrap items-center gap-2 border-t pt-4"
           aria-label={m.rw_activity_title()}
+          aria-disabled={replacing || undefined}
         >
+          {paging?.previous && (
+            <a
+              className={outline}
+              href={localizeHref(participationHref(realmId, filters, paging.previous))}
+              data-history-return-key="previous"
+              data-discovery-focus="activity"
+              onClick={(event) => move(event, 'previous')}
+            >
+              <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
+              {m.rwrealmperiod_previous()}
+            </a>
+          )}
+          {page.next && (
+            <a
+              className={outline + ' ms-auto'}
+              href={localizeHref(participationHref(realmId, filters, page.next))}
+              data-history-return-key="next"
+              data-discovery-focus="activity"
+              onClick={(event) => move(event, 'next')}
+            >
+              {m.threads_next_page()}
+              <ChevronRightIcon aria-hidden className="rtl:rotate-180" />
+            </a>
+          )}
           {cursor && (
             <a
               className={back}
               href={localizeHref(participationHref(realmId, filters, null))}
               data-history-return-key="first"
               data-discovery-focus="activity"
+              onClick={(event) => move(event, 'first')}
             >
               {m.realms_first_page()}
-            </a>
-          )}
-          {page.next && (
-            <a
-              className={outline}
-              href={localizeHref(participationHref(realmId, filters, page.next))}
-              data-history-return-key="next"
-              data-discovery-focus="activity"
-            >
-              {m.threads_next_page()}
-              <ChevronRightIcon aria-hidden />
             </a>
           )}
         </nav>
@@ -241,7 +274,6 @@ type Props = Controls & {
   realmId: string;
   result: Result | null;
   busy: boolean;
-  current: () => boolean;
   onRead?: () => void;
 };
 
@@ -251,6 +283,7 @@ export function ParticipationView({
   result,
   busy,
   replacing = false,
+  paging,
   current,
   filters,
   onRead,
@@ -339,10 +372,10 @@ export function ParticipationView({
               page={page}
               busy={busy}
               replacing={replacing}
+              paging={paging}
+              current={current}
               filters={applied}
-              onFilter={(next) => {
-                if (current()) onFilter(next);
-              }}
+              onFilter={onFilter}
             />
           </div>
         )}
