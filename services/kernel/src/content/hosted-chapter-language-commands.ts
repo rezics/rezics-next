@@ -16,6 +16,7 @@ import {
   type HostedCommandContext,
   type HostedCommandValue,
 } from './hosted-chapters-model.ts';
+import { sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedOccurrenceSelection } from './hosted-chapters-reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
@@ -32,10 +33,6 @@ export type HostedChapterLanguageInput = Readonly<{
   target: HostedChapterTarget | null;
   makeDefault?: boolean;
 }>;
-
-function sameTarget(a: HostedChapterTarget, b: HostedChapterTarget) {
-  return a.threadId === b.threadId && a.postId === b.postId && a.revisionId === b.revisionId && a.sha256 === b.sha256;
-}
 
 /** One exact association, one draft occurrence update, native receipt and owner CAS. */
 export async function bindHostedChapterLanguage(
@@ -60,7 +57,7 @@ export async function bindHostedChapterLanguage(
   const attachments =
     input.target === null
       ? []
-      : orderHostedPlacements(route, [
+      : orderHostedPlacements(catalogueId, [
           {
             occurrenceId,
             parentId: null,
@@ -109,8 +106,9 @@ export async function bindHostedChapterLanguage(
     ).value
   )
     throw new InvalidHostedStructureError('The chapter has no canonical ordered draft');
+  validateHostedTarget(chapter.target, catalogueId);
   const isDefault = input.makeDefault || input.language === chapter.bodyLanguages?.defaultLanguage;
-  if (isDefault && input.target !== null && !sameTarget(input.target, chapter.target))
+  if (isDefault && input.target !== null && !sameHostedTarget(input.target, chapter.target))
     throw new InvalidHostedStructureError('The canonical default target must remain unchanged');
   const revisionId = newId(route);
   return runCommand<HostedCommandValue>(
@@ -120,7 +118,7 @@ export async function bindHostedChapterLanguage(
       authorization: {
         ...base,
         async prepare(attempt) {
-          await validateHostedChapterAttachments(deps, attachments, { actor, deadline: context.deadline });
+          await validateHostedChapterAttachments(deps, attachments, { actor, deadline: context.deadline }, catalogueId);
           return base.prepare!(attempt);
         },
       },

@@ -4,6 +4,7 @@ import type { ReadContext } from './model.ts';
 import { snapshot, ContentNotFoundError } from './reads.ts';
 import { encodeCursor, decodeCursor } from '../tokens/cursor.ts';
 import { routeOf } from '../route/route.ts';
+import { sameHostedSource, validateHostedTarget } from './hosted-target.ts';
 import { hostedCursorBinding } from './hosted-chapters-cursor.ts';
 import { readHostedOccurrenceSelection } from './hosted-chapters-reads.ts';
 import { prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
@@ -37,6 +38,7 @@ export type HostedBodyLanguageQuery = Readonly<{
   language?: string;
   preferredLanguages?: string;
   targetPostId?: string;
+  targetDocumentId?: string;
   targetRevisionId?: string;
   targetSha256?: string;
 }>;
@@ -48,20 +50,28 @@ export function hostedLanguageQuery(query: HostedBodyLanguageQuery) {
     throw new InvalidHostedStructureError('Invalid chapter language key');
   const preferred = parseLanguagePreferences(query.preferredLanguages);
   if (preferred === null) throw new InvalidHostedStructureError('Invalid chapter language preferences');
-  const count = [query.targetPostId, query.targetRevisionId, query.targetSha256].filter(
-    (value) => value !== undefined,
-  ).length;
-  if (count !== 0 && count !== 3) throw new InvalidHostedStructureError('An exact body requires its complete target');
-  return { preferred, exact: count === 3 };
+  const post = query.targetPostId !== undefined;
+  const document = query.targetDocumentId !== undefined;
+  const exact = post || document || query.targetRevisionId !== undefined || query.targetSha256 !== undefined;
+  if (exact && (post === document || query.targetRevisionId === undefined || query.targetSha256 === undefined))
+    throw new InvalidHostedStructureError('An exact body requires one complete target');
+  return { preferred, exact };
+}
+
+function validateChapterSelection(view: HostedRevisionView, chapter: Chapter) {
+  validateHostedTarget(chapter.target, view.catalogueId);
+  // A release may retain an older public namespace, but may never fall through to private draft facts.
+  if (chapter.bodyLanguages && (view.kind === 'publication') !== (chapter.bodyLanguages.namespaceId !== undefined))
+    throw new InvalidHostedStructureError('Invalid chapter language selection');
 }
 
 async function bodyMetadata(
   deps: HostedDependencies,
   view: HostedRevisionView,
-  occurrenceId: string,
-  target: HostedChapterTarget,
+  body: HostedSelectedBody,
   context: ReadContext,
 ) {
+  const { occurrenceId, target, selectedLanguage } = body;
   const ordinary = await prepareHostedTargetMetadata(deps, target, context);
   if (ordinary) return ordinary;
   return view.kind === 'publication'
@@ -75,6 +85,7 @@ async function bodyMetadata(
           sourceRevisionId: target.revisionId,
         },
         context,
+        selectedLanguage,
       )
     : null;
 }
@@ -95,6 +106,7 @@ export async function selectHostedChapterBody(
   context: ReadContext,
 ): Promise<HostedSelectedBody | null> {
   const { preferred, exact } = hostedLanguageQuery(query);
+  validateChapterSelection(view, chapter);
   const lookup = async (language: string): Promise<HostedSelectedBody | null> => {
     if (language === chapter.bodyLanguages?.defaultLanguage) return { ...chapter, selectedLanguage: language };
     if (!chapter.bodyLanguages) return null;
@@ -110,18 +122,18 @@ export async function selectHostedChapterBody(
     const selected = query.language === undefined ? canonical : await lookup(query.language);
     if (
       !selected ||
-      (query.targetPostId !== undefined &&
-        (selected.target.postId !== query.targetPostId ||
-          selected.target.revisionId !== query.targetRevisionId ||
-          selected.target.sha256 !== query.targetSha256))
+      selected.target.revisionId !== query.targetRevisionId ||
+      selected.target.sha256 !== query.targetSha256 ||
+      ('documentId' in selected.target
+        ? selected.target.documentId !== query.targetDocumentId
+        : selected.target.postId !== query.targetPostId)
     )
       return null;
     return selected;
   }
   for (const language of new Set([...(query.language === undefined ? [] : [query.language]), ...preferred])) {
     const selected = await lookup(language);
-    if (selected && (await (await bodyMetadata(deps, view, chapter.occurrenceId, selected.target, context))?.final()))
-      return selected;
+    if (selected && (await (await bodyMetadata(deps, view, selected, context))?.final())) return selected;
   }
   return canonical;
 }
@@ -172,6 +184,7 @@ export async function listHostedChapterLanguages(
   if (decoded?.ok && decoded.epoch !== admitted.selected.epoch) throw new InvalidHostedCursorError();
   const chapter = admitted.placement;
   if (chapter.kind !== 'chapter') throw new ContentNotFoundError();
+  validateChapterSelection(admitted.selected.view, chapter);
   const rows = chapter.bodyLanguages
     ? (
         await snapshot(deps, catalogueId, context, (tx) =>
@@ -190,7 +203,7 @@ export async function listHostedChapterLanguages(
     const body = bindingBody(chapter, row);
     return {
       body,
-      guard: body ? await bodyMetadata(deps, admitted.selected.view, occurrenceId, body.target, context) : null,
+      guard: body ? await bodyMetadata(deps, admitted.selected.view, body, context) : null,
     };
   });
   const items: Array<{ language: string; title: string; target: HostedChapterTarget; isDefault: boolean }> = [];
@@ -248,6 +261,7 @@ export async function prepareHostedChapterLanguageRows(
   let examined = placements.length;
   for (const chapter of placements) {
     if (chapter.kind !== 'chapter' || !chapter.bodyLanguages) continue;
+    validateHostedTarget(chapter.target, catalogueId);
     let after: { firstVersion: string; language: string } | null = null;
     while (true) {
       const rows = (
@@ -306,10 +320,12 @@ export async function retainHostedChapterLanguageAssociations(
           result.push(placement);
           continue;
         }
+        validateHostedTarget(placement.target, catalogueId);
         const previous = await readVersionedHostedPlacement(tx, version, placement.occurrenceId);
+        if (previous?.kind === 'chapter') validateHostedTarget(previous.target, catalogueId);
         result.push(
           previous?.kind === 'chapter' &&
-            previous.target.postId === placement.target.postId &&
+            sameHostedSource(previous.target, placement.target) &&
             previous.bodyLanguages !== undefined
             ? { ...placement, bodyLanguages: previous.bodyLanguages }
             : placement,
