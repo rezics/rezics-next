@@ -35,6 +35,8 @@ separate Review entry using the reviewer decision. The [inventory](../../apps/we
 alone does not supply it. Preserve the existing verification-page path to review. A user with no organizations
 or responsibilities still has a useful account page. Show creation only when available.
 
+At five or more loaded rows, let a reader find a visible name or handle across both lists. Jump to the
+particular role and occurrence so a repeated account keeps its direction and its available actions.
 Keep organization and responsibility paging independent. Preserve pending transfers and deletion blockers on
 the affected rows. A membership label never grants management. Open the [current target](../../docs/accounts.md)
 before presenting its commands. Do not imply that opening an organization signs the reader in as that organization.
@@ -98,13 +100,15 @@ counts as an estimate of pending contributions across the encyclopedia.
    each returned item. A denied or unavailable Realm never falls back to Global.
 2. **Browse by category.** Place categories beside Latest in this Realm. Use a name,
    brief purpose, representative Subjects and a follow action where supported. The phone stacks the directory
-   before Latest. Open a category to browse its Subjects, then a Subject to read or start a discussion here.
+   before Latest. On a long shelf a reader can jump by title, open the entry or go straight to the discussion
+   in this Realm. Both paths lead back to the selected row. Share the category without a paging cursor.
    The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
    covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
    Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
 3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
+   A previous page is available only on a path the reader followed. Turning back one list preserves the other.
    A reader can filter names on this page or look up another Concept. Check the chosen Concept against the
    current Realm before displaying a tag or matching discussion. Keep group labels and directory-wide sorting
    for a source that provides them. Never rank a six-tag window as the complete directory.

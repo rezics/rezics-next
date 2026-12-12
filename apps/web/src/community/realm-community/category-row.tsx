@@ -1,5 +1,7 @@
 import { Cover, usableCoverVariants } from '@rezics/ui/cover';
-import { ListRow, ListRowLink } from '@rezics/ui/list-row';
+import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -29,7 +31,7 @@ export function CategoryRow({
   const { locale, publicationHref, coverSrc } = application;
   const title = subjectTitle(subject, locale) ?? m.library_subject_unavailable();
   const { icon: Icon } = categoryPresentation[category];
-  const href = publicationHref({ id: subject.id, label: title }, realmId, back, locale, 'discussion');
+  const publication = { id: subject.id, label: title };
   function guard(event: MouseEvent<HTMLElement>) {
     if (!current()) event.preventDefault();
   }
@@ -46,7 +48,7 @@ export function CategoryRow({
     >
       <ListRowLink
         className="inset-y-0 sm:inset-y-1"
-        href={href}
+        href={publicationHref(publication, realmId, back, locale, 'discussion')}
         aria-labelledby={label}
         aria-describedby={`${label}-action`}
       />
@@ -68,11 +70,23 @@ export function CategoryRow({
         <h3 id={label} className="text-base leading-snug font-semibold wrap-anywhere">
           <bdi>{title}</bdi>
         </h3>
-        <span id={`${label}-action`} className="sr-only">
+        <span id={`${label}-action`} className="flex items-center gap-1 text-sm text-muted-foreground wrap-anywhere">
           {m.subject_discussion()}
+          <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:rotate-180" />
         </span>
       </div>
-      <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+      <ListRowControl className="flex min-w-0 max-w-[42%] shrink-0">
+        <a
+          href={publicationHref(publication, realmId, back, locale)}
+          aria-label={m.rwcentry_read({ title })}
+          className={cn(
+            buttonVariants({ variant: 'outline', size: 'sm' }),
+            'h-auto min-h-8 max-w-full scroll-my-28 px-2 py-1 text-center leading-snug whitespace-normal wrap-anywhere pointer-coarse:min-h-11',
+          )}
+        >
+          {m.rwcentry_open()}
+        </a>
+      </ListRowControl>
     </ListRow>
   );
 }

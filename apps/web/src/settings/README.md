@@ -2,9 +2,18 @@
 
 ## Personal settings navigation
 
-The guarded route shows the established account ID and binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The heading identifies the signed-in reader even when the selected target is an organization. Show a handle
+only when the route supplied it for that exact current reader. Otherwise show the end of the account ID.
+The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
+
+Find a setting matches the current section names and a short list of translated control labels. For example,
+an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
+A managed account omits personal security shortcuts. The finder never searches user data or drafts. It keeps
+the query on the mounted navigation and clears it on selection. Enter activates the first match through the
+existing section link. Arrow Down focuses it. Escape clears the input before dismissing the menu.
 
 An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
 An explicit section takes precedence over a query-only managed detail.
@@ -350,6 +359,14 @@ no-store request for up to 20 rows. Each page replaces the previous page. Next a
 opaque cursors in memory. Refresh rereads the requested page and an expired cursor offers a return to the first page.
 Available discussions use the current localized thread route. A withheld row receives a generic label and the mute
 identity needed for its Unmute action.
+
+Find a discussion searches the visible titles on the current page. Choosing a match focuses its existing link,
+including when titles repeat. Cancel returns to the finder. Withheld rows stay in the inventory and provide no
+searchable text. Finding a title neither opens a thread nor changes a mute.
+
+After an Unmute action the current page read restores the focused control by mute ID, then tries the original
+next and previous neighbors if that row is gone. A failed read offers Refresh at the same cursor without another
+write. Moving focus elsewhere cancels the pending handoff. Denial, expired cursors and viewer retirement release it.
 
 Unmute submits one exact mute episode with the prepared Settings session and its CSRF token. The native receipt confirms
 the request and the panel rereads its current page. If the command response is lost, the panel reports that it could

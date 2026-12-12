@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { act } from 'react';
+import type { RealmPublicationCategory } from '../src/community/contract/visit';
 import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { TagReference } = await import('../src/community/realm-community/tag-reference');
+const { CategoryReference, TagReference } = await import('../src/community/realm-community/tag-reference');
 const { m } = await import('../src/paraglide/messages.js');
 const host = document.createElement('main');
 document.body.append(host);
@@ -47,6 +48,10 @@ async function show(path: string, id = tag) {
   await act(async () => root.render(<TagReference path={path} id={id} current={current} />));
 }
 
+async function showCategory(path: string, category: RealmPublicationCategory) {
+  await act(async () => root.render(<CategoryReference path={path} category={category} current={current} />));
+}
+
 async function copy() {
   const button = host.querySelector('button')!;
   expect(button.textContent).toBe(m.rwtaglink_copy());
@@ -64,6 +69,21 @@ test('only the disclosed tag is copied on either localized Realm home route', as
   expect(writes).toHaveLength(2);
 });
 
+test('category links open the localized shelf heading without a row, position or filter', async () => {
+  for (const path of [byId, named]) {
+    for (const category of ['characters', 'works', 'concepts'] as const) {
+      await showCategory(
+        `${path}?node=publications&cursor=private&filter=notes&address=other&tag=${tag}#realm-publication-${other}`,
+        category,
+      );
+      await copy();
+      expect(writes.at(-1)).toBe(`https://site.test${path}?node=${category}#realm-${category}-heading`);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_copied());
+    }
+  }
+  expect(writes).toHaveLength(6);
+});
+
 test('unsupported origins, locales, identities and nested routes offer no action', async () => {
   for (const path of [
     `https://other.test${named}`,
@@ -76,8 +96,42 @@ test('unsupported origins, locales, identities and nested routes offer no action
   ]) {
     await show(path);
     expect(host.childElementCount).toBe(0);
+    await showCategory(path, 'characters');
+    expect(host.childElementCount).toBe(0);
   }
   await show(named, 'not-a-concept-id');
+  expect(host.childElementCount).toBe(0);
+  for (const key of ['publications', 'tags', 'works&cursor=private', 'constructor']) {
+    await showCategory(named, key as RealmPublicationCategory);
+    expect(host.childElementCount).toBe(0);
+  }
+});
+
+test('category fallback selects only the canonical URL and retires on replacement or read loss', async () => {
+  clipboard(async () => {
+    throw new Error('Denied');
+  });
+  await showCategory(`${named}?node=works&cursor=private#realm-work-${other}`, 'works');
+  await copy();
+  const input = host.querySelector('input')!;
+  expect(input.readOnly).toBe(true);
+  expect(input.getAttribute('aria-label')).toBe(m.guide_url());
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_manual());
+  expect(input.value).toBe(`https://site.test${named}?node=works#realm-works-heading`);
+  expect(writes).toEqual([input.value]);
+  await act(async () => input.focus());
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(input.value.length);
+  await showCategory(named, 'concepts');
+  expect(host.querySelector('input')).toBeNull();
+  await copy();
+  const replacement = host.querySelector('input')!;
+  expect(replacement.value).toBe(`https://site.test${named}?node=concepts#realm-concepts-heading`);
+  admitted = false;
+  expect(replacement.dispatchEvent(new Event('copy', { bubbles: true, cancelable: true }))).toBe(false);
+  await copy();
+  expect(writes).toHaveLength(2);
+  await showCategory(named, 'concepts');
   expect(host.childElementCount).toBe(0);
 });
 

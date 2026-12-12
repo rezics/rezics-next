@@ -211,6 +211,78 @@ test('Settings Watches finds saved mutes on a fresh mount and pages and clears a
   }
 });
 
+test('a failed reread retries the same page and restores the exact mute control before its surviving neighbor', async () => {
+  const reads: (string | null)[] = [];
+  const clears: string[] = [];
+  const first = { id: firstMute, target: { title: firstTitle, href: firstHref } };
+  const duplicate = { id: hiddenMute, target: { title: firstTitle, href: laterHref } };
+  const mounted = await mount({
+    read: async (accountId, pageCursor) => {
+      reads.push(pageCursor);
+      if (pageCursor === null) return { kind: 'page', page: { accountId, items: [], next: cursor } };
+      if (reads.length === 3) return { kind: 'unavailable' };
+      const items = clears.length === 0 ? [first, duplicate] : clears.length === 1 ? [duplicate, first] : [first];
+      return { kind: 'page', page: { accountId, items, next: null } };
+    },
+    clear: async (_accountId, muteId) => {
+      clears.push(muteId);
+      return clears.length === 1 ? 'unavailable' : 'cleared';
+    },
+  });
+  const action = (id: string) =>
+    mounted.region()!.querySelector<HTMLButtonElement>(`button[aria-describedby="muted-discussion-${id}"]`)!;
+  try {
+    await mounted.click(m.settings_muted_discussions_show());
+    await mounted.click(m.settings_muted_discussions_next());
+    action(hiddenMute).focus();
+    await act(async () => action(hiddenMute).click());
+    expect(mounted.region()!.textContent).toContain(m.settings_muted_discussions_unconfirmed());
+    expect(mounted.region()!.textContent).not.toContain(firstTitle);
+    expect(document.activeElement?.textContent).toBe(m.settings_muted_discussions_refresh());
+    await mounted.click(m.settings_muted_discussions_refresh());
+    expect(clears).toEqual([hiddenMute]);
+    expect(document.activeElement).toBe(action(hiddenMute));
+    await act(async () => action(hiddenMute).click());
+    expect(clears).toEqual([hiddenMute, hiddenMute]);
+    expect(reads).toEqual([null, cursor, cursor, cursor, cursor]);
+    expect(action(hiddenMute)).toBeNull();
+    expect(document.activeElement).toBe(action(firstMute));
+    expect(mounted.region()!.textContent).toContain(m.settings_muted_discussions_cleared());
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('a late unmute read does not pull focus back from another Settings control', async () => {
+  const pending = Promise.withResolvers<MutedDiscussionsRead>();
+  let sent = false;
+  const item = { id: firstMute, target: null };
+  const mounted = await mount({
+    read: async (accountId) =>
+      sent ? pending.promise : { kind: 'page', page: { accountId, items: [item], next: null } },
+    clear: async () => {
+      sent = true;
+      return 'unavailable';
+    },
+  });
+  const other = document.createElement('button');
+  document.body.append(other);
+  try {
+    await mounted.click(m.settings_muted_discussions_show());
+    const row = mounted.region()!.querySelector<HTMLButtonElement>('li button')!;
+    row.focus();
+    await act(async () => row.click());
+    expect(sent).toBe(true);
+    other.focus();
+    await act(async () => pending.resolve({ kind: 'page', page: { accountId: alice, items: [item], next: null } }));
+    expect(mounted.region()!.textContent).toContain(m.settings_muted_discussions_withheld());
+    expect(document.activeElement).toBe(other);
+  } finally {
+    other.remove();
+    await mounted.close();
+  }
+});
+
 test('read-only mutes explain the disabled action and keep an unnamed discussion reachable', async () => {
   const clears: string[] = [];
   const mounted = await mount(
