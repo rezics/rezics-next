@@ -136,17 +136,33 @@ tasks:
 
   test:kernel:
     desc: Run focused Kernel tests (paths relative to services/kernel after --)
-    preconditions:
-      - sh: 'test -n {{.CLI_ARGS | shellQuote}}'
-        msg: 'Pass explicit test files after --.'
-    cmds: ['bun run --cwd services/kernel check {{.CLI_ARGS}}']
+    cmds:
+      - task: test:service
+        vars: { SERVICE: kernel }
 
   test:auth:
     desc: Run focused Auth tests (paths relative to services/auth after --)
+    cmds:
+      - task: test:service
+        vars: { SERVICE: auth }
+
+  test:service:
+    internal: true
     preconditions:
       - sh: 'test -n {{.CLI_ARGS | shellQuote}}'
         msg: 'Pass explicit test files after --.'
-    cmds: ['bun run --cwd services/auth check {{.CLI_ARGS}}']
+    cmds:
+      - |
+        set -- {{.CLI_ARGS}}
+        mode=
+        for path in "$@"; do
+          case "$path" in
+            --) break ;;
+            *.test.ts) mode=--tests-only ;;
+            *) mode=; break ;;
+          esac
+        done
+        bun run --cwd services/{{.SERVICE}} check $mode "$@"
 
   seed:cross-media:
     desc: Seed cross-media data (pass dump, state, result, API and Auth flags after --)

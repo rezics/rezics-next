@@ -16,6 +16,14 @@ to its exact clean committed snapshot and the finite deployment validation comma
 also go remote. Workspace typecheck scripts remain direct compiler routes; this slice adds no competing small-unit
 classifier.
 
+A Web `check --tests-only` requires explicit test files or matching file globs. A directory or test name alone
+cannot select this mode. The routed driver still prepares the workspace and isolates the selected tests. It skips
+the workspace formatter, compiler and build. Only the unit-only selection skips Vite optimization. Preparation
+checks message freshness and reuses an unchanged route tree within the same frozen run. Each workspace owns
+its own format check.
+The default Web `check` covers top-level `tests/*.test.ts` and the native host lane. Select nested source and
+TSX tests by path, or use the Web `test` script for recursive discovery. Release coverage is separate.
+
 The full Realm/Space lifetime fixture mounts real routes in Happy DOM. Run it with
 `bun run --cwd apps/web check --tests-only tests/space-page-lifetime.test.tsx`, not with direct `bun test` on a
 development machine. A test-name filter does not avoid module initialization. For a bounded diagnostic, set
@@ -209,7 +217,6 @@ selections share the indirect Vitest launcher in `packages/ui/scripts/check-stor
 - `apps/web/tests/dev-server.test.ts`
 - `apps/web/tests/dev-vars.test.ts`
 - `apps/web/tests/focused-runner.test.ts`
-- `apps/web/tests/format.test.ts`
 - `apps/web/tests/generate.test.ts`
 - `apps/web/tests/hydration.test.ts`
 - `apps/web/tests/inbox-list-rows.test.ts`
