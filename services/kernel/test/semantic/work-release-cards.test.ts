@@ -1,5 +1,6 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledDigest } from '@rezics/definitions/bundled';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { HttpResponse, StatementInput } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
@@ -9,7 +10,6 @@ import {
   type ReleasedDiscoveryFixture,
 } from '../support/released-discovery.ts';
 
-const fixturePromise = createReleasedDiscoveryFixture({ version: 1 });
 let fixture: ReleasedDiscoveryFixture;
 function body(response: HttpResponse, status = 200) {
   expect(response.status, JSON.stringify(response.body)).toBe(status);
@@ -24,13 +24,16 @@ async function selected(subject: CreatedSubject, fact: Fact) {
   return result;
 }
 
+beforeAll(async () => {
+  fixture = await createReleasedDiscoveryFixture({ version: 1 });
+  await fixture.grant('steward', ['moderation:hide'], GLOBAL_CONTEXT);
+});
+
 afterAll(async () => {
-  fixture ??= await fixturePromise;
-  await fixture.close();
+  await fixture?.close();
 });
 
 test('native comparison composes exact public work membership, current release evidence and current work advice', async () => {
-  fixture = await fixturePromise;
   const work = await fixture.createSubject('wd:Q689445', 'Native VN work');
   const release = await fixture.createSubject('wd:Q20631656', 'Japanese Windows release');
   const sparse = await fixture.createSubject('wd:Q20631656', 'Sparse actual release');
@@ -147,7 +150,6 @@ test('native comparison composes exact public work membership, current release e
   expect(advice.viewerActions.state).toBe('available');
   expect(JSON.stringify(advice.viewerActions)).not.toMatch(/publish/i);
 
-  await fixture.grant('steward', ['moderation:hide'], developer.id);
   body(
     await fixture.request(
       'steward',
@@ -173,7 +175,7 @@ test('native comparison composes exact public work membership, current release e
 });
 
 test('withholding a multi-developer field leaves only independently disclosed card summaries', async () => {
-  const driver = await fixturePromise;
+  const driver = fixture;
   const work = await driver.createSubject('wd:Q689445', 'Shared development');
   const first = await driver.createSubject('schema:Organization', 'River studio');
   const second = await driver.createSubject('schema:Organization', 'Hill studio');
@@ -207,7 +209,6 @@ test('withholding a multi-developer field leaves only independently disclosed ca
   for (const id of developers) expect(original.related[id].id).toBe(id);
   const concealed = developers[1] === first.id ? first : second;
   const visible = concealed === first ? second : first;
-  await driver.grant('steward', ['moderation:hide'], concealed.id);
   body(
     await driver.request(
       'steward',
