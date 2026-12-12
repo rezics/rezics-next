@@ -1,3 +1,4 @@
+import { PostImageSources } from './document-image-credit';
 import { DocumentBody } from '../document-body';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -116,22 +117,30 @@ function RevisionInspector({
   return (
     <>
       {revision.availability === 'available' && revision.body ? (
-        <DocumentBody
-          className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
-          document={revision.body}
-          mentions={mentions}
-          locale={locale}
-          renderImage={(occurrence) => (
-            <NativeDocumentImage
-              image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
-              occurrence={occurrence}
-              alt={occurrence.alt}
-              locale={locale}
-            />
-          )}
-        />
+        <PostImageSources locale={locale} enabled={revision.mediaIds.length > 0} headingLevel={5}>
+          <DocumentBody
+            className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
+            document={revision.body}
+            mentions={mentions}
+            locale={locale}
+            renderImage={(occurrence) => (
+              <NativeDocumentImage
+                image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
+                occurrence={occurrence}
+                alt={occurrence.alt}
+                locale={locale}
+              />
+            )}
+          />
+        </PostImageSources>
       ) : null}
-      <RevisionProvenance revision={revision} subjects={subjects} currentVote={currentVote ?? null} review={review} />
+      <RevisionProvenance
+        revision={revision}
+        subjects={subjects}
+        currentVote={currentVote ?? null}
+        currentVotes={currentVotes}
+        review={review}
+      />
     </>
   );
 }

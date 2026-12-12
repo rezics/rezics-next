@@ -589,7 +589,11 @@ Inspection keeps the same rendered block in authored order; table overflow stays
 reports only a completed clipboard write or offers the same selected code for manual copying. Concealed spoiler content,
 an unavailable post, or an unsupported table structure keeps its ordinary renderer without a second preview or inspector.
 
-Long links and table cells wrap; native media keeps its supplied alt text, credit and unavailability/retry behavior.
+Long links and table cells wrap. Feed photos and expanded browse rows link directly to the post without captions
+or credit badges. Open posts, selected history entries and immutable revisions group image credits in Sources
+below the document. Each disclosed image supplies its own entry regardless of licence or obligations. Concealment,
+failure or replacement removes the entry. The image inspector leads with the selected image's credit. Standalone
+document readers retain their native caption. Alt text and retry stay with the image.
 Spoiler and image-recovery controls retain phone targets and keyboard focus. Detail documents stay selectable and
 complete. The exact-revision page uses the same body composition and its existing localized return-to-post link;
 opening provenance/history never substitutes a current head for the selected immutable revision.

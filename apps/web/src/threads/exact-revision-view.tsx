@@ -1,3 +1,4 @@
+import { PostImageSources } from './document-image-credit';
 import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -141,23 +142,25 @@ export function ExactRevisionView({
               <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
             </p>
           </div>
-          <PostReadingBody
-            key={`${page.revision.id}:${page.revision.revisionId}`}
-            readerIdentity={readingIdentity ?? page.revision}
-            {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
-            wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-            document={page.revision.body}
-            mentions={page.mentions}
-            locale={locale}
-            renderImage={(occurrence) => (
-              <NativeDocumentImage
-                image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                occurrence={occurrence}
-                alt={occurrence.alt}
-                locale={locale}
-              />
-            )}
-          />
+          <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
+            <PostReadingBody
+              key={`${page.revision.id}:${page.revision.revisionId}`}
+              readerIdentity={readingIdentity ?? page.revision}
+              {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
+              wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
+              document={page.revision.body}
+              mentions={page.mentions}
+              locale={locale}
+              renderImage={(occurrence) => (
+                <NativeDocumentImage
+                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                  occurrence={occurrence}
+                  alt={occurrence.alt}
+                  locale={locale}
+                />
+              )}
+            />
+          </PostImageSources>
           <Collapsible className="min-w-0 border-t pt-3">
             <CollapsibleTrigger
               aria-controls={detailsId}

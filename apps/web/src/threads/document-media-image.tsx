@@ -1,3 +1,4 @@
+import { DocumentImageCaption } from './document-image-credit';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { documentImageSrc } from '../media/manuscript';
@@ -83,7 +84,7 @@ function DocumentImageDisclosure({
     image ? values.map((variant) => `${documentImageSrc(image, variant)} ${variant.width}w`).join(', ') : '';
   // A failed derivative may reflect a newer disclosure decision than the page summary. Do not keep
   // source metadata visible once the image itself is unavailable.
-  const credit = available ? (image?.credit ?? null) : null;
+  const credit = available && feedHref === undefined && !tile ? image.credit : null;
   const failInspection = useCallback(() => {
     const target = figure.current;
     const active = document.activeElement;
@@ -135,11 +136,9 @@ function DocumentImageDisclosure({
           className={
             tile
               ? 'block size-full object-cover'
-              : stage
+              : stage || feedHref
                 ? 'block size-full object-contain'
-                : feedHref
-                  ? 'block size-full object-contain'
-                  : 'block h-auto max-w-full rounded-xl'
+                : 'block h-auto max-w-full rounded-xl'
           }
           onLoad={(event) => settle(event.currentTarget, 'ready')}
           onError={(event) => settle(event.currentTarget, 'failed')}
@@ -207,7 +206,7 @@ function DocumentImageDisclosure({
           ) : null}
         </>
       ) : null}
-      {available && image && inspectable ? (
+      {available && image && feedHref === undefined && inspectable && (!occurrence || phase === 'ready') ? (
         <DocumentImageInspector
           image={image}
           alt={alt}
@@ -220,29 +219,7 @@ function DocumentImageDisclosure({
         />
       ) : null}
       {credit ? (
-        <figcaption
-          className={
-            tile
-              ? 'absolute inset-x-0 bottom-0 z-40 max-h-1/2 overflow-auto bg-background/90 px-1 text-xs wrap-anywhere'
-              : stage
-                ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
-                : feedHref
-                  ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
-                  : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
-          }
-          aria-label={m.document_image_credit({}, options)}
-        >
-          {credit.rightsHolder} · {m.document_image_via({}, options)}{' '}
-          <a
-            href={credit.via.url}
-            rel="noopener noreferrer nofollow ugc"
-            className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
-          >
-            {credit.via.name}
-          </a>
-          {' · '}
-          {credit.license}
-        </figcaption>
+        <DocumentImageCaption credit={credit} locale={locale} description={description} stage={stage} />
       ) : null}
     </figure>
   );

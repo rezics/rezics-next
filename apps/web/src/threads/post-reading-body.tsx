@@ -1,3 +1,4 @@
+import { PostImageSources } from './document-image-credit';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { DocumentBody, type DocumentMentions } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -195,7 +196,7 @@ function ReadingVisit({
       <div
         ref={(element) => position.setControls(element)}
         data-slot="post-reading-controls"
-        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
+        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1 [&:has(>div:empty)]:hidden${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
         lang={locale}
       >
         <div className="flex max-w-full flex-wrap items-center gap-1">
@@ -229,24 +230,26 @@ export function ThreadPostReadingBody({
   const images = useMemo(() => documentImagesForPost(documentMedia, post, pageIndex), [documentMedia, post, pageIndex]);
   if (post.availability !== 'available') return null;
   return (
-    <PostReadingBody
-      // An exact replacement revision is a fresh spoiler/image visit, even when its text is equal.
-      key={`${post.id}:${post.revisionId}:${post.sha256}`}
-      readerIdentity={readerIdentity}
-      {...(isReaderCurrent ? { isReaderCurrent } : {})}
-      wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
-      document={post.body}
-      mentions={mentions}
-      locale={locale}
-      renderImage={(occurrence) => (
-        <NativeDocumentImage
-          image={images.get(occurrence.mediaId) ?? null}
-          mediaId={occurrence.mediaId}
-          occurrence={occurrence}
-          alt={occurrence.alt}
-          locale={locale}
-        />
-      )}
-    />
+    <PostImageSources locale={locale} enabled={images.size > 0}>
+      <PostReadingBody
+        // An exact replacement revision is a fresh spoiler/image visit, even when its text is equal.
+        key={`${post.id}:${post.revisionId}:${post.sha256}`}
+        readerIdentity={readerIdentity}
+        {...(isReaderCurrent ? { isReaderCurrent } : {})}
+        wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
+        document={post.body}
+        mentions={mentions}
+        locale={locale}
+        renderImage={(occurrence) => (
+          <NativeDocumentImage
+            image={images.get(occurrence.mediaId) ?? null}
+            mediaId={occurrence.mediaId}
+            occurrence={occurrence}
+            alt={occurrence.alt}
+            locale={locale}
+          />
+        )}
+      />
+    </PostImageSources>
   );
 }
