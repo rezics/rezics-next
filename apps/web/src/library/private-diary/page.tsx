@@ -346,11 +346,11 @@ export function PrivateDiaryPage({
           }}
         >
           <input type="hidden" name="returnTo" value={currentReturn} />
-          <label className="block">
+          <label className="block min-w-0 max-w-full">
             <span className="mb-1 block text-sm font-medium">{m.library_diary_year_select()}</span>
             <Input
               key={address.year ?? 'all'}
-              className="min-h-11 w-28"
+              className="min-h-11 w-28 max-w-full"
               name="year"
               inputMode="numeric"
               pattern="(?!0+$)[0-9]{1,4}"
@@ -381,7 +381,7 @@ export function PrivateDiaryPage({
                   retry={() => void router.invalidate()}
                 />
                 {address.year !== undefined && yearSummary?.kind !== 'closed' && yearSummary?.kind !== 'denied' ? (
-                  <details className="min-w-0 [&_h2]:sr-only">
+                  <details key={address.year} className="min-w-0 [&_h2]:sr-only">
                     <LibraryDisclosureSummary className="text-sm font-medium text-primary">
                       {m.rw_progress_compare_months()}
                     </LibraryDisclosureSummary>
@@ -514,7 +514,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) => moveWindow('previous', previousAddress, event.detail === 0)}
                         >
                           {m.library_continue_previous_window()}
@@ -524,7 +524,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) =>
                             moveWindow(
                               'first',
@@ -544,7 +544,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) =>
                             moveWindow(
                               'next',
