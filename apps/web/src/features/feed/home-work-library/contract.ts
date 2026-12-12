@@ -1,3 +1,4 @@
+import { QUESTION } from '../../../ratings/question-ids';
 import type { FeedItem, FeedPage } from '../../pages/home-feed-read';
 import type { SubjectOwnRating } from '../../pages/subject-ratings';
 import type { SubjectSlotEntry } from '../../../library/subject-slot';
@@ -147,6 +148,8 @@ export function admittedFeedWorkId(item: FeedItem): string | undefined {
   const destination = item.destination;
   if (
     destination.kind !== 'subject' ||
+    item.key.owner !== 'semantic' ||
+    item.key.id !== destination.id ||
     !record(summary) ||
     summary.creativeWork !== true ||
     summary.id !== destination.id ||
@@ -179,7 +182,7 @@ type NativeCurrentPage = Extract<HomeNativePersonalPage, { state: 'current' }>;
 type NativeRow = NativeCurrentPage['rows'][number];
 
 /** Only the standard counted question (scale 0–20, step 1) can supply the Home score. */
-const STANDARD_QUESTION_ID = '00000000-0000-7000-8000-000000000001';
+export const homeRatingScale = { min: 0, max: 20, displayStep: 1 } as const;
 
 function entryFact(entry: NativeRow['entry'], subjectId: string): HomeWorkLibraryFact<SubjectSlotEntry> {
   if (entry.state === 'absent') return { state: 'absent' };
@@ -197,17 +200,20 @@ function scoreFact(
 ): HomeWorkLibraryFact<SubjectOwnRating> {
   if (
     question === null ||
-    question.id !== STANDARD_QUESTION_ID ||
+    question.id !== QUESTION ||
     question.revision !== 1 ||
-    question.scale.min !== 0 ||
-    question.scale.max !== 20 ||
-    question.scale.displayStep !== 1 ||
+    question.grain !== 'work' ||
+    question.scale.min !== homeRatingScale.min ||
+    question.scale.max !== homeRatingScale.max ||
+    question.scale.displayStep !== homeRatingScale.displayStep ||
     vote.state === 'unavailable' ||
     vote.questionId !== question.id ||
     vote.questionRevision !== question.revision
   )
     return { state: 'unavailable' };
   if (vote.state === 'absent') return { state: 'absent' };
+  if (!Number.isInteger(vote.units) || vote.units < homeRatingScale.min || vote.units > homeRatingScale.max)
+    return { state: 'unavailable' };
   return { state: 'present', value: { reader, kind: 'ready', units: vote.units } };
 }
 

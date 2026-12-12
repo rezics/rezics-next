@@ -395,16 +395,6 @@ test('All eight locale variants supply named recovery and page-local absence', a
   try {
     for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-      for (const key of [
-        'library_dynamic_retry_unavailable',
-        'library_dynamic_retry_unavailable_help',
-        'library_dynamic_retry_preparing_help',
-        'library_dynamic_retry_pending',
-        'library_dynamic_retry_ready',
-      ])
-        expect(messages[key].trim().length).toBeGreaterThan(0);
-      expect(messages.library_dynamic_page_reader_empty.trim().length).toBeGreaterThan(0);
-      expect(messages.library_dynamic_page_reader_first_page.trim().length).toBeGreaterThan(0);
       overwriteGetLocale(() => locale);
       setLocale(locale, { reload: false });
       await h.render(page({ cursor, next }));

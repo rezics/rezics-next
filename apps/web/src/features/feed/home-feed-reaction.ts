@@ -129,7 +129,10 @@ export function homeFeedReactionStatus(
   item: FeedItem,
   reaction: FeedReaction | undefined,
 ): HomeFeedReactionStatus | undefined {
-  if (item.destination.kind !== 'thread' && item.destination.kind !== 'post' && item.destination.kind !== 'subject')
+  if (
+    !reaction ||
+    (item.destination.kind !== 'thread' && item.destination.kind !== 'post' && item.destination.kind !== 'subject')
+  )
     return;
-  return reaction?.allowedKinds?.length === 0 ? 'denied' : reaction?.personalReady ? undefined : 'unavailable';
+  return reaction.allowedKinds?.length === 0 ? 'denied' : reaction.personalReady ? undefined : 'unavailable';
 }

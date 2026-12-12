@@ -128,6 +128,9 @@ native comparison of the current Subject Questions window and selected historica
 For each of the two replies, the case waits for the exact parent and mounted editor, checks the single native
 POST result, reads the exact current Post, and verifies its visible reading body. Reply failure receipts
 distinguish the first and second writes and retain operation names and HTTP statuses.
+Selection and editing record the native write, confirmation and revision read separately. On return the
+case observes initial focus, keyboard departure and keyboard reentry. It checks the outline, visible title,
+fixed header and phone navigation without focusing or scrolling the result on behalf of the reader.
 
 From `apps/web`, build the Worker before starting the native stack. Return the scoped evidence with the run.
 

@@ -17,7 +17,7 @@ const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { loadDecisionPage, decisionReadAdapters } = await import('../src/moderation/decision-read');
 const { loadOwnAppealStatus } = await import('../src/moderation/own-appeal-status-read');
 
-test('the generated composed response renders the producer context variants independently of its receipt in eight locales', async () => {
+test('decision receipts survive concealed or unavailable target context in every locale', async () => {
   const restored = resolvedDecision('reversed').decision;
   const originalLocale = getLocale();
   let calls = 0;
@@ -48,7 +48,7 @@ test('the generated composed response renders the producer context variants inde
           expect(markup).toContain('Current context after reversal');
           expect(markup).toContain(`/${locale}/threads/original-thread/`);
           expect(markup).toContain(`?post=${restored.targetId}`);
-          expect(markup).not.toContain('/audiences/current-board');
+          expect(markup).not.toContain('/realms/current-board');
         } else {
           expect(markup).toContain(
             state === 'concealed' ? m.decision_target_concealed() : m.decision_target_context_unavailable(),

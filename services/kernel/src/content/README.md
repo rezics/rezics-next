@@ -4986,7 +4986,10 @@ whose saved post is unavailable. Opening a thread never saves a position. Accoun
 `GET /v1/me/thread-reading-positions` lists those positions in ascending thread ID order. It returns private,
 no-store `{items, next}` pages. Each item contains the thread ID, nullable title, discussion or review kind and
 a saved or restart position. The list omits inaccessible threads and openings. A withheld post or ancestor
-leaves only restart. Opening the thread or [locating the post](#linked-post-location) checks access again.
+leaves only restart. If an author deleted a public parent, an otherwise readable reply can remain
+reachable through its placeholder. Both disclosure rounds must agree on that ancestry and the exact
+metadata read must still admit the reply and its current revision. A deleted opening or target cannot
+qualify this way. Opening the thread or [locating the post](#linked-post-location) checks access again.
 
 Omit the cursor on the first request. Continue with `next` until null, including after a short or empty page.
 The encrypted cursor binds the account, client, delegation, authentication epoch, home partition epoch and page
@@ -5012,10 +5015,11 @@ snapshot. Both endpoints use the position reader's two disclosure rounds over at
 post references before deduplication. A sparse window with more candidates uses the existing encrypted
 thread posts continuation after the examined range. No concealed ID or timestamp is returned as a key.
 The list omits unreadable openings and never refills. A readable candidate that changes between
-the two rounds requires a fresh request. For a protected target with an admitted opening and complete
-ordinary ancestry, only the exact [Post metadata read](./reads.ts) may apply a buyer benefit. This
-adds at most one point read per such target, never a page grant or a body read. The reader checks the selected marker versions,
-owner and current session before returning private, uncached results.
+the two rounds requires a fresh request. The exact [Post metadata read](./reads.ts) checks any
+protected target that needs a buyer benefit and any candidate below an erased public parent. This
+adds at most one point read per such target, even if both conditions apply. Page grants and bodies
+are excluded. The reader checks the selected marker versions, owner and current session before
+returning private, uncached results.
 
 `PUT /v1/threads/{id}/read-frontier` takes `expectedVersion` and a nullable `mark`. The first write uses
 a null version. Clear sends a null mark. A stale observation returns 409. The saved reading position,
@@ -5044,7 +5048,9 @@ the original command identity. The bounded account cleanup includes both tables 
 `GET /v1/threads/{id}/reading-page` composes the existing `readThread` and encrypted-cursor `listThreadPosts` readers.
 It returns the opening plus at most 20 raw replies, excluding the opening from the reply list. The first native list
 request selects 21 rows to account for the opening's list slot; each continuation selects 20 after its original
-cursor. It never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
+cursor. A refused reply position returns `400 invalid_cursor` on the reading page. Restart from the first
+page without changing the requested thread. The raw Post list keeps its separate `invalid_request` contract.
+The reading page never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
 security revision, and each available post action reference carries the exact disclosed source revision.
 The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?)`;
 Web consumes its generated response. Native/rendered acceptance stays with the controller.

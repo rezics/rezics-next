@@ -1,7 +1,7 @@
-import type { KernelClient } from '@rezics/client';
+import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { discussionReaderSession } from './discussion-reader-session';
 import { frontier, type Frontier } from './thread-unread-request';
 
 type Discussion = {
@@ -87,10 +87,9 @@ async function requestPage<Item extends Discussion>(
   project: (value: unknown) => Item,
 ): Promise<PageResult<Item>> {
   const { signal } = request;
-  if (signal.aborted) return { state: 'unavailable' };
-  if (await prepareSession(request, env)) return { state: 'denied' };
-  const authorization = viewerCredential(request);
-  if (!authorization || sessionSubject(request) !== input.viewerId) return { state: 'denied' };
+  const session = await discussionReaderSession(request, env, input.viewerId);
+  if (session.kind !== 'ready') return { state: session.kind };
+  const { authorization } = session;
 
   try {
     signal.throwIfAborted();
@@ -123,7 +122,8 @@ async function requestPage<Item extends Discussion>(
     const items = page.items.map(project);
     if (new Set(items.map((item) => item.threadId)).size !== items.length) return { state: 'unavailable' };
     return { state: 'ready', items, next: page.next };
-  } catch {
+  } catch (error) {
+    if (isPlatformClosedError(error)) return { state: 'denied' };
     return { state: 'unavailable' };
   }
 }

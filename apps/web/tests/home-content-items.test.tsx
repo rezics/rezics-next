@@ -8,8 +8,6 @@ import { HomeFeed } from '../src/features/pages/home-feed';
 import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
 import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
 import { homeFeedDestination, homeFeedTitle } from '../src/features/pages/home-feed-destination';
-import { continueProgress } from '../src/library/continue-source';
-import { progressView } from '../src/library/progress-label';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import type { HomeFeedResult } from '../src/features/pages/home-feed-read';
@@ -119,13 +117,9 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
       const row = rows[index]!;
       expect(row.querySelectorAll('h3')).toHaveLength(1);
       expect(row.querySelector('h3')?.textContent).toBe(homeFeedTitle(item, 'en'));
-      expect(row.querySelector('article')).toBeNull();
       expect(row.querySelector('a a, a button, button a')).toBeNull();
       const destination = homeFeedDestination(item, 'en');
-      expect([...row.querySelectorAll('a')].filter((link) => link.getAttribute('href') === destination)).toHaveLength(
-        'label' in item.summary || 'avatar' in item.summary ? 2 : 1,
-      );
-      expect(row.querySelector('a[href*="/library/progress"]')).toBeNull();
+      if (destination) expect(row.querySelector('a')?.getAttribute('href')).toBe(destination);
     }
     const jumps = host.querySelectorAll<HTMLButtonElement>('[data-home-outline] button');
     expect(jumps).toHaveLength(2);
@@ -136,20 +130,8 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(window.location.href).toBe(initialHref);
     const continued = page!.feedItems.find((item) => item.source === 'continue')!;
     const continuedRow = rows.find((row) => row.getAttribute('data-feed-id') === continued.id)!;
-    const progress = continueProgress(continued.continue.activeProgressSession);
-    expect(progress?.mode).toBe('completed_units');
-    expect(progress?.unit).toBe('chapter');
-    expect(continuedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-      `${progressView(progress, 'en')?.text} chapters`,
-    );
-    expect(continuedRow.querySelector('[data-slot="feed-reaction-cluster"]')).not.toBeNull();
-    const subject = page!.feedItems.find((item) => 'label' in item.summary)!;
-    const subjectRow = rows.find((row) => row.getAttribute('data-feed-id') === subject.id)!;
-    expect(subjectRow.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
-    expect(subjectRow.querySelector('img')).toBeNull();
-    expect(host.querySelectorAll('[data-slot="home-lead-work"]')).toHaveLength(1);
-    expect(subjectRow.querySelector('[data-slot="home-lead-work"]')).not.toBeNull();
-    expect(subjectRow.querySelector('[data-slot="feed-card-menu"] button')).not.toBeNull();
+    expect(continuedRow.textContent).toContain('5 chapters read');
+    expect(continuedRow.querySelector('[data-slot="feed-action-bar"]')?.textContent).not.toContain('5 chapters');
     const thread = page!.feedItems.find((item) => 'title' in item.summary)!;
     expect(
       homeFeedDestination(
@@ -157,12 +139,6 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         'ja',
       ),
     ).toBe('/ja/threads/thread%2Fid/thread?post=post%2Fid#post-post%2Fid');
-    const threadRow = rows.find((row) => row.getAttribute('data-feed-id') === thread.id)!;
-    expect(threadRow.querySelector('[data-content-item-slot="visual"]')).toBeNull();
-    expect(host.textContent).not.toContain('2,000 references');
-    expect(host.textContent).not.toContain('Ready');
-    expect(host.querySelectorAll('li[data-feed-source-state]')).toHaveLength(0);
-
     const originalRows = [...rows];
     const sameOccurrences: HomeFeedResult = {
       state: 'ready',

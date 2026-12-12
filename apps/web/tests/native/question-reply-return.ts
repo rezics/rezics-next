@@ -452,13 +452,14 @@ export async function answerQuestionAndReturn({
   await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(expected.href));
   await hydrated(asker);
   await expect(result).toBeVisible();
-  stage('subject-questions-visible-return-focus');
-  await expectQuestionReturnFocus(result);
+  await expectQuestionReturnFocus(result, (phase) => stage('subject-questions-initial-' + phase));
   if (!input.touch) {
+    stage('subject-questions-shift-tab-out');
     await asker.keyboard.press('Shift+Tab');
     await expect(result).not.toBeFocused();
+    stage('subject-questions-tab-back');
     await asker.keyboard.press('Tab');
-    await expectQuestionReturnFocus(result);
+    await expectQuestionReturnFocus(result, (phase) => stage('subject-questions-reentry-' + phase));
   }
   return {
     subjectReturn,

@@ -61,14 +61,10 @@ client begins observing cannot be proven from the final tuple or serialized coun
 claim either missing proof. A future stronger guarantee requires a non-secret monotonic session credential generation
 from the existing session producer, which is outside this reader-only contract.
 
-The composed acceptance is authored in `apps/web/tests/space-page-lifetime.test.tsx` and
-`apps/web/tests/space-reader-compatibility.test.tsx`; its assertions remain UNRUN under the current execution policy.
-It retains actual route loaders, default structural sharing over existing plain cache data, exact successful commit
-counts, QueryClient cache notifications, mounted and bounded loader recovery, server preparation and the deferred native
-client seam, alongside external equal replacements, observer/fetch activity, rerenders, StrictMode reconnect, initial
-public session refresh, null-CSRF reads and the existing shelf limits and serialization checks. The recreated-Query
-case captures committed data before removal and installs that same data in the successor. The existing native bounds
-remain in `realm-pages.test.ts`, `realm-publications.test.ts` and the read-only `realm-pages-cost.test.ts`.
+The route and credential lifetime cases live in `apps/web/tests/space-page-lifetime.test.tsx`.
+They cover public adoption, missing or mismatched private provenance, late reads after credential
+replacement, bounded recovery, recreated Query ownership, named redirects and management links.
+The native bounds remain in `realm-pages.test.ts`, `realm-publications.test.ts` and `realm-pages-cost.test.ts`.
 
 Private first-render provenance remains unresolved. Serialized comparison fields do not prove the actual cookie or
 authorization credential, independent-cache provenance or unobserved credential history. This change does not alter
@@ -184,12 +180,14 @@ the lifetime proof limits above.
 
 ## Public page composition
 
-On the ID and named routes, lead with the disclosed avatar, Realm name, member count and About link.
+On the ID and named routes, lead with the disclosed avatar, Realm name, current member count if known and About link.
 The name is the page heading and marks Home as current. On an interior page it links to this Realm's
 localized Home, clearing the previous selection. Starting a discussion, joining and managing a
 subscription stay in the header. Keep Report in the member's actions and authorized management links
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
-Other public destinations reserve no banner space.
+Show image credits there when the supplied licence imposes obligations. A missing count, avatar or
+banner leaves no status message. Keep actionable retries for failed images. Show the actual rules or
+their availability at the rules link target. Other public destinations reserve no banner space.
 
 Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from

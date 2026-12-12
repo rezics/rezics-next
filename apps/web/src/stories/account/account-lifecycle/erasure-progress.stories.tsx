@@ -84,11 +84,7 @@ const ready = (value: ErasureStatus): Page => ({
   value,
 });
 export const Pending: Story = { args: { page: ready(value) } };
-export const ReviewPendingOnPhone: Story = {
-  parameters: {
-    viewport: { options: { phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } } } },
-  },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+export const ReviewPending: Story = {
   args: {
     page: ready({ ...value, pendingParticipants: ['access', 'auth', 'library', 'content', 'community'] }),
     reload: fn(),

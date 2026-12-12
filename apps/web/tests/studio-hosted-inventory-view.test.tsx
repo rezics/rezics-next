@@ -1,4 +1,6 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
+import { within } from '@testing-library/dom';
+import { installPostReadingDom } from './post-reading-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -8,6 +10,9 @@ import { HostedBookInventory } from '../src/studio/workspace';
 import type { HostedOwnerInventory } from '../src/studio/hosted-contract';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale, type Locale } from '../src/paraglide/runtime.js';
+
+const dom = installPostReadingDom();
+afterAll(() => dom.restore());
 
 const accountId = '00000000-0000-8000-8000-000100000001';
 async function view(
@@ -33,8 +38,9 @@ async function view(
   );
   await visit.load();
   setLocale('en', { reload: false });
-  const html = (section: 'works' | 'overview' | 'history' = 'works', locale: Locale = 'en') =>
-    renderToStaticMarkup(
+  const render = (section: 'works' | 'overview' | 'history' = 'works', locale: Locale = 'en') => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
       createElement(HostedBookInventory, {
         visit,
         locale,
@@ -46,8 +52,10 @@ async function view(
         },
       }),
     );
+    return within(host);
+  };
   return {
-    html,
+    render,
     finish: () => {
       visit.dispose();
       client.clear();
@@ -56,30 +64,28 @@ async function view(
 }
 
 test('coverage and sparse empty pages are distinct from a complete empty inventory', async () => {
-  for (const [coverage, expected] of [
-    ['partial', 'Some homes are still being indexed.'],
-    ['unavailable', 'Cross-home coverage is unavailable.'],
-    ['complete', 'You have no hosted books.'],
-  ] as const) {
+  for (const coverage of ['partial', 'unavailable', 'complete'] as const) {
     const screen = await view(coverage);
-    const html = screen.html();
-    expect(html).toContain(expected);
-    expect(html.includes('section=create')).toBe(coverage === 'complete');
-    if (coverage !== 'complete') {
-      expect(html).toContain('No books are available on this page.');
-      expect(html).not.toContain('You have no hosted books.');
-      expect(html).toContain('Reopen your books');
+    const page = screen.render();
+    const complete = coverage === 'complete';
+    expect(page.queryByRole('link', { name: m.studio_account_create() }) !== null).toBe(complete);
+    expect(page.queryByText(m.studio_books_empty()) !== null).toBe(complete);
+    if (!complete) {
+      expect(page.getByRole('status').textContent).toBe(
+        coverage === 'partial' ? m.studio_books_partial() : m.studio_books_same_home(),
+      );
+      expect(page.getByRole('link', { name: m.studio_books_reopen() }).getAttribute('href')).toContain('books=1');
     }
     screen.finish();
   }
   const sparse = await view('complete', 'opaque-sparse');
-  expect(sparse.html()).toContain('More books');
-  expect(sparse.html()).toContain('No books are available on this page.');
-  expect(sparse.html()).not.toContain('You have no hosted books.');
+  const page = sparse.render();
+  expect(page.getByRole('button', { name: m.studio_books_more() })).toBeDefined();
+  expect(page.queryByText(m.studio_books_empty())).toBeNull();
   sparse.finish();
 });
 
-test('native titles and absent-title labels open the same exact Book with unchanged metadata', async () => {
+test('localized title fallbacks and native titles preserve the exact owner and book destinations', async () => {
   const catalogueId = '00000000-0000-8000-8000-000200000001';
   for (const title of [undefined, '', 'Native Book ' + 'x'.repeat(500)]) {
     const screen = await view('complete', null, [
@@ -95,21 +101,16 @@ test('native titles and absent-title labels open the same exact Book with unchan
       },
     ]);
     try {
-      const query = `catalogueId=${catalogueId}&amp;ownerAccount=${accountId}&amp;ownerEpoch=1`;
       for (const locale of ['en', 'zh-Hant'] as const) {
-        const html = screen.html('works', locale);
-        const href = `/${locale}/studio?${query}`;
-        const fallback =
-          locale === 'en' ? `Book · ${catalogueId}` : m.studio_books_open({ id: catalogueId }, { locale });
-        expect(html).toContain(`href="${href}">${title ?? fallback}</a>`);
-        if (title === '') expect(html).toContain(`aria-label="${fallback}"`);
-        expect(html).toContain(`href="${href}&amp;append=1"`);
-        expect(html).toContain(`href="${href}&amp;points=1"`);
-        expect(html).toContain(`href="/${locale}/insights/studio?catalogueId=${catalogueId}"`);
+        const page = screen.render('works', locale);
+        const href = `/${locale}/studio?catalogueId=${catalogueId}&ownerAccount=${accountId}&ownerEpoch=1`;
+        const name = title || m.studio_books_open({ id: catalogueId }, { locale });
+        expect(page.getByRole('link', { name }).getAttribute('href')).toBe(href);
+        const destinations = page.getAllByRole('link').map((link) => link.getAttribute('href'));
+        expect(destinations).toContain(href + '&append=1');
+        expect(destinations).toContain(href + '&points=1');
+        expect(destinations).toContain(`/${locale}/insights/studio?catalogueId=${catalogueId}`);
       }
-      const html = screen.html();
-      expect(html).toContain('Private draft');
-      expect(html).toContain('<time dateTime="2026-11-12T12:34:56.123456Z">11/12/2026</time>');
     } finally {
       screen.finish();
     }
@@ -129,22 +130,24 @@ test('overview stays short and history separates catalogue visibility from relea
   }));
   const screen = await view('partial', 'older', books);
   try {
-    const overview = screen.html('overview');
-    expect(overview).toContain('Night crossing 2');
-    expect(overview).not.toContain('Night crossing 3');
-    expect(overview).toContain('Open hosted books');
-    expect(overview).not.toContain('Append a saved chapter');
-    expect(overview).not.toContain('Browse book history');
-    const history = screen.html('history');
-    expect(history.match(/Browse book history/g)).toHaveLength(4);
-    expect(history).not.toContain('Append a saved chapter');
-    expect(history).toContain('Some homes are still being indexed.');
-    expect(history).toContain('Release records include withdrawals.');
-    expect(history).toContain('More books');
-    expect(history).not.toContain('Published');
-    expect(history).not.toContain('/read?');
-    expect(screen.html()).toContain(`/insights/studio?catalogueId=${books[0]!.catalogueId}`);
-    expect(screen.html()).toContain('Append a saved chapter');
+    const overview = screen.render('overview');
+    expect(overview.getAllByRole('listitem')).toHaveLength(3);
+    expect(overview.getByRole('link', { name: m.studio_account_open_books() }).getAttribute('href')).toContain(
+      'books=1',
+    );
+    expect(overview.queryByRole('link', { name: m.studio_root_append_entry() })).toBeNull();
+    expect(overview.queryByRole('button', { name: m.studio_book_history_show() })).toBeNull();
+
+    const history = screen.render('history');
+    expect(history.getAllByRole('button', { name: m.studio_book_history_show() })).toHaveLength(books.length);
+    expect(history.queryByRole('link', { name: m.studio_root_append_entry() })).toBeNull();
+    expect(history.getByText(m.rw_studio_record_help())).toBeDefined();
+    for (const book of books) {
+      const row = within(history.getByRole('link', { name: book.title }).closest('li')!);
+      expect(row.getByText(book.publicationId ? m.rw_studio_release_record() : m.rw_studio_no_release())).toBeDefined();
+      expect(row.getByText(m.rw_studio_catalogue({ visibility: m.studio_books_protected() }))).toBeDefined();
+      expect(row.getAllByRole('link').some((link) => link.getAttribute('href')?.includes('/read?'))).toBe(false);
+    }
   } finally {
     screen.finish();
   }

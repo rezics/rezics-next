@@ -4,7 +4,7 @@ import type { SessionEnv } from '../src/session/client';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { nativeContinueSource } = await import('../src/library/continue-adapter');
-const { CONTINUE_LIMIT, loadContinue, loadContinueState } = await import('../src/library/continue-read');
+const { CONTINUE_LIMIT, loadContinueState } = await import('../src/library/continue-read');
 const { followCountsSearch, loadPrivateFollowCounts } = await import('../src/library/private-follow-counts');
 const { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } = await import('../src/session/request');
 
@@ -46,7 +46,6 @@ describe('Continue and private follow counts discard refused current-session con
     const client = createKernelClient('https://kernel.test', { fetch: transport });
     const source = mock(nativeContinueSource);
     expect(await loadContinueState(client, request, env, {}, source)).toEqual({ state: 'signed-out' });
-    expect(await loadContinue(client, request, env)).toEqual([]);
     for (const input of [{}, target, { targetId: target.targetId }])
       expect(await loadPrivateFollowCounts(client, request, env, input)).toEqual({
         viewer: null,
@@ -64,7 +63,6 @@ describe('Continue and private follow counts discard refused current-session con
 
     current.status = 'unavailable';
     expect(await loadContinueState(client, request, env)).toEqual({ state: 'unavailable', status: 502 });
-    await expect(loadContinue(client, request, env)).rejects.toMatchObject({ state: 'unavailable' });
     expect(await loadPrivateFollowCounts(client, request, env, target)).toEqual({
       viewer: null,
       locale: 'en',
@@ -213,9 +211,7 @@ describe('Continue and private follow counts discard refused current-session con
     }
     status = 202;
     expect(await loadContinueState(client, request, env)).toEqual({ state: 'preparing', retryAfter: 7 });
-    await expect(loadContinue(client, request, env)).rejects.toMatchObject({ state: 'preparing' });
     status = 403;
     expect(await loadContinueState(client, request, env)).toEqual({ state: 'denied', status: 403 });
-    await expect(loadContinue(client, request, env)).rejects.toMatchObject({ state: 'denied' });
   });
 });

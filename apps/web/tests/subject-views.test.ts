@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -97,14 +96,6 @@ function renderPage(page: SubjectPageData, view: View = 'overview', overview = p
 }
 
 test("each subject view is its own server-rendered URL under the subject's address, resolved from the template's per-view documents with generic fallback", async () => {
-  // The route is a sibling of the overview route, so a view lives at /subjects/<id>/<slug>/<view>.
-  const route = await Bun.file(
-    join(import.meta.dir, '..', 'src', 'routes', 'subjects', '$id_.$slug_.$view.tsx'),
-  ).text();
-  expect(route).toContain("createFileRoute('/subjects/$id_/$slug_/$view')");
-  expect(route).toContain('context.queryClient.fetchQuery(communityQuery)');
-  expect(route).toContain('queryKey: communityQueryKey');
-
   sent.length = 0;
   const details = await loaded(kokoro, 'details');
   expect(sent).toEqual([

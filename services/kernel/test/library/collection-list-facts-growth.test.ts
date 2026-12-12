@@ -3,10 +3,8 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { fullMembers } from '../../src/library/views.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { assertGrowthAccessPaths, checkGrowth, seed } from '../support/growth.ts';
-import {
-  createCollectionListFactsFixture,
-  collectionListFactsPopulation,
-} from './support/collection-list-facts-fixture.ts';
+import { listFactsPopulation } from '../semantic/support/list-facts-growth.ts';
+import { createCollectionListFactsFixture } from './support/collection-list-facts-fixture.ts';
 
 test('FULL native fixed Collection page bounds all helpers, fences, failures and bytes at 64/512/4096 unrelated facts and history', async () => {
   const f = await createCollectionListFactsFixture();
@@ -31,7 +29,7 @@ test('FULL native fixed Collection page bounds all helpers, fences, failures and
     const b = await f.create('schema:Book');
     const redirected = await f.collection([a, b]);
     await f.checked('POST', '/v1/subjects:merge', { subjects: [a, b] });
-    const population = collectionListFactsPopulation(f, book);
+    const population = listFactsPopulation(f, book);
     const report = await checkGrowth(f.db, {
       name: 'FULL Collection native facts with all actual helpers and current source guards',
       scales: [64, 512, 4096],

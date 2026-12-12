@@ -2,8 +2,9 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { createAuthService } from '@rezics/auth';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import * as accessPorts from '../../src/access/index.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { GrantDeniedError } from '../../src/access/contract/index.ts';
@@ -18,25 +19,6 @@ import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `media_import_fin_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const root = '00000000-0000-8000-8000-000000000000';
 const route = 42000;
@@ -89,7 +71,7 @@ const context = (key = Bun.randomUUIDv7()) => ({
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1; // Independent anchors must release before the target checkout.
-  authFixture = await cloneAuthDatabase();
+  authFixture = await cloneAuthDatabase('media_import_fin');
   authPool = new Pool({ connectionString: authFixture.url });
   await db.admin.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
@@ -227,10 +209,12 @@ beforeAll(async () => {
 }, 60000);
 
 afterAll(async () => {
-  for (const restorer of restorers) restorer.mockRestore();
-  await authPool?.end();
-  await authFixture?.close();
-  await db?.close();
+  await closeDatabaseResources(
+    ...restorers.map((restorer) => () => restorer.mockRestore()),
+    () => authPool?.end(),
+    () => authFixture?.close(),
+    () => db?.close(),
+  );
 });
 async function grant(action: string) {
   await db.admin.query(

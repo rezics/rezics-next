@@ -1,27 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Client, Pool } from 'pg';
+import { Pool } from 'pg';
 import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { createAuthHost, type AuthService } from '@rezics/auth';
-import { createAuthDatabase } from '../../support/auth-database.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `granting_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
+import { cloneAuthDatabase } from '../../support/auth-database.ts';
 
 // Root `bun test` does not load services/kernel/bunfig.toml. Register the SQL
 // loader before any SQL-bearing module is linked; a static import is linked first.
@@ -191,7 +172,7 @@ beforeAll(
       },
     });
     scopes = ['access:grant', 'gate:any', group, otherGroup, 'thread:create'];
-    authDatabase = await cloneAuthDatabase();
+    authDatabase = await cloneAuthDatabase('granting');
     authPool = new Pool({ connectionString: authDatabase.url });
     const signingKey = {
       ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),

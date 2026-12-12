@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
 import { loadMyPublishedLogs } from '../src/library/logs-read';
@@ -57,59 +56,6 @@ function transport(reply: (url: URL, call: number) => Response) {
   });
   return { client, calls };
 }
-
-test('canonical log and progress stories retain real owner plays and historic guards without width variants', () => {
-  const logs = readFileSync(new URL('../src/stories/library-my-logs.stories.tsx', import.meta.url), 'utf8');
-  expect([...logs.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'Owner',
-    'Empty',
-    'Long',
-    'UnknownSubject',
-    'Denied',
-    'Unavailable',
-    'Preparing',
-    'NewestPage',
-    'Restarted',
-    'SignedOut',
-  ]);
-  expect(logs).toContain('export const Owner: Story = { render, play: ready }');
-  expect(logs).toContain('return () => setMyLogsStory()');
-  expect(logs).toContain('await ready(context)');
-  expect(logs).not.toMatch(/viewport|maxWidth/);
-  const progress = readFileSync(
-    new URL('../src/stories/library-progress-session.stories.tsx', import.meta.url),
-    'utf8',
-  );
-  expect([...progress.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'SignedIn',
-    'ProfileUnits',
-    'ContinuedIndexReturn',
-    'ProfileUnitsRecordingUnavailable',
-    'DeclaredRecordingRefused',
-    'RetiredPair',
-    'EmptyChanges',
-    'LongContent',
-    'OriginalHistoryUnknownMeaning',
-    'CompletedAmountHistory',
-    'Unavailable',
-    'Error',
-    'HistoricScalar',
-    'SparseHistory',
-    'OpaqueCursor',
-    'UnresolvedUnit',
-    'WithheldSummaries',
-    'OriginalHistoryRoute',
-    'IndependentHistoryRecovery',
-    'OriginalCursorHistoryRoute',
-    'StaleChangesRecovery',
-    'StaleUnitsRecovery',
-  ]);
-  expect(progress).toContain('render: () => manualStory(manualScalarId)');
-  expect(progress).toContain(
-    "expect(canvas.queryByRole('button', { name: m.library_progress_update() })).not.toBeInTheDocument()",
-  );
-  expect(progress).not.toMatch(/export const \w*(?:Phone|Desktop)\w*: Story/);
-});
 
 test('own explicit snapshots use current owner/FULL/opaque paging and preserve native null subjects without private progress fields', async () => {
   const original = recording.publishedLogs[0]!;
@@ -186,19 +132,7 @@ test('native stale epoch restarts once at the newest page; a failed restart rema
   }
 });
 
-test('personal route and navigation use existing signed-in/no-store authority, localized detail links and no parallel writes', () => {
-  const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const route = source('../src/routes/library/logs.tsx');
-  expect(route).toContain('beforeLoad: requireSignedIn');
-  expect(route).toContain('loaderDeps:');
-  expect(route).toContain('readMyPublishedLogHistory');
-  expect(route).toContain("robots: 'noindex, nofollow'");
-  const server = source('../src/library/logs-server.ts');
-  expect(server).toContain("setResponseHeader('cache-control', 'private, no-store')");
-  expect(server).toContain('myLogsResult(() => readMyPublishedLogs({ data }))');
-  const page = source('../src/library/my-logs-page.tsx');
-  expect(page).toContain('/logs/${encodeURIComponent(log.id)}');
-  expect(page).not.toMatch(/removePublishedLog|restorePublishedLog|progress\/|completedUnitCount/);
+test('My Logs only accepts a bounded cursor and links to the current owner history in every locale', () => {
   expect(myLogsSearch({ accountId: 'foreign', publisher: 'foreign' })).toEqual({});
   expect(myLogsSearch({ cursor: 'a'.repeat(4097) })).toEqual({ invalidPosition: true });
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const) {
@@ -209,13 +143,6 @@ test('personal route and navigation use existing signed-in/no-store authority, l
       current: true,
       href: `/${locale}/library/logs`,
     });
-    const messages = JSON.parse(source(`../messages/${locale}.json`));
-    expect(messages.library_my_logs_heading).toBeTruthy();
-    expect(messages.library_my_logs_read).toContain('{title}');
-    expect(messages.library_my_logs_previous).toBeTruthy();
-    expect(messages.library_my_logs_newest).toBeTruthy();
-    expect(messages.library_my_logs_next).toBeTruthy();
-    expect(messages.library_my_logs_retry).toBeTruthy();
   }
 });
 

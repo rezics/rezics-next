@@ -123,11 +123,12 @@ export function HomeOwnerFollows({
 
   const renderFollow = (item: FeedItem) => {
     const type = targetType(item);
-    if (!type) return null;
+    if (!type || !bound || !page?.viewerFollows) return null;
     const targetId = item.key.id;
-    const edge = bound ? rows?.get(targetId) : undefined;
+    const edge = rows?.get(targetId);
     const canFollow = origin.allowed[0] === true && edge?.follow === true;
     const canRemove = origin.allowed[1] === true && edge?.unfollow === true;
+    if (edge && !edge.following && !canFollow) return null;
     const isCurrent = (following: boolean) =>
       (following ? canFollow : canRemove) && current() && origin.current(following ? 0 : 1);
     return (
@@ -143,7 +144,7 @@ export function HomeOwnerFollows({
         readLifetime={origin.boundary.id}
         isCurrent={isCurrent}
         unavailableOnUnknownWrite
-        {...(!edge && bound
+        {...(!edge
           ? {
               onRetry: () => {
                 if (current()) retry();

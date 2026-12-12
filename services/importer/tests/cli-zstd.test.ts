@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,8 +7,8 @@ import { runImportCli } from '../src/cli.ts';
 import { parsePreviewArgs, runPreviewCli } from '../src/ops/planning/preview-cli.ts';
 import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
 import { readDump } from '../src/providers/dumps/dumps.ts';
+import { fixture, vndbArchive } from './support/dump-fixtures.ts';
 
-const fixture = (path: string) => new URL(`../../../specs/fixtures/imports/${path}`, import.meta.url);
 const noNetwork = (async () => {
   throw new Error('network must not be called');
 }) as unknown as typeof fetch;
@@ -19,36 +18,6 @@ async function zstdCompress(bytes: Uint8Array): Promise<Uint8Array> {
   const out = await new Response(child.stdout).bytes();
   if ((await child.exited) !== 0) throw new Error('zstd compress failed');
   return out;
-}
-
-function archive(): Uint8Array {
-  const encoder = new TextEncoder();
-  const member = (path: string, bytes: Uint8Array) => {
-    const header = new Uint8Array(512);
-    const put = (offset: number, text: string) => header.set(encoder.encode(text), offset);
-    put(0, path);
-    for (const offset of [100, 108, 116]) put(offset, '0000644\0');
-    put(124, `${bytes.length.toString(8).padStart(11, '0')}\0`);
-    put(136, '00000000000\0');
-    put(148, '        ');
-    put(156, '0');
-    put(257, 'ustar\0');
-    put(263, '00');
-    put(
-      148,
-      `${header
-        .reduce((sum, byte) => sum + byte, 0)
-        .toString(8)
-        .padStart(6, '0')}\0 `,
-    );
-    return Buffer.concat([header, bytes, new Uint8Array((512 - (bytes.length % 512)) % 512)]);
-  };
-  const parts: Uint8Array[] = [];
-  for (const name of ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta']) {
-    parts.push(member(`db/${name}`, readFileSync(fixture(`vndb-tables/db/${name}`))));
-  }
-  parts.push(new Uint8Array(1024));
-  return Buffer.concat(parts);
 }
 
 async function keyFile(directory: string) {
@@ -145,7 +114,7 @@ test('plain and zstd Wikidata and VNDB inputs decode identical records; preview 
   const directory = await mkdtemp(join(tmpdir(), 'zstd-cli-ident-'));
   try {
     const wikidata = await readFile(fixture('dumps/wikidata.json'));
-    const vndb = archive();
+    const vndb = vndbArchive();
     for (const [source, plain] of [
       ['wikidata', wikidata],
       ['vndb', vndb],

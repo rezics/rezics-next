@@ -22,7 +22,13 @@ conflicts, is denied, or has unknown delivery. The UI distinguishes unattempted,
 the actual native failure states. There is no batch endpoint, grant, queue engine or atomic rollback.
 
 Retry sends only the original uncertain command with its immutable sender, credentials, key and operands. It never
-starts remaining unattempted reports. Refresh keeps the existing unknown-command fence.
+starts remaining unattempted reports. Pending and uncertain commands block a queue refresh.
+
+After a confirmed dismissal, the completed batch requests a fresh queue once all attempted commands have a
+definite outcome. If the first command fails definitively, the reviewer can request that read from the results.
+Both paths release the completed selection before the queue checks for unfinished work. If the read fails while
+the visit is still current, each row's outcome stays visible, including refusals and unattempted rows. Refreshing
+again repeats only the read.
 
 ## Retirement and departure
 

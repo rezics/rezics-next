@@ -417,51 +417,34 @@ test('a closed origin probe keeps the socket error instead of a boolean false', 
 
 test('untilReady retains observed probe, fetch and child-exit causes instead of inventing ECONNREFUSED', async () => {
   const url = 'http://127.0.0.1:20000/en';
+  const stop = new Error('stop after the first readiness report');
   const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
   const timedOut = Object.assign(new Error('connect timeout'), { code: 'ETIMEDOUT' });
-  expect(walkReadyWaitingMessage({ kind: 'probe', url, error: refused })).toBe(`stack: hydration ${url} ECONNREFUSED`);
-  expect(walkReadyWaitingMessage({ kind: 'probe', url, error: timedOut })).toBe(`stack: probe ${url} ETIMEDOUT`);
-  expect(walkReadyWaitingMessage({ kind: 'probe', url, error: timedOut })).not.toContain('ECONNREFUSED');
-  expect(walkReadyWaitingMessage({ kind: 'probe', url, error: new Error('listener closed') })).toBe(
-    `stack: probe ${url} closed`,
-  );
-  expect(walkReadyWaitingMessage({ kind: 'fetch', url, status: 503 })).toBe(`stack: fetch ${url} HTTP 503`);
+  for (const [error, expected] of [
+    [refused, `stack: hydration ${url} ECONNREFUSED`],
+    [timedOut, `stack: probe ${url} ETIMEDOUT`],
+    [new Error('listener closed'), `stack: probe ${url} closed`],
+    [undefined, `stack: fetch ${url} HTTP 503`],
+  ] as const) {
+    const reports: string[][] = [];
+    await expect(
+      waitUntilWalkReady({
+        urls: [url],
+        children: [{ exitCode: null, signalCode: null }],
+        probe: async () => (error ? { listening: false, error } : { listening: true }),
+        fetchReady: async () => ({ ready: false, status: 503 }),
+        report: (waiting) => reports.push(waiting),
+        sleep: async () => {
+          throw stop;
+        },
+      }),
+    ).rejects.toBe(stop);
+    expect(reports).toEqual([[expected]]);
+  }
+
   expect(walkReadyWaitingMessage({ kind: 'child-exit', url, code: '1' })).toBe(
     `stack: child exited 1 waiting for ${url}`,
   );
-
-  const reports: string[][] = [];
-  await waitUntilWalkReady({
-    urls: [url],
-    children: [{ exitCode: null, signalCode: null }],
-    deadlineMs: 5_000,
-    pollMs: 0,
-    probe: async () => ({ listening: false, error: timedOut }),
-    fetchReady: async () => ({ ready: true }),
-    report: (waiting) => reports.push(waiting),
-    sleep: async () => {
-      throw new Error('stop after the observed probe report');
-    },
-  }).catch((error: Error) => error);
-  expect(reports[0]).toEqual([`stack: probe ${url} ETIMEDOUT`]);
-  expect(JSON.stringify(reports)).not.toContain('ECONNREFUSED');
-
-  const closed: string[][] = [];
-  await waitUntilWalkReady({
-    urls: [url],
-    children: [{ exitCode: null, signalCode: null }],
-    deadlineMs: 5_000,
-    pollMs: 0,
-    probe: async () => ({ listening: false, error: new Error('listener closed') }),
-    fetchReady: async () => ({ ready: true }),
-    report: (waiting) => closed.push(waiting),
-    sleep: async () => {
-      throw new Error('stop after the closed-listener report');
-    },
-  }).catch((error: Error) => error);
-  expect(closed[0]).toEqual([`stack: probe ${url} closed`]);
-  expect(JSON.stringify(closed)).not.toContain('ECONNREFUSED');
-
   await expect(
     waitUntilWalkReady({
       urls: [url],
@@ -470,22 +453,6 @@ test('untilReady retains observed probe, fetch and child-exit causes instead of 
       fetchReady: async () => ({ ready: true }),
     }),
   ).rejects.toThrow('walk: the local stack exited (7) before it was ready');
-
-  const fetches: string[][] = [];
-  await waitUntilWalkReady({
-    urls: [url],
-    children: [{ exitCode: null, signalCode: null }],
-    deadlineMs: 5_000,
-    pollMs: 0,
-    probe: async () => ({ listening: true }),
-    fetchReady: async () => ({ ready: false, status: 503 }),
-    report: (waiting) => fetches.push(waiting),
-    sleep: async () => {
-      throw new Error('stop after the fetch report');
-    },
-  }).catch((error: Error) => error);
-  expect(fetches[0]).toEqual([`stack: fetch ${url} HTTP 503`]);
-  expect(JSON.stringify(fetches)).not.toContain('ECONNREFUSED');
 });
 
 test('identity remaining wait returns once topology remaining is zero', async () => {

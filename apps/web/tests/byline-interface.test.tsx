@@ -5,8 +5,8 @@ import type { PageAuthor } from '../src/identity/read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import { Byline, fullDateTime, timeText } from '../src/threads/byline';
+import { renderedDocument } from './support/rendered-document';
 
-const { Window } = await import('happy-dom');
 const createdAt = '2026-11-02T11:00:00.000Z';
 const revisedAt = '2026-11-02T11:30:00.000Z';
 const now = '2026-11-02T12:00:00.000Z';
@@ -37,37 +37,26 @@ const poison = {
 };
 
 function render(props: Partial<ComponentProps<typeof Byline>> = {}) {
-  const window = new Window();
-  const html = renderToStaticMarkup(
-    <main id="thread">
-      <Byline author={carol} createdAt={createdAt} now={now} {...props} />
-    </main>,
-  );
-  window.document.body.innerHTML = html;
-  return { html, body: window.document.body };
+  const html = renderToStaticMarkup(<Byline author={carol} createdAt={createdAt} now={now} {...props} />);
+  return { html, body: renderedDocument(html).body };
 }
 
-// UNRUN under MINIMAL. These actual-component observations cover supplied presentation only;
-// CSS geometry, keyboard focus, loaded media and native/full acceptance remain browser/integration work.
 describe('Complete readable author bylines', () => {
-  test('long admitted names and handles remain complete with the exact locale and encoded own profile link', () => {
+  test('long admitted names and handles link to the correct localized profile', () => {
     const previous = getLocale();
     const displayName = `Readers 共讀 العربية ${'UnbrokenSuppliedName'.repeat(6)} <ordinary text>`;
-    const handle = `carol/+雪?=${'long_handle_'.repeat(12)}`;
+    const handle = `carol_${'x'.repeat(58)}`;
     try {
       for (const locale of ['en', 'ja', 'fr'] as const) {
         setLocale(locale, { reload: false });
         for (const name of [displayName, null]) {
           const { body } = render({ author: { ...carol, displayName: name, handle } });
-          const identity = body.querySelector('#thread p > span > span')!;
-          expect(identity.textContent).toBe(name ? `${name} @${handle}` : `@${handle}`);
-          expect(identity.getAttribute('title')).toBe(name ? `${name} @${handle}` : `@${handle}`);
-          const links = [...identity.querySelectorAll('a')];
+          expect(body.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
+          const links = [...body.querySelectorAll('a')];
           expect(links).toHaveLength(1);
           expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
           expect(links[0]!.textContent).toBe(name ?? `@${handle}`);
-          expect(identity.querySelector('ordinary')).toBeNull();
-          expect(identity.querySelector('a a, button, [tabindex]')).toBeNull();
+          expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
         }
         expect(render().body.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@carol`);
       }
@@ -76,12 +65,13 @@ describe('Complete readable author bylines', () => {
     }
   });
 
-  test('a display name without a handle stays visible without inventing a profile destination', () => {
+  test('a missing or malformed handle cannot manufacture a profile link', () => {
     const displayName = 'A supplied name without a handle 共讀 العربية';
-    const { body } = render({ author: { ...carol, displayName, handle: null } });
-    expect(body.querySelector('#thread p > span > span')?.textContent).toBe(displayName);
-    expect(body.querySelector('a')).toBeNull();
-    expect(body.querySelector('[data-slot="avatar"]')?.getAttribute('aria-hidden')).toBe('true');
+    for (const handle of [null, 'carol/+雪?=', 'x'.repeat(65)]) {
+      const { body } = render({ author: { ...carol, displayName, handle } });
+      expect(body.textContent).toContain(displayName);
+      expect(body.querySelector('a')).toBeNull();
+    }
   });
 
   test('deleted people, deleted organizations and unknown automated identities reveal no poisoned fields or titles', () => {
@@ -98,9 +88,7 @@ describe('Complete readable author bylines', () => {
     ];
     for (const { author, label } of cases) {
       const { body, html } = render({ author });
-      const identity = body.querySelector('#thread p > span > span')!;
-      expect(identity.textContent).toBe(label);
-      expect(identity.hasAttribute('title')).toBe(false);
+      expect(body.textContent).toContain(label);
       expect(body.querySelector('a, img, [title]:not(time)')).toBeNull();
       expect(body.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('?');
       for (const fragment of [
@@ -144,36 +132,13 @@ describe('Complete readable author bylines', () => {
     expect(body.textContent).toContain('Supplied edit label');
   });
 
-  test('compact and default avatars retain their decorative fallback without changing metadata descendant shape', () => {
-    for (const size of ['default', 'sm'] as const) {
-      const { body } = render({
-        size,
-        children: (
-          <time dateTime={revisedAt} title="Supplied edit time">
-            Supplied edit label
-          </time>
-        ),
-      });
-      const portrait = body.querySelector('[data-slot="avatar"]')!;
-      expect(portrait.getAttribute('data-size')).toBe(size);
-      expect(portrait.getAttribute('aria-hidden')).toBe('true');
-      expect(body.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('C');
-      expect(body.querySelector('img')).toBeNull();
-      const row = body.querySelector('#thread p > span')!;
-      expect(row.children).toHaveLength(2);
-      const metadata = row.lastElementChild!;
-      expect(metadata.tagName).toBe('SPAN');
-      expect(metadata.children).toHaveLength(2);
-      const times = [...metadata.querySelectorAll('time')];
-      expect(times.map((time) => time.getAttribute('datetime'))).toEqual([createdAt, revisedAt]);
-      const separator = metadata.querySelector('[aria-hidden="true"]')!;
-      expect(separator.textContent).toBe('\u00b7');
-      expect(separator.previousSibling?.textContent).toBe(' ');
-      expect(separator.nextSibling?.textContent).toBe('\u00a0');
-      expect(separator.parentElement?.contains(times[1]!)).toBe(true);
-      expect(row.querySelector('[data-slot="content-item-frame"]')).toBeNull();
+  test('avatar fallbacks are decorative and edit times only appear for later revisions', () => {
+    for (const revision of [null, '2026-11-02T10:00:00.000Z', createdAt, revisedAt]) {
+      const { body } = render({ revisedAt: revision });
+      expect(body.querySelector('[data-slot="avatar"]')?.getAttribute('aria-hidden')).toBe('true');
+      const times = Array.from(body.querySelectorAll('time'), (node) => node.dateTime);
+      expect(times).toEqual(revision === revisedAt ? [createdAt, revisedAt] : [createdAt]);
     }
-    expect(render().body.querySelectorAll('p > span > span:last-child > span')).toHaveLength(1);
   });
 
   test('relative, full and older dates keep the native rounding, seven-day boundary and UTC formatting', () => {

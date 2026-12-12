@@ -14,6 +14,7 @@ for (const [record, subjectType] of [
   test(`open-library ${subjectType} bootstrap replays as metadata only before native binding`, () => {
     const input = { external_id: record.key, record_revision: String(record.revision), record };
     const bootstrap = convertOpenLibrary(input);
+    expect(bootstrap.converter_revision).toBe(converter_revision);
     expect(bootstrap.proposals).toHaveLength(1);
     const claim = bootstrap.proposals[0]!;
     expect(claim.op).toBe('create');

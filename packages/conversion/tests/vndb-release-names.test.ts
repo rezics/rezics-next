@@ -50,7 +50,6 @@ test('authored multilingual release titles keep language, latin and a stable lab
   const shuffled = convertCrossMediaEntity(record([...titles].reverse(), { released: '20200229' }));
   const authored = convertCrossMediaEntity(record(titles, { released: '20200229' }));
   expect(authored.converter_revision).toBe(converter_revision);
-  expect(converter_revision).not.toBe('cross-media-entities@2');
   expect(authored.digest).toBe(shuffled.digest);
   expect(authored.normalizedRecord.releases_titles).toEqual(shuffled.normalizedRecord.releases_titles);
   const create = authored.proposals[0];

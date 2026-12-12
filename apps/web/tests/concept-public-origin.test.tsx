@@ -55,7 +55,6 @@ test('public entry and route admission retain only a bounded same-Subject observ
   }).href;
   expect(parse(href)).toEqual({ kind: 'origin', origin });
   expect(parse(base)).toBeUndefined();
-  expect(parse(href, id)).toEqual({ kind: 'origin', origin });
   expect(
     parseConceptPublicVisit(
       new URL(href, 'https://site.test').search,
@@ -120,7 +119,7 @@ test('production route admits public scope before the original session transport
     createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
   );
   const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
-  const { Route } = await import('../src/routes/subjects/$id_.$slug.concepts');
+  const { Route } = await import('../src/routes/subjects/$id_.$slug_.concepts');
   const { SourceConceptPublicSession } = await import('../src/features/catalogue/source-concept-explorer/session');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime');
   const { m } = await import('../src/paraglide/messages');

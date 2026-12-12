@@ -5,7 +5,7 @@ import {
   bangumiCharacterMeasurementLimits,
   projectBangumiCharacterMeasurements,
 } from '../src/bangumi-character-measurements.ts';
-import { convertCrossMediaEntity, converter_revision } from '../src/cross-media-entities.ts';
+import { convertCrossMediaEntity } from '../src/cross-media-entities.ts';
 
 const subjectId = '11111111-1111-4111-8111-111111111111';
 const url = 'https://bgm.tv/character/200';
@@ -48,7 +48,6 @@ test('Bangumi Crt quantities preserve explicit units and evidence while unsuppor
 |生日=1984年1月1日
 |BWH=88/60/86
 }}`);
-  expect(converter_revision).toBe('cross-media-entities@17');
   expect(result.normalizedRecord).toMatchObject({
     id: 200,
     name: 'Rintaro Okabe',

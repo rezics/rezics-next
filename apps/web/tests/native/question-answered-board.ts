@@ -150,14 +150,16 @@ export async function findQuestionThread(
 }
 
 // Inspect the return without focusing or scrolling the result on behalf of the reader.
-export async function expectQuestionReturnFocus(result: Locator) {
+export async function expectQuestionReturnFocus(result: Locator, phase?: (reason: string) => void) {
+  phase?.('focus');
   await expect(result).toBeFocused();
   await expect
     .poll(
-      () =>
-        result.evaluate((link) => {
+      async () => {
+        const observation = await result.evaluate((link) => {
           const title = link.closest('li')?.querySelector('[data-content-item-slot="title"]');
-          if (!title || document.activeElement !== link) return false;
+          if (!title) return 'missing-title';
+          if (document.activeElement !== link) return 'focus-lost';
           const rect = title.getBoundingClientRect();
           const header = document.querySelector('[data-shell-header]')?.getBoundingClientRect();
           const navigation = document.querySelector('[data-phone-navigation]')?.getBoundingClientRect();
@@ -166,23 +168,21 @@ export async function expectQuestionReturnFocus(result: Locator) {
           const focus = link.getBoundingClientRect();
           const style = getComputedStyle(link);
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-          return (
-            rect.width > 0 &&
-            rect.height > 0 &&
-            rect.top >= top &&
-            rect.bottom <= bottom &&
-            rect.left >= 0 &&
-            rect.right <= innerWidth &&
-            focus.top >= top &&
-            style.outlineStyle !== 'none' &&
-            parseFloat(style.outlineWidth) > 0 &&
-            !!hit &&
-            (link.contains(hit) || title.contains(hit))
-          );
-        }),
+          if (!(rect.width > 0 && rect.height > 0)) return 'title-hidden';
+          if (!(rect.top >= top)) return 'title-above-header';
+          if (!(rect.bottom <= bottom)) return 'title-below-window';
+          if (!(rect.left >= 0 && rect.right <= innerWidth)) return 'title-outside-width';
+          if (!(focus.top >= top)) return 'focus-under-header';
+          if (style.outlineStyle === 'none' || !(parseFloat(style.outlineWidth) > 0)) return 'outline-absent';
+          if (!hit || (!link.contains(hit) && !title.contains(hit))) return 'title-obstructed';
+          return 'ready';
+        });
+        if (observation !== 'ready') phase?.(observation);
+        return observation;
+      },
       { message: 'The focused question needs a visible outline and an unobstructed title' },
     )
-    .toBe(true);
+    .toBe('ready');
 }
 
 const threadEntryTimeout = 25_000;

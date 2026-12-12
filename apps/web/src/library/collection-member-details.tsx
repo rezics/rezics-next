@@ -11,7 +11,7 @@ import {
   CollectionMemberDetails as CollectionSubjectDetails,
   CollectionMemberViewerDetails,
 } from './collection-member-row';
-import { isLikedCollection, LikedMemberScore } from './liked';
+import { CoverCredit } from '../shell/cover-credit';
 import {
   collectionComparisonFacts,
   collectionComparisonHref,
@@ -61,23 +61,15 @@ export function CollectionMemberSummary({
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   showNote?: boolean;
 }) {
-  if (!member.subject) return <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>;
+  if (!member.subject) return null;
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, getLocale());
-  const state =
-    member.facts === undefined
-      ? 'unknown'
-      : facts.length
-        ? 'supplied'
-        : Object.values(member.facts).some((values) => values.length)
-          ? 'unavailable'
-          : 'empty';
+  const note = showNote && member.note?.trim() ? member.note : null;
+  if (!member.subject.typeLabel && !facts.length && !note) return null;
   return (
     <div className="min-w-0 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
-      <p data-collection-type-state={member.subject.typeLabel ? 'available' : 'unavailable'}>
-        {member.subject.typeLabel || m.library_collection_type_unavailable()}
-      </p>
-      <div data-slot="member-list-row-facts" data-context-state={state}>
-        {facts.length ? (
+      {member.subject.typeLabel ? <p data-collection-type-state="available">{member.subject.typeLabel}</p> : null}
+      {facts.length ? (
+        <div data-slot="member-list-row-facts" data-context-state="supplied">
           <p className="line-clamp-2 [overflow-wrap:anywhere]">
             {facts.slice(0, 2).map((fact, index) => (
               <span key={`${fact.property}:${index}`} lang={fact.lang}>
@@ -86,21 +78,12 @@ export function CollectionMemberSummary({
               </span>
             ))}
           </p>
-        ) : (
-          <p>
-            {state === 'unknown'
-              ? m.catalogue_context_unknown()
-              : state === 'unavailable'
-                ? m.catalogue_context_unavailable()
-                : m.catalogue_context_absent()}
-          </p>
-        )}
-        {facts.length && comparisonDefinitions === undefined ? <p>{m.catalogue_context_unavailable()}</p> : null}
-      </div>
-      {showNote && member.note ? (
+        </div>
+      ) : null}
+      {note ? (
         <p data-collection-note-available className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
           <span className="sr-only">{m.collection_reading_note_available()} </span>
-          {member.note}
+          {note}
         </p>
       ) : null}
     </div>
@@ -121,32 +104,26 @@ export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: 
   );
 }
 
-/** Keep current personal permissions/outcomes beside the action, including outside a tile's action row. */
-export function CollectionMemberActionEvidence({
+export function CollectionMemberEvidence({
   member,
   viewerProjection,
-  actionHref,
   collection,
 }: {
   member: CollectionReadMember;
   viewerProjection?: CollectionViewerProjection | undefined;
-  actionHref?: string | undefined;
   collection?: { builtinKind?: string | null } | undefined;
 }) {
-  if (!viewerProjection) return null;
-  return collection && isLikedCollection(collection) ? (
-    <LikedMemberScore
-      collection={collection}
-      member={member}
-      projection={viewerProjection}
-      {...(actionHref ? { actionHref } : {})}
-    />
-  ) : (
-    <CollectionMemberViewerDetails
-      member={member}
-      projection={viewerProjection}
-      {...(actionHref ? { actionHref } : {})}
-    />
+  return (
+    <>
+      {viewerProjection ? (
+        <CollectionMemberViewerDetails
+          member={member}
+          projection={viewerProjection}
+          liked={collection?.builtinKind === 'liked'}
+        />
+      ) : null}
+      <CoverCredit cover={member.subject?.cover} locale={getLocale()} />
+    </>
   );
 }
 

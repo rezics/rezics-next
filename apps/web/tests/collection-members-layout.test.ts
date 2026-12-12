@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
-import { dirname } from 'node:path';
+import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
 import type { EditableCollectionPage } from '../src/library/collection-load';
 import { collectionPageAddress } from '../src/library/collection-presentation';
@@ -104,60 +104,33 @@ async function render(
   );
 }
 
-function rows(html: string) {
-  return [...html.matchAll(/<li\b(?=[^>]*data-slot="list-row")[\s\S]*?<\/li>/g)].map((match) => match[0]);
-}
+test('both layouts keep linked members, curator notes and the filtered cursor when switching views', async () => {
+  for (const layout of [undefined, 'grid'] as const) {
+    const html = await render(layout, {
+      cursor: 'next-page',
+      filters: { 'f.schema:genre': ['novel', 'essay'] },
+    });
+    const document = renderedDocument(html);
+    const members = document.querySelector('section[aria-label="Members"]')!;
+    expect(members.querySelectorAll('[data-collection-detail-opener]')).toHaveLength(page.members.length);
+    for (const member of page.members) {
+      const link = members.querySelector(`a[href^="/en/subjects/${member.subject!.id}/"]`);
+      expect(link).not.toBeNull();
+      expect(members.textContent).toContain(member.note!);
+    }
+    expect(members.textContent).toContain('Book');
 
-test('collection members default to compact linked rows with a note indicator and detail opener', async () => {
-  const html = await render(undefined, {
-    cursor: 'next-page',
-    filters: { 'f.schema:genre': ['novel', 'essay'] },
-  });
-  const memberRows = rows(html);
-
-  expect(memberRows).toHaveLength(2);
-  expect(memberRows[0]).toContain('href="/en/subjects/subject-little-prince/the-little-prince"');
-  expect(memberRows[0]).toContain('The Little Prince');
-  expect(memberRows[0]).toContain('Book');
-  expect(memberRows[0]).not.toContain('A note for The Little Prince.');
-  expect(memberRows[0]).toContain('data-collection-detail-opener');
-  expect(memberRows[1]).toContain('href="/en/subjects/subject-kokoro/kokoro"');
-  expect(memberRows[1]).toContain('Kokoro');
-  expect(memberRows[1]).not.toContain('A separate note for Kokoro.');
-  expect(memberRows[1]).toContain('data-collection-note-available');
-  expect([...html.matchAll(/<section\b(?=[^>]*aria-label="Members")/g)]).toHaveLength(1);
-
-  const layoutNav = /<nav\b(?=[^>]*data-slot="collection-layout")[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
-  expect(layoutNav).toContain('aria-current="page"');
-  expect(layoutNav).toContain('layout=grid');
-  expect(html).not.toContain('data-slot="cover-grid"');
-
-  const links = [...layoutNav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
-  const grid = new URL(
-    links.find((href) => href.includes('layout=grid'))!,
-    'https://rezics.test',
-  );
-  expect(grid.searchParams.get('cursor')).toBe('next-page');
-  expect(grid.searchParams.getAll('f.schema:genre')).toEqual(['novel', 'essay']);
-});
-
-test('grid layout keeps full details outside cover action rows and exposes the list link', async () => {
-  const html = await render('grid');
-  expect([...html.matchAll(/data-slot="cover-card"/g)]).toHaveLength(2);
-  expect([...html.matchAll(/data-collection-detail-opener/g)]).toHaveLength(2);
-  expect(html).not.toContain('data-slot="collection-member-note"');
-  expect(html).not.toContain('data-slot="cover-card-actions-row"');
-
-  const layoutNav = /<nav\b(?=[^>]*data-slot="collection-layout")[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
-  expect(layoutNav).toContain('aria-current="page"');
-  expect(layoutNav).toContain(`/en/collections/${collectionId}`);
-  const links = [...layoutNav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
-  const list = new URL(
-    links.find((href) => !new URL(href, 'https://rezics.test').searchParams.has('layout'))!,
-    'https://rezics.test',
-  );
-  expect(list.pathname).toBe(`/en/collections/${collectionId}`);
-  expect(list.searchParams.has('layout')).toBe(false);
+    // Extract the no-script links as their own document so script-enabled parsers can read them.
+    const fallback = html.match(/<nav\b[^>]*data-slot="collection-layout"[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const nav = renderedDocument(fallback);
+    expect(nav.querySelectorAll('a[aria-current=page]')).toHaveLength(1);
+    const next = nav.querySelector('a:not([aria-current])')!;
+    const address = new URL(next.getAttribute('href')!, 'https://rezics.test');
+    expect(address.pathname).toBe(`/en/collections/${collectionId}`);
+    expect(address.searchParams.get('layout')).toBe(layout === 'grid' ? null : 'grid');
+    expect(address.searchParams.get('cursor')).toBe('next-page');
+    expect(address.searchParams.getAll('f.schema:genre')).toEqual(['novel', 'essay']);
+  }
 });
 
 test('mixed reading keeps occurrence positions and notes independent and returns to the captured layout', async () => {
@@ -229,12 +202,10 @@ test('mixed reading keeps occurrence positions and notes independent and returns
   for (const layout of ['list', 'grid'] as const) {
     const html = await render(layout, search, exactPage);
     expect(html).toContain('Filtered continued page · positions are local to this page.');
-    expect(html).toContain('data-collection-presentation="ordered"');
     expect(html).toContain(`data-collection-layout="${layout}"`);
-    expect(html).toContain('Mixed');
     expect(html).toContain('Book');
     expect(html).toContain('Film');
-    expect(html).toContain('Type unavailable in this reading.');
+    expect(html).toContain('Unclassified work');
     expect(html).toContain('Position 5 on this page');
     expect(html).toContain(`id="collection-member-${unavailableOccurrenceId}"`);
     expect(html).not.toContain('A note for an unavailable occurrence.');
@@ -249,8 +220,8 @@ test('mixed reading keeps occurrence positions and notes independent and returns
       `${collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, layout)}#collection-member-${firstOccurrenceId}`,
       `${collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, layout)}#collection-member-${secondOccurrenceId}`,
     ]);
-    expect(html).not.toContain('Curator note for the first occurrence.');
-    expect(html).not.toContain('Curator note for the second occurrence.');
+    expect(html).toContain('Curator note for the first occurrence.');
+    expect(html).toContain('Curator note for the second occurrence.');
     expect(subjectLinks).toHaveLength(4);
   }
   expect(
@@ -299,28 +270,14 @@ test('mixed reading keeps occurrence positions and notes independent and returns
 });
 
 test('collection header presents the linked curator identity and readable count and update metadata', async () => {
-  const html = await render();
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window();
-  try {
-    window.document.body.innerHTML = html;
-    const owner = window.document.querySelector('[data-collection-owner]');
-    expect(owner?.textContent).toContain('Ada Lovelace');
-    expect(owner?.textContent).toContain('@ada');
-    expect(owner?.querySelector('a')?.getAttribute('href')).toBe('/en/@ada');
-
-    const visibleMetadata = window.document.body.textContent ?? '';
-    expect(visibleMetadata).toContain(m.library_member_count({ count: 2 }));
-    expect(visibleMetadata).toContain(m.library_collection_updated());
-    const update = [...window.document.querySelectorAll('span')].find(
-      (element) => element.textContent?.includes(m.library_collection_updated()) && element.querySelector('time'),
-    );
-    expect(update?.querySelector('time')?.getAttribute('datetime')).toBe(stamp);
-  } finally {
-    await window.happyDOM.close();
-  }
+  const document = renderedDocument(await render());
+  const hero = document.querySelector('[data-slot=collection-hero]')!;
+  const owner = hero.querySelector('a[href="/en/@ada"]');
+  expect(owner?.textContent).toContain('Ada Lovelace');
+  expect(owner?.textContent).toContain('@ada');
+  expect(hero.textContent).toContain(m.library_member_count({ count: 2 }));
+  expect(hero.textContent).toContain(m.library_collection_updated());
+  expect(hero.querySelector('time')?.dateTime).toBe(stamp);
 });
 
 test('comparison return admits one normalized same-locale Library directory intent', () => {

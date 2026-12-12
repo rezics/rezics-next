@@ -58,6 +58,17 @@ export function coverImagePreload(
 /** A caller's current reading response owns explicit disclosure without remounting public navigation. */
 export const ReadingDisclosureScope = createContext('public');
 
+/** Compact previews only surface notices attached to an explicit image obligation. */
+export function needsImageCredit(credit: unknown): boolean {
+  return (
+    !!credit &&
+    typeof credit === 'object' &&
+    'obligations' in credit &&
+    Array.isArray(credit.obligations) &&
+    credit.obligations.length > 0
+  );
+}
+
 export const coverLabels = {
   withheld: 'Sensitive cover',
   reveal: 'Show cover',

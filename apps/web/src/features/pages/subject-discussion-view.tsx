@@ -192,8 +192,11 @@ function DiscussionRow({
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
   const author = thread.nativeCard?.author === null ? undefined : authors?.[thread.authorId];
   const watch = thread.actions?.watch;
+  // Keep the focused link while renewing the reader’s controls and spoiler consent.
+  const actionScope = JSON.stringify([rowActions?.reader, rowActions?.origin.key]);
   const actions = rowActions ? (
     <DiscussionRowActions
+      key={actionScope}
       thread={{ id: thread.id, title: thread.title, revisionId: thread.postRevisionId ?? null }}
       href={href}
       reader={rowActions.reader}
@@ -226,6 +229,7 @@ function DiscussionRow({
     return (
       <li className="min-w-0" data-feed-kind={kind}>
         <SubjectReviewRow
+          key={actionScope}
           thread={thread}
           author={author}
           href={href}
@@ -245,7 +249,7 @@ function DiscussionRow({
       {...(questionAnchor ? { primaryLinkDataSlot: 'subject-question' } : {})}
       className={
         questionAnchor
-          ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a:focus]:outline-2 [&>a:focus]:outline-offset-2 [&>a:focus]:outline-ring'
+          ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a]:scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a:focus]:outline-2 [&>a:focus]:outline-offset-2 [&>a:focus]:outline-ring'
           : undefined
       }
       headingLevel={2}
@@ -261,6 +265,7 @@ function DiscussionRow({
         <>
           {thread.nativeCard ? (
             <CommunityNativePresentation
+              key={actionScope}
               card={thread.nativeCard}
               summary={thread.summary}
               spoilerPreview={thread.spoilerPreview}
@@ -309,9 +314,7 @@ export function SubjectDiscussionView({
   const feedTitle = questions ? title : m.subject_discussion_feed({}, options);
   const { feed, realms } = read;
   const authoring =
-    !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm)
-      ? read.authoring
-      : null;
+    !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm) ? read.authoring : null;
   const failure =
     read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
   const listing = questions
@@ -328,6 +331,27 @@ export function SubjectDiscussionView({
     const region = section.current;
     if (!region) return;
     const document = region.ownerDocument;
+    const view = document.defaultView;
+    let frame: number | undefined;
+    // Tabbing back to a long question can put its title behind the sticky header.
+    const reveal = () => {
+      if (!view) return;
+      const link = document.activeElement;
+      if (!link?.matches('a[data-content-item-link="subject-question"]') || !region.contains(link)) return;
+      const row = link.closest('li');
+      const title = row?.querySelector('[data-content-item-slot="title"]');
+      if (!row || !title) return;
+      if (frame !== undefined) view.cancelAnimationFrame(frame);
+      frame = view.requestAnimationFrame(() => {
+        if (document.activeElement !== link || !region.contains(link)) return;
+        const header = document.querySelector('[data-shell-header]')?.getBoundingClientRect();
+        const navigation = document.querySelector('[data-phone-navigation]')?.getBoundingClientRect();
+        const top = Math.max(0, header?.bottom ?? 0) + 4;
+        const bottom = navigation?.height ? Math.min(view.innerHeight, navigation.top) : view.innerHeight;
+        if (link.getBoundingClientRect().top < top || title.getBoundingClientRect().bottom > bottom)
+          row.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+      });
+    };
     const restore = () => {
       const hash = document.location.hash;
       if (!hash.startsWith('#subject-question-') || !subjectCommunityVisitReturn(visitHref + hash, locale)) {
@@ -342,16 +366,28 @@ export function SubjectDiscussionView({
           : null;
       setMissingFrom(!link && feed.state === 'ready' ? visitHref : undefined);
       const active = document.activeElement;
-      if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
+      if (
+        active &&
+        active !== region &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active.id !== 'main-content'
+      )
         return;
       const target = link ?? region;
       target.focus({ preventScroll: true });
       (link && row ? row : region).scrollIntoView({ block: 'start', inline: 'nearest' });
     };
+    region.addEventListener('focusin', reveal);
     restore();
-    document.defaultView?.addEventListener('hashchange', restore);
-    return () => document.defaultView?.removeEventListener('hashchange', restore);
-  }, [feed, visitHref, locale]);
+    reveal();
+    view?.addEventListener('hashchange', restore);
+    return () => {
+      if (frame !== undefined) view?.cancelAnimationFrame(frame);
+      region.removeEventListener('focusin', reveal);
+      view?.removeEventListener('hashchange', restore);
+    };
+  }, [feed, visitHref, locale, read.now]);
   const publishHref = authoring
     ? subjectPublicationHref({
         locale,
@@ -426,13 +462,7 @@ export function SubjectDiscussionView({
         )}
       </div>
       <div className={cn('grid min-w-0 items-start gap-8', realms && '@3xl:grid-cols-[minmax(0,1fr)_18rem]')}>
-        <section
-          ref={section}
-          id={feedAnchor}
-          tabIndex={-1}
-          aria-label={feedTitle}
-          className={sectionClass}
-        >
+        <section ref={section} id={feedAnchor} tabIndex={-1} aria-label={feedTitle} className={sectionClass}>
           {feed.state === 'ready' && missingFrom === visitHref && (
             <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               {m.subject_question_return_missing({}, options)}
@@ -447,7 +477,7 @@ export function SubjectDiscussionView({
             </p>
           )}
           {feed.state === 'ready' && feed.items.length > 0 && (
-            <FeedRows as="ol" key={JSON.stringify([locale, read.now, rowActions?.reader, rowActions?.origin.key])}>
+            <FeedRows as="ol" key={JSON.stringify([locale, read.now, visitHref])}>
               {feed.items.map((item) => {
                 const anchor = item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
                 const origin = anchor && subjectCommunityVisitReturn(`${visitHref}#${anchor}`, locale);

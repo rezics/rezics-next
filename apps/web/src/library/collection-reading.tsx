@@ -14,7 +14,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { collectionComparisonHref, type CollectionComparisonDefinitions } from './collection-comparison/model';
 import { useCollectionComparisonReturn } from './collection-comparison/return';
 import {
-  CollectionMemberActionEvidence,
+  CollectionMemberEvidence,
   CollectionMemberNote,
   CollectionMemberOccurrenceDetails,
   CollectionMemberSummary,
@@ -32,7 +32,8 @@ import { completedBookPositions, type CollectionViewerProjection } from './colle
 import { libraryTitleValue } from './title';
 
 /** Native disclosures keep command owners mounted, including drafts and uncertain original intents. */
-export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details: ReactNode }) {
+export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details?: ReactNode }) {
+  if (!actions && !details) return null;
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
       {actions ? (
@@ -40,9 +41,11 @@ export function CollectionReadingTools({ actions, details }: { actions: ReactNod
           <div className="min-w-0 space-y-4">{actions}</div>
         </NativeDisclosure>
       ) : null}
-      <NativeDisclosure label={m.collection_reading_view_details()} data-collection-reading-disclosure="details">
-        {details}
-      </NativeDisclosure>
+      {details ? (
+        <NativeDisclosure label={m.collection_reading_view_details()} data-collection-reading-disclosure="details">
+          {details}
+        </NativeDisclosure>
+      ) : null}
     </div>
   );
 }
@@ -76,7 +79,6 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   admitInitialReturn,
   onReferenceNavigate,
   viewerProjection,
-  viewerActionHref,
   collection,
   shareMembers,
   onCopy,
@@ -98,7 +100,6 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   admitInitialReturn?: boolean | undefined;
   onReferenceNavigate?: (() => void) | undefined;
   viewerProjection?: CollectionViewerProjection;
-  viewerActionHref?: (member: Member) => string | undefined;
   collection?: { builtinKind?: string | null };
   shareMembers?: CollectionMemberShare | undefined;
   onCopy: (member: Member) => void | Promise<void>;
@@ -196,14 +197,6 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           opener={selection.opener}
           onClose={() => setSelection(undefined)}
         >
-          {layout === 'list' && (
-            <CollectionMemberActionEvidence
-              member={selected}
-              viewerProjection={viewerProjection}
-              actionHref={viewerActionHref?.(selected)}
-              collection={collection}
-            />
-          )}
           <CollectionMemberOccurrenceDetails
             member={selected}
             currentHref={occurrenceHref}
@@ -249,14 +242,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           />
         }
         evidence={
-          layout === 'grid' ? (
-            <CollectionMemberActionEvidence
-              member={member}
-              viewerProjection={viewerProjection}
-              actionHref={viewerActionHref?.(member)}
-              collection={collection}
-            />
-          ) : null
+          <CollectionMemberEvidence member={member} viewerProjection={viewerProjection} collection={collection} />
         }
         detail={
           sharedNote ? (

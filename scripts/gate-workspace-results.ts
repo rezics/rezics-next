@@ -109,7 +109,7 @@ const scriptsWithInputs: Record<string, Record<string, string>> = {
     test: 'bun ../ui/scripts/isolated.ts bun test',
   },
   'packages/ui': {
-    check: 'oxfmt --check . && bun check --no-script -p tsconfig.json && bun run test #bun test',
+    check: 'oxfmt --check . && bun check --no-script -p tsconfig.json && bun run test',
     test: 'bun scripts/isolated.ts bun test',
   },
 };

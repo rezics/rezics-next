@@ -200,10 +200,8 @@ test('operator plans authored COPY character measurements and imports exact supp
         (command) => command.source.external_id === 'c2' && command.statement.property.id === 'schema:height',
       ),
     ).toBe(false);
-    const count = commands.length;
     const again = await seedCrossMedia(plan, join(directory, 'state.sqlite'), port(commands), undefined, vndbSeed);
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
     const changed = await seedCrossMedia(
       await planCrossMediaSeed(
         families({

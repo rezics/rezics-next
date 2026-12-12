@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { readFileSync } from 'node:fs';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import {
   creatorLineFixture,
@@ -177,24 +176,4 @@ test('later line stale and empty keep the admitted paid statement while global p
   } finally {
     selectCreatorStatementStory('creator');
   }
-});
-
-test('detail page stories map later line recovery through PageStory without rewriting point refusal', () => {
-  const story = readFileSync(
-    new URL('../src/stories/commerce/creator-earnings/statement-details.stories.tsx', import.meta.url),
-    'utf8',
-  );
-  expect(story).toMatch(/<PageStory\s+visitor="Signed In"/);
-  expect(story).toContain('path={`/creator/statements/${id}${search}`}');
-  expect(story).toContain('accountId={creatorStatementFixture.creatorAccountId}');
-  expect(story).toContain('credentialMode="session"');
-  expect(story).toContain("render('later-stale-lines', paidCreatorStatementFixture.id, laterLineSearch)");
-  expect(story).toContain("render('later-empty-lines', paidCreatorStatementFixture.id, laterLineSearch)");
-  expect(story).toContain('cursor=story-lines-next&from=story-statements-next');
-  expect(story).toContain(
-    "export const Stale: Story = { render: () => render('stale'), play: stateReady(m.statements_stale) }",
-  );
-  expect(story).toContain("render('denied')");
-  expect(story).toContain("render('unavailable')");
-  expect(story).toContain("render('lines-unavailable')");
 });

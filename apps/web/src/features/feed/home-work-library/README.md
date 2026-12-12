@@ -1,10 +1,8 @@
 # Home personal facts and actions
 
-Decision: Home maps the installed `viewerPersonalActions` page into this seam once per feed window snapshot. Replacement,
-loading or sign-out retires those facts; missing or unavailable native facts stay unavailable; no control callbacks are
-installed; and facts remain separate from permission.
-
-Decision: Fact reconciliation retains its original source lifetime; only a new source observation can admit fresh facts after retirement, including replacement back to the same reader.
+The installed `viewerPersonalActions` page supplies the reader’s Library and score facts once per Home window.
+Replacing that window or signing out retires the facts. A new observation is required even when the same reader returns.
+Facts never confer permission.
 
 The local presentation model is not a transport declaration. Content owns composing
 `FeedDependencies.viewerPersonalActions` into the existing Home page and rechecking source admission after foreign
@@ -18,8 +16,9 @@ occurrence retains its exact Library destination and cannot borrow a matching Su
 or malformed occurrence does not withdraw unrelated rows. Missing rows are unavailable, never absent facts.
 An acknowledged command can reconcile facts across repeated occurrences only while its original occurrence and
 reader/source observation remain admitted. Reconciliation keeps occurrence keys and action advice unchanged.
-Each work displays one unavailable status with the separate Entry, rating and personal-control reasons available
-to assistive technology.
+The bookmark indicates a known saved work and names the add action for a confirmed absence. Unknown state uses
+a neutral Library link. Only a current standard vote, including zero, earns a personal score beside the work title.
+Omit unknown or absent ratings, progress placeholders and read-only Entry labels. The Library owns editing and recovery.
 
 Facts and permissions are independent. Current `allowed=[]` is a successful reading with no actions; an Entry,
 visible Work or authenticated reader grants no commands. The fact-only prepared seam installs no private mutation

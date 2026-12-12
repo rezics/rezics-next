@@ -72,10 +72,25 @@ test('owned Auth composition cleanup retains native compiler status 23 beside th
 });
 
 test('the combined selection keeps the existing suites and the pinned task binary', () => {
+  const focused = startupCommands(false);
+  const acceptance = startupCommands(true);
+  const args = (steps: StartupCommand[], phase: string) => steps.find((step) => step.phase === phase)!.argv;
   expect(STARTUP_UNIT_TESTS).toContain('scripts/check-startup.test.ts');
+  expect(args(focused, 'transport-and-placement').slice(2)).toEqual([...STARTUP_UNIT_TESTS]);
+  expect(args(focused, 'auth-composition').slice(2)).toEqual([...AUTH_STARTUP_TESTS]);
   expect(AUTH_STARTUP_TESTS).toEqual([
     'services/auth/test/dev-stack-config.test.ts',
     'services/auth/scripts/dev-stack.test.ts',
   ]);
+  const kernel = args(focused, 'kernel-startup');
+  expect(kernel).toContain('test/check.test.ts');
+  expect(kernel).toContain('test/history/record-source-set.test.ts');
+  const web = args(focused, 'web-programs-and-ratings');
+  expect(web.slice(0, 6)).toEqual(['bun', 'apps/web/scripts/focused.ts', '--private-network', '--', 'bun', 'test']);
+  expect(web).toContain('scripts/typecheck.test.ts');
+  expect(web).toContain('tests/seeded-content-ratings-reviews.test.ts');
+  expect(web).toContain('tests/subject-entry-state-review.test.tsx');
+  expect(args(acceptance, 'transport-and-placement')).toContain('scripts/typecheck.test.ts');
+  expect(args(acceptance, 'auth-native-browser')).toEqual(['bun', 'test', 'services/auth/test/dev-stack.test.ts']);
   expect(Bun.file(task).size).toBeGreaterThan(0);
 });

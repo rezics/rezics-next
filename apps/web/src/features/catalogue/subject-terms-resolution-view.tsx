@@ -70,6 +70,7 @@ export function TermsConflictResolution({
   onReview: () => void;
 }) {
   const options = { locale: locale as never };
+  const unseen = m.gaplabels_term_unseen({}, options);
   const absent = m.catalogue_terms_absent({}, options);
   const empty = m.rwtermsresolve_empty({}, options);
   const overlaps = changes.filter((change) => change.overlap);
@@ -153,11 +154,11 @@ export function TermsConflictResolution({
                 >
                   <div>
                     <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
-                    <dd className="mt-1">{readout(change.original, change.language, absent, empty)}</dd>
+                    <dd className="mt-1">{readout(change.original, change.language, unseen, empty)}</dd>
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{m.catalogue_terms_current({}, options)}</dt>
-                    <dd className="mt-1">{readout(change.current, change.language, absent, empty)}</dd>
+                    <dd className="mt-1">{readout(change.current, change.language, unseen, empty)}</dd>
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{m.catalogue_terms_intended({}, options)}</dt>

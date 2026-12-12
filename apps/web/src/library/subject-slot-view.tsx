@@ -2100,7 +2100,7 @@ function SubjectLibrarySlotView({
             className={primaryClass}
             href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
           >
-            {m.account_sign_in()}
+            {m.library_sign_in()}
           </a>
         </Exposure>
       ) : null}

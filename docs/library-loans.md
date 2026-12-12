@@ -229,8 +229,7 @@ read-only owner can see the Loan without receiving return, extension or void adv
 
 Current-owner credential assertions in [loan-current-credential.test.ts](../services/kernel/test/library/loan-current-credential.test.ts)
 cover current and retired credentials on open, history and empty pages, including a floor advance while a response
-is delayed. [loans.test.ts](../services/kernel/test/library/loans.test.ts) pins the mounted final admission after
-person and copy enrichment. Execution is deferred in the source-only window.
+is delayed. The mounted route also exercises credential retirement during copy enrichment before final admission.
 
 The Web command intent source cases in `apps/web/tests/loan-intent.test.ts` cover replay, definitive refusal,
 late effects and credential/source retirement. The selected controls and route story acceptance are described in

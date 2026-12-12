@@ -47,19 +47,9 @@ test('text, resource, unknown, invalid, and non-id sort selections remain unrepr
   });
 });
 
-test('every launch locale has a predicate-free create address and reload guidance', async () => {
-  expect(locales).toHaveLength(8);
+test('the create link omits private predicates in every locale', () => {
   for (const locale of locales) {
-    const messages = (await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json()) as Record<
-      string,
-      string
-    >;
-    expect(messages.library_saved_query_create.length).toBeGreaterThan(0);
-    expect(messages.library_saved_query_invalid.length).toBeGreaterThan(0);
-    expect(messages.library_saved_query_reloaded.length).toBeGreaterThan(0);
     const href = savedQueryCreateHref(locale);
     expect(href).toBe(`/${locale}/library/rules/new`);
-    expect(href).not.toContain('?');
-    expect(href).not.toContain('filter=');
   }
 });

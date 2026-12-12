@@ -5,6 +5,21 @@ The procedures below describe how to diagnose an actual blocker or qualify a rel
 neither. Record specified, implemented, exposed, tested and promoted status separately.
 [Phase ownership](delivery.md#implementation-and-acceptance)
 
+## Test value
+
+Name the defect a test detects. Prefer the smallest reliable boundary that observes it. Cover shared rules at
+their owner. Add a caller case only for a distinct integration risk. Protect privacy, money, permissions,
+integrity, retry, accessibility and resource bounds through observable outcomes.
+
+A behavior-preserving refactor should usually leave tests intact. Remove obsolete and duplicate cases. Replace
+checks for source spelling, CSS, ordinary prose or fixture order only where a real risk remains. Use semantic
+queries for UI and dependency rules for architectural boundaries. Preserve explicit contract checks, including
+required notices. When behavior changes, update affected selectors and manifests. Tests do not define product
+requirements. Judge reductions by defects caught, reliability, maintenance and feedback time.
+
+[Change detectors](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html) ·
+[UI checks](https://playwright.dev/docs/best-practices) · [Duplication](https://martinfowler.com/articles/practical-test-pyramid.html)
+
 ## Literary fixtures
 
 Use sourced public-domain works for ordinary Book catalogue, Storybook and Zone fixtures. Start with the shared
@@ -45,25 +60,12 @@ independent resources or serial restoration. Report planned arrivals, correctly 
 p50/p95/p99 when supported, and promised durable effects or visibility deadlines. Verify the result or mutation behind
 HTTP status. Require approval and preparation before sending load to any real account or production service.
 
-Apply native scenarios across publishing, reading, Realm, Board, moderation, reviews, replies, ratings, Library,
-follows, imports, discovery, search, Accounts, Access, governance and closed Commerce and Economy. Use real APIs,
-workers and migrated storage with deterministic adapters only for external dependencies. Use browser tests for behavior
-the browser owns.
-
-Build route stories in Storybook 11 with `addon-vitest` and `addon-a11y`. Use recorded API responses on desktop and phone
-for populated, empty, long or overflowing, preparing or unavailable, and error states for each applicable viewer
-(anonymous, member, owner or curator, suspended). On library, Collection, subject, search and Zone surfaces cover all
-control states, including filters, selection, each status chip, curated or dynamic, private/unlisted/public, Liked and
-Continue progress kinds. Use fakes for interaction or failure injection alongside native evidence. Compare page data
-against the seeded running product and native API using the same anonymous or member identity.
-[Page data checker](../../scripts/README.md#page-data-check)
-
-List new page stories and their API evidence in every interface brief. Track exact exports in the
-[page story coverage map](page-stories.md) and count each story's rendered states only. Keep existing primitive
-stories and direct workflow effort to page stories. Use play functions for behavior and accessibility checks and
-visual snapshots for review by eye.
-Development publishes at [storybook.rezics.com](https://storybook.rezics.com). Find commands in the
-[Web recording and screenshot procedures](../../apps/web/README.md#storybook-and-page-recordings).
+Use real APIs, workers and migrated storage with deterministic adapters for external dependencies.
+Cover browser behavior in the browser. Follow the [Storybook catalogue](storybook.md#catalogue-and-ownership)
+for representative states. List new stories and API evidence in the brief and map exact outcomes in the
+[page inventory](page-stories.md). Compare page data with the seeded product and native API for the same
+visitor. [Page data checker](../../scripts/README.md#page-data-check) ·
+[Web recordings](../../apps/web/README.md#storybook-and-page-recordings)
 
 ## Continuous development checks
 

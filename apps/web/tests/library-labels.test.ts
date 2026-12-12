@@ -1,46 +1,4 @@
-import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
-const app = join(import.meta.dir, '..');
-const source = async (path: string) => readFile(join(app, path), 'utf8');
-
-test('labels page implements the private, bounded catalogue and no-script management contract', async () => {
-  const [route, read, actions, page] = await Promise.all([
-    source('src/routes/library/labels.tsx'),
-    source('src/library/labels-read.ts'),
-    source('src/library/labels-actions.ts'),
-    source('src/library/labels-page.tsx'),
-  ]);
-  expect(route).toContain("createFileRoute('/library/labels')");
-  expect(route).toContain('noindex, nofollow');
-  expect(read).toContain('limit: 100');
-  expect(read).toContain('libraryLabels');
-  expect(page).toContain('page.next');
-  expect(actions.toLowerCase()).toContain('idempotency-key');
-  expect(page).toContain('library_label_restore_stale');
-  expect(page).toContain('library_label_restore_expired');
-  expect(page).toContain('library_label_restore_occupied');
-  expect(page).toContain('UndoToast');
-  expect(page).toContain('library_label_revision');
-});
-
-test('labels page and library navigation are gated by their operations and support a signed-out reader', async () => {
-  const [page, entries, collections] = await Promise.all([
-    source('src/library/labels-page.tsx'),
-    source('src/library/entries-page.tsx'),
-    source('src/library/mine-collections-page.tsx'),
-  ]);
-  expect(page).toContain('page.signedIn');
-  expect(page).toContain('m.library_sign_in()');
-  expect(page).toContain('Exposure');
-  expect(entries).toContain('/library/labels');
-  expect(collections).toContain('/library/labels');
-});
-
-// These outcome tests exercise the documented HTTP contract through the real kernel client.
-// The catalogue fake is contract evidence only; kernel authorization is owned by commerce.
-import { mock } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -196,28 +154,6 @@ test('a native 400 invalid_cursor preserves the prefix for explicit first-page r
   }
 });
 
-test('rename buttons compose only outline styling before and after a revision conflict', async () => {
-  const { fake, client } = setup();
-  const initial = markup(await loadLabelsPage(client, request(), env));
-  fake.labels[0] = { id: 'label-0', name: 'Changed elsewhere', revision: 20 };
-  const conflict = markup(await postForm(client, form(initial, 'rename', 'label-0')));
-  for (const html of [initial, conflict]) {
-    const renames = (html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? []).filter((part) =>
-      part.includes('value="rename"'),
-    );
-    expect(renames).toHaveLength(3);
-    for (const rename of renames) {
-      const classes = /<button\b[^>]*class="([^"]*)"/.exec(rename)?.[1]?.split(/\s+/) ?? [];
-      expect(classes).toContain('border-border');
-      expect(classes).toContain('hover:bg-input/50');
-      expect(classes).toContain('dark:bg-input/30');
-      expect(classes).not.toContain('bg-primary');
-      expect(classes).not.toContain('text-primary-foreground');
-      expect(classes).not.toContain('hover:bg-primary/80');
-    }
-  }
-});
-
 test("creating, renaming and deleting a label each send one request with an Idempotency-Key, and rename and delete send the label's revision", async () => {
   const { fake, client } = setup();
   const inputs = [
@@ -352,7 +288,7 @@ test("a restore refused as library_label_restore_stale, library_label_restore_ex
   }
 });
 
-test('every form works without JavaScript, and the page is noindex and shows a signed-out reader the sign-in prompt the other library pages show', async () => {
+test('native label forms require sign-in and a CSRF token', async () => {
   const { fake, client } = setup();
   let page = await loadLabelsPage(client, request(), env);
   const create = form(markup(page), 'create');
@@ -370,7 +306,6 @@ test('every form works without JavaScript, and the page is noindex and shows a s
   expect(markup(signedOut)).toContain('Sign in');
   expect(markup(signedOut)).not.toContain('<form');
   expect(fake.calls).toHaveLength(0);
-  expect(await source('src/routes/library/labels.tsx')).toContain('noindex, nofollow');
   const missingCsrf = new URLSearchParams(create);
   missingCsrf.delete('csrf_token');
   await postForm(client, missingCsrf);
@@ -508,12 +443,6 @@ test('the unprofiled subject stays on its catalogue route rather than inheriting
   expect(loaded.page.subject).toBe(unprofiledSubjectId);
   expect(loaded.page.account).toBeUndefined();
   expect(JSON.stringify(loaded.page.document)).toContain('"name":"actions"');
-  const route = await source('src/routes/subjects/$id_.$slug.tsx');
-  const overview = await source('src/routes/subjects/-overview.tsx');
-  expect(route).toContain('<SubjectOverview');
-  expect(overview).toContain('subjectLibraryQuery(id, locale');
-  expect(overview).toContain('actions={(subject) => (');
-  expect(overview).toContain('<SubjectLibrarySlot');
 });
 
 test('the unprofiled story creates a generic label on its actual subject and keeps assignments subject-local', async () => {

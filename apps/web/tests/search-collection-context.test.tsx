@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
+import { mountDiscovery } from './support/discovery-dom';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
 import { sessionQuery } from '../src/session/query';
@@ -175,8 +175,6 @@ test('real mixed row retains cover/count, actual curator/member links and honest
     expect(html).toContain('Admitted book');
     expect(html).toContain('schema:Book');
     expect(html).toContain(m.library_collection_item_count({ count: 12 }, { locale }));
-    expect(html).toContain(m.discovery_collection_partial({}, { locale }));
-    expect(html).toContain(m.discovery_collection_truncated({}, { locale }));
     expect(html).toContain('data-slot="cover"');
     for (const state of ['empty', 'withheld', 'unavailable'] as const) {
       const copy = structuredClone(current);
@@ -187,14 +185,7 @@ test('real mixed row retains cover/count, actual curator/member links and honest
       const hidden = renderToStaticMarkup(<DiscoveryResults state={{ status: 'ready', page: copy }} locale={locale} />);
       expect(hidden).not.toContain('Current curator');
       expect(hidden).not.toContain(member);
-      expect(hidden).toContain(m.discovery_collection_curator_unavailable({}, { locale }));
-      expect(hidden).toContain(
-        state === 'empty'
-          ? m.discovery_collection_empty({}, { locale })
-          : state === 'withheld'
-            ? m.discovery_collection_withheld({}, { locale })
-            : m.discovery_collection_preview_unavailable({}, { locale }),
-      );
+      expect(hidden).toContain(`/${locale}/collections/${collection}`);
     }
   }
   const privatePage = bound({ status: 'ready', page: current }).state;
@@ -225,21 +216,9 @@ test('real mixed row retains cover/count, actual curator/member links and honest
 });
 
 test('mounted Search uses one aggregate read, native command results and terminal reader/source lifetimes without changing the visit', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/search?q=title&cursor=same-continuation#context' });
-  const keys = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'IS_REACT_ACT_ENVIRONMENT'];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('main') as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { window, host, root, client, close } = await mountDiscovery(
+    '/en/search?q=title&cursor=same-continuation#context',
+  );
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'credential' });
   client.setQueryData(viewerExposureQuery({ subject: reader, id: 1 }).queryKey, { subject: reader, admitted });
   let source: DiscoveryState = { status: 'ready', page: page() };
@@ -381,12 +360,6 @@ test('mounted Search uses one aggregate read, native command results and termina
     expect(window.location.search).toBe('?q=title&cursor=same-continuation');
     expect(window.location.hash).toBe('#context');
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });

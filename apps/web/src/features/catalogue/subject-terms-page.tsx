@@ -974,10 +974,10 @@ function SubjectTermsPageLive({
             {termFields.map((field) => (
               <dd key={field} className="text-sm">
                 <span className="text-muted-foreground">{fieldLabel(field)}: </span>
-                <span lang={tag} className="whitespace-pre-wrap">
+                <span lang={Object.hasOwn(snapshot.subject[field], tag) ? tag : locale} className="whitespace-pre-wrap">
                   {Object.hasOwn(snapshot.subject[field], tag)
                     ? termValue(snapshot, field, tag)
-                    : m.catalogue_terms_absent({}, options)}
+                    : m.gaplabels_term_unseen({}, options)}
                 </span>
               </dd>
             ))}
@@ -1368,11 +1368,11 @@ function SubjectTermsPageLive({
                       <FormFields className="pt-2 sm:gap-8">
                         <dl className="min-w-0 text-sm">
                           <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
-                          <dd lang={language} className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            <span lang={language}>
+                          <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                            <span lang={Object.hasOwn(base.subject[field], language) ? language : locale}>
                               {Object.hasOwn(base.subject[field], language)
                                 ? termValue(base, field, language)
-                                : m.catalogue_terms_absent({}, options)}
+                                : m.gaplabels_term_unseen({}, options)}
                             </span>
                           </dd>
                         </dl>

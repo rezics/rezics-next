@@ -38,7 +38,9 @@ absolute wait on the current viewer; expiry enables that retry and does not fetc
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
-compact relative time and full accessible event time. Notice Details, Back to Inbox and the admitted destination
+compact relative time and full accessible event time. Show the kind when it adds information to the actor and
+summary. A named system source needs no missing-account warning. Keep withheld identities anonymous.
+Notice Details, Back to Inbox and the admitted destination
 use keyboard-reachable links with 44 px targets.
 List and detail acknowledgement share the same 44 px control, reading, pending and retry labels, and announced wait.
 The original list or exact-notice owner still admits the action and keeps its uncertain command. A withdrawn or

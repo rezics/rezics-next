@@ -166,9 +166,8 @@ export const Empty: Story = {
   },
 };
 
-export const ReadOnlyPhone: Story = {
+export const ReadOnly: Story = {
   args: { readOnly: true },
-  globals: { viewport: { value: 'phone390' } },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/How did the annotated edition/)).toBeVisible();
     await expect(canvas.queryByRole('button')).toBeNull();

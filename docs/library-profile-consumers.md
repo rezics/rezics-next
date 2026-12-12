@@ -564,9 +564,7 @@ lines and eight files each:
    through the existing Global API. Bundle generation is never activation.
 
 The driver interface and outcome suite in `specs/library-profiles-driver.ts` and
-`specs/library-profiles-outcomes.test.ts` are the executable consumer acceptance. The pure checks in
-`specs/library-profiles-contract.test.ts` cover only pin fixture shape and the frozen legacy matrix; they are not a
-substitute for the native API outcomes. The missing-driver verifier proves every named outcome fails for the single
+`specs/library-profiles-outcomes.test.ts` are the executable consumer acceptance. The missing-driver verifier proves every named outcome fails for the single
 intended reason. It does not prove the product implementation.
 
 ## Web manga series and volume visit

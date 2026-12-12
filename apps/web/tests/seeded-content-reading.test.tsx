@@ -2,24 +2,21 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { DocumentNode } from '@rezics/document';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { boardOpeningExample, boardOpeningId } from '../src/threads/board-opening-fixtures';
-import { receiveBoardOpeningPage } from '../src/threads/board-opening';
-import { boardPinAdviceSelection } from '../src/threads/board-feed-data';
+import { interfaceRealmHome, participationAccountId } from '../src/kernel/fake/realm-home-interface';
+import { presentRealmBoardRecent } from '../src/community/realm-community/recent';
 import { receiveBoardPinAdvice } from '../src/threads/board-pins/advice';
-import { boardRequestHref, boardRowReturn } from '../src/threads/board-navigation';
+import type { ReadingPage } from '../src/threads/thread-page';
 import { loadThreadPage } from '../src/threads/thread-page';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { documentImagesForPost } from '../src/threads/document-media-read';
 import { threadLocation } from '../src/threads/thread-href';
 import { ThreadReviewContext } from '../src/threads/thread-review-context';
-import { setLocale } from '../src/paraglide/runtime.js';
 
 const mediaId = '99999999-9999-4999-8999-999999999999';
 const questionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const subjectId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-function readingFor(card: ReturnType<typeof receiveBoardOpeningPage>['openingCards'][string], cursor: string | null) {
-  const thread = card.thread;
+function readingFor(thread: ReadingPage['thread']) {
   const opening = thread.firstPost;
   if (opening.availability !== 'available') throw new Error('Expected an available opening.');
   const mention: DocumentNode = {
@@ -58,11 +55,10 @@ function readingFor(card: ReturnType<typeof receiveBoardOpeningPage>['openingCar
     },
   };
   const page = authoredReadingPage(
-    { ...thread, firstPost },
+    { ...thread, kind: 'review', subjectIds: [subjectId], firstPost },
     [],
     [{ id: opening.authorId, displayName: 'Disclosed author', handle: 'disclosed-author', avatar: null }],
   );
-  page.query.cursor = cursor;
   page.mentions = {
     state: 'current',
     retryable: false,
@@ -131,69 +127,61 @@ function readingFor(card: ReturnType<typeof receiveBoardOpeningPage>['openingCar
   return { page, image, firstPost };
 }
 
-test('selected Board pin advice and an admitted generation open ReadingPage projections and return to the original row', async () => {
-  setLocale('en', { reload: false });
-  const response = boardOpeningExample('current', 6);
-  const opening = receiveBoardOpeningPage(response);
-  expect(opening.threads.pinRevision).toBe('1');
-  const selection = boardPinAdviceSelection(opening.board.id, opening.threads);
-  expect(selection?.pinRevision).toBe('1');
-  expect(selection?.selected.map((item) => item.threadId)).toEqual([
-    ...opening.threads.pinnedThreads.map((thread) => thread.id),
-    ...opening.threads.threads.map((thread) => thread.id),
-  ]);
-  const pinned = opening.threads.pinnedThreads[0]!;
-  expect(selection?.selected[0]).toEqual({
-    threadId: pinned.id,
-    placeId: boardOpeningId,
-    sourceRevisionId: pinned.firstPost.availability === 'available' ? pinned.firstPost.revisionId : '',
-  });
-  const advice = receiveBoardPinAdvice(
-    {
-      boardId: boardOpeningId,
-      viewerId: '01a17a3b-09b4-77bf-a24b-1234ebeab5b6',
-      selected: selection!.selected,
-      pinRevision: selection!.pinRevision,
-      signal: new AbortController().signal,
-    },
-    200,
-    {
-      state: 'ready',
-      viewer: { kind: 'account', id: '01a17a3b-09b4-77bf-a24b-1234ebeab5b6' },
-      boardId: boardOpeningId,
-      pinRevision: '1',
-      management: 'allowed',
-      threads: selection!.selected.map((item, index) => ({
-        threadId: item.threadId,
-        pinned: index === 0,
-        actions: index === 0 ? ['unpin'] : ['pin'],
-      })),
-    },
-  );
-  expect(advice).toMatchObject({ state: 'ready', pinRevision: '1', management: 'allowed' });
-  if (advice.state !== 'ready') throw new Error('Expected admitted pin advice.');
+test('pin advice belongs to the selected Realm, reader and current pin revision', () => {
+  const { realm, discussions } = interfaceRealmHome(true);
+  const boardId = realm.realmId;
+  const preview = presentRealmBoardRecent(discussions, boardId);
+  if (preview.state !== 'current' || !preview.pinRevision) throw new Error('Expected a versioned Realm preview');
+  const viewerId = participationAccountId;
+  const selected = preview.threads.map(({ id, sourceRevisionId }) => ({
+    threadId: id,
+    placeId: boardId,
+    sourceRevisionId: sourceRevisionId!,
+  }));
+  const query = { boardId, viewerId, selected, pinRevision: preview.pinRevision, signal: new AbortController().signal };
+  const response = {
+    state: 'ready',
+    viewer: { kind: 'account', id: viewerId },
+    boardId,
+    pinRevision: preview.pinRevision,
+    management: 'allowed',
+    threads: selected.map(({ threadId }) => ({ threadId, pinned: false, actions: ['pin'] })),
+  };
+  expect(receiveBoardPinAdvice(query, 200, response)).toMatchObject({ state: 'ready', threads: response.threads });
+  for (const invalid of [
+    { ...response, boardId: crypto.randomUUID() },
+    { ...response, viewer: { ...response.viewer, id: crypto.randomUUID() } },
+    { ...response, pinRevision: String(Number(preview.pinRevision) + 1) },
+    { ...response, threads: response.threads.slice(1) },
+  ])
+    expect(receiveBoardPinAdvice(query, 200, invalid).state).toBe('unavailable');
+});
 
-  const card = opening.openingCards[pinned.id]!;
-  const { page, image, firstPost } = readingFor(card, opening.threads.next);
+test('a Realm reading page binds author evidence and images to the selected revision and keeps its return address', async () => {
+  const { realm, discussions } = interfaceRealmHome(false);
+  if (discussions.state !== 'current') throw new Error('Expected a Realm discussion');
+  const { page, image, firstPost } = readingFor(discussions.threads[0]!.thread);
+  const { thread } = page;
   const paths: string[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input) => {
       const url = new URL(new Request(input).url);
       paths.push(url.pathname);
       if (url.pathname.endsWith('/reading-page')) return Response.json(page);
-      if (url.pathname === `/v1/audiences/${boardOpeningId}`) return Response.json({});
+      if (url.pathname === `/v1/realms/${realm.realmId}`) return Response.json({ realm });
       throw new Error(`Unexpected Kernel read: ${url.pathname}`);
     },
   });
   const loaded = await loadThreadPage(
     client,
-    new Request(`https://web.test/threads/${pinned.id}/discussion-0`),
+    new Request(`https://web.test${threadLocation('en', thread)}`),
     {},
-    { id: pinned.id },
+    { id: thread.id },
     { sitekey: '', scriptUrl: '' },
     'anonymous',
   );
-  expect(paths).toEqual([`/v1/threads/${pinned.id}/reading-page`, `/v1/audiences/${boardOpeningId}`]);
+  expect(paths).toEqual([`/v1/threads/${thread.id}/reading-page`, `/v1/realms/${realm.realmId}`]);
+  expect(loaded.realm?.id).toBe(realm.realmId);
   expect(loaded.mentions).toEqual({ [firstPost.authorId]: { handle: 'disclosed-author' } });
   expect(loaded.documentMedia?.kind).toBe('ready');
   expect(documentImagesForPost(loaded.documentMedia, loaded.posts.posts[0]!, 0)).toEqual(new Map([[mediaId, image]]));
@@ -205,25 +193,11 @@ test('selected Board pin advice and an admitted generation open ReadingPage proj
   });
   expect(loaded.posts.posts[0]?.body).toEqual(firstPost.body);
 
-  const origin = boardRowReturn(
-    {
-      version: 1,
-      locale: 'en',
-      boardId: boardOpeningId,
-      sort: 'new',
-      cursor: opening.threads.next ?? undefined,
-    },
-    pinned.id,
-    { section: 'pinned', index: 0 },
-    { href: boardRequestHref('en', boardOpeningId, { sort: 'new', cursor: opening.threads.next ?? undefined }) },
-  );
-  expect(origin).toContain(`/en/audiences/${boardOpeningId}`);
-  expect(origin).toContain('sort=new');
-  expect(origin).toContain(`#board-thread-${pinned.id}--pinned-0`);
-  const href = threadLocation('en', { id: pinned.id, title: pinned.title }, undefined, firstPost.id, undefined, origin);
-  expect(href).toContain('boardReturn=');
-  expect(href).toContain(`post=${firstPost.id}`);
-  expect(href.endsWith(`#post-${firstPost.id}`)).toBe(true);
+  const origin = `/en/realms/${realm.realmId}/discussions?sort=new&cursor=continued%2Fpage`;
+  const href = new URL(threadLocation('en', thread, undefined, firstPost.id, undefined, origin), 'https://web.test');
+  expect(href.searchParams.get('placeReturn')).toBe(origin);
+  expect(href.searchParams.get('post')).toBe(firstPost.id);
+  expect(href.hash).toBe(`#post-${firstPost.id}`);
 
   const html = renderToStaticMarkup(
     <ThreadReviewContext
@@ -231,7 +205,7 @@ test('selected Board pin advice and an admitted generation open ReadingPage proj
       thread={loaded.thread}
       posts={loaded.posts.posts}
       cursor={loaded.composed?.query.cursor}
-      boardReturn={origin}
+      placeReturn={origin}
       locale="en"
     />,
   );

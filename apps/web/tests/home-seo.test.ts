@@ -40,25 +40,10 @@ test('the home page publishes localized site metadata and one WebSite graph', as
       },
     });
   }
-
-  const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-  expect(route).toContain('pageHead(');
-  expect(route.match(/homeJsonLd\(/g)).toHaveLength(1);
 });
 
-test('the home page read is public and its mixed private stream waits for hydrated session authority', async () => {
-  const homeQueries = await Bun.file(new URL('../src/features/pages/home-queries.ts', import.meta.url)).text();
-  const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-  const sessionQuery = await Bun.file(new URL('../src/session/query.ts', import.meta.url)).text();
-
-  expect(homeQueries).toContain('queryOptions(');
-  expect(homeQueries).toContain('...publicRead');
-  expect(route).toContain('ensureQueryData(homePageQuery(');
-  expect(route).toContain('useSuspenseQuery(homePageQuery(');
-  expect(route).toContain('HomeFeedConsumer');
-  expect(route).toContain('homeFeedViewer(useSession())');
-  expect(route).toContain('useSession()');
-  expect(sessionQuery).toContain('() => false');
+test('only a signed-in viewer can start a private Home stream', () => {
+  expect(homeFeedViewer({ state: 'signed-out', subject: 'viewer', csrfToken: 'csrf' })).toBeNull();
   expect(homeFeedViewer({ state: 'unknown', subject: 'viewer', csrfToken: 'csrf' })).toBeNull();
   expect(homeFeedViewer({ state: 'signed-in', subject: 'viewer', csrfToken: 'csrf' })).toMatchObject({
     subject: 'viewer',
@@ -66,8 +51,6 @@ test('the home page read is public and its mixed private stream waits for hydrat
 });
 
 test('the server home read is anonymous and a signed-out home does not start Continue', async () => {
-  const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-  const homeQueries = await Bun.file(new URL('../src/features/pages/home-queries.ts', import.meta.url)).text();
   const calls: string[] = [];
   const fake = createRecordedKernelFetch({});
   const client = createKernelClient('https://kernel.invalid', {
@@ -85,23 +68,4 @@ test('the server home read is anonymous and a signed-out home does not start Con
   expect(result.page.feedItems.every((item) => item.source === 'discovery')).toBe(true);
   expect(result.page.sources).toMatchObject({ following: 'not_requested', continue: 'not_requested' });
   expect(calls).toEqual(['GET /v1/feedItems']);
-  const publicLoader = homeQueries.slice(
-    homeQueries.indexOf('const readHomePage'),
-    homeQueries.indexOf('export const homePageQuery'),
-  );
-  expect(publicLoader).not.toMatch(/readSession|prepareSession|loadContinue|sessionQuery/);
-  expect(route).toContain('ensureQueryData(homePageQuery(');
-  expect(route).not.toMatch(/loader:[\s\S]{0,240}loadContinue/);
-  expect(homeFeedViewer({ state: 'signed-out', subject: 'viewer', csrfToken: 'csrf' })).toBeNull();
-});
-
-test('the home loader keeps Worker bindings server-only and passes its validated origin to head', async () => {
-  const homeQueries = await Bun.file(new URL('../src/features/pages/home-queries.ts', import.meta.url)).text();
-  const route = await Bun.file(new URL('../src/routes/index.tsx', import.meta.url)).text();
-
-  expect(homeQueries).toContain('validatePublicOrigin');
-  expect(homeQueries).toMatch(/createServerFn\([\s\S]*?import\(['"]cloudflare:workers['"]\)/);
-  expect(route).not.toContain("from 'cloudflare:workers'");
-  expect(route).toContain('loaderData.origin');
-  expect(route).toContain('homeJsonLd({ origin, locale })');
 });

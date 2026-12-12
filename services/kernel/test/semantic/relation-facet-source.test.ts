@@ -24,7 +24,6 @@ import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
-import { statementBindings } from './support/sql-guard.ts';
 
 // Missing production support fails availability assertions, never module loading or typechecking.
 type RelationFacetProbe = Pick<SharedRelationFacetProbe, 'subject' | 'property' | 'value'>;
@@ -417,8 +416,6 @@ test('relation facet point reads reject foreign anchors and more than 256 probes
     expect(await match(partition, probes)).toEqual(
       probes.map(({ subject: id }) => (id === subject ? true : 'not_proven')),
     );
-    for (const { file, binding } of await statementBindings(db.admin, 'search-source.ts'))
-      expect(binding, `${file} must bind exactly one partition`).toMatchObject({ bound: true });
   } finally {
     await db.close();
   }

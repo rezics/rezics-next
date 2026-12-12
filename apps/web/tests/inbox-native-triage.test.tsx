@@ -184,20 +184,9 @@ test('list and detail share available actor identity while withheld and system l
   }).format(new Date(composed[4]!.createdAt));
   expect(list).toContain(exactTime);
   expect(systemDetail).toContain(exactTime);
-  expect(list).toContain('data-icon-kind="report_outcome"');
-  expect(systemDetail).toContain('data-icon-kind="report_outcome"');
+  expect(systemDetail).not.toContain(m.inbox_notice_actor_unavailable());
   expect(list).not.toContain('src="https://');
-  const { inboxNoticeActorPresentation } = await import('../src/inbox/inbox-notice-actor');
-  expect(
-    inboxNoticeActorPresentation(
-      {
-        actor: composed[0]!.actor,
-        actorId: composed[0]!.actorId,
-        actorName: 'Momo',
-      },
-      inboxContent.initials,
-    ).avatarUrl,
-  ).toBeNull();
+  expect(availableDetail).not.toContain('src="https://');
 });
 
 test('sparse continuation preserves its cursor and a failed page remains unavailable', async () => {

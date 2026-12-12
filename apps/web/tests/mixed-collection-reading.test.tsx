@@ -88,7 +88,6 @@ test('mixed range filters reopen without a Book profile and name every returned 
   );
   expect(html).toContain(types[1]!);
   expect(html).toContain('example:episodes');
-  expect(html).not.toContain('data-collection-type-state="unavailable"');
   const address = collectionFilterAddress(
     'en',
     id,

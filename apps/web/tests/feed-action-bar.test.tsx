@@ -446,7 +446,7 @@ test('native share does not copy on success or cancellation; clipboard failure o
   expect(reads).toHaveLength(0);
 });
 
-test('Home opens reading from the work and uses the same bottom action slots without invented scores', async () => {
+test('Home keeps Library and sharing bound to the displayed work without inventing votes', async () => {
   const content: FeedItem = {
     id: 'activity',
     occurredAt: null,
@@ -487,19 +487,9 @@ test('Home opens reading from the work and uses the same bottom action slots wit
       }}
     />,
   );
-  expect(host.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(2);
-  expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(2);
-  expect(host.querySelectorAll('[data-slot="vote-control"]')).toHaveLength(2);
-  expect(score()).toBe('—');
-  expect(host.querySelector('a[href="/en/library/progress?subjectId=work"]')).toBeNull();
-  expect(host.querySelectorAll('[data-slot="feed-card-menu"] button')).toHaveLength(2);
-  expect(host.querySelectorAll('[data-slot="feed-action-bar"] .lucide-bookmark')).toHaveLength(2);
-  expect(host.querySelector('[data-slot="feed-share-button"]')).toBeNull();
-  expect(
-    [...host.querySelectorAll('a')].some(
-      (a) => a.textContent?.includes(m.feed_action_library()) && a.getAttribute('href')?.endsWith('?slot=collections'),
-    ),
-  ).toBe(true);
+  expect(host.querySelector('[data-slot="reaction-vote-button"]')).toBeNull();
+  expect(host.querySelector('a[href*="/library/progress"]')).toBeNull();
+  expect(host.querySelector('a[href$="?slot=collections"]')?.textContent).toBe(m.library_heading());
   expect(writes).toHaveLength(0);
   expect(reads).toHaveLength(0);
   // The installed report/copy owner receives the row address, not Home's current pathname.

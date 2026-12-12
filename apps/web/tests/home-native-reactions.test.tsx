@@ -131,10 +131,8 @@ test.each([1, 10, 20])(
         <HomeFeed result={{ state: 'ready', page: { ...result.page, feedItems } }} locale="en" signedIn={signedIn} />,
       );
       expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(count);
-      expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(count - Math.floor(count / 3));
-      expect(
-        [...host.querySelectorAll('[data-slot="vote-control"] output')].every((score) => score.textContent === '—'),
-      ).toBe(true);
+      expect(host.querySelector('[data-slot="reaction-vote-button"]')).toBeNull();
+      expect(host.querySelector('[data-slot="vote-control"] output')).toBeNull();
     }
     expect(nativeFetch).not.toHaveBeenCalled();
   },
@@ -326,9 +324,7 @@ test.each(['thread', 'post'] as const)(
     );
 
     await paintCard(item(false));
-    expect(host.querySelector('[data-slot="vote-unavailable"] output')?.getAttribute('aria-label')).toBe(
-      m.feed_action_votes_unavailable(),
-    );
+    expect(host.querySelector('[data-slot="reactions"]')).toBeNull();
     expect(nativeFetch).not.toHaveBeenCalled();
   },
 );

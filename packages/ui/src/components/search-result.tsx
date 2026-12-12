@@ -4,9 +4,10 @@ import { ListRow, ListRowControl } from './list-row.tsx';
 
 export type SearchResultRowProps = {
   as?: 'li' | 'div';
-  title: string;
+  title: ReactNode;
   href: string;
   titleLang?: string | undefined;
+  titleLabel?: string | undefined;
   visual?: ReactNode;
   matchEvidence?: ReactNode;
   metadata?: ReactNode;
@@ -21,6 +22,7 @@ export function SearchResultRow({
   title,
   href,
   titleLang,
+  titleLabel,
   visual,
   matchEvidence,
   metadata,
@@ -48,6 +50,7 @@ export function SearchResultRow({
           >
             <ContentItemTitleLink
               href={href}
+              aria-label={titleLabel}
               lang={titleLang}
               data-slot="list-row-link"
               className="block after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"

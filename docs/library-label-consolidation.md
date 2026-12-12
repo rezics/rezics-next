@@ -148,7 +148,7 @@ confirmation, capacity refusal, successful selected moves, already-on-target, lo
 cancellation, finite undo and terminal erasure/expiry cleanup. Complete-caller statements, rows, buffers, bytes and
 effects at native64/512/4096 remain deferred to integration. Native setup failure stays failed/unmeasured.
 
-The landing entry point `test/library/label-consolidation.test.ts` reuses the installed native outcome scenarios.
+The native acceptance entrypoint is `test/library/label-consolidation-native.test.ts`.
 Current Subject admission is repeated before effects. The accepting type and security revision come from the same
 authorized Subject read snapshot. A stale binding requires a fresh review even when the Subject remains readable.
 Use the [generated Kernel client](../services/kernel/README.md#client-declaration-output-placement) for the mounted

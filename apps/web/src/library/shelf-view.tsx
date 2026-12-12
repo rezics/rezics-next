@@ -4,6 +4,7 @@ import { useConsolidationSelection } from './label-consolidation/selection';
 import { ShelfWorkContextView } from './shelf-work-context/view';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { EntryRemoveForm } from './entry-undo';
+import { CoverCredit } from '../shell/cover-credit';
 import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { Tombstone } from '@rezics/ui/tombstone';
@@ -95,12 +96,7 @@ function suppliedProgress(progress: PersonalLibraryEntry['activeProgressSession'
     label: meaningUnavailable ? `${view.text} · ${m.library_progress_unit_unspecified()}` : view.text,
   };
 }
-function entryProgress(entry: PersonalLibraryEntry, locale: string) {
-  return (
-    suppliedProgress(entry.activeProgressSession, locale) ?? { value: null, label: m.library_shelf_progress_none() }
-  );
-}
-function labelEntryProgress(entry: LabelShelfEntry, locale: string) {
+function entryProgress(entry: PersonalLibraryEntry | LabelShelfEntry, locale: string) {
   return suppliedProgress(entry.activeProgressSession, locale);
 }
 function titleOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string) {
@@ -495,8 +491,11 @@ function ShelfEntryIdentity({
   includeType?: boolean;
 }) {
   return (
-    <span className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground" data-shelf-entry-identity>
-      {includeType ? <span>{entry.subject?.typeLabel ?? m.library_type_unnamed()}</span> : null}
+    <span className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground empty:hidden" data-shelf-entry-identity>
+      {includeType && entry.subject?.typeLabel && controls.type !== entry.subject.type ? (
+        <span>{entry.subject.typeLabel}</span>
+      ) : null}
+      <CoverCredit cover={entry.subject?.cover} locale={controls.locale} />
       <ShelfWorkContextView entry={entry} locale={controls.locale} isCurrent={controls.isCurrent} />
       <LibraryOwnScore
         subjectId={entry.subjectId}
@@ -542,13 +541,14 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                 <>
                   <ShelfSelectionControl label={title.text} selection={selection} className="mx-auto w-fit" />
                   <ShelfEntryIdentity entry={entry} controls={controls} includeType />
+                  {progress ? notes : null}
                   {readEntry ? <div className="mt-2 flex justify-center">{readEntry}</div> : null}
                 </>
               }
               {...(progress ? { progress } : {})}
               {...(status ? { status: { label: status, ...(statusHref ? { href: statusHref } : {}) } } : {})}
               menuTrigger={<ItemMenuTriggerSlot />}
-              {...(notes ? (progress ? { meta: notes } : { state: notes }) : {})}
+              {...(!progress && notes ? { state: notes } : {})}
             />
           </EntryMenu>
         );
@@ -663,8 +663,8 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       title: title.text,
       ...(title.lang ? { titleLang: title.lang } : {}),
       cover: coverOf(entry),
-      progress: <ProgressRow {...progress} />,
-      type: entry.subject?.typeLabel ?? m.library_type_unnamed(),
+      progress: progress ? <ProgressRow {...progress} /> : null,
+      type: entry.subject?.typeLabel,
       status: (
         <span className="inline-flex flex-wrap items-center gap-1 wrap-break-word">
           {!activityVisible ? (
@@ -1194,7 +1194,7 @@ function LabelShelfTiles({
                 ) : null}
               </div>
             );
-          const progress = labelEntryProgress(entry, locale);
+          const progress = entryProgress(entry, locale);
           const selectionForEntry = selection?.(entry);
           return (
             <div key={entry.id} className="min-w-0 space-y-2">
@@ -1207,6 +1207,7 @@ function LabelShelfTiles({
                   <>
                     <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
                     <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                    <CoverCredit cover={entry.subject?.cover} locale={locale} />
                   </>
                 }
                 {...(progress ? { progress } : {})}
@@ -1253,7 +1254,7 @@ function LabelShelfTiles({
                 />
               </li>
             );
-          const progress = labelEntryProgress(entry, locale);
+          const progress = entryProgress(entry, locale);
           const selectionForEntry = selection?.(entry);
           return (
             <ShelfListRow
@@ -1268,6 +1269,7 @@ function LabelShelfTiles({
                   <span>{entry.subject.typeLabel}</span>
                   {readingTrigger(entry)}
                   <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+                  <CoverCredit cover={entry.subject?.cover} locale={locale} />
                 </>
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
@@ -1310,7 +1312,7 @@ function LabelShelfTiles({
   ];
   const tableRows: ShelfTableRow[] = entries.map((entry) => {
     const entryTitle = titleOf(entry, locale);
-    const progress = labelEntryProgress(entry, locale);
+    const progress = entryProgress(entry, locale);
     const selectionForEntry = selection?.(entry);
     return {
       id: entry.id,
@@ -1328,6 +1330,7 @@ function LabelShelfTiles({
             {entryTitle.text}
           </a>
           <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+          <CoverCredit cover={entry.subject?.cover} locale={locale} />
           {readingTrigger(entry)}
         </div>
       ) : (

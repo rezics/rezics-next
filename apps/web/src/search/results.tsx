@@ -1,3 +1,4 @@
+import { CoverCredit } from '../shell/cover-credit';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
@@ -7,6 +8,7 @@ import {
   fallbackListFactProperties,
   fallbackListPresentation,
   parseListPresentation,
+  needsImageCredit,
   sharedRatio,
   type CoverRatio,
   type ListPresentation,
@@ -126,71 +128,68 @@ function evidenceFieldLabel(field: 'title' | 'alias' | 'description', locale: st
   }
 }
 
-export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidence | undefined; locale: string }) {
-  if (!evidence || evidence.state === 'absent') return null;
-  const options = { locale: locale as never };
-  if (evidence.state === 'unsupported')
-    return (
-      <p data-slot="search-match-status" role="status" className="mt-1 text-sm text-muted-foreground">
-        {m.search_match_unsupported({}, options)}
-      </p>
-    );
-  if (evidence.state === 'unavailable')
-    return (
-      <p data-slot="search-match-status" role="status" className="mt-1 text-sm text-muted-foreground">
-        {m.search_match_unavailable({}, options)}
-      </p>
-    );
+type MatchReason = Extract<MatchEvidence, { state: 'current' }>['reasons'][number];
+
+function currentReasons(evidence: MatchEvidence | undefined, id?: string): MatchReason[] {
+  if (evidence?.state !== 'current') return [];
   const parsed = v.safeParse(matchEvidenceSchema, evidence);
-  if (!parsed.success || parsed.output.state !== 'current')
-    return (
-      <p data-slot="search-match-status" role="status" className="mt-1 text-sm text-muted-foreground">
-        {m.search_match_unavailable({}, options)}
-      </p>
+  if (!parsed.success || parsed.output.state !== 'current' || (id && parsed.output.source.id !== id)) return [];
+  return parsed.output.reasons;
+}
+
+function highlight(reason: MatchReason) {
+  const pieces = [];
+  let offset = 0;
+  for (const span of reason.spans) {
+    if (offset < span.start) pieces.push(reason.text.slice(offset, span.start));
+    pieces.push(
+      <mark key={`${span.start}:${span.end}`} className="rounded-sm bg-primary/20 font-medium text-foreground">
+        {reason.text.slice(span.start, span.end)}
+      </mark>,
     );
-  const reasons = parsed.output.reasons;
-  const primary = reasons[0];
-  if (!primary)
-    return (
-      <p data-slot="search-match-status" role="status" className="mt-1 text-sm text-muted-foreground">
-        {m.search_match_unavailable({}, options)}
-      </p>
-    );
-  const text = (reason: (typeof reasons)[number]) => {
-    const pieces = [];
-    let offset = 0;
-    for (const span of reason.spans) {
-      if (offset < span.start) pieces.push(reason.text.slice(offset, span.start));
-      pieces.push(
-        <mark key={`${span.start}:${span.end}`} className="rounded-sm bg-primary/20 font-medium text-foreground">
-          {reason.text.slice(span.start, span.end)}
-        </mark>,
-      );
-      offset = span.end;
-    }
-    if (offset < reason.text.length) pieces.push(reason.text.slice(offset));
-    return pieces;
-  };
-  const renderReason = (reason: (typeof reasons)[number], index: number) => (
+    offset = span.end;
+  }
+  if (offset < reason.text.length) pieces.push(reason.text.slice(offset));
+  return pieces;
+}
+
+export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidence | undefined; locale: string }) {
+  return <MatchReasons reasons={currentReasons(evidence)} locale={locale} />;
+}
+
+function MatchReasons({
+  reasons,
+  locale,
+  primaryInline = false,
+}: {
+  reasons: MatchReason[];
+  locale: string;
+  primaryInline?: boolean;
+}) {
+  if (!reasons.length) return null;
+  const options = { locale: locale as never };
+  const primary = primaryInline ? undefined : reasons[0];
+  const more = primary ? reasons.slice(1) : reasons;
+  const renderReason = (reason: MatchReason, index: number) => (
     <span key={`${reason.field}:${reason.language}:${index}`}>
       <span className="font-medium" lang={locale}>
         {evidenceFieldLabel(reason.field, locale)}:
       </span>{' '}
       <span lang={reason.language} dir="auto">
-        {text(reason)}
+        {highlight(reason)}
       </span>
     </span>
   );
   return (
     <div data-slot="search-match-evidence" className="mt-1 min-w-0 text-sm text-muted-foreground">
-      <p data-slot="search-match-primary">{renderReason(primary, 0)}</p>
-      {reasons.length > 1 ? (
+      {primary ? <p data-slot="search-match-primary">{renderReason(primary, 0)}</p> : null}
+      {more.length ? (
         <details className="mt-1">
           <NativeDisclosureSummary className="w-fit cursor-pointer underline underline-offset-4">
             {m.search_match_explanation({}, options)}
           </NativeDisclosureSummary>
           <ul className="list-inside list-disc space-y-1 pb-2">
-            {reasons.slice(1).map((reason, index) => (
+            {more.map((reason, index) => (
               <li key={`${reason.field}:${reason.language}:${index}`}>{renderReason(reason, index + 1)}</li>
             ))}
           </ul>
@@ -221,6 +220,7 @@ export function ResultRow({
   const date = dateFact?.date;
   const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
   const subject = coverSubject(hit.id, title, hit.summary, hit.type);
+  const cover = coverOf(hit.summary);
   const releasedPresentation =
     parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
   const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
@@ -241,11 +241,27 @@ export function ResultRow({
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
-  const aliases = pickedAliases?.aliases;
+  const aliases = pickedAliases?.aliases.filter((alias) => alias !== title);
+  const reasons = currentReasons(hit.matchEvidence, hit.id);
+  // Highlight only exact, same-language text. Translated and partial excerpts keep their own context.
+  const titleMatch = reasons.find(
+    (reason) => reason.field === 'title' && reason.language === label.lang && reason.text === label.text,
+  );
+  const descriptionMatch = reasons.find(
+    (reason) =>
+      reason.field === 'description' && reason.language === description.lang && reason.text === description.text,
+  );
+  const aliasMatches = reasons.filter(
+    (reason) => reason.field === 'alias' && reason.language === aliasLanguage && aliases?.includes(reason.text),
+  );
+  const remaining = reasons.filter(
+    (reason) => reason !== titleMatch && reason !== descriptionMatch && !aliasMatches.includes(reason),
+  );
   return (
     <SearchResultRow
       as={as}
-      title={title}
+      title={titleMatch ? highlight(titleMatch) : title}
+      titleLabel={titleMatch ? title : undefined}
       titleLang={label.lang}
       href={subjectLink}
       forceOverlay={hit.storyOverlay ?? false}
@@ -256,7 +272,7 @@ export function ResultRow({
         >
           <Cover
             subject={subject}
-            cover={coverOf(hit.summary)}
+            cover={cover}
             src={coverSrc}
             size="fill"
             decorative
@@ -264,14 +280,30 @@ export function ResultRow({
           />
         </div>
       }
-      matchEvidence={<MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />}
+      matchEvidence={
+        remaining.length ? (
+          <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
+        ) : null
+      }
       metadata={
-        typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
+        typeName.text ||
+        date !== undefined ||
+        aliases?.length ||
+        facts.length > 0 ||
+        needsImageCredit(cover?.credit) ? (
           <>
             <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
             {aliases?.length ? (
               <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
-                {aliases.join(' · ')}
+                {aliases.map((alias, index) => {
+                  const match = aliasMatches.find((reason) => reason.text === alias);
+                  return (
+                    <span key={index}>
+                      {index > 0 ? ' · ' : null}
+                      {match ? highlight(match) : alias}
+                    </span>
+                  );
+                })}
               </p>
             ) : null}
             {facts.length > 0 ? (
@@ -314,13 +346,14 @@ export function ResultRow({
                 />
               </p>
             ) : null}
+            <CoverCredit cover={cover} locale={locale} />
           </>
         ) : null
       }
       preview={
         description.text ? (
           <ItemDescription lang={description.lang} dir="auto" className="text-start">
-            {description.text}
+            {descriptionMatch ? highlight(descriptionMatch) : description.text}
           </ItemDescription>
         ) : null
       }

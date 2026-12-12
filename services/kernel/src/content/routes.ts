@@ -24,7 +24,7 @@ import {
   AuthorContributionActionsResponseSchema,
 } from './author-contribution-actions-schema.ts';
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
-import { listBoardThreads, type ContentBoardDependencies } from './boards.ts';
+import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
@@ -120,6 +120,7 @@ import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';
 import {
   ContentNotFoundError as ReadNotFoundError,
+  InvalidThreadPostCursorError,
   listThreadPosts,
   readPost,
   readThread,
@@ -476,7 +477,8 @@ function contentFailure(error: unknown): never {
   if (error instanceof MediaUnavailableError) throw new ProblemError('media_unavailable');
   if (error instanceof CommandNotFoundError || error instanceof ReadNotFoundError) throw new ProblemError('not_found');
   if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError) throw new ProblemError('forbidden');
-  if (error instanceof InvalidSitemapCursorError) throw new ProblemError('invalid_cursor');
+  if (error instanceof InvalidSitemapCursorError || error instanceof InvalidPublicationCursorError)
+    throw new ProblemError('invalid_cursor');
   if (error instanceof BoardPinLimitError) throw new ProblemError('conflict');
   if (error instanceof ReviewConflictError) throw new ProblemError('conflict');
   if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
@@ -1126,9 +1128,13 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, async () => {
+            // Only the composed reader advertises a restartable cursor. Raw Post lists keep invalid_request.
             const result = await withReadingPagePlans(dependencies.pool, () =>
               readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor),
-            );
+            ).catch((error: unknown) => {
+              if (error instanceof InvalidThreadPostCursorError) throw new ProblemError('invalid_cursor');
+              throw error;
+            });
             set.headers['cache-control'] = 'private, no-store';
             for (const anchor of result.anchors) session.record(sessionComponent(anchor));
             return result.value;

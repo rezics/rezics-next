@@ -670,19 +670,14 @@ async function readHome(
       const items = await feed.locator('[data-feed-source]').evaluateAll((items) =>
         items.map((item) => {
           const title = item.querySelector('[data-content-item-slot="title"]');
-          const state = item.querySelector('[data-content-item-slot="state"]');
+          const progress = item.querySelector('[data-feed-progress]');
           const subject = item.querySelector('[data-slot="list-row-link"]');
-          const resume = item.querySelector<HTMLAnchorElement>('a[href*="/library/progress"]');
           const bounds = item.getBoundingClientRect();
-          const resumeBounds = resume?.getBoundingClientRect();
           return {
             source: item.getAttribute('data-feed-source'),
             title: title?.textContent?.trim(),
             subject: subject?.getAttribute('href'),
-            state: state?.textContent?.trim(),
-            resume: resume?.getAttribute('href'),
-            resumeLabel: resume?.textContent?.trim(),
-            resumeHeight: resumeBounds?.height,
+            progress: progress?.textContent?.trim(),
             top: bounds.top,
             bottom: bounds.bottom,
             left: bounds.left,
@@ -842,44 +837,10 @@ test(
         ['continue', 'Middle read'],
         ['continue', 'Oldest read'],
       ]);
-      expect(home.items.filter(({ source }) => source === 'continue').map(({ resume }) => resume)).toEqual([
-        `/${locale}/library/progress/${id(230)}`,
-        `/${locale}/library/progress?subjectId=${id(25)}`,
-        `/${locale}/library/progress?subjectId=${id(21)}`,
-      ]);
+      expect(home.items[0]!.subject).toContain(`/${locale}/subjects/${id(23)}/`);
+      expect(home.items[0]!.progress).toBe('Chapter 3');
+      expect(home.items.slice(1).every((item) => item.progress === undefined)).toBe(true);
     }
-  },
-  timeout,
-);
-
-test(
-  'phone Continue items expose separate subject and resume links',
-  async () => {
-    const cookie = await alice();
-    reset();
-    const home = await readHome('en', { cookie, width: 390 });
-    const newest = home.items[0]!;
-    expect(newest.title).toBe('Newest read');
-    expect(newest.subject).toContain(id(23));
-    expect(newest.resume).toBe(`/en/library/progress/${id(230)}`);
-    expect(newest.resumeLabel).toContain('Newest read');
-    expect(newest.resumeHeight).toBeGreaterThanOrEqual(24);
-  },
-  timeout,
-);
-
-test(
-  'Continue items show recorded progress on their shared feed card',
-  async () => {
-    const cookie = await alice();
-    reset();
-    const home = await readHome('en', { cookie });
-    expect(home.items.map(({ title, state }) => [title, state])).toEqual([
-      ['Newest read', 'Chapter 3'],
-      ['Public discovery', undefined],
-      ['Middle read', undefined],
-      ['Oldest read', undefined],
-    ]);
   },
   timeout,
 );

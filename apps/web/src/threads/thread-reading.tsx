@@ -794,6 +794,13 @@ export function ThreadReading({
               <ConversationBranches
                 model={branches}
                 findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
+                replySearchViewer={
+                  pageCurrent && observationMatches && parentReader
+                    ? session === 'signed-out'
+                      ? null
+                      : signedInViewer
+                    : undefined
+                }
                 thread={{ id: thread.id, title: displayTitle }}
                 openingPostId={thread.firstPost.id}
                 acceptedPostId={acceptedPostId}

@@ -1,10 +1,10 @@
+import { CoverCredit } from '../shell/cover-credit';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
-import { AccountBiography } from './account-context/biography';
 import type { AccountDiscoverySummary } from './discovery';
 
 /** Only a current native handle can address the supported public account route. */
@@ -30,6 +30,7 @@ export function AccountResultRow({
     account.displayName || (account.handle ? `@${account.handle}` : m.discovery_unnamed_account({}, options));
   const href = discoveryAccountHref(account, locale);
   const verified = account.verifiedAgent;
+  const biography = account.context?.biography;
   return (
     <ContentItem
       as="div"
@@ -48,11 +49,22 @@ export function AccountResultRow({
           />
         </div>
       }
+      preview={
+        biography?.state === 'available' && biography.text ? (
+          <p className="line-clamp-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            {biography.text}
+            {biography.truncated ? '…' : null}
+          </p>
+        ) : undefined
+      }
       metadata={
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm text-muted-foreground">{kind}</p>
-          {account.handle && <p className="break-words text-sm text-muted-foreground">@{account.handle}</p>}
-          <AccountBiography account={account} locale={locale} />
+        <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span>{kind}</span>
+          {account.handle && account.displayName && account.displayName !== `@${account.handle}` ? (
+            <bdi className="break-words">@{account.handle}</bdi>
+          ) : null}
+          {account.automated ? <span>{m.discovery_account_automated({}, options)}</span> : null}
+          <CoverCredit cover={account.avatar} locale={locale} />
           {verified && (
             <a
               className="text-primary underline underline-offset-4"

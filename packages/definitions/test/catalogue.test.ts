@@ -18,9 +18,10 @@ test('the committed bundled release is the compilation of the bundled catalogue'
     groups.set(group, [...(groups.get(group) ?? []), locale]);
   }
   for (const locales of groups.values()) expect([...locales].sort()).toEqual(uiLocales);
-  expect(await compileCatalogue(sources)).toEqual(bundledRelease);
+  const compiled = await compileCatalogue(sources);
+  expect(compiled).toEqual(bundledRelease);
   expect(validateRelease(bundledRelease)).toEqual([]);
-  expect(bundledDigest).toBe(releaseDigest(bundledRelease));
+  expect(bundledDigest).toBe(releaseDigest(compiled));
 });
 
 test('book work, edition and recipe are profiles of the catalogue', () => {
@@ -260,17 +261,4 @@ test('Person biography and Organization history admit sourced descriptors', () =
 test('every bundled term carries labels in all eight UI locales', () => {
   for (const definition of [...Object.values(bundledRelease.types), ...Object.values(bundledRelease.properties)])
     expect(Object.keys(definition.labels).sort()).toEqual(uiLocales);
-});
-
-test('every presentation group has one file per UI locale', () => {
-  const groups = new Map<string, string[]>();
-  for (const key of Object.keys(bundledSources().presentation)) {
-    const match = /^([a-z][a-z0-9-]{0,63})\/([^/]+)$/u.exec(key);
-    expect(match).not.toBeNull();
-    const group = match?.[1] ?? '';
-    const locale = match?.[2] ?? '';
-    expect(uiLocales).toContain(locale);
-    groups.set(group, [...(groups.get(group) ?? []), locale]);
-  }
-  for (const locales of groups.values()) expect([...locales].sort()).toEqual(uiLocales);
 });

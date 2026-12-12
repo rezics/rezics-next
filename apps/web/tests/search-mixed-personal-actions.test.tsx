@@ -1,22 +1,20 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
+import { mountDiscovery } from './support/discovery-dom';
 import { act } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import type { DiscoveryState } from '../src/search/discovery';
 import type { DiscoveryPersonalObservation } from '../src/search/discovery-personal-state';
 import type { DiscoveryEntryCapability } from '../src/search/discovery-personal-actions';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { DiscoveryBoundPage } from '../src/search/discovery-personal-server';
-import { selectValue } from './support/select';
+import { chooseSelect, selectValue } from './support/select';
 
 // Bun supplies the runtime binding; native transport assertions below use explicit ports.
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { locales } = await import('../src/paraglide/runtime.js');
 const { readDiscoveryMutationPage } = await import('../src/search/discovery');
 const { createDiscoveryCommandRegistry, createDiscoveryPersonalPage } =
   await import('../src/search/discovery-personal-state');
 const { changeDiscoveryEntry, discoveryEntryInput } = await import('../src/search/discovery-personal-actions');
-const { DiscoveryPersonalControls, DiscoveryScoreControls } = await import('../src/search/discovery-personal-controls');
+const { DiscoveryPersonalControls } = await import('../src/search/discovery-personal-controls');
 const { changeDiscoveryVote } = await import('../src/search/discovery-personal-actions');
 const { discoveryExposureKey, discoveryMetadataFetch } = await import('../src/search/discovery-personal-capabilities');
 const { QUESTION } = await import('../src/features/pages/subject-ratings');
@@ -515,30 +513,8 @@ test('identity and byte limits refuse whole observations, including duplicate ro
   expect(make({ ...base, targets: [] }).current()).toBe(true);
 });
 
-test('controlled native form preserves focus, draft and URL through rejection, with localized statuses', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/search?q=title&sort=name&kind=book#context' });
-  const keys = [
-    'window',
-    'document',
-    'navigator',
-    'HTMLElement',
-    'HTMLSelectElement',
-    'Element',
-    'Node',
-    'IS_REACT_ACT_ENVIRONMENT',
-  ];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('main') as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host);
+test('a rejected Library edit preserves the draft, focus and Search URL', async () => {
+  const { window, host, root, close } = await mountDiscovery('/en/search?q=title&sort=name&kind=book#context');
   const f = fixture();
   const props = {
     page: f.page,
@@ -551,98 +527,27 @@ test('controlled native form preserves focus, draft and URL through rejection, w
   };
   try {
     await act(async () => root.render(<DiscoveryPersonalControls {...props} />));
-    const select = host.querySelector('select')!;
-    await act(async () => {
-      select.value = 'completed';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const select = host.querySelector('[role=combobox]')!;
+    await chooseSelect(select, 'Completed');
     const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
     submit.focus();
     await act(async () => host.querySelector('form')!.requestSubmit());
     expect(window.document.activeElement).toBe(submit);
-    expect(select.value).toBe('completed');
+    expect(selectValue(select)).toBe('completed');
     expect(host.querySelector('[role=status]')?.textContent).toContain('rejected');
     expect(window.location.search).toBe('?q=title&sort=name&kind=book');
     expect(window.location.hash).toBe('#context');
-    for (const locale of locales) {
-      const html = renderToStaticMarkup(<DiscoveryPersonalControls {...props} locale={locale} />);
-      expect(html).not.toContain('discovery_personal_');
-      expect(html).toContain('role="status"');
-      const outcomes = ['unknown', 'signed-out', 'unsupported', 'concealed', 'unavailable'] as const;
-      const messages = outcomes.map((state) =>
-        renderToStaticMarkup(
-          <DiscoveryScoreControls
-            page={f.page}
-            target={props.target}
-            capability={{ state }}
-            locale={locale}
-            returnTo="/search"
-            write={async () => 'rejected'}
-          />,
-        ),
-      );
-      expect(new Set(messages).size).toBe(5);
-      expect(messages.join('')).not.toContain('discovery_score_');
-    }
   } finally {
-    await act(async () => root.unmount());
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });
 
 test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as const)(
   'live mixed host settles %s, retries only the aggregate read, and retires late completion',
   async (outcome) => {
-    const require = createRequire(import.meta.url);
-    const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-    const window = new Window({ url: 'https://site.invalid/en/search?q=title&sort=name&kind=book#context' });
-    let scroll = 0;
-    Object.defineProperty(window, 'scrollY', { get: () => scroll });
-    window.scrollTo = (_x: number, y: number) => {
-      scroll = y;
-    };
-    const keys = [
-      'window',
-      'document',
-      'navigator',
-      'HTMLElement',
-      'HTMLSelectElement',
-      'HTMLInputElement',
-      'HTMLButtonElement',
-      'Element',
-      'Node',
-      'Document',
-      'DocumentFragment',
-      'MutationObserver',
-      'ResizeObserver',
-      'getComputedStyle',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'IS_REACT_ACT_ENVIRONMENT',
-    ];
-    const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-    for (const key of keys)
-      Object.defineProperty(globalThis, key, {
-        configurable: true,
-        value:
-          key === 'window'
-            ? window
-            : key === 'IS_REACT_ACT_ENVIRONMENT'
-              ? true
-              : typeof window[key] === 'function' &&
-                  ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'].includes(key)
-                ? window[key].bind(window)
-                : window[key],
-      });
-    const { createRoot } = await import('react-dom/client');
-    const host = window.document.createElement('main') as HTMLElement;
-    window.document.body.append(host);
-    const root = createRoot(host);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { window, host, root, client, close } = await mountDiscovery(
+      '/en/search?q=title&sort=name&kind=book#context',
+    );
     const reader = 'reader',
       credential = 'credential';
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });
@@ -735,6 +640,11 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         </section>
       );
     }
+    async function openEditor() {
+      const editor = host.querySelector('[role=combobox]')!.closest('details')!;
+      if (!editor.open) await act(async () => editor.querySelector('summary')!.click());
+      expect(editor.open).toBe(true);
+    }
     try {
       await act(async () =>
         root.render(
@@ -744,6 +654,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         ),
       );
       expect(host.querySelectorAll('[role=combobox]')).toHaveLength(2);
+      await openEditor();
       expect(host.querySelector('[data-slot=rating-control-value]')?.textContent).toContain('0');
       const select = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
       expect(select.getAttribute('aria-disabled')).toBe('false');
@@ -811,18 +722,20 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
             ? { state: empty, capabilities: null }
             : { state: { status: outcome === 'denied' ? 'denied' : 'restart' }, capabilities: null };
       await act(async () => refresh.resolve(settlement));
-      expect(window.document.activeElement).toBe(
-        outcome === 'ready'
-          ? host.querySelector('[data-discovery-personal-row] [role=combobox]')
-          : outcome === 'empty'
-            ? host.querySelector('section')
-            : host.querySelector('[data-discovery-restart]'),
-      );
+      if (outcome === 'ready') {
+        const control = host.querySelector('[data-discovery-personal-row] [role=combobox]')!;
+        const editor = control.closest('details')!;
+        expect(window.document.activeElement).toBe(editor.open ? control : editor.querySelector('summary'));
+        expect(selectValue(control)).toBe('completed');
+      } else {
+        expect(window.document.activeElement).toBe(
+          host.querySelector(outcome === 'empty' ? 'section' : '[data-discovery-restart]'),
+        );
+      }
       expect(window.scrollY).toBe(210);
       expect(window.location.search).toBe('?q=title&sort=name&kind=book');
       expect(window.location.hash).toBe('#context');
       expect(host.querySelectorAll('[role=combobox]')).toHaveLength(outcome === 'ready' ? 2 : 0);
-      if (outcome === 'ready') expect(selectValue(host.querySelector('[role=combobox]'))).toBe('completed');
       refresh = deferred<DiscoveryBoundPage>();
       await act(async () =>
         root.render(
@@ -833,6 +746,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       );
       const beforeCancel = outcome === 'throw' || outcome === 'unavailable' ? 4 : 3;
       expect(reads).toBe(beforeCancel);
+      await openEditor();
       const cancelling = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
       cancelling.focus();
       await act(async () => host.querySelector('form')!.requestSubmit());
@@ -876,13 +790,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       readSender.mockRestore();
       entrySender.mockRestore();
       voteSender.mockRestore();
-      await act(async () => root.unmount());
-      client.clear();
-      await window.happyDOM.abort();
-      for (const [key, descriptor] of saved) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      await close();
     }
   },
 );

@@ -111,7 +111,7 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 Home displays one native page in its supplied order. The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
 level-two stream heading and level-three item titles. The first admitted Discovery work receives the larger title
-in its original position. Continue shows disclosed progress. Open the work to read. For a completed-unit
+in its original position. Continue shows disclosed progress below the title. Open the work to read. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
@@ -127,8 +127,8 @@ Douban's book page shows how a reader can evaluate a conversation before leaving
 disclosed Subject beside the excerpt and links a Discovery work to public Collections filtered by its confirmed
 Subject ID. The key, summary and work destination must agree and the directory must accept the ID. The Library
 action opens the work's own Collections slot. Guests sign in through the shared account dialog with that exact
-return target. Only a current occurrence can show saved state, a localized Entry label, confirmed absence or a
-personal score. Collection and Realm links remain public when follow advice is unavailable. Follow controls use
+return target. A known personal score sits with the work, including a score of zero. The bookmark communicates
+saved state. Unknown personal details add no status line. Collection and Realm links remain public when follow advice is unavailable. Follow controls use
 only the existing reader, target and lifetime grants. The private read captures its request before awaiting
 dependencies. Only the session and CSRF header from that request can admit the returned follow batch. A missing
 or mismatched header leaves the public owner link usable and the follow state unavailable.

@@ -40,6 +40,7 @@ const cover = v.object({
       rightsHolder: v.string(),
       via: v.exactOptional(v.object({ name: v.string(), url: v.string() })),
       license: v.exactOptional(v.string()),
+      obligations: v.exactOptional(v.pipe(v.array(v.string()), v.maxLength(16))),
     }),
   ),
 });

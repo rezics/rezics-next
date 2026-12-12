@@ -1,7 +1,6 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { readAccount } from '../../../src/access/account-data.ts';
 import { bootstrapGovernance } from '../../../src/access/bootstrap-governance.ts';
@@ -12,7 +11,7 @@ import { actionCatalogue } from '../../../src/http/request.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { nativeFixture, cookies, issuer, password } from '../../access/native-account-bindings-fixture.ts';
-import { createAuthDatabase } from '../../support/auth-database.ts';
+import { cloneAuthDatabase } from '../../support/auth-database.ts';
 import { openGrowthDatabase } from '../../support/growth.ts';
 import { testKernel } from '../../support/test-kernel.ts';
 import { deletePersona } from '../../support/account-deletion.ts';
@@ -20,22 +19,6 @@ import { deletePersona } from '../../support/account-deletion.ts';
 /** One kernel database and one real Auth host. No model registry or fabricated account/barrier/ACK rows. */
 export async function accountErasureFixture() {
   const db = await openGrowthDatabase();
-  const name = `semantic_erasure_auth_${randomUUID().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  const database = {
-    url,
-    async close() {
-      const adminUrl = new URL(url);
-      adminUrl.pathname = '/postgres';
-      const admin = new Client({ connectionString: adminUrl.href });
-      await admin.connect();
-      try {
-        await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-      } finally {
-        await admin.end();
-      }
-    },
-  };
   const pair = await generateKeyPair('ES256', { extractable: true });
   const actions = new Map(actionCatalogue(testKernel({ pool: db.pool })));
   // The native binding invokes this existing internal action outside the HTTP route catalogue.
@@ -47,9 +30,10 @@ export async function accountErasureFixture() {
         .concat('account:delete', 'gate:any', 'access:delegate'),
     ),
   ];
+  const privateKey = { ...(await exportJWK(pair.privateKey)), kid: 'semantic-erasure' };
   const native = await nativeFixture(db.pool, undefined, {
-    database,
-    privateKey: { ...(await exportJWK(pair.privateKey)), kid: 'semantic-erasure' },
+    database: await cloneAuthDatabase('semantic_erasure'),
+    privateKey,
     actions,
   });
   await native.host.service.internal.registerClient({

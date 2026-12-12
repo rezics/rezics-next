@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as v from 'valibot';
+import { renderedDocument } from './support/rendered-document';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import {
   characterPersonHref,
@@ -105,18 +106,19 @@ test('a credited work shows the matched name, language and role, and links the c
     const html = renderToStaticMarkup(
       createElement(DiscoveryResults, { locale: 'en', state: { status: 'ready', page }, creditRoleLabels: roles }),
     );
-    return { page, text: html.replaceAll('<!-- -->', ''), html };
+    const document = renderedDocument(html);
+    return { page, text: document.body.textContent, document };
   };
 
-  const { page, text, html } = render([creditedHit], { [role]: { label: 'Lead' } });
+  const { page, text, document } = render([creditedHit], { [role]: { label: 'Lead' } });
   expect(page.hits[0]).toMatchObject({ creditMatch: { targetId: person, name: { value: '別名' } } });
-  expect(html).toContain(`href="/en/subjects/${work}/`);
-  expect(html).toContain(`href="/en/subjects/${person}/`);
+  expect(document.querySelector(`a[href^="/en/subjects/${work}/"]`)).not.toBeNull();
+  const credit = document.querySelector(`a[href^="/en/subjects/${person}/"]`)!;
+  expect(credit.textContent).toContain('別名');
+  expect(credit.closest('[lang]')?.getAttribute('lang')).toBe('ja');
   expect(text).toContain('Credited as');
-  expect(text).toContain('別名');
-  expect(text).toContain('(ja)');
   expect(text).toContain('Role: Lead');
-  expect(render([creditedHit]).text).toContain(`Role: ${role}`);
+  expect(render([creditedHit]).text).not.toContain(role);
   const plain = render([plainHit]).text;
   expect(plain).toContain('作品');
   expect(plain).not.toContain('Credited as');

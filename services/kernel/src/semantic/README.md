@@ -2467,7 +2467,7 @@ logical worker finish does not free retained input, retired execution or native 
 publication pool, parser, cache authority or numeric resource allowance is adopted here.
 
 After integration, `test/semantic/definition-publication-resources.test.ts` and
-`test/semantic/historical-construction-publication.test.ts` retain the native cold/hostile/refusal/replay and
+`test/semantic/definition-construction-publication.test.ts` retain the native cold/hostile/refusal/replay and
 historical compatibility obligations. The resource suite includes intentionally red aggregate-work outcomes;
 neither package parity nor these source additions claim native peak, disposal or CPU closure. Physical lifecycle,
 receiving custody and unrelated/history growth still require the actual shared owner harness.

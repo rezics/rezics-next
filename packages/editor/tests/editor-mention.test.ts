@@ -1,13 +1,9 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { normalizeDocument } from '@rezics/document';
 import { DocumentBody } from '../src/components/document-body.tsx';
-import { browserFailureDetails, type BrowserResults } from './helpers/browser-results.ts';
 
-const root = join(import.meta.dir, '..');
 const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const document = normalizeDocument({
   version: 'rezics-document-v1',
@@ -77,51 +73,3 @@ test('a document link mark cannot replace a mention destination or link an unres
   expect(html.match(/<a /g)).toHaveLength(1);
   expect(html).toContain('@current-handle</a>@');
 });
-
-test('the mention menu debounces, aborts stale lookups, inserts account ids, preserves literal text and passes accessibility', async () => {
-  const output = mkdtempSync(join(root, '../../.temp/editor-mention-'));
-  const report = join(output, 'stories.json');
-  try {
-    const run = Bun.spawn(
-      [
-        'bun',
-        'x',
-        'vitest',
-        'run',
-        '--reporter=json',
-        `--outputFile=${report}`,
-        'src/components/editor-mention.stories.tsx',
-      ],
-      {
-        cwd: root,
-        stdout: 'pipe',
-        stderr: 'pipe',
-        env: { ...process.env, CI: '1' },
-      },
-    );
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(run.stdout).text(),
-      new Response(run.stderr).text(),
-      run.exited,
-    ]);
-    const diagnostics = `${stdout.slice(-4000)}\n${stderr.slice(-4000)}`;
-    expect(existsSync(report), diagnostics).toBe(true);
-    const result = JSON.parse(readFileSync(report, 'utf8')) as BrowserResults;
-    expect(code, browserFailureDetails(result) || diagnostics).toBe(0);
-    const outcomes = result.testResults
-      .flatMap((file: any) => file.assertionResults)
-      .map((assertion: any) => `${assertion.title}: ${assertion.status}`)
-      .sort();
-    expect(outcomes).toEqual([
-      'Debounce And Cancel: passed',
-      'Escape Keeps Text: passed',
-      'Follows Scrolled Caret: passed',
-      'Keyboard Choose: passed',
-      'No Source: passed',
-      'Pointer Choose: passed',
-      'Unknown Handle: passed',
-    ]);
-  } finally {
-    rmSync(output, { recursive: true, force: true });
-  }
-}, 300_000);

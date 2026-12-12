@@ -216,7 +216,10 @@ function fixture(scenario: Scenario): MessagingPort {
         if (cursor !== null && cursor !== 'older-chats') return { kind: 'invalid' };
         const rows = cursor ? threads.slice(3) : threads.slice(0, 3);
         const items = rows.map(({ members: _members, requestBody: _body, ...row }) => row);
-        return { kind: 'ready', data: { items, next: cursor ? null : 'older-chats', viewerAccountId: amber.accountId } };
+        return {
+          kind: 'ready',
+          data: { items, next: cursor ? null : 'older-chats', viewerAccountId: amber.accountId },
+        };
       }
       return { kind: 'ready', data: { items: structuredClone(threads), next: null, viewerAccountId: amber.accountId } };
     },
@@ -443,13 +446,15 @@ export const FindInLoadedConversations: Story = {
   },
 };
 
-export const PhoneRequestReturn: Story = {
+async function returnToInbox(canvasElement: HTMLElement) {
+  const back = within(canvasElement).getByRole('link', { name: m.messaging_page_back() });
+  back.focus();
+  await userEvent.keyboard('{Enter}');
+}
+
+export const RequestReturn: Story = {
   tags: ['interaction'],
-  render: () => (
-    <div className="mx-auto max-w-[390px]">
-      <MessagingExample path="/messages" scenario="paged" />
-    </div>
-  ),
+  render: () => <MessagingExample path="/messages" scenario="paged" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const search = await page.findByRole('searchbox', { name: m.rwmessagefind_search() });
@@ -460,7 +465,7 @@ export const PhoneRequestReturn: Story = {
     origin.focus();
     await userEvent.keyboard('{Enter}');
     await page.findByText(requestBody);
-    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await returnToInbox(canvasElement);
     await waitFor(() => expect(origin).toHaveFocus());
     await expect(search).toHaveValue('muna');
     await expect(incoming).toHaveAttribute('aria-pressed', 'true');
@@ -468,7 +473,7 @@ export const PhoneRequestReturn: Story = {
     await userEvent.keyboard('{Enter}');
     await userEvent.click(await page.findByRole('button', { name: m.messaging_request_accept() }));
     await page.findByRole('textbox', { name: m.messaging_chat_compose_label() });
-    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await returnToInbox(canvasElement);
     await waitFor(() => expect(incoming).toHaveFocus());
     await expect(page.getByText(m.rwmessagefind_empty())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.refinement_clear() }));
@@ -708,23 +713,21 @@ export const ExistingDirectFromProfile: Story = {
   },
 };
 
-export const PhoneReturn: Story = {
-  render: () => (
-    <div className="mx-auto max-w-[390px]">
-      <MessagingExample path="/messages" scenario="populated" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
+export const DraftReturn: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path="/messages" scenario="populated" />,
+  play: async ({ canvasElement, globals }) => {
     const page = within(canvasElement);
     const origin = await page.findByRole('link', { name: /^Tuesday readers/ });
     origin.focus();
     await userEvent.keyboard('{Enter}');
     const input = await page.findByRole('textbox', { name: m.messaging_chat_compose_label() });
     await waitFor(() => expect(input).toBeEnabled());
-    await expect(page.queryByRole('link', { name: /^Muna/ })).toBeNull();
+    if (globals.viewport?.value === 'phone390') await expect(origin).not.toBeVisible();
+    else if (globals.viewport?.value === 'desktop1280') await expect(origin).toBeVisible();
     await userEvent.type(input, 'Page 37{Enter}The train arrives.');
     await expect(input).toHaveValue('Page 37\nThe train arrives.');
-    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await returnToInbox(canvasElement);
     await waitFor(() => expect(origin).toHaveFocus());
     await expect(page.queryByRole('textbox')).toBeNull();
     await userEvent.keyboard('{Enter}');

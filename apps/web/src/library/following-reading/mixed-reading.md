@@ -1,8 +1,8 @@
 # Reading across followed Realms
 
 The Realm tab at `/library/following?kind=realm` offers an optional reading panel. A reader can choose up to
-four current Realm follows and request a combined first page. Opening the panel, changing a choice and applying
-a named selection never load discussions. Changing the selection clears previous results.
+four current Realm follows and page through their discussions together. Opening the panel, changing a choice
+and applying a named selection never load discussions. Changing the selection clears results and page history.
 
 ## Authority and lifetime
 
@@ -43,17 +43,29 @@ Only confirmed lists persist. No list name or selection is added to a URL or bro
 
 ## Windows and recovery
 
-The sources run concurrently with a five-second deadline each. Each contributes one newest-first page of up to
-five discussions plus its visible pins. An opening must have an available thread and post in the requested
-place. Only the title, safe document excerpt, creation time, pin status and identifying links reach the list.
-Repeated pins appear once. The combined list orders creation time descending with thread and Realm IDs as
-stable tie breakers. A sparse page stays sparse. The source's own continuation opens its next page in the
-Realm directory. The panel derives no totals or combined cursor.
+The sources run concurrently with a five-second deadline each. Each contributes at most one newest-first
+page of up to five discussions. The first page also includes its visible pins. An opening must have an available
+thread and post in the requested place. Only the title, safe document excerpt, creation time, pin status and
+identifying links reach the list. Repeated pins appear once. Within the current window the panel orders
+openings by descending creation time with thread and Realm IDs as stable tie breakers. Different windows
+can overlap in time. The panel derives no totals or global cursor.
 
-Refresh replaces the selected windows. A failed source retains its numbered slot and loses its previous title,
-links and openings. Retry requests just that source and keeps other successful pages in place. If the reader
-envelope is refused or mismatched the panel retires all selected results. A transport failure on a
-single retry clears only that source. A change to a title or follow invalidates a previous list preview,
+**Older discussions** uses each readable source's own next cursor. A sparse or empty page with a continuation
+can still advance. A source at the end only refreshes its FULL follow and current Realm for the directory
+links. It contributes no further openings. An unavailable source stays at its failed position as the others
+advance. The separate next-page link for each Realm still opens its native discussion directory.
+
+**Previous page** rereads the preceding positions under current access. The panel remembers up to eight
+steps. Each step stores one opaque cursor, first-page marker or end marker per selected slot. History
+contains no identities, labels, openings or grants. It stays in this visit and never enters browser storage
+or the address bar. **Latest** discards history and rereads every first page. The native `invalid_cursor`
+response for a continuation replaces the affected source with a numbered slot and offers **Latest**.
+The panel never silently restarts a source.
+
+Refresh rereads the current positions. A failed source retains its numbered slot and loses its previous
+title, links and openings. Retry requests just that source at the same position and keeps other successful
+pages in place. If the reader envelope is refused or mismatched the panel retires all selected results.
+A transport failure on a single retry clears only that source. A change to a title or follow invalidates a previous list preview,
 including a late response from a concurrent open. A retry after an uncertain write retains the original
 intent and key through temporary unavailability. Loss of reader admission clears the entire visit.
 An expired credential, a refused session token, a different follow owner, account suspension or platform

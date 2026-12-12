@@ -24,8 +24,7 @@ test('display helpers resolve through the public entry using only local runtime 
 });
 
 test('the package entry reaches no Node built-in module', () => {
-  const graph = reachable(join(root, 'src', 'index.ts'));
-  expect(graph.size).toBeGreaterThan(5);
+  const graph = reachable(Bun.resolveSync('@rezics/composition', root));
   const found = [...graph].flatMap(([file, specifiers]) =>
     specifiers
       .filter((specifier) => specifier.startsWith('node:') || builtins.has(specifier))

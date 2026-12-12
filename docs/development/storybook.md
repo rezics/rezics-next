@@ -5,26 +5,27 @@
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
 and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI and Editor.
 
-Pages show route-level states in the full site shell. Connected compositions show regional states from the
-same recorded or fake data without the shell. Page stories cover populated states when the page frame differs by
-viewer, plus empty, unavailable and error outcomes. Name stories for persona and outcome (`Signed out`,
-`Owner, empty`, `Filter sheet open`). Keep every distinct required state visible. Regression stories carry the
-`!dev` tag. Cross cutting exposure views use the `exposure` tag in the page they cover.
+Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
+journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.
+Exercise the product's [information hierarchy](feature-design.md#information-placement) with rich input.
+Keep fixture explanations in story docs. Give sparse, overflowing, unavailable and recovery outcomes their own
+examples where they change the experience.
 
-Locale and theme are Storybook globals. Review the same canonical IDs at `phone390` and `desktop1280` using the
-viewport toolbar, with locale and theme globals; do not create width or theme behavior variants. Keep a locale fixture only when its admitted data or authored interaction differs,
-and name that distinction explicitly. Stories
-must leave viewport and theme free for the toolbar. Use Controls for behavior or layout options independent of device
-width. Run browser coverage at desktop and phone widths by selecting viewport globals in the runner.
-Do not encode a viewport in a story ID or retain a size-only export as a hidden alias. Keep distinct behavior
-under an outcome name and exercise it at supported widths on the same URL. Do not use the removed
-`parameters.viewport.defaultViewport` setting. The preview canvas uses white in light mode and black in dark mode;
-shared application colors remain unchanged. Project defaults belong in `initialGlobals`, so reviewers can override them.
-Previously published size-specific Web links can resolve to the canonical outcome in the manager and direct preview.
-Their saved size is a toolbar selection, and their former IDs stay out of the catalogue index.
+Name stories for persona and outcome. Add a page variant when the frame, access or journey changes. Use a
+connected story without the shell for regional differences. Cover shared control states once at their owner.
+Use the same story across viewport, theme and locale unless behavior or data differs. Reserve `play` for
+necessary setup or a consequential outcome such as focus return or retry. Leave ordinary examples at rest
+for visual review. [Test value](verification.md#test-value)
 
-Decision: publish one behavior URL per admitted fixture outcome, including recovery, language and viewer differences;
-retire every display-only URL and hidden size alias. The recovered comparison is
+Regression stories carry the `!dev` tag. Use `exposure` for cross-cutting exposure views on their page.
+
+Use the toolbar to review each canonical ID at `phone390` and `desktop1280`. Leave viewport, theme and locale
+free for global controls in stories and the runner. Set project defaults in `initialGlobals`. Add a locale fixture
+only for a distinct interaction or supplied data. Use Controls for layout options independent of width.
+The canvas is white in light mode and black in dark mode. Shared application colors stay unchanged.
+Legacy size links resolve to the same outcome with a toolbar selection. Keep size aliases out of the index.
+
+Publish one URL per distinct outcome. Keep the recovered comparison at
 `pages-library-collection-comparison--recovered-comparison` at both toolbar sizes. Preserve Current Book editor's
 `pages-catalogue-book-and-book-series-work-editor--current-book` identity. The responsive navigation family uses
 `patterns-shell-navigation`; product phone navigation and credential-device labels retain their semantic meaning.

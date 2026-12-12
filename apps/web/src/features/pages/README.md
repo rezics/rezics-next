@@ -94,9 +94,10 @@ page action, without prefetch, per-row hydration, private snapshots or accumulat
 Decision: the human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and
 expandable evidence. Imported failures and retries remain visible independently of publication explanations.
-Personal controls show exact native question units and minimum/maximum/step, including zero, while their existing
-command and retirement engines retain authority. Readback after an uncertain command reports current state without
-confirming that intent; exact replay remains deliberate. Population disclosure stays client-only under the current
+The standard Book question shows numeric scores on the public 0–10 scale throughout the page. Five stars
+provide the input and reflect fractional scores. Their accessible names specify stars. Custom questions keep
+their own units and bounds. Both preserve exact command units, including zero. Readback after an uncertain
+command reports current state without confirming that intent. Exact replay remains deliberate. Population disclosure stays client-only under the current
 reader lease, with no private payload added to SSR. Library facts supply no public count or authority. Review
 entries stay manually editable. The [private inventory](../../ratings/own-votes/README.md) owns original-pair edits.
 
@@ -620,6 +621,11 @@ reads. Identity keeps native cover/media, creator and Library actions. The publi
 imported scores and personal votes never substitute for an aggregate.
 
 `WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
+The Book headline and review chart use the public 0–10 numeric scale. The five stars express the same
+proportion and retain the existing star choices for voting. The header link to the reader's rating
+shows a personal score only for a confirmed observation bound to this work, reader, locale and question.
+The editor can preview a change while it settles. A pending or uncertain personal value stays in the
+editor with its feedback. A confirmed zero remains visible.
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal
 controls retain their existing rating providers, recovery and ownership.

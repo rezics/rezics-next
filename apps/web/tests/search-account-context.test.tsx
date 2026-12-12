@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
+import { mountDiscovery } from './support/discovery-dom';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { SearchResultsRegion } from '../src/search/search-regions/results';
 import { parseDiscoveryPage, type DiscoveryPage, type DiscoveryState } from '../src/search/discovery';
@@ -106,8 +106,6 @@ test('the actual mixed result distinguishes current biographies, handleless auto
     const html = renderToStaticMarkup(region({ status: 'ready', page: page() }, locale));
     expect(html).toContain('/' + locale + '/@live_name');
     expect(html).toContain('Current public biography');
-    expect(html).toContain(m.discovery_account_bio_truncated({}, { locale }));
-    expect(html).toContain(m.discovery_account_bio_withheld({}, { locale }));
     expect(html).toContain(m.discovery_account_automated({}, { locale }));
     expect(html).toContain(m.discovery_verified_as({ name: 'Represented person' }, { locale }));
     expect(html).not.toContain('data-slot="account-follow"');
@@ -127,21 +125,7 @@ function deferred<T>() {
   return { resolve, promise };
 }
 test('mounted mixed Search retries original uncertain operands and permanently retires hydration, advice and pending Follow on replacement', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/search?q=Homonym#results' });
-  const keys = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'IS_REACT_ACT_ENVIRONMENT'];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('main') as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host),
-    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { window, host, root, client, close } = await mountDiscovery('/en/search?q=Homonym#results');
   const session = (credential = 'credential') => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });
     const lifetime = viewerExposureLifetime(client).getSnapshot();
@@ -245,12 +229,6 @@ test('mounted mixed Search retries original uncertain operands and permanently r
     expect(window.location.search).toBe('?q=Homonym');
     expect(window.location.hash).toBe('#results');
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });

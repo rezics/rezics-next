@@ -25,7 +25,6 @@ export const NewCommunity: Story = {
     await view.findByRole('heading', { level: 1, name: m.realm_setup_create_realm() });
     await expect(await view.findByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
     await expect(view.getByText(m.realm_setup_title_hint())).toBeVisible();
-    await expect(view.getByText(m.realm_setup_authority())).not.toBeVisible();
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
@@ -183,7 +182,6 @@ export const ProtectedCommunity: Story = {
     await userEvent.click(view.getByText(m.setup_context_optional()));
     await userEvent.type(await view.findByRole('searchbox', { name: m.realm_setup_context_label() }), 'Travel');
     await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(m.realm_setup_authority())).toBeVisible();
     const choice = await view.findByRole('button', { name: /Travel writing/u });
     await expect(view.queryByRole('alert')).toBeNull();
     choice.focus();

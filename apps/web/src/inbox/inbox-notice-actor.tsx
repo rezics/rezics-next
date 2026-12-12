@@ -56,7 +56,7 @@ export function inboxNoticeActorPresentation(
     initials: initialsFor(initialSource),
     handle: available ? actor.handle : null,
     hasAvatar: available || (!actor && !hiddenLegacy && actorId !== null),
-    unavailable: actor ? !available : hiddenLegacy,
+    unavailable: actor ? actor.state === 'withheld' : hiddenLegacy,
   };
 }
 
