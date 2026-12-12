@@ -177,6 +177,7 @@ export function KnowledgeDocumentCaller({
       <KnowledgeDocumentPage
         request={request}
         page={page}
+        hasSubjectReturn={!!subjectReturn}
         onRetry={retry}
         onSourceLost={() => {
           if (active.current?.visit === visit && visit.page === page) retireVisit(visit);

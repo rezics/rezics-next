@@ -144,6 +144,11 @@ context. Public-context metadata is independently anonymous; authoring context r
 Unavailable groups or byte failures conceal their image/credit while the document and independent images remain
 useful. The existing MediaImage primitive owns lazy picture selection and failed-byte presentation.
 
+Discovery rows show the publication date and available language. The document keeps its licence beside the
+citation tools. List every disclosed image credit in Sources at the end of the document, including drafts and
+individual revisions. Repeated uses of one source share an entry while at least one copy has loaded successfully.
+Keep comparisons separate by revision. Changing access or losing the image removes the corresponding credit.
+
 Uploads use the existing reservation, byte transfer, completion and recovery port with `knowledge-image` and a
 real saved document ID. An ordinary blank save establishes that container. Each editor occurrence/File retains its
 original key and CSRF/viewer binding for retry; returned bare locators remain canonical. Shared editor insertion
