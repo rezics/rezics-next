@@ -54,12 +54,34 @@ type Story = StoryObj<typeof meta>;
 export const Loaded: Story = {
   name: 'Read Accepted Candidates',
   tags: ['interaction'],
-  play: async ({ canvasElement }) => {
+  loaders: [() => ({ fixture: providerQueueFixture('loaded') })],
+  render: (args, { loaded }) => <QueueStory {...args} fixture={loaded.fixture} />,
+  play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.prq_status() }), m.prq_accepted());
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    const status = await canvas.findByRole('combobox', { name: m.prq_status() });
+    await expect(status).toHaveTextContent(m.prq_pending());
+    await selectSharedOption(status, m.prq_accepted());
+    await expect(status).toHaveAttribute('aria-expanded', 'false');
+    await expect(status).toHaveTextContent(m.prq_accepted());
+    await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: m.prq_load() }));
-    expect(await canvas.findAllByText(m.prq_accepted())).toHaveLength(2);
-    expect(canvas.getByRole('button', { name: m.candidate_accept() }).hasAttribute('disabled')).toBe(true);
+    const candidate = await canvas.findByRole('checkbox');
+    expect(canvas.getAllByText(m.prq_accepted())).toHaveLength(2);
+    const reads = fixture.calls.filter((call) => call.path.startsWith('/v1/review-candidates?'));
+    expect(reads).toHaveLength(1);
+    const query = new URL(reads[0]!.path, 'https://queue.test').searchParams;
+    expect(query.get('status')).toBe('accepted_unselected');
+    expect(query.get('context')).toBe(fixture.scope.context);
+    const accept = canvas.getByRole('button', { name: m.candidate_accept() });
+    await expect(accept).toBeDisabled();
+    await userEvent.click(candidate);
+    await expect(candidate).toBeChecked();
+    await expect(accept).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.candidate_reject() })).toBeEnabled();
+    expect(fixture.effects).not.toContain('decision');
+    await userEvent.click(candidate);
+    await expect(candidate).not.toBeChecked();
   },
 };
 export const Preparing: Story = {
