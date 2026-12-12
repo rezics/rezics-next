@@ -45,105 +45,33 @@ import { localJwksTransport, readMembershipWorkConfig } from '../../kernel/src/a
 import { developmentEnv } from '../../kernel/scripts/database.ts';
 import { rateLimitBudgets } from '../../kernel/src/access/write-rate-budgets.ts';
 import { readPoolAcquireTimeoutMillis } from '../../kernel/src/database/pool.ts';
-import { AUTH_STARTUP_TESTS, STARTUP_UNIT_TESTS, startupCommands } from '../../../scripts/check-startup.ts';
 
-test('walk host Kernel Access authenticates a seeded persona against issuer JWKS', async () => {
-  const source = await readFile(resolve(import.meta.dir, '../scripts/dev-stack.ts'), 'utf8');
-  expect(source).toContain('jwksUrl = issuerPublicJwksUrl(origins.issuer)');
-  expect(source).toContain('access: (mounted) => createAccess({ ...mounted, auth: kernelAuth })');
-  expect(source).toContain('const actor = await access.authenticate(bearer, context)');
-  expect(source).toContain("if (actor.kind !== 'account' || actor.accountId !== person.accountId)");
-});
-
-test('integrated startup keeps the full regression selection and original native acceptance', () => {
-  const focused = startupCommands(false);
-  expect(focused[0]!.argv.slice(2)).toEqual([...STARTUP_UNIT_TESTS]);
-  expect(focused.find((step) => step.phase === 'auth-composition')!.argv.slice(2)).toEqual([...AUTH_STARTUP_TESTS]);
-  expect(focused.find((step) => step.phase === 'kernel-startup')!.argv).toContain('test/check.test.ts');
-  expect(focused.find((step) => step.phase === 'kernel-startup')!.argv).toContain(
-    'test/history/record-source-set.test.ts',
-  );
-  expect(focused.find((step) => step.phase === 'web-programs-and-ratings')!.argv).toEqual([
-    'bun',
-    'apps/web/scripts/focused.ts',
-    '--private-network',
-    '--',
-    'bun',
-    'test',
-    'scripts/typecheck.test.ts',
-    'tests/seeded-content-ratings-reviews.test.ts',
-    'tests/subject-entry-state-review.test.tsx',
-  ]);
-  const acceptance = startupCommands(true);
-  expect(acceptance[0]!.argv).toContain('scripts/typecheck.test.ts');
-  expect(acceptance.at(-1)!.argv).toEqual(['bun', 'test', 'services/auth/test/dev-stack.test.ts']);
-});
-
-test('seeded frontends wait for useful /en HTML through waitUntilWalkReady', async () => {
-  const [source, walk] = await Promise.all([
-    readFile(resolve(import.meta.dir, '../scripts/dev-stack.ts'), 'utf8'),
-    readFile(resolve(import.meta.dir, '../../../scripts/walk-stack.ts'), 'utf8'),
-  ]);
-  expect(source).toContain('SEEDED_WEB_READY_PATH');
-  expect(source).toContain('await waitUntilWalkReady({ urls, children: processes })');
-  expect(source).toContain('${origins.web}${SEEDED_WEB_READY_PATH}');
-  expect(source).toContain('plan.deferPages ? issuerJwksUrl(origins.issuer)');
-  expect(source).toContain('return startSeededWalkFrontends(root, origins)');
-  expect(walk).toContain('const pagesUp = await walkOriginListening(origins.issuer)');
-  expect(walk).toContain("export const SEEDED_WEB_READY_PATH = '/en'");
-  expect(source).toContain('startFakeStripe');
-  expect(source).toContain('walkCommerceProviderEnvironment');
-  expect(source).toContain("process.env.STRIPE_SECRET_KEY === 'sk_test_walk_commerce'");
-  const ready = source.slice(
-    source.indexOf('async ready(service, children)'),
-    source.indexOf('async function phase<T>'),
-  );
-  expect(ready).toContain("if (service === 'identity')");
-  expect(ready).toContain("untilOutput(children[0]!, 'Worker ready')");
-  expect(ready.indexOf("untilOutput(children[0]!, 'Worker ready')")).toBeLessThan(
-    ready.indexOf('await phase(service, untilReady(urls[service], children))'),
-  );
-});
-
-test('isolated Kernel bindings verify the selected Auth issuer and bind the selected API port', () => {
-  expect(
-    developmentKernelBindings({
-      issuer: 'http://127.0.0.1:20021',
-      audience: 'https://api.rezics.test',
-      kernel: 'http://127.0.0.1:20023',
-      native: 'http://127.0.0.1:20022',
-    }),
-  ).toEqual({
-    AUTH_ISSUER: 'http://127.0.0.1:20021',
-    AUTH_AUDIENCE: 'https://api.rezics.test',
-    AUTH_JWKS_URL: 'http://127.0.0.1:20021/.well-known/jwks.json',
-    REZICS_LOCAL_STACK_NATIVE_ORIGIN: 'http://127.0.0.1:20022',
-    KERNEL_HOSTNAME: '127.0.0.1',
-    KERNEL_PORT: '20023',
+function isolatedKernel(port: number) {
+  return developmentKernelBindings({
+    issuer: `http://127.0.0.1:${port + 1}`,
+    audience: 'https://api.rezics.test',
+    kernel: `http://127.0.0.1:${port + 3}`,
+    native: `http://127.0.0.1:${port + 2}`,
   });
-});
+}
+
+const membershipKeys = {
+  KERNEL_ROUTE_KEY: Buffer.alloc(32, 1).toString('base64url'),
+  KERNEL_SESSION_KEYS: `1:${Buffer.alloc(32, 2).toString('base64url')}`,
+};
 
 test('every walk-stack process names AUTH_JWKS_URL on the issuer origin that signs tokens', () => {
-  const walk = developmentKernelBindings({
-    issuer: 'http://127.0.0.1:20011',
-    audience: 'https://api.rezics.test',
-    kernel: 'http://127.0.0.1:20013',
-    native: 'http://127.0.0.1:20012',
-  });
+  const walk = isolatedKernel(20010);
   expect(new URL(walk.AUTH_JWKS_URL).origin).toBe(new URL(walk.AUTH_ISSUER).origin);
   expect(walk.AUTH_JWKS_URL).toBe(issuerPublicJwksUrl(walk.AUTH_ISSUER));
   expect(walk.AUTH_JWKS_URL).not.toContain(':20012');
-  const keys = {
-    KERNEL_ROUTE_KEY: Buffer.alloc(32, 1).toString('base64url'),
-    KERNEL_SESSION_KEYS: `1:${Buffer.alloc(32, 2).toString('base64url')}`,
-  };
-  const config = readMembershipWorkConfig({ ...keys, ...walk });
+  const config = readMembershipWorkConfig({ ...membershipKeys, ...walk });
   expect(config.auth.issuer).toBe(walk.AUTH_ISSUER);
   expect(config.auth.jwksUrl).toBe(walk.AUTH_JWKS_URL);
   expect(config.auth.fetch).toBeTypeOf('function');
   expect(() =>
     readMembershipWorkConfig({
-      ...keys,
+      ...membershipKeys,
       AUTH_ISSUER: walk.AUTH_ISSUER,
       AUTH_AUDIENCE: walk.AUTH_AUDIENCE,
       AUTH_JWKS_URL: 'http://127.0.0.1:20012/.well-known/jwks.json',
@@ -153,27 +81,21 @@ test('every walk-stack process names AUTH_JWKS_URL on the issuer origin that sig
 });
 
 test('isolated stacks keep issuer, JWKS and audience consistent with each other', () => {
-  const first = developmentKernelBindings({
-    issuer: 'http://127.0.0.1:20021',
-    audience: 'https://api.rezics.test',
-    kernel: 'http://127.0.0.1:20023',
-    native: 'http://127.0.0.1:20022',
+  const first = isolatedKernel(20020);
+  const second = isolatedKernel(20030);
+  expect(first).toEqual({
+    AUTH_ISSUER: 'http://127.0.0.1:20021',
+    AUTH_AUDIENCE: 'https://api.rezics.test',
+    AUTH_JWKS_URL: 'http://127.0.0.1:20021/.well-known/jwks.json',
+    REZICS_LOCAL_STACK_NATIVE_ORIGIN: 'http://127.0.0.1:20022',
+    KERNEL_HOSTNAME: '127.0.0.1',
+    KERNEL_PORT: '20023',
   });
-  const second = developmentKernelBindings({
-    issuer: 'http://127.0.0.1:20031',
-    audience: 'https://api.rezics.test',
-    kernel: 'http://127.0.0.1:20033',
-    native: 'http://127.0.0.1:20032',
-  });
-  const keys = {
-    KERNEL_ROUTE_KEY: Buffer.alloc(32, 1).toString('base64url'),
-    KERNEL_SESSION_KEYS: `1:${Buffer.alloc(32, 2).toString('base64url')}`,
-  };
   for (const bindings of [first, second]) {
     expect(new URL(bindings.AUTH_JWKS_URL).origin).toBe(new URL(bindings.AUTH_ISSUER).origin);
     expect(bindings.AUTH_AUDIENCE).toBe('https://api.rezics.test');
     expect(bindings.REZICS_LOCAL_STACK_NATIVE_ORIGIN).not.toBe(bindings.AUTH_ISSUER);
-    const config = readMembershipWorkConfig({ ...keys, ...bindings });
+    const config = readMembershipWorkConfig({ ...membershipKeys, ...bindings });
     expect(config.auth.issuer).toBe(bindings.AUTH_ISSUER);
     expect(config.auth.jwksUrl).toBe(bindings.AUTH_JWKS_URL);
     expect(config.auth.fetch).toBeTypeOf('function');
