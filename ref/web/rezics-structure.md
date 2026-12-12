@@ -83,6 +83,12 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 
 ## Discovery
 
+**Find an encyclopedia entry.** In Discover, open [Encyclopedia](../../apps/web/src/features/catalogue/README.md#encyclopedia).
+Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
+Contributors can check the history against current proposals, inspect a cited field and compare Global with
+the selection in a particular Context. The import queue is scoped to a source and a Context. Don't use its
+counts as an estimate of pending contributions across the encyclopedia.
+
 1. **Continue a discussion list.** After the three-item home preview,
    offer All discussions in the same Realm, with newest and hot order, continuation, exact thread links and
    return to the same result. Reuse the row design from [Global](../../apps/web/src/threads/publication-discussions.ts).
