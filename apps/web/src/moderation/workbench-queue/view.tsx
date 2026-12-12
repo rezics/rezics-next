@@ -542,16 +542,13 @@ export function WorkbenchView({
               boardId &&
               onAction &&
               search.queue === 'reports' &&
-              page.reports?.some((report) => !report.outcome) ? (
-                <div className="mb-4 rounded-xl bg-muted/40 p-4">
-                  <WorkbenchSelection
-                    controller={selection}
-                    boardId={boardId}
-                    reports={page.reports ?? []}
-                    onAction={onAction}
-                    {...(onRefresh ? { onRefresh } : {})}
-                  />
-                </div>
+              page.reports?.some((report) => report.outcome === null) ? (
+                <WorkbenchSelection
+                  controller={selection}
+                  boardId={boardId}
+                  onAction={onAction}
+                  {...(onRefresh ? { onRefresh } : {})}
+                />
               ) : null}
               <ul key={identity} className="min-w-0 divide-y divide-border">
                 {page.cases.map((item, index) => (

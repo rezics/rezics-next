@@ -29,7 +29,7 @@ const { act } = React;
 const { createRoot } = await import('react-dom/client');
 const { workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 const { readWorkbench } = await import('../src/moderation/workbench-queue/read');
-const { workbenchLoadedReports, createWorkbenchSelection, WorkbenchSelection } =
+const { createWorkbenchSelection, WorkbenchSelection } =
   await import('../src/moderation/workbench-selection');
 const { WorkbenchView } = await import('../src/moderation/workbench-queue/view');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -97,15 +97,36 @@ test('selection keeps original revision fields and excludes appeals, resolved ca
   );
   expect(page.reports[0]?.revisionId).toBe('revision-r1');
   expect(page.reports[1]?.resolvedAt).toBe('2026-10-02T00:00:00.000Z');
-  const loaded = workbenchLoadedReports(page.reports, search);
-  expect(loaded.map((report) => report.id)).toEqual([
+  const selection = createWorkbenchSelection(page.reports, search, () => true);
+  selection.selectLoaded();
+  expect(selection.getSnapshot().selected).toEqual([
     'r1',
     ...Array.from({ length: 18 }, (_, index) => `extra-${index}`),
   ]);
-  expect(loaded).toHaveLength(19);
-  expect(workbenchLoadedReports(page.reports, workbenchSearch({ place, queue: 'appeals' }))).toEqual([]);
-  expect(workbenchLoadedReports(page.reports, workbenchSearch({ place, queue: 'resolved' }))).toEqual([]);
-  expect(workbenchLoadedReports(page.reports, workbenchSearch({ scope: 'catalogue', queue: 'reports' }))).toEqual([]);
+  await selection.confirm(async () => ({ ok: true }));
+  expect(selection.getSnapshot().items).toEqual([]);
+  selection.review();
+  await selection.confirm(async () => ({ ok: true }));
+  expect(selection.getSnapshot().items[1]).toEqual({ reportId: 'extra-0', position: 3, state: 'dismissed' });
+  for (const address of [
+    { place, queue: 'appeals' },
+    { place, queue: 'resolved' },
+    { place, history: true },
+    { scope: 'catalogue', queue: 'reports' },
+    { scope: 'realm', container: place },
+  ]) {
+    const excluded = createWorkbenchSelection(page.reports, workbenchSearch(address), () => true);
+    excluded.selectLoaded();
+    expect(excluded.getSnapshot().selected).toEqual([]);
+  }
+});
+
+test('ambiguous report IDs cannot be dismissed twice', () => {
+  const selection = createWorkbenchSelection([pending('same'), pending('other'), pending('same')], search, () => true);
+  selection.toggle('same');
+  expect(selection.getSnapshot().selected).toEqual([]);
+  selection.selectLoaded();
+  expect(selection.getSnapshot().selected).toEqual(['other']);
 });
 
 test('review identifies the place and selected reports and keeps the original sender on exact retry', async () => {
@@ -113,15 +134,13 @@ test('review identifies the place and selected reports and keeps the original se
   let current = true;
   const commands: unknown[] = [];
   const controller = createWorkbenchSelection(reports, search, () => current);
-  controller.selectLoaded();
-  controller.toggle('r3');
-  expect(controller.getSnapshot().selected).toEqual(['r1', 'r2']);
+  controller.toggle('r2');
+  controller.toggle('r1');
   controller.review();
   const host = await mount(
     <WorkbenchSelection
       controller={controller}
       boardId={place}
-      reports={reports}
       onAction={async (command) => {
         commands.push(command);
         if (command.reportId === 'r1') return { ok: true };
@@ -129,16 +148,12 @@ test('review identifies the place and selected reports and keeps the original se
       }}
     />,
   );
-  expect(host.textContent).toContain(
-    m.moderation_workbench_selection_identity({ board: place, reports: 'r1, r2' }),
-  );
-  await act(async () => {
-    await controller.confirm(async (command) => {
-      commands.push(command);
-      if (command.reportId === 'r1') return { ok: true };
-      return { ok: false, state: 'conflict' };
-    });
-  });
+  const review = host.querySelector<HTMLElement>('[role="group"]')!;
+  expect(review.textContent).toContain(m.moderation_workbench_selection_identity({ board: place, reports: 'r1, r2' }));
+  const confirm = [...review.querySelectorAll('button')].find(
+    (button) => button.textContent === m.moderation_bulk_confirm({ count: 2 }),
+  )!;
+  await act(async () => confirm.click());
   const snapshot = controller.getSnapshot();
   expect(snapshot.items.map((item) => [item.reportId, item.state])).toEqual([
     ['r1', 'dismissed'],

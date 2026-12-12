@@ -41,11 +41,13 @@ function outcome(state: BulkItemState) {
 export function ReportsBulkControls({
   controller,
   snapshot,
+  reviewContext,
   onAction,
   onRefresh,
 }: {
   controller: ReportsBulkAction;
   snapshot: BulkSnapshot;
+  reviewContext?: string;
   onAction: ReportQueueAction;
   onRefresh?: () => Promise<void>;
 }) {
@@ -146,7 +148,7 @@ export function ReportsBulkControls({
       </ContentItemHeading>
       <div className="flex min-w-0 flex-col gap-3">
         {snapshot.phase === 'selecting' ? (
-          <>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <p aria-live="polite" className="text-sm">
               {m.moderation_bulk_selected({ count: snapshot.selected.length })}
             </p>
@@ -182,18 +184,24 @@ export function ReportsBulkControls({
                 {m.moderation_bulk_review()}
               </Button>
             </div>
-          </>
+          </div>
         ) : snapshot.phase === 'review' ? (
           <div
             ref={review}
             tabIndex={-1}
             role="group"
             aria-labelledby={`${id}-review`}
+            aria-describedby={reviewContext ? `${id}-selection` : undefined}
             className="flex min-w-0 flex-col gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
           >
             <ContentItemHeading id={`${id}-review`} level={3} className="text-base font-medium">
               {m.moderation_bulk_confirmation({ count: snapshot.selected.length })}
             </ContentItemHeading>
+            {reviewContext ? (
+              <p id={`${id}-selection`} className="select-text text-sm leading-relaxed wrap-anywhere">
+                {reviewContext}
+              </p>
+            ) : null}
             <div className="flex min-w-0 flex-wrap gap-2">
               <Button
                 type="button"
