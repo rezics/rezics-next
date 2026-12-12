@@ -16,6 +16,7 @@ import readSummaries from '../../src/semantic/summaries-read.sql';
 import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
 import { createRealAccess } from './real-access.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -313,6 +314,75 @@ test('inverse and forward relation pages return the shared display summary and o
   expect(concealed.body.relations[0]).toMatchObject({ target: book.id, label: '日本語 Work' });
   expect(concealed.body.relations[0]).not.toHaveProperty('date');
 });
+
+test('visitors open a work, compare its editions and keep the same evidence on a wider page', async () => {
+  const publicReader = createKernel({
+    pool: db.pool,
+    receiptKeys: testReceiptKeys(),
+    routeKey: new Uint8Array(32).fill(97),
+    tokens: ring,
+  });
+  const observer = observeSql(db.pool);
+  const path = `/v1/subjects/${pageTarget.id}`;
+  async function open(suffix: string) {
+    const response = await publicReader.handle(
+      new Request(`https://kernel.test${path}${suffix}`, { headers: { 'accept-language': 'en' } }),
+    );
+    const body = (await response.json()) as Record<string, any>;
+    expect(response.status, JSON.stringify(body)).toBe(200);
+    return body;
+  }
+  const offered = 12;
+  const order = new Map<number, string[]>();
+  try {
+    for (const limit of [4, 16, 20, 64]) {
+      const samples: number[][] = [];
+      let started = 0;
+      try {
+        while (started < offered) {
+          started++;
+          const offset = observer.records.length;
+          const start = performance.now();
+          const direct = await open('');
+          const opened = performance.now();
+          const first = observer.records.length;
+          const page = await open(`/links?property=schema%3AexampleOfWork&limit=${limit}`);
+          const end = performance.now();
+          expect(direct.subject.id).toBe(pageTarget.id);
+          const ids = page.links.map(({ subject }: { subject: string }) => subject) as string[];
+          expect(new Set(ids).size).toBe(limit);
+          expect(ids.every((id) => pageSources.includes(id))).toBe(true);
+          for (const [count, prefix] of order) expect(ids.slice(0, count)).toEqual(prefix);
+          order.set(limit, ids);
+          if (limit <= 20) {
+            expect(page.workReleaseCards.state).toBe('available');
+            expect(page.workReleaseCards.cards.map((card: any) => card.subject)).toEqual(ids);
+            for (const [index, card] of page.workReleaseCards.cards.entries()) {
+              expect(card.membership).toEqual(page.links[index].assertion);
+              expect(card.summary).toEqual(page.links[index].summary);
+              expect(card.fields['schema:inLanguage']).toEqual({ state: 'missing' });
+            }
+          } else expect(page.workReleaseCards).toEqual({ state: 'unavailable' });
+          samples.push([opened - start, first - offset, end - opened, observer.records.length - first]);
+        }
+      } finally {
+        console.info(
+          'character-editions',
+          JSON.stringify({
+            limit,
+            offered,
+            started,
+            failed: started - samples.length,
+            unissued: offered - started,
+            samples,
+          }),
+        );
+      }
+    }
+  } finally {
+    await observer.close();
+  }
+}, 60_000);
 
 test("a relation page's summaries are bounded by partitions touched", async () => {
   const report = await checkGrowth(db, {

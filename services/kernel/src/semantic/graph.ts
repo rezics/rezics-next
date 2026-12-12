@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import type { Release } from '@rezics/definitions';
+import { releaseDigest, type Release } from '@rezics/definitions';
+import { linkPageBinding } from './link-page-binding.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { encodeCursor } from '../tokens/cursor.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
@@ -100,45 +101,6 @@ function expansionsFor(
   return result;
 }
 
-function linkCursor(
-  ring: KeyRing,
-  languages: readonly string[],
-  row: ExpansionRow,
-  after: readonly (string | number)[],
-): string {
-  if (row.direction === 'out') {
-    return encodeCursor(
-      ring,
-      {
-        operation: 'subject.relations',
-        parameters: {
-          subject: row.node,
-          property: row.property,
-          context: NIL_UUID,
-          filter: null,
-          type: null,
-          language: languages.join(',') || null,
-        },
-      },
-      { epoch: row.epoch, after },
-    );
-  }
-  return encodeCursor(
-    ring,
-    {
-      operation: 'subject.links',
-      parameters: {
-        subject: row.node,
-        property: row.property,
-        filter: null,
-        type: null,
-        language: languages.join(',') || null,
-      },
-    },
-    { epoch: row.epoch, after },
-  );
-}
-
 async function readExpansions(
   client: PoolClient,
   options: {
@@ -191,6 +153,7 @@ export async function listSubjectGraph(
     limit: number;
     languages: readonly string[];
     release: Release;
+    releasePin?: string;
     authorizeSummary: SummaryDependencies['authorize'];
     authorize: (client: PoolClient) => Promise<boolean>;
   },
@@ -216,6 +179,7 @@ export async function listSubjectGraph(
     const edges: GraphEdge[] = [];
     const edgeKeys = new Set<string>();
     const truncated: TruncatedExpansion[] = [];
+    let cursorRelease = options.releasePin;
     let remaining = EDGE_LIMIT;
 
     for (let currentDepth = 1; currentDepth <= options.depth; currentDepth++) {
@@ -239,7 +203,16 @@ export async function listSubjectGraph(
             node: row.node,
             property: row.property,
             direction: row.direction,
-            cursor: linkCursor(ring, options.languages, row, after),
+            cursor: encodeCursor(
+              ring,
+              linkPageBinding(
+                row.direction,
+                { subject: row.node, property: row.property },
+                options.languages,
+                (cursorRelease ??= releaseDigest(options.release)),
+              ),
+              { epoch: row.epoch, after },
+            ),
           });
         }
         for (const entry of selected) {

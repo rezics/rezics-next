@@ -2800,6 +2800,7 @@ function subjectRoutes(
                 limit: query.limit ?? 12,
                 languages: languageRanges(request.headers.get('accept-language')),
                 release: active.release,
+                releasePin: active.digest,
                 authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 authorize: check,
               }),
@@ -2963,7 +2964,9 @@ function subjectRoutes(
         const caughtUp = await admission.run('normal', job, () =>
           waitForRelatedSubjectLinks(pool, seen, params.id, job.deadline),
         );
-        const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
+        const prepare = (permit?: AdmissionYield) =>
+          authorize({ ...resource, eligibility: subjectReadEligibility(resource) }, permit);
+        const check = await prepare();
         try {
           const { component, ...result } = await admission.run('normal', job, (permit) =>
             readStatementAs(pool, access(), actor, job.deadline, () =>
@@ -2984,6 +2987,9 @@ function subjectRoutes(
                 authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 authorize: check,
+                // A pending holder can outlive the first evidence. The retry
+                // runs under this admission and must use the original deadline.
+                prepareAuthorization: () => prepare(permit),
                 seen,
                 caughtUp,
               }),

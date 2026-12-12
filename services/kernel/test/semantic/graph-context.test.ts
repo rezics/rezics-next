@@ -7,6 +7,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const url = process.env.DATABASE_URL;
@@ -27,6 +28,7 @@ const actions = [
 const access = await createRealAccess(admin, { editor }, actions);
 const kernel = createKernel({
   pool,
+  receiptKeys: testReceiptKeys(),
   access: access.access,
   writeRate: access.writeRate,
   routeKey: new Uint8Array(32).fill(81),
@@ -156,10 +158,16 @@ test('the Global graph excludes community-only forward and inverse relations and
     const graph = await call('GET', `/v1/subjects/${anchor}/graph?${query}`);
     const continuations = [];
     for (const entry of graph.truncated) {
-      const page = await call(
-        'GET',
-        `/v1/subjects/${entry.node}/${entry.direction === 'out' ? 'relations' : 'links'}?property=${entry.property}&cursor=${encodeURIComponent(entry.cursor)}`,
-      );
+      const path = `/v1/subjects/${entry.node}/${entry.direction === 'out' ? 'relations' : 'links'}?property=${entry.property}&cursor=${encodeURIComponent(entry.cursor)}`;
+      const page = await call('GET', path);
+      if (direction === 'both' && depth === 1 && limit === 1) {
+        const wrongLanguage = await kernel.handle(
+          new Request(`http://kernel.test${path}&language=zh-Hant`, {
+            headers: { authorization: `Bearer ${access.bearer('editor')}` },
+          }),
+        );
+        expect(wrongLanguage.status).toBe(400);
+      }
       continuations.push({
         node: entry.node,
         property: entry.property,

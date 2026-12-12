@@ -21,6 +21,7 @@ import { readWorkReleaseCards, workReleaseCardLimit, type WorkReleaseCards } fro
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
+import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
@@ -1685,20 +1686,12 @@ export async function listSubjectLinks(
   const context = options.context ?? GLOBAL_CONTEXT;
   const range = { route, subject: options.subject, inbound: true, property: options.property };
   const languages = options.languages ?? languageRanges(null, options.language);
-  const binding = {
-    operation: 'subject.links',
-    parameters: {
-      subject: options.subject,
-      ...(context === GLOBAL_CONTEXT ? {} : { context }),
-      property: options.property,
-      filter: options.filter ?? null,
-      qualifierProperty: options.qualifier?.property ?? null,
-      qualifierValue: options.qualifier?.value ?? null,
-      type: options.type ?? null,
-      language: languages.join(',') || null,
-      release: options.releasePin ?? (options.release ? releaseDigest(options.release) : null),
-    },
-  };
+  const binding = linkPageBinding(
+    'in',
+    options,
+    languages,
+    options.releasePin ?? (options.release ? releaseDigest(options.release) : null),
+  );
   const release =
     options.type || options.filter
       ? (options.release ?? (await activeRelease(pool, undefined, deadline))?.release)
@@ -2136,18 +2129,7 @@ export async function listSubjectRelations(
   const context = options.context ?? GLOBAL_CONTEXT;
   const range = { route, subject: options.subject, inbound: false, property: options.property };
   const languages = options.languages ?? languageRanges(null, options.language);
-  const binding = {
-    operation: 'subject.relations',
-    parameters: {
-      subject: options.subject,
-      property: options.property,
-      context: options.context ?? NIL_UUID,
-      filter: options.filter ?? null,
-      type: options.type ?? null,
-      language: languages.join(',') || null,
-      release: options.releasePin ?? releaseDigest(options.release),
-    },
-  };
+  const binding = linkPageBinding('out', options, languages, options.releasePin ?? releaseDigest(options.release));
   let cursor: { epoch: number; after: CursorKey[] } | null = null;
   if (options.cursor !== undefined) {
     const decoded = decodeCursor(ring, binding, options.cursor);
