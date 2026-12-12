@@ -91,7 +91,9 @@ export const ChooseStarter: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(account).toHaveFocus());
     await expect(starter).toHaveTextContent(m.zones_create_choose());
-    await expect(main.getByText(m.zones_create_intro())).toBeVisible();
+    await expect(main.getByText(m.rwzonestart_guide())).toBeVisible();
+    await expect(main.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
+    await expect(main.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
@@ -147,10 +149,22 @@ export const CreatedReturn: Story = {
 export const Validation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    (await canvas.findByRole('button', { name: m.zones_create_submit() })).focus();
+    const starter = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
+    await selectSharedOption(starter, bookStarterLabel());
+    const name = canvas.getByRole('textbox', { name: m.zone_name_primary() });
+    const create = canvas.getByRole('button', { name: m.zones_create_submit() });
+    await expect(create).toBeDisabled();
+    await userEvent.type(name, '   ');
+    await expect(create).toBeDisabled();
+    canvas.getByRole('button', { name: m.rwzonestart_review() }).focus();
     await userEvent.keyboard('{Enter}');
-    expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_invalid());
-    await waitFor(() => expect(canvas.getByRole('combobox', { name: m.zones_create_starter() })).toHaveFocus());
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_invalid());
+    await waitFor(() => expect(name).toHaveFocus());
+    await userEvent.clear(name);
+    await userEvent.type(name, createdName);
+    await expect(create).toBeEnabled();
+    await expect(canvas.queryByRole('alert')).toBeNull();
   },
 };
 export const Names: Story = {
@@ -165,14 +179,17 @@ export const Names: Story = {
     await expect(canvas.getByRole('heading', { name: m.rw_curation_starter_pages() })).toBeVisible();
     await expect(canvas.getByText('/editions')).toBeVisible();
     await userEvent.type(name, 'Night Train · Reader editions');
+    const starter = canvas.getByRole('combobox', { name: m.zones_create_starter() });
+    await selectSharedOption(starter, m.zones_create_choose());
+    await expect(canvas.getByText(m.rwzonestart_resume())).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
     const game = starterChoices.find((choice) => choice.id === 'game')!;
-    await selectSharedOption(
-      canvas.getByRole('combobox', { name: m.zones_create_starter() }),
-      pickText(game.labels, getLocale()).text,
-    );
+    await selectSharedOption(starter, pickText(game.labels, getLocale()).text);
     await expect(canvas.getByText('/add-ons')).toBeVisible();
     await expect(canvas.queryByText('/editions')).toBeNull();
-    await expect(name).toHaveValue('Night Train · Reader editions');
+    await expect(name).toBeVisible();
+    await expect(name).toHaveValue(createdName);
     await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeEnabled();
   },
 };
@@ -202,7 +219,14 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_conflict());
-    expect(canvas.getByRole('button', { name: m.zones_create_review() })).toBeVisible();
+    const review = canvas.getByRole('button', { name: m.zones_create_review() });
+    await expect(review).toBeVisible();
+    await userEvent.click(review);
+    const starter = canvas.getByRole('combobox', { name: m.zones_create_starter() });
+    await waitFor(() => expect(starter).toHaveFocus());
+    await expect(canvas.getByRole('textbox', { name: m.zone_name_primary() })).toHaveValue(createdName);
+    await expect(canvas.getByText('/editions')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeEnabled();
   },
 };
 export const RejectedNames: Story = {
@@ -210,7 +234,12 @@ export const RejectedNames: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByRole('alert');
-    expect(await canvas.findByRole('textbox', { name: m.zone_name_primary() })).toHaveAttribute('aria-invalid', 'true');
+    const name = await canvas.findByRole('textbox', { name: m.zone_name_primary() });
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    const create = canvas.getByRole('button', { name: m.zones_create_submit() });
+    await expect(create).toBeDisabled();
+    await userEvent.type(name, ' · Winter');
+    await expect(create).toBeEnabled();
   },
 };
 export const UncertainRetry: Story = {
