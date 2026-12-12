@@ -522,12 +522,22 @@ export const PublicCommunity: Story = {
 
 const path = subjectViewHref(continuationSubject, 'en', 'editions').replace(/^\/en/, '');
 
+const continuedPath = `${path}?node=editions&cursor=continuation-next`;
+
 async function continuationReady(context: { canvasElement: HTMLElement }, later: boolean) {
   await pageReady(context);
-  const canvas = within(context.canvasElement);
-  await expect(canvas.getByText(later ? 'Later edition 3' : 'First edition 24')).toBeVisible();
-  const next = context.canvasElement.querySelector('a[data-slot="next-page"]');
-  await expect(next).toHaveAttribute('href', expect.stringContaining('?cursor=continuation-next'));
+  const stream = context.canvasElement.querySelector<HTMLElement>('[data-node="editions"]')!;
+  const canvas = within(stream);
+  await expect(await canvas.findByRole('link', { name: later ? 'Later edition 3' : 'First edition 12' })).toBeVisible();
+  const next = stream.querySelector<HTMLAnchorElement>('a[rel="next"]');
+  if (later) {
+    await expect(next).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'First edition 1' })).toBeNull();
+  } else {
+    const url = new URL(next!.href);
+    await expect(url.searchParams.get('node')).toBe('editions');
+    await expect(url.searchParams.get('cursor')).toBe('continuation-next');
+  }
 }
 
 export const Editions: Story = {
@@ -540,7 +550,7 @@ export const EditionsSecondPage: Story = {
   name: 'Editions, next page',
   tags: ['!dev'],
   play: (context) => continuationReady(context, true),
-  render: () => <PageStory visitor="Signed Out" path={`${path}?cursor=continuation-next`} />,
+  render: () => <PageStory visitor="Signed Out" path={continuedPath} />,
 };
 
 /** Connected route fixtures: assertions are authored, UNRUN in this source delivery. */

@@ -84,6 +84,11 @@ test("each subject view is its own server-rendered URL under the subject's addre
     { target: { subject: kokoro, view: 'details' }, languages },
     { target: { subject: kokoro }, languages },
   ]);
+  const overview = await renderPage(result.overview);
+  const title = subjectPageTitle(result.overview, 'en');
+  expect(overview.querySelector('h1')?.textContent).toBe(title);
+  const details = subjectViewHref({ id: kokoro, label: title }, 'en', 'details');
+  expect(overview.querySelector(`nav a[href="${details}"]`)?.textContent).toContain(viewTabLabels().names.details);
   expect(result.page.template).toEqual({ scope: 'base', key: 'schema:CreativeWork' });
   expect((await loaded(nikujaga, 'relations')).template).toEqual({ scope: 'type', key: 'schema:Recipe' });
   expect((await loaded(potato, 'relations')).template).toEqual({ scope: 'generic', key: null });
