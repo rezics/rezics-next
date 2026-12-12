@@ -1,0 +1,12 @@
+shape,rows,accounts,clean_pages,max_extra_mixed_or_empty,scalar_deletes,candidate_singles,candidate_runs,grouped_rows,max_run,candidate_deletes,saved
+clean,300,0,3,1,0,0,0,0,0,0,0
+mixed,300,1,2,2,100,1,2,99,50,3,97
+front,300,1,2,2,100,1,1,99,99,2,98
+last,300,1,2,2,100,1,1,99,99,2,98
+adjacent,300,3,2,2,100,3,3,97,48,6,94
+spaced,300,10,2,2,100,10,11,90,9,21,79
+seams,300,5,0,0,300,5,4,295,99,9,291
+replay,300,1,2,1,149,1,2,148,99,3,146
+alternating,300,50,2,2,100,100,0,0,0,100,0
+accounts,300,100,2,2,100,100,0,0,0,100,0
+long,6400,1,63,2,100,1,2,99,50,3,97

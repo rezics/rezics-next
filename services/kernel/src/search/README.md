@@ -2365,8 +2365,18 @@ Once Book moves, a continuation from the predecessor requires restart. [Discover
 After grace, [Discovery retirement](runner.ts) holds the physical writer lock through confirmation
 of removal and one ordered 100-key locator page. It locks the matching, still unbound retiring row
 for the statement. A busy row yields no progress. A page free of Accounts uses one keyed delete.
-A page with an Account keeps the ordered per-key erasure protocol outside the physical lock.
-Retirement still needs a new empty observation and a final transaction that proves no copies remain.
+Keep the lower and upper bounds of the selected tuples on the delete target as well as the exact
+join. A page with any Account vetoes this clean delete. Release physical custody before processing
+the selected keys in their original order.
+
+Every Account retains its own erasure-status observation, required late-item registration and resolution
+before its own deletion. Between Accounts a contiguous run of other kinds can commit together. A single
+key still uses its scalar operation. For a larger run lock only the exact tuples in page order. A missing
+or locked tuple withholds the whole run. Leave the suffix for an ordinary retry with a fresh observation.
+No row lock spans an Access operation. A lost response resumes on the next remaining page. Neither a
+partial claim nor a fully consumed mixed page proves retirement. Retirement still needs a new empty
+observation and a final transaction that proves no copies remain.
+[Mixed page evidence](../../../../docs/development/performance/shared-placement.md#retiring-mixed-pages-in-order)
 
 The [removal trigger](../../db/search/migrations/20261212183459_group_discovery_removal_cut.sql)
 uses the deleted rows of **one statement**. Group by the exact physical index and the existing

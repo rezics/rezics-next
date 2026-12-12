@@ -387,6 +387,90 @@ and a new directory, then [removal_cost.py](models/removal_cost.py) beside
 the exported tables. See [PostgreSQL transition relations](https://www.postgresql.org/docs/current/plpgsql-trigger.html)
 for the statement scope of the deleted rows.
 
+### Which side of the locator join is growing?
+
+On C, `mxktvk77-191eb1d3` kept the active sibling while retiring the old copy.
+In a separate [plan comparison](models/private/mxktvk77/range_plans.csv)
+every statement removed 100 keys inside a rolled-back subtransaction. Each order
+restored the page before the next observation. Look at target rows multiplied
+by loops, including join-filter losses. The selection was already bounded.
+
+| Keys | Target rows before → bounded, inherited statistics | Rejected joins before → bounded |
+| ---: | ---: | ---: |
+| 800 | 800 → 100 | 79,900 → 9,900 |
+| 2,500 | 100 → 100 | 0 → 0 |
+| 6,400 | 6,400 → 100 | 639,900 → 9,900 |
+| 12,800 | 12,800 → 100 | 1,279,900 → 9,900 |
+
+When the target scan visits all R remaining keys and tries all 100 candidates,
+the join rejects 100R − 100 comparisons. The [two-sided index bounds](https://www.postgresql.org/docs/current/indexes-multicolumn.html)
+keep the full equality with the selected tuple and narrow the removable range.
+At 12,800 both orders exposed 128 times fewer target rows. After fresh statistics
+all four sizes used 100 target rows on both paths. This observation applies to a
+particular plan and page, with no corresponding end-to-end ratio.
+
+In the separate [16 physical trials](models/private/mxktvk77/range_trials.csv),
+the 6,400-key rotation took 2,872 → 2,123 and 15,919 → 4,567 ms in opposite
+orders. At 2,500 the second pair went from 610 to 625 ms. The [slope](models/private/mxktvk77/range_cost.csv)
+on the first 6,400-key order decreased from +0.654 to −0.014 ms per remaining
+page. It predicted the opposite-order price poorly. The **mixed** page lost in both
+orders. In the two bounded trials at 300 keys, 100 scalar autocommits outside
+physical custody consumed 3,009/3,033 and 675/691 ms of the mixed worker turn.
+Price those directly.
+
+### Retiring mixed pages in order
+
+For A Accounts in a selected page and nonempty intervening runs of lengths L,
+the old locator statements cost A + sum(L). The [new prediction](models/private/mxkv8nqc/shapes.csv)
+is A + count(L). Never collect through an Account boundary. With a lost reply,
+restart at the first remaining tuple and price the new page layout. A 49-key
+prefix can disappear together before a lost reply. A scalar can lose only its
+first key at that injection point. The next mixed page is different in those cases.
+Include the original failure in both.
+
+C `mxkv8nqc-494d6aa0` reconciled [44/44 rotations](models/private/mxkv8nqc/manifest.csv)
+on the same bounded clean path, including all 37,600 old keys. Every prediction
+for scalar and grouped mixed submissions matched. Each arm made 346 Account
+checks. The [full trials](models/private/mxkv8nqc/trials.csv) include checks on
+the sibling, the resulting revision cut, failure replay, the physical identity
+and the separate terminal observation. Times below are full rotation ms.
+
+| Layout | Mixed locator statements | Control first | Grouping first, control → grouped |
+| --- | ---: | ---: | ---: |
+| 300, Account at 149 | 100 → 3 | 1,135 → 445 | 1,123 → 420 |
+| Ten spaced Accounts | 100 → 21 | 1,213 → 556 | 1,121 → 566 |
+| Five across page boundaries | 300 → 9 | 3,446 → 454 | 2,586 → 441 |
+| Lost committed reply | 149 → 3 | 1,596 → 533 | 2,847 → 550 |
+| Alternating | 100 → 100 | 1,213 → 1,212 | 1,017 → 1,156 |
+| All Accounts on one page | 100 → 100 | 1,228 → 1,049 | 1,139 → 1,221 |
+| 6,400, Account at 149 | 100 → 3 | 2,790 → 2,921 | 2,198 → 1,897 |
+
+Of [16 paired trials](models/private/mxkv8nqc/pairs.csv) with positive savings
+predicted, all 16 reduced mixed work in ms, total worker time and process CPU.
+Elapsed improved in 15. Including clean and dense controls, worker time fell from
+24.58 to 8.15 s and elapsed from 32.34 to 16.31 s. SQL calls went from 4,295 to
+2,297. The 2,000 locator statements saved differ from this total by two. Timer
+and custody work vary. Physical lock time rose from 3.23 to 3.87 s. The conservative
+sum of statement duration times selected row count rose from 20.63 to 22.01 row
+seconds. It overstates overlap and cannot measure waiters. The maximum grouped
+statement took 15.51 ms.
+
+[PostgreSQL row skipping](https://www.postgresql.org/docs/current/sql-select.html)
+can return only part of the locked set. Require **every** exact key before deleting
+the run. Defer a missing or locked key and all later Accounts to a new ordinary
+turn. Never use that outcome as an empty observation. A persistent blocker can
+delay progress. These trials have no competing row writer. Compare shorter intervals
+under a competing update and record actual unavailable keys, late-item resolution,
+lost replies and retry time before drawing a placement conclusion.
+
+For the range comparison run [removal_range.py](models/removal_range.py) with
+the directory containing both ledgers and a new output directory. For the mixed
+comparison use [retirement_runs.py](models/retirement_runs.py) with a new
+directory and optional `--historic` pointing to the prior retirement ledger.
+[retirement_runs_receipt.py](models/retirement_runs_receipt.py) takes the new
+retirement ledger, a new directory and `--overlay` pointing to the captured change.
+It emits per-phase charges in addition to the published tables.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.

@@ -3,13 +3,14 @@
 import csv
 import sys
 
+from removal_receipt import SEQUENCE
 from retirement_projection import elapsed, threshold, turns
 from fleet_placement import HERE, load
 
 
-def steady(records, shape, slot):
+def steady(records, shape, slot, sequence=SEQUENCE):
     """Exclude setup, the physical deletion, empty probes and mixed pages."""
-    arm = 'statement' if slot in (1, 2) else 'row'
+    arm = sequence[slot]
     matching = [row for row in records if row['shape'] == shape and int(row['slot']) == slot]
     if not matching or matching[-1]['remaining'] != '0' or matching[-1]['finalCommits'] != '1':
         raise ValueError('Incomplete removal')
@@ -41,29 +42,37 @@ def fit(rows):
     return y, y - x*slope, slope
 
 
-def models(records):
+def models(records, sequence=SEQUENCE):
     fleet = next(r for r in load(HERE, 'fleet_retirement')
                  if r['case']=='all_roots' and int(r['objects'])==10**10)
     total_pages = int(fleet['pages'])
     limit = threshold(total_pages)
     for train, hold in ((0, 3), (1, 2)):
-        const, floor, slope = fit(steady(records, 'long', train))
+        training = steady(records, 'long', train, sequence)
+        if len(training) < 2:
+            # Preserve the observations, but do not estimate a slope from one turn.
+            const = average(training, 2) if training else None
+            floor = slope = None
+        else:
+            const, floor, slope = fit(training)
         for slot in (train, hold):
             for shape in ('long', 'clean'):
-                rows = steady(records, shape, slot)
+                rows = steady(records, shape, slot, sequence)
                 n = sum(r[0] for r in rows)
-                sql, ms = average(rows, 2), average(rows, 3)
+                sql, ms = (average(rows, 2), average(rows, 3)) if n else (None, None)
                 def mae(b, a):
+                    if not n or b is None:
+                        return None
                     return sum(w*abs(b+a*x-y) for w, x, y, _ in rows) / n
-                yield dict(arm='row' if train==0 else 'statement', slot=slot, shape=shape,
+                yield dict(arm=sequence[slot], slot=slot, shape=shape,
                            fit=int(slot==train and shape=='long'), steady_turns=len(rows), pages=n,
-                           sql_ms=sql, measured_ms=ms, non_page_sql_ms=ms-sql,
+                           sql_ms=sql, measured_ms=ms, non_page_sql_ms=ms-sql if n else None,
                            constant=const, intercept=floor, slope=slope,
                            constant_mae=mae(const, 0), size_mae=mae(floor, slope),
-                           hours_if_flat=elapsed(total_pages, ms)/3_600_000,
-                           hours_if_page_sql_free=elapsed(total_pages, ms-sql)/3_600_000,
-                           budget_ms=limit, remaining_after_free_ms=ms-sql-limit,
-                           bursts_if_flat=turns(total_pages, ms))
+                           hours_if_flat=elapsed(total_pages, ms)/3_600_000 if n else None,
+                           hours_if_page_sql_free=elapsed(total_pages, ms-sql)/3_600_000 if n else None,
+                           budget_ms=limit, remaining_after_free_ms=ms-sql-limit if n else None,
+                           bursts_if_flat=turns(total_pages, ms) if n else None)
 
 
 if __name__ == '__main__':
