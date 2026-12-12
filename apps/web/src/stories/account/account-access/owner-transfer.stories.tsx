@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { findGrantAction } from './grant-action';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ResourceAccessPage } from '../../../accounts/resource-access/page';
 import { transferOwner, realmOwnerRole } from '../../../accounts/resource-access/owner-transfer.ts';
@@ -89,25 +90,37 @@ const meta = {
 } satisfies Meta<typeof Example>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-async function confirm(canvasElement: HTMLElement) {
+async function openTransferReview(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.access_grant_actions() }));
-  await userEvent.click(await screen.findByText(m.access_transfer_owner(), { selector: '[role="menuitem"], button' }));
-  const handle = canvas.getByLabelText(m.access_handle());
-  await userEvent.type(handle, 'aki{Enter}');
-  await waitFor(() => expect(canvas.getByRole('button', { name: m.access_transfer_owner() })).toBeEnabled());
-  await userEvent.click(canvas.getByRole('button', { name: m.access_transfer_owner() }));
-  const dialog = within(await screen.findByRole('alertdialog'));
+  await userEvent.click(await findGrantAction(m.access_transfer_owner()));
+  const editor = within(await canvas.findByRole('region', { name: m.access_transfer_owner() }));
+  const transfer = editor.getByRole('button', { name: m.access_transfer_owner() });
+  await expect(transfer).toBeDisabled();
+  await userEvent.type(editor.getByLabelText(m.access_handle()), 'aki{Enter}');
+  await waitFor(() => expect(transfer).toBeEnabled());
+  await userEvent.click(transfer);
+  const element = await screen.findByRole('alertdialog', { name: m.access_transfer_owner() });
+  const dialog = within(element);
   await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
-  await expect(dialog.getByText(/Mira/)).toHaveTextContent('Aki');
+  await expect(dialog.getByText(readerId, { selector: 'dd' })).toBeVisible();
+  await expect(dialog.getByText(snapshot.grants[0]!.valid, { selector: 'dd' })).toBeVisible();
+  return element;
+}
+
+async function confirm(canvasElement: HTMLElement) {
+  const dialog = within(await openTransferReview(canvasElement));
+  const decision = m.access_transfer_confirm({ source: 'Mira (@mira)', recipient: 'Aki (@aki)' });
+  await expect(dialog.getByText(decision, { exact: false })).toBeVisible();
   await userEvent.click(dialog.getByRole('button', { name: m.access_transfer_owner() }));
 }
 export const TransferOwnership: Story = {
   play: async ({ canvasElement }) => {
     await confirm(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved());
-    await expect(canvas.getByText('Aki', { exact: true })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved()));
+    await expect(await canvas.findByRole('heading', { level: 3, name: 'Aki' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { level: 3, name: 'Mira' })).toBeNull();
   },
 };
 export const LostResponse: Story = {
@@ -115,9 +128,9 @@ export const LostResponse: Story = {
   play: async ({ canvasElement }) => {
     await confirm(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.access_uncertain());
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(m.access_uncertain()));
     await userEvent.click(canvas.getByRole('button', { name: m.access_retry_operation() }));
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved());
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved()));
   },
 };
 export const AuthorityLost: Story = {
@@ -125,21 +138,16 @@ export const AuthorityLost: Story = {
   play: async ({ canvasElement }) => {
     await confirm(canvasElement);
     const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.access_denied())).toBeVisible();
     await expect(canvas.queryByText('Mira', { exact: true })).not.toBeInTheDocument();
+    await expect(canvas.queryByText(m.access_acting_as({ name: 'Mira' }))).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.access_grant_actions() })).not.toBeInTheDocument();
   },
 };
 
 // Illustrative current review, not a native transfer or a recorded capture.
 async function review({ canvasElement }: { canvasElement: HTMLElement }) {
-  const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: m.access_grant_actions() }));
-  await userEvent.click(await screen.findByText(m.access_transfer_owner(), { selector: '[role="menuitem"], button' }));
-  const handle = canvas.getByLabelText(m.access_handle());
-  await userEvent.type(handle, 'aki{Enter}');
-  await waitFor(() => expect(canvas.getByRole('button', { name: m.access_transfer_owner() })).toBeEnabled());
-  await userEvent.click(canvas.getByRole('button', { name: m.access_transfer_owner() }));
-  const element = await screen.findByRole('alertdialog');
+  const element = await openTransferReview(canvasElement);
   const dialog = within(element);
   await expect(dialog.getByText(m.access_identity_resource_id())).toBeVisible();
   for (const value of [

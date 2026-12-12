@@ -54,6 +54,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { within, userEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
+const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { OwnerTransferForm } = await import('../src/accounts/resource-access/owner-transfer.tsx');
 const { realmOwnerRole, transferOwner } = await import('../src/accounts/resource-access/owner-transfer.ts');
 const { m } = await import('../src/paraglide/messages.js');
@@ -261,9 +262,7 @@ test('organization and unnamed Realm owner/member groups keep human qualificatio
 async function selectTransfer() {
   const canvas = within(host);
   await act(async () => user.click(canvas.getByRole('button', { name: m.access_grant_actions() })));
-  const item = await within(window.document.body as unknown as HTMLElement).findByText(m.access_transfer_owner(), {
-    selector: '[role="menuitem"], button',
-  });
+  const item = await findGrantAction(m.access_transfer_owner());
   await act(async () => user.click(item));
 }
 async function reviewTransfer() {
@@ -525,7 +524,7 @@ test('a newly read-only grant loses its reviewed editor even if the interval and
   await show(<ResourceAccessPage initial={{ status: 'ready', page: structuredClone(page) }} io={io} />);
   const canvas = within(host);
   await act(async () => user.click(canvas.getByRole('button', { name: m.access_grant_actions() })));
-  const edit = await within(document.body).findByText(m.access_edit_grant(), { selector: '[role="menuitem"], button' });
+  const edit = await findGrantAction(m.access_edit_grant());
   await act(async () => user.click(edit));
   await act(async () => user.click(canvas.getByRole('button', { name: m.access_review_title() })));
   expect(document.activeElement).toBe(canvas.getByRole('heading', { name: m.access_review_title() }));

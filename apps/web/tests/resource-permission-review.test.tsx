@@ -27,6 +27,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { within, userEvent, fireEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
+const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   await window.happyDOM.close();
@@ -57,9 +58,7 @@ test('permission filtering, review, and confirmation preserve exact native actio
     await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    const command = await within(document.body).findByText(m.access_edit_grant(), {
-      selector: '[role="menuitem"], button',
-    });
+    const command = await findGrantAction(m.access_edit_grant());
     await act(async () => user.click(command));
 
     let permission = canvas.getByLabelText(m.access_action());
@@ -266,9 +265,7 @@ test('a native conflict refreshes the visible row and requires a fresh review', 
   const editCurrent = async () => {
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    const command = await within(document.body).findByText(m.access_edit_grant(), {
-      selector: '[role="menuitem"], button',
-    });
+    const command = await findGrantAction(m.access_edit_grant());
     await act(async () => user.click(command));
     return canvas.getByLabelText(m.access_action());
   };
@@ -335,9 +332,7 @@ test('removal review names the exact direct permission or returned role bundle b
       await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
       const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
       await act(async () => user.click(row.getByRole('button', { name: m.access_grant_actions() })));
-      const command = await within(document.body).findByText(m.access_revoke(), {
-        selector: '[role="menuitem"], button',
-      });
+      const command = await findGrantAction(m.access_revoke());
       await act(async () => user.click(command));
       const dialog = within(within(window.document.body as unknown as HTMLElement).getByRole('alertdialog'));
       expect(
