@@ -398,6 +398,61 @@ not prove that the exact new query can attach. Prefer a verified, covering
 [population](unified-capacity.md#sharing-a-verified-population-across-name-orders) and
 price the extra retained contexts before increasing the number of readers.
 
+### Physical pressure after population reuse
+
+A `mxjv429d-397cc0e1` restored `32c29d0557f3a` with the 14-key population from
+`5cfbae1101da1`. It added both name-order dependencies to the worker's ranked enrollment.
+The [receiver](models/names_progress.csv) reached home 4,096 for the enlarged proof and
+the separate 10-key Home registration before the first sample. The [custody ledger](models/names_pressure.csv)
+distinguishes immediate parents from descendants. At the 50 s sample there were 301 open
+observations and 299 with publication ancestry. Four named the enlarged parent directly.
+Do not attribute all 299 to a direct attachment or equate observations with engine slots.
+
+**Withhold the change.** The [public offer](models/names_visits.csv) ended with 891 correct
+visits out of 1,441. An extra boundary Home counts. There were 408 HTTP 503s and 142 wrong
+Home responses with HTTP 200. Only 244 correct visits met their elapsed budgets, compared
+with 236 in the earlier ordinary control. Different fresh seeds and the diagnostic overlay
+preclude a matched estimate of the treatment effect. Use the within-offer change and native
+errors to identify the immediate bottleneck.
+
+| Journey | Correct / offered | Valid p50 / p95 / p99 ms | Correct within budget |
+| --- | ---: | ---: | ---: |
+| Home | 99 / 241 | 154 / 1,055 / 1,954 | 0 |
+| Direct Subject | 240 / 240 | 11 / 30 / 181 | 235 |
+| Composed page | 240 / 240 | 168 / 257 / 2,011 | 3 |
+| Kind | 98 / 240 | 200 / 1,099 / 2,081 | 0 |
+| Text | 117 / 240 | 219 / 620 / 1,750 | 6 |
+| Pagination | 97 / 240 | 373 / 1,683 / 2,807 | 0 |
+
+Split by completion time relative to the first inventory clock. In the first 50 s the
+candidate delivered 590/599 correct versus [375/598](models/owner_pressure.csv) previously.
+After that it delivered **301/842** versus 559/842. No further Home, Kind or paginated
+visit succeeded. Only 21 more Text visits succeeded. All remaining Subject and composed
+page visits succeeded. Count 200 page redirects and 75,813 Page SQL statements in the
+[listener ledger](models/names_routes.csv). The [listener alone](models/names_resources.csv)
+averaged 0.582 cores and peaked at 771 MiB.
+
+The [engine inventory](models/names_contexts.csv) rose from two to 243 at 40 s. The first
+native capacity rejection completed at 49.521 s. At 50.007 s all 300 contexts were occupied.
+There were 380 successful POSTs, 81 successful DELETEs and 545 POST 429s with capacity
+and circuit indicators. A single visit can involve several physical attempts. At 150 s
+298 contexts and 545 uncertain claims remained. A refusal after dispatch cannot substitute
+for an exact negative ownership receipt. See [lease costs](unified-capacity.md#physical-readers-once-admission-succeeds).
+
+The ordered arm never passed the Book current-proof check in the 650 s seed window.
+All 1,440 planned visits were unissued. The run exited 1. The first packing attempt had
+also ended before admission, with zero observations. The subsequent writer arm used the
+same restored seed as the ordinary arm. During a 20 s offer at 60/s it issued 1,200/1,200.
+Timely Detail, Search and Create were 899/900, 79/180 and 102/120. One Detail was late.
+The [stage ledger](models/names_stages.csv) gives successful nearest-rank p50/p95/p99
+of 39/161/203, 664/1,254/1,635 and 138/1,665/1,841 ms. The issuer aggregates in the
+listener ledger interpolate quantiles separately. Of 180 initial searches 47 were
+unavailable. Of 133 continuations 23 were unavailable and 31 required restart. No exact
+visit met 100 ms. All 102 commits were durable, replay succeeded and both physical
+owners covered them by drain. The twenty queue samples peaked at 24/17 with oldest
+observed ages 528/395 ms. The [writer](models/names_cost.csv) recorded 345 serialization
+errors across original and auxiliary HTTP work. This is a short diagnostic only.
+
 ### A fixed mix below the target
 
 The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,
