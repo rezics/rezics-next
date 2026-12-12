@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { Pool, PoolClient } from 'pg';
-import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
-import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { hostedReadingFixture } from './support/hosted-reading-fixture.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
-import type { HostedReadingAddress, HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
+import type { HostedChapterAddress, HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
 
 setDefaultTimeout(180_000);
 
-let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
+let f: Awaited<ReturnType<typeof hostedReadingFixture>>;
 beforeAll(async () => {
-  f = await hostedChaptersFixture();
+  f = await hostedReadingFixture();
 });
 afterAll(async () => {
   await f?.close();
@@ -18,7 +18,7 @@ afterAll(async () => {
 
 type ControlledCall = {
   operation: 'metadata' | 'exact';
-  address: HostedReadingAddress;
+  address: HostedChapterAddress;
   finish(beforeResolve?: () => Promise<void>): Promise<void>;
 };
 
@@ -157,20 +157,7 @@ function changePartitionAfterCheckpointSelection(pool: Pool, subjectId: string, 
 test('point resume and metadata bind saved and empty results to the current owner home', async () => {
   const ownerId = f.native.system.actors.other.actor.accountId;
   const ownerRoute = routeOf(ownerId)!;
-  let subjectKey = crypto.randomUUID();
-  while (
-    anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${subjectKey}`) !==
-    ownerRoute
-  )
-    subjectKey = crypto.randomUUID();
-  const createdSubject = await f.native.call(
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: `Hosted point ${crypto.randomUUID()}` } },
-    { key: subjectKey },
-  );
-  expect(createdSubject.status).toBe(201);
-  const subjectId = createdSubject.value.id as string;
+  const subjectId = await f.subjectOnRoute(ownerRoute);
 
   const chapter = await f.native.thread('published', fromPlainText('Exact saved point chapter'));
   const target = f.target(chapter);
@@ -203,6 +190,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     { subjectIds: [subjectId] },
   );
   expect(association.status).toBe(200);
+  await f.projectSubjectThread(f.threadId);
   const saved = await f.native.call(
     'PUT',
     '/v1/libraryHostedReading',
@@ -220,6 +208,8 @@ test('point resume and metadata bind saved and empty results to the current owne
     { other: true, key: crypto.randomUUID() },
   );
   expect(saved.status).toBe(200);
+  const { documentPosition, ...chapterAddress } = saved.value.address;
+  expect(documentPosition).toEqual({ blockId: 'keep-this-position', offset: 27 });
 
   const partitionNo = partitionOf(ownerRoute);
   const accountBefore = await f.native.pool.query<{ state: string; minimum_authn_epoch: string }>(
@@ -255,7 +245,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     const resumePending = ownerRead(getPath);
     await controlled.waitForCalls(1);
     expect(controlled.calls[0]!.operation).toBe('exact');
-    expect(controlled.calls[0]!.address).toEqual(saved.value.address);
+    expect(controlled.calls[0]!.address).toStrictEqual(chapterAddress);
     await controlled.calls[0]!.finish();
     const resumed = await resumePending;
     expect(resumed.status).toBe(200);
@@ -265,7 +255,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     const metadataPending = ownerRead(metadataPath);
     await controlled.waitForCalls(2);
     expect(controlled.calls[1]!.operation).toBe('metadata');
-    expect(controlled.calls[1]!.address).toEqual(saved.value.address);
+    expect(controlled.calls[1]!.address).toStrictEqual(chapterAddress);
     await controlled.calls[1]!.finish();
     const metadata = await metadataPending;
     expect(metadata.status).toBe(200);

@@ -83,7 +83,7 @@ import { parseProgressSessionJournalPatch } from './progress-journal.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import { peekHostedReadingPort } from './hosted-reading-bind.ts';
 import { validateHostedProgressSource } from './hosted-reading-validate.ts';
-import type { HostedProgressSource } from './contract/hosted-reading.ts';
+import { hostedChapterAddress, type HostedProgressSource } from './contract/hosted-reading.ts';
 
 type Dependencies = { pool: Pool; access: Access; tokens: KeyRing; clock?: KernelClock };
 type Page = { limit?: number; cursor?: string; origin?: string; language?: string };
@@ -99,7 +99,7 @@ async function admitHostedProgressSource(
   if (!content?.validateMetadataSelection) throw new AccessUnavailableError('overloaded');
   const result = await content.validateMetadataSelection(
     actor,
-    { ...source, subjectId, documentPosition: null },
+    { ...hostedChapterAddress(source), subjectId },
     deadline,
   );
   if (!result.ok) return undefined;

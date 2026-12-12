@@ -9,20 +9,35 @@ import {
 } from '../hosted-chapters-reads.ts';
 import type { HostedDependencies } from '../hosted-chapters-model.ts';
 import { hasHostedReadingSubjectAssociation } from '../hosted-reading-association.ts';
-import type {
-  HostedReadingAddress,
-  HostedReadingMetadata,
-  HostedReadingPort,
-  HostedReadingResume,
-  HostedReadingValidation,
-} from '../../library/contract/index.ts';
-import { hostedReadingSelectionShape, hostedReadingUnavailable } from '../hosted-reading-shape.ts';
+import {
+  hostedChapterAddress,
+  type HostedChapterAddress,
+  type HostedReadingMetadata,
+  type HostedReadingPort,
+  type HostedReadingResume,
+  type HostedReadingValidation,
+} from '../../library/contract/hosted-reading.ts';
+import { hostedReadingUnavailable } from '../hosted-reading-shape.ts';
 
 export {
   hostedReadingPositionIsBounded,
   hostedReadingSelectionShape,
   hostedReadingUnavailable,
 } from '../hosted-reading-shape.ts';
+
+function hostedChapterShape(address: HostedChapterAddress): boolean {
+  return (
+    typeof address.catalogueId === 'string' &&
+    typeof address.publicationRevisionId === 'string' &&
+    typeof address.occurrenceId === 'string' &&
+    typeof address.targetPostId === 'string' &&
+    typeof address.targetRevisionId === 'string' &&
+    (address.bodyLanguage === undefined ||
+      (typeof address.bodyLanguage === 'string' && canonicalLanguageKey(address.bodyLanguage) === address.bodyLanguage)) &&
+    typeof address.targetSha256 === 'string' &&
+    /^[0-9a-f]{64}$/.test(address.targetSha256)
+  );
+}
 
 function unavailable(occurrenceId: string, kind: HostedReadingResume['kind'] = 'unknown'): HostedReadingResume {
   return hostedReadingUnavailable(occurrenceId, kind);
@@ -31,7 +46,7 @@ function unavailable(occurrenceId: string, kind: HostedReadingResume['kind'] = '
 async function resolve(
   deps: HostedDependencies,
   actor: Actor,
-  address: HostedReadingAddress,
+  address: HostedChapterAddress,
   deadline: number,
 ): Promise<HostedReadingResume> {
   try {
@@ -50,7 +65,8 @@ async function resolve(
       { actor, deadline },
     );
     const occurrence = result.value.occurrence;
-    if (result.value.revisionId !== address.publicationRevisionId) return unavailable(address.occurrenceId);
+    if (result.value.revisionId !== address.publicationRevisionId || occurrence.occurrenceId !== address.occurrenceId)
+      return unavailable(address.occurrenceId);
     if (occurrence.availability !== 'available' || occurrence.kind !== 'chapter' || !result.value.document)
       return unavailable(address.occurrenceId, occurrence.kind);
     if (
@@ -122,7 +138,7 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       }
     },
     async validateSelection(actor, selection, deadline): Promise<HostedReadingValidation> {
-      if (!hostedReadingSelectionShape(selection)) return { ok: false, reason: 'invalid_selection' };
+      if (!hostedChapterShape(selection)) return { ok: false, reason: 'invalid_selection' };
       if (
         !(await hasHostedReadingSubjectAssociation(
           deps,
@@ -136,23 +152,12 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       const resume = await resolve(deps, actor as Actor, selection, deadline);
       if (resume.availability !== 'available')
         return { ok: false, reason: resume.kind === 'unknown' ? 'not_found' : 'unavailable' };
-      return {
-        ok: true,
-        address: {
-          catalogueId: selection.catalogueId,
-          publicationRevisionId: selection.publicationRevisionId,
-          occurrenceId: selection.occurrenceId,
-          targetPostId: resume.target.postId,
-          targetRevisionId: resume.target.revisionId,
-          targetSha256: resume.target.sha256,
-          ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
-          documentPosition: selection.documentPosition,
-        },
-      };
+      return { ok: true, address: hostedChapterAddress(selection) };
     },
     async validateMetadataSelection(actor, selection, deadline) {
-      if (!hostedReadingSelectionShape(selection)) return { ok: false, reason: 'invalid_selection' };
-      const { subjectId, ...address } = selection;
+      if (!hostedChapterShape(selection)) return { ok: false, reason: 'invalid_selection' };
+      const { subjectId } = selection;
+      const address = hostedChapterAddress(selection);
       if (!(await hasHostedReadingSubjectAssociation(deps, actor as Actor, subjectId, address.catalogueId, deadline)))
         return { ok: false, reason: 'unavailable' };
       const metadata = await port.readMetadata(actor, address, deadline);
@@ -166,11 +171,11 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       };
     },
     async resolveExact(actor, address, deadline): Promise<HostedReadingResume> {
-      if (!hostedReadingSelectionShape(address)) return unavailable(address.occurrenceId);
+      if (!hostedChapterShape(address)) return unavailable(address.occurrenceId);
       return resolve(deps, actor as Actor, address, deadline);
     },
     async readMetadata(actor, address, deadline): Promise<HostedReadingMetadata> {
-      if (!hostedReadingSelectionShape(address)) return hostedReadingUnavailable(address.occurrenceId);
+      if (!hostedChapterShape(address)) return hostedReadingUnavailable(address.occurrenceId);
       try {
         const result = await resolveHostedOccurrenceMetadata(
           deps,
@@ -187,7 +192,10 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           { actor: actor as Actor, deadline },
         );
         const occurrence = result.value.occurrence;
-        if (result.value.revisionId !== address.publicationRevisionId)
+        if (
+          result.value.revisionId !== address.publicationRevisionId ||
+          occurrence.occurrenceId !== address.occurrenceId
+        )
           return hostedReadingUnavailable(address.occurrenceId);
         if (occurrence.availability !== 'available')
           return hostedReadingUnavailable(address.occurrenceId, occurrence.kind);
