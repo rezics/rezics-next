@@ -13,6 +13,7 @@ import { referenceCopy } from './reference-copy';
 import { referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspection, ReferenceInspector } from './reference-read';
 import { inspectKnowledgePublicReferenceRequest } from './reference-server';
+import { PrivateSourceComparison } from './public-comparison';
 
 export const referenceControl = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start leading-snug';
 export const referenceInput = 'min-w-0 w-full max-w-full text-foreground';
@@ -347,6 +348,24 @@ export function KnowledgeReferenceList({
           ) : result?.state === 'ready' ? (
             <div className="min-w-0 space-y-3">
               <h4 className="font-semibold [overflow-wrap:anywhere]">{result.title}</h4>
+              {privateTargets &&
+                activeWorkspace?.context.notebookId === null &&
+                reference.target?.kind === 'revision' &&
+                result.mediaSelection?.representation === 'public' &&
+                result.publicBodyDigest && (
+                  <PrivateSourceComparison
+                    source={result.mediaSelection}
+                    locale={locale}
+                    citation={{
+                      blockId,
+                      bodyDigest: result.publicBodyDigest,
+                      onSourceLost: () => {
+                        if (current.current.context !== activeWorkspace.context) return;
+                        setWorkspace({ ...activeWorkspace, result: { state: 'unavailable' } });
+                      },
+                    }}
+                  />
+                )}
               {blockId !== undefined && (
                 <Button type="button" variant="outline" className={referenceControl} onClick={jumpToBlock}>
                   {m.knowledge_reference_jump({}, { locale: locale as never })}
