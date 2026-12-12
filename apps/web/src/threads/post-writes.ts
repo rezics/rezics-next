@@ -43,23 +43,17 @@ export type StartThreadInput = StartThreadBase &
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
 export function discussionSubjectIds(input: object): string[] {
-  if ('subjectIds' in input) {
-    const ids = input.subjectIds;
-    if (('subjectId' in input && !('placeId' in input)) || !Array.isArray(ids) || ids.length > 128)
+  if ('subjectId' in input && !('placeId' in input)) throw new Error('Invalid discussion subject');
+  if (!('subjectIds' in input)) return [];
+  const ids = input.subjectIds;
+  if (!Array.isArray(ids) || ids.length > 128) throw new Error('Invalid discussion subjects');
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (typeof id !== 'string' || !nativeSubjectId.test(id) || seen.has(id))
       throw new Error('Invalid discussion subjects');
-    const seen = new Set<string>();
-    for (const id of ids) {
-      if (typeof id !== 'string' || !nativeSubjectId.test(id) || seen.has(id))
-        throw new Error('Invalid discussion subjects');
-      seen.add(id);
-    }
-    return [...ids];
+    seen.add(id);
   }
-  if ('placeId' in input) return [];
-  // Keep the original single-preset caller contract; the native command repeats reference validation.
-  if (!('subjectId' in input) || input.subjectId === undefined) return [];
-  if (typeof input.subjectId !== 'string' || !uuid.test(input.subjectId)) throw new Error('Invalid discussion subject');
-  return [input.subjectId];
+  return [...ids];
 }
 
 /** Reads the optional author-owned review id returned by the native conflict response. */
@@ -77,7 +71,7 @@ export async function startThreadRequest(
   refusal: Refusal,
 ): Promise<{ ok: true; thread: StartedThread } | WriteFailure> {
   if (input.kind === 'review' && 'subjectIds' in input) throw new Error('Invalid review draft');
-  const subjectIds = input.kind === 'review' ? [input.subjectId] : discussionSubjectIds(input);
+  const subjectIds = input.kind === 'review' ? undefined : discussionSubjectIds(input);
   await prepareSession(request, sessionEnv);
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('A signed-in session is required to post.');
@@ -95,7 +89,7 @@ export async function startThreadRequest(
       {
         placeId: input.placeId,
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
-        ...(citations ?? (subjectIds.length ? { subjectIds } : {})),
+        ...(citations ?? (subjectIds?.length ? { subjectIds } : {})),
         ...poll,
         ...(input.question ? { question: true as const } : {}),
         title: input.title,

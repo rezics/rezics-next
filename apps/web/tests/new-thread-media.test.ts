@@ -41,24 +41,31 @@ const publicationScope = { placeId: PAGE_GLOBAL_CONTEXT, subjectId: discussionSu
 const publicationPath = `/en/subjects/${discussionSubjectId}/publish/${PAGE_GLOBAL_CONTEXT}/discussion`;
 const discussionPath = `/en/discussions/new/${PAGE_GLOBAL_CONTEXT}`;
 const licence = 'LicenseRef-rezics-terms';
-const existing = { ...interfaceRealmDiscussionThreads[0]!, placeId: PAGE_GLOBAL_CONTEXT };
+const existing = interfaceRealmDiscussionThreads[0]!;
+const globalPolicyId = id(21);
 const threads = new Map<string, Thread>();
 const createdThreadKeys = new Map<string, string>();
 
 function recordThread(
   threadId: string,
-  draft: Pick<CreateDraft, 'title' | 'body' | 'mediaIds'> & { placeId?: string; subjectId?: string },
+  draft: Pick<CreateDraft, 'title' | 'body' | 'mediaIds' | 'placeId' | 'subjectId' | 'subjectIds'>,
 ): Thread {
-  const opening = existing.firstPost;
+  const references = draft.subjectIds ?? [];
+  const subjectIds = draft.subjectId
+    ? [draft.subjectId, ...references.filter((id) => id !== draft.subjectId)]
+    : references;
   const thread: Thread = {
     ...existing,
     id: threadId,
     title: draft.title,
-    ...(draft.placeId ? { placeId: draft.placeId } : {}),
-    ...(draft.subjectId ? { subjectIds: [draft.subjectId] } : {}),
+    placeId: draft.placeId,
+    boardId: globalPolicyId,
+    subjectIds,
     licence,
     firstPost: {
-      ...opening,
+      ...existing.firstPost,
+      boardId: globalPolicyId,
+      subjectIds,
       id: id(13),
       threadId,
       licence,
@@ -605,6 +612,7 @@ test(
       await page.getByRole('img', { name: 'First chart' }).waitFor();
       const first = [...reservations.values()].at(-1)!;
       const alreadyCreated = recordThread(first.containerId, {
+        placeId: PAGE_GLOBAL_CONTEXT,
         title: 'Already opened',
         body: fromPlainText('The first chart stays', 'blocks'),
       });
