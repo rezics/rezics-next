@@ -15,7 +15,7 @@ import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
 import type { ConversationReplyCount } from './activity';
 import { ReplyIcon } from 'lucide-react';
-import { FeedActionBar, feedFeedbackEntries } from '../features/feed/action-bar';
+import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
 import type { VerificationConfig } from '../report/turnstile';
 import { ResourceMoreActions } from '../report/content-actions';
@@ -780,7 +780,6 @@ export function ThreadReadingPost({
   value,
   signedIn,
   sessionKnown = true,
-  returnTo,
   verification,
   onMutation,
   onPageRefresh,
@@ -1374,7 +1373,6 @@ export function ThreadReadingPost({
                 }}
                 ownsContent
                 triggerRef={menuButton}
-                extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
             ) : (
               <ResourceMoreActions
@@ -1382,7 +1380,6 @@ export function ThreadReadingPost({
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                 canonicalHref={shareHref}
                 verification={verification}
-                extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
             )
           }

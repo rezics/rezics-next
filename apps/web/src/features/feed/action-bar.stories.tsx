@@ -67,7 +67,7 @@ function PreparedCard({
     <QueryClientProvider client={client}>
       <main className="mx-auto max-w-3xl space-y-4 p-4">
         <p role="note" className="text-sm text-muted-foreground">
-          Prepared responses: illustrative vote receipts and unavailable feedback commands.
+          Prepared responses show illustrative vote receipts.
         </p>
         <article className="space-y-3 border-b border-border pb-4">
           <FeedCardHeader menu={<ThreadCardMenu {...card} shareHref={card.href} />}>
