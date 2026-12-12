@@ -48,7 +48,7 @@ const { workbenchQueueWindowHistory } = await import('../src/moderation/workbenc
 const { workbenchSearch, workbenchReadKey } = await import('../src/moderation/workbench-queue/scope');
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { m } = await import('../src/paraglide/messages.js');
-const search = workbenchSearch({ queue: 'appeals', board: 'board', case: 'appeal', cursor: 'captured' });
+const search = workbenchSearch({ queue: 'appeals', place: 'board', case: 'appeal', cursor: 'captured' });
 const session = { state: 'signed-in', subject: 'moderator', csrfToken: 'csrf' };
 const origin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
 // Presentation fixture; the mounted composed transport case below uses the installed client.
@@ -343,7 +343,7 @@ test.each([false, true])('mounted exact retry receives covered cross-home select
   const address = new URL(returnLink.href, browser.location.href);
   expect(address.pathname).toContain('/moderation/workbench');
   expect(address.searchParams.get('queue')).toBe('appeals');
-  expect(address.searchParams.get('board')).toBe('board');
+  expect(address.searchParams.get('place')).toBe('board');
   expect(address.searchParams.get('cursor')).toBe('captured');
   expect(address.searchParams.has('case')).toBe(false);
   expect(requests).toHaveLength(4);
@@ -354,7 +354,7 @@ test('mounted keyboard appeal return restores the activator only after exact que
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache.setQueryData(['session'], session);
   const history = workbenchQueueWindowHistory(cache);
-  const queueSearch = workbenchSearch({ queue: 'appeals', board: 'board', cursor: 'captured' });
+  const queueSearch = workbenchSearch({ queue: 'appeals', place: 'board', cursor: 'captured' });
   const selectedSearch = workbenchSearch({ ...queueSearch, case: selected.id });
   const queueRaw: WorkbenchRead = {
     ...page('ready'),

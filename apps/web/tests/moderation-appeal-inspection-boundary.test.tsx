@@ -54,7 +54,7 @@ test('1/10/20 installed rows cross the adapter and panel without identity or tar
     expect(page.appeals).toHaveLength(count);
     expect(page.targets).toEqual([]);
     expect(page.next).toBe('opaque');
-    expect(calls).toEqual(['/v1/audiences/board/appeals']);
+    expect(calls).toEqual(['/v1/publication-places/board/appeals']);
     const markup = renderToStaticMarkup(
       createElement(WorkbenchAppeal, {
         appealId: row.id,
@@ -239,8 +239,13 @@ test('installed board/thread inspection makes one captured request and admits on
           return Response.json(body, { headers: { 'rezics-session-token': token } });
         },
       });
-      const input = { boardId: 'board', threadId, cursor: 'captured', inspect: row.id };
-      const read = () => readModerationAppealPage(client, input, authorization, 'viewer', origin);
+      const input = { boardId: 'board', ...(threadId ? { threadId } : {}), cursor: 'captured', inspect: row.id };
+      const read = async () => {
+        const before = requests.length;
+        const page = await readModerationAppealPage(client, input, authorization, 'viewer', origin);
+        expect(requests).toHaveLength(before + 1);
+        return page;
+      };
       expect(await read()).toMatchObject({
         state: 'ready',
         selectedAppeal: { id: row.id, resolution: selected.resolution },
@@ -276,10 +281,11 @@ test('installed board/thread inspection makes one captured request and admits on
       body = wire;
       token = '';
       expect(await read()).toMatchObject({ state: 'unavailable', appeals: [] });
-      expect(requests).toHaveLength(20);
       for (const request of requests) {
-        expect(new URL(request.url).pathname).toBe(`/v1/${threadId ? 'threads/thread' : 'boards/board'}/appeals`);
-        expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+        const url = new URL(request.url);
+        expect(url.pathname).toBe(`/v1/${threadId ? 'threads/thread' : 'publication-places/board'}/appeals`);
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          ...(threadId ? {} : { kind: 'discussion' }),
           limit: '20',
           cursor: 'captured',
           inspect: row.id,
