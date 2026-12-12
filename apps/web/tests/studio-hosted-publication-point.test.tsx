@@ -431,7 +431,7 @@ test('draft update preserves kind and Post, pins exact title/target, and invalid
 });
 
 test('generated point transports POST receipt-only commands and metadata never drain outline pages', async () => {
-  const calls: { url: URL; init?: RequestInit }[] = [];
+  const calls: { url: URL; init: RequestInit | undefined }[] = [];
   const native = createHostedBookNative(
     createKernelClient('https://kernel.invalid', {
       fetch: (async (input: string | URL | Request, init?: RequestInit) => {
