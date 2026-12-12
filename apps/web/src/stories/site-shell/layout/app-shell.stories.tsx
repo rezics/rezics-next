@@ -51,7 +51,7 @@ function PreparedShellPreview({
     if (session === 'unknown') {
       void client
         .getQueryCache()
-        .build(client, { ...sessionQuery, queryFn: () => new Promise<never>(() => {}) })
+        .build(client, { queryKey: sessionQuery.queryKey, queryFn: () => new Promise<never>(() => {}) })
         .fetch();
     } else if (session) {
       client.setQueryData(sessionQuery.queryKey, {

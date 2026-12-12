@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../../shell/contextual-navigation';
+import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { CommunityQueueLinks, useCommunityModerationAdvice } from '../../moderation/community/entry';
 import { CommunityAvatar } from '../community-presentation-parts';
 import { ContainerLifecyclePanel } from '../container-lifecycle-controls';
@@ -259,7 +260,9 @@ export function RealmManagement({
             <div className="min-w-0">
               <p className="font-semibold leading-snug">{realm.title}</p>
               {allowed.length > 0 && (
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">{m.rw_realm_manage()}</p>
+                <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
+                  {m.rw_realm_manage()}
+                </p>
               )}
             </div>
           </div>
@@ -282,17 +285,20 @@ export function RealmManagement({
             </a>
           )}
         </div>
-        <h1
-          ref={title}
-          data-section={selected}
-          tabIndex={-1}
-          className={cn(
-            'w-fit text-2xl font-semibold tracking-tight outline-none sm:text-3xl',
-            (selected === 'appearance' || selected === 'bans' || selected === 'lifecycle') && 'sr-only',
-          )}
-        >
-          {selected ? labels[selected]() : m.rw_realm_manage()}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h1
+            ref={title}
+            data-section={selected}
+            tabIndex={-1}
+            className={cn(
+              'w-fit text-2xl font-semibold tracking-tight outline-none sm:text-3xl',
+              (selected === 'appearance' || selected === 'bans' || selected === 'lifecycle') && 'sr-only',
+            )}
+          >
+            {selected ? labels[selected]() : m.rw_realm_manage()}
+          </h1>
+          {selected && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={labels[selected]()} />}
+        </div>
       </header>
       {allowed.length > 0 && (
         <ShellContextNavigation workspace label={m.rw_realm_manage()}>

@@ -97,7 +97,7 @@ function DiscussionSortLink({ option, selected }: { option: 'new' | 'hot'; selec
       className={buttonVariants({
         variant: 'ghost',
         className:
-          'min-h-11 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground',
+          'min-h-11 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-b-primary aria-[current=page]:text-foreground',
       })}
     >
       <Icon aria-hidden="true" />
@@ -136,10 +136,7 @@ function GlobalDiscussions() {
   }, [hash, returnHref, updating]);
 
   return (
-    <section
-      aria-labelledby="global-discussions-title"
-      className="mx-auto w-full min-w-0 max-w-4xl py-3 text-foreground [overflow-wrap:anywhere]"
-    >
+    <div className="mx-auto w-full min-w-0 max-w-4xl py-3 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4">
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
@@ -169,8 +166,8 @@ function GlobalDiscussions() {
         ref={region}
         tabIndex={-1}
         aria-busy={updating || retrying}
-        aria-label={m.board_directory_discussion()}
-        className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-ring"
+        aria-labelledby="global-discussions-title"
+        className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-ring"
       >
         {state === 'closed' ? (
           <p className="py-6" role="status">
@@ -247,6 +244,6 @@ function GlobalDiscussions() {
           </>
         ) : null}
       </section>
-    </section>
+    </div>
   );
 }
