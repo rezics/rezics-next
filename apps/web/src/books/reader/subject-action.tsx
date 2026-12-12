@@ -9,7 +9,12 @@ import { readSubjectBookAction } from './subject-contents-read';
 import { BookReadActionContext, type ReadAction } from './book-read-action-context';
 
 export function BookReadActionProvider({
-  subjectId, locale, workReturn, contents, openContents, children,
+  subjectId,
+  locale,
+  workReturn,
+  contents,
+  openContents,
+  children,
 }: {
   subjectId: string;
   locale: string;
@@ -22,8 +27,12 @@ export function BookReadActionProvider({
   const generation = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const anonymous = useContext(AnonymousSessionContext);
   const observed = session.read();
-  const viewer = anonymous || observed?.state === 'signed-out' ? null :
-    observed?.state === 'signed-in' ? observed.subject ?? undefined : undefined;
+  const viewer =
+    anonymous || observed?.state === 'signed-out'
+      ? null
+      : observed?.state === 'signed-in'
+        ? (observed.subject ?? undefined)
+        : undefined;
   const scope = JSON.stringify([subjectId, locale, viewer, generation, anonymous]);
   const [resolved, setResolved] = useState<{ scope: string; chapter: string | null; resume: boolean }>();
   useEffect(() => {
@@ -36,9 +45,12 @@ export function BookReadActionProvider({
     const read = () => {
       controller = new AbortController();
       const { signal } = controller;
-      void readSubjectBookAction({ data: { subjectId, locale: locale as Locale, viewer }, signal }).then((result) => {
-        if (!signal.aborted && result) setResolved({ scope, ...result });
-      }, () => {});
+      void readSubjectBookAction({ data: { subjectId, locale: locale as Locale, viewer }, signal }).then(
+        (result) => {
+          if (!signal.aborted && result) setResolved({ scope, ...result });
+        },
+        () => {},
+      );
     };
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) read();

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { BookReadActionContext } from '../../books/reader/book-read-action-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { HostedSubjectContents } from '../../books/reader/subject-contents';
 import { m } from '../../paraglide/messages.js';
@@ -22,6 +23,8 @@ export function BookContentsFormats({
   workReturn?: string | undefined;
   children: ReactNode;
 }) {
+  const reading = useContext(BookReadActionContext);
+  const showChapters = onlineFirst || onlineOnly || (kind === 'book' && !!reading);
   const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
   if (onlineOnly && kind === 'book') return chapters;
   const options = { locale: locale as never };
@@ -35,7 +38,7 @@ export function BookContentsFormats({
 
   return (
     <section data-slot="book-contents-formats" className="min-w-0 space-y-5">
-      <Tabs defaultValue={onlineFirst || onlineOnly ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
+      <Tabs defaultValue={showChapters ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
         <TabsList
           aria-label={m.subject_contents({}, options)}
           className="h-auto max-w-full flex-wrap justify-start p-1"

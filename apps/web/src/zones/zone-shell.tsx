@@ -1023,6 +1023,13 @@ function ZoneSubjectPage({
                 geographyZone={zone.id}
                 invitation={m.subject_empty()}
                 actions={actions}
+                bookActions={{
+                  title: subjectPageTitle(page, locale),
+                  footprintHref:
+                    session === 'signed-in'
+                      ? `/${locale}/my/footprints?targetId=${encodeURIComponent(subjectId)}&add=true`
+                      : undefined,
+                }}
                 {...(personal?.verification ? { verification: personal.verification } : {})}
                 {...(nonce !== undefined ? { nonce } : {})}
                 renderJsonLd={false}

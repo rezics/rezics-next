@@ -220,13 +220,20 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
-Hosted Book entry links carry the admitted public work address. A chapter opened from the online Contents tab
-returns to that tab on the same Subject and retains its current window. A chapter opened inside an inline
-published volume returns to the volume's exact membership row in the original literary or manga Contents view.
-The hosted chapter body and hosted Contents kept by the reader retain their own exact addresses.
+Overview, Contents and Reviews switch panels on the book without changing the URL or replacing the title,
+cover and personal controls. Load the selected panel on demand. The standalone Contents and Reviews pages
+support direct visits, specific windows and return links. They omit the overview tab bar.
+A chapter opened from Web carries the public Contents address for that book. A chapter opened inside a
+published volume returns to the exact membership row in the original literary or manga Contents view.
+The hosted chapter body and the reader's own Contents retain their exact addresses.
 
-Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
-and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
+A readable book puts **Read** beside the shelf-state arrow. Show **Continue reading** for an active entry
+or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
+open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
+only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
+content, keep the shelf-state control. Keep Add to collection and the reader's rating below it.
+
+More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. Book Overview links to the canonical Reviews view after the window. Review text search opens that view and
@@ -266,14 +273,14 @@ rating under **What do you think?**
 On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
-The full Reviews tab places the same link by the list heading and preserves its search, filters and cursor.
+The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.
 Publication choices and the draft belong on the review page. Keep withheld or denied contributions and
 retry guidance with their source in the review list.
 
 Place the [resource More menu](development/feature-design.md#shared-interface-components) at the top end of
 the Book overview, outside the sticky cover column. Save, copy and report target the displayed Subject.
-The Reading actions disclosure holds sharing, reactions, following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,
-menus and disclosures retain their own Escape behavior.
+Place Follow, Share and Record a footprint in that same menu when available. Keep the cover column free
+of secondary action disclosures.
 Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 
@@ -283,10 +290,11 @@ hosted Web publication. Each volume in an admitted inverse series membership lin
 Expanding it reads the volume's public hosted catalogue and keeps the reader in the parent Contents view.
 The current released membership statement supplies the relationship, title admission and ordinal.
 
-Hosted Contents uses native discovery and child pages with the current reader. It keeps one 20-row window per
-expanded level and one open sibling per level. Each expansion or continuation loads one branch. Multiple
-available publications require a selection. A chapter link carries the exact occurrence and disclosed native
-Post, revision and digest. Multiple placements can share that chapter Post. Chapter bodies load when opened.
+Hosted Contents opens a sole publication directly and offers a choice when several are available.
+A simple chapter list stays flat. For a complex outline, entering a volume or part replaces the current
+list with up to 20 rows. Back restores its parent window and focus. All contents returns to the root.
+Chapter links preserve the occurrence, native Post, revision and digest even for repeated placements.
+See [chapter navigation](../apps/web/src/books/reader/README.md#chapter-contents-and-publication-selection).
 
 The ordinary Subject page recognizes released `schema:Book`, `schema:BookSeries` and `bf:Instance` identities,
 including delivered descendants. Type names, multilingual terms and property labels come from the current native

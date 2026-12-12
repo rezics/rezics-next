@@ -152,7 +152,11 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(community.querySelector('a[href$="/questions"]')?.textContent).toContain(m.subject_questions());
     expect(community.querySelector('[data-view=reviews]')).toBeNull();
     expect(document.querySelectorAll('a[href$="/questions"]')).toHaveLength(1);
-    expect(document.querySelector(domain === 'book' ? '[data-slot=view-tabs] [aria-selected=true]' : '[data-slot=view-tabs] [aria-current=page]')).not.toBeNull();
+    expect(
+      document.querySelector(
+        domain === 'book' ? '[data-slot=view-tabs] [aria-selected=true]' : '[data-slot=view-tabs] [aria-current=page]',
+      ),
+    ).not.toBeNull();
     expect(document.querySelector<HTMLDetailsElement>('details[data-slot=reading-overview-tools]')?.open).toBe(false);
     const offered = subjectTabs(fixture.page).map(({ view }) => view);
     expect(offered).toContain('relations');

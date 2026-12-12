@@ -1356,9 +1356,26 @@ export function SubjectPage({
     </>
   );
   const bookTop = bookOverview && !!composition.header && placesType(composition.header.content, 'SubjectHeader');
-  const [selection, setSelection] = useState<{ source: SubjectPageData; value: BookSelection }>();
-  const selected = selection?.source === page ? selection.value : 'overview';
-  const select = (value: BookSelection) => setSelection({ source: page, value });
+  const bookScope = bookTop
+    ? JSON.stringify([
+        page.subject,
+        locale,
+        page.context?.id,
+        realm,
+        page.requestedReader,
+        page.requestedBoard,
+        geographyZone,
+        readingAdmission,
+      ])
+    : '';
+  const [selection, setSelection] = useState<{ scope: string; value: BookSelection; request: number }>();
+  const selected =
+    selection?.scope === bookScope &&
+    viewNavigation?.tabs.some((tab) => tab.view === (selection.value === 'chapters' ? 'contents' : selection.value))
+      ? selection.value
+      : 'overview';
+  const select = (value: BookSelection) =>
+    setSelection((previous) => ({ scope: bookScope, value, request: (previous?.request ?? 0) + 1 }));
   const contentsTab = useRef<HTMLButtonElement>(null);
   const bar = viewNavigation ? (
     <ViewTabs
@@ -1403,6 +1420,7 @@ export function SubjectPage({
   const bookLead = bookParts
     ? {
         edition: bookEdition,
+        showRatings: () => select('overview'),
         menu: read && actions && (
           <SubjectMoreActions
             placement="book-lead"
@@ -1764,22 +1782,7 @@ export function SubjectPage({
                 {...(!page.account && {
                   headerActions: (
                     <>
-                      {contents && read && actions ? (
-                        <BookReadActionProvider
-                          subjectId={read.subject.id}
-                          locale={locale}
-                          workReturn={literaryReturn}
-                          contents={contents + bookContentsChaptersFragment}
-                          openContents={() => {
-                            select('chapters');
-                            const tab = contentsTab.current;
-                            tab?.focus({ preventScroll: true });
-                            tab?.scrollIntoView({ block: 'start' });
-                          }}
-                        >
-                          {renderedActions}
-                        </BookReadActionProvider>
-                      ) : renderedActions}
+                      {renderedActions}
                       {!bookOverview && citationExport}
                     </>
                   ),
@@ -1801,12 +1804,12 @@ export function SubjectPage({
                       </SubjectCommunityContext.Provider>
                     </SubjectCommunityRefreshContext.Provider>
                   ) : overview &&
-                  read?.subject.type === gameReleaseType &&
-                  !page.account &&
-                  !read.account &&
-                  read.subject.context === factsContext &&
-                  releasedDefinitions &&
-                  page.catalogue?.digest ? (
+                    read?.subject.type === gameReleaseType &&
+                    !page.account &&
+                    !read.account &&
+                    read.subject.context === factsContext &&
+                    releasedDefinitions &&
+                    page.catalogue?.digest ? (
                     <GameReleaseLinks
                       source={page}
                       reader={page.requestedReader ?? null}
@@ -1830,6 +1833,7 @@ export function SubjectPage({
                     select={select}
                     render={(panel) => (
                       <SubjectPage
+                        key={selected === 'chapters' ? selection?.request : panel.view}
                         {...panel}
                         framed
                         locale={locale}
@@ -1844,258 +1848,270 @@ export function SubjectPage({
                       />
                     )}
                   >
-                  {overview && !page.account && read && (
-                    <div className="flex min-w-0 flex-wrap gap-2">
-                      <a
-                        href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
-                        className={buttonVariants({
-                          variant: 'outline',
-                          size: 'sm',
-                          className: 'ui-control-sm',
-                        })}
-                      >
-                        {m.atlas_entry_subject()}
-                      </a>
-                      <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
-                    </div>
-                  )}
-                  {overview && recipeReturnInput.kind !== 'absent' && (
-                    <RecipeCurrentVisitReturn
-                      locale={locale}
-                      address={currentAddress}
-                      {...(recipeReturn ? { intent: recipeReturn } : {})}
-                      {...(recipeReturnState ? { state: recipeReturnState } : {})}
-                      {...(recipeReturnInput.kind === 'invalid' ? { invalid: true } : {})}
-                      {...(recipeRestartHref ? { restartHref: recipeRestartHref } : {})}
-                    />
-                  )}
-                  {read && !page.account && read.subject.type === 'schema:MusicAlbum' && (
-                    <AlbumCurrentVisitReturn
-                      locale={locale}
-                      current={albumCurrent}
-                      validateAddress={validateAlbumReturnAddress}
-                    />
-                  )}
-                  {!overview && heading && (
-                    <header className="min-w-0 space-y-1" data-slot="view-heading">
-                      <p className="text-sm break-words">
-                        <a className={`${linkClass} ${linkColor}`} href={contextHref(heading.href, realm)}>
-                          {heading.title}
-                        </a>
-                      </p>
-                      <h1 className="font-sans text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                        {heading.label}
-                      </h1>
-                    </header>
-                  )}
-                  {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
-                    <BookContentsFormats
-                      key={JSON.stringify([
-                        bookRead.subject.id,
-                        page.context?.id,
-                        realm,
-                        readingAdmission,
-                        returningToBookChapters,
-                      ])}
-                      subjectId={bookRead.subject.id}
-                      locale={locale}
-                      workReturn={bookContentsReturn}
-                      onlineFirst={returningToBookChapters}
-                      onlineOnly={
-                        (bookRead.subject.type === 'schema:Book' ||
-                          bookRead.subject.type === 'schema:PublicationVolume') &&
-                        profileRelationWindows(page).every(
-                          ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
-                        )
-                      }
-                      kind={
-                        mangaSubject
-                          ? 'manga'
-                          : literaryGrain(bookRead.subject.type, literaryDefinitions) === 'series'
-                            ? 'series'
-                            : 'book'
-                      }
-                    >
-                      {literaryReading}
-                      {mangaReading}
-                    </BookContentsFormats>
-                  ) : (
-                    <>
-                      {literaryReading}
-                      {mangaReading}
-                    </>
-                  )}
-                  {overview &&
-                  read?.subject.type === 'rezics:Platform' &&
-                  !page.account &&
-                  !read.account &&
-                  read.subject.context === factsContext ? (
-                    <PlatformOverview
-                      subject={read.subject}
-                      related={read.related}
-                      definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-                      locale={locale}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {overview && read && !page.account && recipeReading ? (
-                    <PublicationOverlayView
-                      reading={{ kind: 'recipe', fields: recipeReading.fields }}
-                      subject={read.subject}
-                      related={read.related}
-                      locale={locale}
-                      link={ContextLink}
-                      {...(read.documents !== undefined ? { documents: read.documents } : {})}
-                    />
-                  ) : null}
-                  {overview && read && !page.account && releaseReading ? (
-                    <PublicationOverlayView
-                      reading={{ kind: 'release', fields: releaseReading.fields }}
-                      subject={read.subject}
-                      related={read.related}
-                      locale={locale}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {!readingLayout && contextAndNames}
-                  {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
-                    <WorkFranchiseOverview
-                      subject={read.subject}
-                      windows={workWindows}
-                      related={read.related}
-                      definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
-                      locale={locale}
-                      returnTo={workReturn}
-                      {...(currentHref !== undefined ? { currentHref } : {})}
-                      {...(workRelationsHref ? { relationsHref: workRelationsHref } : {})}
-                      {...(reader && reader !== defaultReader ? { readerSpoiler: reader.spoilerLevel } : {})}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {!overview &&
-                  read &&
-                  !page.account &&
-                  finiteWorkRegionRequested &&
-                  workReturn &&
-                  workSelection &&
-                  FiniteWorkRegionReader ? (
-                    <FiniteWorkRegionReader
-                      page={page}
-                      selection={workSelection}
-                      reading={read}
-                      definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
-                      locale={locale}
-                      returnTo={workReturn}
-                      {...(currentHref !== undefined ? { currentHref } : {})}
-                      {...(workRelationsHref ? { relationsHref: workRelationsHref } : {})}
-                      {...(reader && reader !== defaultReader ? { readerSpoiler: reader.spoilerLevel } : {})}
-                      link={ContextLink}
-                      {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
-                    />
-                  ) : null}
-                  {visitReturn && !framed ? (
-                    <p>
-                      <a
-                        className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
-                        href={visitReturn}
-                      >
-                        {visitReturn.endsWith('/library/import-vndb#vndb-current-library')
-                          ? m.library_vndb_browse_back({}, { locale: locale as never })
-                          : zoneVisitReturn(visitReturn, locale)
-                            ? m.zone_return({}, { locale: locale as never })
-                            : m.recording_reader_return({}, { locale: locale as never })}
-                      </a>
-                    </p>
-                  ) : null}
-                  {overview && read && !page.account && returnSource && returnSource !== read.subject.id ? (
-                    <CatalogueFileReturnLink
-                      id={returnSource}
-                      locale={locale}
-                      {...(currentHref !== undefined ? { currentHref } : {})}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {overview && read && !page.account ? (
-                    <CatalogueFileReaderOverview
-                      page={page}
-                      public={composedSubjectRead(read)}
-                      locale={locale}
-                      link={ContextLink}
-                      returning={returnSource === read.subject.id}
-                      readerSpoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
-                      {...(currentHref !== undefined ? { currentHref } : {})}
-                      recoverCurrentPage={recoverCatalogueFileReader}
-                    />
-                  ) : null}
-                  {!overview && bar}
-                  {view === 'details' && softwareReading && overviewTags}
-                  {overview && !header && !gameOverview && afterHeader}
-                  {overview &&
-                  !readingOverview &&
-                  read &&
-                  !page.account &&
-                  (read.subject.type === 'wd:Q2620972' ||
-                    (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
-                    (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
-                    <StoryArcOverview
-                      source={page}
-                      reader={page.requestedReader ?? null}
-                      settings={reader}
-                      id={read.subject.id}
-                      context={page.context?.id ?? read.subject.context}
-                      locale={locale}
-                      {...(realm !== undefined ? { realm } : {})}
-                    />
-                  ) : null}
-                  {overview && gameReturnStatus ? (
-                    <div className="space-y-2" data-game-return-status="">
-                      <p role="status">{gameReturnMessage(gameReturnStatus, locale)}</p>
-                      {gameRestart?.href ? (
+                    {overview && !page.account && read && (
+                      <div className="flex min-w-0 flex-wrap gap-2">
                         <a
-                          data-game-return-restart=""
-                          className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
-                          href={gameRestart.href}
+                          href={atlasListHref({ scope: 'public', subjectId: read.subject.id })}
+                          className={buttonVariants({
+                            variant: 'outline',
+                            size: 'sm',
+                            className: 'ui-control-sm',
+                          })}
                         >
-                          {m.game_visit_return({}, { locale: locale as never })}
+                          {m.atlas_entry_subject()}
                         </a>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {overview && read && !page.account && !semanticProfiles?.gameReader && gameReading ? (
-                    <PublicationOverlayView
-                      reading={{ kind: 'game', fields: gameReading.fields }}
-                      subject={read.subject}
-                      related={read.related}
-                      locale={locale}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {overview &&
-                  read &&
-                  !page.account &&
-                  read.subject.type !== 'schema:Person' &&
-                  read.subject.type !== 'schema:Organization' &&
-                  agentReading ? (
-                    <PublicationOverlayView
-                      reading={{ kind: 'agent', fields: agentReading.fields }}
-                      subject={read.subject}
-                      related={read.related}
-                      locale={locale}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
-                    <>
-                      <MusicAlbumOverview
-                        source={page}
-                        reader={page.requestedReader ?? null}
+                        <SubjectGeographyEntry subjectId={read.subject.id} locale={locale} zone={geographyZone} />
+                      </div>
+                    )}
+                    {overview && recipeReturnInput.kind !== 'absent' && (
+                      <RecipeCurrentVisitReturn
                         locale={locale}
-                        public={composedSubjectRead(read)}
-                        release={releasedDefinitions}
-                        bounds={boundedProfileRelations(page)}
+                        address={currentAddress}
+                        {...(recipeReturn ? { intent: recipeReturn } : {})}
+                        {...(recipeReturnState ? { state: recipeReturnState } : {})}
+                        {...(recipeReturnInput.kind === 'invalid' ? { invalid: true } : {})}
+                        {...(recipeRestartHref ? { restartHref: recipeRestartHref } : {})}
+                      />
+                    )}
+                    {read && !page.account && read.subject.type === 'schema:MusicAlbum' && (
+                      <AlbumCurrentVisitReturn
+                        locale={locale}
+                        current={albumCurrent}
+                        validateAddress={validateAlbumReturnAddress}
+                      />
+                    )}
+                    {!overview && heading && (
+                      <header className="min-w-0 space-y-1" data-slot="view-heading">
+                        <p className="text-sm break-words">
+                          <a className={`${linkClass} ${linkColor}`} href={contextHref(heading.href, realm)}>
+                            {heading.title}
+                          </a>
+                        </p>
+                        <h1 className="font-sans text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+                          {heading.label}
+                        </h1>
+                      </header>
+                    )}
+                    {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
+                      <BookContentsFormats
+                        key={JSON.stringify([
+                          bookRead.subject.id,
+                          page.context?.id,
+                          realm,
+                          readingAdmission,
+                          returningToBookChapters,
+                        ])}
+                        subjectId={bookRead.subject.id}
+                        locale={locale}
+                        workReturn={bookContentsReturn}
+                        onlineFirst={returningToBookChapters}
+                        onlineOnly={
+                          (bookRead.subject.type === 'schema:Book' ||
+                            bookRead.subject.type === 'schema:PublicationVolume') &&
+                          profileRelationWindows(page).every(
+                            ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
+                          )
+                        }
+                        kind={
+                          mangaSubject
+                            ? 'manga'
+                            : literaryGrain(bookRead.subject.type, literaryDefinitions) === 'series'
+                              ? 'series'
+                              : 'book'
+                        }
+                      >
+                        {literaryReading}
+                        {mangaReading}
+                      </BookContentsFormats>
+                    ) : (
+                      <>
+                        {literaryReading}
+                        {mangaReading}
+                      </>
+                    )}
+                    {overview &&
+                    read?.subject.type === 'rezics:Platform' &&
+                    !page.account &&
+                    !read.account &&
+                    read.subject.context === factsContext ? (
+                      <PlatformOverview
+                        subject={read.subject}
+                        related={read.related}
+                        definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+                        locale={locale}
                         link={ContextLink}
                       />
-                      <AlbumTrackOverview
+                    ) : null}
+                    {overview && read && !page.account && recipeReading ? (
+                      <PublicationOverlayView
+                        reading={{ kind: 'recipe', fields: recipeReading.fields }}
+                        subject={read.subject}
+                        related={read.related}
+                        locale={locale}
+                        link={ContextLink}
+                        {...(read.documents !== undefined ? { documents: read.documents } : {})}
+                      />
+                    ) : null}
+                    {overview && read && !page.account && releaseReading ? (
+                      <PublicationOverlayView
+                        reading={{ kind: 'release', fields: releaseReading.fields }}
+                        subject={read.subject}
+                        related={read.related}
+                        locale={locale}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {!readingLayout && contextAndNames}
+                    {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
+                      <WorkFranchiseOverview
+                        subject={read.subject}
+                        windows={workWindows}
+                        related={read.related}
+                        definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
+                        locale={locale}
+                        returnTo={workReturn}
+                        {...(currentHref !== undefined ? { currentHref } : {})}
+                        {...(workRelationsHref ? { relationsHref: workRelationsHref } : {})}
+                        {...(reader && reader !== defaultReader ? { readerSpoiler: reader.spoilerLevel } : {})}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {!overview &&
+                    read &&
+                    !page.account &&
+                    finiteWorkRegionRequested &&
+                    workReturn &&
+                    workSelection &&
+                    FiniteWorkRegionReader ? (
+                      <FiniteWorkRegionReader
+                        page={page}
+                        selection={workSelection}
+                        reading={read}
+                        definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
+                        locale={locale}
+                        returnTo={workReturn}
+                        {...(currentHref !== undefined ? { currentHref } : {})}
+                        {...(workRelationsHref ? { relationsHref: workRelationsHref } : {})}
+                        {...(reader && reader !== defaultReader ? { readerSpoiler: reader.spoilerLevel } : {})}
+                        link={ContextLink}
+                        {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
+                      />
+                    ) : null}
+                    {visitReturn && !framed ? (
+                      <p>
+                        <a
+                          className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
+                          href={visitReturn}
+                        >
+                          {visitReturn.endsWith('/library/import-vndb#vndb-current-library')
+                            ? m.library_vndb_browse_back({}, { locale: locale as never })
+                            : zoneVisitReturn(visitReturn, locale)
+                              ? m.zone_return({}, { locale: locale as never })
+                              : m.recording_reader_return({}, { locale: locale as never })}
+                        </a>
+                      </p>
+                    ) : null}
+                    {overview && read && !page.account && returnSource && returnSource !== read.subject.id ? (
+                      <CatalogueFileReturnLink
+                        id={returnSource}
+                        locale={locale}
+                        {...(currentHref !== undefined ? { currentHref } : {})}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {overview && read && !page.account ? (
+                      <CatalogueFileReaderOverview
+                        page={page}
+                        public={composedSubjectRead(read)}
+                        locale={locale}
+                        link={ContextLink}
+                        returning={returnSource === read.subject.id}
+                        readerSpoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
+                        {...(currentHref !== undefined ? { currentHref } : {})}
+                        recoverCurrentPage={recoverCatalogueFileReader}
+                      />
+                    ) : null}
+                    {!overview && bar}
+                    {view === 'details' && softwareReading && overviewTags}
+                    {overview && !header && !gameOverview && afterHeader}
+                    {overview &&
+                    !readingOverview &&
+                    read &&
+                    !page.account &&
+                    (read.subject.type === 'wd:Q2620972' ||
+                      (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
+                      (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
+                      <StoryArcOverview
+                        source={page}
+                        reader={page.requestedReader ?? null}
+                        settings={reader}
+                        id={read.subject.id}
+                        context={page.context?.id ?? read.subject.context}
+                        locale={locale}
+                        {...(realm !== undefined ? { realm } : {})}
+                      />
+                    ) : null}
+                    {overview && gameReturnStatus ? (
+                      <div className="space-y-2" data-game-return-status="">
+                        <p role="status">{gameReturnMessage(gameReturnStatus, locale)}</p>
+                        {gameRestart?.href ? (
+                          <a
+                            data-game-return-restart=""
+                            className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
+                            href={gameRestart.href}
+                          >
+                            {m.game_visit_return({}, { locale: locale as never })}
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {overview && read && !page.account && !semanticProfiles?.gameReader && gameReading ? (
+                      <PublicationOverlayView
+                        reading={{ kind: 'game', fields: gameReading.fields }}
+                        subject={read.subject}
+                        related={read.related}
+                        locale={locale}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {overview &&
+                    read &&
+                    !page.account &&
+                    read.subject.type !== 'schema:Person' &&
+                    read.subject.type !== 'schema:Organization' &&
+                    agentReading ? (
+                      <PublicationOverlayView
+                        reading={{ kind: 'agent', fields: agentReading.fields }}
+                        subject={read.subject}
+                        related={read.related}
+                        locale={locale}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
+                      <>
+                        <MusicAlbumOverview
+                          source={page}
+                          reader={page.requestedReader ?? null}
+                          locale={locale}
+                          public={composedSubjectRead(read)}
+                          release={releasedDefinitions}
+                          bounds={boundedProfileRelations(page)}
+                          link={ContextLink}
+                        />
+                        <AlbumTrackOverview
+                          source={page}
+                          reader={page.requestedReader ?? null}
+                          id={read.subject.id}
+                          context={page.context?.id ?? read.subject.context}
+                          locale={locale}
+                          {...(realm !== undefined ? { realm } : {})}
+                        />
+                      </>
+                    ) : null}
+                    {overview && read && !page.account && musicReleaseEntry(read.subject.type, read.summary?.types) ? (
+                      <MusicReleaseOverview
+                        recoverCurrentPage={recoverMusicReleaseReader}
                         source={page}
                         reader={page.requestedReader ?? null}
                         id={read.subject.id}
@@ -2103,155 +2119,145 @@ export function SubjectPage({
                         locale={locale}
                         {...(realm !== undefined ? { realm } : {})}
                       />
-                    </>
-                  ) : null}
-                  {overview && read && !page.account && musicReleaseEntry(read.subject.type, read.summary?.types) ? (
-                    <MusicReleaseOverview
-                      recoverCurrentPage={recoverMusicReleaseReader}
-                      source={page}
-                      reader={page.requestedReader ?? null}
-                      id={read.subject.id}
-                      context={page.context?.id ?? read.subject.context}
-                      locale={locale}
-                      {...(realm !== undefined ? { realm } : {})}
-                    />
-                  ) : null}
-                  {overview && read && !page.account && read.subject.type === recordingType ? (
-                    <RecordingOverview
-                      locale={locale}
-                      public={composedSubjectRead(read)}
-                      bounds={boundedProfileRelations(page)}
-                      {...(page.context ? { context: page.context } : {})}
-                      {...(visitReturn ? { returnTo: visitReturn } : {})}
-                      {...(currentHref ? { currentHref } : {})}
-                      link={ContextLink}
-                    />
-                  ) : null}
-                  {overview && read && !page.account && musicLocationEntry(read.subject.type, read.summary?.types) ? (
-                    <MusicLocationOverview
-                      source={page}
-                      reader={page.requestedReader ?? null}
-                      subject={composedSubjectRead(read)}
-                      context={page.context?.id ?? read.subject.context}
-                      locale={locale}
-                      {...(realm !== undefined ? { realm } : {})}
-                    />
-                  ) : null}
+                    ) : null}
+                    {overview && read && !page.account && read.subject.type === recordingType ? (
+                      <RecordingOverview
+                        locale={locale}
+                        public={composedSubjectRead(read)}
+                        bounds={boundedProfileRelations(page)}
+                        {...(page.context ? { context: page.context } : {})}
+                        {...(visitReturn ? { returnTo: visitReturn } : {})}
+                        {...(currentHref ? { currentHref } : {})}
+                        link={ContextLink}
+                      />
+                    ) : null}
+                    {overview && read && !page.account && musicLocationEntry(read.subject.type, read.summary?.types) ? (
+                      <MusicLocationOverview
+                        source={page}
+                        reader={page.requestedReader ?? null}
+                        subject={composedSubjectRead(read)}
+                        context={page.context?.id ?? read.subject.context}
+                        locale={locale}
+                        {...(realm !== undefined ? { realm } : {})}
+                      />
+                    ) : null}
 
-                  <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
-                    <SubjectCommunityContext.Provider
-                      value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
-                    >
-                      <SubjectCommunityVerificationContext.Provider value={verification}>
-                        {software && read && !placesType(composition.remaining.content, 'Summary') && (
-                          <SoftwareOverview
-                            reading={software}
-                            locale={locale}
-                            related={read.related}
-                            reader={reader}
-                            detailsHref={viewHref('details')}
-                            afterAbout={softwareOverviewFacts}
-                          />
-                        )}
-                        {peopleFamily ? (
-                          <div
-                            data-slot="people-overview"
-                            data-people-family={peopleFamily}
-                            className="min-w-0 space-y-8 sm:space-y-10"
-                          >
-                            <PeopleProfileContext descriptions={read!.subject.descriptions} locale={locale} />
-                            <CharacterAssociationBridge source={page}>
-                              {peopleProfiles}
+                    <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
+                      <SubjectCommunityContext.Provider
+                        value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
+                      >
+                        <SubjectCommunityVerificationContext.Provider value={verification}>
+                          {software && read && !placesType(composition.remaining.content, 'Summary') && (
+                            <SoftwareOverview
+                              reading={software}
+                              locale={locale}
+                              related={read.related}
+                              reader={reader}
+                              detailsHref={viewHref('details')}
+                              afterAbout={softwareOverviewFacts}
+                            />
+                          )}
+                          {peopleFamily ? (
+                            <div
+                              data-slot="people-overview"
+                              data-people-family={peopleFamily}
+                              className="min-w-0 space-y-8 sm:space-y-10"
+                            >
+                              <PeopleProfileContext descriptions={read!.subject.descriptions} locale={locale} />
+                              <CharacterAssociationBridge source={page}>
+                                {peopleProfiles}
+                                <CompositionRender
+                                  document={peopleParts.exploration}
+                                  definitions={pageDefinitions}
+                                  components={pageComponents(framed)}
+                                  root={PageRoot}
+                                />
+                                {connections}
+                              </CharacterAssociationBridge>
                               <CompositionRender
-                                document={peopleParts.exploration}
+                                document={peopleParts.discussion}
                                 definitions={pageDefinitions}
                                 components={pageComponents(framed)}
                                 root={PageRoot}
                               />
-                              {connections}
-                            </CharacterAssociationBridge>
-                            <CompositionRender
-                              document={peopleParts.discussion}
-                              definitions={pageDefinitions}
-                              components={pageComponents(framed)}
-                              root={PageRoot}
-                            />
-                          </div>
-                        ) : readingOverview ? (
-                          <BookOverviewSections>
-                            {bookParts ? (
-                              <>
-                                {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
-                                {bookParts.similarNode && <BookOverviewSimilar node={bookParts.similarNode} />}
-                              </>
-                            ) : (
-                              !gameOverview && readingLead
-                            )}
-                            {screenOverview ?? (gameOverview ? null : readingCommunity)}
-                            {!bookParts && literaryDestinations}
-                          </BookOverviewSections>
-                        ) : (
-                          <SoftwareSummaryContext.Provider
-                            value={softwareSummary ? { id: softwareSummary, facts: softwareOverviewFacts } : undefined}
-                          >
-                            {!software && !softwareSummary && softwareOverviewFacts}
-                            <CompositionRender
-                              document={softwareDocument ?? composition.remaining}
-                              definitions={pageDefinitions}
-                              components={pageComponents(framed)}
-                              root={CompositionRoot}
-                            />
-                          </SoftwareSummaryContext.Provider>
+                            </div>
+                          ) : readingOverview ? (
+                            <BookOverviewSections>
+                              {bookParts ? (
+                                <>
+                                  {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
+                                  {bookParts.similarNode && <BookOverviewSimilar node={bookParts.similarNode} />}
+                                </>
+                              ) : (
+                                !gameOverview && readingLead
+                              )}
+                              {screenOverview ?? (gameOverview ? null : readingCommunity)}
+                              {!bookParts && literaryDestinations}
+                            </BookOverviewSections>
+                          ) : (
+                            <SoftwareSummaryContext.Provider
+                              value={
+                                softwareSummary ? { id: softwareSummary, facts: softwareOverviewFacts } : undefined
+                              }
+                            >
+                              {!software && !softwareSummary && softwareOverviewFacts}
+                              <CompositionRender
+                                document={softwareDocument ?? composition.remaining}
+                                definitions={pageDefinitions}
+                                components={pageComponents(framed)}
+                                root={CompositionRoot}
+                              />
+                            </SoftwareSummaryContext.Provider>
+                          )}
+                        </SubjectCommunityVerificationContext.Provider>
+                      </SubjectCommunityContext.Provider>
+                    </SubjectCommunityRefreshContext.Provider>
+                    {!software && !peopleFamily && overview && !readingOverview && (
+                      <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
+                    )}
+                    {readingLayout ? (
+                      <ReadingOverviewTools locale={locale}>
+                        {bookParts && (
+                          <CompositionRender
+                            document={bookParts.related}
+                            definitions={pageDefinitions}
+                            components={pageComponents(framed)}
+                            root={PageRoot}
+                          />
                         )}
-                      </SubjectCommunityVerificationContext.Provider>
-                    </SubjectCommunityContext.Provider>
-                  </SubjectCommunityRefreshContext.Provider>
-                  {!software && !peopleFamily && overview && !readingOverview && (
-                    <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
-                  )}
-                  {readingLayout ? (
-                    <ReadingOverviewTools locale={locale}>
-                      {bookParts && (
-                        <CompositionRender
-                          document={bookParts.related}
-                          definitions={pageDefinitions}
-                          components={pageComponents(framed)}
-                          root={PageRoot}
-                        />
-                      )}
-                      {bookOverview && citationExport}
-                      {bookOverview && read && (
-                        <SubjectPurchaseSlot
-                          context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
-                          region="private"
-                        />
-                      )}
-                      {literarySubject && (
-                        <LiteraryOverviewGaps
-                          work={literarySubject}
-                          related={read!.related}
-                          catalogue={page.catalogue}
-                          reader={reader ?? defaultReader}
-                          locale={locale}
-                        />
-                      )}
+                        {bookOverview && citationExport}
+                        {bookOverview && read && (
+                          <SubjectPurchaseSlot
+                            context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
+                            region="private"
+                          />
+                        )}
+                        {literarySubject && (
+                          <LiteraryOverviewGaps
+                            work={literarySubject}
+                            related={read!.related}
+                            catalogue={page.catalogue}
+                            reader={reader ?? defaultReader}
+                            locale={locale}
+                          />
+                        )}
 
-                      {overviewTags}
-                      {contextAndNames}
-                      {editorialActions}
-                      {editorialReview}
-                    </ReadingOverviewTools>
-                  ) : !software ? (
-                    editorialReview
-                  ) : null}
-                  {(overview || view === 'details') && (
-                    <>
-                      {(readingLayout || software || !placesType(page.document.content, 'Sources')) && (
-                        <SubjectSources />
-                      )}
-                      <SubjectSourcesLink />
-                    </>
-                  )}
+                        {overviewTags}
+                        {contextAndNames}
+                        {editorialActions}
+                        {editorialReview}
+                      </ReadingOverviewTools>
+                    ) : !software ? (
+                      editorialReview
+                    ) : null}
+                    {(overview || view === 'details') && (
+                      <>
+                        {(readingLayout || software || !placesType(page.document.content, 'Sources')) && (
+                          <SubjectSources />
+                        )}
+                        <SubjectSourcesLink />
+                      </>
+                    )}
                   </BookOverviewTabs>
                 </div>
               </PageData>
@@ -2264,9 +2270,28 @@ export function SubjectPage({
       </SubjectArtworkSession>
     </DefaultReaderProvider>
   );
+  const readingSurface =
+    contents && read && actions ? (
+      <BookReadActionProvider
+        subjectId={read.subject.id}
+        locale={locale}
+        workReturn={literaryReturn}
+        contents={contents + bookContentsChaptersFragment}
+        openContents={() => {
+          select('chapters');
+          const tab = contentsTab.current;
+          tab?.focus({ preventScroll: true });
+          tab?.scrollIntoView({ block: 'start' });
+        }}
+      >
+        {surface}
+      </BookReadActionProvider>
+    ) : (
+      surface
+    );
   return bookVisit && page.context?.population.kind !== 'realm' ? (
-    <BookRatingProvider {...bookVisit}>{surface}</BookRatingProvider>
+    <BookRatingProvider {...bookVisit}>{readingSurface}</BookRatingProvider>
   ) : (
-    surface
+    readingSurface
   );
 }

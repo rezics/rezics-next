@@ -182,7 +182,11 @@ export function SubjectFrame({
   const questions = activeTab === 'questions';
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
-    <div data-slot="subject-frame" data-view-page={activeTab ?? view} className="group/frame @container relative min-w-0 border-b border-border pb-3">
+    <div
+      data-slot="subject-frame"
+      data-view-page={activeTab ?? view}
+      className="group/frame @container relative min-w-0 border-b border-border pb-3"
+    >
       <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}

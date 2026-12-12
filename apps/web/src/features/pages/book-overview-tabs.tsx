@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -28,35 +29,53 @@ type PanelProps = {
 function BookPanel({ overview, navigation, render, view, chapters }: PanelProps & { view: Panel; chapters: boolean }) {
   const { locale } = navigation;
   const request = subjectViewPagesQuery(
-    overview.subject!, locale, view, undefined, subjectPageRealm(overview), undefined,
-    overview.requestedReader ?? null, overview.requestedBoard,
+    overview.subject!,
+    locale,
+    view,
+    undefined,
+    subjectPageRealm(overview),
+    undefined,
+    overview.requestedReader ?? null,
+    overview.requestedBoard,
   );
   const read = useQuery({ ...request, gcTime: 0, refetchOnWindowFocus: false, throwOnError: false });
   const options = { locale: locale as never };
-  if (read.isFetching) return <p role="status">{m.route_loading_page({}, options)}</p>;
+  if (read.isPending || (read.isFetching && !read.isFetchedAfterMount))
+    return <p role="status">{m.route_loading_page({}, options)}</p>;
   const result = read.data;
   if (
-    read.isError || result?.kind !== 'page' || result.page.subject !== overview.subject ||
+    read.isError ||
+    result?.kind !== 'page' ||
+    result.page.subject !== overview.subject ||
     result.page.context?.id !== overview.context?.id ||
     (result.overview.views && !result.overview.views.includes(view))
   ) {
     return (
       <div role="status" className="space-y-2">
-        <p>{m.book_reader_unavailable({}, options)}</p>
-        <button type="button" className="min-h-11 underline" onClick={() => void read.refetch()}>
+        <p>{m.subject_section_failed({}, options)}</p>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={read.isFetching}
+          onClick={() => void read.refetch()}
+        >
           {m.subject_section_retry({}, options)}
-        </button>
+        </Button>
       </div>
     );
   }
   return (
     <BookReviewsContext value={view === 'reviews'}>
       {render({
-        view, page: result.page,
+        view,
+        page: result.page,
         currentHref: viewNavigationHref(navigation, view) + (chapters ? bookContentsChaptersFragment : ''),
         detailIdentity: view === 'contents' ? subjectBody(result.overview) : undefined,
         communityQueryKey: request.queryKey,
-        refreshCommunityAdvice: async () => { await read.refetch(); },
+        refreshCommunityAdvice: async () => {
+          await read.refetch();
+        },
       })}
     </BookReviewsContext>
   );
@@ -64,7 +83,12 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
 
 /** Keep the book identity and personal controls mounted while the selected panel owns its read. */
 export function BookOverviewTabs({
-  navigation, selection, select, bar, children, ...panel
+  navigation,
+  selection,
+  select,
+  bar,
+  children,
+  ...panel
 }: Omit<PanelProps, 'navigation'> & {
   navigation: ViewNavigation | undefined;
   selection: BookSelection;
@@ -86,12 +110,15 @@ export function BookOverviewTabs({
       <TabsContent className="min-w-0 text-base" value="overview">
         <div className="flex min-w-0 flex-col gap-8">{children}</div>
       </TabsContent>
-      {(['contents', 'reviews'] as const).map((view) =>
-        navigation.tabs.some((tab) => tab.view === view) && (
-          <TabsContent key={view} className="min-w-0 text-base" value={view}>
-            {active === view && <BookPanel {...panel} navigation={navigation} view={view} chapters={selection === 'chapters'} />}
-          </TabsContent>
-        ),
+      {(['contents', 'reviews'] as const).map(
+        (view) =>
+          navigation.tabs.some((tab) => tab.view === view) && (
+            <TabsContent key={view} className="min-w-0 text-base" value={view}>
+              {active === view && (
+                <BookPanel {...panel} navigation={navigation} view={view} chapters={selection === 'chapters'} />
+              )}
+            </TabsContent>
+          ),
       )}
     </Tabs>
   );

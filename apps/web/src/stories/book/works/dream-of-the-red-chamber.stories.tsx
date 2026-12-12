@@ -57,7 +57,7 @@ export const Home: Story = {
     const chapter = new URL(resume.getAttribute('href')!, document.baseURI);
     await expect(chapter.searchParams.get('occurrence')).toBe(catalogueStressId(220202));
     await expect(chapter.searchParams.get('subject')).toBe(id);
-    await expect(within(rail).getByRole('combobox', { name: m.library_subject_entry() })).toBeEnabled();
+    await waitFor(() => expect(within(rail).getByRole('combobox', { name: m.library_subject_entry() })).toBeEnabled());
     await expect(rail.querySelector('[data-library-subject-links], [data-slot="subject-header-actions"]')).toBeNull();
     await expect(rail.querySelectorAll('[data-slot="book-rating-star"]')).toHaveLength(5);
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
@@ -108,7 +108,7 @@ export const Home: Story = {
 export const BookReading: Story = {
   name: 'Interaction · book menu, chapters and saved place',
   tags: ['!dev', 'interaction'],
-  parameters: Home.parameters,
+  parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -117,17 +117,28 @@ export const BookReading: Story = {
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     const more = within(menu).getByRole('button', { name: m.report_more() });
     await userEvent.click(more);
-    await expect(await portal.findByText(m.library_follow(), { exact: true })).toBeVisible();
-    await expect(await portal.findByText(m.book_share_open(), { exact: true })).toBeVisible();
     const footprint = await portal.findByText(m.footprint_add(), { exact: true });
-    await expect(footprint.closest('a')).toHaveAttribute('href', expect.stringContaining(classicBook(frontPageClassic).id));
+    const actions = within(footprint.closest<HTMLElement>('[role="menu"], [role="dialog"]')!);
+    await expect(await actions.findByText(m.library_follow(), { exact: true })).toBeVisible();
+    await expect(await actions.findByText(m.book_share_open(), { exact: true })).toBeVisible();
+    await expect(footprint.closest('a')).toHaveAttribute(
+      'href',
+      expect.stringContaining(classicBook(frontPageClassic).id),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(more).toHaveFocus());
     const lead = context.canvasElement.querySelector('[data-book-lead]');
+    await expect(lead).toBeVisible();
+    await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     await visit(context, 'contents');
     await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
-    await userEvent.click(await canvas.findByRole('tab', { name: m.book_contents_web() }));
-    await waitFor(() => expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(20));
+    await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await waitFor(() =>
+      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(20),
+    );
     await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() }));
     await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
   },
@@ -197,6 +208,7 @@ export const SaveBookState: Story = {
     await waitFor(() => expect(trigger).toBeEnabled());
     await chooseSelectOptionByName(trigger, planned);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
+    await expect(await canvas.findByRole('link', { name: m.book_subject_read(), exact: true })).toBeVisible();
     const linkLabel = m.library_tracked_entries_state({ status: planned });
     const link = await canvas.findByRole('link', { name: linkLabel });
     await expect(canvas.getByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();

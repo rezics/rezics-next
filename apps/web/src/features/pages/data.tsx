@@ -152,7 +152,7 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; edition: boolean; menu: ReactNode } | undefined;
+  bookLead?: { body: ReactNode; edition: boolean; menu: ReactNode; showRatings(): void } | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -535,7 +535,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 <MetaLine items={facts} />
               </p>
             )}
-            <WorkRatingHeadline locale={options.locale} />
+            <WorkRatingHeadline locale={options.locale} showRatings={options.bookLead.showRatings} />
           </>
         }
         cover={
@@ -588,9 +588,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 ))
               : null}
           </SoftwareDeveloperLine>
-          <SoftwareSecondaryActions locale={options.locale}>
-            {headerActions}
-          </SoftwareSecondaryActions>
+          <SoftwareSecondaryActions locale={options.locale}>{headerActions}</SoftwareSecondaryActions>
         </div>
         <div
           data-slot="subject-primary-actions"

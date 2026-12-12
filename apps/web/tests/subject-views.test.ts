@@ -162,9 +162,7 @@ test('incomplete edition counts, concealed community reads and a restricted temp
     expect(restricted.querySelector(`[data-slot="${slot}"]`)).toBeNull();
   }
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
-  expect([...links].map((link) => link.getAttribute('href'))).toEqual([
-    subjectViewHref(book, 'en', 'details'),
-  ]);
+  expect([...links].map((link) => link.getAttribute('href'))).toEqual([subjectViewHref(book, 'en', 'details')]);
 });
 
 test('screen navigation retains Relations without suggesting undisclosed discussion or questions', async () => {
