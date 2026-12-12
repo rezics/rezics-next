@@ -859,7 +859,23 @@ uses changed-file formatting and the affected Web typecheck.
 
 ## Hosted author inventory
 
-Decision: Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
+The **Works** section at `/studio?books=1` offers [New book](manuscript-workspace.md) as soon as the current
+author inventory confirms the viewer. This works on empty, sparse and populated pages. A continuation or
+temporary paging failure keeps the creation form mounted. The form uses the current session, CSRF token
+and confirmed account and authentication epoch. Overview and Publication history show the same catalogue
+links without mounting creation tools.
+
+**Open book** and the inventory title both open the confirmed catalogue with the viewer comparison.
+For an original, the workspace starts with an empty Post list. The author can work on the opening and
+chapter drafts even when the complete outline is too large to edit at once. The bounded outline editor,
+append and release tools use the same catalogue. Returning to Works starts a fresh inventory visit.
+
+Only a discussion-backed opening loads a Post on entry. Choosing to reuse a discussion opens its own
+draft picker or attached Post. Resolving a new manuscript pin checks the exact revision, digest, author
+and catalogue independently of the working head. An opening cannot become a chapter. Book history shows
+the saved document or Post identity for each available chapter and keeps withheld slots anonymous.
+
+Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
 BFF. It retains the native scope, account and authentication epoch. Only a native `same-home` response enables
 same-home continuation; errors never trigger an inferred fallback. A page contains at most 20 visible books.
 Coverage is shown independently of rows and pagination: `partial` means indexing can still reveal books,

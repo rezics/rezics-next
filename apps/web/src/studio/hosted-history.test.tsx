@@ -83,7 +83,7 @@ const outline = (entry = structure): HostedOutlineWindowPage => ({
       title: 'Second chapter',
       kind: 'chapter',
       availability: 'available',
-      target: { threadId: id(12), postId: id(13), revisionId: id(14), sha256: 'b'.repeat(64) },
+      target: { catalogueId, documentId: id(13), revisionId: id(14), sha256: 'b'.repeat(64) },
     },
   ],
   nextCursor: null,
@@ -259,7 +259,10 @@ test('inspection reads only an admitted exact selection, preserves chapter order
   expect(html).toContain('Read-only');
   expect(html).toContain('Exact chapter order');
   expect(html.indexOf('First chapter')).toBeLessThan(html.indexOf('Second chapter'));
+  expect(html).toContain(id(9));
   expect(html).toContain(id(10));
+  expect(html).toContain(id(13));
+  expect(html).toContain(id(14));
   expect(html).not.toContain('checkbox');
   expect(html).not.toContain('Rename');
   expect(html).not.toContain('Use saved version');
