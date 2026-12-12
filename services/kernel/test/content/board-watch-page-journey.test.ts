@@ -314,10 +314,10 @@ test.each(populations)(
             await db.admin.query(
               `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
                SELECT $1,$2,$3,'board:read',
-                      tstzrange('2000-01-01T00:00:00Z'::timestamptz-ordinal*interval '2 hours',
-                                '2000-01-01T01:00:00Z'::timestamptz-ordinal*interval '2 hours','[)'),transaction_id
+                      tstzrange('2000-01-01T00:00:00Z'::timestamptz-($5::integer+ordinal)*interval '2 hours',
+                                '2000-01-01T01:00:00Z'::timestamptz-($5::integer+ordinal)*interval '2 hours','[)'),transaction_id
                FROM unnest($4::uuid[]) WITH ORDINALITY n(transaction_id,ordinal)`,
-              [boardRoute, f.boardId, owner, grantTransactions],
+              [boardRoute, f.boardId, owner, grantTransactions, previous],
             );
           }
         },
