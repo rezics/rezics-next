@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 // The Web preload imports Base UI in beforeAll. Install this file's DOM before it captures an SSR host.
 export function installCatalogueCreationDom() {
   const require = createRequire(import.meta.url);
-  const { Window } = require(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = require('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/new' });
   const globals = {
     window,

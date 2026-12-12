@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -19,9 +18,7 @@ import accounts from '../src/kernel/recorded/accounts.json';
 import { threadLocation } from '../src/threads/thread-href';
 
 // Authored composed route/cache regressions; the designated acceptance command is intentionally UNRUN here.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/posts/example/revisions/example' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

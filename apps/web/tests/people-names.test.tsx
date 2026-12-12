@@ -2,7 +2,6 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { m } from '../src/paraglide/messages.js';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -158,9 +157,7 @@ test('actual Person and Character callers retain independent identities and boun
 });
 
 test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A callbacks stay local to their visit', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');

@@ -114,7 +114,7 @@ test('relation public intent is closed, bounded, and separate from legacy route 
 
 test('mounted menu and production relation route gate unsupported origins before reads and retire A/B/A sessions', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test', width: 1280, height: 900 });
   const globalNames =
     'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(

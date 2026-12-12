@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, startTransition, StrictMode, Suspense } from 'react';
 import type { EntityPickerProps, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import * as start from '../.storybook/react-start';
@@ -75,9 +74,7 @@ function CommitGate({ suspend }: { suspend: boolean }) {
 }
 
 async function mountForm() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/one' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

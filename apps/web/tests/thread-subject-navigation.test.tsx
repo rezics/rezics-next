@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { ThreadSubjects } from '../src/threads/thread-subjects';
@@ -9,9 +8,7 @@ import recorded from '../src/kernel/recorded/subject.json';
 import uncovered from '../src/kernel/recorded/subject-uncovered.json';
 
 test('subject navigation follows current admission and retires replaced or withdrawn subjects', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/threads/current' });
   const globals = {
     window,

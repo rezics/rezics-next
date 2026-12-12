@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import { act, useLayoutEffect } from 'react';
 import * as start from '../.storybook/react-start';
 import type { MyLogsViewerHistory } from '../src/library/logs-server';
@@ -51,9 +50,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 mock.module('cloudflare:workers', () => ({ env }));
 // Load the installed client read policy with a browser, as the hydrated route does.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `${origin}/en/library/logs` });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

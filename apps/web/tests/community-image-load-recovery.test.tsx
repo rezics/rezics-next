@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment } from 'react';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
 import { CommunityAvatar, CommunityBanner } from '../src/community/community-presentation-parts';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 // The DOM has no image decoder. Only the explicit load and error events settle each image.
 Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });

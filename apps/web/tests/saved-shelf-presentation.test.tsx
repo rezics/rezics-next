@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { performanceAmbientTree } from './performance-ambient';
 import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 
 let serverRequest: Request | undefined;
@@ -215,9 +214,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
   };
 
   cloudflareEnv = sessionEnv;
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings', width: 390, height: 844 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     ShadowRoot: window.ShadowRoot,

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -71,9 +70,7 @@ const { loadValueExplanation } = await import('../src/features/catalogue/value-e
 const { m } = await import('../src/paraglide/messages.js');
 
 test('prepared value entry, refresh, reader retirement and public reentry cannot reuse private continuations', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const client = new QueryClient();

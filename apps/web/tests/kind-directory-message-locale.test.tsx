@@ -1,14 +1,11 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/ja/search' });
 const restoreDomGlobals = installDomGlobals({
   window,

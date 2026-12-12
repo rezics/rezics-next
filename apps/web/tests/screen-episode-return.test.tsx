@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, createElement as h, useContext, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import type { LinkProps, PageLink } from '../src/features/pages/shared';
@@ -170,8 +169,7 @@ function Journey({ initial }: { initial: string }) {
 }
 
 async function mountedJourney(startHref = initialHref) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   ScreenProfileReader = (await import('../src/features/catalogue/screen-profile-reader')).ScreenProfileReader;
   useScreenEpisodeVisit = (await import('../src/features/catalogue/screen-episode-reader/visit/owner'))
     .useScreenEpisodeVisit;

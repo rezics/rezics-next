@@ -1,12 +1,9 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import { emptyJournalDraft, type JournalDraft } from '@rezics/progress';
 
 // Install the browser before the shared rendering preload initializes portal support.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/journal' });
 const globals = {
   window,

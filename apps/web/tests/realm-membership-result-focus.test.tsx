@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -23,9 +22,7 @@ mock.module('../src/community/realm-membership-actions', () => ({
 }));
 // Keep this mock closed: loading the actual space-actions module empties public Space hydrate and exhausts the check host.
 mock.module('../src/community/realm-actions', () => ({ changeRealmMembership: () => send() }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas' });
 const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),

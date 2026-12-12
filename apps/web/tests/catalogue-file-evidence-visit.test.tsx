@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, type ReactNode } from 'react';
-import { createRequire } from 'node:module';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -36,8 +35,7 @@ const sourceHref = `/en/subjects/${catalogueFile}/episode-1-file-a?realm=${realm
 async function mounted(
   run: (host: HTMLElement, render: (element: ReactNode) => Promise<void>, client: QueryClient) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test${sourceHref}` });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

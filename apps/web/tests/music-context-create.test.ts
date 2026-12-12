@@ -103,9 +103,7 @@ test('generic creation links to the localized music-context visit', async () => 
 });
 
 async function musicContextSession(locale = 'en') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/${locale}/catalogue/music-context` });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');

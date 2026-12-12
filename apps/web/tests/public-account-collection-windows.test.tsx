@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import {
@@ -13,9 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import { CollectionVisit, collectionWindowHref } from '../src/accounts/public-profile/collection-windows/visit';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/@mira/collections' });
 const globals = {
   window,

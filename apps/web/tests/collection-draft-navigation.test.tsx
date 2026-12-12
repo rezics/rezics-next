@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-collection.json';
@@ -26,9 +25,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     PinControlNotice: () => null,
   }));
   mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/alpha' });
   window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/collections/alpha">';
   const globals = {
@@ -365,9 +362,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/presentation' });
   window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/collections/presentation">';
   const globals = {

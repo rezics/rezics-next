@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { PersonalLibraryEntry } from '../src/library/entries-read';
@@ -9,9 +8,7 @@ import type { Release } from '../src/subject/definitions';
 
 // Source regression inputs at HTTP, not a native positive recording or a replacement mutation adapter.
 test('the selected shelf reviews a persisted native status operation, confirms it deliberately, and recovers authoritative outcomes', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

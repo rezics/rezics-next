@@ -1,13 +1,10 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import type { ReporterStatus } from '../src/moderation/reporter-status-model';
 import type { ReporterStatusReader } from '../src/moderation/reporter-status-read-model';
 import type { ReporterWithdrawalResult } from '../src/moderation/reporter-withdrawal';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 const report: ReporterStatus = {
   id: '01a17a3b-0884-721b-91ef-d7ffd7bb58f3',

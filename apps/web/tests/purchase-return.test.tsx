@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrdersPage } from '../src/checkout/orders-page';
 import { EntitlementsPage } from '../src/checkout/entitlements-page';
@@ -32,9 +31,7 @@ test('return positions remain independent, opaque and bounded, including a resta
 });
 
 test('rendered lists, receipt destinations and benefit return links retain both list positions', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   setLocale('en', { reload: false });
   const links = (element: React.ReactNode) => {

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useEffect, useState } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
@@ -41,9 +40,7 @@ const presentations = { work: { imageAspect: 'portrait' as const, keyFacts: ['cr
 
 for (const layout of ['list', 'grid'] as const) {
   test(`${layout}: one exact occurrence detail retains all evidence, independent reference targets and local copy outcomes`, async () => {
-    const { Window } = await import(
-      Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-    );
+    const { Window } = await import('happy-dom');
     const previousLocale = getLocale();
     setLocale('en', { reload: false });
     const currentHref = address(layout);

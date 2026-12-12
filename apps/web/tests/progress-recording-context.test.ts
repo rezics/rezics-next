@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/progress-reads';
 import type { Release } from '../src/subject/definitions';
@@ -7,8 +6,7 @@ import type { ProgressSessionJournal } from '@rezics/progress';
 import type { JournalCommandResult } from '../src/library/private-diary/occurrence-server';
 
 // Use the installed editor's DOM dependency; no browser, server or native authority is simulated here.
-const editorRequire = createRequire(import.meta.resolve('@puckeditor/core'));
-const { Window } = await import(editorRequire.resolve('happy-dom'));
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://web.test/en/library/progress' });
 const previous = new Map<string, PropertyDescriptor | undefined>();
 const globals = {

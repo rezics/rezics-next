@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { OfferPageData } from '../src/checkout/offer';
@@ -12,9 +11,7 @@ import { m } from '../src/paraglide/messages.js';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { OfferPage } = await import('../src/checkout/offer-page');
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 // The route's ordinary component and default dependencies: no replacement button, benefit renderer or hooks.
 function render(offer: OfferPageData) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

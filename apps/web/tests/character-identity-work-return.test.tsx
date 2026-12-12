@@ -1,7 +1,6 @@
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { createRequire } from 'node:module';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { QueryClient } from '@tanstack/react-query';
 import type { ConnectionAddress, ConnectionVisit } from '../src/features/pages/subject-connections';
@@ -128,8 +127,7 @@ function prepare(locale: string) {
 }
 
 test('composed Character keeps names, traits, appearances, credits, exact Work/Person return and continuation in en, zh-Hant and ja', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(require.resolve('happy-dom', { paths: [require.resolve('@puckeditor/core')] }));
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.test/en/' });
   const keys = [
     'window',

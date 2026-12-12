@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -9,9 +8,7 @@ import type { ProgressDetail, ProgressDetailAddress } from '../src/library/progr
 import type { NativeProgressSession } from '../src/library/progress-reads';
 import type { EpisodeLoad } from '../src/library/episode-checklist/load';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/progress/current', width: 1280, height: 900 });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/library/progress/current">';
 const restoreDomGlobals = installLayoutGlobals(window, {

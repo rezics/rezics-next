@@ -1,13 +1,10 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useLayoutEffect, useState } from 'react';
 import { PageReadError } from '../src/features/pages/page-read-failure';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/subjects/one' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,

@@ -275,9 +275,7 @@ async function mountCharacterCreate(options: {
   read?: CharacterTransport['read'];
 }) {
   const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/character' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { act } = await import('react');

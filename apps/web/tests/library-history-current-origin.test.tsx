@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, startTransition, Suspense, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { MineFollowingRead } from '../src/library/mine-following-actions';
@@ -10,9 +9,7 @@ import type { CurrentFollowState, FollowWriteInput, FollowWriteResult } from '..
 import { PrivateDiaryWindowNavigation } from '../src/library/private-diary/window-navigation';
 
 // Mounted reader regressions with controlled transport completion.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/following' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,

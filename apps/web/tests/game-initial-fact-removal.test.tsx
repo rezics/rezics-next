@@ -5,9 +5,7 @@ import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/catalogue/game' });
 const globals: Record<string, unknown> = { IS_REACT_ACT_ENVIRONMENT: true, window, document: window.document };
 for (const key of [

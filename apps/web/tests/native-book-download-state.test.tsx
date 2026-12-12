@@ -1,12 +1,10 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { hostedBookHref } from '../src/books/reader/address';
 
 test('the reader restores the exact native download and lets a removal supersede a pending device read', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://reader.test/en' });
   const id = (index: number) => `01800000-0000-7000-8000-${String(index).padStart(12, '0')}`;
   const address = {

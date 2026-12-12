@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { preparationFixture } from './realm-publication-preparation-fixture';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
 import type { PublicationTarget } from '../src/community/publication-subject-picker';
@@ -12,9 +11,7 @@ import * as start from '../.storybook/react-start';
 
 // UNRUN: mounted presentation regression. Controlled outcomes below are not native publication proof.
 test('Realm publication selection and outcomes use installed shared family with independent controls and unchanged native current-source retry and continuation semantics', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,

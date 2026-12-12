@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import {
   HEADER_SUGGESTION_LIMIT,
@@ -129,9 +128,7 @@ test('mounted typeahead recovers from a malformed scoped page on explicit retry'
     });
     return { promise, resolve };
   }
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search', width: 1280 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

@@ -9,9 +9,7 @@ import type { PublicationScenario } from '../src/kernel/fake/publication-editor'
 
 // A DOM renderer supplies no browser geometry, native or SSR proof.
 test('independent publication creation, local corrections, immutable recovery and actual reader results compose the complete family', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/publication' });
   const globals = {
     window,
@@ -947,9 +945,7 @@ test('independent publication creation, local corrections, immutable recovery an
 }, 30_000);
 
 test('publication creation uses Global Context eligibility independently of the disclosed work', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/publication' });
   const globals = {
     window,

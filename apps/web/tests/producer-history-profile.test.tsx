@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -118,8 +117,7 @@ test('producer history binds admitted direction and inverse, keeps similar names
 });
 
 test('producer history page names unreleased fields, similar organizations, continuation and stale reselection', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/subjects/studio/lantern/producer' });
   const keys = [
     'window',

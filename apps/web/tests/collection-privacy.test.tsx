@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import { act, createElement, type ReactNode } from 'react';
 import type { OwnedCollection } from '../src/settings/preferences';
@@ -12,9 +11,7 @@ import { performanceAmbientTree } from './performance-ambient';
 
 const settingsAmbient = createBrowserSettingsAmbient();
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/settings' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   ShadowRoot: window.ShadowRoot,

@@ -32,7 +32,7 @@ mock.module('../src/features/catalogue/subject-changes-actions', () => ({
 // proves neither geometry nor native authorization; original native/lifetime tests remain owed.
 test('the complete Subject history family keeps independent headings, bounded supplied evidence and deliberate current-reader controls', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

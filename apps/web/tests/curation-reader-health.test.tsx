@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment, StrictMode } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { PublishInput, PublishResult } from '../src/features/pages/curate';
@@ -40,9 +39,7 @@ function clickHandler(element: Element): () => void {
 }
 
 test('mounted curation retires every stale cache owner and recovers only an explicitly retried original intent', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,

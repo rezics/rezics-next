@@ -19,7 +19,7 @@ afterAll(() => mock.restore());
 
 test('disclosure, inspection, retry and reader replacement stay in one current image visit', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/', width: 390, height: 844 });
   const network = mock(async () => {
     throw new Error('Image inspection must not call a native producer');
@@ -227,7 +227,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
 
 test('1, 8 and 32 images mount one selected derivative surface and retain lazy inline loading', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/', width: 390, height: 844 });
   const network = mock(async () => {
     throw new Error('Image inspection must not call a native producer');

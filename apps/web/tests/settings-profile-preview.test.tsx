@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ProfilePreview } from '../src/settings/profile-preview';
@@ -45,8 +44,7 @@ test('only approved safe supplied destinations become links, even with stale app
 });
 
 test('open, update, close and reopen the local draft without submitting or changing activity visibility', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/settings#profile' });
   const restoreDomGlobals = installReactGlobals(window, {
     getComputedStyle: window.getComputedStyle.bind(window),

@@ -1,13 +1,10 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import * as bridge from '../.storybook/react-start';
 
 // Use the installed moderation readers and server handlers. Credentials and native HTTP are controlled here.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

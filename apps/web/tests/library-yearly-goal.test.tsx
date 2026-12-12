@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { yearlyGoalSearch } from '../src/library/yearly-goal-address';
@@ -17,9 +16,7 @@ import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { nativeYearlyGoalSnapshot } from './yearly-goal.native-fixture';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/goals?year=2026' });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

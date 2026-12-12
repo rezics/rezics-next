@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import type { EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -31,9 +30,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({
   url: `https://site.test/en/threads/${threadId}/a-close-reading`,
   width: 1280,

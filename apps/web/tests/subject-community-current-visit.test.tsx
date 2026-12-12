@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,9 +11,7 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('mounted cards retire browser epochs and descriptors until a fresh native observation arrives', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/one/reviews' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

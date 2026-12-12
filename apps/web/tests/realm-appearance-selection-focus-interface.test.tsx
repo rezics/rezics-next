@@ -9,7 +9,7 @@ import type {
 } from '../src/community/realm-presentation';
 import { available, image, revisionId } from '../src/kernel/fake/community';
 
-const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club-appearance' });
 for (const [key, value] of Object.entries({
   window,

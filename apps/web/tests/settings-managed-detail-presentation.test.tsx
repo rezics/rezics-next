@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -15,9 +14,7 @@ import { performanceAmbientTree, settingsAmbient } from './performance-ambient';
 // Mounted presentation/interaction coverage. Browser geometry and native authority remain separate obligations.
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/de/settings?view=accounts#account' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,

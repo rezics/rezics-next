@@ -1,9 +1,7 @@
-import { createRequire } from 'node:module';
 import { QueryClient } from '@tanstack/react-query';
 import { act } from 'react';
 
-const require = createRequire(import.meta.url);
-const { Window } = require(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const { Window } = require('happy-dom');
 
 // Each discovery or detail visit owns its viewer cache, scroll position and browser globals.
 export async function mountDiscovery(path: string, scrollY = 0) {

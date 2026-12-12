@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CollectionMember } from '../src/library/reads';
@@ -156,9 +155,7 @@ test('missing, empty, unavailable and concealed context stays truthful without i
 });
 
 test('mounted reference returns repeat on the retained page and retire on replacement without taking focus', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://rezics.test${source}#collection-member-${id(3)}` });
   const restoreDomGlobals = installReactGlobals(window);
   const { createRoot } = await import('react-dom/client');

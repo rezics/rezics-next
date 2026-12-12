@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { readCollectionFilterParams } from '../src/library/collection-filter-params';
 import type { EditableCollectionPage } from '../src/library/collection-load';
@@ -7,9 +6,7 @@ import collection from '../src/kernel/recorded/library-collection.json';
 import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';
 
 // Install the browser before the shared rendering preload initializes portal support.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/collections/' + collection.collection.id });
 window.document.documentElement.lang = 'en';
 const globals = {

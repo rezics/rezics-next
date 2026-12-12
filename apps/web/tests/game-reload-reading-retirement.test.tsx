@@ -10,7 +10,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Game reload retires its current reading at start and keeps private corrections for matching recovery', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
     ...Object.fromEntries(

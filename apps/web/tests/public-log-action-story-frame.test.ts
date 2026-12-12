@@ -1,14 +1,11 @@
 import { performanceAmbientTree } from './performance-ambient';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
 import recording from '../src/kernel/recorded/library-published-log.json';
 import { m } from '../src/paraglide/messages.js';
 
 // Focused composition: visible public log and its confirmation inside AppShell main.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test/en/logs/${recording.publishedLog.id}` });
 const globals = {
   window,

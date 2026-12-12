@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CopyReadingContextView } from '../src/library/copy-reading-context/view';
 import { copyInventoryReturnHref } from '../src/library/copy-reading-context/navigation';
@@ -7,9 +6,7 @@ import type { CopyReadingContext } from '../src/library/copy-reading-context/typ
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const id = (tail: string) => `019a1b2c-3d4e-7f00-8a00-${tail.padStart(12, '0')}`;
 const work = { id: id('1'), label: 'Shared work', labelLanguage: 'en' };
 

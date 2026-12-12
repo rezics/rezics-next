@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { queryOptions } from '@tanstack/react-query';
@@ -112,9 +111,7 @@ test('a configured list with an explicit non-English locale keeps recovery and c
     expect(replaced).not.toContain(m.subject_value_unlabelled({}, options['zh-Hans']));
     expect(getLocale()).toBe('en');
 
-    const { Window } = await import(
-      Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-    );
+    const { Window } = await import('happy-dom');
     const window = new Window({ url: 'https://rezics.test/en/list' });
     const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 

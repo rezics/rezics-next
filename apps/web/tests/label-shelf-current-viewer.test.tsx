@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { CurrentLabelShelfData, LabelShelfSource } from '../src/library/label-shelf-read';
 import type { ConsolidationWorkspaceProps } from '../src/library/label-consolidation/workspace';
@@ -8,9 +7,7 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 
 // Authored source regression, not native or browser proof. Keep the real route, reader and pure page child.
 test('The actual named-label Library renders private FULL assignments and remove or Undo forms only for the current observed viewer and exact admitted source', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const globals = {

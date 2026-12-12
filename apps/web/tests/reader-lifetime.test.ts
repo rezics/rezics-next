@@ -57,10 +57,7 @@ test('read, address and operation admission remain independent and retired addre
 });
 
 test('the mounted Subject reader shares one session listener and retires each successful incarnation', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/work' });
   const globals = { window, document: window.document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.entries(globals).map(([key, value]) => {

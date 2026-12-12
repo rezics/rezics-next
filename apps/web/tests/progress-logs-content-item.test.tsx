@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
@@ -15,9 +14,7 @@ afterAll(() => mock.restore());
 
 // UNRUN: composed assertions over installed shared UI; acceptance, native and browser proof remain deferred.
 test('Published progress log items preserve immutable supplied snapshots and admitted exact destinations', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/progress/current' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

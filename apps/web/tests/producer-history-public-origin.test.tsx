@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import { producerRecoveryExample } from '../src/features/pages/producer-history-reading/examples';
 import { producerHistoryFixture, producerStudioId } from '../src/kernel/fake/producer-history';
@@ -104,9 +103,7 @@ function historyFragment(context: string) {
 }
 
 test('Organization origin completes three producer windows, exact Retry and correction, then returns with private retirement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/${locale}/subjects/${producerStudioId}/paper-lantern-studio` });
   window.scrollTo = () => undefined;
   const restoreDomGlobals = installLayoutGlobals(window, {

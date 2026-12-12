@@ -81,10 +81,7 @@ test('whole-query boundary excludes subsets and never treats a pending or foreig
 });
 
 test('returning to publication retries an unacknowledged request, then resumes the accepted episode without creating another', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/collections/test/publish' });
   const restoreDomGlobals = installReactGlobals(window, {
     sessionStorage: window.sessionStorage,

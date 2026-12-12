@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { RealmClaimReviewView } from '../src/community/realm-claim-review-page';
 import type { RealmClaimReviewAdapter, RealmClaimReviewRead } from '../src/community/realm-claim-review';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => (resolve = done));

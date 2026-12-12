@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ZoneLifecycleControls } from '../src/features/catalogue/lifecycle-zone.tsx';
@@ -233,9 +232,7 @@ test('moderator takedown preserves the localized denial and the owner’s delete
   expect(markup).toContain(m.zone_lifecycle_delete({}, options));
 });
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test/en/my/zones/${zoneId}/edit` });
 Object.defineProperty(window, 'scrollTo', { configurable: true, writable: true, value: () => {} });
 const restoreDomGlobals = installReactGlobals(window, {

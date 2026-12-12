@@ -8,7 +8,7 @@ import type { CreateType } from '../src/features/catalogue/create-subject';
 
 async function renderCreator(eligibility: () => Promise<CreateAuthority>, scenario: 'ready' | 'uncertain' = 'ready') {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/new' });
   const restoreDomGlobals = installLayoutGlobals(window);
   mock.module('cloudflare:workers', () => ({ env: {} }));

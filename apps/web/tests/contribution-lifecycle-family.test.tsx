@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
 import { contributionFixture } from '../src/kernel/fake/contribution-lifecycle';
 import type {
@@ -14,9 +13,7 @@ import type {
 // Authored UNRUN. Actual-component DOM/fixture assertions are not browser geometry,
 // native authority, private SSR, full acceptance or growth proof.
 test('own-contribution family preserves independent panels, exact recovery and retired controls', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

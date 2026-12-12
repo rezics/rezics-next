@@ -7,7 +7,6 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -130,9 +129,7 @@ afterAll(() => {
 });
 
 async function mountHomeFixture() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.example/en' });
   browser.HTMLElement.prototype.scrollIntoView = function () {};
   const restoreDomGlobals = installLayoutGlobals(browser, {
@@ -1703,9 +1700,7 @@ test('Default Home resolves one exact Realm and carries its identity through pub
   expect(calls.length).toBe(beforeMismatch);
 
   // Reuse the existing regression's DOM setup and actual default route, not an alternate Home harness.
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.example/en' });
   const restoreDomGlobals = installReactGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,

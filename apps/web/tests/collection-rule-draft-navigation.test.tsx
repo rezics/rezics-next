@@ -3,7 +3,6 @@ import { selectValue, chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState, type ComponentProps } from 'react';
 import type { CollectionRuleEditor } from '../src/library/collection-rule-editor';
 import type { RuleWrite } from '../src/library/collection-rule-actions';
@@ -11,9 +10,7 @@ import type { CollectionWriteResult } from '../src/library/collection-records';
 import { unavailableRuleChoices } from '../src/library/collection-rule-read';
 
 test('new and saved rule drafts protect navigation, preserve originals and retire with authority', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/rule' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

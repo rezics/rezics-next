@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import type { StaffRead } from '../src/platform/staff/actions';
@@ -8,9 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 import { privateReaderFingerprint } from '../src/moderation/private-reader-origin';
 
 test('staff links are removed on session replacement and a late reply cannot revive them', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/platform/staff' });
   const restoreDomGlobals = installReactGlobals(
     window,

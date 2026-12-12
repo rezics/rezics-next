@@ -398,10 +398,7 @@ test('the installed tag window pages disclosed assertions without borrowing nati
 });
 
 test('return restores the exact assertion beyond the first tag window without replaying focus after replacement', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/subjects/${id(700)}/book` });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

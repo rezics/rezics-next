@@ -1,14 +1,11 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
-import { dirname } from 'node:path';
 import type { WorkbenchReader } from '../src/moderation/workbench-queue/read';
 import type { ModerationDirectoryPage } from '../src/moderation/workbench-queue/directory';
 import { privateReaderRouteCoordinates } from '../src/moderation/private-reader-navigation';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const browser = new Window({ url: 'https://site.test/moderation/workbench' });
 const restoreDomGlobals = installReactGlobals(browser, {
   MutationObserver: browser.MutationObserver,

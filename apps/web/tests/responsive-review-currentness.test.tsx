@@ -1,14 +1,11 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useRef, useState } from 'react';
 import { type CollectionFacetRequest } from '../src/library/collection-facet-values';
 import { type FacetState } from '../src/search/refinement/request';
 
 test('retired Collection and selection review episodes cannot publish, focus, or reopen through ABA', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.test/en/collections/collection-a?type=schema%3ABook', width: 1280 });
   browser.document.documentElement.lang = 'en';
   const globals = {

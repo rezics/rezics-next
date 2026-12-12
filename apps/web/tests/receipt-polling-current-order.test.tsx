@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { OrderPageData } from '../src/checkout/order';
@@ -52,9 +51,7 @@ function deferred<T>() {
 
 // Seed the observed viewer and its scoped admission, and substitute operation transports only.
 async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://rezics.test/en/orders/${initial.id}` });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

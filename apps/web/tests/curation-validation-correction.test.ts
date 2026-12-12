@@ -1,15 +1,12 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { PublishInput } from '../src/features/pages/curate';
 
 test('default presentation editor takes a native invalid publication to its actual template view and editable field without replaying invalid intent', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
@@ -202,9 +199,7 @@ test('default presentation editor takes a native invalid publication to its actu
 }, 15000);
 
 test('recovery controls preserve exact original retries, deliberate review choices, valid replacements and mounted visit ownership', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

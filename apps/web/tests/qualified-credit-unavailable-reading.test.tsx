@@ -150,9 +150,7 @@ test('unavailable item labels retain their localized categories without inventin
 });
 
 test('Credits retain actual role, character and part qualifier categories when their supplied human labels are unavailable, while known qualifiers keep independent native links and full readable meaning.', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/subjects/work/cast/credits', width: 320 });
   const requests: string[] = [];
   const restoreDomGlobals = installDomGlobals({

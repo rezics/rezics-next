@@ -3,9 +3,7 @@ import { expect, mock, test } from 'bun:test';
 const { createElement, act } = await import('react');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { dirname } = await import('node:path');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 // Retain the actual session hook, server handlers and generated transport via the existing local bridge.
 const start = await import('@tanstack/react-start');
 const startServer = await import('@tanstack/react-start/server');

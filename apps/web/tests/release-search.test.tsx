@@ -2,7 +2,6 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { mountDiscovery } from './support/discovery-dom';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -851,9 +850,7 @@ test('grouped responses retain current cards and render independent work expansi
 });
 
 test.each([false, true])('mixed-role work windows keep independent progress (reverse=%s)', async (reverse) => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search/releases' });
   const restoreDomGlobals = installDomGlobals({
     window,
@@ -1056,9 +1053,7 @@ test('current release visits retire pending windows and bound cursor progress wi
   const { browserObservation, addressLease } = await import('../src/session');
   const { useReaderResponseOrigin } = await import('../src/session/reader');
   const { sessionQueryKey } = await import('../src/session/browser-state');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search/releases' });
   const restoreDomGlobals = installDomGlobals({
     window,

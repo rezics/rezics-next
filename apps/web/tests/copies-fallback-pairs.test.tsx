@@ -1,12 +1,9 @@
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CopiesFallback } from '../src/library/copies-fallback';
 import type { CopiesPageData } from '../src/library/copies-read';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window();
 afterAll(() => window.happyDOM.close());
 

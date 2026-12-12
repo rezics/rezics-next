@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { act, createElement, useState } from 'react';
 import * as start from '../.storybook/react-start';
@@ -177,9 +176,7 @@ test('lost responses, double submission and retired authority retain one immutab
   expect(sent).toHaveLength(2);
 });
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/statements' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: () => {},

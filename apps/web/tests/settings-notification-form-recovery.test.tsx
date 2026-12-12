@@ -1,7 +1,6 @@
 import { m } from '../src/paraglide/messages.js';
 import { performanceAmbientTree } from './performance-ambient';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type {
@@ -91,9 +90,7 @@ function controlledManagedDeadlines() {
 }
 
 test('native kind forms own each field once; hydration retains choices and recovers only the intended operation', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings' });
   const globals = {
     window,
@@ -308,9 +305,7 @@ test('native kind forms own each field once; hydration retains choices and recov
 });
 
 test('timed-out Save and replay read recover deliberately in the rendered notification editor', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings' });
   const globals = {
     window,
@@ -506,9 +501,7 @@ test('timed-out Save and replay read recover deliberately in the rendered notifi
 });
 
 test('a stale first-send receipt is consumed before a failed read and later reviewed edit', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings' });
   const globals = {
     window,
@@ -647,9 +640,7 @@ test('a stale first-send receipt is consumed before a failed read and later revi
 });
 
 test('a later edit survives historical receipt and current read until the whole remaining patch is admitted', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings' });
   const globals = {
     window,
@@ -794,9 +785,7 @@ test('native failure bodies retain per-kind choices or Restore, replay unknown c
   const preferences = await import('../src/settings/preferences');
   const kernel = await import('../src/kernel/client');
   const { submitNotificationForm } = await import('../src/settings/actions.server');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const current = { reply: true, mention: false };
   const writes: NotificationChange[] = [];

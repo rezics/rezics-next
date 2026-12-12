@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import type { ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import { createAppealResolutionIntent } from '../src/moderation/appeal-resolution/intent';
@@ -73,9 +72,7 @@ mock.module('../src/threads/authoring-departure', () => ({
   AuthoringDepartureBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
   useAuthoringDeparture: () => ({ release: () => releases.push(1) }),
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/moderation/appeals' });
 const globals = {
   window,

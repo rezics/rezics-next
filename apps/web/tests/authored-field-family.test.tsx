@@ -9,9 +9,7 @@ import { fromPlainText } from '@rezics/document';
 import type { AuthoredRead } from '../src/features/catalogue/authored-field';
 
 async function mountedFamily() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/authored', width: 390, height: 844 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

@@ -2,7 +2,6 @@ import { PageVisitQueryProvider } from './helpers/page-visit';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { createRequire } from 'node:module';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { createHash } from 'node:crypto';
 import type { KernelClient } from '@rezics/client';
@@ -70,8 +69,7 @@ test('the Character voice stream uses the released P453 slot key and keeps P725 
 });
 
 test('mounted profile associations preserve exact credits, disclosure, spoilers, current retry and retired visits', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(require.resolve('happy-dom', { paths: [require.resolve('@puckeditor/core')] }));
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.test/en/' });
   const keys = [
     'window',
@@ -326,8 +324,7 @@ test('the mounted Character profile uses exact native documents and withholds mi
     author: fixture.read.subject.id,
     licence: 'CC-BY-4.0',
   };
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(require.resolve('happy-dom', { paths: [require.resolve('@puckeditor/core')] }));
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const keys = [
     'window',

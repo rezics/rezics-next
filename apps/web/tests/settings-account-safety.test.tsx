@@ -1,6 +1,5 @@
 import { AccountsQueryProvider as QueryClientProvider } from './fixtures/accounts-composition';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -62,9 +61,7 @@ test('rename recovery refreshes only its read and retires expired credentials be
 });
 
 test('failed and uncertain native sign-out recover independently without replay or a completion claim', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings#account' });
   const globals = {
     window,
@@ -210,9 +207,7 @@ test('failed and uncertain native sign-out recover independently without replay 
 async function withAccountSafetyDom(
   run: (host: HTMLElement, window: { HTMLFormElement: { prototype: { submit: () => void } } }) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/settings#account' });
   const globals = {
     window,

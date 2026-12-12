@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
@@ -13,9 +12,7 @@ import accounts from '../src/kernel/recorded/accounts.json';
 // Authored for integration; acceptance is intentionally UNRUN in the implementation attempt.
 // The reading region, route Post, ReplyContext, session cache and native response projection are real.
 // Only the existing server-function boundary and its deferred HTTP response are supplied here.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/one/reading' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

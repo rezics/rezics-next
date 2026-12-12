@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { act, createElement } from 'react';
 import type { NoticeInboxItem } from '@rezics/client';
@@ -41,9 +40,7 @@ mock.module('cloudflare:workers', () => ({
   },
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/inbox' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

@@ -1,7 +1,7 @@
 import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { compile } from 'tailwindcss';
 import { CollectionMemberList, CollectionSubjectList } from '../src/library/collection-editor';
@@ -43,9 +43,7 @@ function assertActionTarget(window: { getComputedStyle(element: Element): CSSSty
 
 // UNRUN: composed assertions for integration; typing is not interaction, browser or native proof.
 test('Shared Collection items preserve exact occurrence editing and independent controls', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.example/en', width: 1280 });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -258,9 +256,7 @@ test('Shared Collection items preserve exact occurrence editing and independent 
 });
 
 test('owner preview retains loaded occurrences and authentic cover choices, independent automatic meaning and native reading', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const { collectionStoryMembers } = await import('../src/kernel/fake/collection-stories');
   const { loadedCoverOptions, loadedCoverAvailability, draftCoverPreview } =
     await import('../src/library/collection-presentation-review/model');

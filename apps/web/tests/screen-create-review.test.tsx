@@ -16,7 +16,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('standalone Screen creation reviews evidence, copies references, and retries unknown delivery without a second subject', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
@@ -385,7 +385,7 @@ async function mountScreenCreate(options: {
   read?: (id: string) => Promise<CreatedReader>;
 }) {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');

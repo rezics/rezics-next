@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import { allowedCreateAuthority, type CreateAuthority } from '../src/features/catalogue/identity-intake';
 import type { ScalarControl } from '../src/features/catalogue/statement-editor-view';
@@ -12,9 +11,7 @@ import type { EntityPicker } from '@rezics/ui/entity-picker';
 // One actual-component campaign using the existing generated-client fixture.
 // DOM interaction is not layout, native authorization, private SSR or backend growth proof.
 test('Recipe creation and current correction share complete frames with independent native controls and exact recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/recipe', width: 390, height: 844 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

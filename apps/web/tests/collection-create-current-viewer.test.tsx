@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useState, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CollectionWriteResult, readNewCollection } from '../src/library/collection-edit';
@@ -45,9 +44,7 @@ function deferred<T>() {
 }
 
 async function mountForm(hydrate = false) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/new' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     scrollTo: window.scrollTo.bind(window),

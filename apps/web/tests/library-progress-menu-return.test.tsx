@@ -1,11 +1,8 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type MouseEvent } from 'react';
 import recording from '../src/kernel/recorded/library-progress-session.json';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
 const document = window.document as unknown as Document;
 const globals = {

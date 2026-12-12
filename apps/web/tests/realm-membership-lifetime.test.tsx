@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -124,9 +123,7 @@ const { RealmMembershipLifetimeStore, useRealmMembershipCaller, releaseRealmMemb
   await import('../src/community/realm-membership-lifetime');
 const { releaseRealmPageSessionSource } = await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.example.test/en/realms/by-address/atlas' });
 const { createRoot } = await import('react-dom/client');
 const surfaceGlobals = {

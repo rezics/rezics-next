@@ -2,7 +2,6 @@ import './support/ensure-document.ts';
 import { installReactGlobals } from './support/dom-globals.ts';
 
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LibraryNavigationRead } from '../src/library/pins-read';
@@ -71,9 +70,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   mock.module('cloudflare:workers', () => ({ env }));
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/b' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

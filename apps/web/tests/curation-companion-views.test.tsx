@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -35,9 +34,7 @@ const target = { type: 'schema:Book', bases: ['schema:Work'] };
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
 
 test('a curator adds, edits, publishes and confirms reset of one companion view', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     localStorage: window.localStorage,

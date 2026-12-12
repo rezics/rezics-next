@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import type { KnowledgeTransferOperations } from '../src/knowledge/transfer-visit';
 import type { KnowledgeCopyReadback } from '../src/knowledge/transfer';
@@ -181,9 +180,7 @@ test('public source withdrawal removes transfer actions and citation/subject lin
 });
 
 async function harness() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/knowledge/documents/source', width: 390 });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

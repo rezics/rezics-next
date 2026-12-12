@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CreatorSalesCurrentRead } from '../src/checkout/creator-sales';
@@ -27,9 +26,7 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader() {},
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/sales' });
 const globals = {
   window,

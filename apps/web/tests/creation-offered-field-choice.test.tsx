@@ -8,9 +8,7 @@ import type { AlbumCommand } from '../src/features/catalogue/album-profile';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
 test('Album and Game reconcile offered choices without reviving intent or changing authored rows and locks', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/album' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLButtonElement Element Node Text NodeFilter Document ShadowRoot Event KeyboardEvent FocusEvent MouseEvent PointerEvent CSS DocumentFragment DOMParser MutationObserver ResizeObserver Range DOMRect'.split(

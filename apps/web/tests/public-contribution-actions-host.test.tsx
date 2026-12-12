@@ -4,7 +4,6 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { renderToString } from 'react-dom/server';
 import { act, createElement, useState, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { dirname } from 'node:path';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const realReport = { ...(await import('../src/report/content-actions')) };
@@ -388,9 +387,7 @@ test('an admitted posts page mounts one bounded host and never derives a selecti
 });
 
 async function installDom() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/accounts/author/posts?cursor=original%2B%2F%3D#reply' });
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const [key, value] of Object.entries({

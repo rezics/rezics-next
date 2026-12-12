@@ -51,9 +51,7 @@ mock.module('../src/features/catalogue/catalogue-file-create-actions', () => ({
 mock.module('../src/features/catalogue/relation-editor-search', () => ({ relationTargetSearch: async () => [] }));
 
 test('A contributor reviews a file grain, repairs a nested citation, copies evidence and returns to the file reader', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/file' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
@@ -245,9 +243,7 @@ test('A contributor reviews a file grain, repairs a nested citation, copies evid
 });
 
 async function fileCreateSession() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/file' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');

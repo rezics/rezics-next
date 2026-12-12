@@ -1,16 +1,13 @@
 import { selectOptions, selectValue } from './support/select';
 import { within } from '@testing-library/dom';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createElement, act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import copyRecording from '../src/kernel/recorded/library-copies.json';
 import type { CopyItem } from '../src/library/copies-read';
 
 // Reuse the DOM implementation already installed for the Web editor; no browser or service is started.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/copies' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
 for (const name of [

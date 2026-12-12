@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import type { CurrentViewerProgressIndex } from '../src/library/progress-server';
 import type {
@@ -14,9 +13,7 @@ import type { ProgressChoices } from '../src/library/progress-profile';
 import type { EntityPickerProps } from '@rezics/ui/entity-picker';
 
 // UNRUN: composed cache/callback regressions for the controller; no native or browser proof.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

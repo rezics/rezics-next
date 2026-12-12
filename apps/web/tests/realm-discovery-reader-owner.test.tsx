@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -39,9 +38,7 @@ const readVerification = mock(async () => ({ sitekey: '', scriptUrl: '' }));
 mock.module('../src/report/verification-config', () => ({ readReportVerification: readVerification }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const { SearchRealmDiscovery } = await import('../src/search/realm-discovery');
 const { realmDiscoveryQueryOptions } = await import('../src/search/realm-discovery-loader');
 const { m } = await import('../src/paraglide/messages.js');

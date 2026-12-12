@@ -10,9 +10,7 @@ import type { ExactRevisionVisit } from '../src/threads/exact-revision-caller';
 import type { HistoricalReadBinding, HistoricalReadEnvelope } from '../src/threads/historical-reader-provenance';
 
 // One production-composition regression; its assertions are intentionally UNRUN at this boundary.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/posts/example/revisions/example' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

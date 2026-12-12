@@ -1,16 +1,13 @@
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, useEffect, useState } from 'react';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Mounted production interactions and native-shaped call witnesses, not native
 // execution, geometry, SSR privacy or whole-feature acceptance proof.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/example/terms', width: 390, height: 844 });
 const globals = {
   window,

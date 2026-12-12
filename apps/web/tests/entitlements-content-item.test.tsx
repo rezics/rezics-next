@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import type { BuyerEntitlement, BuyerEntitlementsPage } from '../src/checkout/entitlements';
@@ -12,9 +11,7 @@ afterAll(() => mock.restore());
 
 // UNRUN: composed assertions over the actual shared UI; native, browser and acceptance proof remain deferred.
 test('Entitlement shared summaries preserve supplied identity and honest historical status', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/entitlements' });
   const { EntitlementsPage } = await import('../src/checkout/entitlements-page');
   const { m } = await import('../src/paraglide/messages.js');

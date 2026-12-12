@@ -1,15 +1,12 @@
 import { m as messages } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { WorkNamesView } from '../src/features/catalogue/work-names/view';
 import { workNames } from '../src/features/catalogue/work-names/model';
 import { work } from './work-title-variants.test';
 
 test('mounted disclosure exposes native language groups, copy controls and retired state without another heading', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const globals = {
     window,

@@ -216,10 +216,7 @@ test('current authority failures, role removal, cursor refusal and lost response
 });
 
 test('A Realm moderator selects a current account by exact handle or same-site profile URL and reviews its current identity before the original native ban command', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.example.test/en/@moderator' });
   const restoreDomGlobals = installDomGlobals({
     window,

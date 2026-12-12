@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -326,9 +325,7 @@ test('SPA navigation serializes the scoped case as an address and decodes it for
 });
 
 test('the first browser-prepared case enables review after connecting its admitted reader', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.test/en/moderation/cases/current' });
   const restoreDomGlobals = installReactGlobals(browser, {
     HTMLButtonElement: browser.HTMLButtonElement,

@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import './support/collection-publication-server-mock';
-import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { act, createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -274,9 +273,7 @@ test('empty intent is explicit and unavailable sources never render a zero selec
 test('Selected Collection publication communicates zero one and many selected items consistently through confirmation and actual native result', async () => {
   const { publicationCandidates, publicationResponse } = await import('../src/library/collection-publication');
   const { CollectionPublicationPageView } = await import('../src/library/collection-publication-page');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/publication-example/publish' });
   const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: () => undefined,

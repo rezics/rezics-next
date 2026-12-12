@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -30,9 +29,7 @@ import type { ContributionCommand, ContributionResult } from '../src/features/ca
 // Authored UNRUN: one connected actual-component regression. Native HTTP is the existing
 // typed fixture seam; mounted DOM assertions are neither browser geometry nor native proof.
 test('statement family owns labels, independent supplied parts, feedback, exact replay, review and retired work', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/book/title', width: 390, height: 844 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
