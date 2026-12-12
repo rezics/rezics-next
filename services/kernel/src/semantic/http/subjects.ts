@@ -69,6 +69,7 @@ import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
 import { isImportCatalogueWalk, ProblemError, problemSchema } from '../../http/problem.ts';
 import {
   IDEMPOTENCY_HEADER,
+  actionCatalogue,
   idempotencyKeyOf,
   requestDigest,
   nativeWritePreflight,
@@ -116,7 +117,7 @@ import { PublicDocumentViewSchema } from '../../content/document-public.ts';
 import { withReadTransaction } from '../read.ts';
 import { readPartition } from '../../partition/partition.ts';
 import { readContributionLifecycle } from '../contribution-lifecycle-read.ts';
-import { mountedViewerActionBindings } from '../../access/viewer-actions.ts';
+import { compileViewerActionBindings } from '../../access/viewer-actions.ts';
 import readContributionLifecycleLocator from '../contribution-lifecycle-read-locator.sql';
 import {
   contributionAuthorResource,
@@ -1846,7 +1847,7 @@ function subjectRoutes(
                 {
                   pool,
                   access: access(),
-                  bindings: viewerActionBindings?.() ?? mountedViewerActionBindings(app),
+                  bindings: viewerActionBindings?.() ?? compileViewerActionBindings(app.routes, actionCatalogue(app)),
                   clock,
                   routeKey,
                 },
