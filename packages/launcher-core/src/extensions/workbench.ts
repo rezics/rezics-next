@@ -25,6 +25,7 @@ import {
 } from '@rezics/launcher-contract';
 import { dirname, join, relative } from 'node:path';
 import { pathOverlaps, type LocalInstance, type StoredInstance } from '../instances.ts';
+import { discoverLocalSave } from '../local-save-discovery.ts';
 import { inspectGamePath, matchGame } from './game-evidence.ts';
 import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
 import { ExtensionRegistry, revisionOf } from './registry.ts';
@@ -294,7 +295,7 @@ export class Workbench {
     });
   }
 
-  private providerSave({ instanceId, game, directory }: ProviderSaveSelection, expected?: string) {
+  private providerSave({ instanceId, game, directory, evidenceRevision }: ProviderSaveSelection, expected?: string) {
     return this.ports.withClosedGame(instanceId, (instance) =>
       this.registry.withSnapshot(async (state) => {
         const { profile, planSave } = this.ports;
@@ -302,8 +303,18 @@ export class Workbench {
           throw new Error('Choose a manually imported local game.');
         }
         const { context, targets, loaders } = await resolveContributions(state, profile, instance);
-        const match = context.games.find((entry) => entry.id === game);
-        if (!match?.saveDirectories?.includes(directory)) {
+        const builtIn = game === 'rezics.local';
+        const checkDiscovery = async () => {
+          const suggestion = await discoverLocalSave(instance, profile);
+          if (
+            !suggestion ||
+            suggestion.selection.directory !== directory ||
+            suggestion.selection.evidenceRevision !== evidenceRevision
+          )
+            throw new Error('The detected save folder changed. Check Settings again.');
+        };
+        if (builtIn) await checkDiscovery();
+        else if (!context.games.find((entry) => entry.id === game)?.saveDirectories?.includes(directory)) {
           throw new Error('This save suggestion is unavailable. Check the game edition and enabled extensions.');
         }
         const { target: proposed, identity } = await inspectGamePath(instance, profile, directory, 'save');
@@ -318,8 +329,17 @@ export class Workbench {
           throw new Error('Choose a save folder separate from game markers and active mod folders.');
         }
         const { current, commit } = await planSave(instance, proposed);
-        const revision = revisionOf(instance, game, directory, targets.get(game), identity, current, proposed);
-        const review: ProviderSaveReview = { instanceId, game, directory, current, proposed, revision };
+        const source = builtIn ? evidenceRevision : targets.get(game);
+        const revision = revisionOf(instance, game, directory, source, identity, current, proposed);
+        const review: ProviderSaveReview = {
+          instanceId,
+          game,
+          directory,
+          current,
+          proposed,
+          revision,
+          ...(builtIn && evidenceRevision && { evidenceRevision }),
+        };
         if (expected !== undefined) {
           if (expected !== revision) throw new Error('The save suggestion changed. Review it again.');
           await commit(async () => {
@@ -328,6 +348,7 @@ export class Workbench {
             if (revisionOf([...matched.targets]) !== revisionOf([...targets]))
               throw new Error('The game evidence changed. Review the suggestion again.');
             if (fresh.identity !== identity) throw new Error('The suggested folder changed. Review it again.');
+            if (builtIn) await checkDiscovery();
           });
         }
         return review;

@@ -3,6 +3,7 @@ import {
   localGameArguments,
   type LocalGameSettings,
   type LocalGameSettingsPatch,
+  type ProviderSaveReview,
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -38,7 +39,7 @@ export function LocalGameForm({
   reload,
   refresh,
 }: {
-  api: Pick<DesktopApi, 'pickPath' | 'updateLocalGameSettings'>;
+  api: Pick<DesktopApi, 'pickPath' | 'updateLocalGameSettings' | 'previewProviderSave' | 'applyProviderSave'>;
   instanceId: string;
   settings: LocalGameSettings;
   running: boolean;
@@ -50,7 +51,12 @@ export function LocalGameForm({
   const action = useAction();
   const [draft, setDraft] = useState<Draft>();
   const [saved, setSaved] = useState(false);
+  const [ignored, setIgnored] = useState<string>();
+  const [review, setReview] = useState<ProviderSaveReview>();
   const original = draft?.original ?? settings;
+  const suggestion = !draft && settings.defaultSaveDirectory ? settings.saveSuggestion : undefined;
+  const evidence = suggestion?.selection.evidenceRevision;
+  const reviewed = review && review.evidenceRevision === evidence ? review : undefined;
   const stale = original.revision !== settings.revision;
   const locked = running || action.pending || stale;
   const patch = draft?.patch ?? {};
@@ -76,6 +82,7 @@ export function LocalGameForm({
 
   function update(change: LocalGameSettingsPatch, text?: string) {
     setSaved(false);
+    setReview(undefined);
     setDraft((previous) => ({
       ...previous,
       original: previous?.original ?? original,
@@ -88,6 +95,33 @@ export function LocalGameForm({
     void action.run(async () => {
       const value = await api.pickPath(field);
       if (value) update({ [field]: value });
+    });
+  }
+
+  function reviewFolder() {
+    if (!suggestion || locked || loading) return;
+    setSaved(false);
+    void action.run(async () => {
+      try {
+        setReview(await api.previewProviderSave(suggestion.selection));
+      } catch (error) {
+        reload();
+        throw error;
+      }
+    });
+  }
+
+  function applyFolder() {
+    if (!reviewed || locked || loading) return;
+    void action.run(async () => {
+      try {
+        await api.applyProviderSave(reviewed.revision);
+        setSaved(true);
+        refresh(false);
+      } finally {
+        setReview(undefined);
+        reload();
+      }
     });
   }
 
@@ -166,6 +200,72 @@ export function LocalGameForm({
             Launcher backs up the folder where the game writes saves. Changing this setting leaves existing files in
             place.
           </p>
+          {suggestion && ignored !== evidence && (
+            <section aria-label="Detected saves" className="grid min-w-0 gap-2 border-l-2 pl-3 text-sm wrap-anywhere">
+              <p>
+                <strong>{suggestion.engine}</strong> · {suggestion.fileCount}{' '}
+                {suggestion.fileCount === 1 ? 'file' : 'files'} in{' '}
+                <bdi>{suggestion.selection.directory}</bdi>
+              </p>
+              <p className="muted">Matched {suggestion.evidence.join(' · ')}</p>
+              {reviewed && (
+                <>
+                  <p>
+                    Current · <bdi>{reviewed.current}</bdi>
+                  </p>
+                  <p>
+                    Suggested · <bdi>{reviewed.proposed}</bdi>
+                  </p>
+                  <p>
+                    Use this folder for local backups and restores only if all its files belong to this game.
+                    Restoring a default-folder backup requires clearing this choice first. Nothing is uploaded.
+                  </p>
+                </>
+              )}
+              <div className="actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={reviewed ? 'default' : 'outline'}
+                  disabled={locked || loading}
+                  onClick={reviewed ? applyFolder : reviewFolder}
+                >
+                  {reviewed ? 'Use save folder' : 'Review folder'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={action.pending}
+                  onClick={() => {
+                    setReview(undefined);
+                    setIgnored(evidence);
+                  }}
+                >
+                  Ignore for now
+                </Button>
+              </div>
+            </section>
+          )}
+          {!draft && settings.defaultSaveDirectory && !suggestion && !loading && !running && (
+            <p className="muted">No alternative save folder recognized. Check again after saving in the game.</p>
+          )}
+          {!draft && settings.defaultSaveDirectory && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="justify-self-start"
+              disabled={locked || loading}
+              onClick={() => {
+                setReview(undefined);
+                setIgnored(undefined);
+                void action.run(async () => reload());
+              }}
+            >
+              Check for saves again
+            </Button>
+          )}
           {pathsChanged && (
             <p role="status" className="muted">
               Backup history stays with this game. To restore a backup, use the same folder mode it used, default or
