@@ -12212,6 +12212,7 @@
   "rwcontextselect_status": "コンテキストの状態",
   "rwcopyreceipt_loan_id": "貸し借り ID",
   "rwcountback_membership": "フォロワー数とメンバー数は異なる場合があります。",
+  "rwcountshelf_followers": "このコレクションのフォロワー数を見る",
   "rwcreatorreply_changed": "アカウントが切り替わりました。最初のページからこのアカウントの投稿を確認してください。",
   "rwcreatorreply_denied": "このアカウントでは返信の状況を確認できません。",
   "rwcreatorreply_discussions": "ディスカッション",

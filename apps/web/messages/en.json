@@ -12212,6 +12212,7 @@
   "rwcontextselect_status": "Context status",
   "rwcopyreceipt_loan_id": "Loan ID",
   "rwcountback_membership": "The number of followers can differ from the number of members.",
+  "rwcountshelf_followers": "View collection follower count",
   "rwcreatorreply_changed": "Your account changed. Open the first page to see this account’s writing.",
   "rwcreatorreply_denied": "This account can’t view reply activity here.",
   "rwcreatorreply_discussions": "Discussions",

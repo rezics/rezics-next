@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady } from '../../page';
+import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady, type PageStoryContext } from '../../page';
 import { displayTypeLabel } from '../../../subject/definitions';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
@@ -18,6 +18,7 @@ import {
   type CollectionStoryMode,
 } from '../../../kernel/fake/collection-page-stories';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
+import { setPrivateFollowCountsStoryMode } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
 import { CollectionVisit } from './collection-visit-fixture';
 
@@ -412,9 +413,72 @@ export const OwnerMenu: Story = {
     const actions = await menuForTrigger(menu);
     await expect(actions.getByText(m.report_copy(), { exact: true })).toBeVisible();
     await expect(actions.getByText(m.library_collection_edit(), { exact: true })).toBeVisible();
+    await expect(actions.getByText(m.rwcountshelf_followers(), { exact: true })).toBeVisible();
     await expect(actions.queryByText(m.report_action(), { exact: true })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
+  },
+};
+
+const countOccurrence = `collection-member-${collectionStoryMembers[0]!.id}`;
+const countOrigin = `/collections/${variants.CuratorPublicMany.id}?cursor=next-page&layout=grid#${countOccurrence}`;
+let countHistory: PageStoryContext['router']['history'] | undefined;
+
+function captureCountOrigin({ router }: PageStoryContext) {
+  countHistory = router.history;
+  return () => {
+    if (countHistory === router.history) countHistory = undefined;
+  };
+}
+
+function prepareCollectionCount() {
+  setPrivateFollowCountsStoryMode('context');
+  return () => setPrivateFollowCountsStoryMode('absent');
+}
+
+export const CollectionFollowerCount: Story = {
+  name: 'Open the collection follower count and return to the same occurrence',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={countOrigin}
+      prepareFixture={prepareCollectionCount}
+      onReady={captureCountOrigin}
+    />
+  ),
+  play: async (context) => {
+    await variantReady(context, variants.CuratorPublicMany.title);
+    const canvas = within(context.canvasElement);
+    const history = countHistory;
+    if (!history) throw new Error('The collection visit is unavailable');
+    const origin = history.location.href;
+    await expect(origin).toContain('cursor=next-page');
+    await expect(origin).toContain(`#${countOccurrence}`);
+    await expect(await canvas.findByRole('button', { name: m.library_collection_add_items() })).toBeVisible();
+    const trigger = canvas.getByRole('button', { name: m.library_collection_actions() });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const actions = await menuForTrigger(trigger);
+    const view = trigger.ownerDocument.defaultView!;
+    const sheet = view.matchMedia('(max-width: 767px)').matches || view.matchMedia('(pointer: coarse)').matches;
+    const count = await actions.findByRole(sheet ? 'link' : 'menuitem', { name: m.rwcountshelf_followers() });
+    await expect(count).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/follow-counts?targetType=collection&targetId=${variants.CuratorPublicMany.id}`,
+    );
+    count.focus();
+    await expect(count).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const target = await canvas.findByRole('region', { name: m.library_follow_counts_target() });
+    await expect(await within(target).findByText('0', { exact: true })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: m.library_follow_counts_outgoing() })).toBeVisible();
+    history.back();
+    await variantReady(context, variants.CuratorPublicMany.title);
+    await expect(history.location.href).toBe(origin);
+    await waitFor(() => expect(context.canvasElement.querySelector(`#${countOccurrence}`)).toBeVisible());
+    await expect(canvas.getByRole('combobox', { name: m.library_layout() })).toHaveTextContent(m.library_layout_grid());
+    await expect(canvas.getByRole('button', { name: m.library_collection_actions() })).toBeVisible();
   },
 };
 
@@ -534,6 +598,7 @@ export const AnotherReader: Story = {
     const actions = await menuForTrigger(trigger);
     await expect(actions.queryByText(m.report_action(), { exact: true })).toBeNull();
     await expect(actions.queryByText(m.library_collection_edit(), { exact: true })).toBeNull();
+    await expect(actions.queryByText(m.rwcountshelf_followers(), { exact: true })).toBeNull();
     await userEvent.keyboard('{Escape}');
   },
 };

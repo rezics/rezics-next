@@ -12212,6 +12212,7 @@
   "rwcontextselect_status": "Statut du contexte",
   "rwcopyreceipt_loan_id": "ID du prêt",
   "rwcountback_membership": "Le nombre d’abonnés peut différer du nombre de membres.",
+  "rwcountshelf_followers": "Voir le nombre d’abonnés à cette collection",
   "rwcreatorreply_changed": "Vous avez changé de compte. Ouvrez la première page pour consulter les publications de ce compte.",
   "rwcreatorreply_denied": "Ce compte ne peut pas consulter les réponses ici.",
   "rwcreatorreply_discussions": "Discussions",

@@ -294,6 +294,7 @@ function CollectionPageLifetime({
     Boolean(viewerId && session.csrfToken && current() && (sourceCurrent?.() ?? true)),
   );
   const updateAdmitted = admitsCollectionOperation(page.viewerActions, 'collection:update', 'collection.update');
+  // Use the current read's edit grant. The count reader checks access again and needs no editor draft.
   const followCountsHref =
     updateAdmitted && isCurrent() ? privateFollowCountsHref({ targetType: 'collection', targetId: page.id }) : null;
   // The editor also needs the loaded private metadata, independently of native action admission.
@@ -1683,7 +1684,7 @@ function CollectionPageLifetime({
                           ]
                         : []),
                       ...(followCountsHref
-                        ? [{ type: 'link' as const, label: m.library_follow_counts_heading(), href: followCountsHref }]
+                        ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
                         : []),
                       ...pinActions.entries,
                       {

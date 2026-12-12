@@ -12212,6 +12212,7 @@
   "rwcontextselect_status": "Estado del contexto",
   "rwcopyreceipt_loan_id": "ID de préstamo",
   "rwcountback_membership": "El número de seguidores puede diferir del número de miembros.",
+  "rwcountshelf_followers": "Ver el número de seguidores de la colección",
   "rwcreatorreply_changed": "Cambiaste de cuenta. Abre la primera página para ver las publicaciones de esta cuenta.",
   "rwcreatorreply_denied": "Esta cuenta no puede consultar la actividad de las respuestas aquí.",
   "rwcreatorreply_discussions": "Debates",
