@@ -41,7 +41,7 @@ type Decision =
   | { kind: 'navigation'; local: boolean; resolve: (stay: boolean) => void }
   | { kind: 'discard'; draftId: number };
 
-export type AuthoringLocation = { pathname: string; search: Record<string, unknown> };
+export type AuthoringLocation = { routeId?: string; pathname: string; search: Record<string, unknown> };
 type NavigationContext = (location: AuthoringLocation) => string;
 type NavigationMessages = {
   title: string;
@@ -52,7 +52,9 @@ type NavigationMessages = {
   discardPending?: string;
   discardAction?: string;
 };
-const pathnameContext: NavigationContext = (location) => location.pathname;
+// A citation or continuation can replace the mounted posts without changing the thread slug.
+const defaultNavigationContext: NavigationContext = ({ routeId, pathname, search }) =>
+  routeId === '/threads/$id_/$slug' ? JSON.stringify([pathname, search.cursor, search.post]) : pathname;
 
 /** A page-local registry keeps editors' state in their owners while presenting one shared decision. */
 export class AuthoringDepartureState {
@@ -243,7 +245,7 @@ const DepartureContext = createContext<AuthoringDepartureState | null>(null);
 /** Use one page owner for sibling reply and inline-edit composers. */
 export function AuthoringDepartureProvider({
   children,
-  navigationContext = pathnameContext,
+  navigationContext = defaultNavigationContext,
   onNavigationLeave,
   navigationMessages,
   sessionBound = true,

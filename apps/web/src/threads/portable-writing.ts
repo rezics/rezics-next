@@ -78,6 +78,8 @@ function inspect(value: unknown): number {
   return nodes;
 }
 
+const credentialName = /token|secret|credential|password|signature|authorization|csrf|session|api.?key/i;
+
 function safeLink(value: unknown): boolean {
   if (typeof value !== 'string' || /[\u0000-\u0020\u007f]/u.test(value)) return false;
   try {
@@ -85,7 +87,14 @@ function safeLink(value: unknown): boolean {
     if (!['https:', 'http:', 'mailto:'].includes(url.protocol) || url.username || url.password) return false;
     // Bearer URLs are capabilities too. Authored text remains text; it is never interpreted as a command.
     for (const name of url.searchParams.keys()) {
-      if (/token|secret|credential|password|signature|authorization|csrf|session|api.?key/i.test(name)) return false;
+      if (credentialName.test(name)) return false;
+    }
+    // Fragments can hold response parameters directly or after a client-side route.
+    if (url.hash.includes('=')) {
+      const parameters = new URLSearchParams(url.hash.slice(1).replaceAll('?', '&'));
+      for (const name of parameters.keys()) {
+        if (credentialName.test(name)) return false;
+      }
     }
     return true;
   } catch {
@@ -104,11 +113,16 @@ function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapsho
       else repairs.components++;
       const label = attachment ? (node.attrs?.alt ?? node.attrs?.caption) : node.attrs?.fallback;
       const text = typeof label === 'string' ? label : '';
-      if (node.type === 'extensionInline') return { type: 'text', text: text || ' ' };
+      // Keep disclosure on the replacement text without carrying source attributes or links.
+      const fallback: DocumentNode = { type: 'text', text: text || ' ' };
+      if (node.attrs?.conceal === true || node.marks?.some((mark) => mark.type === 'spoiler')) {
+        fallback.marks = [{ type: 'spoiler' }];
+      }
+      if (node.type === 'extensionInline') return fallback;
       return {
         type: 'paragraph',
         attrs: { id: node.attrs!.id! },
-        ...(text ? { content: [{ type: 'text', text }] } : {}),
+        ...(text ? { content: [fallback] } : {}),
       };
     }
     const marks = node.marks?.filter((mark) => {

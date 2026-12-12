@@ -33,12 +33,26 @@ export function historySessionReady(source: HistoricalReaderSource | undefined, 
   return session.state === 'signed-in' && !!session.subject && (viewerId === undefined || viewerId === session.subject);
 }
 
+export type HistoryComparisonPair = {
+  destination: HistoryComparison;
+  selected: Extract<HistoryPage['revisions'][number], { availability: 'available' }>;
+};
+
+function comparisonPair(
+  revision: HistoryPage['revisions'][number],
+  destination: HistoryComparison | undefined,
+): HistoryComparisonPair | undefined {
+  if (!destination || revision.availability !== 'available') return;
+  if (destination.postId !== revision.id || destination.fromRevisionId !== revision.revisionId) return;
+  return { destination, selected: revision };
+}
+
 export type HistoryRevisionContext = {
   score?: HistoryScore | undefined;
   reviewState: HistoryContext['reviewScores']['state'];
   subjects: HistoryContext['subjects']['items'];
   subjectState: HistoryContext['subjects']['state'];
-  comparison?: HistoryComparison | undefined;
+  comparison?: HistoryComparisonPair | undefined;
 };
 
 export type HistoryView = {
@@ -221,7 +235,7 @@ export class PostHistoryLifetime {
                   (id) => subjects.get(id) ?? { id, state: 'concealed' as const, summary: null },
                 ),
                 subjectState: context.subjects.state,
-                comparison: native.comparisons.get(revision.revisionId),
+                comparison: comparisonPair(revision, native.comparisons.get(revision.revisionId)),
               },
             }
           : {}),
