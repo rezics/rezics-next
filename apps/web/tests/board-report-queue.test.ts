@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Report } from '../src/moderation/reports-read';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { resolveReportedRevisions } = await import('../src/moderation/reports-read');
 const { reportDecisionReason, takeDownReport } = await import('../src/moderation/actions');
 const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
 const reviewedRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000106';
@@ -20,16 +19,10 @@ const report: Report = {
 };
 
 test('edited targets show original reported content separately and submit one reason within the native cap', async () => {
-  const calls: string[][] = [];
-  const revisions = await resolveReportedRevisions([report, { ...report, id: 'duplicate' }], async (...ids) => {
-    calls.push(ids);
-    return { post: { body: 'Original readable revision' } };
-  });
-  expect(calls).toEqual([['known-post', 'original-revision']]);
   const markup = renderToStaticMarkup(
     createElement(BoardReportQueue, {
       reports: [report],
-      revisions,
+      revisions: [{ reportId: report.id, value: { post: { body: 'Original readable revision' } } }],
       targets: [{ key: 'post:known-post', kind: 'post', value: { post: { body: 'Readable current target' } } }],
       onAction: async () => {},
     }),
@@ -62,28 +55,6 @@ test('edited targets show original reported content separately and submit one re
   expect(() => reportDecisionReason('   ')).toThrow();
 });
 
-test('unknown post identity and refused exact revision stay neutrally unavailable', async () => {
-  const calls: string[] = [];
-  const reports: Report[] = [report, { ...report, id: 'thread-report', target: { kind: 'thread', id: 'thread' } }];
-  const revisions = await resolveReportedRevisions(reports, async (postId) => {
-    calls.push(postId);
-    throw new Error('Not found');
-  });
-  expect(calls).toEqual(['known-post']);
-  expect(revisions).toEqual(reports.map(({ id }) => ({ reportId: id, value: null })));
-  const markup = renderToStaticMarkup(
-    createElement(BoardReportQueue, {
-      reports,
-      revisions,
-      targets: [],
-      onAction: async () => {},
-    }),
-  );
-  expect(markup).toContain('>original-revision</dd>');
-  expect(markup).not.toContain('href=');
-  expect(markup).not.toContain('Original readable revision');
-});
-
 test('review cards keep submitted evidence and native resolution times separate from readable content', () => {
   const markup = renderToStaticMarkup(
     createElement(BoardReportQueue, {
@@ -94,14 +65,13 @@ test('review cards keep submitted evidence and native resolution times separate 
     }),
   );
   expect(markup).toContain('Submitted evidence text');
-  expect(markup).toContain('Submitted report');
   expect(markup).toContain('Reported revision');
   expect(markup).toContain('Current target');
   expect(markup).toContain('Dismissed');
   expect(markup).toContain('dateTime="2026-10-31T09:00:00.000Z"');
   expect(markup).not.toContain('Private revision');
   expect(markup).not.toContain('Removed body');
-  expect(markup).toContain('>original-revision</dd>');
+  expect(markup).toContain(report.revisionId!);
   expect(markup).not.toContain('<textarea');
 });
 

@@ -97,7 +97,7 @@ test('selected report references keep the native ID and return to the captured w
     directoryCursor: 'directory-frontier',
     directoryRealm: 'directory-realm',
   });
-  expect(workbenchCaseInput(search!).boardId).toBe(boardId);
+  expect(workbenchCaseInput(search!, report.id).boardId).toBe(boardId);
 });
 
 test('same-session exact case return rereads the captured queue and restores its private predecessor independently of directory', () => {

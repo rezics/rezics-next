@@ -12,10 +12,12 @@ import {
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { csrfHeaders } from '../../threads/composer';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
+import { threadLocation } from '../../threads/thread-href';
 import { actionOnReport } from '../actions';
+import { boardLabel } from '../board-moderation-header';
 import { createReportsBulkAction, type ReportsBulkAction } from '../reports-bulk-action';
 import type { PrivateReportPage, Report, ReportReadInput, ReportTargetValue } from '../reports-read';
 import { reportPageIsCurrent, reportReadKey } from '../reports-read';
@@ -25,7 +27,6 @@ import { ModerationReadNotice, ModerationScope, moderationControl, moderationLin
 import { createPrivateReaderLifetime, type PrivateReaderNavigation } from '../private-reader-lifetime';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
 import { workbenchCaseFromPage, workbenchCaseQueueHref, type WorkbenchCaseSearch } from './read-model';
-import { getLocale } from '../../paraglide/runtime.js';
 import { workbenchQueueWindowHistory } from '../workbench-queue/window-history';
 
 const nativeReportAction: ReportQueueAction = (data) => actionOnReport({ data, headers: csrfHeaders() });
@@ -270,7 +271,9 @@ export function WorkbenchCaseDetail({
 }) {
   const [controller] = useState(() => createReportsBulkAction([report], isCurrent));
   const [takenDown, setTakenDown] = useState(false);
-  const containerKind = report.target.kind === 'realm' ? report.target.kind : null;
+  const currentAvailable = !currentState || currentState === 'available';
+  const postId = report.target.kind === 'post' ? report.target.id : undefined;
+  const threadId = currentAvailable ? destination?.threadId : undefined;
   useLayoutEffect(() => {
     controller.attach();
     const release = register(controller);
@@ -295,8 +298,8 @@ export function WorkbenchCaseDetail({
           {m.moderation_workbench_history_return()}
         </WorkbenchCaseReturnLink>
         <header className="space-y-4">
-          {boardId ? <ModerationScope kind="board" id={boardId} /> : null}
-          {containerKind ? <ModerationScope kind={containerKind} id={report.target.id} /> : null}
+          {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId)} /> : null}
+          {report.target.kind === 'realm' ? <ModerationScope kind="realm" id={report.target.id} /> : null}
           <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">
             {m.moderation_queue_submission()}
           </h1>
@@ -304,38 +307,28 @@ export function WorkbenchCaseDetail({
         <ReportReviewCard
           report={report}
           currentContext={
-            containerKind && currentState === 'available' ? null : (
-              <div className="min-w-0 space-y-2">
-                {currentState && currentState !== 'available' ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {currentState === 'taken-down'
-                      ? m.moderation_target_taken_down()
-                      : currentState === 'erased'
-                        ? m.moderation_target_deleted()
-                        : currentState === 'withheld'
-                          ? m.moderation_target_withheld()
-                          : m.moderation_target_unavailable()}
-                  </p>
-                ) : null}
-                {destination ? (
-                  <nav
-                    aria-label={m.moderation_current_destination()}
-                    className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
-                  >
-                    {destination.threadId ? (
-                      <a
-                        className={`${moderationLink} min-h-11`}
-                        href={localizeHref(`/threads/${encodeURIComponent(destination.threadId)}`)}
-                      >
-                        {m.moderation_current_thread({ id: destination.threadId })}
-                      </a>
-                    ) : null}
-                  </nav>
-                ) : null}
-              </div>
-            )
+            !currentAvailable ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {currentState === 'taken-down'
+                  ? m.moderation_target_taken_down()
+                  : currentState === 'erased'
+                    ? m.moderation_target_deleted()
+                    : currentState === 'withheld'
+                      ? m.moderation_target_withheld()
+                      : m.moderation_target_unavailable()}
+              </p>
+            ) : threadId ? (
+              <nav aria-label={m.moderation_current_destination()}>
+                <a
+                  className={`${moderationLink} min-h-11`}
+                  href={threadLocation(getLocale(), { id: threadId }, undefined, postId)}
+                >
+                  {postId ? m.moderation_signals_open() : m.board_feed_open_thread()}
+                </a>
+              </nav>
+            ) : null
           }
-          target={target}
+          target={currentAvailable ? target : undefined}
           revision={revision}
           takenDown={takenDown}
           onTakenDown={() => setTakenDown(true)}

@@ -16,7 +16,7 @@ import {
 import { readModerationAppealPage, type Appeal, type AppealPage, type AppealProvenance } from '../appeals-read';
 import {
   readModerationReportPage,
-  readModerationReports,
+  publishedReports,
   reportTargetsContainer,
   type CommunityReportTarget,
   type Report,
@@ -336,18 +336,11 @@ function nativeSource(
       });
       if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));
       if (!result.data) throw new WorkbenchReadFailure('unavailable');
-      const page = await readModerationReports(
-        {
-          boardReports: async () => result.data,
-          threadReports: async () => ({ reports: [], next: null }),
-          postReports: async () => ({ reports: [], next: null }),
-        },
-        { boardId, status: selection.status, targetKind: selection.targetKind, order: selection.order },
-      );
+      const rows = bounded(result.data.reports);
       return {
-        ...page,
-        reporters: new Map(result.data.reports.map(({ id, reporterId }) => [id, reporterId])),
-        next: boundedQueueContinuation(page.next),
+        reports: publishedReports(rows),
+        reporters: new Map(rows.map(({ id, reporterId }) => [id, reporterId])),
+        next: boundedQueueContinuation(result.data.next),
       };
     },
     async containerReports(target, cursor, selection) {
