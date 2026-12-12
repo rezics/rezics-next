@@ -334,6 +334,7 @@
   "arc_opening_latest": "Aktuelle Einleitung lesen",
   "arc_passage_elsewhere": "Weitere Lesezeichen in dieser Ausgabe",
   "arc_passage_unavailable": "Diese Stelle lässt sich gerade nicht öffnen. Du kannst das Lesezeichen trotzdem entfernen.",
+  "arc_opening_retry_contents": "Inhaltsverzeichnis erneut laden",
   "arc_point_compare_public": "Mit dem aktuellen öffentlichen Kapitel vergleichen",
   "arc_point_compare_different": "Bei der Prüfung war an dieser Stelle ohne Anmeldung eine andere gespeicherte Version lesbar.",
   "arc_point_compare_same": "Bei der Prüfung war an dieser Stelle ohne Anmeldung dieselbe gespeicherte Version lesbar.",

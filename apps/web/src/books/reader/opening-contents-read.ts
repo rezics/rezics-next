@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../../kernel/client';
+import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { locales } from '../../paraglide/runtime.js';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
@@ -19,10 +20,12 @@ const input = v.strictObject({
   viewer: hostedBookViewerSchema,
 });
 
-/** Return only the release selector. An opening can stand alone before publication or after withdrawal. */
+export type OpeningContentsResult = { release: string } | { unavailable: true } | null;
+
+/** No link is normal before publication or after withdrawal. Only a failed read offers a retry. */
 export const readOpeningContents = createServerFn({ method: 'GET' })
   .validator((value: unknown) => v.parse(input, value))
-  .handler(async ({ data }): Promise<string | null> => {
+  .handler(async ({ data }): Promise<OpeningContentsResult> => {
     const request = getRequest();
     setResponseHeader('cache-control', 'private, no-store');
     recordPageReadCacheControl(request, 'private, no-store');
@@ -37,7 +40,7 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
           : authorization || subject !== undefined
       )
         return null;
-      if (!hasKernelOrigin()) return null;
+      if (!hasKernelOrigin()) return { unavailable: true };
 
       // A signed-in author's private access cannot establish public contents.
       const client = kernelClient(data.locale);
@@ -46,7 +49,7 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         kind: 'publication',
         limit: String(HOSTED_BOOK_PAGE_LIMIT),
       });
-      if (root.state !== 'ready') return null;
+      if (root.state !== 'ready') return root.state === 'unavailable' ? { unavailable: true } : null;
       const { catalogueId, kind, revisionId, sourceRevisionId, items, nextCursor } = root.value;
       if (
         catalogueId !== data.catalogueId ||
@@ -67,6 +70,7 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         query: { kind: 'publication', includeTitle: '1' },
         fetch: { signal, cache: 'no-store', redirect: 'manual' },
       });
+      if (current.status === 429 || current.status >= 500) return { unavailable: true };
       if (
         signal.aborted ||
         current.status !== 200 ||
@@ -78,8 +82,8 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         current.data.sourceRevisionId !== sourceRevisionId
       )
         return null;
-      return revisionId;
-    } catch {
-      return null;
+      return { release: revisionId };
+    } catch (error) {
+      return request.signal.aborted || isPlatformClosedError(error) ? null : { unavailable: true };
     }
   });

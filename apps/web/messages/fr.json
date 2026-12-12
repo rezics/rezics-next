@@ -334,6 +334,7 @@
   "arc_opening_latest": "Lire l’introduction actuelle",
   "arc_passage_elsewhere": "Autres signets de cette édition",
   "arc_passage_unavailable": "Impossible d’ouvrir ce passage pour le moment. Vous pouvez toujours supprimer le signet.",
+  "arc_opening_retry_contents": "Recharger la table des matières",
   "arc_point_compare_public": "Comparer avec le chapitre public actuel",
   "arc_point_compare_different": "Lors de la vérification, une autre version enregistrée était accessible à cet emplacement sans connexion.",
   "arc_point_compare_same": "Lors de la vérification, la même version enregistrée était accessible à cet emplacement sans connexion.",

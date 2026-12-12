@@ -334,6 +334,7 @@
   "arc_opening_latest": "現在公開中の冒頭を読む",
   "arc_passage_elsewhere": "この版のほかのしおり",
   "arc_passage_unavailable": "現在、この箇所を開けません。しおりは削除できます。",
+  "arc_opening_retry_contents": "目次を再読み込み",
   "arc_point_compare_public": "現在公開中の章と比較",
   "arc_point_compare_different": "確認時点では、この位置で別の保存済みバージョンをログインせずに開くことができました。",
   "arc_point_compare_same": "確認時点では、この位置で同じ保存済みバージョンをログインせずに開くことができました。",

@@ -334,6 +334,7 @@
   "arc_opening_latest": "Read the current opening",
   "arc_passage_elsewhere": "Other bookmarks in this edition",
   "arc_passage_unavailable": "This passage can’t be opened right now. You can still remove the bookmark.",
+  "arc_opening_retry_contents": "Retry loading contents",
   "arc_point_compare_public": "Compare with the current public chapter",
   "arc_point_compare_different": "When checked, a signed-out reader could open a different saved version at this placement.",
   "arc_point_compare_same": "When checked, a signed-out reader could open the same saved version at this placement.",

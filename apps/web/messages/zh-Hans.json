@@ -334,6 +334,7 @@
   "arc_opening_latest": "阅读当前公开的开篇",
   "arc_passage_elsewhere": "这一版的其他书签",
   "arc_passage_unavailable": "暂时无法打开这段内容。你仍可移除书签。",
+  "arc_opening_retry_contents": "重新加载目录",
   "arc_point_compare_public": "与当前公开的章节比较",
   "arc_point_compare_different": "检查时，未登录的读者可以在此位置打开另一个已保存的版本。",
   "arc_point_compare_same": "检查时，未登录的读者可以在此位置打开同一个已保存的版本。",

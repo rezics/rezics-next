@@ -334,6 +334,7 @@
   "arc_opening_latest": "閱讀目前公開的開篇",
   "arc_passage_elsewhere": "這一版的其他書籤",
   "arc_passage_unavailable": "暫時無法開啟這段內容。你仍可移除書籤。",
+  "arc_opening_retry_contents": "重新載入目錄",
   "arc_point_compare_public": "與目前公開的章節比較",
   "arc_point_compare_different": "檢查時，未登入的讀者可在此位置開啟另一個已儲存的版本。",
   "arc_point_compare_same": "檢查時，未登入的讀者可在此位置開啟同一個已儲存的版本。",

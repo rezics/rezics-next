@@ -334,6 +334,7 @@
   "arc_opening_latest": "Leer la introducción actual",
   "arc_passage_elsewhere": "Otros marcadores de esta edición",
   "arc_passage_unavailable": "No se puede abrir este pasaje ahora. Aún puedes eliminar el marcador.",
+  "arc_opening_retry_contents": "Volver a cargar el índice",
   "arc_point_compare_public": "Comparar con el capítulo público actual",
   "arc_point_compare_different": "Al comprobarlo, se podía abrir otra versión guardada en esta posición sin iniciar sesión.",
   "arc_point_compare_same": "Al comprobarlo, se podía abrir la misma versión guardada en esta posición sin iniciar sesión.",

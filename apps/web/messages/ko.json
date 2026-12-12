@@ -334,6 +334,7 @@
   "arc_opening_latest": "현재 공개된 머리글 읽기",
   "arc_passage_elsewhere": "이 판의 다른 책갈피",
   "arc_passage_unavailable": "지금은 이 구절을 열 수 없습니다. 책갈피는 삭제할 수 있습니다.",
+  "arc_opening_retry_contents": "목차 다시 불러오기",
   "arc_point_compare_public": "현재 공개된 장과 비교",
   "arc_point_compare_different": "확인 당시 이 위치에서 로그인하지 않고 다른 저장 버전을 열 수 있었습니다.",
   "arc_point_compare_same": "확인 당시 이 위치에서 로그인하지 않고 같은 저장 버전을 열 수 있었습니다.",
