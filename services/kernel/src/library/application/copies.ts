@@ -56,6 +56,21 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
     }
   }
 
+  // Read foreign homes before the command transaction. Defer errors until a receipt miss.
+  async function preparePlatform(
+    owner: LibraryAccountActor,
+    id: string | null | undefined,
+    at: N['time'],
+    deadline: number,
+  ) {
+    if (!id) return { fields: id === null ? { platformId: null } : {} };
+    try {
+      return { fields: { platformId: await ports.platform(owner, id, at, deadline) } };
+    } catch (error) {
+      return { error };
+    }
+  }
+
   function preparedCurrentSource(before: PreparedSource, after: PreparedSource): N['source'] {
     if ('error' in before) throw before.error;
     if ('error' in after) throw after.error;
@@ -81,6 +96,9 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
       copyId,
       kind: parsed.kind,
       status: parsed.status,
+      platformId: parsed.platformId,
+      externalItemId: parsed.externalItemId,
+      platformAccount: parsed.platformAccount,
       location: parsed.location,
       source: parsed.source,
       acquiredOn: parsed.acquiredOn,
@@ -103,10 +121,12 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           await ports.admitAttempt(owner, 'copy:create', attempt, deadline);
           const original = await prepareSource(owner, parsed.subjectId, at, deadline);
           const current = await prepareSource(owner, parsed.subjectId, at, deadline);
-          return { original, current };
+          const platform = await preparePlatform(owner, parsed.platformId, at, deadline);
+          return { original, current, platform };
         },
       },
       async (tx, command, prepared) => {
+        if ('error' in prepared.platform) throw prepared.platform.error;
         if (parsed.kind === undefined) throw new CopyInvalidError('kind');
         if (parsed.status === undefined) throw new CopyInvalidError('status');
         const source = preparedCurrentSource(prepared.original, prepared.current);
@@ -117,7 +137,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           route,
           owner.accountId,
           copyId,
-          { ...parsed, kind: parsed.kind, status: parsed.status },
+          { ...parsed, ...prepared.platform.fields, kind: parsed.kind, status: parsed.status },
           source,
         );
         return { value: copy, events: [event(UPDATED_EVENT, owner.accountId, copy.id)] };
@@ -143,6 +163,9 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
       commandInput,
       revision: patch.revision,
       status: patch.status,
+      platformId: patch.platformId,
+      externalItemId: patch.externalItemId,
+      platformAccount: patch.platformAccount,
       location: patch.location,
       source: patch.source,
       acquiredOn: patch.acquiredOn,
@@ -165,10 +188,12 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           await ports.admitAttempt(owner, 'copy:update', attempt, deadline);
           // Release the owner's read checkout before visiting source and Global anchors.
           const current = await ports.readOnly(owner, (client) => ports.read(client, route, copyId), deadline);
-          if (current?.accountId !== owner.accountId) return { subjectId: null, original: null, current: null };
+          if (current?.accountId !== owner.accountId)
+            return { subjectId: null, original: null, current: null, platform: null };
           const original = await prepareSource(owner, current.subjectId, at, deadline);
           const latest = await prepareSource(owner, current.subjectId, at, deadline);
-          return { subjectId: current.subjectId, original, current: latest };
+          const platform = await preparePlatform(owner, patch.platformId, at, deadline);
+          return { subjectId: current.subjectId, original, current: latest, platform };
         },
       },
       async (tx, command, prepared) => {
@@ -182,11 +207,20 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         };
         if (changes.disposedOn !== null || changes.status === 'disposed')
           await ports.noOpenLoan(tx, route, owner.accountId, copyId);
-        if (prepared.subjectId !== fact.copy.subjectId || !prepared.original || !prepared.current)
+        if (prepared.subjectId !== fact.copy.subjectId || !prepared.original || !prepared.current || !prepared.platform)
           throw new CopyConflictError();
         const source = preparedCurrentSource(prepared.original, prepared.current);
         if (!source || source.subjectId !== fact.copy.subjectId) throw ports.notFound();
-        const copy = await ports.update(tx, command, route, copyId, patch, fact, source);
+        if ('error' in prepared.platform) throw prepared.platform.error;
+        const copy = await ports.update(
+          tx,
+          command,
+          route,
+          copyId,
+          { ...patch, ...prepared.platform.fields },
+          fact,
+          source,
+        );
         if (!copy) throw new CopyConflictError();
         return { value: copy, events: [event(UPDATED_EVENT, owner.accountId, copy.id)] };
       },
@@ -386,6 +420,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
   ) {
     const owner = requireActor(actor, 'copy:list');
     const filterSubjectId = options.subjectId === undefined ? null : copySubjectId(options.subjectId);
+    const platformId = options.platformId === undefined ? undefined : copySubjectId(options.platformId);
     const filterKind = options.kind === undefined ? null : copyVocabularyValue(options.kind, 'kind');
     const filterStatus = options.status === undefined ? null : copyVocabularyValue(options.status, 'status');
     const filterLocation = options.location === undefined ? undefined : copyLocationValue(options.location);
@@ -401,6 +436,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         requestedBy: owner.requestedBy,
         route: accountRoute,
         subjectId: filterSubjectId,
+        ...(platformId ? { platformId } : {}),
         kind: filterKind,
         status: filterStatus,
         ...(filterLocation === undefined ? {} : { location: filterLocation }),
@@ -442,15 +478,18 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
             filterKind,
             filterStatus,
             filterLocation,
+            platformId,
           );
           const inspected = rows.slice(0, size);
-          // Location-first pages advance over the indexed window even when another
+          // Platform- and location-first pages advance over the indexed window even when another
           // criterion excludes every row in it.
           const copies =
-            filterLocation === undefined
+            filterLocation === undefined && platformId === undefined
               ? inspected
               : inspected.filter(
                   (copy) =>
+                    (platformId === undefined || copy.platformId === platformId) &&
+                    (filterLocation === undefined || copy.location === filterLocation) &&
                     (filterSubjectId === null || copy.subjectId === filterSubjectId) &&
                     (filterKind === null || copy.kind === filterKind) &&
                     (filterStatus === null || copy.status === filterStatus),
@@ -467,6 +506,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
               filterKind,
               filterStatus,
               filterLocation,
+              platformId,
             );
             more = probe.length > 0;
           }
@@ -488,6 +528,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         accountId: owner.accountId,
         limit: size,
         subjectId: filterSubjectId,
+        ...(platformId ? { platformId } : {}),
         kind: filterKind,
         status: filterStatus,
         ...(filterLocation === undefined ? {} : { location: filterLocation }),

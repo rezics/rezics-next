@@ -46,7 +46,8 @@ import {
 import type { CommandAttempt, CommandOutcome } from '../../command/command.ts';
 import type { CopyApplicationPorts, CopyPatch, LibraryCursorCapability } from '../contract/index.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
-import { CopyConflictError } from '../contract/index.ts';
+import { CopyConflictError, CopyInvalidError } from '../contract/index.ts';
+import { mergeCopyPlatform } from '../core/index.ts';
 
 type Command = { transactionId: string; time: AuthoritativeTime };
 export type NativeCopyTypes = {
@@ -85,6 +86,7 @@ function conditionFields(input: CopyConditionPatch): CopyConditionPatch {
 
 function merged(current: Copy, patch: CopyPatch): CopyChanges {
   return {
+    ...mergeCopyPlatform(current, patch),
     status: patch.status ?? current.status,
     location: patch.location === undefined ? current.location : patch.location,
     source: patch.source === undefined ? current.source : patch.source,
@@ -247,6 +249,14 @@ export function createNativeCopyPorts(
     consume: consumeCopyCommandAttempt,
     source: (owner, subjectId, at, deadline) =>
       producers.profileSource.observe({ pool, access, actor: owner, at, deadline }, subjectId),
+    async platform(owner, platformId, at, deadline) {
+      const deps = { pool, access, actor: owner, at, deadline };
+      const before = await producers.profileSource.anchor(deps, platformId);
+      if (before?.acceptingType !== 'rezics:Platform') throw new CopyInvalidError('platformId');
+      const after = await producers.profileSource.anchor(deps, platformId);
+      if (!sameCopyProfileAnchor(before, after)) throw new ProblemError('semantic_not_ready');
+      return before.subjectId;
+    },
     currentSource: preparedCurrentSource,
     read: (tx, route, copyId) => store.readCopy(tx, route, copyId, producers.work.sessionProfileMigrationWork),
     lock: (tx, route, accountId, copyId) =>
@@ -387,7 +397,7 @@ export function createNativeCopyPorts(
     partition: (tx, route) => readPartition(tx, partitionOf(route)).then((partition) => partition ?? null),
     decodeCursor: (binding, cursor) => cursors.decode(tokens, binding, cursor),
     encodeCursor: (binding, cursor) => cursors.encode(tokens, binding, cursor),
-    page: (tx, route, accountId, page, subjectId, kind, status, location) =>
+    page: (tx, route, accountId, page, subjectId, kind, status, location, platformId) =>
       store.pageCopies(
         tx,
         route,
@@ -398,6 +408,7 @@ export function createNativeCopyPorts(
         status,
         producers.work.sessionProfileMigrationWork,
         location,
+        platformId,
       ),
     inventoryValues: readCopyInventoryValues,
     inventory: (values, deadline, languages) =>

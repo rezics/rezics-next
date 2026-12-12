@@ -189,7 +189,7 @@ test(
       expect(await filteredAdd.locator('input[name="subjectId"]').inputValue()).toBe(edition);
       expect(await filteredAdd.getByRole('combobox', { name: 'Kind', exact: true }).innerText()).toBe('Physical');
       expect(await filteredAdd.getByRole('combobox', { name: 'Status', exact: true }).innerText()).toBe('Owned');
-      expect(await filteredAdd.getByRole('combobox', { name: 'Edition' }).count()).toBe(0);
+      expect(await filteredAdd.getByRole('combobox', { name: 'Work or edition' }).count()).toBe(0);
       const filtered = lists().at(-1);
       expect(filtered?.view).toBe('FULL');
       expect(filtered?.limit).toBe(pageLimit);

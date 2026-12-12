@@ -4,6 +4,9 @@ import type { CopyDraft } from '../src/library/copy-fields';
 import type { CopyItem } from '../src/library/copies-read';
 
 const draft = (note: string, location = 'Study'): CopyDraft => ({
+  platformId: '',
+  externalItemId: '',
+  platformAccount: '',
   status: 'owned',
   location,
   source: 'Shop',
@@ -54,6 +57,9 @@ test('untouched drafts take every newly read field including a blank stored valu
   const baseline = { draft: draft('Original note', 'Study'), kind: 'print' };
   const adopted = adoptCopyConflictDraft(baseline, baseline, { ...copy('Current note'), location: null });
   expect(adopted.draft).toEqual({
+    platformId: '',
+    externalItemId: '',
+    platformAccount: '',
     status: 'owned',
     location: '',
     source: 'Shop',
@@ -78,4 +84,15 @@ test('repeated adoption compares the dirty draft against each clean server basel
   );
   expect(second.draft).toMatchObject({ note: 'My note', location: '', source: 'Gift' });
   expect(second.copy).toMatchObject({ note: 'Newest server note', location: 'New shelf', revision: 11 });
+});
+
+test('conflict adoption never moves private item and account references between platforms', () => {
+  const original = { ...draft(''), platformId: 'steam', platformAccount: 'home', externalItemId: '123' };
+  const adopted = adoptCopyConflictDraft(
+    { draft: original, kind: 'digital' },
+    { draft: { ...original, platformId: 'gog', platformAccount: '', externalItemId: '' }, kind: 'digital' },
+    { ...copy(''), platformId: 'steam', platformAccount: 'work', externalItemId: '321' },
+  );
+  expect(adopted.draft).toMatchObject({ platformId: 'gog', platformAccount: '', externalItemId: '' });
+  expect(adopted.copy.platformAccount).toBe('work');
 });

@@ -3,7 +3,7 @@ import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
 import type { KernelClient } from '@rezics/client';
-import type { NativeCopy, NativeCopyPresentation } from '../src/library/copies-server';
+import type { NativeCopy, NativeCopyListQuery, NativeCopyPresentation } from '../src/library/copies-server';
 import type { Release } from '../src/subject/definitions';
 
 const origin = 'https://site.test';
@@ -399,6 +399,64 @@ test('the private location list keeps exact selectors through cursor restart and
       { view: 'FULL', limit: '100', location: '' },
       { view: 'FULL', limit: '100', locationState: 'unassigned' },
     ]);
+    expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+  } finally {
+    transport.mockRestore();
+  }
+});
+
+test('the copy reader retains the platform on cursor restart and limits account and item references to private payloads', async () => {
+  reset();
+  const platformId = '0192f3a0-6c1e-7b2a-9d4e-000000000820';
+  const query = { platformId, status: 'shelf', cursor: 'old' } satisfies NativeCopyListQuery;
+  const platform = { platformId, externalItemId: 'JA-1082', platformAccount: 'Weekend player' };
+  const queries: Record<string, string>[] = [];
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const call = new Request(input, init);
+    const url = new URL(call.url);
+    expect(call.headers.get('authorization')).toBe('Bearer current-viewer');
+    if (call.method === 'PATCH') {
+      expect(url.pathname).toBe('/v1/copies/' + copyId);
+      expect(url.search).toBe('');
+      const patch = { ...fields, revision: native.revision, ...platform, platformAccount: null } satisfies Parameters<
+        ReturnType<KernelClient['copies']>['patch']
+      >[0];
+      expect(await call.json()).toEqual(patch);
+      return Response.json({ copy: { ...native, ...patch, revision: native.revision + 1 } });
+    }
+    expect(url.pathname).toBe('/v1/copies');
+    queries.push(Object.fromEntries(url.searchParams));
+    if (url.searchParams.has('cursor')) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    return Response.json({ copies: [{ ...native, ...platform, platformLabel: 'Juniper Arcade' }], next: 'more' });
+  });
+  try {
+    const read = await readCopiesCurrent({ data: query });
+    expect(read.page).toMatchObject({
+      cursorRestarted: true,
+      platformId,
+      next: 'more',
+      copies: [{ ...platform, platformLabel: 'Juniper Arcade' }],
+    });
+    expect(queries).toEqual([
+      { ...query, view: 'FULL', limit: '100' },
+      { platformId, status: 'shelf', view: 'FULL', limit: '100' },
+    ]);
+    currentRequest = request('POST');
+    expect(
+      await updateCopy({
+        data: {
+          id: copyId,
+          idempotencyKey: key,
+          revision: native.revision,
+          ...fields,
+          ...platform,
+          platformAccount: null,
+        },
+      }),
+    ).toMatchObject({
+      ok: true,
+      copy: { ...platform, platformAccount: null, revision: native.revision + 1 },
+    });
     expect(responseHeaders.get('cache-control')).toBe('private, no-store');
   } finally {
     transport.mockRestore();

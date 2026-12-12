@@ -123,6 +123,47 @@ test('one library entry exists per account and subject', async () => {
   });
 });
 
+test('the live platform window excludes other platforms, deleted copies and other owners', async () => {
+  await inTransaction(pool, async (client) => {
+    const accountId = id(210);
+    const platformId = id(211);
+    const draft: CopyDraft = {
+      id: id(212),
+      accountId,
+      platformId,
+      subjectId: id(213),
+      status: 'owned',
+      externalItemId: '123',
+      platformAccount: 'Home',
+      location: null,
+      source: null,
+      acquiredOn: null,
+      disposedOn: null,
+      note: null,
+    };
+    const first = await store.insertCopy(client, route, draft, context(212));
+    await store.insertCopy(client, route, { ...draft, id: id(214), platformId: id(215) }, context(214));
+    await store.insertCopy(client, route, { ...draft, id: id(216), accountId: id(217) }, context(216));
+    const page = () =>
+      store.pageCopies(
+        client,
+        route,
+        accountId,
+        { after: null, limit: 10 },
+        null,
+        null,
+        null,
+        undefined,
+        undefined,
+        platformId,
+      );
+    expect(await page()).toEqual([first]);
+    expect(first).toMatchObject({ platformId, platformAccount: 'Home', externalItemId: '123' });
+    await store.deleteCopy(client, route, first.id, first.revision, context(218, later));
+    expect(await page()).toEqual([]);
+  });
+});
+
 test('copies of one edition keep separate ids and ignore a stale revision', async () => {
   await inTransaction(pool, async (client) => {
     const accountId = id(40);

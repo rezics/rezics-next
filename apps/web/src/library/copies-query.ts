@@ -9,6 +9,7 @@ export function copiesSubjectId(value: unknown): string | undefined {
 /** Keep the requested operands until address admission; invalid input must never become an unfiltered read. */
 export type CopiesQuery = {
   subjectId?: unknown;
+  platformId?: unknown;
   kind?: unknown;
   status?: unknown;
   location?: unknown;
@@ -19,6 +20,7 @@ export function copiesQuery(input: unknown): CopiesQuery {
   if (!input || typeof input !== 'object') return {};
   const record = input as Record<string, unknown>;
   return {
+    ...(record.platformId !== undefined ? { platformId: record.platformId } : {}),
     ...(record.subjectId !== undefined ? { subjectId: record.subjectId } : {}),
     ...(record.kind !== undefined ? { kind: record.kind } : {}),
     ...(record.status !== undefined ? { status: record.status } : {}),
@@ -28,7 +30,7 @@ export function copiesQuery(input: unknown): CopiesQuery {
   };
 }
 
-export type CopiesLocationFilter = { location?: string; locationState?: 'unassigned' };
+export type CopiesLocationFilter = { platformId?: string; location?: string; locationState?: 'unassigned' };
 
 export function validCopiesLocation(value: unknown): value is string {
   return (
@@ -40,13 +42,31 @@ export function validCopiesLocation(value: unknown): value is string {
 }
 
 export function copiesLocationSearch(filter: CopiesLocationFilter): CopiesLocationFilter {
-  if (filter.location !== undefined) return { location: filter.location };
-  return filter.locationState === 'unassigned' ? { locationState: 'unassigned' } : {};
+  return {
+    ...(filter.platformId ? { platformId: filter.platformId } : {}),
+    ...(filter.location !== undefined
+      ? { location: filter.location }
+      : filter.locationState === 'unassigned'
+        ? { locationState: 'unassigned' as const }
+        : {}),
+  };
 }
 
 export function matchesCopiesLocation(value: string | null | undefined, filter: CopiesLocationFilter): boolean {
   if (filter.location !== undefined) return value === filter.location;
   return filter.locationState !== 'unassigned' || value === null;
+}
+
+export function matchesInventory(
+  copy: { location: string | null; kind?: string | null; status: string; platformId?: string | null },
+  filter: CopiesLocationFilter & { kind?: string | null; status?: string | null },
+) {
+  return (
+    (!filter.platformId || copy.platformId === filter.platformId) &&
+    (!filter.kind || copy.kind === filter.kind) &&
+    (!filter.status || copy.status === filter.status) &&
+    matchesCopiesLocation(copy.location, filter)
+  );
 }
 
 export type CopiesAddress = CopiesLocationFilter & {
@@ -55,7 +75,7 @@ export type CopiesAddress = CopiesLocationFilter & {
   status: string | null;
   cursor: string | null;
   locale: string;
-  issue?: 'subject' | 'kind' | 'status' | 'location' | 'cursor';
+  issue?: 'platform' | 'subject' | 'kind' | 'status' | 'location' | 'cursor';
 };
 const absent = (value: unknown) => value === undefined || value === '';
 const requestedText = (value: unknown): string | null =>
@@ -72,19 +92,22 @@ export function copiesAddress(input: unknown, locale: string): CopiesAddress {
     (query.location !== undefined && (!validCopiesLocation(query.location) || query.locationState !== undefined)) ||
     (query.locationState !== undefined && query.locationState !== 'unassigned');
   const issue =
-    !absent(query.subjectId) && !copiesSubjectId(query.subjectId)
-      ? 'subject'
-      : invalidVocabulary(query.kind)
-        ? 'kind'
-        : invalidVocabulary(query.status)
-          ? 'status'
-          : badLocation
-            ? 'location'
-            : !absent(query.cursor) && (typeof query.cursor !== 'string' || query.cursor.length > 2048)
-              ? 'cursor'
-              : undefined;
+    query.platformId !== undefined && !copiesSubjectId(query.platformId)
+      ? 'platform'
+      : !absent(query.subjectId) && !copiesSubjectId(query.subjectId)
+        ? 'subject'
+        : invalidVocabulary(query.kind)
+          ? 'kind'
+          : invalidVocabulary(query.status)
+            ? 'status'
+            : badLocation
+              ? 'location'
+              : !absent(query.cursor) && (typeof query.cursor !== 'string' || query.cursor.length > 2048)
+                ? 'cursor'
+                : undefined;
   return {
     subjectId: requestedText(query.subjectId),
+    ...(typeof query.platformId === 'string' ? { platformId: query.platformId } : {}),
     kind: requestedFilter(query.kind),
     status: requestedFilter(query.status),
     ...(!badLocation && typeof query.location === 'string' ? { location: query.location } : {}),
@@ -97,6 +120,7 @@ export function copiesAddress(input: unknown, locale: string): CopiesAddress {
 export function sameCopiesAddress(a: CopiesAddress, b: CopiesAddress): boolean {
   return (
     a.subjectId === b.subjectId &&
+    a.platformId === b.platformId &&
     a.kind === b.kind &&
     a.status === b.status &&
     a.location === b.location &&

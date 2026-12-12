@@ -80,6 +80,22 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                       ))}
                     </NativeSelect>
                   </Field>
+                  {[
+                    ['platformId', m.library_copy_platform() + ' (UUID)'],
+                    ['externalItemId', m.library_copy_item_id()],
+                    ['platformAccount', m.library_copy_platform_account()],
+                  ].map(([name, label]) => (
+                    <Field key={name}>
+                      <FieldLabel htmlFor={kindId + '-' + name}>{label}</FieldLabel>
+                      <Input
+                        id={kindId + '-' + name}
+                        name={name}
+                        autoComplete="off"
+                        maxLength={name === 'platformId' ? 36 : 200}
+                      />
+                    </Field>
+                  ))}
+                  <p className="text-sm text-muted-foreground">{m.library_copy_platform_private()}</p>
                   {kindAdmitsCondition(kind.condition)
                     ? [
                         { name: 'mediaCondition', label: m.library_copy_condition_media() },
@@ -87,12 +103,7 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                       ].map(({ name, label }) => (
                         <Field key={name} className="min-w-0">
                           <FieldLabel htmlFor={`${kindId}-${name}`}>{label}</FieldLabel>
-                          <NativeSelect
-                            id={`${kindId}-${name}`}
-                            name={name}
-                            className="w-full min-w-0"
-                            defaultValue=""
-                          >
+                          <NativeSelect id={`${kindId}-${name}`} name={name} className="w-full min-w-0" defaultValue="">
                             <NativeSelectOption value="">{m.library_copy_condition_omit()}</NativeSelectOption>
                             {copyConditionChoices().map((choice) => (
                               <NativeSelectOption key={choice.id} value={choice.id}>

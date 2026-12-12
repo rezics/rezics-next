@@ -25,6 +25,7 @@ import { subjectHref } from '../subject/subject-href';
 import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Menu } from '@rezics/ui/menu';
 import { cn } from '@rezics/ui/utils';
@@ -33,7 +34,7 @@ import { EllipsisIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
 import type { CopyProfile, CopySubjectResult } from './copies-profiles';
 import { adoptCopyConflictDraft, CopyConflictReview, type ConflictReview } from './copy-conflict-review';
 import type { CopiesWindowsControls } from './copies-windows/use-copies-windows';
-import { CopyEditionPicker } from './copy-edition-picker';
+import { CopyEditionPicker, CopyPlatformPicker } from './copy-edition-picker';
 import { CopyDraftNavigation, type CopyDraftNavigationHandle } from './copy-draft-navigation';
 import { CopiesFallback } from './copies-fallback';
 import { UndoNotice } from './copies-undo';
@@ -60,7 +61,7 @@ import { useCopyInventoryReview } from './copy-inventory-review/selection';
 import { CopyInventorySelect } from './copy-inventory-review/select';
 import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-review/history';
 import { CopyInventoryFilters } from './copy-inventory-filters';
-import { copiesLocationSearch, copiesSubjectId, matchesCopiesLocation } from './copies-query';
+import { copiesLocationSearch, copiesSubjectId, matchesInventory } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const locale = () => getLocale();
@@ -77,6 +78,9 @@ function connectedReturn(element: HTMLElement | null): HTMLElement | false {
 
 const draftOf = (copy?: CopyItem): Draft => ({
   status: copy?.status ?? '',
+  platformId: copy?.platformId ?? '',
+  externalItemId: copy?.externalItemId ?? '',
+  platformAccount: copy?.platformAccount ?? '',
   location: copy?.location ?? '',
   source: copy?.source ?? '',
   acquiredOn: copy?.acquiredOn ?? '',
@@ -169,6 +173,8 @@ export function CopyForm({
     ...draftOf(copy),
     status: copy?.status ?? selected?.statuses[0]?.id ?? '',
   }));
+  const [platform, setPlatform] = useState({ id: copy?.platformId, title: copy?.platformLabel });
+  const platformLabel = draft.platformId === platform.id ? platform.title : copy?.platformLabel;
   const originalDraft = useRef({ draft, kind, editionId: edition?.id ?? null });
   const meaningfulChanges =
     (Object.keys(originalDraft.current.draft) as (keyof Draft)[]).some(
@@ -360,6 +366,13 @@ export function CopyForm({
       const mediaCondition = copyConditionOperand(draft.mediaCondition);
       const packagingCondition = copyConditionOperand(draft.packagingCondition);
       const fields = {
+        ...(draft.platformId === (copy?.platformId ?? '') ? {} : { platformId: blank(draft.platformId) }),
+        ...(draft.externalItemId === (copy?.externalItemId ?? '') && draft.platformId === (copy?.platformId ?? '')
+          ? {}
+          : { externalItemId: blank(draft.externalItemId.trim()) }),
+        ...(draft.platformAccount === (copy?.platformAccount ?? '') && draft.platformId === (copy?.platformId ?? '')
+          ? {}
+          : { platformAccount: blank(draft.platformAccount.trim()) }),
         location: blank(draft.location),
         source: blank(draft.source),
         acquiredOn: blank(draft.acquiredOn),
@@ -441,6 +454,10 @@ export function CopyForm({
                 statusEditing: { state: 'unavailable' as const },
               }),
           revision: result.copy.revision,
+          platformId: result.copy.platformId ?? null,
+          platformLabel: result.copy.platformId === draft.platformId ? platformLabel : undefined,
+          externalItemId: result.copy.externalItemId ?? null,
+          platformAccount: result.copy.platformAccount ?? null,
           location: result.copy.location,
           source: result.copy.source,
           acquiredOn: result.copy.acquiredOn,
@@ -468,6 +485,7 @@ export function CopyForm({
         onCreated(
           {
             ...result.copy,
+            platformLabel: result.copy.platformId === draft.platformId ? platformLabel : undefined,
             kind: result.copy.kind ?? null,
             mediaCondition: written('mediaCondition'),
             packagingCondition: written('packagingCondition'),
@@ -756,6 +774,41 @@ export function CopyForm({
           />
         ) : null}
         {editable ? (
+          <fieldset className="grid min-w-0 gap-3" disabled={pending || !!intent.current || conflicted}>
+            <CopyPlatformPicker
+              id={draft.platformId}
+              label={platformLabel}
+              disabled={pending || !!intent.current || conflicted}
+              onChange={(id, title) => {
+                if (!current() || intent.current) return;
+                setPlatform({ id, title });
+                setDraft((old) => ({ ...old, platformId: id, externalItemId: '', platformAccount: '' }));
+              }}
+            />
+            {draft.platformId ? (
+              <>
+                <input type="hidden" name="platformId" value={draft.platformId} />
+                {(['externalItemId', 'platformAccount'] as const).map((field) => (
+                  <Field key={field}>
+                    <FieldLabel htmlFor={fieldsId + '-' + field}>
+                      {field === 'externalItemId' ? m.library_copy_item_id() : m.library_copy_platform_account()}
+                    </FieldLabel>
+                    <Input
+                      id={fieldsId + '-' + field}
+                      name={field}
+                      value={draft[field]}
+                      autoComplete="off"
+                      maxLength={200}
+                      onChange={(event) => change(field, event.currentTarget.value)}
+                    />
+                  </Field>
+                ))}
+                <p className="text-sm text-muted-foreground">{m.library_copy_platform_private()}</p>
+              </>
+            ) : null}
+          </fieldset>
+        ) : null}
+        {editable ? (
           <CopyOptionalFields
             draft={draft}
             prefix={fieldsId}
@@ -991,6 +1044,18 @@ export function CopyRow({
           </p>
           <CopyLabel copyId={copy.id} />
           {detailActions}
+          {copy.platformId ? (
+            <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
+              <p>
+                {m.library_copy_platform()} · {copy.platformLabel ?? copy.platformId}
+              </p>
+              {copy.externalItemId ? (
+                <p>
+                  {m.library_copy_item_id()} · {copy.externalItemId}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {copy.location || copy.source ? (
             <div className="grid min-w-0 gap-3 @min-[38rem]/content-item:grid-cols-2">
               {copy.location ? (
@@ -1260,6 +1325,7 @@ function LoadedCopiesPage({
       page.subjectId,
       page.kind ?? null,
       page.status ?? null,
+      page.platformId ?? null,
       page.location ?? null,
       page.locationState ?? null,
       page.requestedCursor ?? null,
@@ -1339,7 +1405,7 @@ function LoadedCopiesPage({
     }
   }
   function replaceCopyInInventory(next: CopyItem) {
-    if (matchesCopiesLocation(next.location, page)) {
+    if (matchesInventory(next, page)) {
       setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
     } else {
       setChanged(true);
@@ -1351,6 +1417,7 @@ function LoadedCopiesPage({
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredTitle = filteredLabel ? displayLibraryTitle(filteredLabel, locale()).text : undefined;
   const predicateFilters = [
+    ...(page.platformId ? [m.library_copy_platform() + ' · ' + (page.platformLabel ?? page.platformId)] : []),
     ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
     ...(page.status ? [`${m.library_copy_status()}: ${page.status}`] : []),
     ...(page.location !== undefined || page.locationState
@@ -1424,7 +1491,12 @@ function LoadedCopiesPage({
       <noscript>
         {page.inventoryState === 'forbidden' ? null : <CopiesFallback page={page} csrfToken={page.csrfToken} />}
       </noscript>
-      {page.filterOptions || page.kind || page.status || page.location !== undefined || page.locationState ? (
+      {page.filterOptions ||
+      page.platformId ||
+      page.kind ||
+      page.status ||
+      page.location !== undefined ||
+      page.locationState ? (
         <Exposure operation="copy.list">
           <NativeDisclosure
             open={
@@ -1445,6 +1517,7 @@ function LoadedCopiesPage({
               kind={page.kind ?? null}
               status={page.status ?? null}
               shelf={locationSearch}
+              platformLabel={page.platformLabel}
               filterOptions={page.filterOptions}
               current={() => currentPage('copy.list')}
             />
@@ -1696,7 +1769,7 @@ function LoadedCopiesPage({
               if (!result.ok && result.reason !== 'unavailable' && restoreIntent.current === captured)
                 restoreIntent.current = null;
               if (!currentPage('copy.update') || !result.ok || result.copy.id !== removed.copy.id) return false;
-              if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(result.copy.location, page)) {
+              if (page.inventoryState !== 'forbidden' && matchesInventory(result.copy, page)) {
                 setChanged(true);
                 setCopies((current) => [
                   { ...removed.copy, ...result.copy, idempotencyKey: crypto.randomUUID() },
@@ -1757,7 +1830,7 @@ function LoadedCopiesPage({
               setSavedOutsideEdition(true);
               return;
             }
-            if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(copy.location, page)) {
+            if (page.inventoryState !== 'forbidden' && matchesInventory(copy, page)) {
               setChanged(true);
               setCopies((current) => [
                 ...current,

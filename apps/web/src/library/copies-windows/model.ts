@@ -24,6 +24,7 @@ export type CopiesWindowsState = {
 function base(address: CopiesAddress) {
   return JSON.stringify([
     address.subjectId,
+    address.platformId ?? null,
     address.kind,
     address.status,
     address.location ?? null,

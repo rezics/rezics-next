@@ -246,6 +246,11 @@ function HoldingCondition({
         profiles={profiles}
         purpose={m.library_rule_holding()}
       />
+      {value.platformId ? (
+        <p className="break-all">
+          {m.library_copy_platform()} · {value.platformId}
+        </p>
+      ) : null}
       {value.kind ? (
         <Descriptor
           label={m.library_rule_holding_kind()}

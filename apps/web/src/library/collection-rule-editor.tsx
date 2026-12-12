@@ -1,3 +1,4 @@
+import { CopyPlatformPicker } from './copy-edition-picker';
 import { LockKeyholeIcon } from 'lucide-react';
 import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
 import { LibraryDisclosureSummary } from './disclosure-summary';
@@ -254,12 +255,27 @@ function OwnerFields({
       )}
       {'holding' in owner && (
         <>
+          <CopyPlatformPicker
+            id={owner.holding.platformId}
+            onChange={(platformId) => {
+              const { platformId: _old, ...rest } = owner.holding;
+              onChange({ owner: { holding: { ...rest, ...(platformId ? { platformId } : {}) } } });
+            }}
+          />
           <Choice
             label={m.library_rule_holding_kind()}
             value={owner.holding.kind ?? ''}
             choices={profile?.copies?.kinds.map(({ id, labels }) => ({ id, name: label(labels) })) ?? []}
             onChange={([kind]) =>
-              onChange({ owner: { holding: { profileId: owner.holding.profileId, ...(kind ? { kind } : {}) } } })
+              onChange({
+                owner: {
+                  holding: {
+                    profileId: owner.holding.profileId,
+                    ...(owner.holding.platformId ? { platformId: owner.holding.platformId } : {}),
+                    ...(kind ? { kind } : {}),
+                  },
+                },
+              })
             }
           />
           <Choice

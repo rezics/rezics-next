@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -7,7 +8,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { copyFieldInputIsTooLong } from './copy-field-input';
-import { validCopiesLocation, type CopiesLocationFilter } from './copies-query';
+import { CopyPlatformPicker } from './copy-edition-picker';
+import { copiesQuery, validCopiesLocation, type CopiesLocationFilter } from './copies-query';
 
 const exactMatch = {
   en: 'Exact match',
@@ -132,16 +134,20 @@ export function CopyInventoryFilters({
   kind,
   status,
   shelf,
+  platformLabel,
   filterOptions,
   current,
 }: {
   subjectId: string | null;
   kind: string | null;
   status: string | null;
+  platformLabel?: string | undefined;
   shelf?: CopiesLocationFilter | undefined;
   filterOptions: CopyInventoryOptions | undefined;
   current: () => boolean;
 }) {
+  const router = useRouter({ warn: false });
+  const [platformId, setPlatformId] = useState(shelf?.platformId ?? '');
   const modeId = useId();
   const locationId = useId();
   const [mode, setMode] = useState<'all' | 'exact' | 'unassigned'>(
@@ -159,6 +165,13 @@ export function CopyInventoryFilters({
       onSubmit={(event) => {
         if (!current() || (shelf && mode === 'exact' && !validLocation)) {
           event.preventDefault();
+          return;
+        }
+        if (router && shelf) {
+          event.preventDefault();
+          const search = copiesQuery(Object.fromEntries(new FormData(event.currentTarget)));
+          if (mode === 'exact') search.location = location;
+          void router.navigate({ to: '/library/copies', search });
           return;
         }
         if (shelf && mode === 'exact') {
@@ -181,6 +194,12 @@ export function CopyInventoryFilters({
         label={m.library_copy_status()}
         selected={status}
         facet={filterOptions?.statuses}
+      />
+      {platformId ? <input type="hidden" name="platformId" value={platformId} /> : null}
+      <CopyPlatformPicker
+        id={platformId}
+        label={shelf?.platformId === platformId ? platformLabel : undefined}
+        onChange={(id) => current() && setPlatformId(id)}
       />
       {shelf ? (
         <div className="min-w-0 space-y-2 sm:col-span-2 @min-[42rem]/copies:col-span-1">

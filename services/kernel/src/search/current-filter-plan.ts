@@ -133,7 +133,14 @@ export function currentOwnerClauseKey(leaf: CurrentNativeLeaf): string {
     ]);
   if ('label' in owner) return JSON.stringify(['owner', 'label', owner.label.id]);
   if ('session' in owner) return JSON.stringify(['owner', 'session', owner.session.profileId, owner.session.lifecycle]);
-  return JSON.stringify(['owner', 'holding', owner.holding.profileId, owner.holding.kind, owner.holding.status]);
+  return JSON.stringify([
+    'owner',
+    'holding',
+    owner.holding.profileId,
+    owner.holding.kind,
+    owner.holding.status,
+    owner.holding.platformId,
+  ]);
 }
 
 /** Catalogue compilation rejects owner predicates at every depth, before any source I/O. */

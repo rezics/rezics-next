@@ -74,6 +74,7 @@ export type OwnerFilterNativeFact =
       kind: 'holding';
       copyId: string;
       copyKind: string | null;
+      platformId?: string | null;
       status: string;
       pin: LibraryProfilePin | null;
     });
@@ -311,6 +312,7 @@ export function leafProvider(accountId: string, filter: FilterDocument, deadline
                 subjectId: row.subjectId,
                 copyId: row.copyId,
                 copyKind: row.kind,
+                platformId: row.platformId,
                 status: row.status,
                 pin: decodeLibraryProfilePin(row.libraryProfilePin),
               }
@@ -359,6 +361,7 @@ export function matchOwnerFilterSupport(
   return (
     'holding' in leaf &&
     leaf.holding.profileId === fact.pin?.profileId &&
+    (leaf.holding.platformId === undefined || leaf.holding.platformId === fact.platformId) &&
     (leaf.holding.kind === undefined || leaf.holding.kind === fact.copyKind) &&
     (leaf.holding.status === undefined || leaf.holding.status === fact.status)
   );
