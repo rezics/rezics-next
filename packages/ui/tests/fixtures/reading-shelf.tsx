@@ -56,7 +56,7 @@ function ReadingShelf() {
           cover={{
             media: 'film',
             width: 640,
-            height: 360,
+            height: 640,
             variants: [{ format: 'webp', width: 640 }],
             placeholder: { color: '#465c72', thumbhash: '' },
             focalPoint: null,
@@ -65,7 +65,7 @@ function ReadingShelf() {
           }}
           src={() =>
             'data:image/svg+xml,' +
-            encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"/>')
+            encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"/>')
           }
         />
         <MemberReadingItem

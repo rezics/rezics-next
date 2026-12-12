@@ -112,7 +112,11 @@ test('shelf selection, reading links and actions retain their own targets on des
       expect(await poster.locator('img').count()).toBe(0);
       expect((await reveal.boundingBox())!.height).toBeGreaterThanOrEqual(24);
       await activate(reveal);
-      await poster.locator('img').waitFor();
+      const artwork = poster.locator('img');
+      await artwork.waitFor();
+      expect(await artwork.evaluate((el) => getComputedStyle(el).objectFit)).toBe('contain');
+      const backdrop = poster.locator('[data-slot="cover-backdrop"]');
+      expect(await backdrop.evaluate((el) => getComputedStyle(el).filter)).toContain('blur(');
       expect(new URL(page.url()).hash).toBe('#series');
 
       const item = related.getByRole('listitem', { name: 'Translation, item 2' });

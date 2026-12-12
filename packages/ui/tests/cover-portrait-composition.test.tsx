@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import release from '../../definitions/release/rezics.json';
 import {
   Cover,
-  listPresentationForCover,
   coverRatio,
+  listPresentationForCover,
   listPresentationRatio,
   type CoverSubject,
   type CoverSummary,
@@ -33,7 +33,8 @@ test('Card density bounds the effective frame while standalone and hero covers k
           <CoverCard title={subject.title} cover={cover} />
         </CoverGrid>,
       );
-      expect(html).toContain(`width:min(100%, ${height * ratioValue(ratio)}px);max-block-size:${height}px`);
+      expect(html).toContain(`width:min(100%, ${height * ratioValue(ratio)}px)`);
+      expect(html).toContain(`max-block-size:${height}px`);
       expect(html).toContain(`data-ratio="${ratio}"`);
     }
   }
