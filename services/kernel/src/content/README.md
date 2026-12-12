@@ -4385,6 +4385,10 @@ Changing an interval advances the security episode, retiring stale preparations.
 interval change from overtaking its commit. No foreign checkout is held with the thread transaction and no
 application lock is introduced.
 
+A rejected write leaves the key available for a corrected request only after its permit and target ticket
+are cancelled. Reusing that permit advances the generation. Activation and ticket claims require the matching
+generation and request digest, so a delayed attempt cannot activate or consume a replacement permit.
+
 Receipts remain the replay authority. If transport fails after commit, a retry of the same authorized immutable
 command returns the one stored post; it does not issue a new post. Recovery uses the ticket and the exact revision's
 `recorded_transaction_id`, never a new command. The posting journey has no separate Web writer, and service
