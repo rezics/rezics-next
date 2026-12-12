@@ -19,6 +19,7 @@ type FollowLifetime = {
   key: string;
   isCurrent: () => boolean;
   accepted?: boolean;
+  mismatch?: boolean;
   data?: FollowState;
   epoch?: number | undefined;
 };
@@ -41,7 +42,8 @@ export const followStateQuery = (subject: string | null, targetId: string, lifet
           assertHistoryCurrent(lifetime.isCurrent, signal);
           throw error;
         }
-        if (page.subject !== subject || page.targetId !== targetId)
+        lifetime.mismatch = page.subject !== subject || page.targetId !== targetId;
+        if (lifetime.mismatch)
           return page.subject === null && page.edge.state !== 'ready' ? page.edge : { state: 'unavailable' };
         lifetime.accepted = true;
         lifetime.data = page.edge;
@@ -51,7 +53,8 @@ export const followStateQuery = (subject: string | null, targetId: string, lifet
       signal.throwIfAborted();
       return state;
     },
-    ...(lifetime ? { gcTime: 0, staleTime: Infinity, refetchOnMount: false as const } : {}),
+    // Admission checks compare the exact response object, including an unchanged edge on review.
+    ...(lifetime ? { gcTime: 0, staleTime: Infinity, structuralSharing: false, refetchOnMount: false as const } : {}),
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -115,9 +118,9 @@ export function FollowTargetControl({
   if (readRef.current?.key !== readKey || readRef.current.epoch !== origin.epoch(0)) {
     const previous = readRef.current;
     const lifetime: FollowLifetime = {
+      ...(previous?.key === readKey ? previous : {}),
       key: readKey,
       epoch: origin.epoch(0),
-      ...(previous?.key === readKey ? { accepted: previous.accepted, data: previous.data } : {}),
       isCurrent: () => readRef.current === lifetime && address.isCurrent() && origin.current(0),
     };
     readRef.current = lifetime;
@@ -171,7 +174,7 @@ export function FollowTargetControl({
         isCurrent={isCurrent}
         canFollow={origin.retained[1] === true && !onRemoved}
         canRemove={origin.retained[2] === true}
-        ready={!disabled && (origin.allowed[1] === true || origin.allowed[2] === true)}
+        ready={!disabled && !!origin.session.csrfToken && (origin.allowed[1] === true || origin.allowed[2] === true)}
         {...(idempotencyKey ? { idempotencyKey } : {})}
         intentOwner={intentOwner}
         {...(menuTitle ? { menuTitle } : {})}
@@ -218,15 +221,14 @@ export function FollowTargetControl({
           // A write retains its originating read. Read retirement alone does not cancel an admitted DELETE.
           // The command itself supplies the own-edge result when GET failed. A
           // replacement read or revoked read admission still cannot inherit it.
-          const reconcile = following !== undefined || readLifetime.isCurrent();
+          const reconcile = following !== undefined || (readLifetime.isCurrent() && !readLifetime.mismatch);
           if (readLifetime?.isCurrent()) {
             void queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
             if (!isCurrent(input.following)) return false;
             const data = queryClient.setQueryData<FollowState>(options.queryKey, (): FollowState =>
               reconcile ? { state: 'ready', following: next } : { state: 'unavailable' },
             );
-            // Query structural sharing can preserve an existing object. Keep the actual
-            // cache identity so our own successful write does not revoke its reader.
+            // Retain the cache identity so our own successful write does not revoke its reader.
             if (data) {
               readLifetime.data = data;
               readLifetime.accepted = reconcile;
