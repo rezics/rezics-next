@@ -140,3 +140,80 @@ Detail batches for 1,325 admitted leaders but still 1,325 separate summary reads
 permit would leave the observed Search and Create costs far above their target budgets. Compare independent
 pressure on each lane before changing admission. Keep the [placement calculation](../../../scripts/performance/README.md#mixed-record-placement)
 independent of this traffic mix.
+
+### What displaces ordinary Detail reads
+
+Single-A `mxjnjfj8-d75cfc2e` repeated the schedule at `32c29d0557f3a`. Disabling a lane
+leaves its arrival slots idle, without redistributing its rate or renumbering the other requests.
+Each restored catalogue uses the same 20-second schedule, authenticated writers, two publishers
+and exact checks. The whole 20,000-slot schedule ran in each cell with zero k6 drops. The single
+unaccounted Detail completion in the second cell receives no credit. Percentiles cover successful
+operations, including late ones. The all-offered p50 is 165 ms for Detail alone. Every other
+all-offered median and every all-offered p95 and p99 is unavailable.
+
+| Enabled lanes | Operation | Offered | Missing | Failed | Late | Timely | Timely/s | Successful p50 / p95 / p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | Detail | 15,000 | 0 | 3,253 | 98 | 11,649 | 582.45 | 143 / 285 / 480.54 |
+| Detail and Search | Detail | 15,000 | 1 | 12,635 | 61 | 2,303 | 115.15 | 476 / 783.7 / 907.74 |
+| Detail and Search | Search | 3,000 | 0 | 2,832 | 40 | 128 | 6.40 | 2,776.5 / 3,723.2 / 3,822.59 |
+| Detail and Create | Detail | 15,000 | 0 | 10,128 | 63 | 4,809 | 240.45 | 234.5 / 379 / 502 |
+| Detail and Create | Create | 2,000 | 0 | 1,909 | 18 | 73 | 3.65 | 1,195 / 1,922 / 1,999.2 |
+| All | Detail | 15,000 | 0 | 12,847 | 51 | 2,102 | 105.10 | 455 / 707 / 828.48 |
+| All | Search | 3,000 | 0 | 2,840 | 24 | 136 | 6.80 | 2,440.5 / 3,005.6 / 3,332.65 |
+| All | Create | 2,000 | 0 | 1,969 | 3 | 28 | 1.40 | 1,030 / 1,939 / 1,993.5 |
+
+The listener averaged 1.11, 1.18, 1.15 and 1.24 cores with RSS peaks of 808, 783, 741 and
+784 MiB respectively. Under all three lanes, a successful leader held a permit for a mean
+257.2 ms on Detail, 723.9 ms on Search and 854.9 ms on Create. Mean statement counts were
+13.7, 39.1 and 56.8 respectively. Search causes the largest observed reduction in useful
+Detail throughput. The first page, continuity proof, next page and linked Detail all matter.
+The index size sampler requested an unsupported metric and supplied no physical index sizes.
+
+Single-A `mxjlwgls-932d7d82` compared independent and grouped public Book summaries in one
+binary using the same restored inputs. Timely Detail, Search and Create per second were
+98.75 / 6.85 / 0.85, 90.60 / 5.00 / 1.00, 96.70 / 5.70 / 1.10 and 101.65 / 6.10 / 1.10
+in control, grouped, grouped, control order. All 80,000 originals were issued. Both grouped
+arms lost Detail and Search throughput. Reject this change and retain independent reads.
+
+### Public visits on the same catalogue
+
+The two public trials surrounding the summary comparison each ran 720 visits over 60 seconds,
+12/s with 32 VUs. No arrivals were dropped. Both failed the default threshold and correctness.
+The second used grouped summaries. A wrong response remains a failure even when HTTP returned 200.
+Each row has 120 originals per trial. Times are p50 / p95 / p99 in ms for correct visits.
+A two-page visit has twice the single-request budget.
+
+| Journey | Correct, first / second | First | Second |
+| --- | ---: | ---: | ---: |
+| Home | 100 / 98 | 160 / 627 / 1,813 | 171 / 1,315 / 1,940 |
+| Detail | 120 / 120 | 13 / 60 / 558 | 14 / 204 / 676 |
+| Composed page | 120 / 116 | 198 / 654 / 1,997 | 193 / 727 / 1,779 |
+| Kind | 99 / 96 | 198 / 866 / 2,125 | 194 / 863 / 1,566 |
+| Text | 102 / 100 | 234 / 782 / 1,632 | 235 / 1,162 / 1,732 |
+| Pagination | 98 / 98 | 377 / 1,162 / 2,590 | 399 / 2,275 / 3,502 |
+
+Both trials lost Search availability near the 50-second mark. A separate instrumented run
+`mxjoqu9s-a162b5dc` had no valid Home or Kind from the start. Detail, composed page,
+text and pagination completed 120, 117, 115 and 105 correct visits respectively out of 120
+each. Count all 121 Home and 120 Kind attempts. All 221 observed point-in-time opens and
+107 closes succeeded in this different state. Treat initial readiness and sustained pressure
+as distinct failure modes.
+
+### Placement rejection
+
+The [mixed placement inventory](../../../scripts/performance/README.md#mixed-record-placement)
+in `mxjnjfj8-d75cfc2e` measures a fixed-column lower bound. Each 100 logical objects include
+six Books, four cited Subjects, two adoptions, four threads with opening posts, 20 replies,
+ten retained revisions, 40 active votes, two chapter releases and 12 private checkpoints.
+The two search projections each need ten documents per 100 objects. The lower bound excludes
+both indexes, variable payloads, physical overhead, extra history and maintenance headroom.
+
+| Records | Documents per projection | Fixed GB | Fixed GB excluding Book inventory |
+| ---: | ---: | ---: | ---: |
+| 1 billion | 100 million | 208.04 | 141.44 |
+| 3 billion | 300 million | 624.12 | 424.32 |
+| 10 billion | 1 billion | 2,080.40 | 1,414.40 |
+
+Even the smaller bound exceeds the nominal 1 TiB at ten billion. Reject this placement for A.
+The one and three billion scenarios still require actual working-set, skew, merge, restart,
+catch-up and free-space measurements. This inventory supplies no capacity qualification.
