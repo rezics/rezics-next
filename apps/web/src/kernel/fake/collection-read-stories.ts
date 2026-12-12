@@ -1,6 +1,7 @@
 import { answerFakeRoute, type FakeRoute } from '../fake-modules';
 import collection from '../recorded/library-collection.json';
 import members from '../recorded/library-collection-members.json';
+import { collectionStoryEditorOperations } from './collection-page-stories';
 
 export const collectionReadStoryIds = {
   mixed: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be1',
@@ -40,7 +41,12 @@ export const routes: FakeRoute[] = [
               ? [
                   {
                     action: 'collection:update',
-                    operations: ['collection.update', 'collection_member.create', 'collection_member.move'],
+                    operations: [
+                      'collection.update',
+                      'collection_member.create',
+                      'collection_member.move',
+                      ...collectionStoryEditorOperations(id),
+                    ],
                   },
                   { action: 'collection:delete', operations: ['collection.delete'] },
                 ]
