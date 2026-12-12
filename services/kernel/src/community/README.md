@@ -1540,9 +1540,10 @@ connections. This composes rechecked native observations, without an atomic cros
 The response is private and not stored. Request identity and Access's current session provenance
 remain the mounted HTTP/Access owners' responsibility; Web keeps its existing caller lifetime.
 
-Decision: if the current account, session epoch or identity binding changes during composition, the
-whole page is withheld even when the earlier management grant remains. Optional selected-content
-changes continue to use the existing concealed or unavailable variants.
+Settings checks the manager's native account before and after composition. An inactive or fenced
+account, a session below the current authentication floor, or a change to the floor or operator binding
+withholds the whole page even when the management grant remains. Optional selected-content changes
+continue to use the existing concealed or unavailable variants.
 
 `operations.update` names PATCH `/v1/realms/:realmId`, `changeAddress` names PUT
 `/v1/realms/:realmId/address`, and `reserveMedia` names POST `/v1/realms/:realmId/media`.
@@ -1553,8 +1554,9 @@ writer, asset picker or upload/lifecycle engine here.
 
 #### Settings read cost
 
-The locator uses ordinary Realm readership. Each of two read-only source snapshots freshly prepares
-`realm:manage` and `realm:read` outside checkout, then reads one partition, the Realm's exact revision
+The locator uses ordinary Realm readership. Two separate deadline-bound checkouts each read one
+account by route and ID, retaining only its authority fields. Each of two read-only source snapshots
+freshly prepares `realm:manage` and `realm:read` outside checkout, then reads one partition, the Realm's exact revision
 head and one binding. The Realm join uses its routed identity and exact revision keys. Protected Realm
 eligibility can probe the current ban for the actor and delegating principal. Auth, Access formulas,
 optional media and rules keep their independently budgeted calls.
