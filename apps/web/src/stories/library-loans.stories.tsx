@@ -5,6 +5,7 @@ import { prepareStoryServerRequests } from '../../.storybook/react-start';
 import {
   exactLoanStoryIds,
   illustrativeLoan,
+  loanStoryBoundary,
   loanStoryNonOwner,
   resetLoansStoryMode,
   setLoansStoryMode,
@@ -146,7 +147,7 @@ export const ConflictRecovery: Story = {
   },
 };
 export const SelectedCopyCreation: Story = {
-  name: 'Illustrative: record a loan for the selected copy',
+  name: 'Illustrative: lend and return the selected copy',
   tags: ['interaction'],
   render: () => <LoansStory mode="copy" copy />,
   play: async ({ canvasElement }) => {
@@ -168,13 +169,31 @@ export const SelectedCopyCreation: Story = {
     await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
     await expect(inspect).toHaveFocus();
     await userEvent.click(inspect);
-    await expect(await main.findByRole('button', { name: m.library_loans_return() })).toBeEnabled();
+    const mark = await main.findByRole('button', { name: m.library_loans_return() });
+    await expect(mark).toBeEnabled();
+    await userEvent.click(mark);
+    await expect(main.getByRole('heading', { name: m.library_loans_return() })).toHaveFocus();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
+    await expect(await main.findByText(m.library_loans_receipt())).toHaveFocus();
+    const returned = main.getByText(m.library_loans_returned(), { selector: 'dt' });
+    await expect(returned.nextElementSibling).toHaveTextContent(loanStoryBoundary.today);
+    await expect(main.getByText(m.library_loans_read_distinct())).toBeVisible();
+    await expect(main.queryByRole('button', { name: m.library_loans_create() })).toBeNull();
+
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_refresh() }));
+    const available = await main.findByText(m.library_loans_no_open_copy());
+    await expect(available).toBeVisible();
+    await expect(available).toHaveFocus();
+    await expect(main.queryByRole('button', { name: m.library_loans_return() })).toBeNull();
+    await expect(main.getByRole('button', { name: m.library_loans_create() })).toBeEnabled();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
+    await expect(inspect).toHaveFocus();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Open the holding from Copies, record a loan and refresh from the receipt. Close and reopen review to find the return action without entering the copy editor.',
+          'Record a loan from the exact copy, refresh and reopen review to mark it returned. Each receipt requires a fresh read before the next operation becomes available.',
       },
     },
   },
@@ -254,15 +273,24 @@ export const ExactLoanConcealed: Story = {
   },
 };
 
+function prepareFilteredLoanFixture() {
+  const release = prepareExactLoanFixture();
+  setCopiesStoryMode('one');
+  return () => {
+    setCopiesStoryMode('many');
+    release();
+  };
+}
+
 export const FilteredLoanReturn: Story = {
-  name: 'Due through Saturday, return from loan details',
+  name: 'Due through Saturday, return from loan and copy details',
   tags: ['interaction'],
   render: () => (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
       path="/library/loans?direction=lent&dueThrough=2026-11-14"
-      prepareFixture={prepareExactLoanFixture}
+      prepareFixture={prepareFilteredLoanFixture}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -270,13 +298,20 @@ export const FilteredLoanReturn: Story = {
     await userEvent.click(await main.findByRole('button', { name: m.library_loans_inspect() }));
     await userEvent.click(main.getByRole('link', { name: m.library_loan_exact_heading() }));
     await expect(await main.findByRole('heading', { level: 1, name: m.library_loan_exact_heading() })).toBeVisible();
-    const back = main.getByRole('link', { name: m.library_copy_exact_back_to_loans() });
-    const query = new URL(back.getAttribute('href')!, document.baseURI).searchParams;
-    expect(query.get('direction')).toBe('lent');
-    expect(query.get('dueThrough')).toBe('2026-11-14');
-    await userEvent.click(back);
-    expect(await main.findByRole('combobox', { name: m.library_loans_direction() })).toHaveValue('lent');
-    expect(await main.findByText(m.library_loans_overdue())).toBeVisible();
-    expect(main.queryByText('Kokoro')).toBeNull();
+    async function returnToFilteredLoans() {
+      const back = main.getByRole<HTMLAnchorElement>('link', { name: m.library_copy_exact_back_to_loans() });
+      const query = new URL(back.href).searchParams;
+      expect(query.get('direction')).toBe('lent');
+      expect(query.get('dueThrough')).toBe('2026-11-14');
+      await userEvent.click(back);
+      expect(await main.findByRole('combobox', { name: m.library_loans_direction() })).toHaveValue('lent');
+      expect(await main.findByText(m.library_loans_overdue())).toBeVisible();
+      expect(main.queryByText('Kokoro')).toBeNull();
+    }
+    await returnToFilteredLoans();
+    await userEvent.click(await main.findByRole('link', { name: m.library_copy_open_exact() }));
+    await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_exact_heading() })).toBeVisible();
+    await expect(await main.findByText(illustrativeLoan().copyId, { exact: true })).toBeVisible();
+    await returnToFilteredLoans();
   },
 };
