@@ -6,6 +6,8 @@ import { privateRoute } from '../../insights/route';
 
 export const Route = createFileRoute('/insights/participation/$realmId')({
   ...privateRoute,
+  // Periods and cursors change the visible rows within this manager's admitted Realm.
+  staticData: { ...privateRoute.staticData, readingWindowSearch: /^(days|window|cursor)$/ },
   validateSearch: participationSearch,
   component: function RealmParticipation() {
     const { realmId } = Route.useParams();

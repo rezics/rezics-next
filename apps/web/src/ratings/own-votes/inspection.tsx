@@ -29,7 +29,7 @@ export function OwnVotesInspection({
   const id = useId();
   if (entries.length === 0) return null;
   return (
-    <ol className="divide-y border-y" aria-label={m.library_my_ratings_heading()}>
+    <ol className="@container/ratings min-w-0 divide-y border-y" aria-label={m.library_my_ratings_heading()}>
       {entries.map((entry, index) => {
         const pair = votePairKey(entry);
         const selected = selectedPair === pair;
@@ -43,11 +43,15 @@ export function OwnVotesInspection({
             data-own-vote-target={entry.targetId}
             data-own-vote-question={entry.questionId}
             data-selected={selected || undefined}
-            className="min-w-0 py-5 sm:py-6"
+            className="min-w-0 space-y-4 py-5 [overflow-wrap:anywhere]"
           >
-            <div className="flex min-w-0 items-start justify-between gap-4 sm:gap-6">
-              <div className="min-w-0 flex-1 space-y-2">
-                <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
+            <div className="grid min-w-0 gap-3 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(8rem,25%)] @min-[34rem]/ratings:gap-x-6">
+              <div className="min-w-0 space-y-1.5">
+                <h2
+                  id={editorId + '-title'}
+                  lang={entry.subject.label?.language ?? undefined}
+                  className="text-lg leading-snug font-semibold wrap-anywhere"
+                >
                   <Link
                     className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                     to={destination.to}
@@ -57,20 +61,27 @@ export function OwnVotesInspection({
                     {ownVoteSubjectLabel(entry, locale)}
                   </Link>
                 </h2>
-                <p className="text-sm leading-relaxed wrap-anywhere sm:text-base">{entry.question.label}</p>
+                <p id={editorId + '-question'} className="leading-relaxed wrap-anywhere">
+                  {entry.question.label}
+                </p>
+                {!selected ? <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p> : null}
                 {changedAt ? (
                   <p className="text-xs text-muted-foreground sm:text-sm">
                     {m.library_my_ratings_changed()} <time dateTime={entry.own.at}>{changedAt}</time>
                   </p>
                 ) : null}
               </div>
-              <div className="flex w-28 shrink-0 flex-col items-end gap-2 sm:w-36">
-                <p className="text-end text-xl leading-tight font-semibold tabular-nums sm:text-2xl">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 @min-[34rem]/ratings:flex-col @min-[34rem]/ratings:items-end @min-[34rem]/ratings:justify-start">
+                <p
+                  id={editorId + '-value'}
+                  className="min-w-0 text-end text-2xl leading-tight font-semibold tabular-nums tracking-tight"
+                >
                   <span className="sr-only">{m.library_my_ratings_value()}: </span>
                   {ownVoteValue(entry, locale)}
                 </p>
                 <Button
-                  className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}
                   variant={selected ? 'secondary' : 'outline'}
                   aria-pressed={selected}
                   aria-expanded={selected}
@@ -87,9 +98,7 @@ export function OwnVotesInspection({
                 {selectedEditor}
                 <OwnRatingReviews key={pair} subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
               </div>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground sm:text-sm">{ownVoteScale(entry, locale)}</p>
-            )}
+            ) : null}
           </li>
         );
       })}

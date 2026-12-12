@@ -724,12 +724,14 @@ test('independent publication creation, local corrections, immutable recovery an
     await replace(input(m.correction_amount()), '+240');
     await act(async () => user.selectOptions(scope().getByRole('combobox', { name: m.correction_unit() }), '1'));
     await review();
-    await scope().findByRole('heading', { name: m.publication_review() });
+    const wholeReview = await scope().findByRole('heading', { name: m.publication_review() });
+    expect(document.activeElement).toBe(wholeReview);
     expect(article().textContent).toContain('別版');
     expect(article().textContent).toContain('https://publisher.example/work');
     expect(article().textContent).toContain('https://publisher.example/isbn');
     await act(async () => user.click(scope().getAllByRole('button', { name: m.publication_edit() })[0]!));
     expect(scope().queryByRole('heading', { name: m.publication_review() })).toBeNull();
+    expect(document.activeElement).toBe(workSection());
     expect(scope().getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!.value).toBe('別版');
     await create();
     await scope().findByRole('heading', { name: m.catalogue_create_invalid() });
@@ -1233,8 +1235,16 @@ test('publication creation uses Global Context eligibility independently of the 
     await waitFor(() => expect(scope().getByText(m.identity_intake_authority_allowed())).toBeDefined());
     await act(async () => user.click(reviewButton()));
     await scope().findByRole('heading', { name: m.publication_review() });
-    revoked.observation = { state: 'refused', reason: 'permission' };
+    let refuse!: (value: CreateAuthority) => void;
+    revoked.observation = new Promise<CreateAuthority>((resolve) => {
+      refuse = resolve;
+    });
     await act(async () => user.click(scope().getByRole('button', { name: m.publication_submit() })));
+    await waitFor(() =>
+      expect(scope().getByRole('button', { name: m.publication_submit() }).hasAttribute('disabled')).toBe(true),
+    );
+    expect(revoked.commands).toHaveLength(0);
+    await act(async () => refuse({ state: 'refused', reason: 'permission' }));
     await waitFor(() =>
       expect(scope().getByRole('alert').textContent).toContain(m.identity_intake_authority_refused_permission()),
     );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { EditionTechnicalDetails, editionSubjectName, editionRevisionDate } from './edition-identity';
 import { ContentItem } from '@rezics/ui/content-item';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -218,24 +219,38 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
     <section
       id={page.kind === 'ready' ? inventoryBoundaryId : undefined}
       tabIndex={page.kind === 'ready' ? -1 : undefined}
-      className="w-full min-w-0 scroll-mt-24 space-y-7 text-foreground"
+      className="w-full min-w-0 scroll-mt-24 space-y-5 text-foreground wrap-anywhere"
       aria-labelledby="creator-editions-heading"
       aria-describedby={page.kind === 'ready' && page.editions.length === 0 ? 'creator-editions-empty' : undefined}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-5">
+        <div className="min-w-0">
           <PageHeading id="creator-editions-heading">{m.creator_editions_heading()}</PageHeading>
         </div>
         <Button nativeButton={false} render={<a href={localizeHref('/editions/new')} />}>
           {m.creator_editions_create()}
         </Button>
       </div>
-      {page.kind !== 'ready' ? (
+      {page.kind === 'loading' ? (
+        <div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {notice}
+          </p>
+          <div aria-hidden="true" className="divide-y">
+            {['w-2/3', 'w-1/2', 'w-3/4'].map((width) => (
+              <div key={width} className="space-y-3 py-5">
+                <Skeleton className={`h-5 ${width} motion-reduce:animate-none`} />
+                <Skeleton className="h-4 w-1/3 motion-reduce:animate-none" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : page.kind !== 'ready' ? (
         <EmptyState
           title={notice}
           density="compact"
-          tone={page.kind === 'loading' ? 'default' : 'attention'}
-          role={page.kind === 'loading' ? 'status' : 'alert'}
+          tone="attention"
+          role="alert"
           actions={
             page.kind === 'sign-in' ? (
               <Button
@@ -246,31 +261,29 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                 {m.creator_editions_sign_in()}
               </Button>
             ) : (
-              page.kind !== 'loading' && (
-                <>
+              <>
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
+                      data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
+                    />
+                  }
+                >
+                  {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
+                </Button>
+                {page.kind === 'unavailable' && cursor && (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     nativeButton={false}
-                    render={
-                      <a
-                        href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
-                        data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
-                      />
-                    }
+                    render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
                   >
-                    {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
+                    {m.creator_editions_restart()}
                   </Button>
-                  {page.kind === 'unavailable' && cursor && (
-                    <Button
-                      variant="ghost"
-                      nativeButton={false}
-                      render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
-                    >
-                      {m.creator_editions_restart()}
-                    </Button>
-                  )}
-                </>
-              )
+                )}
+              </>
             )
           }
         />
@@ -291,12 +304,13 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
               />
             </div>
           ) : (
-            <ul className="min-w-0 space-y-2">
+            <ul className="min-w-0 divide-y divide-border">
               {page.editions.map((edition) => (
                 <ContentItem
                   key={edition.editionId}
                   id={`creator-edition-${edition.editionId}`}
                   tabIndex={-1}
+                  className="scroll-mt-24 py-4 focus-visible:outline-2 focus-visible:outline-ring"
                   headingLevel={2}
                   title={editionSubjectName(edition.identity?.subject)}
                   {...(edition.identity?.subject.label ? { titleLang: edition.identity.subject.label.language } : {})}
@@ -304,7 +318,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                     ? { href: localizeHref(`/editions/${encodeURIComponent(edition.editionId)}`) }
                     : {})}
                   state={
-                    <span className="rounded-md bg-muted px-2 py-1 text-sm font-medium">
+                    <span className="text-sm font-medium text-muted-foreground">
                       {edition.state === 'draft'
                         ? m.creator_editions_draft()
                         : edition.state === 'published'
@@ -313,8 +327,10 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                     </span>
                   }
                   metadata={
-                    <div className="min-w-0 space-y-3">
-                      <p>{m.creator_editions_version({ version: edition.editionRevision })}</p>
+                    <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+                      <p className="font-medium text-foreground">
+                        {m.creator_editions_version({ version: edition.editionRevision })}
+                      </p>
                       <p>
                         {m.edition_identity_revision_date({
                           date: editionRevisionDate(edition.identity?.revisionCreatedAt),
@@ -324,14 +340,12 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                         <p role="status">{m.edition_identity_recovery()}</p>
                       )}
                       <dl>
-                        <div>
+                        <div className="flex flex-wrap items-baseline gap-x-1.5">
                           <dt className="text-xs text-muted-foreground">{m.creator_editions_licence()}</dt>
-                          <dd className="mt-1 break-words text-foreground [overflow-wrap:anywhere]">
-                            {edition.licence}
-                          </dd>
+                          <dd className="break-words text-foreground [overflow-wrap:anywhere]">{edition.licence}</dd>
                         </div>
                       </dl>
-                      <ListRowControl>
+                      <ListRowControl className="basis-full">
                         <EditionTechnicalDetails edition={edition} />
                       </ListRowControl>
                     </div>
@@ -342,7 +356,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                         {edition.state === 'draft' && (
                           <Button
                             variant="outline"
-                            className="min-h-11"
+                            className="h-auto min-h-11 max-w-full whitespace-normal"
                             nativeButton={false}
                             render={
                               <a
@@ -356,7 +370,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                         {edition.state === 'published' && (
                           <Button
                             variant="outline"
-                            className="min-h-11"
+                            className="h-auto min-h-11 max-w-full whitespace-normal"
                             nativeButton={false}
                             render={
                               <a
@@ -376,7 +390,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-4 border-t pt-4">
             <nav className="flex flex-wrap gap-3" aria-label={m.creator_editions_pagination()}>
               {cursor && (
                 <Button

@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -170,6 +171,10 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  DocumentFragment: window.DocumentFragment,
+  Document: window.Document,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
   Element: window.Element,
@@ -486,18 +491,15 @@ test('selected Context stays bound through the Subject entry, route, session, ac
       })?.context,
     ).toBe(contextA);
 
-    const streamSelect = host.querySelector<HTMLSelectElement>('#music-context-stream');
+    const streamSelect = host.querySelector('#music-context-stream');
     if (!streamSelect) throw new Error('The admitted stream selector was not rendered');
-    const alternateStream = [...streamSelect.options].find(
-      (option) => option.value && option.value !== streamSelect.value,
+    const { relationFields } = await import('../src/subject/relation-candidates');
+    const alternateStream = relationFields(fixture.release, 'schema:Place', 'en').find(
+      (field) => field.id !== relationCalls.at(-1)?.query.property,
     );
     if (!alternateStream) throw new Error('The released fixture needs a second relation stream');
-    await act(async () => {
-      streamSelect.value = alternateStream.value;
-      streamSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
-      await Promise.resolve();
-    });
-    expect(addressChanges.at(-1)).toEqual({ context: contextA, stream: alternateStream.value });
+    await chooseSelect(streamSelect as unknown as HTMLElement, alternateStream.label);
+    expect(addressChanges.at(-1)).toEqual({ context: contextA, stream: alternateStream.id });
     await render(contextA);
     expect(returnLink().getAttribute('href')).toBe(compatibleReturn);
     await until(() => subjectCalls.length === 8);

@@ -1,3 +1,5 @@
+import { FormActions } from '@rezics/ui/form-layout';
+import { SubjectEditHeading } from './subject-edit-layout';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -8,7 +10,11 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
+import {
+  AuthoringDepartureBoundary,
+  useAuthoringDeparture,
+  type AuthoringLocation,
+} from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertDialog,
@@ -69,7 +75,8 @@ const gregorian = 'http://www.wikidata.org/entity/Q1985727';
 const julian = 'http://www.wikidata.org/entity/Q1985786';
 
 // Caller sizing keeps fields usable on phones and coarse pointers, with dense fine-pointer desktops.
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-center';
+const actionClassName =
+  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
 const inputClassName = 'min-w-0';
 // Size shared Select triggers with their neighboring editable fields.
 const selectClassName = 'w-full min-w-0 max-w-full';
@@ -82,14 +89,14 @@ const linkClassName =
 // Scope the composed review/recovery controls here without changing the other review callers.
 const reviewControlsClassName = [
   'min-w-0 space-y-4 [overflow-wrap:anywhere]',
-  '[&_[data-slot=button]]:h-auto [&_[data-slot=button]]:min-h-7',
+  '[&_[data-slot=button]]:h-auto [&_[data-slot=button]]:min-h-11',
   '[&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:whitespace-normal',
   '[&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:min-w-0',
   '[&_label]:min-w-0 [&_label]:flex-wrap',
   '[&_label]:max-w-full [&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]',
   '[&_[data-slot=button]]:[overflow-wrap:anywhere]',
   '[&_[role=status]_a]:inline-flex',
-  '[&_[role=status]_a]:max-w-full [&_[role=status]_a]:items-center [&_[role=status]_a]:min-h-7',
+  '[&_[role=status]_a]:max-w-full [&_[role=status]_a]:items-center [&_[role=status]_a]:min-h-11',
 ].join(' ');
 
 export { ScalarControl };
@@ -154,6 +161,8 @@ export function StatementViolationLinks({
   );
 }
 
+const statementAddress = (location: AuthoringLocation) => JSON.stringify([location.pathname, location.search]);
+
 function StatementEditorNavigation({ dirty, pending }: { dirty: boolean; pending: boolean }) {
   const lifetime = useEditorLifetime();
   useAuthoringDeparture(
@@ -168,6 +177,7 @@ function StatementEditorNavigation({ dirty, pending }: { dirty: boolean; pending
       unsaved: m.thread_authoring_discard_unsaved(),
       pending: m.thread_authoring_discard_pending(),
     },
+    statementAddress,
   );
   return null;
 }
@@ -1243,7 +1253,7 @@ function LiveStatementReading({ children }: { children: ReactNode }) {
 
 function StatementEditorWorkspace(props: Parameters<typeof StatementEditorLive>[0]) {
   return (
-    <AuthoringDepartureBoundary sessionBound={false}>
+    <AuthoringDepartureBoundary sessionBound={false} navigationContext={statementAddress}>
       <LiveStatementReading>
         <StatementEditorLive {...props} />
       </LiveStatementReading>
@@ -1426,32 +1436,33 @@ function StatementEditorLive({
   }
   return (
     <article
-      className="mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
+      className="mx-auto min-w-0 w-full max-w-4xl space-y-6 [&_[data-slot=input]]:min-h-11 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=button]]:min-h-11 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
       aria-busy={busy}
     >
       <StatementEditorNavigation dirty={dirty} pending={pending.current !== null} />
-      <header className="space-y-2">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-          {m.correction_title({}, o)}
-        </h1>
-        {subject && (
-          <p>
-            <a className={linkClassName} href={href}>
-              {label || m.subject_value_unlabelled({}, o)}
-            </a>
-            <span className="ms-2 text-muted-foreground">
-              {pageText(current?.release.types[subject.type]?.labels, locale).text}
-            </span>
-          </p>
-        )}
-        <p className="text-sm text-muted-foreground">{m.correction_intro({}, o)}</p>
-        <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
+      <SubjectEditHeading
+        title={m.correction_title({}, o)}
+        headingRef={heading}
+        identity={
+          subject && href
+            ? {
+                href,
+                label: label || m.subject_value_unlabelled({}, o),
+                lang: pageText(subject.labels, locale).lang,
+                type: pageText(current?.release.types[subject.type]?.labels, locale).text,
+              }
+            : undefined
+        }
+      >
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {m.correction_intro({}, o)} {m.correction_global({}, o)}
+        </p>
         {proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}
         {proposalAvailability === 'denied' && current && <p role="status">{m.correction_denied({}, o)}</p>}
         {subject && <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: guideReturn }} />}
-      </header>
+      </SubjectEditHeading>
       {!read.ok && !result && !busy && (
         <div ref={recovery} tabIndex={-1}>
           <EditorFailure reason={read.reason} locale={locale} />
@@ -1532,7 +1543,7 @@ function StatementEditorLive({
         >
           {current.source && (
             <section className="min-w-0 [overflow-wrap:anywhere]">
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
+              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5">
                 <ContentItemHeading level={2} className={headingClassName}>
                   {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
                 </ContentItemHeading>
@@ -1559,6 +1570,7 @@ function StatementEditorLive({
             </section>
           )}
           <fieldset disabled={busy || !!pending.current} className="min-w-0 space-y-6">
+            <legend className="text-xl font-semibold">{m.facts_private({}, o)}</legend>
             <StatementFields
               draft={draft}
               current={current}
@@ -1568,7 +1580,7 @@ function StatementEditorLive({
               feedback={feedback}
             />
           </fieldset>
-          <div className="flex flex-wrap gap-3">
+          <FormActions>
             <Button
               className={actionClassName}
               type="submit"
@@ -1592,7 +1604,7 @@ function StatementEditorLive({
                 {m.correction_back({}, o)}
               </a>
             )}
-          </div>
+          </FormActions>
         </form>
       ) : (
         <div className="space-y-3">

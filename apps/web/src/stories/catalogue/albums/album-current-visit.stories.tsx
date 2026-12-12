@@ -34,14 +34,14 @@ function CurrentCorrection() {
       type: 'schema:MusicAlbum',
       label: pickText(fixture.publicRead.subject.labels, locale).text,
     },
-    address: `/en/subjects/${albumId}/harbour-sessions#connections`,
+    address: `/${locale}/subjects/${albumId}/harbour-sessions#connections`,
     locale,
     context: { id: candidateContext, population: 'global', label: 'Global' },
     release: fixture.publicRead.subject.release,
     reader: 'story-reader',
   };
   const entry = createAlbumCurrentVisitLink(
-    `/en/subjects/${albumId}/harbour-sessions/album`,
+    `/${locale}/subjects/${albumId}/harbour-sessions/album`,
     origin,
     locale,
     (value, expectedLocale) => subjectVisitReturn(value, expectedLocale),
@@ -132,7 +132,11 @@ type Story = StoryObj<typeof meta>;
 export const CurrentCorrectionVisit: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.album_current_global_choice() }));
+    const enter = await canvas.findByRole('button', { name: m.album_current_global_choice() });
+    await expect(canvas.queryByRole('navigation', { name: m.album_edit() })).toBeNull();
+    enter.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('link', { name: m.album_current_return_original() })).toHaveFocus();
     await expect(await canvas.findByRole('region', { name: m.album_identity() })).toBeVisible();
   },
 };

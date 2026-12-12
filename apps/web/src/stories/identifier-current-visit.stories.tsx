@@ -82,7 +82,10 @@ export const DuplicateValues: Story = {
     await waitFor(() =>
       expect(canvas.getAllByRole('button', { name: m.identifiers_inspect_exact() }).length).toBeGreaterThan(1),
     );
-    await userEvent.click(canvas.getAllByRole('button', { name: m.identifiers_inspect_exact() })[1]!);
+    const second = canvas.getAllByRole('button', { name: m.identifiers_inspect_exact() })[1]!;
+    second.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('heading', { name: m.identifiers_public_heading() })).toHaveFocus();
     await expect(canvas.findByRole('link', { name: 'https://catalogue.example/second' })).resolves.toBeVisible();
   },
 };

@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -143,6 +144,14 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    getComputedStyle: window.getComputedStyle.bind(window),
+    ResizeObserver: window.ResizeObserver,
+    MutationObserver: window.MutationObserver,
+    Node: window.Node,
+    DocumentFragment: window.DocumentFragment,
+    Document: window.Document,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
@@ -202,13 +211,9 @@ test('the mounted music-context reader selects, pages, retries and returns throu
       ),
     );
   const choose = async (stream: string) => {
-    const select = host.querySelector<HTMLSelectElement>('#music-context-stream');
+    const select = host.querySelector('#music-context-stream');
     if (!select) throw new Error('Music-context stream selector was not mounted');
-    await act(async () => {
-      select.value = stream;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-      await Promise.resolve();
-    });
+    await chooseSelect(select as unknown as HTMLElement, streams.find((item) => item.id === stream)!.label);
   };
   const settle = async (operation: () => void) =>
     act(async () => {
@@ -224,10 +229,13 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     expect([...host.querySelectorAll('button')].some((button) => button.textContent?.includes('Retry this page'))).toBe(
       true,
     );
-    const initialRetry = host.querySelector<HTMLButtonElement>('button');
+    const initialRetry = host.querySelector<HTMLButtonElement>('[role="alert"] button');
     if (!initialRetry) throw new Error('Initial retry action was not rendered');
     await settle(() => initialRetry.click());
     expect(host.textContent).toContain('Initial row');
+    expect(host.querySelector('header h1')?.textContent).toBe('Harbor Stage');
+    expect(host.querySelector('header a')?.getAttribute('href')).toBe(`/en/subjects/${anchor}/harbor-stage`);
+    expect(host.querySelector('ol li')?.textContent?.trim()).toBe('Initial row');
     expect(calls.slice(0, 2)).toEqual([
       { context: candidateContext },
       { context: candidateContext, stream: 'schema:location', session: 'initial-token' },
@@ -239,7 +247,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     expect(host.querySelector('[role="alert"]')).toBeNull();
     await settle(() => pending[1]!.resolve(successful('schema:location', 'Current after failure', 'current-token')));
     expect(host.textContent).toContain('Current after failure');
-    expect(host.querySelector('select')?.value).toBe('schema:location');
+    expect(host.querySelector('#music-context-stream')?.textContent).toContain('location');
 
     await choose('schema:performer');
     await choose('schema:location');
@@ -254,7 +262,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('relation page could not be read');
     expect(host.textContent).toContain('last readable page');
     expect(host.textContent).toContain('Current venue');
-    expect(host.querySelector('button')?.textContent).toContain('Retry this page');
+    expect(host.querySelector('[role="alert"] button')?.textContent).toContain('Retry this page');
     const retry = [...host.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Retry this page'),
     );

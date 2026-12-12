@@ -504,8 +504,18 @@ export class Instances {
     try {
       const candidate = await renpySaveDirectory(executable, directory, name);
       if (!candidate) return;
-      const info = await fileInfo(candidate);
-      if (info && !info.isDirectory()) return;
+      // Windows can report ENOENT below a file. Only allow missing folders under an existing directory.
+      let existing = candidate;
+      for (;;) {
+        const info = await fileInfo(existing);
+        if (info) {
+          if (!info.isDirectory()) return;
+          break;
+        }
+        const parent = dirname(existing);
+        if (parent === existing) return;
+        existing = parent;
+      }
       const [path, data, local] = await Promise.all([
         storagePath(candidate),
         storagePath(this.dataDir),

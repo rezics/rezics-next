@@ -1,3 +1,4 @@
+import { isCanonicalPublicHandle } from '../public-profile/handle';
 import { serverSettingsTimer } from '../../settings/adapters/ambient';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
@@ -92,7 +93,7 @@ export async function readTarget(
       state: 'ready',
       viewerId: target.viewerId,
       profile: projectProfileRecord(profile, editing),
-      ...(target.viewerId === target.accountId && profile.handle ? { publishedHandle: profile.handle } : {}),
+      ...(isCanonicalPublicHandle(profile.handle) ? { publishedHandle: profile.handle } : {}),
     };
   } catch (error) {
     return error instanceof EditableProfileReadError

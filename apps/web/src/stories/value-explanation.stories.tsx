@@ -5,15 +5,17 @@ import { ValueExplanation } from '../features/catalogue/value-explanation-page';
 import type { ValueTransport } from '../features/catalogue/value-explanation';
 import { valueExplanationFixture, type ValueScenario } from '../kernel/fake/value-explanation';
 import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { PageStory, pagePaths, PatternStory } from './page';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 
 function WhyStory({ scenario = 'selected' }: { scenario?: ValueScenario }) {
   const locale = getLocale();
   const fixture = useMemo(() => valueExplanationFixture(scenario, locale), [scenario, locale]);
+  const { property, statement, context } = fixture.address;
+  const query = new URLSearchParams({ property, statement, context });
   return (
-    <PatternStory visitor="Signed In" path="/">
+    <PatternStory visitor="Signed In" path={`${pagePaths.subject}/value?${query}`}>
       <AppShell>
         <ValueExplanation key={`${scenario}:${locale}`} locale={locale} transport={fixture.transport} />
       </AppShell>
@@ -28,6 +30,16 @@ const meta = {
 } satisfies Meta<typeof WhyStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const MissingStatement: Story = {
+  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/value?property=schema%3Aisbn`} />,
+  play: async ({ canvasElement }) => {
+    const warning = await within(canvasElement).findByText(m.value_invalid());
+    const reading = within(warning.closest('article')!);
+    expect(reading.getByRole('heading', { name: m.value_why() })).toBeVisible();
+    expect(reading.queryByRole('link')).toBeNull();
+    expect(reading.queryByRole('button')).toBeNull();
+  },
+};
 export const Selected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -38,6 +50,12 @@ export const Selected: Story = {
       expect.stringContaining('/sources'),
     );
     await expect(canvas.getByText(m.value_change_unavailable())).toBeVisible();
+    const navigation = within(canvas.getByRole('navigation', { name: m.value_why() }));
+    expect(navigation.getByRole('link', { name: m.changes_title() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/changes'),
+    );
+    expect(navigation.queryByRole('button')).toBeNull();
   },
 };
 export const ContinueReview: Story = {
@@ -45,7 +63,9 @@ export const ContinueReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.value_not_returned())).toBeVisible();
-    await userEvent.click(await canvas.findByRole('button', { name: m.value_more() }));
+    const more = await canvas.findByRole('button', { name: m.value_more() });
+    more.focus();
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.getByRole('button', { name: m.value_more() })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: m.value_more() }));
     await expect(await canvas.findByText(m.value_accepted())).toBeVisible();

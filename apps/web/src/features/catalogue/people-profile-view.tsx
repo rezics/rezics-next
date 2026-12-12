@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
@@ -18,7 +18,11 @@ import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { peopleBiographyGroups, peopleScalarFields, type PeopleRead, type PeopleTransport } from './people-profile';
 import type { PeopleCurrentVisitOrigin } from './people-current-visit';
 import { PeopleCreate } from './people-create';
-import { PeopleBiographyGroups } from './people-biography/groups';
+import { SubjectTermsEntry } from './subject-terms-entry';
+import { DefinitionGuideLink } from './definition-guide-view';
+import { correctionProposalAvailability } from './statement-editor';
+import { ProfileSections, profileTarget } from './profile-sections';
+import { groupTitle, PeopleBiographyGroups } from './people-biography/groups';
 import {
   beginCreditTargetReturn,
   creditIdentityTypes,
@@ -61,52 +65,19 @@ function createdIdentity(result: Created): CreatedCreditIdentity | undefined {
   return identity as CreatedCreditIdentity;
 }
 
-const peopleProfileSurface = [
-  'min-w-0 w-full [overflow-wrap:anywhere]',
-  '[&>article>header>p:first-of-type_a]:inline-flex',
-  '',
-  '',
-  '[&>article>header>p:first-of-type_a]:max-w-full',
-  '[&>article>header>p:first-of-type_a]:min-w-0',
-  '[&>article>header>p:first-of-type_a]:items-center',
-  '',
-  '[&>article>header>p:first-of-type_a]:[overflow-wrap:anywhere]',
-  '[&>article>header>p:first-of-type_a]:focus-visible:outline-2',
-  '[&>article>header>p:first-of-type_a]:focus-visible:outline-offset-2',
-  '[&>article>header>p:first-of-type_a]:focus-visible:outline-ring',
-  '[&>article>header>p:first-of-type_a]:min-h-7',
-  'md:pointer-fine:[&>article>header>p:first-of-type_a]:min-w-0',
-  '',
-  '[&>article>nav>a]:h-auto [&>article>nav>a]:min-h-7',
-  '',
-  '',
-  '[&>article>nav>a]:max-w-full',
-  '[&>article>nav>a]:whitespace-normal',
-  '',
-  '[&>article>nav>a]:[overflow-wrap:anywhere]',
-  'md:pointer-fine:[&>article>nav>a]:min-w-0',
-  '',
-].join(' ');
-const peopleRelationsSurface = [
-  'min-w-0 max-w-full [overflow-wrap:anywhere]',
-  '[&_details]:min-w-0',
-  '[&_details]:max-w-full',
-  '',
-  '',
-  '[&_details>summary]:max-w-full',
-  '[&_details>summary]:cursor-pointer',
-  '[&_details>summary]:whitespace-normal',
-  '',
-  '[&_details>summary]:[overflow-wrap:anywhere]',
-  '[&_details>summary]:focus-visible:outline-2',
-  '[&_details>summary]:focus-visible:outline-offset-2',
-  '[&_details>summary]:focus-visible:outline-ring',
-  '[&_details>summary]:min-h-7',
-  'md:pointer-fine:[&_details>summary]:min-w-0',
-  '',
-].join(' ');
+const peopleProfileSurface = 'mx-auto w-full min-w-0 max-w-4xl px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8';
 
-function ProfileIntro({ read, locale, returnHref }: { read: Current; locale: string; returnHref?: string }) {
+function ProfileIntro({
+  read,
+  locale,
+  returnHref,
+  correction,
+}: {
+  read: Current;
+  locale: string;
+  returnHref?: string;
+  correction?: boolean;
+}) {
   const o = { locale: locale as never };
   const subject = read.public?.subject;
   const profile = read.profiles.find((entry) => entry.id === subject?.type);
@@ -114,70 +85,64 @@ function ProfileIntro({ read, locale, returnHref }: { read: Current; locale: str
   const workTitle = definitionText(work?.labels, locale);
   return (
     <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
-      <p>{m.people_profile_intro({}, o)}</p>
-      {subject?.type === 'schema:Person' && (
-        <a
-          className={peopleLinkTarget + ' inline-flex items-center underline'}
-          href={
-            returnHref ??
-            `${subjectHref({ id: subject.id, label: definitionText(subject.labels, locale).text }, locale).href}#person-biography`
-          }
-        >
-          {returnHref ? m.people_current_visit_return({}, o) : m.person_reader_return({}, o)}
-        </a>
-      )}
-      {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
+      {!subject && <p>{m.people_profile_intro({}, o)}</p>}
       {subject && (
-        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-          {[
-            ...new Set([
-              ...Object.keys(subject.labels),
-              ...Object.keys(subject.descriptions),
-              ...Object.keys(subject.aliases),
-            ]),
-          ].map((language) => (
-            <div key={language} className="min-w-0">
-              <dt className="text-muted-foreground">{language}</dt>
-              {subject.labels[language] && (
-                <dd lang={language} className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                  {subject.labels[language]}
-                </dd>
-              )}
-              {subject.descriptions[language] && (
-                <dd lang={language} className="min-w-0 [overflow-wrap:anywhere]">
-                  {subject.descriptions[language]}
-                </dd>
-              )}
-              {!!subject.aliases[language]?.length && (
-                <dd lang={language} className="min-w-0 [overflow-wrap:anywhere]">
-                  {subject.aliases[language]!.join(' · ')}
-                </dd>
-              )}
-            </div>
-          ))}
-        </dl>
+        <>
+          <a
+            className={peopleLinkTarget + ' min-h-10 underline underline-offset-4'}
+            href={
+              returnHref ??
+              subjectHref({ id: subject.id, label: definitionText(subject.labels, locale).text }, locale).href +
+                (subject.type === 'schema:Person' ? '#person-biography' : '')
+            }
+          >
+            {returnHref
+              ? m.people_current_visit_return({}, o)
+              : subject.type === 'schema:Person'
+                ? m.person_reader_return({}, o)
+                : m.candidate_view_public({}, o)}
+          </a>
+          <details className="min-w-0">
+            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
+              {m.people_profile_review_terms({}, o)}
+            </NativeDisclosureSummary>
+            <dl className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
+              {[
+                ...new Set([
+                  ...Object.keys(subject.labels),
+                  ...Object.keys(subject.descriptions),
+                  ...Object.keys(subject.aliases),
+                ]),
+              ].map((language) => (
+                <div key={language} className="min-w-0 space-y-1">
+                  <dt className="text-muted-foreground">{language}</dt>
+                  {subject.labels[language] && (
+                    <dd lang={language} dir="auto" className="font-medium">
+                      {subject.labels[language]}
+                    </dd>
+                  )}
+                  {subject.descriptions[language] && (
+                    <dd lang={language} dir="auto">
+                      {subject.descriptions[language]}
+                    </dd>
+                  )}
+                  {!!subject.aliases[language]?.length && (
+                    <dd lang={language} dir="auto">
+                      {subject.aliases[language]!.join(' · ')}
+                    </dd>
+                  )}
+                </div>
+              ))}
+            </dl>
+            {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
+            <p className="my-2 text-muted-foreground">{m.people_profile_terms({}, o)}</p>
+            {correction && (
+              <SubjectTermsEntry id={subject.id} locale={locale} label={definitionText(subject.labels, locale).text} />
+            )}
+          </details>
+        </>
       )}
-      <p className="text-muted-foreground">{m.people_profile_disclosure({}, o)}</p>
-      {profile &&
-        peopleBiographyGroups(read.release, profile.id, locale, read.public, !!read.public).map((group) => (
-          <p key={group.kind} className="text-sm text-muted-foreground">
-            {group.kind === 'biography'
-              ? m.people_biography_title({}, o)
-              : group.kind === 'occupations'
-                ? m.people_occupations_title({}, o)
-                : group.kind === 'languages'
-                  ? m.people_languages_title({}, o)
-                  : m.people_affiliations_title({}, o)}
-            {': '}
-            {group.fields.every((field) => field.status === 'unsupported')
-              ? m.people_biography_unsupported({}, o)
-              : group.fields.some((field) => field.status === 'current')
-                ? m.people_biography_current({}, o)
-                : group.fields.some((field) => field.status === 'unreadable')
-                  ? m.people_biography_unreadable({}, o)
-                  : m.people_biography_absent({}, o)}
-          </p>
-        ))}
+      <p className="max-w-prose leading-6 text-muted-foreground">{m.people_profile_disclosure({}, o)}</p>
       {work && (
         <section className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <h2 className="font-semibold">{m.people_profile_credit({}, o)}</h2>
@@ -288,6 +253,7 @@ function PeopleProfileEditorLive({
 }) {
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
+  const sectionId = useId();
   const currentVisitKey = currentVisit ? JSON.stringify(currentVisit) : '';
   const client = useQueryClient();
   const [creditHandoff, setCreditHandoff] = useState<CreditTargetHandoff>();
@@ -347,6 +313,7 @@ function PeopleProfileEditorLive({
       if (
         !subject ||
         subject.id !== id ||
+        subject.context !== candidateContext ||
         (originalType !== undefined && subject.type !== originalType) ||
         !['schema:Person', 'schema:Organization'].includes(subject.type) ||
         !next.release.types[subject.type] ||
@@ -502,6 +469,33 @@ function PeopleProfileEditorLive({
   if (id && session === 'signed-in' && retained.current?.public) {
     const privateRead = retained.current;
     const visible = current;
+    const subject = privateRead.public!.subject;
+    const title = definitionText(subject.labels, locale);
+    const description = definitionText(subject.descriptions, locale);
+    const groups = peopleBiographyGroups(privateRead.release, subject.type, locale);
+    const availability = correctionProposalAvailability(privateRead.actions);
+    const factsRead = {
+      ok: true as const,
+      public: privateRead.public!,
+      release: privateRead.release,
+      source: null,
+      ...(privateRead.actions ? { actions: privateRead.actions } : {}),
+    };
+    const factsTransport: FactsTransport = {
+      propose,
+      read: async () => {
+        const next = matching(await transport.load());
+        if (!next.ok) return next;
+        if (!next.public) return { ok: false, reason: 'unavailable' };
+        return {
+          ok: true,
+          public: next.public,
+          release: next.release,
+          source: null,
+          ...(next.actions ? { actions: next.actions } : {}),
+        };
+      },
+    };
     return (
       <div className={peopleProfileSurface}>
         {!visible && (
@@ -530,51 +524,98 @@ function PeopleProfileEditorLive({
           ready={visible}
           revision={`${query.dataUpdatedAt}:${query.errorUpdatedAt}`}
         >
-          <SubjectFacts
-            locale={locale}
-            initial={{ ok: true, public: privateRead.public!, release: privateRead.release, source: null }}
-            profile={{
-              title: m.people_profile_title({}, o),
-              intro: m.facts_intro({}, o),
-              empty: m.facts_empty({}, o),
-              path: 'people',
-              properties: (current) => peopleScalarFields(current.release, current.public.subject.type, locale),
-            }}
-            profileHeadingRef={retryHeading}
-            profileIntro={<ProfileIntro read={privateRead} locale={locale} {...(returnHref ? { returnHref } : {})} />}
-            transport={{
-              propose,
-              read: async () => {
-                const next = matching(await transport.load());
-                return next.ok && next.public
-                  ? { ok: true, public: next.public, release: next.release, source: null }
-                  : next.ok
-                    ? { ok: false, reason: 'unavailable' }
-                    : next;
-              },
-            }}
-            onReload={reloadCorrection}
-            review={review}
-          />
+          {visible && (
+            <>
+              <header className="min-w-0 space-y-3 pb-5">
+                <p className="text-sm font-medium text-muted-foreground">{m.people_profile_title({}, o)}</p>
+                <h1
+                  ref={retryHeading}
+                  tabIndex={-1}
+                  lang={title.lang ?? undefined}
+                  dir="auto"
+                  className={profileTarget + ' text-2xl font-semibold tracking-tight sm:text-3xl'}
+                >
+                  {title.text || m.subject_value_unlabelled({}, o)}
+                </h1>
+                {description.text && (
+                  <p lang={description.lang ?? undefined} dir="auto">
+                    {description.text}
+                  </p>
+                )}
+                <ProfileIntro correction read={privateRead} locale={locale} {...(returnHref ? { returnHref } : {})} />
+                <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
+              </header>
+              <ProfileSections
+                title={m.people_profile_title({}, o)}
+                locale={locale}
+                sections={[
+                  ...groups.map(({ kind }) => ({ id: `people-group-${kind}`, label: groupTitle(kind, locale) })),
+                  ...(subject.type === 'schema:Organization'
+                    ? [{ id: 'people-group-history', label: m.producer_history_title({}, o) }]
+                    : []),
+                  { id: sectionId + '-facts', label: m.facts_title({}, o) },
+                  ...(relations ? [{ id: sectionId + '-relations', label: m.relation_title({}, o) }] : []),
+                ]}
+              />
+            </>
+          )}
           <PeopleBiographyGroups
-            read={{ ok: true, public: privateRead.public!, release: privateRead.release, source: null }}
+            read={factsRead}
             locale={locale}
             {...(returnHref ? { returnHref } : {})}
             {...(search ? { search } : {})}
-            transport={{
-              propose,
-              read: async () => {
-                const next = matching(await transport.load());
-                return next.ok && next.public
-                  ? { ok: true, public: next.public, release: next.release, source: null }
-                  : next.ok
-                    ? { ok: false, reason: 'unavailable' }
-                    : next;
-              },
-            }}
+            transport={factsTransport}
             review={review}
           />
-          {relations && <div className={peopleRelationsSurface}>{relations}</div>}
+          <section
+            hidden={!visible}
+            id={sectionId + '-facts'}
+            tabIndex={-1}
+            className={profileTarget + ' space-y-3 border-t border-border pt-6 [&>article]:px-0'}
+          >
+            {visible && (
+              <>
+                <h2 className="text-xl font-semibold tracking-tight">{m.facts_title({}, o)}</h2>
+                <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.facts_intro({}, o)}</p>
+                <DefinitionGuideLink
+                  locale={locale}
+                  address={{
+                    type: subject.type,
+                    returnTo: subjectHref({ id, label: title.text }, locale).href + '/people',
+                  }}
+                />
+                {availability !== 'allowed' && (
+                  <p role="status">
+                    {availability === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+                  </p>
+                )}
+              </>
+            )}
+            <SubjectFacts
+              embedded
+              locale={locale}
+              initial={factsRead}
+              profile={{
+                title: m.people_profile_title({}, o),
+                intro: m.facts_intro({}, o),
+                empty: m.facts_empty({}, o),
+                path: 'people',
+                properties: (current) => peopleScalarFields(current.release, current.public.subject.type, locale),
+              }}
+              transport={factsTransport}
+              onReload={reloadCorrection}
+              review={review}
+            />
+          </section>
+          {relations && (
+            <section
+              id={sectionId + '-relations'}
+              tabIndex={-1}
+              className={profileTarget + ' border-t border-border pt-5'}
+            >
+              {relations}
+            </section>
+          )}
         </CatalogueCurrentReading>
       </div>
     );
@@ -647,6 +688,14 @@ function PeopleProfileEditorLive({
           headingRef={retryHeading}
           headingTabIndex={-1}
         />
+        {read.public && (
+          <p
+            className="text-xl font-medium"
+            lang={definitionText(read.public.subject.labels, locale).lang ?? undefined}
+          >
+            {definitionText(read.public.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
+          </p>
+        )}
         <ProfileIntro read={read} locale={locale} {...(returnHref ? { returnHref } : {})} />
         <p role="status">
           {session === 'signed-out'

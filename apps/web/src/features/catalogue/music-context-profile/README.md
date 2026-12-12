@@ -7,6 +7,12 @@ the [reading view](../../pages/music-context-reading/view.tsx). The shared
 Decision: validated explicit returns take precedence over the Global-only Subject fallback; preserve selected-Context
 Release and Quotations addresses exactly while retaining existing graph and Realm fencing.
 
+Place the admitted return and selected Context above the Subject title. Keep the relation selector beside
+the results. A role or date belongs with its endpoint and wraps below it on a phone. A page offset supplies
+no track position. Keep unreadable endpoints inert. A keyboard page change or retry orients the reader at
+the new list, falling back to the heading when the list is absent. Intervening focus and retired visits
+cancel this handoff.
+
 An explicit companion return must belong to the same Subject and locale. For a non-default Context, only Release
 and Quotations destinations carrying that exact Context are admitted. Their accepted filters, position and encoded
 address remain intact. The destination rereads through its existing owner; the return is an ordinary server-rendered

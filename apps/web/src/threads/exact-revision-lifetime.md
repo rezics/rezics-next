@@ -1,5 +1,11 @@
 # Exact revision reader lifetime
 
+A valid history return leads the reader back to their place. A lost selection shows recovery text. Direct visits
+have no selection to restore and skip that notice. The ready result alone supplies the current thread
+link and its available title, the recorded byline and licence, and the immutable body. A changed head is identified
+separately from the recorded revision. Displaying this context requires no extra read. Support references remain
+selectable in a disclosure.
+
 The route loader captures the original post, immutable revision, locale and credential mode together with a
 read-only session-cache observation before the existing exact read starts. That serializable binding travels to
 the exact server wrapper and returns with the result. It records an expected reader for comparison, the original

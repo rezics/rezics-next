@@ -1,74 +1,22 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
-import { workbenchTriageOutcome, workbenchTriageTargetKind } from '../moderation/workbench-triage/labels';
-import { ShellContextNavigation } from '../shell/contextual-navigation';
-import { shellNavigationLinkClass } from '../shell/navigation-view';
+import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import {
-  comparison,
-  type Activity,
-  type Count,
-  type Days,
-  type Event,
-  type Measure,
-  type Period,
-  type RealmActivity,
-} from './activity';
+import type { Days, RealmActivity } from './activity';
+import { Comparison } from './comparison';
 import type { Inventory, Result, Scope, Version } from './contract';
+import { count, dayLabel, timestamp } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
+import { WorkspaceNavigation } from './navigation';
 
-const link = buttonVariants({
-  variant: 'outline',
-  className: 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11',
-});
-const back = buttonVariants({
-  variant: 'ghost',
-  className: 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11',
-});
+const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
+const link = buttonVariants({ variant: 'outline', className: control });
 const subtle = 'text-sm text-muted-foreground';
 const heading = 'text-lg font-semibold';
 const bookTitle = (item: { id: string; title: string | null }) =>
   item.title?.trim() || m.studio_books_open({ id: item.id });
-const dayLabel = (days: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(days);
-
-function timestamp(instant: string) {
-  return (
-    new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
-      new Date(instant),
-    ) + ' UTC'
-  );
-}
-
-function dates({ from, until }: Period) {
-  return new Intl.DateTimeFormat(getLocale(), {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).formatRange(from, until - 1);
-}
-
-function count({ value, partial }: Count) {
-  const number = value.toLocaleString(getLocale());
-  if (!partial) return number;
-  return value ? m.rw_insights_at_least({ count: number }) : m.rw_insights_unknown();
-}
-
-function measureLabel(name: Measure) {
-  const labels = {
-    filed: m.rw_insights_filed,
-    pending: m.rw_insights_pending,
-    resolved: m.rw_insights_resolved,
-    changes: m.rw_insights_changes,
-    releases: m.rw_insights_releases,
-    withdrawals: m.rw_insights_withdrawals,
-  };
-  return labels[name]();
-}
 
 function Queue({ activity }: { activity: RealmActivity }) {
   const { id, pending } = activity;
@@ -77,27 +25,30 @@ function Queue({ activity }: { activity: RealmActivity }) {
     ? Math.floor((Date.parse(activity.observedAt) - Date.parse(oldest.createdAt)) / 86_400_000)
     : 0;
   return (
-    <section className="space-y-2 border-b pb-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className={heading}>{m.rw_insights_open()}</h2>
-        <strong className="text-2xl tabular-nums">{count({ value: pending.count, partial: pending.more })}</strong>
+    <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y py-4">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className={heading}>{m.rw_insights_open()}</h2>
+          <strong className="text-2xl tabular-nums">{count({ value: pending.count, partial: pending.more })}</strong>
+        </div>
+        {oldest && (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
+            <a
+              className="inline-flex min-h-10 items-center font-medium text-primary underline underline-offset-4"
+              href={localizeHref(caseHref(id, oldest.id, false, true))}
+            >
+              {m.rw_insights_oldest()}
+            </a>
+            {elapsed > 0 && <span className="font-medium">{dayLabel(elapsed)}</span>}
+            <time className="text-muted-foreground" dateTime={oldest.createdAt}>
+              {timestamp(oldest.createdAt)}
+            </time>
+          </p>
+        )}
+        {pending.more && <p className={subtle}>{m.rw_insights_sparse()}</p>}
       </div>
-      {oldest && (
-        <p className="text-sm">
-          <a
-            className="font-medium text-primary underline underline-offset-4"
-            href={localizeHref(caseHref(id, oldest.id, false, true))}
-          >
-            {m.rw_insights_oldest()}
-          </a>
-          {' · '}
-          <time dateTime={oldest.createdAt}>{timestamp(oldest.createdAt)}</time>
-          {elapsed > 0 && <> · {dayLabel(elapsed)}</>}
-        </p>
-      )}
-      {pending.more && <p className={subtle}>{m.rw_insights_sparse()}</p>}
       <div className="flex flex-wrap gap-2">
-        <a className={link} href={localizeHref(queueHref(id, false))}>
+        <a className={buttonVariants({ className: control })} href={localizeHref(queueHref(id, false))}>
           {m.rw_insights_queue()}
         </a>
         <a className={link} href={localizeHref(queueHref(id, true))}>
@@ -105,144 +56,6 @@ function Queue({ activity }: { activity: RealmActivity }) {
         </a>
       </div>
     </section>
-  );
-}
-
-function EventItem({ event, id, days }: { event: Event; id: string; days: Days }) {
-  const time = timestamp(event.at);
-  const title =
-    event.kind === 'publication'
-      ? event.revision.change === 'release'
-        ? m.studio_book_history_release()
-        : event.revision.change === 'withdrawal'
-          ? m.rw_insights_withdrawal()
-          : m.rw_insights_change()
-      : event.kind === 'filing'
-        ? m.rw_insights_filing()
-        : m.rw_insights_resolution();
-  const href =
-    event.kind === 'publication'
-      ? bookInsightsHref(days, id, event.revision.id)
-      : caseHref(id, event.report.id, event.report.outcome !== null);
-  const action = event.kind === 'publication' ? m.studio_book_history_inspect() : m.moderation_case_open();
-  return (
-    <ContentItem
-      density="compact"
-      headingLevel={3}
-      title={title}
-      href={localizeHref(href)}
-      primaryLinkLabel={[action, title, time, event.kind === 'publication' ? event.revision.id : event.report.id].join(
-        ' · ',
-      )}
-      metadata={
-        <>
-          <time dateTime={event.at}>{time}</time>
-          {event.kind !== 'publication' && (
-            <>
-              {' · '}
-              {workbenchTriageTargetKind(event.report.target)}
-              {' · '}
-              {workbenchTriageOutcome(event.report.outcome).value}
-            </>
-          )}
-        </>
-      }
-      trailing={
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-          {action}
-          <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
-        </span>
-      }
-    />
-  );
-}
-
-type Selection = { days: Days; onDays: (days: Days) => void };
-
-function Comparison({ activity, days, onDays }: Selection & { activity: Activity }) {
-  const { current, previous } = comparison(activity, days);
-  const unclassified = [current, previous].some((period) =>
-    period.events.some((entry) => entry.kind === 'publication' && entry.revision.change === 'unclassified'),
-  );
-  return (
-    <>
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={heading}>{m.rw_insights_periods()}</h2>
-          <div className="flex flex-wrap gap-1" role="group" aria-label={m.rw_insights_periods()}>
-            {(['7', '28'] as const).map((value) => (
-              <Button
-                key={value}
-                type="button"
-                aria-pressed={days === value}
-                className="min-h-10 pointer-coarse:min-h-11"
-                variant={days === value ? 'secondary' : 'ghost'}
-                onClick={() => {
-                  if (days !== value) onDays(value);
-                }}
-              >
-                {dayLabel(Number(value))}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <table className="w-full table-fixed text-sm tabular-nums">
-          <caption className="sr-only">
-            {activity.kind === 'book' ? m.rw_insights_book() : m.rw_insights_realm()}
-          </caption>
-          <thead>
-            <tr className="border-b align-top">
-              <th scope="col" className="w-[38%] pb-3 text-start font-medium">
-                {m.rw_insights_title()}
-              </th>
-              {[current, previous].map((summary) => (
-                <th key={summary.period.from} scope="col" className="pb-3 ps-2 text-end font-medium">
-                  {summary === current ? m.rw_insights_current() : m.rw_insights_previous()}
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{dates(summary.period)}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody aria-live="polite">
-            {[...current.measures].map(([name, value]) => (
-              <tr key={name} className="border-b">
-                <th scope="row" className="py-3 text-start font-medium">
-                  {measureLabel(name)}
-                </th>
-                <td className="py-3 ps-2 text-end text-lg font-semibold">{count(value)}</td>
-                <td className="py-3 ps-2 text-end text-muted-foreground">{count(previous.measures.get(name)!)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className={subtle}>
-          <p>{activity.kind === 'realm' ? m.rw_insights_report_scope() : m.rw_insights_book_scope()}</p>
-          {activity.more ? (
-            <p className="font-medium text-foreground">{m.rw_insights_partial()}</p>
-          ) : (
-            <p>{m.rw_insights_covered()}</p>
-          )}
-          {unclassified && <p>{m.rw_insights_unclassified()}</p>}
-        </div>
-      </section>
-      <section className="space-y-2">
-        <h2 className={heading}>{dates(current.period)} · UTC</h2>
-        {current.events.length ? (
-          <ul>
-            {current.events.map((event) => (
-              <EventItem
-                key={event.kind + (event.kind === 'publication' ? event.revision.id : event.report.id)}
-                event={event}
-                id={activity.id}
-                days={days}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className={subtle}>{activity.more ? m.rw_insights_partial_empty() : m.rw_insights_empty()}</p>
-        )}
-      </section>
-    </>
   );
 }
 
@@ -308,7 +121,9 @@ function Outline({ page }: { page: Version }) {
   );
 }
 
-type Props = Selection & {
+type Props = {
+  days: Days;
+  onDays: (days: Days) => void;
   scope: Scope;
   result: Result | null;
   busy: boolean;
@@ -317,7 +132,6 @@ type Props = Selection & {
 
 export function InsightsView({ scope, result, busy, days, onDays, onRead }: Props) {
   const realm = scope.kind === 'realm';
-  const home = realm ? '/realms/' + scope.id : '/studio';
   const title = realm
     ? m.rw_insights_realm()
     : scope.kind === 'version'
@@ -327,89 +141,39 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
   const next = result?.kind === 'inventory' || result?.kind === 'version' ? result.next : null;
   const later =
     (scope.kind === 'inventory' && scope.page !== null) || (scope.kind === 'version' && scope.cursor !== null);
-  const ready = result && !['denied', 'unavailable', 'stale'].includes(result.kind);
+  const ready = result !== null && !['denied', 'unavailable', 'stale'].includes(result.kind);
   return (
     <article aria-busy={busy} className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-4 text-foreground wrap-anywhere">
-      {ready && (
-        <ShellContextNavigation workspace label={realm ? m.rw_insights_realm() : m.studio_title()}>
-          {result.kind === 'realm' ? (
-            <>
-              <a
-                className={shellNavigationLinkClass}
-                href={localizeHref('/realms/' + result.id + '/manage?section=moderation')}
-              >
-                {m.rw_insights_manage()}
-              </a>
-              <a className={shellNavigationLinkClass} href={localizeHref(queueHref(result.id, false))}>
-                {m.rw_insights_queue()}
-              </a>
-              <a className={shellNavigationLinkClass} href={localizeHref(queueHref(result.id, true))}>
-                {m.moderation_workbench_queue_resolved()}
-              </a>
-            </>
-          ) : (
-            <>
-              <a className={shellNavigationLinkClass} href={localizeHref('/studio')}>
-                {m.studio_title()}
-              </a>
-              <a className={shellNavigationLinkClass} href={localizeHref('/studio?books=1')}>
-                {m.studio_books_heading()}
-              </a>
-              <a
-                className={shellNavigationLinkClass}
-                href={localizeHref(bookInsightsHref(days))}
-                aria-current={scope.kind === 'inventory' ? 'page' : undefined}
-              >
-                {m.rw_insights_title()}
-              </a>
-            </>
-          )}
-        </ShellContextNavigation>
-      )}
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {result?.kind === 'realm' && (
-            <a className={back} href={localizeHref('/realms/' + result.id + '/manage?section=moderation')}>
-              <ArrowLeftIcon aria-hidden />
-              {m.rw_insights_manage()}
-            </a>
-          )}
-          {scope.kind === 'version' && (
-            <a className={back} href={localizeHref(bookInsightsHref(days, scope.id))}>
-              <ArrowLeftIcon aria-hidden />
-              {m.rw_insights_book()}
-            </a>
-          )}
-          <a className={back} href={localizeHref(home)}>
-            {realm ? m.realm_claim_status_back() : m.studio_title()}
-          </a>
-          {(scope.kind === 'book' || scope.kind === 'version') && (
-            <a className={back} href={localizeHref(bookInsightsHref(days))}>
-              {m.studio_books_heading()}
-            </a>
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <WorkspaceNavigation scope={scope} days={days} ready={ready} />
+          {activity && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={control}
+              aria-disabled={busy}
+              onClick={() => {
+                if (!busy) onRead(scope);
+              }}
+            >
+              <RefreshCwIcon aria-hidden />
+              {m.managed_refresh()}
+            </Button>
           )}
         </div>
         <PageHeading>{title}</PageHeading>
         {activity && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 text-lg font-medium">
-                {activity.kind === 'realm' ? activity.title : bookTitle(activity)}
-              </p>
-              {activity.kind === 'book' && (
-                <a className={link} href={localizeHref('/studio?catalogueId=' + activity.id)}>
-                  {m.rw_insights_organize()}
-                </a>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className={subtle}>{m.rw_insights_checked({ time: timestamp(activity.observedAt) })}</p>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => onRead(scope)}>
-                <RefreshCwIcon aria-hidden />
-                {m.managed_refresh()}
-              </Button>
-            </div>
-          </>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="min-w-0 text-lg font-medium">
+              {activity.kind === 'realm' ? activity.title : bookTitle(activity)}
+            </p>
+            {activity.kind === 'book' && (
+              <a className={link} href={localizeHref('/studio?catalogueId=' + activity.id)}>
+                {m.rw_insights_organize()}
+              </a>
+            )}
+          </div>
         )}
       </header>
       {result === null && (

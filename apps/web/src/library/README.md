@@ -45,6 +45,10 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
+subjects and retain each visible row's original response index for binding viewer facts. The collection total
+stays withheld on filtered and partial visitor pages.
+
 An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
 later page reports page-local absence and retains the available continuation. A later page can restart at
 the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
@@ -683,6 +687,27 @@ public producer entries and keep their implementations, including Continue's ind
 The archive application-lifetime regression retains equal-value replacement, A/B/A, query recreation and synchronous
 completed-byte erasure assertions. Its mounted composition case also pins independent section retirement and
 sign-out erasure before React publishes the replacement; returning to the same account never restores retired bytes.
+
+## Progress, reported periods and corrections
+
+A work can have several sessions on the same or different editions. Keep the supplied work, edition, current
+position and recording limits together. Starting another session leaves previous ones intact. Opening a change for
+review captures that session's operands and revision. Cancel from history returns to the change that opened review.
+Cancel from the recording form restores the draft. The [October 31, 2026 BookWyrm study](../../../../docs/research/library-progress-structure-journey.md)
+informs the separate session and edition identities and the choice to publish a snapshot explicitly.
+
+Insights leads with the selected year. Goals compares a saved target with the received completion count only
+when both are available. A full bar can accompany an over-target count. Preserve the exact count in text.
+History, Goals and Insights share a monthly table of reported finish dates. Each month links to its History
+period. Keep year-only finishes in their own row outside the comparison scale. Bar lengths compare months with
+the largest supplied month. All values are readable without the bars. At phone widths, distinct works and repeats
+move into the monthly breakdown with date precision and unknown profiles. Empty months stay reachable.
+Keep all-time, profile, current session and assessment scopes independent of the calendar.
+
+Opening History from a report preserves its year and return destination. From Progress preserve applied filters
+without forwarding the list cursor. Only a current reader can retain a same-year view during refresh. Replacement
+or denial removes the old values and actions. Presentation costs one pass over each bounded response and a fixed
+twelve months plus one year-only row per available year. No row lookups, new reads or cross-page totals are needed.
 
 ## Journal and history reading
 

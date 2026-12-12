@@ -197,7 +197,8 @@ test('read failures are unavailable and the real closed page offers no mutation 
   expect(markup).toContain('Public status: unknown');
   expect(markup).toContain(m.exposure_current_unavailable());
   expect(markup).toContain(m.exposure_partial_inventory());
-  expect(markup).not.toContain('/access/00000000-0000-0000-0000-000000000000');
+  expect(markup).not.toContain('/access/');
+  expect(markup).not.toContain(m.exposure_grants_link());
   expect(markup).toContain('/platform/staff');
   expect(markup).not.toContain('aria-label="Open collections"');
   expect(markup).not.toContain('aria-label="Close collections"');
