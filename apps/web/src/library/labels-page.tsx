@@ -44,7 +44,12 @@ export function LabelShelfLink({ label, locale }: { label: LibraryLabelSummary; 
       name={label.name}
       locale={locale}
       renderName={(text) => (
-        <ContentItemTitleLink data-library-label-link lang={locale} href={shelfHref(locale, { label: label.id })}>
+        <ContentItemTitleLink
+          data-library-label-link
+          lang={locale}
+          href={shelfHref(locale, { label: label.id })}
+          className="before:inset-0"
+        >
           {text}
         </ContentItemTitleLink>
       )}
@@ -920,7 +925,7 @@ export function LabelsPageView({
                 },
               });
             return (
-              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 before:inset-0 sm:px-2 sm:py-4">
+              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
                     <LabelShelfLink label={label} locale={locale} />

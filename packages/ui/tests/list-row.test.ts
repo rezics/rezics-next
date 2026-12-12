@@ -45,15 +45,22 @@ test('shelf selection, reading links and actions retain their own targets on des
       expect(box.width / box.height).toBeCloseTo(5 / 7, 2);
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(box.height);
       expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      const overlay = () => row.evaluate((el) => getComputedStyle(el, '::before').opacity);
-      expect(await overlay()).toBe('0');
+      const overlay = (target: Locator) =>
+        target.evaluate((el) => {
+          const style = getComputedStyle(el, '::before');
+          return style.content === 'none' || style.backgroundColor === 'rgba(0, 0, 0, 0)' ? '0' : style.opacity;
+        });
+      expect(await overlay(title)).toBe('0');
       if (!touch) {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        expect(await overlay()).toBe('1');
+        expect(await overlay(title)).toBe('1');
+        await row.getByRole('link', { name: 'A. Author' }).hover();
+        expect(await overlay(title)).toBe('0');
+        expect(await overlay(row)).toBe('0');
         await page.mouse.move(width - 1, 899);
         await page.keyboard.press('Tab');
         expect(await title.evaluate((el) => el === document.activeElement)).toBe(true);
-        expect(await overlay()).toBe('1');
+        expect(await overlay(title)).toBe('1');
         await page.keyboard.press('Enter');
       } else {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -130,6 +137,33 @@ test('shelf selection, reading links and actions retain their own targets on des
       await activate(inspect);
       await item.getByText('Translator notes').waitFor();
       expect(new URL(page.url()).hash).toBe('#series');
+      const review = page.getByRole('region', { name: 'Reader review' });
+      const discussion = review.getByRole('link', { name: 'Closing discussion' });
+      if (!touch) {
+        await review.getByText('Reading the last chapter again changed my mind.').hover();
+        expect(await overlay(review)).toBe('0');
+        const heading = review.getByRole('link', { name: 'The two endings' });
+        await heading.hover();
+        expect(await overlay(heading)).toBe('0');
+        expect(await overlay(review)).toBe('0');
+        const archived = review.getByRole('listitem').filter({ hasText: 'Archived discussion' });
+        await archived.hover();
+        expect(await overlay(archived)).toBe('0');
+      }
+      const preview = review.getByText('Read the replies');
+      await preview.scrollIntoViewIfNeeded();
+      const bounds = (await preview.boundingBox())!;
+      const x = bounds.x + 5;
+      const y = bounds.y + bounds.height / 2;
+      if (!touch) {
+        await page.mouse.move(x, y);
+        expect(await overlay(discussion)).toBe('1');
+        expect(await overlay(review)).toBe('0');
+        await page.mouse.click(x, y);
+      } else {
+        await page.touchscreen.tap(x, y);
+      }
+      expect(new URL(page.url()).hash).toBe('#discussion');
       await page.close();
     }
   } finally {

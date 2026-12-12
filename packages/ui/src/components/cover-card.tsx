@@ -181,7 +181,7 @@ export function CoverCard({
       as="article"
       onPointerDown={onPointerDown}
       data-slot="cover-card"
-      className={`before:bg-transparent flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring ${credit ? 'items-start gap-4' : 'h-full flex-col'}`}
+      className={`flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring ${credit ? 'items-start gap-4' : 'h-full flex-col'}`}
     >
       {credit ? (
         <div
@@ -244,7 +244,7 @@ export function CoverCard({
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.
-              className={`${titleClass} static! outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
+              className={`${titleClass} static! before:bg-transparent outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
             >
               {caption}
             </ContentItemTitleLink>

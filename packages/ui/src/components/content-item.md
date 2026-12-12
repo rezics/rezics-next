@@ -6,8 +6,9 @@ keeps the existing visual, context, title, metadata, preview, state, action and 
 buttons. Titles and supplied context wrap at narrow widths. The control rail moves beside the text only when the
 row has at least 40 rem of width; its width stays bounded so actions cannot consume the title column.
 
-Rows and tiles stay flat at rest. The owning feed can add dividers between adjacent rows. The shared interaction
-frame shows hover, focus and press feedback, and a cover tile keeps its artwork frame and keyboard focus ring.
+Rows and tiles stay flat at rest. The owning feed can add dividers between adjacent rows. Hover, keyboard focus and
+press feedback follow the stretched primary link. Author links, menus and other controls keep their own feedback.
+A cover tile keeps its artwork frame and keyboard focus ring.
 
 ## Reading hierarchy
 
@@ -27,8 +28,8 @@ selection and focus/return. A destination row does not acquire selected detail a
 `@rezics/ui/content-item` exports `ContentItem` and `ContentItemProps`. Props include ordinary `li` attributes
 except `title` and `children`; `title` is the supplied heading content, with optional `href` and `titleLang`.
 `headingLevel` accepts 2, 3 or 4 and defaults to 2. Optional `visual`, `context`, `metadata`, `preview`, `state`,
-`actions` and `trailing` regions retain their distinct order and purpose. `forceOverlay` enables the existing
-primary link overlay when a caller needs that hit area. Use `as="div"` inside an owning list item to keep one row and
+`actions` and `trailing` regions retain their distinct order and purpose. `forceOverlay` keeps an explicit selection or story
+preview visible without changing the hit area. Use `as="div"` inside an owning list item to keep one row and
 its additional context together. Owners supply their surrounding list, current data, action state and destinations.
 
 The primary link uses the visible title as its accessible name by default. A caller may supply `primaryLinkLabel` when
@@ -90,10 +91,10 @@ The row raises each supported control and label individually; it does not raise 
 as siblings of the primary anchor in the supplied slot content, use their native keyboard behavior and accessible
 names, and retain visible focus styling for any custom control components.
 
-`ContentItemFrame` provides the same rounded hover, focus and press surface for a tile root. A tile may choose
-`article` semantics and compose the shared `ContentItemHeading` and `ContentItemTitleLink` parts without adding a
-wrapper `li`. The primary title stays a real anchor, and controls use the `ListRowControl` layer above its stretched
-target.
+`ContentItemFrame` supplies positioning and optional `article` semantics. Post and review details leave the frame
+static. Use `ContentItemTitleLink` with `stretch={false}` when only the title opens a destination, as on a Book's
+review list. A linked tile can use the default stretched title with `ListRowControl` above its target. A nested
+tile receives feedback independently of the surrounding reading frame.
 
 `CoverCard` is the compatibility adapter for `CoverGrid` and `CoverRow`. It keeps the existing cover presentation,
 ratio and density contexts, title and router-link props, metadata, status and progress, selection, menu, and supplied

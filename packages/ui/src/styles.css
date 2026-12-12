@@ -610,11 +610,25 @@
   }
 }
 
-@utility list-row-overlay {
-  @apply before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl;
-  @apply before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""];
-  @apply [@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 has-[:focus-visible]:before:opacity-100;
-  @apply active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none;
+/* Paint the actual target. An action inside a reading frame must never light up its ancestors. */
+@layer components {
+  .list-row-frame[data-slot='list-row'] > :is(a[href], button:enabled):only-child:not(.list-row-overlay) {
+    position: relative;
+  }
+
+  /* Explicit selection already supplies the fill behind the primary link. */
+  .list-row-frame[data-overlay='visible'] > .list-row-overlay::before {
+    display: none;
+  }
+
+  .list-row-frame[data-overlay='visible'],
+  .list-row-frame[data-slot='list-row'] > :is(a[href], button:enabled):only-child,
+  .list-row-overlay[href] {
+    @apply before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl;
+    @apply before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""];
+    @apply [@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 focus-visible:before:opacity-100;
+    @apply active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none;
+  }
 }
 
 /* Shared by every interactive content slot, including repeated list and shelf cards. */

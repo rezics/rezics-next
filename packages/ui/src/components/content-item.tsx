@@ -43,12 +43,12 @@ export function ContentItemTitleLink({
   return (
     <Link
       {...props}
-      className={cn(stretch && "after:absolute after:inset-0 after:z-[1] after:content-['']", className)}
+      className={cn(stretch && "list-row-overlay after:absolute after:inset-0 after:z-[1] after:content-['']", className)}
     />
   );
 }
 
-/** A ContentItem frame can use article semantics in a tile while sharing the list-row interaction surface. */
+/** A reading frame supplies layout and semantics. Only a stretched link gives it a primary target. */
 export interface ContentItemFrameProps extends HTMLAttributes<HTMLElement> {
   as?: 'article' | 'div';
   forceOverlay?: boolean;
