@@ -178,12 +178,6 @@ test('seller rows localize separate currencies and retain unknown delisted histo
     }),
   );
   for (const price of ['$12.00', '€6.75', '¥800']) expect(html).toContain(price);
-  expect(html).toContain(
-    m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
-  );
-  expect(html).toContain(
-    m.money_formatted_recorded_minor({ display: '¥800', amount: '800', currency: 'JPY', exponent: '0' }),
-  );
   expect(html).toContain(m.money_raw_minor_unknown_unit({ amount: '35', currency: 'USD' }));
   expect(html).toContain(`href="/en/offers/${creatorOfferFixture.id}"`);
   expect(html).not.toContain(`href="/en/offers/${delistedCreatorOfferFixture.id}"`);

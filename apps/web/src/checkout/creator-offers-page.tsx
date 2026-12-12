@@ -23,7 +23,6 @@ import { formatMinorAmount } from './money';
 import { useCreatorOfferReading } from './creator-offer-reading';
 import { CreatorOfferInspection, CreatorOfferInspectionTrigger } from './creator-offer-inspection';
 import { RetainedOfferObservation } from './creator-offer-review/changed-offer';
-import { CreatorOfferRowOverview } from './creator-offer-review/row-overview';
 import {
   CreatorOfferWorkspace,
   CreatorOfferWorkspaceDisclosure,
@@ -532,7 +531,6 @@ export function CreatorOffersPage({
                       <p className="font-medium">
                         {cursor || page.next ? m.creator_offers_page_empty() : m.creator_offers_empty()}
                       </p>
-                      <p className="text-sm text-muted-foreground">{m.creator_offers_empty_hint()}</p>
                     </CreatorOfferWorkspacePanel>
                   ) : (
                     <OfferJourney.Provider
@@ -557,7 +555,7 @@ export function CreatorOffersPage({
                                 ? { href: `/${locale}/offers/${offer.id}` }
                                 : {})}
                               forceOverlay={reading.selected(offer)}
-                              className="py-5 [&_h2]:line-clamp-3 [&_h2]:wrap-anywhere [&_[data-content-item-slot=actions]]:basis-full [&_[data-content-item-slot=trailing]]:basis-full"
+                              className={`py-5 [&_h2]:wrap-anywhere [&_[data-content-item-slot=actions]]:basis-full [&_[data-content-item-slot=trailing]]:basis-full ${offer.title.length > 40 ? '[&_h2]:line-clamp-3' : ''}`}
                               context={
                                 <span id={`${revisionPrefix}-${offer.id}`}>
                                   {m.creator_inspect_row_basis({ revision: offer.revision })}
@@ -571,18 +569,20 @@ export function CreatorOffersPage({
                                       offer.currency,
                                       offer.unitAmountMinor,
                                       recordedMoneyUnit(offer),
-                                    ) ?? m.creator_offers_amount_unavailable()}{' '}
+                                      'summary',
+                                    ) ?? m.creator_offers_amount_unavailable()}
+                                    {recordedMoneyUnit(offer) && ` ${offer.currency.toUpperCase()}`}
                                   </p>
                                   <p>
                                     {recordedTaxBehavior(offer) === 'exclusive'
                                       ? m.commerce_before_tax()
                                       : m.commerce_tax_unknown()}
                                   </p>
-                                  <p className="basis-full leading-relaxed">
-                                    {offer.contentEdition === null
-                                      ? m.creator_offers_unknown()
-                                      : m.creator_offers_captured()}
-                                  </p>
+                                  {offer.contentEdition === null ? (
+                                    <p className="basis-full leading-relaxed">{m.creator_offers_unknown()}</p>
+                                  ) : (
+                                    <p>{offer.contentEdition.source.licence}</p>
+                                  )}
                                 </div>
                               }
                               state={
@@ -590,7 +590,6 @@ export function CreatorOffersPage({
                                   {offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
                                 </p>
                               }
-                              preview={<CreatorOfferRowOverview offer={offer} />}
                               actions={
                                 <div
                                   role="group"
@@ -612,35 +611,11 @@ export function CreatorOffersPage({
                                 </div>
                               }
                               trailing={
-                                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 [&_details[open]]:basis-full">
+                                offer.title.length > 40 && (
                                   <CreatorOfferWorkspaceDisclosure title={m.commerce_full_title()}>
                                     <p className="break-words text-sm [overflow-wrap:anywhere]">{offer.title}</p>
                                   </CreatorOfferWorkspaceDisclosure>
-                                  <CreatorOfferWorkspaceDisclosure title={m.creator_offers_technical_details()}>
-                                    <dl className="space-y-2 py-2 text-sm">
-                                      <div>
-                                        <dt className="font-medium">{m.creator_offers_offer_id()}</dt>
-                                        <dd className="break-all">
-                                          <code>{offer.id}</code>
-                                        </dd>
-                                      </div>
-                                      <div>
-                                        <dt className="font-medium">{m.creator_offers_offer_revision()}</dt>
-                                        <dd>
-                                          <code>{offer.revision}</code>
-                                        </dd>
-                                      </div>
-                                      {offer.contentEdition !== null && (
-                                        <div>
-                                          <dt className="font-medium">{m.creator_offers_edition_locator()}</dt>
-                                          <dd className="break-all">
-                                            <code>{`${offer.contentEdition.benefit.resource.route}/${offer.contentEdition.benefit.resource.id}`}</code>
-                                          </dd>
-                                        </div>
-                                      )}
-                                    </dl>
-                                  </CreatorOfferWorkspaceDisclosure>
-                                </div>
+                                )
                               }
                             />
                           ))}

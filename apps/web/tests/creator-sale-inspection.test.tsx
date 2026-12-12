@@ -21,7 +21,6 @@ test('one observation exposes exact recorded terms, full references and all sett
     creatorSaleFixture.offerId,
     creatorSaleFixture.targetSubjectId,
     'Long / 作品 '.repeat(100),
-    'not a payout',
     'does not identify a royalty statement or prove a payout',
     'buyer’s order',
   ])

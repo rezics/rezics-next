@@ -127,7 +127,7 @@ export function CreatorStatementPage({
             </p>
           )}
         </div>
-        {page.kind !== 'preparing' && (
+        {page.kind === 'ready' && (
           <a className={buttonVariants({ variant: 'outline' })} href={href}>
             {m.statements_refresh()}
           </a>

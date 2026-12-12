@@ -98,7 +98,7 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(title.textContent).toBe(offer.title);
     expect(link.getAttribute('aria-labelledby')).toBe(title.id);
     expect(row.classList.contains('[&_h2]:line-clamp-3')).toBe(true);
-    const details = row.querySelector<HTMLDetailsElement>('[data-content-item-slot="actions"] details')!;
+    const details = row.querySelector<HTMLDetailsElement>('[data-content-item-slot="trailing"] details')!;
     const summary = details.querySelector('summary')!;
     expect(summary.textContent).toBe(m.commerce_full_title());
     expect(summary.closest('[data-slot="list-row-control"]')).not.toBeNull();
@@ -130,9 +130,7 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(history.textContent).toContain(m.creator_offers_delisted());
     expect(history.textContent).toContain(m.creator_offers_unknown());
     expect(history.querySelector('a')).toBeNull();
-    expect(history.querySelector('[data-content-item-slot="actions"] details p')!.textContent).toBe(
-      delistedCreatorOfferFixture.title,
-    );
+    expect(history.querySelector('h2')!.textContent).toBe(delistedCreatorOfferFixture.title);
     expect(history.querySelector('form')).toBeNull();
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
       '/v1/platform/exposure',

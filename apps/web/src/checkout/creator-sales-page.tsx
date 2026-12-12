@@ -1,5 +1,4 @@
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { MouseEvent } from 'react';
 import type { SalesCoordinate, SalesMovement } from './creator-sales-windows';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -173,43 +172,6 @@ export function CreatorSalesPage({
         )}
       </>
     );
-  const evidence =
-    page.kind === 'ready' ? (
-      <details className="min-w-0 border-t border-border pt-4">
-        <NativeDisclosureSummary className="cursor-pointer font-medium">
-          {m.creator_review_page_context()}
-        </NativeDisclosureSummary>
-        <div className="min-w-0 space-y-4 pt-4">
-          <p className="max-w-prose text-sm text-muted-foreground">{m.creator_sales_intro()}</p>
-          <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
-          <p className="text-sm text-muted-foreground">{m.creator_review_page_context_hint()}</p>
-          <dl className="min-w-0 space-y-4 text-sm">
-            <div className="space-y-1">
-              <dt className="text-muted-foreground">{m.creator_review_return_page()}</dt>
-              <dd>{cursor ? m.creator_review_return_continuation() : m.creator_review_return_first_page()}</dd>
-            </div>
-            <div className="min-w-0 space-y-1">
-              <dt className="text-muted-foreground">{m.creator_review_return_address()}</dt>
-              <dd className="min-w-0 select-text font-mono [overflow-wrap:anywhere]">{href}</dd>
-            </div>
-            <div className="space-y-1">
-              <dt className="text-muted-foreground">{m.creator_review_page_projection()}</dt>
-              <dd>
-                {page.projectionState === 'preparing'
-                  ? m.creator_review_page_incomplete()
-                  : m.creator_review_page_received()}
-              </dd>
-            </div>
-            <div className="space-y-1">
-              <dt className="text-muted-foreground">{m.creator_review_page_continuation()}</dt>
-              <dd>{page.next ? m.creator_review_page_more() : m.creator_review_page_no_cursor()}</dd>
-            </div>
-          </dl>
-          <p className="text-sm text-muted-foreground">{m.creator_review_page_cursor_hint()}</p>
-          <p className="text-sm text-muted-foreground">{m.creator_review_refresh_reselection()}</p>
-        </div>
-      </details>
-    ) : undefined;
   const inspection = reading.sale ? (
     <CreatorSaleInspection
       key={`inspection-${reading.selectionVersion}`}
@@ -219,12 +181,11 @@ export function CreatorSalesPage({
       isCurrent={reading.isCurrent}
       prepareDeparture={reading.prepareDeparture}
       returned={reading.returned}
-      cursor={cursor}
     />
   ) : undefined;
   return (
     <section className="min-w-0 wrap-anywhere text-foreground" aria-labelledby="creator-sales-heading">
-      <CreatorSalesWorkspace context={context} browsing={browsing} inspection={inspection} evidence={evidence} />
+      <CreatorSalesWorkspace context={context} browsing={browsing} inspection={inspection} />
     </section>
   );
 }
