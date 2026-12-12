@@ -38,10 +38,10 @@ function next(value: Record<string, any> | null): string | null {
 }
 
 function pagePath(selection: string, cursor?: string): string {
-  const query = new URLSearchParams({ limit: String(fixture.pageLimit) });
+  const query = new URLSearchParams({ kind: 'discussion', limit: String(fixture.pageLimit) });
   for (const [key, value] of new URLSearchParams(selection)) query.set(key, value);
   if (cursor !== undefined) query.set('cursor', cursor);
-  return `/v1/audiences/${fixture.boardId}/reports?${query}`;
+  return `/v1/publication-places/${fixture.base.mainTarget.realmId}/reports?${query}`;
 }
 
 async function readPage(path: string, bearer?: string) {
@@ -86,12 +86,12 @@ function expectVisibleReport(actual: Record<string, any>, expected: QueueReport)
   expect(Date.parse(actual.createdAt)).toBe(Date.parse(expected.createdAt));
 }
 
-test('board selected report pages stay bounded across unrelated candidate and retained-history growth', async () => {
+test('publication place report pages stay bounded across unrelated candidate and retained-history growth', async () => {
   const start = Date.now() + 1000;
   const at = (offset: number) => new Date(start + offset * 1000).toISOString();
   const selected: QueueReport[] = [];
   selected.push(await fixture.createReport('post', fixture.postId, `queue evidence ${randomUUID()}`, at(1)));
-  selected.push(await fixture.createReport('board', fixture.boardId, `queue evidence ${randomUUID()}`, at(2)));
+  selected.push(await fixture.createReport('post', fixture.postId, `queue evidence ${randomUUID()}`, at(2)));
   selected.push(await fixture.createReport('thread', fixture.threadId, `queue evidence ${randomUUID()}`, at(3)));
   const resolved = await fixture.createReport('post', fixture.postId, `queue evidence ${randomUUID()}`, at(4));
   selected.push(resolved);
@@ -172,10 +172,14 @@ test('board selected report pages stay bounded across unrelated candidate and re
   const pendingThreadPages = await collectSelection('status=pending&targetKind=thread&order=newest');
   expect(pendingThreadPages.every((entry) => entry.target.kind === 'thread' && entry.outcome === null)).toBe(true);
   expect(pendingThreadPages.map((entry) => entry.id).sort()).toEqual(pendingThreadIds);
-  const pendingBoardPages = await collectSelection('status=pending&targetKind=board&order=newest');
-  expect(pendingBoardPages.every((entry) => entry.target.kind === 'board' && entry.outcome === null)).toBe(true);
-  expect(pendingBoardPages.map((entry) => entry.id)).toEqual(
-    selected.filter((entry) => entry.targetKind === 'board').map((entry) => entry.id),
+  expect(await collectSelection('status=pending&targetKind=board&order=newest')).toEqual([]);
+  const pendingPostPages = await collectSelection('status=pending&targetKind=post&order=newest');
+  expect(pendingPostPages.every((entry) => entry.target.kind === 'post' && entry.outcome === null)).toBe(true);
+  expect(pendingPostPages.map((entry) => entry.id)).toEqual(
+    selected
+      .filter((entry) => entry.targetKind === 'post' && entry.id !== resolved.id)
+      .reverse()
+      .map((entry) => entry.id),
   );
   expect(pendingThreadIds).toHaveLength(2);
 
@@ -196,7 +200,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
   expect(invalidCredential.response.status).toBe(400);
 
   const foreignPage = await fixture.callQueue(
-    `/v1/audiences/${fixture.foreign.boardId}/reports?limit=${fixture.pageLimit}`,
+    `/v1/publication-places/${fixture.foreign.realmId}/reports?kind=discussion&limit=${fixture.pageLimit}`,
   );
   expect(foreignPage.response.status).toBe(200);
   expect(reports(foreignPage.value).map((entry) => entry.id)).toContain(fixture.foreignReport.id);
@@ -211,11 +215,22 @@ test('board selected report pages stay bounded across unrelated candidate and re
     JSON.stringify({ name: 'Board report candidate setup and registered replay', captures: fixture.runnerCaptures }),
   );
 
+  function expectConcealed(result: Awaited<ReturnType<typeof fixture.callQueue>>) {
+    expect(result.response.status).toBe(404);
+    expect(result.value?.code).toBe('not_found');
+    expect(result.value).not.toHaveProperty('reports');
+    expect(result.value).not.toHaveProperty('next');
+    for (const item of selected) {
+      expect(result.text).not.toContain(item.id);
+      expect(result.text).not.toContain(item.evidence);
+    }
+  }
+
   const branches: QueueBranch[] = [
     {
       name: 'first',
       path: allFirstPath,
-      before: () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
         expectPageTrace(trace, { candidateReads: 1 });
         expect(reports(result.value).map((entry) => entry.id)).toEqual(
@@ -229,7 +244,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
     {
       name: 'deep',
       path: deepPath,
-      before: () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
         expectPageTrace(trace, { candidateReads: 1 });
         expect(reports(result.value).map((entry) => entry.id)).toEqual(
@@ -242,7 +257,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
     {
       name: 'resolved-post-selection',
       path: resolvedPostPath,
-      before: () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
         expectPageTrace(trace, { candidateReads: 1 });
         expect(reports(result.value).map((entry) => entry.id)).toEqual([resolved.id]);
@@ -255,7 +270,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
     {
       name: 'sparse',
       path: sparsePath,
-      before: () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
         expectPageTrace(trace, { candidateReads: 1 });
         expect(reports(result.value)).toEqual([]);
@@ -265,7 +280,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
     {
       name: 'terminal-empty',
       path: terminalPath,
-      before: () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
         expectPageTrace(trace, { candidateReads: 1 });
         expect(reports(result.value)).toEqual([]);
@@ -275,32 +290,20 @@ test('board selected report pages stay bounded across unrelated candidate and re
     {
       name: 'initial-authority-denied',
       path: allFirstPath,
-      before: async () => fixture.revokeBoardPermission(),
+      before: fixture.revokePlacePermission,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
-        expect(result.response.status).toBe(200);
         expectPageTrace(trace, { candidateReads: 0 });
-        expect(reports(result.value)).toEqual([]);
-        expect(next(result.value)).toBeNull();
-        for (const item of selected) {
-          expect(result.text).not.toContain(item.id);
-          expect(result.text).not.toContain(item.evidence);
-        }
+        expectConcealed(result);
       },
     },
     {
       name: 'final-authority-lost',
       path: allFirstPath,
-      before: async () => fixture.ensureBoardPermission(),
+      before: fixture.ensurePlacePermission,
       finalAuthorityLoss: true,
       verify: (result: Awaited<ReturnType<typeof fixture.callQueue>>, trace: QueueTrace) => {
-        expect(result.response.status).toBe(200);
         expectPageTrace(trace, { candidateReads: 1, finalRevoked: true });
-        expect(reports(result.value)).toEqual([]);
-        expect(next(result.value)).toBeNull();
-        for (const item of selected) {
-          expect(result.text).not.toContain(item.id);
-          expect(result.text).not.toContain(item.evidence);
-        }
+        expectConcealed(result);
       },
     },
   ] as const;
