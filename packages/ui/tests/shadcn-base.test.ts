@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { buttonVariants } from '../src/shadcn/button.tsx';
 import { inspectThemeColors } from './theme-contrast.ts';
 
@@ -31,11 +31,11 @@ type Snapshot = { style: string; items: RegistryItem[] };
 const readJson = async <T>(path: string) => (await Bun.file(path).json()) as T;
 const text = (path: string) => readFileSync(path, 'utf8');
 
-function sources(directory: string, extensions: string[]): string[] {
+function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
-      ? sources(join(directory, entry.name), extensions)
-      : extensions.some((extension) => entry.name.endsWith(extension))
+      ? sources(join(directory, entry.name))
+      : /\.(?:css|tsx?)$/.test(entry.name)
         ? [join(directory, entry.name)]
         : [],
   );
@@ -45,9 +45,8 @@ function sources(directory: string, extensions: string[]): string[] {
 // library the CLI leaves out (the Base UI `toast` replaces it).
 const notCloned = new Set(['sonner']);
 
-async function snapshot(): Promise<Snapshot> {
-  return readJson<Snapshot>(join(root, 'shadcn-registry.json'));
-}
+const registry = JSON.parse(text(join(root, 'shadcn-registry.json'))) as Snapshot;
+const css = text(join(root, 'src', 'styles.css'));
 
 test('packages/ui and apps/web share one shadcn configuration: Maia Neutral on Base UI with one icon library', async () => {
   const ui = await readJson<Components>(join(root, 'components.json'));
@@ -107,7 +106,6 @@ test('no workspace declares a second component dependency on Ark UI', async () =
 });
 
 test('every shadcn component is cloned into the one directory the shadcn CLI writes, with exact version pins', async () => {
-  const registry = await snapshot();
   const config = await readJson<Components>(join(root, 'components.json'));
   expect(registry.style).toBe(config.style);
   const components = registry.items
@@ -146,7 +144,6 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
 });
 
 test('the shadcn color variables resolve to Maia Neutral with AA text contrast in both themes', async () => {
-  const css = text(join(root, 'src', 'styles.css'));
   const shadcnImport = css.indexOf("shadcn/tailwind.css'");
   expect(shadcnImport, 'styles.css imports shadcn/tailwind.css').toBeGreaterThan(-1);
   expect(css.indexOf('--background:'), 'the Neutral tokens follow the shadcn import').toBeGreaterThan(shadcnImport);
@@ -247,7 +244,6 @@ test('destructive ink meets AA over Maia action states and in error descriptions
 }, 30_000);
 
 test('interface text is set in Manrope and only Work titles in the serif face, both self-hosted', async () => {
-  const css = text(join(root, 'src', 'styles.css'));
   expect(css).toMatch(/--font-interface:\s*'Manrope Variable'/);
   expect(css).toMatch(/--font-sans:\s*var\(--font-interface\)/);
   expect(css).toMatch(/--font-heading:\s*var\(--font-interface\)/);
@@ -255,10 +251,8 @@ test('interface text is set in Manrope and only Work titles in the serif face, b
   expect(css).toMatch(/--font-work-serif:[^;]*Source Serif 4 Variable/);
   expect(css).not.toMatch(/Inter Variable|@fontsource-variable\/inter/);
 
-  // Only the Work title utility and the document surface name the serif face; no cloned file does.
-  for (const file of sources(shadcn, ['.tsx']))
-    expect(text(file), file).not.toMatch(/font-work-title|font-serif|--font-work-serif|Source Serif/);
-  const preview = text(join(root, '.storybook', 'preview.css'));
+  const previewPath = join(root, '.storybook', 'preview.css');
+  const preview = text(previewPath);
   expect(preview).toContain("@import '@fontsource-variable/manrope'");
   expect(preview).toContain("@import '@fontsource-variable/source-serif-4'");
 
@@ -269,12 +263,17 @@ test('interface text is set in Manrope and only Work titles in the serif face, b
     '@fontsource-variable/inter',
   );
   // Self-hosted: no stylesheet or script pulls a font from a third-party host.
-  for (const file of [...sources(join(root, 'src'), ['.css', '.ts', '.tsx']), join(root, '.storybook', 'preview.css')])
-    expect(text(file), file).not.toMatch(/fonts\.(?:googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/);
+  const remoteFont = /fonts\.(?:googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/;
+  expect(preview, previewPath).not.toMatch(remoteFont);
+  for (const file of sources(join(root, 'src'))) {
+    const content = text(file);
+    expect(content, file).not.toMatch(remoteFont);
+    if (file.startsWith(shadcn + sep) && file.endsWith('.tsx'))
+      expect(content, file).not.toMatch(/font-work-title|font-serif|--font-work-serif|Source Serif/);
+  }
 });
 
 test('SHADCN.md indexes every shadcn registry item with its purpose and add command, regenerated from the committed registry snapshot', async () => {
-  const registry = await snapshot();
   const types = new Set(registry.items.map((item) => item.type));
   for (const type of ['registry:ui', 'registry:block', 'registry:hook', 'registry:lib'])
     expect(types, type).toContain(type);
@@ -285,9 +284,9 @@ test('SHADCN.md indexes every shadcn registry item with its purpose and add comm
   expect(committed).toBe(rendered);
 
   // One line per item: its name, its purpose and the command that adds it.
-  const lines = committed.split('\n');
+  const lines = Map.groupBy(committed.split('\n'), (line) => /^- `([^`]+)`/.exec(line)?.[1]);
   for (const item of registry.items) {
-    const matching = lines.filter((line) => line.startsWith(`- \`${item.name}\``));
+    const matching = lines.get(item.name) ?? [];
     expect(matching.length, item.name).toBe(1);
     expect(matching[0], item.name).toContain(`bunx shadcn@latest add ${item.name}`);
     const purpose = matching[0]!
