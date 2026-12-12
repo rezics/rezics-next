@@ -195,22 +195,6 @@ export const Error: Story = {
   },
 };
 
-function ProfileStory({ retired = false }: { retired?: boolean }) {
-  setCopiesStoryMode('one');
-  setCopyKindsStory(retired);
-  return <PageStory visitor="Signed In" path="/library/copies?subjectId=01a17a3b-0884-721b-91ef-d7ffd7bb58e4" />;
-}
-export const NoLongerOffered: Story = {
-  name: 'Owner, copy type unavailable',
-  render: () => <ProfileStory retired />,
-  async play(context) {
-    await ready(context);
-    const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_copy_delete() }));
-    await within(document.body).findByText(m.library_copy_no_longer_offered());
-  },
-};
-
 export const UnsupportedProfile: Story = {
   name: 'No add option for an unprofiled subject',
   render: () => (

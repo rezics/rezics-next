@@ -866,7 +866,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     const kindNavigation = [...host.querySelectorAll('nav')].find(
       (nav) => nav.getAttribute('aria-label') === m.following_kind_label(),
     );
-    expect(kindNavigation?.querySelector('button[aria-current="page"]')).toBeDefined();
+    expect(kindNavigation!.querySelector('button[aria-current="page"]')).not.toBeNull();
     expect([...kindNavigation!.querySelectorAll<HTMLButtonElement>('button')].every((button) => button.disabled)).toBe(
       true,
     );
