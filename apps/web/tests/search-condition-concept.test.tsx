@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { m } from '../src/paraglide/messages.js';
 import { describe, expect, it } from 'bun:test';
@@ -92,7 +93,7 @@ async function mountedConceptForm(
 ) {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -111,10 +112,7 @@ async function mountedConceptForm(
     IS_REACT_ACT_ENVIRONMENT: true,
     requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
     cancelAnimationFrame: (id: number) => window.cancelAnimationFrame(id),
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   let root: import('react-dom/client').Root | undefined;
   try {
     const { createRoot } = await import('react-dom/client');
@@ -126,9 +124,7 @@ async function mountedConceptForm(
     );
   } finally {
     if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }

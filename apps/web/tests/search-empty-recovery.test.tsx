@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -15,7 +16,7 @@ import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/searc
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search?q=prejudise' });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   HTMLElement: window.HTMLElement,
@@ -23,10 +24,7 @@ const globals = {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const inputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
 const edit = (input: HTMLInputElement, value: string) =>
@@ -39,10 +37,7 @@ const submit = (input: HTMLInputElement) =>
 
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const realm = '019a1b2c-3d4e-7f00-8a00-5ab1ec700001';

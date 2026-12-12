@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import * as v from 'valibot';
@@ -676,7 +677,7 @@ test('appearance action source failures offer an unavailable read retry while na
 test('The retained Realm appearance editor resolves a same-site image or exact rules revision link through native selection and saves the exact reviewed reference while stale selections and uncertain original writes stay isolated', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/realms/${realmId}/manage?section=appearance` });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -695,10 +696,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
@@ -996,10 +994,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     queries.clear();
     mock.module('../src/community/realm-actions', () => actions);
     mock.module('../src/kernel/query', () => query);
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.abort();
   }
 }, 20_000);

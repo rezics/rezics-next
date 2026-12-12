@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { m as messages } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState } from 'react';
@@ -130,19 +131,13 @@ function castValue(work: string, realm: string, context: string): OverviewValue 
 test('mounted P725 cast stays on its current window, preserves assertion identity and retires stale delivery', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    scrollTo: () => {},
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      scrollTo: () => {},
+    },
+    { preserveWritability: true },
+  );
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
@@ -369,8 +364,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
     await act(async () => root.unmount());
     client.clear();
     mock.restore();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }, 15_000);

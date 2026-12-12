@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 
 const { createElement, act } = await import('react');
@@ -54,32 +55,15 @@ mock.module('@tanstack/react-start/server', () => ({
     }),
 }));
 const window = new Window({ url: pageUrl });
-const globals = {
-  window,
-  document: window.document,
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
   location: window.location,
-  Document: window.Document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  Element: window.Element,
-  Node: window.Node,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 test('Workbench admits the exact appeal, then retires the keyboard draft on session replacement', async () => {
   const { createRoot } = await import('react-dom/client');
   const { WorkbenchPage } = await import('../src/moderation/workbench-queue/page');
@@ -192,9 +176,6 @@ test('Workbench admits the exact appeal, then retires the keyboard draft on sess
     mock.restore();
     globalThis.fetch = originalFetch;
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

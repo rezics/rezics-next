@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, useEffect, useState } from 'react';
@@ -8,32 +9,15 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 // execution, geometry, SSR privacy or whole-feature acceptance proof.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/example/terms', width: 390, height: 844 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   NodeFilter: window.NodeFilter,
   ShadowRoot: window.ShadowRoot,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
-  Element: window.Element,
-  Node: window.Node,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
   scrollTo: () => {},
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('independent Terms forms retain stable associations, multilingual drafts and exact recovery commands', async () => {
@@ -853,7 +837,6 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await new Promise((resolve) => setTimeout(resolve, 0));
     client.clear();
     window.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 60_000);

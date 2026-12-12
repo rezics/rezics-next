@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { performanceAmbientTree } from './performance-ambient';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, createElement, Fragment, type ReactNode } from 'react';
@@ -7,31 +8,18 @@ import { m } from '../src/paraglide/messages.js';
 // Focused composition: visible public log and its confirmation inside AppShell main.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test/en/logs/${recording.publishedLog.id}` });
-const globals = {
-  window,
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
