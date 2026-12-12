@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { DocumentSnapshot } from '@rezics/document';
+import { OwnDraftCurrentPost } from './body-preview';
 import { InlinePostEditor } from '../composer';
 import {
   admittedOwnDraftAction,
@@ -8,6 +10,7 @@ import {
   type OwnDraftEntry,
   type OwnDraftIdentity,
   type OwnDraftSelection,
+  type OwnDraftReadback,
 } from './model';
 import type { SavedWriting } from '../local-writing-draft';
 
@@ -38,6 +41,11 @@ export function OwnDraftEditor({
 }) {
   const key = useRef(crypto.randomUUID());
   const controller = useRef<AbortController | null>(null);
+  const [uncertain, setUncertain] = useState<AbortSignal | null>(null);
+  const [readback, setReadback] = useState<{ sequence: number; result: OwnDraftReadback } | 'reading' | null>(null);
+  const readVisit = useId();
+  const readSequence = useRef(0);
+  const { locale } = identity;
   const lastAction = useRef<'save' | 'publish'>('save');
   useLayoutEffect(() => () => controller.current?.abort(), []);
   const sourceHeading = useRef<HTMLHeadingElement>(null);
@@ -47,6 +55,21 @@ export function OwnDraftEditor({
   const body = source === 'browser' ? browserWriting?.payload.body : selection.post.body;
   if (!body) return null;
   const mediaIds = source === 'server' ? entry.mediaIds : [];
+  // A current read never settles the editor's immutable request or changes its base revision.
+  async function readCurrent() {
+    if (!uncertain || uncertain.aborted || !current() || readback === 'reading') return;
+    const sequence = ++readSequence.current;
+    setReadback('reading');
+    let result: OwnDraftReadback;
+    try {
+      result = await commands.readback(entry.id, uncertain);
+    } catch {
+      result = 'unavailable';
+    }
+    if (uncertain.aborted || !current() || sequence !== readSequence.current) return;
+    setReadback({ sequence, result });
+  }
+
   const submit =
     (writeAction: 'save' | 'publish') =>
     async ({
@@ -67,6 +90,8 @@ export function OwnDraftEditor({
       const request = new AbortController();
       controller.current?.abort();
       controller.current = request;
+      setUncertain(null);
+      setReadback(null);
       lastAction.current = writeAction;
       try {
         const result = await commands.write(
@@ -82,6 +107,7 @@ export function OwnDraftEditor({
           request.signal,
         );
         if (request.signal.aborted || !current()) return { ok: false as const, reason: 'unavailable' as const };
+        if (!result.ok && result.reason === 'unavailable') setUncertain(request.signal);
         if (!result.ok && result.reason === 'stale' && result.currentPost) {
           const post = result.currentPost;
           if (
@@ -96,6 +122,7 @@ export function OwnDraftEditor({
         }
         return result;
       } catch {
+        if (!request.signal.aborted && current()) setUncertain(request.signal);
         return { ok: false as const, reason: 'unavailable' as const };
       }
     };
@@ -134,6 +161,34 @@ export function OwnDraftEditor({
           onAcknowledged(lastAction.current);
         }}
       />
+      <div className="mt-3 min-w-0 space-y-3">
+        <p className="text-sm text-muted-foreground">{m.own_drafts_write_recovery_hint({}, { locale })}</p>
+        {uncertain ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+              disabled={readback === 'reading'}
+              onClick={readCurrent}
+            >
+              {m.own_drafts_readback({}, { locale })}
+            </Button>
+            {readback === 'reading' ? (
+              <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p>
+            ) : readback && typeof readback.result === 'object' ? (
+              <OwnDraftCurrentPost
+                readback={readback.result}
+                visitKey={JSON.stringify([readVisit, readback.sequence, entry.id, readback.result.revision])}
+                locale={locale}
+                current={() => !uncertain.aborted && readSequence.current === readback.sequence && current()}
+              />
+            ) : readback ? (
+              <p role="status">{m.thread_edit_current_unavailable({}, { locale })}</p>
+            ) : null}
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }

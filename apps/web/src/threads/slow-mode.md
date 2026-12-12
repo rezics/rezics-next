@@ -19,6 +19,11 @@ copy is display guidance: reaching the shown time never proves permission, never
 loop. Send and Retry stay explicit actions so the browser clock does not gate or bypass native policy. Waiting keeps
 the unsent draft and existing departure protection. Uncertain submits keep the original command identity.
 
+Thread advice and point reads share one display. While a refusal is present, its supplied retry delay sets both
+the timestamp and remaining seconds. Missing refusal timing stays unknown. A pending reservation can include a
+short retry hint even when the interval is off. It remains pending until a fresh observation replaces it.
+Countdown ticks update the timer quietly. Expiry invites a manual retry and never submits or refreshes a draft.
+
 ## Private caller retirement
 
 Eligibility and setting reads are private to the mounted source, selected thread and parent, locale, credential mode,
@@ -41,7 +46,9 @@ A cooldown refusal keeps the draft and shows the native retry time. The person e
 to; native policy may still refuse. Unavailable eligibility is an honest status with a manual retry, never a
 speculative allowed or empty wait. Denied setting admission hides the editor. An unknown setting command retries the
 exact original sender, credentials, key and interval. A definitive conflict requires an explicit current-state review
-before a new intent. Browser clocks never grant sending authority.
+before a new intent. Review clears the rejected selection so the newly read interval is selected. A denied
+change removes the editor for that visit. The explicit resend action repeats the uncertain change, while the
+read retry only reloads advice. Browser clocks never grant sending authority.
 
 ## Board reading after a setting
 
@@ -52,8 +59,8 @@ not increment Content's pin revision; the current cursor remains usable unless a
 
 ## Remaining producer binding
 
-Web binds the installed `KernelClient.audiences({ id }).slowMode` methods and their response DTO directly.
-The declaration is `packages/client/src/kernel/content/routes.d.ts` at declaration head `3c86494744`.
+Web binds the installed `KernelClient['publication-places']({ placeId })['slow-mode']` methods through the
+Realm publication control port. The declaration is `packages/client/src/kernel/content/routes.d.ts`.
 Only a valid original PUT body with the requested interval acknowledges the command. A malformed or opposite successful
 body remains unknown; no GET follows PUT to infer acknowledgement. Point readers preserve pending independently of
 countdown advice. Reads reject missing fields, wrappers and aliases instead of inventing an off policy.

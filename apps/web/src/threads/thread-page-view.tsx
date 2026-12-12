@@ -143,7 +143,10 @@ export function ThreadReadingHeader({
           returnHref={origin && origin.split('?', 1)[0]?.endsWith('/discussions') ? `${origin}#discussion-${page.thread.id}` : origin}
           prominent
         />
-        <ConversationKind kind={page.thread.kind} />
+        <ConversationKind
+          kind={page.thread.kind}
+          question={page.thread.firstPost.availability === 'available' && page.thread.question === true}
+        />
         {subjectReturn ? (
           <a
             data-slot="thread-subject-return"

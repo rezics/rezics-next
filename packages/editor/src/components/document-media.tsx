@@ -83,15 +83,16 @@ export function DocumentImageView({
   isCurrent?: () => boolean;
 }) {
   const [revealed, setRevealed] = useState(false);
+  const hidden = image.conceal && !revealed;
   return (
     <div
       data-slot="document-image-occurrence"
       data-occurrence-id={image.id}
       className="min-w-0 max-w-full"
       style={image.width ? { width: image.width } : undefined}
-      title={image.title ?? undefined}
+      title={hidden ? undefined : image.title ?? undefined}
     >
-      {image.conceal && !revealed ? (
+      {hidden ? (
         <Button
           type="button"
           variant="outline"
@@ -101,7 +102,6 @@ export function DocumentImageView({
           }}
         >
           {reveal}
-          {image.alt ? ` — ${image.alt}` : ''}
         </Button>
       ) : (
         (renderImage?.(image) ?? (

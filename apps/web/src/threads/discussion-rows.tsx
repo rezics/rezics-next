@@ -5,6 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { VerificationConfig } from '../report/turnstile';
+import { ConversationKind } from './conversation-presentation';
 import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
@@ -47,6 +48,7 @@ export function DiscussionRows({
               className="gap-1.5 text-[13px]"
               size="sm"
             />
+            {thread.question ? <ConversationKind kind="discussion" question /> : null}
             {status ? <QuestionStatus status={status} /> : null}
           </>
         }

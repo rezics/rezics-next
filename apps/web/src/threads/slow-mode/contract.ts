@@ -97,9 +97,11 @@ export function remainingSeconds(waitUntil: number, now: number): number {
 }
 
 export function waitUntilFromPolicy(policy: SlowModePolicy, now: number): number | null {
-  if (policy.admissionState === 'pending' || policy.intervalSeconds === 0 || policy.exempt || !policy.nextEligibleAt)
-    return null;
-  const time = Date.parse(policy.nextEligibleAt);
+  const pending = policy.admissionState === 'pending';
+  if (!pending && (policy.intervalSeconds === 0 || policy.exempt)) return null;
+  const target = pending ? policy.retryAt : policy.nextEligibleAt;
+  if (!target) return null;
+  const time = Date.parse(target);
   if (!Number.isFinite(time) || time <= now) return null;
   return time;
 }

@@ -13,7 +13,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-
 import type { SavedWriting } from '../local-writing-draft';
 import { threadHref } from '../thread-href';
 import { OwnDraftEditor } from './editor';
-import { OwnDraftBodyPreview } from './body-preview';
+import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
 import {
   admittedOwnDraftAction,
@@ -251,32 +251,13 @@ function OwnDraftCommandFeedback({
           {m.own_drafts_readback({}, { locale })}
         </Button>
       ) : null}
-      {readback?.state === 'available' ? (
-        <article
-          className="min-w-0 space-y-3 rounded-md bg-muted/40 p-3"
-          aria-label={m.own_drafts_readback_heading({}, { locale })}
-        >
-          <h3 className="font-medium">{m.own_drafts_readback_heading({}, { locale })}</h3>
-          <p role="status">
-            {(readback.visibility === 'published'
-              ? m.own_drafts_readback_published
-              : readback.visibility === 'draft'
-                ? m.own_drafts_readback_draft
-                : m.own_drafts_readback_other)({ revision: readback.revision }, { locale })}
-          </p>
-          {readback.body ? (
-            <OwnDraftBodyPreview
-              document={readback.body}
-              source="readback"
-              visitKey={JSON.stringify([id, feedback.intentId, feedback.postId, readback.revision])}
-              documentLanguage={null}
-              locale={locale}
-              current={current}
-            />
-          ) : (
-            <p>{m.own_drafts_readback_body_unavailable({}, { locale })}</p>
-          )}
-        </article>
+      {readback ? (
+        <OwnDraftCurrentPost
+          readback={readback}
+          visitKey={JSON.stringify([id, feedback.intentId, feedback.postId, readback.revision])}
+          locale={locale}
+          current={current}
+        />
       ) : null}
       {feedback.state === 'readback' && !readback ? (
         <p role="status">{m.own_drafts_readback_no_proof({}, { locale })}</p>
@@ -1162,7 +1143,6 @@ function BoundOwnDraftsPage({
                   }}
                   onAcknowledged={acknowledged}
                 />
-                <p className="text-sm text-muted-foreground">{m.own_drafts_write_recovery_hint({}, { locale })}</p>
               </div>
             ) : (
               <section className="min-w-0 space-y-4" aria-labelledby={`${controlId}-choose-body`}>

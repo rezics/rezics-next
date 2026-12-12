@@ -1,7 +1,7 @@
 import { ContentItem } from '@rezics/ui/content-item';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
@@ -48,6 +48,46 @@ function globalQuestionsHref(visitHref: string) {
 
 function realmHref(locale: string, realmId: string) {
   return `/${locale}/realms/${encodeURIComponent(realmId)}`;
+}
+
+function RealmPublicationNotice({
+  failure,
+  locale,
+  onRetry,
+}: {
+  failure: NonNullable<SubjectDiscussionRead['realmFailure']>;
+  locale: string;
+  onRetry?: (() => Promise<void>) | undefined;
+}) {
+  const options = { locale: locale as never };
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } catch {
+      // Keep the failed check visible and retryable on the same Questions window.
+    } finally {
+      setRetrying(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
+        {failure.state === 'denied'
+          ? m.subject_question_realm_denied({ realm: failure.title }, options)
+          : failure.state === 'unreadable'
+            ? m.subject_question_realm_unreadable({}, options)
+            : m.subject_question_realm_unavailable({}, options)}
+      </p>
+      {failure.state === 'unavailable' && onRetry && (
+        <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={retry}>
+          {retrying ? m.status_retrying({}, options) : m.subject_section_retry({}, options)}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function WindowStatus({
@@ -238,7 +278,13 @@ export function SubjectDiscussionView({
   const questions = view === 'questions';
   const title = questions ? m.subject_questions({}, options) : m.subject_discussion({}, options);
   const feedTitle = questions ? title : m.subject_discussion_feed({}, options);
-  const { authoring, feed, realms } = read;
+  const { feed, realms } = read;
+  const authoring =
+    !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm)
+      ? read.authoring
+      : null;
+  const failure =
+    read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
   const returnHref = `${visitHref}#${feedAnchor}`;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -302,6 +348,9 @@ export function SubjectDiscussionView({
             )
           }
         />
+        {questions && selectedRealm && !authoring && failure && (
+          <RealmPublicationNotice key={visitHref} failure={failure} locale={locale} onRetry={onRetry} />
+        )}
         {!questions && (
           <nav
             aria-label={m.subject_community_views({}, options)}
