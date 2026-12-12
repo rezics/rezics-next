@@ -170,7 +170,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   };
   const readRetry = () =>
     [...host.querySelectorAll<HTMLButtonElement>('section > div[tabindex="-1"] > button')].find(
-      (button) => button.textContent?.trim() === m.correction_retry(),
+      (button) => button.textContent?.trim() === m.correction_reload(),
     )!;
   try {
     outside.focus();

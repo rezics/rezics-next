@@ -187,8 +187,10 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
     const browser = (activeBrowser = await chromium.launch());
     for (const tier of ['pages', 'patterns']) {
       for (const theme of ['light', 'dark']) {
+        const phone = theme === 'light';
         const context = await browser.newContext({
-          viewport: { width: theme === 'light' ? 390 : 1280, height: 900 },
+          hasTouch: phone,
+          viewport: { width: phone ? 390 : 1280, height: 900 },
           reducedMotion: 'reduce',
         });
         const page = await context.newPage();
@@ -212,7 +214,13 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
             const composer = page.getByRole('region', { name: m.thread_reply_label() });
             const editor = composer.getByRole('textbox', { name: m.thread_reply_label() });
             await editor.waitFor();
-            expect(await editor.getAttribute('class'), storyId).toContain('ProseMirror');
+            if (tier === 'pages' && phone && state === 'selected-parent') {
+              const reply = page
+                .locator(`#post-${thread.thread.firstPost.id}`)
+                .getByRole('button', { name: m.thread_reply_to_post() });
+              expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+              expect((await reply.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+            }
             expect(await page.getByRole('textbox', { name: m.thread_reply_label() }).count()).toBe(1);
             const editorNode = await editor.elementHandle();
             const formId = await composer.locator('form').getAttribute('id');
@@ -220,15 +228,10 @@ test('real composed reading Page and Pattern keep selected parent and keyboard d
               normalizeDocument({
                 version: documentVersion,
                 profile: 'blocks',
-                doc: (await editor.evaluate((element) => {
-                  const node = (
-                    element as HTMLElement & {
-                      pmViewDesc?: { node?: { toJSON: () => unknown } };
-                    }
-                  ).pmViewDesc?.node;
-                  if (!node) throw new Error('The mounted native editor document is missing');
-                  return node.toJSON();
-                })) as DocumentNode,
+                doc: await editor.evaluate((element) => {
+                  const { editor } = element as HTMLElement & { editor: { getJSON(): DocumentNode } };
+                  return editor.getJSON();
+                }),
               });
             const before = await snapshot();
             expect(documentText(before), storyId).toBe('The relationship matters as much as the journey.');

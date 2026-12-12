@@ -65,7 +65,9 @@ Unknown commands keep new edits locked. Changing the selected record or private 
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
 keeps focus and viewport on Inspect. The row heading pairs supplied Subject and Concept names with their
 neutral-slug links. Own assessment and inspection controls stay with that pair. Original keys and association
-metadata sit in a technical disclosure whose state never remounts the editor. Withheld rows retain only
+metadata sit in a technical disclosure whose state never remounts the editor. Keep pending and unknown
+counting status in the row. Put current confirmation and published generation with the original references,
+leaving published counts and their observation time together. Withheld rows retain only
 supplied own-state and actual action advice. Sign-in preserves the validated address. A stale frontier can
 restart with the same pair, while invalid selection can return to the unfiltered list.
 

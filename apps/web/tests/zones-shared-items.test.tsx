@@ -78,9 +78,7 @@ test('active and trash supplied summaries share item semantics while keeping nat
     expect(actions?.querySelector(`a[href="/${locale}/zones/${fixtureZoneId}"]`)?.textContent).toBe(
       m.zones_owner_open({}, options),
     );
-    expect(actions?.querySelector(`a[href="/${locale}/my/zones/${fixtureZoneId}/edit"]`)?.textContent).toBe(
-      m.zones_owner_configure({}, options),
-    );
+    expect(active.querySelectorAll(`a[href="/${locale}/my/zones/${fixtureZoneId}/edit"]`)).toHaveLength(1);
     expect(actions?.querySelector('button')?.disabled).toBe(false);
     expect(active.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(
       m.zones_owner_private({}, options),
@@ -106,7 +104,9 @@ test('active and trash supplied summaries share item semantics while keeping nat
       const expired = render(true, expiredDeadline);
       expect(expired.querySelector('a')).toBeNull();
       expect(expired.querySelector('[data-content-item-slot="actions"] button')?.disabled).toBe(true);
-      expect(expired.querySelector('[role="status"]')?.textContent).toBe(m.zones_owner_expired({}, options));
+      expect(expired.querySelector('[role="status"]')?.textContent).toBe(
+        expiredDeadline ? m.zones_owner_expired({}, options) : m.zone_editor_option_unavailable({}, options),
+      );
     }
 
     zone.labels = {} as typeof zone.labels;

@@ -20,7 +20,7 @@ import { ListRow, ListRowControl } from '@rezics/ui/list-row';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { ArrowUpRightIcon, EllipsisIcon, LockKeyholeIcon, TagIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon } from 'lucide-react';
 import { undoToast as UndoToast } from '@rezics/ui/undo-toast';
 import { toast } from '@rezics/ui/toaster';
 import type { manageLabel } from './labels-actions';
@@ -779,11 +779,7 @@ export function LabelsPageView({
     return (
       <LabelDirectoryWorkspace locale={locale} heading={pageHeading} state={<p>{m.library_labels_unavailable()}</p>} />
     );
-  const description = (
-    <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-      {m.library_labels_directory_description()}
-    </p>
-  );
+  const emptyDirectory = !page.labels.length && !page.query && cursor === undefined && !page.next;
   const privacy = (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -863,7 +859,6 @@ export function LabelsPageView({
             <LibraryDisclosureSummary className={`${actionClass} w-fit cursor-pointer text-start`}>
               {m.library_labels_name_guidance()}
             </LibraryDisclosureSummary>
-            <p className="pt-2">{m.library_labels_create_hint()}</p>
             <p id="create-name-help" className="pt-2">
               {m.library_label_name_input_help()}
             </p>
@@ -891,11 +886,11 @@ export function LabelsPageView({
   );
   const catalogue = (
     <>
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 border-b pb-3">
-        <h2 className="text-sm font-medium text-muted-foreground" data-label-directory-count>
+      {page.labels.length ? (
+        <h2 className="border-b pb-2 text-sm font-medium text-muted-foreground" data-label-directory-count>
           {m.library_labels_directory_count({ count: page.labels.length })}
         </h2>
-      </div>
+      ) : null}
       {page.labels.length ? (
         <ul className="divide-y" aria-label={m.library_labels_heading()}>
           {page.labels.map((label) => {
@@ -927,19 +922,10 @@ export function LabelsPageView({
             return (
               <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 before:inset-0 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <span
-                    className="mt-1 flex size-5 shrink-0 items-center justify-center text-muted-foreground"
-                    aria-hidden="true"
-                  >
-                    <TagIcon className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+                  <div className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
                     <LabelShelfLink label={label} locale={locale} />
-                    <span className="flex items-center gap-1 text-sm text-muted-foreground" aria-hidden="true">
-                      {m.library_labels_view_members()}
-                      <ArrowUpRightIcon className="size-3.5 shrink-0" />
-                    </span>
                   </div>
+                  <ChevronRightIcon className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
                   {hydrated && entries.length ? (
                     <ListRowControl className="shrink-0 self-start">
                       <Menu
@@ -1098,9 +1084,15 @@ export function LabelsPageView({
       busy={busy}
       prelude={navigation.boundary}
       heading={pageHeading}
-      description={description}
+      description={
+        emptyDirectory ? (
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {createForm ? m.library_labels_create_hint() : m.library_labels_directory_description()}
+          </p>
+        ) : null
+      }
       privacy={privacy}
-      directoryTools={directoryTools}
+      directoryTools={emptyDirectory ? null : directoryTools}
       createForm={createForm}
       feedback={feedbackContent}
       catalogue={catalogue}

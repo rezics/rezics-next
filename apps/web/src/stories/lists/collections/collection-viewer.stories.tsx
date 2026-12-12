@@ -6,6 +6,7 @@ import type { CollectionViewerProjection } from '../../../library/collection-vie
 import { pickText } from '@rezics/composition';
 import { reviewBooks, reviewDate, reviewId, reviewMember } from '../../../kernel/fixtures/collection-showcase';
 import definitions from '../../../kernel/recorded/definitions-release.json';
+import { CoverSources } from '../../../shell/cover-credit';
 import { CollectionHeader } from '../../../library/collection-header';
 import { copyCollectionMemberReference } from '../../../library/collection-member-details';
 import { m } from '../../../paraglide/messages.js';
@@ -67,10 +68,11 @@ const projection: CollectionViewerProjection = {
 function Showcase({ layout }: { layout: 'grid' | 'list' }) {
   const locale = getLocale();
   const members = readingMembers(locale);
+  const cover = members[0]!.subject.cover;
   return (
     <main className="mx-auto max-w-6xl space-y-4 p-4">
       <CollectionHeader
-        collection={{ id: collectionId, title: 'Reading the coast twice', cover: members[0]!.subject.cover }}
+        collection={{ id: collectionId, title: 'Reading the coast twice', cover, coverSource: 'member' }}
         description="Two novels take us from a changing harbour to a railway garden and back to the water."
         curator={{ handle: 'harbour-library', displayName: 'Harbour Library' }}
         curatorHref={`/${locale}/@harbour-library`}
@@ -86,6 +88,7 @@ function Showcase({ layout }: { layout: 'grid' | 'list' }) {
         currentHref={`/${locale}/collections/${collectionId}?layout=${layout}`}
         onCopy={copyCollectionMemberReference}
       />
+      <CoverSources cover={cover} locale={locale} />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { Cover, type CoverSize, type CoverSubject, type CoverSummary } from '@rezics/ui/cover';
+import { Cover, type CoverSubject, type CoverSummary } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
 import { subjectHref } from '../subject/subject-href';
 import { pageText } from '../features/pages/shared';
@@ -31,28 +31,7 @@ export function subjectCover(
   };
 }
 
-/** The sold subject's cover, a link to its page when there is one. */
-export function SubjectCover({
-  data,
-  size,
-  priority = false,
-}: {
-  data: SubjectCoverData;
-  size: CoverSize;
-  priority?: boolean;
-}) {
-  const { subject, cover, href } = data;
-  const drawn = (
-    <Cover subject={subject} cover={cover} size={size} src={coverSrc} priority={priority} decorative={href !== null} />
-  );
-  if (href === null) return drawn;
-  return (
-    <a
-      href={href}
-      aria-label={subject.title}
-      className="block max-w-full shrink-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      {drawn}
-    </a>
-  );
+/** Subject navigation stays separate from the cover's suitability control. */
+export function SubjectCover({ data }: { data: SubjectCoverData }) {
+  return <Cover subject={data.subject} cover={data.cover} size="xs" src={coverSrc} priority decorative />;
 }

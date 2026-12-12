@@ -1,3 +1,5 @@
+import { PostImageSources } from './document-image-credit';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../document-body';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -116,22 +118,30 @@ function RevisionInspector({
   return (
     <>
       {revision.availability === 'available' && revision.body ? (
-        <DocumentBody
-          className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
-          document={revision.body}
-          mentions={mentions}
-          locale={locale}
-          renderImage={(occurrence) => (
-            <NativeDocumentImage
-              image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
-              occurrence={occurrence}
-              alt={occurrence.alt}
-              locale={locale}
-            />
-          )}
-        />
+        <PostImageSources locale={locale} enabled={revision.mediaIds.length > 0} headingLevel={5}>
+          <DocumentBody
+            className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
+            document={revision.body}
+            mentions={mentions}
+            locale={locale}
+            renderImage={(occurrence) => (
+              <NativeDocumentImage
+                image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
+                occurrence={occurrence}
+                alt={occurrence.alt}
+                locale={locale}
+              />
+            )}
+          />
+        </PostImageSources>
       ) : null}
-      <RevisionProvenance revision={revision} subjects={subjects} currentVote={currentVote ?? null} review={review} />
+      <RevisionProvenance
+        revision={revision}
+        subjects={subjects}
+        currentVote={currentVote ?? null}
+        currentVotes={currentVotes}
+        review={review}
+      />
     </>
   );
 }
@@ -179,7 +189,7 @@ export function RevisionSummaryRow({
   focusBoundary: boolean;
   onInspect: () => void;
   onCollapse: () => void;
-  onNavigate: () => void;
+  onNavigate: (() => void) | undefined;
   isCurrent: () => boolean;
   openExactRevision?: ((postId: string, revisionId: string) => void) | undefined;
 }) {
@@ -228,15 +238,19 @@ export function RevisionSummaryRow({
                 {m.thread_history_version({ number: ordinal })}
               </a>
             </ContentItemHeading>
-            <p className="text-sm text-muted-foreground">
-              {summary.authorHref ? (
-                <a href={summary.authorHref} className={historyAction}>
-                  {summary.author}
-                </a>
-              ) : (
-                <span>{summary.author}</span>
-              )}
-            </p>
+            {expanded && active ? (
+              <Byline author={inspectorAuthor} createdAt={summary.recordedAt} now={now} showTime={false} size="sm" />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {summary.authorHref ? (
+                  <a href={summary.authorHref} className={historyAction}>
+                    {summary.author}
+                  </a>
+                ) : (
+                  <span>{summary.author}</span>
+                )}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               <span>{summary.revised ? m.revision_history_revised() : m.revision_history_created()} </span>
               <time dateTime={summary.recordedAt} title={fullDateTime(summary.recordedAt, locale)}>
@@ -261,7 +275,7 @@ export function RevisionSummaryRow({
           </Button>
         </header>
         <ul id={availabilityId} className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <li id={`${availabilityId}-body`}>
+          <li id={`${availabilityId}-body`} className={bodyAvailable ? 'sr-only' : undefined}>
             {bodyAvailable
               ? m.revision_history_body_available()
               : summary.availability === 'erased'
@@ -340,24 +354,22 @@ export function RevisionSummaryRow({
                   : m.revision_history_unavailable_explanation()}
               </p>
             ) : null}
-            <p className="text-sm text-muted-foreground">{m.exact_revision_read_only()}</p>
             {entry.revision.parentId ? <p>{m.post_history_reply()}</p> : null}
-            <dl className="space-y-2 text-sm [overflow-wrap:anywhere]">
-              <div>
-                <dt className="font-medium">{m.exact_revision_id()}</dt>
-                <dd dir="ltr">{summary.revisionId}</dd>
-              </div>
-              <div>
-                <dt className="font-medium">{m.lifecycle_account_id()}</dt>
-                <dd dir="ltr">{entry.revision.authorId}</dd>
-              </div>
-            </dl>
-            <Byline
-              author={inspectorAuthor}
-              createdAt={summary.recordedAt}
-              now={now}
-              className="[&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
-            />
+            <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
+              <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+                {m.thread_provenance_heading()}
+              </NativeDisclosureSummary>
+              <dl className="space-y-2 text-sm [overflow-wrap:anywhere]">
+                <div>
+                  <dt className="font-medium">{m.exact_revision_id()}</dt>
+                  <dd dir="ltr">{summary.revisionId}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">{m.lifecycle_account_id()}</dt>
+                  <dd dir="ltr">{entry.revision.authorId}</dd>
+                </div>
+              </dl>
+            </details>
             <RevisionInspector
               revision={entry.revision}
               mentions={mentions}
@@ -394,14 +406,16 @@ export function RevisionSummaryRow({
                 >
                   {m.revision_history_open_exact()}
                 </a>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={onNavigate}
-                  className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
-                >
-                  {m.revision_history_back_to_navigator()}
-                </Button>
+                {onNavigate ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onNavigate}
+                    className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+                  >
+                    {m.revision_history_back_to_navigator()}
+                  </Button>
+                ) : null}
               </div>
               {bodyAvailable ? (
                 <div

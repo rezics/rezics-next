@@ -41,6 +41,7 @@ import { publicationFixtureSelection } from '../tests/native/publication-fixture
 import { nativeViteEnvironment } from '../tests/native/vite-environment.ts';
 import {
   admitWebHostTestCommand,
+  isBrowserTest,
   isWebHostTestFile,
   readWebTestSelectionContext,
   resolveWebTestSelection,
@@ -58,8 +59,6 @@ const root = resolve(app, '../..');
 const defaultTimingsFile = join(app, '.cache', 'check-timings.json');
 const seedTimingsFile = join(app, 'check-timings.json');
 export const webCheckTimingsFile = defaultTimingsFile;
-const browserTest =
-  /from\s+['"](?:playwright|@playwright\/|@vitest\/browser)|\b(?:chromium|browser)\.launch\b|\.goto\s*\(|from\s+['"][^'"]+\.browser(?:\.[cm]?[jt]s)?['"]|\b(?:startDevServer|spawn|createServer|Bun\.serve)\s*\(/;
 
 export type WebTestLanesOptions = {
   files: string[];
@@ -84,10 +83,10 @@ export type WebTestLanesResult = {
   timings: Record<string, FileTiming>;
 };
 
-function readTimings(path: string): Record<string, FileTiming> | null {
+function readTimings<T extends Pick<FileTiming, 'wall'> = FileTiming>(path: string): Record<string, T> | null {
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as { files?: unknown };
-    return parsed.files && typeof parsed.files === 'object' ? (parsed.files as Record<string, FileTiming>) : null;
+    return parsed.files && typeof parsed.files === 'object' ? (parsed.files as Record<string, T>) : null;
   } catch {
     return null;
   }
@@ -107,8 +106,11 @@ function concurrency(name: string, fallback: number, env: NodeJS.ProcessEnv): nu
   return value;
 }
 
-function isBrowserTest(file: string, directory: string): boolean {
-  return browserTest.test(readFileSync(resolve(directory, file), 'utf8'));
+function splitWebTests(files: string[], directory: string) {
+  const browserFiles: string[] = [];
+  const unitFiles: string[] = [];
+  for (const file of files) (isBrowserTest(file, directory) ? browserFiles : unitFiles).push(file);
+  return { browserFiles, unitFiles };
 }
 
 function reportOutcome(outcome: FileOutcome<string>): void {
@@ -141,13 +143,15 @@ async function runWebFiles(options: WebTestLanesOptions, sharedBrowser: boolean)
   const browserConcurrency = concurrency('WEB_BROWSER_CHECK_CONCURRENCY', 6, sourceEnvironment);
   const unitConcurrency = concurrency('WEB_UNIT_CHECK_CONCURRENCY', 10, sourceEnvironment);
   const stackConcurrency = sourceEnvironment.REZICS_STACK_SLOT === undefined ? browserConcurrency : 1;
-  const browserFiles = options.files.filter((file) => isBrowserTest(file, directory));
-  const unitFiles = options.files.filter((file) => !browserFiles.includes(file));
-  const previous =
-    readTimings(timingsFile) ??
-    readTimings(options.previousTimingsFile ?? defaultTimingsFile) ??
-    readTimings(options.seedTimingsFile ?? seedTimingsFile) ??
-    {};
+  const { browserFiles, unitFiles } = splitWebTests(options.files, directory);
+  // A worker's report must not publish another lane's old durations over fresh measurements.
+  const measured = readTimings(timingsFile) ?? {};
+  const cache = resolve(options.previousTimingsFile ?? defaultTimingsFile);
+  const previous = {
+    ...readTimings<Pick<FileTiming, 'wall'>>(options.seedTimingsFile ?? seedTimingsFile),
+    ...(cache === timingsFile ? undefined : readTimings(cache)),
+    ...measured,
+  };
   mkdirSync(join(root, '.temp'), { recursive: true });
   const reportDirectory = options.reportDirectory
     ? resolve(options.reportDirectory)
@@ -267,7 +271,7 @@ async function runWebFiles(options: WebTestLanesOptions, sharedBrowser: boolean)
       (outcome) => classifyLoadInducedFailures(outcome, reportsByFile.get(outcome.file)),
     );
     const timings = recorder.timings();
-    writeTimings(timingsFile, previous, timings);
+    writeTimings(timingsFile, measured, timings);
     return {
       failed: failed.map((outcome) => outcome.file).sort(),
       concurrency: { browser: stackConcurrency, unit: unitConcurrency },
@@ -392,8 +396,7 @@ async function runPreparedBrowserWorker(input: BrowserWorkerInput, directory: st
   const remaining = input.files.filter((file) => !sharedFiles.includes(file));
   const code = remaining.length ? await runBrowserFiles({ ...input, files: remaining }) : 0;
   const ordinary = remaining.length ? readReportFragment(directory) : { failed: [], timings: {} };
-  const current = Object.fromEntries(Object.entries(shared.timings).filter(([file]) => sharedFiles.includes(file)));
-  writeTimings(join(directory, 'timings.json'), { ...shared.timings, ...ordinary.timings }, current);
+  writeTimings(join(directory, 'timings.json'), ordinary.timings, shared.timings);
   if (sharedCode && !shared.failed.length)
     process.stderr.write(`Shared browser worker exited ${sharedCode} without a failed-file summary.\n`);
   writeBrowserFailures(directory, [...ordinary.failed, ...shared.failed]);
@@ -856,8 +859,7 @@ async function runTests(
   testScript: string,
   testArgs: string[] = [],
 ): Promise<void> {
-  const browserFiles = files.filter((file) => isBrowserTest(file, app));
-  const unitFiles = files.filter((file) => !browserFiles.includes(file));
+  const { browserFiles, unitFiles } = splitWebTests(files, app);
   const failed: string[] = [];
   let browserTimings: Record<string, FileTiming> = {};
   let unitTimings: Record<string, FileTiming> = {};
@@ -891,7 +893,7 @@ async function runTests(
   } else {
     await Promise.all([runBrowser(), runUnits()]);
   }
-  writeTimings(defaultTimingsFile, readTimings(defaultTimingsFile) ?? readTimings(seedTimingsFile) ?? {}, {
+  writeTimings(defaultTimingsFile, readTimings(defaultTimingsFile) ?? {}, {
     ...unitTimings,
     ...browserTimings,
   });

@@ -1,3 +1,4 @@
+import { selectTrigger } from './support/select';
 import { dirname } from 'node:path';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type Dispatch, type SetStateAction } from 'react';
@@ -22,7 +23,6 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
     Element: window.Element,
     Node: window.Node,
     Event: window.Event,
@@ -74,10 +74,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     });
   const node = (path: string) =>
     host.querySelector<HTMLElement>(`[data-condition-pointer="${CONDITION_POINTER}${path}"]`)!;
-  const control = (path: string) =>
-    node(path).querySelector<HTMLElement>(
-      'select:not(:disabled), input:not([type="hidden"]):not(:disabled), button:not(:disabled)',
-    )!;
+  const control = (path: string) => selectTrigger(node(path));
   const action = (label: string) =>
     [...host.querySelectorAll('button')].find((button) => button.textContent === label)!;
   const press = (label: string) =>
@@ -116,18 +113,18 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     await act(() => setValue(initial));
     flush();
     await press(m.condition_add_type());
-    const scheduledKey = node('/and/1').dataset.conditionNode;
+    const scheduled = node('/and/1');
     await act(() => setValue(replacement));
     flush();
-    expect(node('/and/1').dataset.conditionNode).not.toBe(scheduledKey);
-    expect(window.document.activeElement).not.toBe(node('/and/1').querySelector('select'));
+    expect(node('/and/1')).not.toBe(scheduled);
+    expect(node('/and/1').contains(window.document.activeElement)).toBe(false);
 
     await act(() => setValue(initial));
     flush();
     await press(m.condition_add_type());
     await act(() => setDisabled(true));
     flush();
-    expect(window.document.activeElement).not.toBe(node('/and/1').querySelector('select'));
+    expect(node('/and/1').contains(window.document.activeElement)).toBe(false);
 
     await act(() => setDisabled(false));
     await act(() => setValue(initial));

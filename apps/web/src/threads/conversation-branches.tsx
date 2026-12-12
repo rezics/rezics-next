@@ -340,9 +340,11 @@ export function ConversationBranches({
               subjectReturn={subjectReturn}
             />
           ) : null}
-          <ConversationInspection label={m.conversation_scope()} className="max-w-full open:basis-full">
-            <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_branch_scope()}</p>
-          </ConversationInspection>
+          {first ? (
+            <ConversationInspection label={m.conversation_scope()} className="max-w-full open:basis-full">
+              <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_branch_scope()}</p>
+            </ConversationInspection>
+          ) : null}
         </div>
         {current && returnPoint ? (
           <nav

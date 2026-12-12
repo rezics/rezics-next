@@ -63,15 +63,17 @@ export function BookLanguageControls({
           </span>
         ) : (
           <bdi className="min-w-0 font-normal text-muted-foreground">
-            {page.language ?? m.book_reader_language_unknown({}, options)}
+            {reading}
           </bdi>
         )}
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/languages:rotate-180" />
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
-        <p className="text-sm text-muted-foreground">
-          {differentChoice ? m.arc_language_chapters({ language: differentChoice }, options) : reading}
-        </p>
+        {differentChoice ? (
+          <p className="text-sm text-muted-foreground">
+            {m.arc_language_chapters({ language: differentChoice }, options)}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -102,7 +104,7 @@ export function BookLanguageControls({
         {state.state === 'ready' && state.choices.length === 0 ? (
           <p>{m.book_reader_language_empty({}, options)}</p>
         ) : null}
-        {state.state === 'ready' ? (
+        {state.state === 'ready' && state.choices.length > 0 ? (
           <ul className="divide-y">
             {state.choices.map((choice) => (
               <li key={choice.language}>

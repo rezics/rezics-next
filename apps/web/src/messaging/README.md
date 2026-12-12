@@ -48,7 +48,14 @@ conversation. Selecting a private conversation requires a deliberate visit becau
 The directory uses at most 120 Unicode code points from the latest message already disclosed for an active,
 open conversation. Pending requests show their direction and status. Only the request reader shows its first
 message. A closed conversation with readable history has no composer. Leaving a direct conversation requires
-confirmation.
+confirmation. Only the reader reports an empty history. A deleted message without a sender or date has
+a single deletion label. Consecutive messages from the same known sender on one day retain accessible
+names and visible timestamps.
+
+A profile invitation uses groups the viewer owns in the loaded directory. The picker keeps paging and retry
+available. A successful invitation replaces its submit action until the group changes. If a direct conversation
+appears during creation and the first message was not recorded, the field keeps the unsent text. The reader can
+open that conversation without replaying the request.
 
 ### Finding text in a conversation
 

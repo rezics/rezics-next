@@ -268,7 +268,7 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
     console.info(`web-publication-driver-document: path=${address.pathname} kernel-requests=${kernelRequests}`);
     if (response.status === 404 && kernelRequests === 0 && address.search && address.pathname.endsWith('/credits')) {
       const parameters = Array.from(address.searchParams, ([name, value]) => ({
-        name: /^(?:amp;)?(?:node|cursor|realm|board|streamProperty|streamDirection|via)$/.test(name) ? name : 'other',
+        name: /^(?:amp;)?(?:node|cursor|realm|streamProperty|streamDirection|via)$/.test(name) ? name : 'other',
         length: value.length,
       }));
       console.info(`web-publication-driver-continuation: stage=before-kernel parameters=${JSON.stringify(parameters)}`);
@@ -304,15 +304,18 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
     }
     const provisionVerified = () =>
       provisionVerifiedPublication(prepare, setupActor, origin, data.routing.verifiedHandle, subjectPath);
+    const alice = !selection || selection.sitemap ? await setupActor('alice') : undefined;
     // Drain any active writes before returning a setup failure.
     const inventories = [
       writers && seedPublicationSubjects(prepare, writers, data, selection),
-      (!selection || selection.sitemap) && writers
+      alice && writers
         ? provisionCommunityPublication({
             kernel: (path, init, persona = writers.baseWriter) => prepare(path, init, persona),
             publicOrigin: origin,
             locales: data.locales,
             eligiblePerKind: data.discovery.eligiblePerKind,
+            aliceId: alice.accountId,
+            sentinel: data.withheld[2]!,
             ...(!selection ? { provisionVerified } : {}),
           })
         : undefined,
@@ -419,8 +422,14 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
         return urlFor('book');
       },
       personalRead: new URL('/v1/subjects/00000000-0000-4000-8000-000000000000', services.kernelOrigin).href,
-      bannedRead: new URL('/v1/subjects/00000000-0000-4000-8000-000000000000', services.kernelOrigin).href,
-      privateCollection: new URL('/en/collections/00000000-0000-4000-8000-000000000000', origin).href,
+      get bannedRead() {
+        if (!community) throw new Error('Publication fixture is missing the protected Realm');
+        return community.bannedRead;
+      },
+      get privateCollection() {
+        if (!community) throw new Error('Publication fixture is missing the private collection');
+        return community.privateCollection;
+      },
       unknownCollection: new URL('/en/collections/00000000-0000-4000-8000-000000000001', origin).href,
       emptyPublicList: new URL('/en/subjects', origin).href,
       get preparingView() {
@@ -440,19 +449,17 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
       },
       get sitemap() {
         if (!community || !facts) throw new Error('Publication fixture is missing the sitemap inventory');
-        const withContentTimes = (kind: 'board' | 'thread', times: Map<string, string>) => ({
-          excluded: community.sitemap[kind].excluded,
-          eligible: community.sitemap[kind].eligible.map(({ url, id }) => {
-            const lastmod = times.get(id);
-            if (!lastmod) throw new Error(`Native sitemap fixture ${kind} ${id} has no publication time`);
-            return { url, lastmod };
-          }),
-        });
         return {
           ...community.sitemap,
           agent: facts.agents.inventory,
-          board: withContentTimes('board', facts.boardTimes),
-          thread: withContentTimes('thread', facts.threadTimes),
+          thread: {
+            excluded: community.sitemap.thread.excluded,
+            eligible: community.sitemap.thread.eligible.map(({ url, id }) => {
+              const lastmod = facts.threadTimes.get(id);
+              if (!lastmod) throw new Error(`Native sitemap fixture thread ${id} has no publication time`);
+              return { url, lastmod };
+            }),
+          },
           subject: {
             eligible: [
               ...sitemapSubjects.flatMap((key) => subjectEntries(created!.get(key)!)),
@@ -504,8 +511,6 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
       ['agent', '/v1/agent-pages'],
       ['collection', '/v1/sitemap/collections'],
       ['realm', '/v1/sitemap/realms'],
-      ['space', '/v1/sitemap/spaces'],
-      ['board', '/v1/sitemap/audiences'],
       ['thread', '/v1/sitemap/threads'],
       ['subject', '/v1/subject-pages'],
     ] as const;

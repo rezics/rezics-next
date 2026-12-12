@@ -396,7 +396,7 @@ function ViewerExample({
         subject={subject}
         cover={cover}
         src={artSrc}
-        labels={{ title: subject.title, via: 'via', close: 'Close cover' }}
+        labels={{ title: subject.title, via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
       />

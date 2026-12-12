@@ -80,17 +80,8 @@ export function TransferPreview({
               <span className="text-muted-foreground">
                 {reviewOrdinals.has(ordinal) ? m.rw_portability_in_review() : m.rw_portability_preview_only()}
               </span>
-              <code className="text-xs">{section}</code>
             </p>
-            {reasons.length > 0 ? (
-              <ul className="list-disc space-y-1 pl-5 text-sm">
-                {reasons.map((reason) => (
-                  <li key={reason}>
-                    <code>{reason}</code>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {reasons.length > 0 ? <EvidenceDetails value={{ section, reasons }} /> : null}
             {history ? (
               <ImportComparison>
                 <TransferHistory title={m.library_archive_progress_source()} evidence={history.source} />

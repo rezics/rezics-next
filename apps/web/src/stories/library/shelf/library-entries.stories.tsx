@@ -97,12 +97,9 @@ export const FilteredEmpty: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    const recovery = within(
-      (await main.findByText(m.library_filter_empty_description())).closest('[data-slot="empty-state"]') as HTMLElement,
-    );
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
     expect(main.queryByText(m.library_empty_title())).toBeNull();
-    const clear = recovery.getByRole('link', { name: m.library_clear_state() });
-    await expect(clear).toBeVisible();
+    await expect(clear.closest('[data-slot="empty-state"]')).toBeVisible();
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
     await expect(main.getAllByRole('link', { name: m.library_clear_state() })).toHaveLength(1);
   },
@@ -181,6 +178,9 @@ export const UndoRestored: Story = {
 
 export const SelectedLoadedPage: Story = {
   name: 'Owner, loaded page selected',
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+  },
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
   play: async (context) => {
     await libraryEntriesReady(context);
@@ -216,6 +216,7 @@ export const ChosenColumns: Story = {
 
 export const SelectedLabelChoice: Story = {
   name: 'Owner, existing label chosen for selected entries',
+  beforeEach: () => memberShelf('populated'),
   parameters: {
     admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
   },
@@ -226,12 +227,15 @@ export const SelectedLabelChoice: Story = {
     const select = await canvas.findByRole('button', { name: m.library_selection_page() });
     await waitFor(() => expect(select).toBeEnabled());
     await userEvent.click(select);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_selected_labels_open() }));
-    const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_selected_labels_open() }));
+    const more = canvas.queryByRole('button', { name: m.library_selection_more() });
+    if (more) await userEvent.click(more);
+    const page = within(document.body);
+    await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
+    const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
     await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
     await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
-    await expect(dialog.getByRole('button', { name: m.library_selected_labels_apply() })).toBeEnabled();
-    await expect(dialog.getByText(m.library_selected_labels_description())).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
+    await expect(await dialog.findByRole('button', { name: m.library_selected_labels_apply() })).toBeEnabled();
   },
 };
 
@@ -543,6 +547,9 @@ export const MemberFiltered: Story = {
 
 export const MemberSelected: Story = {
   name: 'Owner, selected page across layouts',
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+  },
   beforeEach: () => memberShelf('populated'),
   render: () => <PageStory visitor="Signed In" path="/library?layout=list" />,
   play: async ({ canvasElement }) => {

@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import type { CharacterCommand, CharacterTransport } from '../src/features/catalogue/character-profile';
@@ -8,31 +10,11 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('Character creation protects local work, preserves unknown retries on Stay and retires on Leave', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/catalogue/character' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/character');
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -40,7 +22,6 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     await import('@tanstack/react-router');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const { CharacterProfileCreate } = await import('../src/features/catalogue/character-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture } = await import('../src/kernel/fake/catalogue-character-profile');
@@ -115,7 +96,7 @@ test('Character creation protects local work, preserves unknown retries on Stay 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const canvas = within(host);
   const screen = within(window.document.body as unknown as HTMLElement);
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { user } = contributor();
   const input = (name: string, index = 0) => canvas.getAllByRole('textbox', { name })[index] as HTMLInputElement;
   const click = (name: string, scope = canvas) => act(async () => user.click(scope.getByRole('button', { name })));
   const replace = (control: HTMLElement, value: string) =>
@@ -143,19 +124,16 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     await click(m.catalogue_create_add_language());
     await replace(input(m.catalogue_create_language(), 1), 'ja');
     await replace(input(m.catalogue_create_label(), 1), '旅人');
-    await act(async () => {
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:height');
-      await user.click(canvas.getByRole('button', { name: m.character_add_fact() }));
-    });
-    await replace(input(m.correction_amount()), '+170');
-    await act(async () =>
-      user.selectOptions(
-        canvas.getByRole('combobox', { name: m.correction_unit() }),
-        'http://www.wikidata.org/entity/Q174728',
-      ),
+    await chooseSelect(
+      canvas.getByRole('combobox', { name: m.character_initial_fact() }),
+      release.properties['schema:height']!.labels.en!,
     );
-    await act(async () =>
-      user.selectOptions(canvas.getByRole('combobox', { name: m.correction_add_qualifier() }), 'schema:inLanguage'),
+    await click(m.character_add_fact());
+    await replace(input(m.correction_amount()), '+170');
+    await chooseSelect(canvas.getByRole('combobox', { name: m.correction_unit() }), 'cm');
+    await chooseSelect(
+      canvas.getByRole('combobox', { name: m.correction_add_qualifier() }),
+      release.properties['schema:inLanguage']!.labels.en!,
     );
     await act(async () =>
       user.click(
@@ -183,7 +161,9 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     const targetId = decodeURIComponent(correctionLink.getAttribute('href')!.slice(1));
     const correctionTarget = window.document.getElementById(targetId);
     const amount = input(m.correction_amount());
-    const qualifier = canvas.getByRole('combobox', { name: m.correction_add_qualifier() }) as HTMLSelectElement;
+    expect(requests[0]!.command.item.statements?.['schema:height']?.[0]?.qualifiers).toEqual([
+      { property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } },
+    ]);
     const goAway = () => click('Go away');
     await goAway();
     const dialog = () => screen.queryByRole('alertdialog');
@@ -196,11 +176,10 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     expect(correctionLink.getAttribute('href')).toBe(`#${encodeURIComponent(targetId)}`);
     expect(input(m.catalogue_create_language(), 1).value).toBe('ja');
     expect(amount.value).toBe('+170');
-    expect(canvas.getByRole('combobox', { name: m.correction_unit() })).toHaveProperty(
-      'value',
+    expect(selectValue(canvas.getByRole('combobox', { name: m.correction_unit() }))).toBe(
       'http://www.wikidata.org/entity/Q174728',
     );
-    expect(qualifier.value).toBe('schema:inLanguage');
+    expect(selectValue(canvas.getByRole('combobox', { name: m.correction_add_qualifier() }))).toBe('');
     expect(input(m.correction_value()).value).toBe('ja');
     expect(citation.value).toBe('https://example.org/traveler');
     expect(host.querySelector('[data-slot="character-initial-fact"]')).toBe(fact);
@@ -220,7 +199,7 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     await replace(input(m.catalogue_create_label()), 'Unknown traveler');
     await click(m.character_create_review());
     await click(m.character_create());
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.correction_retry() })).toBeDefined());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_retry() })).toBeDefined());
     const original = requests[1]!;
     await goAway();
     await waitFor(() => expect(dialog()?.textContent).toContain(m.thread_authoring_leave_pending()));
@@ -231,7 +210,7 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     expect(requests).toHaveLength(2);
 
     mode = 'deferred';
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests[2]!.command).toBe(original.command);
     expect(requests[2]!.command).toEqual(original.command);
@@ -265,11 +244,6 @@ test('Character creation protects local work, preserves unknown retries on Stay 
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    await window.happyDOM.close();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

@@ -1,7 +1,7 @@
 # Following target reading
 
-Decision: identity leads the shared ContentItem rows and selected inspection; Open, Inspect, the existing removal
-control and page refresh remain independent controls. Native kind stays visible, and missing identity, Collection
+The title opens the supplied destination. Inspection, removal and page refresh stay independent. Native kind
+stays visible. Missing identity, Collection
 exposure withdrawal and return suspension explain why opening is unavailable without changing the follow. Inspection
 groups exact references, follow source and command meaning in a disclosure. The installed FULL target has no
 description field; only a deliberate current Realm read supplies its summary. No row enrichment is added.

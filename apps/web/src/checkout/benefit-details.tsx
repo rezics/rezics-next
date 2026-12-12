@@ -17,32 +17,31 @@ export function BenefitReader({
 }) {
   if (benefit.kind !== 'mapped') return null;
   const href = benefitReaderHref(benefit, active, locale);
+  if (!href) return null;
   return (
     <div className="min-w-0 space-y-2">
-      {href && (
-        <a
-          href={href}
-          className={buttonVariants({
-            className: 'h-auto min-h-11 w-full max-w-full py-2 whitespace-normal text-center sm:w-fit',
-          })}
-          onClick={(event) => {
-            if (
-              event.defaultPrevented ||
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey ||
-              event.currentTarget.target === '_blank'
-            )
-              return;
-            if (onOpenReader?.(benefit.terms.benefit.resource.id, href)) event.preventDefault();
-          }}
-        >
-          <BookOpen aria-hidden="true" />
-          {m.benefit_open_reader()}
-        </a>
-      )}
+      <a
+        href={href}
+        className={buttonVariants({
+          className: 'h-auto min-h-11 w-full max-w-full py-2 whitespace-normal text-center sm:w-fit',
+        })}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.currentTarget.target === '_blank'
+          )
+            return;
+          if (onOpenReader?.(benefit.terms.benefit.resource.id, href)) event.preventDefault();
+        }}
+      >
+        <BookOpen aria-hidden="true" />
+        {m.benefit_open_reader()}
+      </a>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.benefit_reader_notice()}</p>
     </div>
   );

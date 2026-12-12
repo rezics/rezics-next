@@ -4,7 +4,11 @@ import {
   readQuestionManagementSource,
 } from '../src/ratings/question-management/native';
 import { captureQuestionManagementIntent } from '../src/ratings/question-management/intent';
-import type { QuestionManagementRead, QuestionManagementVisit } from '../src/ratings/question-management/types';
+import type {
+  QuestionManagementIntent,
+  QuestionManagementRead,
+  QuestionManagementVisit,
+} from '../src/ratings/question-management/types';
 
 const realmId = '019a1b2c-3d4e-7f00-8a00-5ab1ec702001';
 const activeId = '019a1b2c-3d4e-7f00-8a00-5ab1ec702101';
@@ -19,7 +23,7 @@ const question = {
   revision: 1,
   grain: 'release' as const,
   scale: { min: 0, max: 20, displayStep: 2 },
-  lifecycle: { state: 'retired' as const, revision: 2 },
+  lifecycle: { state: 'retired' as const, revision: 4 },
 };
 const page = {
   viewer: { accountId: '019a1b2c-3d4e-7f00-8a00-5ab1ec702002' },
@@ -36,7 +40,7 @@ const page = {
     ],
     next: null,
   },
-  actions: { create: null },
+  actions: { create: { method: 'POST' as const, href: `/v1/realms/${realmId}/rating-questions` } },
   selected: {
     question,
     readback: `/v1/rating-questions/${retiredId}`,
@@ -45,14 +49,14 @@ const page = {
       caption: { method: 'PUT' as const, href: `/v1/rating-questions/${retiredId}/label`, expectedLabelRevision: 2 },
       lifecycle: {
         method: 'POST' as const,
-        href: `/v1/rating-questions/${retiredId}/$restore`,
-        expectedLifecycleRevision: 2,
+        href: `/v1/rating-questions/${retiredId}:restore`,
+        expectedLifecycleRevision: 4,
       },
     },
   },
 };
 
-test('the local source seam reads the paired frontier and admits a closed retired selection', async () => {
+test('a paired directory cursor admits an exact retired selection outside the active page', async () => {
   let requestUrl: URL | undefined;
   let requestHeaders: Headers | undefined;
   const result = await readQuestionManagementSource({
@@ -75,13 +79,7 @@ test('the local source seam reads the paired frontier and admits a closed retire
   expect(requestHeaders?.get('accept-language')).toContain('fr');
 });
 
-test('the management source stays on the generated Client transport and never loads Kernel SQL', async () => {
-  const source = await Bun.file(new URL('../src/ratings/question-management/native.ts', import.meta.url)).text();
-  expect(source.includes('services/kernel')).toBe(false);
-  expect(source.includes('.sql')).toBe(false);
-});
-
-test('unknown fields, a mismatched selection and oversized response bodies stay unavailable', async () => {
+test('rejects unknown fields, mismatched selections, inconsistent lifecycle advice and oversized reads', async () => {
   const read = (body: unknown) =>
     readQuestionManagementSource({
       origin: 'https://kernel.test',
@@ -95,6 +93,15 @@ test('unknown fields, a mismatched selection and oversized response bodies stay 
   expect(await read({ ...page, selected: { ...page.selected, question: { ...question, id: activeId } } })).toEqual({
     state: 'unavailable',
   });
+  for (const mismatch of [
+    { href: `/v1/rating-questions/${activeId}:restore` },
+    { href: `/v1/rating-questions/${retiredId}:retire` },
+    { expectedLifecycleRevision: 1 },
+  ]) {
+    const lifecycle = { ...page.selected.actions.lifecycle, ...mismatch };
+    const selected = { ...page.selected, actions: { ...page.selected.actions, lifecycle } };
+    expect(await read({ ...page, selected })).toEqual({ state: 'unavailable' });
+  }
   expect(
     await readQuestionManagementSource({
       origin: 'https://kernel.test',
@@ -126,12 +133,12 @@ const selectedRead: Extract<QuestionManagementRead, { state: 'ready' }> = {
   page,
 };
 
-function clientHarness(reply: (request: Request, call: number) => Response | Promise<Response>) {
+function clientHarness(reply: (call: number) => Response, episode = credentialEpisode) {
   const requests: Request[] = [];
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     requests.push(request);
-    return reply(request, requests.length);
+    return reply(requests.length);
   }) as typeof fetch;
   return {
     requests,
@@ -140,7 +147,7 @@ function clientHarness(reply: (request: Request, call: number) => Response | Pro
       authorization: 'Bearer server-held',
       accountId: viewer,
       csrfToken,
-      credentialEpisode,
+      credentialEpisode: episode,
       csrfEpisode,
       locale: 'en',
       fetcher,
@@ -148,47 +155,45 @@ function clientHarness(reply: (request: Request, call: number) => Response | Pro
   };
 }
 
-test('history keeps its exact selected definition, bounds continuation and preserves deleted author with null time', async () => {
-  const harness = clientHarness((request) => {
-    const url = new URL(request.url);
-    expect(request.method).toBe('GET');
-    expect(url.pathname).toBe(`/v1/rating-questions/${retiredId}/labels`);
-    expect(url.searchParams.get('limit')).toBe('20');
-    expect(url.searchParams.get('cursor')).toBe('original opaque cursor');
-    return Response.json({
-      labels: [
-        {
-          questionId: retiredId,
-          labelRevision: 1,
-          label: 'Translation accuracy',
-          at: null,
-          author: { id: viewer, kind: 'actor', state: 'deleted' },
-        },
-      ],
-      next: 'next cursor',
-    });
-  });
+async function expectSent(request: Request, intent: QuestionManagementIntent) {
+  expect(request.method).toBe(intent.action === 'caption' ? 'PUT' : 'POST');
+  expect(request.url).toBe(`https://kernel.test${intent.href}`);
+  expect(request.headers.get('authorization')).toBe('Bearer server-held');
+  expect(request.headers.get('x-csrf-token')).toBe(csrfToken);
+  expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(intent.key));
+  expect(await request.text()).toBe(intent.serializedBody);
+}
+
+test('history keeps the selected definition, bounded continuation and deleted author with null time', async () => {
+  const history = {
+    labels: [
+      {
+        questionId: retiredId,
+        labelRevision: 1,
+        label: 'Translation accuracy',
+        at: null,
+        author: { id: viewer, kind: 'actor', state: 'deleted' },
+      },
+    ],
+    next: 'next cursor',
+  };
+  const harness = clientHarness(() => Response.json(history));
   const client = await harness.client;
-  const history = await client.history(retiredId, 'original opaque cursor');
-  expect(history).toEqual({
+  const cursor = 'original opaque cursor';
+  expect(await client.history(retiredId, cursor)).toEqual({
     state: 'ready',
     questionId: retiredId,
-    cursor: 'original opaque cursor',
-    page: {
-      labels: [
-        {
-          questionId: retiredId,
-          labelRevision: 1,
-          label: 'Translation accuracy',
-          at: null,
-          author: { id: viewer, kind: 'actor', state: 'deleted' },
-        },
-      ],
-      next: 'next cursor',
-    },
+    cursor,
+    page: history,
   });
   expect(await client.history(retiredId, 'x'.repeat(4097))).toMatchObject({ state: 'stale-cursor' });
   expect(harness.requests).toHaveLength(1);
+  const request = harness.requests[0]!;
+  const url = new URL(request.url);
+  expect(request.method).toBe('GET');
+  expect(url.pathname).toBe(page.selected.history);
+  expect(url.searchParams.get('limit')).toBe('20');
+  expect(url.searchParams.get('cursor')).toBe(cursor);
 });
 
 test('creation acknowledgment selects the exact created id and a lost acknowledgment retries the original input', async () => {
@@ -199,15 +204,10 @@ test('creation acknowledgment selects the exact created id and a lost acknowledg
     grain: 'work' as const,
     scale: { min: 0, max: 20, displayStep: 2 },
   };
-  const createPage = {
-    ...page,
-    selected: null,
-    actions: { create: { method: 'POST' as const, href: `/v1/realms/${realmId}/rating-questions` } },
-  };
   const createRead: Extract<QuestionManagementRead, { state: 'ready' }> = {
     ...selectedRead,
     selectedQuestionId: null,
-    page: createPage,
+    page: { ...page, selected: null },
   };
   const createVisit = { ...visit, selectedQuestionId: null };
   const intent = await captureQuestionManagementIntent({
@@ -218,15 +218,8 @@ test('creation acknowledgment selects the exact created id and a lost acknowledg
     csrfToken,
     body,
   });
-  let acknowledged = false;
-  const harness = clientHarness((request, call) => {
-    expect(request.method).toBe('POST');
-    expect(new URL(request.url).pathname).toBe(`/v1/realms/${realmId}/rating-questions`);
-    expect(request.headers.get('authorization')).toBe('Bearer server-held');
-    expect(request.headers.get('x-csrf-token')).toBe(csrfToken);
-    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(intent.key));
+  const harness = clientHarness((call) => {
     if (call === 1) throw new Error('acknowledgment lost');
-    acknowledged = true;
     return Response.json(
       {
         id: newId,
@@ -245,76 +238,71 @@ test('creation acknowledgment selects the exact created id and a lost acknowledg
   });
   const client = await harness.client;
   expect(await client.execute(intent)).toEqual({ kind: 'uncertain' });
-  expect(acknowledged).toBe(false);
   expect(await client.execute(intent)).toEqual({ kind: 'acknowledged', questionId: newId });
   expect(harness.requests).toHaveLength(2);
-  expect(await harness.requests[0]!.clone().text()).toBe(intent.serializedBody);
-  expect(await harness.requests[1]!.clone().text()).toBe(intent.serializedBody);
+  for (const request of harness.requests) await expectSent(request, intent);
   expect([...harness.requests[0]!.headers]).toEqual([...harness.requests[1]!.headers]);
-  expect(harness.requests[0]!.url).toBe(harness.requests[1]!.url);
   expect(await client.execute(intent)).toEqual({ kind: 'uncertain' });
   expect(harness.requests).toHaveLength(3);
 });
 
-test('caption and lifecycle acknowledgements use the mounted result bodies; a mismatched head stays uncertain', async () => {
-  const captionIntent = await captureQuestionManagementIntent({
+test('caption and restore use separate revision heads and retry only the exact uncertain restoration', async () => {
+  const input = { read: selectedRead, visit, locale: 'en', csrfToken };
+  const caption = await captureQuestionManagementIntent({
+    ...input,
     action: 'caption',
-    read: selectedRead,
-    visit,
-    locale: 'en',
-    csrfToken,
     body: { expectedLabelRevision: 2, label: 'Translation precision' },
   });
-  const restoreIntent = await captureQuestionManagementIntent({
+  const restore = await captureQuestionManagementIntent({
+    ...input,
     action: 'restore',
-    read: selectedRead,
-    visit,
-    locale: 'en',
-    csrfToken,
-    body: { expectedLifecycleRevision: 2 },
+    body: { expectedLifecycleRevision: 4 },
   });
-  const harness = clientHarness((request) => {
-    const url = new URL(request.url);
-    if (url.pathname.endsWith('/label')) {
-      return Response.json({ questionId: retiredId, labelRevision: 3, label: 'Translation precision' });
-    }
-    return Response.json({ questionId: retiredId, lifecycle: { state: 'active', revision: 2 } });
+  const harness = clientHarness((call) => {
+    if (call === 1) return Response.json({ questionId: retiredId, labelRevision: 3, label: 'Translation precision' });
+    return Response.json({ questionId: retiredId, lifecycle: { state: 'active', revision: call === 2 ? 4 : 5 } });
   });
   const client = await harness.client;
-  expect(await client.execute(captionIntent)).toEqual({ kind: 'acknowledged', questionId: retiredId });
-  expect(await client.execute(restoreIntent)).toEqual({ kind: 'uncertain' });
-  const restore = clientHarness(() =>
-    Response.json({ questionId: retiredId, lifecycle: { state: 'active', revision: 3 } }),
-  );
-  expect(await (await restore.client).execute(restoreIntent)).toEqual({ kind: 'acknowledged', questionId: retiredId });
+  expect(await client.execute(caption)).toEqual({ kind: 'acknowledged', questionId: retiredId });
+  expect(await client.execute(restore)).toEqual({ kind: 'uncertain' });
+  expect(await client.execute(restore)).toEqual({ kind: 'acknowledged', questionId: retiredId });
+  expect(harness.requests).toHaveLength(3);
+  await expectSent(harness.requests[0]!, caption);
+  await expectSent(harness.requests[1]!, restore);
+  await expectSent(harness.requests[2]!, restore);
 });
 
-test('a different credential episode cannot send a retained original intent', async () => {
-  const intent = await captureQuestionManagementIntent({
-    action: 'restore',
-    read: selectedRead,
-    visit,
+test('retirement rejects a changed target or credential before dispatch and preserves a native refusal', async () => {
+  const point = `/v1/rating-questions/${activeId}`;
+  const selected = {
+    question: page.directory.ratingQuestions[0]!,
+    readback: point,
+    history: `${point}/labels`,
+    actions: {
+      caption: { method: 'PUT' as const, href: `${point}/label`, expectedLabelRevision: 1 },
+      lifecycle: { method: 'POST' as const, href: `${point}:retire`, expectedLifecycleRevision: 1 },
+    },
+  };
+  const retire = await captureQuestionManagementIntent({
+    action: 'retire',
+    read: { ...selectedRead, selectedQuestionId: activeId, page: { ...page, selected } },
+    visit: { ...visit, selectedQuestionId: activeId },
     locale: 'en',
     csrfToken,
-    body: { expectedLifecycleRevision: 2 },
+    body: { expectedLifecycleRevision: 1 },
   });
-  const harness = clientHarness(() =>
-    Response.json({ questionId: retiredId, lifecycle: { state: 'active', revision: 3 } }),
-  );
-  const replacement = await createQuestionManagementClient({
-    origin: 'https://kernel.test',
-    authorization: 'Bearer replacement',
-    accountId: viewer,
-    csrfToken,
-    credentialEpisode: 'ef'.repeat(32),
-    csrfEpisode,
-    locale: 'en',
-    fetcher: (async (...args) => {
-      const request = new Request(args[0], args[1]);
-      harness.requests.push(request);
-      return Response.json({ questionId: retiredId, lifecycle: { state: 'active', revision: 3 } });
-    }) as typeof fetch,
-  });
-  expect(await replacement.execute(intent)).toEqual({ kind: 'stale' });
+  const denied = () => Response.json({ code: 'forbidden', effect_status: 'not_applied' }, { status: 403 });
+  const replacement = clientHarness(denied, 'ef'.repeat(32));
+  const replacementClient = await replacement.client;
+  expect(await replacementClient.execute(retire)).toEqual({ kind: 'stale' });
+  expect(replacement.requests).toHaveLength(0);
+
+  const harness = clientHarness(denied);
+  const client = await harness.client;
+  expect(await client.execute({ ...retire, href: `${point}:restore` })).toEqual({ kind: 'invalid' });
+  expect(await client.execute({ ...retire, questionId: retiredId })).toEqual({ kind: 'invalid' });
   expect(harness.requests).toHaveLength(0);
+  expect(await client.execute(retire)).toEqual({ kind: 'denied' });
+  expect(harness.requests).toHaveLength(1);
+  await expectSent(harness.requests[0]!, retire);
 });

@@ -1,7 +1,7 @@
 // UNRUN: actual-view composition witnesses. Native, browser, geometry, full/growth
 // and private SSR acceptance remain with integration; static markup is not SSR authority proof.
 import { chooseSelect } from './support/select';
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import { fromPlainText } from '@rezics/document';
@@ -67,6 +67,8 @@ async function mountedFamily() {
     const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
     const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
     const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+    const buttons = spyOn(await import('@rezics/ui/shadcn/button'), 'Button');
+    const editors = spyOn(await import('../src/editor/preferred-rich-text-editor'), 'PreferredRichTextEditor');
     const { AuthoredField } = await import('../src/features/catalogue/authored-field-view');
     const { authoredFixture, authoredProperty } = await import('../src/kernel/fake/authored-field');
     const { m } = await import('../src/paraglide/messages.js');
@@ -76,6 +78,17 @@ async function mountedFamily() {
     const user = userEvent.setup({ document: window.document });
     const click = async (scope: HTMLElement, name: string) =>
       act(async () => user.click(within(scope).getByRole('button', { name })));
+    // A detached click alone never reaches React. Retain the public action from the original render.
+    const retainAction = (name: string) => {
+      const control = within(host).getByRole('button', { name });
+      const action = buttons.mock.calls.findLast(([props]) => props.children === name)?.[0].onClick;
+      if (!action) throw new Error(`Missing authored action: ${name}`);
+      return () => {
+        expect(control.isConnected).toBe(false);
+        control.addEventListener('click', action as unknown as EventListener, { once: true });
+        control.dispatchEvent(new window.MouseEvent('click', { cancelable: true }));
+      };
+    };
     const input = (scope: HTMLElement, name: string) =>
       within(scope).getByRole('textbox', { name }) as HTMLInputElement;
     const replace = async (control: HTMLElement, value: string) =>
@@ -118,6 +131,8 @@ async function mountedFamily() {
       root,
       review,
       submit,
+      retainAction,
+      editors,
       render,
       user,
       within,
@@ -542,11 +557,6 @@ test('only the current discard question resets its original replacement, preserv
         within(host).getByRole('combobox', { name: m.candidate_field() }),
         initial.release.properties[property]!.labels.en!,
       );
-    const retainedClick = (name: string) => {
-      const node = within(host).getByRole('button', { name });
-      const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
-      return Reflect.get(node, key).onClick as (event: { detail: number }) => void;
-    };
     await compose(host, 'First field retained.');
     await field(other);
     await compose(host, 'Second field discarded.');
@@ -556,21 +566,22 @@ test('only the current discard question resets its original replacement, preserv
     await click(host, m.authored_discard());
     expect(host.textContent).toContain(m.authored_discard_warning());
     expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: m.authored_discard() }));
-    const oldConfirm = retainedClick(m.authored_discard_confirm());
-    const oldCancel = retainedClick(m.authored_keep_draft());
-    await act(async () => user.tab());
+    const oldConfirm = view.retainAction(m.authored_discard_confirm());
+    const oldCancel = view.retainAction(m.authored_keep_draft());
     await act(async () => {
-      oldCancel({ detail: 0 });
-      oldConfirm({ detail: 0 });
+      await user.tab();
+      expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: m.authored_keep_draft() }));
+      await user.keyboard('{Enter}');
     });
+    await act(async () => oldConfirm());
     expect(input(host, m.authored_text()).textContent).toContain('Second field discarded.');
     expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: m.authored_discard() }));
     await replace(input(host, m.authored_citation()), 'https://example.org/new-private-notes');
     await click(host, m.authored_discard());
-    const confirmed = retainedClick(m.authored_discard_confirm());
+    const confirmed = view.retainAction(m.authored_discard_confirm());
     await act(async () => {
-      oldConfirm({ detail: 0 });
-      oldCancel({ detail: 0 });
+      oldConfirm();
+      oldCancel();
     });
     expect(host.textContent).toContain(m.authored_discard_warning());
     expect(input(host, m.authored_citation()).value).toBe('https://example.org/new-private-notes');
@@ -593,7 +604,7 @@ test('only the current discard question resets its original replacement, preserv
     expect(fixture.calls).toEqual(calls);
     expect(read).toHaveBeenCalledTimes(1);
     await compose(host, 'New second field retained.');
-    await act(async () => confirmed({ detail: 0 }));
+    await act(async () => confirmed());
     expect(input(host, m.authored_text()).textContent).toContain('New second field retained.');
     await click(host, m.authored_discard());
     await click(host, m.authored_discard_confirm());
@@ -664,24 +675,9 @@ for (const action of ['reload', 'field'])
       await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
       defer = true;
       await compose(host, 'Private replacement survives a denied reload.');
-      const props = (element: Element) =>
-        Reflect.get(
-          element,
-          Object.keys(element).find((key) => key.startsWith('__reactProps$'))!,
-        );
-      const savedSubmit = props(host.querySelector('form')!).onSubmit;
-      const reload = within(host).getByRole('button', { name: m.authored_reload_current_text() });
-      const savedReload = props(reload).onClick;
-      const editor = host.querySelector('[contenteditable="true"]')!;
-      let fiber = Reflect.get(
-        editor,
-        Object.keys(editor).find((key) => key.startsWith('__reactFiber$'))!,
-      );
-      let savedChange!: (value: ReturnType<typeof fromPlainText>) => void;
-      for (; fiber; fiber = fiber.return)
-        if (fiber.memoizedProps?.label === m.authored_text() && fiber.memoizedProps.onChange)
-          savedChange = fiber.memoizedProps.onChange;
-      expect(savedChange).toBeFunction();
+      const savedPreview = view.retainAction(m.authored_preview_draft());
+      const savedReload = view.retainAction(m.authored_reload_current_text());
+      const savedChange = view.editors.mock.calls.findLast(([props]) => props.label === m.authored_text())![0].onChange;
       if (action === 'reload') await click(host, m.authored_reload_current_text());
       else await selectProperty('Other authored field');
       expect(host.innerHTML).not.toContain('An aviator meets');
@@ -697,8 +693,8 @@ for (const action of ['reload', 'field'])
       if (action === 'field') await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
       const reads = read.mock.calls.length;
       await act(async () => {
-        savedReload({ currentTarget: reload, detail: 0 });
-        savedSubmit({ preventDefault() {} });
+        savedReload();
+        savedPreview();
         savedChange(fromPlainText('Retired editor emission.'));
       });
       expect(read).toHaveBeenCalledTimes(reads);
@@ -832,12 +828,9 @@ test('a Literary reading refusal retains authored originals while retiring old c
       );
     await show(true);
     await compose(host, 'Retained original literary prose.');
-    const form = host.querySelector('form')!;
-    const savedSubmit = Reflect.get(
-      form,
-      Object.keys(form).find((key) => key.startsWith('__reactProps$'))!,
-    ).onSubmit;
-    await view.submit(host);
+    await view.review(host);
+    const savedSubmit = view.retainAction(m.authored_submit_contribution());
+    await click(host, m.authored_submit_contribution());
     const original = structuredClone(propose.mock.calls[0]![0]);
     await show(false);
     expect(host.innerHTML).toBe('');
@@ -852,9 +845,7 @@ test('a Literary reading refusal retains authored originals while retiring old c
     expect(input(host, m.authored_language()).disabled).toBe(true);
     expect(host.textContent).toContain(m.correction_unavailable());
     expect(host.innerHTML).not.toContain('retired-candidate');
-    await act(async () => {
-      await savedSubmit({ preventDefault() {} });
-    });
+    await act(async () => savedSubmit());
     expect(propose).toHaveBeenCalledTimes(1);
     await click(host, m.correction_retry());
     expect(propose.mock.calls.map(([command]) => command)).toEqual([original, original]);

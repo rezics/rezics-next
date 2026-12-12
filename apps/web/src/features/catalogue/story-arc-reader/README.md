@@ -49,11 +49,11 @@ Decision: Previous reads the most recently admitted prior address again; Start c
 Fresh stream discovery deliberately drops a rejected stream/cursor and asks the current native Subject for its
 released streams, preserving the exact arc filter for a member window. It never clears whole-reading retirement.
 
-One selected assertion inspection retains the original directed holder, statement, qualified position/range,
-disclosed association and references. Opening a member selects that same assertion. Each accepted replacement,
+Each disclosed row shows the stated position and range. Inspection shows the named holder, direction,
+remaining qualifiers and grouped references. Opening a member selects that same assertion. Each accepted replacement,
 even an equal response, clears selection, reveal consent and child state. Changing stream closes the child at
-once. Previous and Start remain deliberate recovery choices after unavailable continuation; Retry names the
-failed address while the prior admitted page is explicitly marked. Withheld/invalid results remove rows and
+once. Previous and Start remain deliberate recovery choices after unavailable continuation; the alert names the failed
+action and marks the retained page. Retry reuses the exact address without exposing opaque cursors. Withheld/invalid results remove rows and
 all row targets, leaving exact Retry, current-stream discovery and the current Subject loader.
 
 Keyboard opening focuses the child only while the original opener still has focus; pointer opening and read

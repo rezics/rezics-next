@@ -67,8 +67,9 @@ test('Subject return URLs omit both the private location mode and its cursor', (
 });
 
 test('every native state is distinct and hidden states render no nested identity', async () => {
-  const states: Array<[CopyReadingContext, string]> = [
-    [{ state: 'available', work: [work], facts: [] }, m.library_copy_reading_context_available()],
+  const states: Array<[CopyReadingContext, string | undefined]> = [
+    [{ state: 'available', work: [work], facts: [] }, undefined],
+    [{ state: 'available', work: [], facts: [] }, m.library_copy_reading_context_available()],
     [{ state: 'unsupported', facts: [] }, m.library_copy_reading_context_unsupported()],
     [{ state: 'scope' }, m.library_copy_reading_context_scope()],
     [{ state: 'withheld' }, m.library_copy_reading_context_withheld()],
@@ -91,7 +92,8 @@ test('every native state is distinct and hidden states render no nested identity
       ...states.map(([, label]) => label),
       m.library_copy_reading_context_unavailable(),
     ]);
-    expect(entries.slice(2).every((entry) => entry.querySelector('a') === null)).toBe(true);
+    expect(entries[0]!.querySelector('a')?.textContent).toBe(work.label);
+    expect(entries.slice(1).every((entry) => entry.querySelector('a') === null)).toBe(true);
     expect(entries.map((entry) => entry.textContent).join(' ')).not.toContain(id('1'));
   } finally {
     await window.happyDOM.close();

@@ -40,9 +40,10 @@ exact queue. Case return uses only validated local operands and keeps report, ta
 The first report for each exact target on an admitted Board or Realm queue page offers a related-case read.
 Opening it rereads the same queue window to admit the selected report and requests related summaries during its exact
 native inspection. Current target readability and scope still govern disclosure. The group keeps admitted same-page
-cases and adds up to ten native related cases, each with its own visible report ID, outcome and exact scoped link.
-Reporter references come only from the current queue window. The queue keeps its order and continuation, and each
-case keeps its own command authority.
+cases and adds up to ten native related cases. Each entry shows its ID and outcome. The original row keeps
+its case link and the group links to the other exact cases. Reporter references come only from the current
+queue window. A failed group read offers a local retry against the same report and window. The queue keeps
+its order and continuation, and each case keeps its own command authority.
 
 Opening a related report uses its exact ID even when the report is outside the current filter or page. The original
 row ID stays in memory solely for focus. After the captured queue is read again, return focuses that row's Related

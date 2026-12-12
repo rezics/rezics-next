@@ -107,7 +107,10 @@ export const Empty: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="empty" />,
   play: async (context) => {
     await labelsReady(context);
-    await within(context.canvasElement).findByText(m.library_labels_empty());
+    const view = within(context.canvasElement);
+    await view.findByText(m.library_labels_empty());
+    await expect(view.getByRole('button', { name: m.library_label_create() })).toBeEnabled();
+    await expect(view.queryByRole('search', { name: m.library_labels_prefix() })).toBeNull();
   },
 };
 export const NextPage: Story = {

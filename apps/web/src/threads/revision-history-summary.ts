@@ -77,7 +77,7 @@ export function projectRevisionSummaries(
       licence: boundedHistoryText(revision.licence, LICENCE_LIMIT),
       availability: revision.availability,
       subjectCount: revision.subjectIds.length,
-      scored: revision.voteCitation !== null && revision.voteCitation !== undefined,
+      scored: revision.voteCitations ? revision.voteCitations.length > 0 : !!revision.voteCitation,
     };
   });
 }

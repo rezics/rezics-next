@@ -46,6 +46,12 @@ test('repeated selectors never pick an edition or page, while valid aliases and 
 test('served malformed addresses skip private loaders and expose deliberate localized GET recovery', async () => {
   const { Route: list } = await import('../src/routes/creator/offers/index');
   const { Route: editor } = await import('../src/routes/creator/offers/new');
+  const { requireSignedIn } = await import('../src/session/guard');
+  for (const route of [list, editor]) {
+    expect(route.options.beforeLoad).toBe(requireSignedIn);
+    expect(route.options.gcTime).toBe(0);
+    expect(route.options.staticData?.publicCache).not.toBe(true);
+  }
   const transport = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected read or command'));
   try {
     const listSearch = creatorOffersSearch({ cursor: ['a', 'b'] });

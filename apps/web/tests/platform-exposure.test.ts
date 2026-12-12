@@ -195,7 +195,6 @@ test('read failures are unavailable and the real closed page offers no mutation 
     }),
   );
   expect(markup).toContain('Public status: unknown');
-  expect(markup).toContain(m.exposure_current_unavailable());
   expect(markup).toContain(m.exposure_partial_inventory());
   expect(markup).not.toContain('/access/');
   expect(markup).not.toContain(m.exposure_grants_link());

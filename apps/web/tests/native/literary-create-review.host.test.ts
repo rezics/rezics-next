@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator, Page } from 'playwright';
+import { m } from '../../src/paraglide/messages.js';
+import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  addCitationPart,
+  creationPosts,
+  expectExactCreationRetry,
+  loseCreationResponse,
+  reviewAndCreate,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -18,31 +27,10 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addFact(page: Page, property: string) {
+async function addFact(page: Page, label: string) {
   const facts = page.getByRole('group', { name: 'Bibliography and stated quantities' });
-  await facts.getByLabel('Property', { exact: true }).selectOption(property);
-  await facts.getByRole('button', { name: 'Add', exact: true }).last().click();
-}
-
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
-}
-
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-literary-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
-}
-
-function posts(label: string) {
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
+  await chooseBrowserSelect(facts.getByRole('combobox', { name: 'Property', exact: true }), label);
+  await facts.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
 }
 
 test('Literary creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
@@ -51,50 +39,38 @@ test('Literary creation reviews grouped evidence, copies a reference, and retrie
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption('schema:Book');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'book');
   const token = crypto.randomUUID().slice(0, 8);
+  const source = `https://example.org/book-source/${token}`;
   const label = `Native evidenced book ${token}`;
   await page.locator('#create-label-0').fill(label);
-  await addFact(page, 'schema:url');
-  await addFact(page, 'schema:inLanguage');
-  const urlRow = page.locator('section[id^="literary-fact-"]').nth(0);
-  const languageRow = page.locator('section[id^="literary-fact-"]').nth(1);
+  await addFact(page, 'URL');
+  await addFact(page, 'language');
+  const urlRow = page.getByRole('region', { name: 'URL', exact: true });
+  const languageRow = page.getByRole('region', { name: 'language', exact: true });
   await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/book/${token}`);
   const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
-  await urlRefs.getByLabel('URL', { exact: true }).fill(`https://example.org/book-source/${token}`);
-  await addPart(urlRefs, 'schema:inLanguage', /language/i, 'en');
-  await languageRow.getByRole('textbox').first().fill('ja');
+  await urlRefs.getByLabel('URL', { exact: true }).fill(source);
+  await addCitationPart(urlRefs, 'language', 'en');
+  await languageRow.getByRole('textbox', { name: 'Value', exact: true }).fill('ja');
+  await languageRow
+    .getByRole('group', { name: 'Citations 1', exact: true })
+    .getByRole('textbox', { name: 'URL' })
+    .fill(`https://example.org/language-source/${token}`);
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
-  await panel.getByRole('checkbox').first().click();
+  await panel.getByRole('checkbox', { name: /language/ }).check();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-  await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
+  const copy = languageRow.getByRole('group', { name: 'Citations 2', exact: true });
+  await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmCreate(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await loseCreationResponse(page, label, () => reviewAndCreate(page, m.literary_review_title()));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedResponse?.status).toBe(200);
-  await stack.syncKernelRequests();
-  const created = posts(label);
-  expect(created.length).toBeGreaterThanOrEqual(2);
-  expect(created[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(created[1]?.idempotencyKey).toBe(created[0]?.idempotencyKey);
-  expect(created[1]?.body).toBe(created[0]?.body);
+  const created = await creationPosts(stack, label);
+  expectExactCreationRetry(created);
   const body = JSON.parse(created[0]!.body!) as {
     type: string;
     statements: Record<string, { rank?: string; references: { parts: { property: { id: string } }[] }[] }[]>;
@@ -105,5 +81,7 @@ test('Literary creation reviews grouped evidence, copies a reference, and retrie
     'schema:url',
     'schema:inLanguage',
   ]);
-  expect(body.statements['schema:inLanguage']?.[0]?.references.length).toBeGreaterThanOrEqual(2);
+  const references = body.statements['schema:inLanguage']?.[0]?.references;
+  expect(references).toHaveLength(2);
+  expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
 });

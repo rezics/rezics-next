@@ -48,14 +48,15 @@ test('selected current facts and operational absence do not claim a definitive c
   expect(html).toContain('Displayed reason');
   expect(html).toContain('2026-11-02 14:05:00 UTC');
   expect(html).toContain(m.realm_bans_moderator_erased());
-  expect(html).toContain(m.realm_bans_help());
+  expect(html).toContain(m.realm_bans_active());
   expect(html).not.toContain('realm-ban-outcome');
   const absent = admitRealmBanCurrent(input, { state: 'absent', input });
   if (absent.state !== 'absent') throw new Error('Expected admitted absence');
   const absence = renderToStaticMarkup(createElement(RealmBanCurrentObservationView, { observation: absent }));
   expect(absence).toContain(m.realm_bans_inspect_absent());
   expect(absence).not.toContain('Displayed reason');
-  expect(absence).not.toContain(m.realm_bans_lifted());
+  expect(absence).toContain(input.accountId);
+  expect(absence).not.toContain('realm-ban-outcome');
 });
 
 test('inspection retry retains one frozen selection and leaves the list frontier and receipts independent', async () => {
@@ -210,7 +211,6 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     const exactReceipt = host.querySelector('[data-slot="realm-ban-outcome"]')!;
     expect(exactReceipt.querySelector('h3')?.textContent).toBe(m.realm_bans_details_lifted_heading());
     expect(exactReceipt.textContent).toContain(m.realm_bans_receipt_previous());
-    expect(exactReceipt.textContent).not.toContain(m.realm_bans_lifted());
 
     const writes: BanWriteInput[] = [];
     let accepted: BanWriteResult = { ok: true, action: 'unban', accountId };
@@ -275,7 +275,6 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
     expect(lifted.isConnected).toBe(true);
     expect(lifted.textContent).toContain(m.realm_bans_receipt_previous());
-    expect(lifted.textContent).not.toContain(m.realm_bans_lifted());
     expect(host.querySelector('[data-slot="realm-ban-outcome"] time')?.getAttribute('datetime')).toBe(at);
     expect(host.textContent).toContain(m.realm_bans_removal_pending());
   } finally {

@@ -8,6 +8,7 @@ import { loadCopiesPage, removeCopy, submitCopy } from '../src/library/copies-re
 import {
   changePersonalLibraryEntry,
   loadPersonalLibrary,
+  presentLibraryStateLabels,
   removePersonalLibraryEntry,
 } from '../src/library/entries-read';
 import { progressView } from '../src/library/progress-label';
@@ -16,9 +17,6 @@ import definitionsRecording from '../src/kernel/recorded/definitions-release.jso
 import type { Release } from '../src/subject/definitions';
 import { loadProgressIndex, startProgress } from '../src/library/progress-reads';
 import { loadSubjectLibrarySlot } from '../src/library/subject-slot';
-import * as copiesRead from '../src/library/copies-read';
-import * as entriesRead from '../src/library/entries-read';
-import * as subjectSlot from '../src/library/subject-slot';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const copyId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
@@ -153,17 +151,12 @@ test('library reads keep unknown IDs, render neutral labels, and retain their ex
   const slot = await loadSubjectLibrarySlot(client, request, slotEnv, subjectId);
   expect(slot.entry).toMatchObject({ subjectId, state: unknownState, revision: 3 });
 
-  const entryStateLabel = (entriesRead as unknown as { libraryEntryStateLabel?: (state: string) => string })
-    .libraryEntryStateLabel;
-  expect(entryStateLabel?.(unknownState)).toBe('Other');
-  expect(entryStateLabel?.('planned')).toBe(m.library_other());
-  const copyStatusLabel = (copiesRead as unknown as { copyStatusLabel?: (status: string) => string }).copyStatusLabel;
-  expect(copyStatusLabel?.(unknownStatus)).toBe('Other');
-  expect(copyStatusLabel?.('owned')).toBe(m.library_copy_status_owned());
-  const slotStateLabel = (subjectSlot as unknown as { subjectSlotStateLabel?: (state: string) => string })
-    .subjectSlotStateLabel;
-  expect(slotStateLabel?.(unknownState)).toBe('Other');
-  expect(slotStateLabel?.('planned')).toBe(m.library_other());
+  const presented = presentLibraryStateLabels(entries, undefined, 'en');
+  expect(presented).toMatchObject({
+    state: 'planned',
+    stateLabel: m.library_other(),
+    entries: [{ state: unknownState, stateLabel: m.library_other(), stateOptions: [] }],
+  });
   expect(
     progressView(
       {

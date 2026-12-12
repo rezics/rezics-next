@@ -19,6 +19,7 @@ import {
   animeSpecial,
   animeSummary,
   animeSynopsisDocument,
+  animeSynopsisChoices,
   filmCastSize,
   filmClips,
   filmStills,
@@ -29,6 +30,7 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -231,6 +233,34 @@ export const Series: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('overview')).toHaveAttribute('aria-current', 'page'));
     await seriesReadsReady(canvasElement);
+  },
+};
+export const SynopsisLanguages: Story = {
+  name: 'Anime · synopsis languages and sources',
+  render: () => <AnimeStory scenario="synopses" />,
+  async play({ canvasElement }) {
+    const scope = within(canvasElement);
+    const choice = await scope.findByRole('combobox', { name: m.subject_synopsis_choice() });
+    const names = new Intl.DisplayNames([getLocale()], { type: 'language' });
+    const otherEnglish = `${names.of('en')} · ${m.subject_synopsis_candidate({ number: 2 })}`;
+    for (const [item, label, excerpt] of [
+      [animeSynopsisChoices[0]!, otherEnglish, 'On the last train home'],
+      [animeSynopsisChoices[1]!, names.of('ja')!, '海辺の天文台'],
+    ] as const) {
+      await selectSharedOption(choice, label);
+      await waitFor(() => {
+        expect(choice).toHaveTextContent(label);
+        expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);
+        const link = scope.getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+        const via = new URL(link.href).searchParams.get('via');
+        expect(via && summaryReadingReturn(new URL(via, document.baseURI).hash)).toMatchObject({
+          candidateId: item.statement.id,
+          documentId: item.document.id,
+          language: item.document.language,
+          digest: item.document.digest,
+        });
+      });
+    }
   },
 };
 export const Film: Story = {

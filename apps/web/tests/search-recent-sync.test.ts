@@ -21,6 +21,9 @@ import {
 import { RecentPanel } from '../src/search/recent-panel';
 import { RecentHistoryView, type RecentItem, type Pending } from '../src/search/recent';
 import { recentReplayDestination } from '../src/search/recent-replay';
+import { renderedDocument } from './support/rendered-document';
+import { searchOverlayAt } from '../src/search/search-overlay-address';
+import { getLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 const accountId = '019f0000-0000-7000-8000-734100000001';
@@ -56,9 +59,34 @@ function local(storage: RecentStorage, entries: RecentEntry[], removed: string[]
   writeRecentDocument(storage, bucket, { ...document, entries, removed, ...(clear ? { clear } : {}) });
 }
 
-test('one existing local store serves PhoneShell Recent and History, hydrates native account rows without a new visit and never uploads anonymous entries', async () => {
+test('History replays the original query and languages on localized Home with a separate removal action', () => {
+  const query = 'A book & its author + #2';
+  const props: RecentHistory = {
+    entries: rememberRecent([], query, undefined, Date.now(), ['ja', 'en']),
+    persistence: 'local',
+    sync: 'local-only',
+    remember() {},
+    remove() {},
+  };
+  const document = renderedDocument(renderToStaticMarkup(createElement(RecentHistoryView, { ...props, history: true })));
+  const link = document.querySelector<HTMLAnchorElement>('li a[href]')!;
+  const href = link.getAttribute('href')!;
+  expect(href).toStartWith(`/${getLocale()}#search?`);
+  const replay = new URLSearchParams(searchOverlayAt(href)!.search);
+  expect([...replay]).toEqual([
+    ['q', query],
+    ['language', 'ja'],
+    ['language', 'en'],
+  ]);
+  const remove = link.closest('li')!.querySelector('button')!;
+  expect(remove.getAttribute('aria-label')).toBe(m.search_history_remove({ name: query }));
+  expect(remove.closest('a')).toBeNull();
+});
+
+test('Recent and History hydrate current account rows without uploading expired or anonymous visits', async () => {
   const storage = memory();
   writeRecentDocument(storage, 'anonymous', { entries: rememberRecent([], 'Anonymous only'), removed: [] });
+  local(storage, rememberRecent([], 'Expired private query', undefined, Date.now() - 91 * 86_400_000));
   let owner: string | null = bucket;
   const writes: Pending[] = [];
   let visible: readonly RecentEntry[] = [];
@@ -81,9 +109,10 @@ test('one existing local store serves PhoneShell Recent and History, hydrates na
       },
     },
   });
-  await adapter.sync([], signal());
+  await adapter.sync(readRecentHistory(storage, bucket), signal());
   await adapter.sync(visible, signal());
   expect(writes).toEqual([]);
+  expect(visible).toHaveLength(1);
   expect(visible[0]?.scope?.name).toBe('Current title');
   const history: RecentHistory = { entries: visible, persistence: 'local', sync: 'synced', remember() {}, remove() {} };
   const phone = renderToStaticMarkup(createElement(RecentPanel, { history }));

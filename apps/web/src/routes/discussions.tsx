@@ -5,7 +5,15 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ActivityIcon, ArrowLeftIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon } from 'lucide-react';
+import {
+  ActivityIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ClockIcon,
+  FlameIcon,
+  GlobeIcon,
+  HistoryIcon,
+} from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -239,22 +247,24 @@ function GlobalWindow() {
           isCurrent={rowOrigin.isCurrent}
         />
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
-        <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
-          {orders.map((order) => (
-            <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
-          ))}
-        </nav>
-        {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
-          <time
-            dateTime={page.rankRefreshedAt}
-            title={fullDateTime(page.rankRefreshedAt, locale)}
-            className="py-2 text-xs text-muted-foreground"
-          >
-            {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
-          </time>
-        ) : null}
-      </div>
+      {state !== 'closed' ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
+          <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
+            {orders.map((order) => (
+              <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
+            ))}
+          </nav>
+          {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
+            <time
+              dateTime={page.rankRefreshedAt}
+              title={fullDateTime(page.rankRefreshedAt, locale)}
+              className="py-2 text-xs text-muted-foreground"
+            >
+              {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
+            </time>
+          ) : null}
+        </div>
+      ) : null}
       <section
         ref={region}
         tabIndex={-1}

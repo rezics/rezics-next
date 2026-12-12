@@ -188,11 +188,11 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
       user.click(canvas().getByRole('button', { name: new RegExp(m.catalogue_create_type_select()) })),
     );
     await click(m.catalogue_create_submit());
-    await waitFor(() => canvas().getByRole('button', { name: m.catalogue_create_retry() }));
+    await waitFor(() => canvas().getByRole('button', { name: m.catalogue_retry_loading_result() }));
     expect(create.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects')).toHaveLength(1);
     expect(canvas().queryByRole('button', { name: m.related_work_return_to_draft() })).toBeNull();
     create.setScenario('ready');
-    await click(m.catalogue_create_retry());
+    await click(m.catalogue_retry_loading_result());
     await waitFor(() => canvas().getByRole('button', { name: m.related_work_return_to_draft() }));
     expect(create.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects')).toHaveLength(1);
     expect(readRelatedWorkHandoff(token)?.identity?.id).toBe(catalogueCreatedId);

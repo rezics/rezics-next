@@ -144,10 +144,15 @@ export const GalleryAndAbout: Story = {
     const selector = media.getByRole('button', { name: second.caption });
     await expect(selector).toHaveAttribute('aria-pressed', 'true');
     const inspect = await media.findByRole('button', { name: m.document_image_inspect() });
+    const sources = within(await canvas.findByRole('region', { name: m.subject_sources() }));
+    await expect(await sources.findByRole('link', { name: second.caption })).toBeVisible();
+    await expect(sources.queryByRole('link', { name: fieldnotesScreenshots[0]!.caption })).toBeNull();
+    await expect(media.queryByRole('link', { name: second.caption })).toBeNull();
     inspect.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog');
     await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${second.id}/webp-960`);
+    await expect(within(dialog).getByRole('link', { name: second.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());
     await userEvent.click(media.getByRole('button', { name: fieldnotesScreenshots[2]!.caption }));

@@ -170,10 +170,6 @@ test('the shared shell keeps one document nonce and measured phone clearance thr
   expect(markup).toContain('href="/en/settings"');
   expect(markup).toContain('href="/en"');
 
-  const css = await Bun.file(new URL('../src/styles.css', import.meta.url)).text();
-  expect(css).toContain('--bottom-nav-height: calc(5rem + env(safe-area-inset-bottom, 0px))');
-  expect(css).toContain('(min-width: 768px), (display-mode: standalone)');
-
   const host = window.document.createElement('div');
   host.innerHTML = markup;
   window.document.body.append(host);

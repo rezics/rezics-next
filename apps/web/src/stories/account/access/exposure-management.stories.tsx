@@ -31,7 +31,7 @@ const openOnly: Extract<Page, { status: 'ready' }> = {
 };
 const invalidContinuation: Page = {
   status: 'invalid-cursor',
-  discovery: { status: 'available', groups: ['collections'] },
+  discovery: { status: 'available', groups: ['collections', 'search'] },
 };
 const meta = {
   title: 'Account/Account Access/Exposure Management',
@@ -70,7 +70,6 @@ async function closedPageReady(canvasElement: HTMLElement, refusal: string) {
   await expect(canvas.getAllByRole('main')).toHaveLength(1);
   const view = within(main);
   await expect(view.getByRole('heading', { level: 1, name: m.exposure_title() })).toBeVisible();
-  await expect(view.getByText(m.exposure_current_unavailable())).toBeVisible();
   await expect(view.getByText(refusal)).toBeVisible();
   await expect(view.queryByRole('link', { name: m.exposure_grants_link() })).toBeNull();
   await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
@@ -79,9 +78,7 @@ async function closedPageReady(canvasElement: HTMLElement, refusal: string) {
 export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     await closedPageReady(canvasElement, m.exposure_unavailable());
-    const view = within(canvasElement);
-    await expect(view.getByText(m.exposure_current_unavailable())).toBeVisible();
-    await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
+    await expect(within(canvasElement).getByRole('button', { name: m.exposure_reload() })).toBeEnabled();
   },
 };
 export const SignedOut: Story = {
@@ -124,6 +121,10 @@ export const InvalidContinuation: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_invalid_cursor())).toBeVisible();
+    const groups = view.getByRole('list', { name: m.exposure_groups() });
+    await expect(groups).toHaveAccessibleDescription(m.exposure_unknown());
+    await expect(within(groups).getAllByRole('listitem')).toHaveLength(2);
+    await expect(within(groups).queryByRole('button')).toBeNull();
     await expect(view.getByRole('button', { name: m.exposure_first_page() })).toBeVisible();
     await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
   },

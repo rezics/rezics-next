@@ -3,9 +3,9 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { albumId } from '../../../kernel/fake/catalogue-album-profile';
 import { gameId } from '../../../kernel/fake/catalogue-game-profile';
 import { prepareAlbumCorrection, prepareGameCorrection } from '../../../kernel/fake/catalogue-profile-review';
-import { prepareMappedOffer, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { deLocalizeUrl } from '../../../paraglide/runtime.js';
-import { PageStory, pagePaths } from '../../page';
+import { PageStory } from '../../page';
 
 type RouteReviewArgs = { entry: string; visitor: 'Signed In' | 'Signed Out' };
 
@@ -18,7 +18,6 @@ function fixtureFor(entry: string, visitor: RouteReviewArgs['visitor']) {
   const path = deLocalizeUrl(new URL(entry, 'http://rezics.local')).pathname;
   if (path === `/subjects/${albumId}/harbour-sessions/album`) return prepareAlbumCorrection;
   if (path === `/subjects/${gameId}/the-lantern-game/game`) return prepareGameCorrection;
-  if (visitor === 'Signed In' && path === pagePaths['offer-cjk']) return prepareMappedOffer;
   if (visitor === 'Signed In' && (path === '/orders' || path.startsWith('/orders/'))) return prepareReceiptHistory;
 }
 

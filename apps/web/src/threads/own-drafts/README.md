@@ -59,8 +59,8 @@ that Goodreads kept the Book beside its question entry and GitHub Discussions ke
 Here the signed-in composer names the kind, place and required Subject before the title. A matching Realm
 name links directly from that line. A distinct community keeps its own label. Both the Realm link and return
 link respect the same unsaved writing decision. Show available rules beside writing on desktop and in flow
-on a phone. Keep missing or unavailable rules inline without reserving a second column. Optional Subjects, polls and review citations follow
-the body. The direct preview shows the supplied writing and destination first. Return restores the editor
+on a phone. Omit the rules panel when there are no rules. Show a failed community or rules read inline.
+Optional Subjects, polls and review citations follow the body. The direct preview shows the supplied writing and destination first. Return restores the editor
 selection when the same writing is still current.
 
 An author can save a new discussion or Subject question privately in the account. The opening needs a title
@@ -68,6 +68,9 @@ and body. This choice and an attached poll are mutually exclusive, including an 
 does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
 acknowledged draft matching the author, place, writing and references leads to the private drafts list.
 Draft titles stay out of the shared thread slug cache. Publishing requires a separate author action.
+Keep the language and licence with the selected draft. Show reference groups only for attached Subjects
+or media. Keep the exact revision available even without attachments. Explain readback limits alongside
+the recovery action when a save or publish outcome is uncertain.
 
 A new discussion, question or review can opt into the existing [browser recovery](../README.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct

@@ -116,7 +116,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const revealed = await canvas.findByText(readingSecret);
   await expect(revealed).toBeVisible();
   await expect(canvasElement.ownerDocument.activeElement).toBe(revealed);
-  const details = canvas.getByRole('button', { name: m.thread_provenance_heading() });
+  const details = canvas.getByText(m.conversation_post_details(), { selector: 'summary' });
   details.focus();
   await userEvent.keyboard(' ');
   const selected = await canvas.findByRole('link', { name: m.exact_revision_heading() });

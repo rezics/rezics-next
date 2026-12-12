@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 
 export const bookLinkClass = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere]',
+  className: 'h-auto min-h-11 sm:min-h-7 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere]',
 });
 
 /** Keep the originating public visit mounted. The destination owns sign-in and every private read. */
@@ -23,13 +23,8 @@ export function BookShelfLink({
   const options = { locale: locale as never };
   return (
     <a className={bookLinkClass} href={shelfHref(locale, { type })} target="_blank" rel="noopener">
-      {label && (
-        <>
-          <span lang={language ?? undefined}>{label}</span>
-          <span aria-hidden="true"> — </span>
-        </>
-      )}
-      {m.books_catalogue_shelf({}, options)}
+      {label ? <bdi lang={language ?? undefined}>{label}</bdi> : null}
+      <span className={label ? 'sr-only' : undefined}>{m.books_catalogue_shelf({}, options)}</span>
       <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
     </a>
   );

@@ -105,7 +105,7 @@ export function ArchiveEntryRecoveryPage() {
             retry((attempt) => attempt + 1);
           }}
         >
-          {m.library_archive_progress_retry()}
+          {m.library_progress_retry()}
         </Button>
         {passageNotebook}
       </div>
@@ -286,24 +286,12 @@ export function ArchiveEntryRecoveryView({
   const header = (
     <>
       <PageHeading>{m.library_archive_title()}</PageHeading>
-      {snapshot?.archiveName || state?.upload ? (
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
-          {snapshot?.archiveName ? (
-            <bdi className="min-w-0 font-semibold [overflow-wrap:anywhere]">{snapshot.archiveName}</bdi>
-          ) : null}
-          {state?.upload ? (
-            <span className="text-muted-foreground tabular-nums">
-              {m.library_archive_entry_counts({
-                rows: state.upload.metadata.rows,
-                bytes: state.upload.metadata.recordBytes,
-              })}
-            </span>
-          ) : null}
-        </div>
+      {snapshot?.archiveName ? (
+        <bdi className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{snapshot.archiveName}</bdi>
       ) : null}
       {!hasUpload && !state?.results && !snapshot?.uploadUncertain ? (
         <div className="max-w-prose space-y-1 text-sm text-muted-foreground">
-          <p>{m.library_archive_intro()}</p>
+          <p>{m.library_archive_entry_scope()}</p>
           <p>{m.rwimportsteps_visit()}</p>
         </div>
       ) : null}
@@ -364,8 +352,9 @@ export function ArchiveEntryRecoveryView({
         {!busy && snapshot?.uploadUncertain ? <p>{m.rwimportsteps_upload_unknown()}</p> : null}
         {!busy && pageFailed ? <p>{m.rwimportsteps_read_failed({ step: 2 })}</p> : null}
         {!busy && resultsFailed ? <p>{m.rwimportsteps_read_failed({ step: 4 })}</p> : null}
-        {terminal && !snapshot?.notice ? <p>{statusLabel(phase)}</p> : null}
+        {terminal && snapshot?.notice !== phase ? <p>{statusLabel(phase)}</p> : null}
         {snapshot?.notice &&
+        !(progress && snapshot.notice === 'ready') &&
         !snapshot.uploadUncertain &&
         !['file_read_failed', 'file_too_large'].includes(snapshot.notice) &&
         !(snapshot.notice === 'uncertain' && (locked || pageFailed || resultsFailed)) ? (
@@ -442,7 +431,7 @@ export function ArchiveEntryRecoveryView({
       <LibraryDisclosureSummary id="archive-scope" className={control + ' cursor-pointer font-semibold'}>
         {m.library_archive_scope_title()}
       </LibraryDisclosureSummary>
-      <p>{m.library_archive_entry_scope()}</p>
+      {hasUpload || state?.results || snapshot?.uploadUncertain ? <p>{m.library_archive_entry_scope()}</p> : null}
       <p>{m.library_archive_personal_help()}</p>
       <p>{m.library_archive_deliberate()}</p>
       <p>{m.library_archive_history()}</p>
@@ -457,6 +446,12 @@ export function ArchiveEntryRecoveryView({
         <LibraryDisclosureSummary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
           {m.library_archive_entry_inventory()}
         </LibraryDisclosureSummary>
+        <p>
+          {m.library_archive_entry_counts({
+            rows: state!.upload!.metadata.rows,
+            bytes: state!.upload!.metadata.recordBytes,
+          })}
+        </p>
         <p>{m.library_archive_entry_count_help()}</p>
         <dl className="grid gap-2 sm:grid-cols-2">
           {state!.upload!.metadata.coverage.map((item) => (
@@ -597,6 +592,8 @@ export function ArchiveEntryRecoveryView({
         )}
       </div>
     ) : null;
+  const canMap = (row: ArchiveRow) =>
+    supportedRecoverySection(row.section) && !['unsupported', 'applying', 'acknowledged'].includes(row.status);
   const records =
     (hasUpload || state?.results) && !terminal ? (
       <section
@@ -612,7 +609,7 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_entry_records()}
         </h2>
-        <p>{m.library_archive_entry_mapping_help()}</p>
+        {state!.page?.rows.some(canMap) ? <p>{m.library_archive_entry_mapping_help()}</p> : null}
         {state!.results ? <p>{m.library_archive_entry_edit_help()}</p> : null}
         {state!.page?.rows.length === 0 && <p>{m.library_archive_entry_empty()}</p>}
         {state!.page?.rows.map((row) => (
@@ -622,7 +619,8 @@ export function ArchiveEntryRecoveryView({
               <>
                 <h3 className="font-semibold">{recordTitle(row)}</h3>
                 <p className="text-sm">
-                  {sectionLabel(row.section)} · {statusLabel(row.status)}
+                  {sectionLabel(row.section)}
+                  {row.review ? null : <> · {statusLabel(row.status)}</>}
                 </p>
                 <ArchiveRecordSummary row={row} />
                 <ArchiveNativeReviewSummary row={row} />
@@ -630,8 +628,7 @@ export function ArchiveEntryRecoveryView({
             }
             operation={
               <>
-                {supportedRecoverySection(row.section) &&
-                !['unsupported', 'applying', 'acknowledged'].includes(row.status) ? (
+                {canMap(row) ? (
                   row.section === 'annotations' ? (
                     <AnnotationMappingForm
                       key={row.ordinal + ':' + state!.upload!.id}
@@ -661,7 +658,7 @@ export function ArchiveEntryRecoveryView({
                       onChoose={(choice) => journey!.choose(choice)}
                     />
                   )
-                ) : (
+                ) : row.status === 'applying' || row.status === 'acknowledged' || row.review ? null : (
                   <p>
                     {row.section === 'provenance'
                       ? m.library_archive_personal_observation_evidence()
@@ -712,8 +709,9 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_entry_selected({ count: selectedCount })}
         </h2>
-        <p>{m.library_archive_entry_assignment_help()}</p>
-        <p>{m.library_archive_entry_confirmation_help()}</p>
+        {state!.choices.some(({ choice }) => choice.kind === 'assignment' || choice.kind === 'label') ? (
+          <p>{m.library_archive_entry_assignment_help()}</p>
+        ) : null}
         {state!.choices.map((choice) => {
           const row = displayedRows.get(choice.ordinal);
           return (
@@ -796,13 +794,14 @@ export function ArchiveEntryRecoveryView({
                 return (
                   <ImportBatchItem
                     key={item.ordinal}
-                    title={row ? recordTitle(row) : m.library_archive_present_title_unavailable()}
+                    title={row ? recordTitle(row) : m.library_archive_present_item({ number: item.ordinal })}
                   >
                     <p>{statusLabel(item.status)}</p>
                   </ImportBatchItem>
                 );
               })}
             </ImportBatchList>
+            {reviewCurrent && !locked ? <p>{m.library_archive_entry_confirmation_help()}</p> : null}
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
             <label className={locked ? 'hidden' : 'flex min-h-11 items-center gap-3'}>
               <NativeCheckbox
@@ -871,7 +870,7 @@ export function ArchiveEntryRecoveryView({
               return (
                 <ImportBatchItem
                   key={row.ordinal}
-                  title={original ? recordTitle(original) : m.library_archive_present_title_unavailable()}
+                  title={original ? recordTitle(original) : m.library_archive_present_item({ number: row.ordinal })}
                 >
                   <p>
                     {sectionLabel(row.section)} · {statusLabel(row.status)}
@@ -937,18 +936,15 @@ export function ArchiveEntryRecoveryView({
     <>
       {(hasUpload || state?.results) && !terminal && !locked ? operation : null}
       {phase === 'expired' && (
-        <>
-          <p>{m.library_archive_entry_expired()}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={busy}
-            onClick={() => act(journey!.prune())}
-          >
-            {m.library_archive_entry_prune()}
-          </Button>
-        </>
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          disabled={busy}
+          onClick={() => act(journey!.prune())}
+        >
+          {m.library_archive_entry_prune()}
+        </Button>
       )}
       {(phase === 'complete' || phase === 'cancelled' || phase === 'expired') && live ? (
         <Button

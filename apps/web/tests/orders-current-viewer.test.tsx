@@ -842,9 +842,12 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     expect(visit.windows.window('orders').pending).toBeUndefined();
     await click(m.buyer_history_next(), true);
     expect(document.activeElement?.id).toBe('orders-heading');
+    expect(host.textContent).toContain(m.buyer_history_previous());
+    expect(host.textContent).not.toContain(m.buyer_history_first());
     await click(m.buyer_history_next());
     expect(host.textContent).toContain(m.orders_page_empty());
     expect(visit.windows.window('orders').predecessorCount).toBe(2);
+    expect(host.textContent).toContain(m.buyer_history_first());
     await click(m.buyer_history_previous());
     await click(order('A').title);
     expect(router.state.location.pathname).toBe(`/orders/${order('A').id}`);

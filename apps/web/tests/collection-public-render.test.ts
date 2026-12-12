@@ -24,7 +24,8 @@ afterEach(() => {
 });
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { collectionPageHead } = await import('../src/library/collection-page');
+const { collectionPageHead } = await import('../src/library/collection-page-head');
+const { collectionPageQuery } = await import('../src/library/collection-queries');
 const { Route } = await import('../src/routes/collections/$id');
 const { feed } = await import('../src/sitemap/feeds/collections');
 
@@ -124,7 +125,7 @@ test('anonymous SSR uses current FULL native projections with two bounded reads 
   expect('memberCount' in page && page.memberCount).toBe(1);
   expect(collectionRenderPolicy(page)).toEqual({ cache: 'public', indexable: true, completeItemList: true });
   const queries = new QueryClient();
-  queries.setQueryData(['collection-page', header.id, 'anonymous'], page);
+  queries.setQueryData(collectionPageQuery(header.id, undefined).queryKey, page);
   const serialized = JSON.stringify(dehydrate(queries));
   expect(serialized).not.toMatch(/957|private-token|private-csrf|secret note|hidden-occurrence|private predicate/);
   const graph = JSON.stringify(collectionPageHead(page, context));

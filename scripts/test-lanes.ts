@@ -555,7 +555,7 @@ export function readLatest(directory: string): Record<string, FileTiming> {
 export function orderFiles(
   service: string,
   files: string[],
-  latest: Record<string, FileTiming>,
+  latest: Readonly<Record<string, Pick<FileTiming, 'wall'>>>,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
   const byName = [...files].sort();
@@ -630,7 +630,7 @@ export function laneConcurrency(service: string, env: NodeJS.ProcessEnv = proces
 export function runTestFiles<T>(
   service: string,
   files: string[],
-  latest: Record<string, FileTiming>,
+  latest: Readonly<Record<string, Pick<FileTiming, 'wall'>>>,
   concurrency: number,
   runner: FileRunner<T>,
   env: NodeJS.ProcessEnv = process.env,

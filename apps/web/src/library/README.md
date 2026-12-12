@@ -57,7 +57,7 @@ have their own status and recovery. An owned collection window filled with saved
 through the owner directory.
 
 On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
-It repeats the Collection title and explains which page the item positions refer to. Tab reaches the existing links
+Its accessible description gives the title and position scope. Tab reaches the existing links
 first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
 selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
 
@@ -189,7 +189,9 @@ An empty first page puts the single admitted New collection action beside its gu
 or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
 and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
-also name the required action and carry the return address. Pin, copy and rule actions stay independent.
+also name the required action and carry the return address without showing member previews. A loaded empty
+preview identifies the empty Collection once in the count slot. An unknown total stays absent and an
+unavailable preview retains its own state. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
 The active personal link retains its own view and page position. Other destinations start at their own address.
 Changing width or dismissing a menu makes no read or write and leaves the page's viewer, window and selection
@@ -213,6 +215,11 @@ their clear actions. A later empty page keeps its return to the first page and a
 Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.
+
+Personal and label shelves keep work creators beside the title across grid, list and table layouts. The linked
+Subject page owns the cover credit. A label shelf names the selection in its heading. Layout controls appear
+only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
+the clear action beside the result.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
@@ -283,6 +290,13 @@ unavailable reader and recovery without score preparation or vote reads; chronol
 
 # Copy reading context
 
+## Comparing copies
+
+The edition title links to the Subject. Compare values across the selected holdings in page order. Skip an
+optional field when all selected copies lack it. When only some lack a value, keep the field for each holding
+and mark missing values explicitly. A recorded unknown, a clear and an unavailable condition stay distinct.
+The comparison keeps exact identifiers and revision numbers in a disclosure.
+
 ## Copy editor
 
 The production inventory editor uses the public `ResponsiveDialog` for both the phone drawer and desktop dialog.
@@ -341,17 +355,21 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 
 # Library selection review
 
-The private shelf selects only the currently supplied rows, in visible selection order, up to the native UI cap of 100. The shared SelectionBar shows the exact count, keeps Review and Clear reachable, and places secondary actions in
-its phone menu. The review lists each selected title and exact subject identity, explains unavailable status access,
-and offers only status choices shared by the current selected profiles. Opening or returning from review retains the
-still-current selection and returns focus to its live launcher; a changed row identity, state, selection, session or
+The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and
+correction reviews use the current page. Label selection can persist across pages of the same view. Select page keeps
+keyboard focus. The selection bar announces the count, keeps Review and Clear reachable and places secondary
+actions in its phone menu. The review lists each selected title and exact subject identity,
+explains unavailable status access and offers only status choices shared by the selected profiles. Review retains the
+selection and returns focus to its live launcher. A changed row identity, state, selection, session or
 route invalidates the review and suppresses focus restoration into a retired visit.
 
 Status and removal reviews remain presentation adapters over their existing native preview, confirmation, retry,
-recovery and Undo owners. Results group each supplied per-item outcome as applied, no effect, conflict, denied,
-cancelled, failed, pending or uncertain. Uncertain results remain distinct and retain the existing exact-key retry;
-presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
-bounded by 100 loaded entries; it never enumerates matching rows or hydrates extra row details.
+recovery and Undo owners. A complete set of outcomes replaces the target list. When results can be read, the
+completed review links to the original operation for its exact ID, deadlines and recovery actions. Results group
+each supplied per-item outcome as applied, no effect,
+conflict, denied, cancelled, failed, pending or uncertain. Uncertain results retain the existing exact-key retry.
+Presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
+bounded by 100 loaded entries. It never enumerates matching rows or hydrates extra row details.
 
 The shell's measured phone navigation clearance offsets the fixed selection bar. Its SSR fallback includes safe-area
 inset once; the measured navigation height already includes that inset. Desktop and standalone modes use zero
@@ -729,8 +747,10 @@ sign-out erasure before React publishes the replacement; returning to the same a
 ## Progress, reported periods and corrections
 
 A work can have several sessions on the same or different editions. Keep the supplied work, edition, current
-position and recording limits together. Starting another session leaves previous ones intact. Opening a change for
-review captures that session's operands and revision. Cancel from history returns to the change that opened review.
+position and recording limits together. Show missing historical meaning once alongside the recorded value.
+Details expose the exact mode and unit and explain restricted actions. Starting another session leaves previous
+ones intact. Opening a change for review captures that session's operands and revision. Cancel from history
+returns to the change that opened review.
 Cancel from the recording form restores the draft. The [October 31, 2026 BookWyrm study](../../../../docs/research/library-progress-structure-journey.md)
 informs the separate session and edition identities and the choice to publish a snapshot explicitly.
 

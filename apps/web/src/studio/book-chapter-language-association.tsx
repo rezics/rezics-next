@@ -403,7 +403,7 @@ function DraftLanguageInspection({
       <div role="alert">
         <p>{result.error.message}</p>
         <Button type="button" variant="outline" onClick={() => load({ ...query })}>
-          {m.correction_retry({}, options)}
+          {m.book_reader_language_retry({}, options)}
         </Button>
       </div>
     );
@@ -828,7 +828,7 @@ export function BookChapterLanguageAssociation({
         disabled={permissionDisabled}
         onClick={() => setConsentRetry((value) => value + 1)}
       >
-        {m.correction_retry({}, options)}
+        {m.credit_retry_correction({}, options)}
       </Button>
     </div>
   ) : consentVisit ? (

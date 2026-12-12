@@ -7,7 +7,6 @@ import {
   changeZoneLifecycle,
   changeZoneTakedown,
   type ZoneLifecycleClient,
-  type ZoneLifecycleResult,
 } from '../src/features/catalogue/lifecycle-zone-commands.ts';
 import type {
   LifecycleMutation,
@@ -186,7 +185,7 @@ test('owner delete and restore map native status without leaking configuration',
   expect(JSON.stringify([deleted, restored])).not.toContain('configuration');
 });
 
-test('moderator takedown maps denial and the controls stay usable on a narrow layout', async () => {
+test('moderator takedown preserves the localized denial and the owner’s delete action', async () => {
   const denied = await changeZoneTakedown(
     {
       zones() {
@@ -217,22 +216,20 @@ test('moderator takedown maps denial and the controls stay usable on a narrow la
     },
   );
   expect(denied).toEqual({ ok: false, reason: 'denied' });
-  const last: ZoneLifecycleResult = denied;
   const markup = renderToStaticMarkup(
-    <div className="max-w-xs">
-      <ZoneLifecycleControls
-        locale="ja"
-        deleted={false}
-        withheld
-        last={last}
-        busy={false}
-        onDelete={() => {}}
-        onRestore={() => {}}
-      />
-    </div>,
+    <ZoneLifecycleControls
+      locale="ja"
+      deleted={false}
+      withheld
+      last={denied}
+      busy={false}
+      onDelete={() => {}}
+      onRestore={() => {}}
+    />,
   );
-  expect(markup).toContain('許可されていません');
-  expect(markup).toContain('Zone を削除');
+  const options = { locale: 'ja' as const };
+  expect(markup).toContain(m.zone_lifecycle_denied({}, options));
+  expect(markup).toContain(m.zone_lifecycle_delete({}, options));
 });
 
 const { Window } = await import(
@@ -311,11 +308,8 @@ function button(host: HTMLElement, label: string): HTMLButtonElement {
 function setInput(host: HTMLElement, selector: string, value: string) {
   const target = host.querySelector<HTMLInputElement>(selector);
   if (!target) throw new Error(`Missing input: ${selector}`);
-  const key = Object.keys(target).find((entry) => entry.startsWith('__reactProps$'));
-  const onChange = key && Reflect.get(target, key)?.onChange;
-  target.value = value;
-  if (typeof onChange === 'function') onChange({ target, currentTarget: target });
-  else target.dispatchEvent(new window.Event('input', { bubbles: true }));
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(target, value);
+  target.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 
 test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the current reading', async () => {
@@ -366,8 +360,8 @@ test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the c
     );
     await until(() => !!host.querySelector('#zone-label-en'));
     await settle(() => {
-      button(host, 'Delete zone').click();
-      button(host, 'Delete zone').click();
+      button(host, m.zone_lifecycle_delete()).click();
+      button(host, m.zone_lifecycle_delete()).click();
     });
     await until(() => lifecycleCalls.length >= 1 && !host.querySelector('[aria-busy="true"]'));
     expect(
@@ -375,9 +369,9 @@ test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the c
     ).toBe(1);
     expect(lifecycleCalls[0]!.data).toMatchObject({ id: zoneId, revision: '1', operation: 'delete' });
     expect(lifecycleCalls[0]!.csrf).toBe(csrf);
-    expect(button(host, 'Restore zone').textContent).toBe('Restore zone');
+    expect(button(host, m.zone_lifecycle_restore()).disabled).toBe(false);
     expect(host.textContent).toContain(m.zone_editor_saved_head({ revision: '2' }));
-    await settle(() => button(host, 'Restore zone').click());
+    await settle(() => button(host, m.zone_lifecycle_restore()).click());
     await until(
       () =>
         lifecycleCalls.some((call) => call.data.operation === 'restore') && !host.querySelector('[aria-busy="true"]'),
@@ -385,7 +379,7 @@ test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the c
     const restore = lifecycleCalls.find((call) => call.data.operation === 'restore')!;
     expect(restore.data.revision).toBe('2');
     expect(restore.data.key).not.toBe(lifecycleCalls[0]!.data.key);
-    expect(button(host, 'Delete zone')).toBeTruthy();
+    expect(button(host, m.zone_lifecycle_delete()).disabled).toBe(false);
     expect(host.textContent).toContain(m.zone_editor_saved_head({ revision: '3' }));
     await settle(() => setInput(host, '#zone-label-en', 'Saved before lifecycle'));
     await until(() => !button(host, m.zone_editor_save()).disabled);
@@ -395,14 +389,14 @@ test('Mounted Zone editor Delete1 Restore2 save and uncertain replay share the c
     expect(host.textContent).toContain(m.zone_editor_saved_head({ revision: '4' }));
     const before = lifecycleCalls.length;
     nextLifecycle = 'unavailable';
-    await settle(() => button(host, 'Delete zone').click());
+    await settle(() => button(host, m.zone_lifecycle_delete()).click());
     await until(() => lifecycleCalls.length === before + 1 && !host.querySelector('[aria-busy="true"]'));
-    await settle(() => button(host, 'Delete zone').click());
+    await settle(() => button(host, m.zone_lifecycle_delete()).click());
     await until(() => lifecycleCalls.length === before + 2 && !host.querySelector('[aria-busy="true"]'));
     expect(lifecycleCalls[before]!.data).toEqual(lifecycleCalls[before + 1]!.data);
     expect(lifecycleCalls[before]!.csrf).toBe(lifecycleCalls[before + 1]!.csrf);
     expect(lifecycleCalls[before]!.data.revision).toBe('4');
-    expect(button(host, 'Restore zone')).toBeTruthy();
+    expect(button(host, m.zone_lifecycle_restore()).disabled).toBe(false);
     expect(host.textContent).toContain(m.zone_editor_saved_head({ revision: '5' }));
   } finally {
     await settle(() => root.unmount());
@@ -460,7 +454,7 @@ test('mounted editor lifecycle does not adopt a replaced owner visit', async () 
       ),
     );
     await until(() => !!host.querySelector('#zone-label-en'));
-    await settle(() => button(host, 'Delete zone').click());
+    await settle(() => button(host, m.zone_lifecycle_delete()).click());
     await until(() => lifecycleCalls.length === 1);
     await settle(() =>
       queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'other', csrfToken: csrf }),
@@ -474,7 +468,7 @@ test('mounted editor lifecycle does not adopt a replaced owner visit', async () 
       },
     });
     await flush();
-    expect(host.textContent).not.toContain('Restore zone');
+    expect(host.textContent).not.toContain(m.zone_lifecycle_restore());
   } finally {
     await settle(() => root.unmount());
     host.remove();

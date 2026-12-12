@@ -133,7 +133,7 @@ test('delivered configuration shows actual open closed and native at with explic
   const discoveryUnavailable = await loadExposure(native.client, 'Bearer viewer');
   expect(discoveryUnavailable.status).toBe('ready');
   expect(discoveryUnavailable.discovery.status).toBe('unavailable');
-  expect(markup(discoveryUnavailable)).toContain(m.exposure_discovery_unavailable());
+  expect(markup(discoveryUnavailable)).not.toContain(m.exposure_unknown());
   expect(markup(discoveryUnavailable)).toContain('Public status: closed');
 
   native.setManagementStatus(403);
@@ -141,7 +141,7 @@ test('delivered configuration shows actual open closed and native at with explic
   expect(denied.status).toBe('denied');
   expect(markup(denied)).not.toContain(at);
   expect(markup(denied)).not.toContain('search');
-  expect(markup(denied)).toContain(m.exposure_current_unavailable());
+  expect(markup(denied)).toContain(m.exposure_denied());
 });
 
 test('closed current wire rejects excess rows malformed pages and selections without private observations', async () => {

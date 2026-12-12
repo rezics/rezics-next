@@ -1,6 +1,15 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -156,7 +165,9 @@ export function KnowledgeReferenceList({
   const inspectionRegion = useRef<HTMLElement>(null);
   const inspectedBody = useRef<HTMLDivElement>(null);
   const [missingBlock, setMissingBlock] = useState(false);
-  const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(null);
+  const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(
+    null,
+  );
   const key = JSON.stringify([body, references, locale, privateTargets, inspectable]);
   const current = useRef({ key: '', generation: 0, active: true, context: null as InspectionContext | null });
   if (current.current.key !== key) {
@@ -301,7 +312,8 @@ export function KnowledgeReferenceList({
                       opening.current = {
                         control,
                         sourceKey: key,
-                        enter: event.detail === 0 && control.ownerDocument.activeElement === control ? 'focus' : 'scroll',
+                        enter:
+                          event.detail === 0 && control.ownerDocument.activeElement === control ? 'focus' : 'scroll',
                       };
                       setNotebookId('');
                       void read(item, null);
@@ -452,6 +464,8 @@ export function KnowledgeReferenceBody({
   openInNewTab = false,
   mediaSelection = null,
   visitKey,
+  bodyRef,
+  children,
   ...props
 }: {
   document: DocumentSnapshot;
@@ -461,9 +475,11 @@ export function KnowledgeReferenceBody({
   openInNewTab?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  children?: ReactNode;
 }) {
-  const renderImage = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
-  return (
+  const { renderImage, sources } = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
+  const body = (
     <>
       <DocumentBody {...props} {...(visitKey === undefined ? {} : { visitKey })} renderImage={renderImage} />
       <KnowledgeReferenceList
@@ -473,6 +489,19 @@ export function KnowledgeReferenceBody({
         inspectable={inspectable}
         openInNewTab={openInNewTab}
       />
+    </>
+  );
+  return (
+    <>
+      {bodyRef ? (
+        <div ref={bodyRef} className="min-w-0">
+          {body}
+        </div>
+      ) : (
+        body
+      )}
+      {children}
+      {sources}
     </>
   );
 }

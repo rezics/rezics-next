@@ -142,7 +142,6 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(panel.textContent).toContain(terms.source.licence);
           expect(panel.textContent).toContain(m.creator_inspect_delivery_meaning());
           expect(panel.textContent).toContain(m.creator_inspect_acquisition_meaning());
-          expect(panel.textContent).toContain(m.creator_inspect_quantity_meaning());
           const references = panel.querySelector('details')!;
           expect(references.open).toBe(false);
           await act(async () => user.click(references.querySelector('summary')!));
@@ -151,17 +150,21 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(references.textContent).toContain(terms.benefit.version.revisionId);
           expect(references.textContent).toContain(terms.benefit.version.sha256);
           expect(references.textContent).toContain(terms.saleTermsReference);
-          expect(references.textContent).toContain(m.creator_inspect_hash_meaning());
+          const values = [...references.querySelectorAll('code')].map((node) => node.textContent);
+          expect(values).toContain(String(offer.unitAmountMinor));
+          expect(values).toContain(offer.currency);
           await act(async () => user.click(references.querySelector('summary')!));
           expect(references.open).toBe(false);
-          await page.click(m.creator_inspect_jump_references(), panel);
-          expect(references.open).toBe(true);
           expect(document.activeElement).toBe(references.querySelector('summary'));
         } else {
           expect(panel.textContent).toContain(m.creator_inspect_unknown_licence());
           expect(panel.textContent).toContain(m.creator_inspect_unknown_quantity());
-          expect(panel.textContent).toContain(m.creator_inspect_unknown_delivery());
-          expect(panel.textContent).toContain(m.creator_inspect_unknown_money());
+          expect(panel.textContent).toContain(
+            m.money_raw_minor_unknown_unit({
+              amount: String(offer.unitAmountMinor),
+              currency: offer.currency.toUpperCase(),
+            }),
+          );
           expect(panel.textContent).not.toContain(fixture.contentEdition!.benefit.version.sha256);
         }
         expect(row.querySelectorAll('a')).toHaveLength(offer.state === 'active' ? 1 : 0);
@@ -285,16 +288,18 @@ describe('same row management handoff', () => {
           );
           await page.click(m.creator_inspect_open(), row);
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_changed_heading());
-          await page.click(m.creator_inspect_review_received(), page.inspect()!);
+          await page.click(m.rwpriceproof_review({ revision: 8 }), page.inspect()!);
           expect(page.inspect()?.querySelector('h2')?.textContent).toBe('New received title');
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_command_original());
           const handoff = page.button(m.creator_inspect_go_management(), page.inspect()!).closest('section')!;
           const summary = handoff.querySelector('dl')!;
           expect(summary.closest('details')).toBeNull();
           expect(summary.textContent).toContain(
-            formatMinorAmount('en', fixture.currency, fixture.unitAmountMinor, fixture.moneyUnit)!,
+            formatMinorAmount('en', fixture.currency, fixture.unitAmountMinor, fixture.moneyUnit, 'summary-with-code')!,
           );
-          expect(summary.textContent).not.toContain(formatMinorAmount('en', fixture.currency, 2200, fixture.moneyUnit)!);
+          expect(summary.textContent).not.toContain(
+            formatMinorAmount('en', fixture.currency, 2200, fixture.moneyUnit, 'summary-with-code')!,
+          );
           expect(summary.textContent).toContain(fixture.contentEdition!.source.licence);
           expect(summary.textContent).toContain(m.creator_inspect_acquisition_meaning());
           expect(summary.textContent).toContain(source.benefit.resource.id);
@@ -338,13 +343,13 @@ describe('current received source and private inspection retirement', () => {
       expect(page.inspect()?.querySelector('h2')?.textContent).toBe(fixture.title);
       expect(page.inspect()?.textContent).toContain(m.creator_inspect_changed_heading());
       expect(page.rows()[0]!.querySelector('a')).toBeNull();
-      await page.click(m.creator_inspect_review_received(), page.inspect()!);
+      await page.click(m.rwpriceproof_review({ revision: 4 }), page.inspect()!);
       expect(page.inspect()?.querySelector('h2')?.textContent).toBe('Replacement');
       expect(page.inspect()?.querySelector('a')).toBeNull();
       await page.show(data([], 'next-not-read'));
       expect(page.inspect()?.textContent).toContain(m.creator_inspect_missing_meaning());
       expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_go_management());
-      expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_back_row());
+      expect(page.inspect()?.querySelectorAll('a')).toHaveLength(1);
       expect(page.inspect()?.querySelector('a')?.getAttribute('href')).toBe('/en/creator/offers');
       await page.show({ ...data(), page: { kind: 'denied' } });
       expect(page.inspect()).toBeNull();

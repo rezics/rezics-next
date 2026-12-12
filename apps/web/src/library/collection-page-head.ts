@@ -4,7 +4,7 @@ import { pageText } from '../features/pages/shared';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { pageHead, type HeadContext } from '../shell/head';
+import { pageHead, pageLinks, type HeadContext } from '../shell/head';
 import { browserPublicOrigin, validatePublicOrigin } from '../shell/origin';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionPolicyPage } from './collection-load';
 import { collectionPublicItemList } from './collection-public-document';
@@ -50,6 +50,7 @@ export function collectionPageHead(
         }
       : undefined;
   const itemList = collectionPublicItemList(page, context, laterPage);
+  const canonical = pageLinks(context.origin, context.locale, context.path, context.paths)[0]!.href;
   const breadcrumbs = [
     { '@type': 'ListItem', position: 1, name: 'REZICS', item: context.origin },
     ...(page.curator?.handle
@@ -66,7 +67,7 @@ export function collectionPageHead(
       '@type': 'ListItem',
       position: page.curator?.handle ? 3 : 2,
       name: title,
-      item: `${context.origin}/${context.locale}${path}`,
+      item: canonical,
     },
   ];
   const description = page.description?.trim() || undefined;
@@ -75,19 +76,21 @@ export function collectionPageHead(
       title,
       ...(description ? { description } : {}),
       ...(image ? { image } : {}),
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'CollectionPage',
-            name: title,
-            ...(description ? { description } : {}),
-            url: `${context.origin}/${context.locale}${path}`,
-            ...(itemList ? { mainEntity: itemList } : {}),
-          },
-          { '@type': 'BreadcrumbList', itemListElement: breadcrumbs },
-        ],
-      },
+      jsonLd: policy.indexable
+        ? {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'CollectionPage',
+                name: title,
+                ...(description ? { description } : {}),
+                url: canonical,
+                ...(itemList ? { mainEntity: itemList } : {}),
+              },
+              { '@type': 'BreadcrumbList', itemListElement: breadcrumbs },
+            ],
+          }
+        : undefined,
       ...(!policy.indexable ? { robots: 'noindex, follow' } : {}),
     },
     context,

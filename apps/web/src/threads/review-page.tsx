@@ -71,19 +71,29 @@ export function ReviewPageControls({
   next,
   retry,
 }: Omit<ReturnType<typeof useReviewPage<unknown>>, 'page'> & { label: string }) {
-  if (!previous && !first && !next && !failed) return null;
+  if (!previous && !first && !next && !failed && !pending) return null;
   const move = (action: (() => void) | undefined) => {
     if (!pending) action?.();
   };
   return (
-    <div role="group" aria-label={label} aria-busy={pending} className="flex min-w-0 flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label={label}
+      aria-busy={pending}
+      className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal"
+    >
+      {pending ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.candidate_loading()}
+        </p>
+      ) : null}
       {failed ? (
         <>
           <p role="alert" className="w-full text-sm">
             {m.subject_section_failed()}
           </p>
           <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(retry)}>
-            {m.thread_review_vote_retry()}
+            {m.library_my_ratings_retry_page()}
           </Button>
         </>
       ) : null}
@@ -92,21 +102,15 @@ export function ReviewPageControls({
           {m.library_collections_first_page()}
         </Button>
       ) : null}
-      {first || next ? (
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            aria-disabled={pending || !previous}
-            onClick={() => move(previous)}
-          >
-            {m.public_account_previous_page()}
-          </Button>
-          <Button variant="outline" size="sm" type="button" aria-disabled={pending || !next} onClick={() => move(next)}>
-            {m.threads_next_page()}
-          </Button>
-        </>
+      {previous ? (
+        <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(previous)}>
+          {m.public_account_previous_page()}
+        </Button>
+      ) : null}
+      {next ? (
+        <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(next)}>
+          {m.threads_next_page()}
+        </Button>
       ) : null}
     </div>
   );

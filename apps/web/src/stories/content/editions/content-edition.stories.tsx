@@ -68,6 +68,15 @@ export const Publishedimages: Story = {
     const image = await canvas.findByRole('img', { name: editionImageAlt });
     await expect(image).toHaveAttribute('alt', editionImageAlt);
     await expect(image).toHaveAttribute('src', expect.stringMatching(`/media/${editionImage.id}/webp-(320|640)$`));
+    const inspect = canvas.getByRole('button', { name: (label) => label.startsWith(m.document_image_inspect()) });
+    await userEvent.click(inspect);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(dialog).toHaveTextContent(editionImage.credit!.rightsHolder);
+    await expect(within(dialog).getByRole('link', { name: editionImage.credit!.via.name })).toHaveAttribute(
+      'href',
+      editionImage.credit!.via.url,
+    );
+    await userEvent.keyboard('{Escape}');
     await inspectDetails(canvasElement, 'published-images');
   },
 };
@@ -77,7 +86,8 @@ export const Missingimage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(editionText);
-    await expect(await canvas.findByRole('img', { name: editionImageAlt })).toBeVisible();
+    await expect(await canvas.findByRole('img', { name: (label) => label.includes(editionImageAlt) })).toBeVisible();
+    await expect(canvas.queryByText(editionImage.credit!.via.name)).toBeNull();
     await expect(canvasElement.querySelector('img')).toBeNull();
     await inspectDetails(canvasElement, 'missing-image');
   },

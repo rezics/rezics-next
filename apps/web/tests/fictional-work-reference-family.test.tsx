@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -170,14 +171,13 @@ test('Fictional work references share family parts and retain independent exact 
       await show();
       await waitFor(() => expect(reference()).not.toBeNull());
       const row = reference();
-      const primary = row.querySelector<HTMLAnchorElement>('h3[data-content-item-slot="title"] > a')!;
+      const heading = within(row).getByRole('heading', { level: 3, name: title.trim() });
+      const primary = within(heading).getByRole('link', { name: title.trim() });
       const href = subjectHref({ id: fixture.work.id, label: title }, 'en').href;
       expect(primary.textContent).toBe(title);
       expect(primary.getAttribute('lang')).toBe('ja');
       expect(primary.getAttribute('href')).toBe(href);
-      expect(primary.className).not.toContain('after:inset-0');
-      expect(row.className).toContain('has-[:focus-visible]:before:opacity-100');
-      expect(row.querySelector('[data-slot="list-row-link"]')).toBeNull();
+      expect(within(row).getAllByRole('link')).toHaveLength(1);
       expect(row.querySelector('form, input, select')).toBeNull();
       expect(host.querySelector('a a, a button, a input, a select, a form')).toBeNull();
       const summary = row.querySelector<HTMLElement>('summary')!;
@@ -185,13 +185,8 @@ test('Fictional work references share family parts and retain independent exact 
       expect(row.querySelector('details')!.open).toBe(false);
       const codes = [...row.querySelectorAll<HTMLElement>('code')];
       expect(codes.map((code) => code.textContent)).toEqual([fixture.work.id, fixture.work.publicRead.subject.type]);
-      for (const text of [primary, ...codes]) {
-        expect(text.className).toContain('[overflow-wrap:anywhere]');
-        expect(text.className).not.toMatch(/truncate|line-clamp/);
-      }
       for (const code of codes) {
         expect(code.tabIndex).toBe(0);
-        expect(code.className).toContain('select-text');
         expect(code.closest('a')).toBeNull();
       }
       const readCount = fixture.calls.length;
@@ -213,10 +208,10 @@ test('Fictional work references share family parts and retain independent exact 
       await act(async () => user.click(open));
       const property = await within(editors).findByRole('combobox', { name: m.relation_property() });
       const admitted = kind === 'character' ? 'wdt:P725' : 'rezics:storyArc';
-      await act(async () => user.selectOptions(property, admitted));
+      await chooseSelect(property, fixture.release.properties[admitted]!.labels.en!);
       await show();
       expect(within(editors).getByRole('combobox', { name: m.relation_property() })).toBe(property);
-      expect((property as HTMLSelectElement).value).toBe(admitted);
+      expect(selectValue(property)).toBe(admitted);
       expect(relationIds).toContain(fixture.work.id);
       expect(destinations).toEqual([]);
       await act(async () => user.click(primary));
@@ -278,8 +273,7 @@ test('Fictional work references share family parts and retain independent exact 
     const fixture = characterProfileFixture();
     const exact = `urn:example:${'unbroken-reference'.repeat(24)}`;
     await showNode(<FictionalWorkReference subject={{ ...fixture.work.publicRead.subject, id: exact }} locale="en" />);
-    expect(reference().querySelector('code')!.textContent).toBe(exact);
-    expect(reference().querySelector('code')!.className).toContain('[overflow-wrap:anywhere]');
+    expect(within(reference()).getByText(exact, { selector: 'code' })).toBeDefined();
   } finally {
     await act(async () => root.unmount());
     for (const client of clients) client.clear();

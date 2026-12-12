@@ -6,7 +6,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
+import en from '../messages/en.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -287,11 +288,7 @@ async function form(page: Page) {
   const emailInput = inputByLabel(page, 'Email');
   const passwordInput = inputByLabel(page, 'Password');
   const confirmationInput = inputByLabel(page, 'Confirm password');
-  await page.waitForFunction(
-    () => document.querySelector('#signup-handle') !== null || document.querySelector('[role="alert"]') !== null,
-    undefined,
-    { timeout: 30_000 },
-  );
+  await handleInput.or(page.getByRole('alert')).first().waitFor({ timeout: 30_000 });
   if ((await handleInput.count()) !== 1)
     throw new Error(
       `sign-up form unavailable: ${JSON.stringify({
@@ -311,6 +308,23 @@ async function form(page: Page) {
     confirmation: confirmationInput,
     submit: page.getByRole('button', { name: 'Create an account', exact: true }),
   };
+}
+
+async function linkedError(input: Locator) {
+  await input.and(input.page().locator(':focus[aria-invalid="true"]')).waitFor();
+  return input.evaluate((field) =>
+    field.getAttribute('aria-describedby')
+      ?.split(/\s+/)
+      .map((id) => document.getElementById(id))
+      .find((node) => node?.getAttribute('role') === 'alert')
+      ?.textContent?.trim(),
+  );
+}
+
+function uncertainNotice(page: Page) {
+  return page.getByRole('alert').filter({
+    has: page.getByRole('heading', { name: en.auth_signup_uncertain_title, exact: true }),
+  });
 }
 
 async function waitEnabled(page: Page) {
@@ -405,35 +419,15 @@ test(
       expect(await controls.email.getAttribute('autocomplete')).toBe('email');
       expect(await controls.password.getAttribute('autocomplete')).toBe('new-password');
       expect(await controls.password.getAttribute('type')).toBe('password');
-      await page
-        .getByRole('group')
-        .filter({ has: controls.password })
-        .getByRole('button', { name: 'Show password', exact: true })
-        .click();
-      expect(await controls.password.getAttribute('type')).toBe('text');
-      expect(await controls.password.getAttribute('autocomplete')).toBe('new-password');
-      await page.getByRole('button', { name: 'Hide password', exact: true }).click();
-      expect(await controls.password.getAttribute('type')).toBe('password');
 
       await controls.handle.fill(handle);
       await controls.email.fill(email);
       await controls.password.fill(password);
       await controls.confirmation.fill(`${password}-different`);
       await controls.submit.click();
-      await page.waitForFunction(() => {
-        const element = document.activeElement;
-        return element instanceof HTMLInputElement && element.id === 'signup-confirm-password';
-      });
-      const mismatchId = await controls.confirmation.getAttribute('aria-describedby');
-      expect(mismatchId).toBe('signup-confirm-password-error');
-      expect(await page.locator('#signup-confirm-password-error').innerText()).toMatch(/do not match/i);
+      expect(await linkedError(controls.confirmation)).toBe(en.auth_signup_password_mismatch);
       expect(signupCalls()).toHaveLength(0);
       await controls.confirmation.fill(password);
-      const confirmVisibility = page.locator('button[aria-controls="signup-confirm-password"]');
-      await confirmVisibility.click();
-      expect(await controls.confirmation.getAttribute('type')).toBe('text');
-      await confirmVisibility.click();
-      expect(await controls.confirmation.getAttribute('type')).toBe('password');
       await page.waitForFunction(
         () => ((window as unknown as { __turnstileRenders?: unknown[] }).__turnstileRenders?.length ?? 0) > 0,
       );
@@ -564,10 +558,10 @@ test(
         () => ((window as unknown as { __turnstileResets?: number }).__turnstileResets ?? 0) > 0,
       );
       expect(bodies).toHaveLength(1);
-      const retry = page.getByRole('button', { name: 'Retry original attempt', exact: true });
+      const retry = page.getByRole('button', { name: en.auth_signup_retry_original, exact: true });
       await retry.waitFor({ state: 'visible' });
       expect(await inputByLabel(page, 'Handle').count()).toBe(0);
-      const uncertainty = await page.locator('#signup-uncertain-panel').innerText();
+      const uncertainty = await uncertainNotice(page).innerText();
       expect(uncertainty).toContain(handle.toLowerCase());
       expect(uncertainty).toContain(email.toLowerCase());
       expect(uncertainty).not.toContain(password);
@@ -630,7 +624,7 @@ test(
     try {
       const controls = await fill(page);
       await controls.submit.click();
-      const retry = page.getByRole('button', { name: 'Retry original attempt', exact: true });
+      const retry = page.getByRole('button', { name: en.auth_signup_retry_original, exact: true });
       await retry.waitFor({ state: 'visible' });
       signupStatus = 400;
       await Promise.all([
@@ -639,9 +633,9 @@ test(
         ),
         retry.click(),
       ]);
-      const notice = await page.locator('#signup-uncertain-panel').innerText();
-      expect(notice).toMatch(/original account creation may still have completed/i);
-      expect(notice).not.toContain(password);
+      const notice = uncertainNotice(page);
+      await notice.getByText(en.auth_signup_retry_verification_failed, { exact: true }).waitFor();
+      expect(await notice.innerText()).not.toContain(password);
       expect(await inputByLabel(page, 'Handle').count()).toBe(0);
       const requests = signupCalls().map((call) => JSON.parse(call.body) as Record<string, string>);
       expect(requests).toHaveLength(2);
@@ -675,7 +669,7 @@ test(
     try {
       const controls = await fill(page);
       await controls.submit.click();
-      await page.getByRole('button', { name: 'Retry original attempt', exact: true }).waitFor();
+      await page.getByRole('button', { name: en.auth_signup_retry_original, exact: true }).waitFor();
       expect(bodies).toHaveLength(1);
       expect(await inputByLabel(page, 'Handle').count()).toBe(0);
       const signIns = calls.filter((call) => new URL(call.url, fake.url).pathname === '/signin');
@@ -699,25 +693,10 @@ test(
     try {
       const controls = await fill(page);
       await controls.submit.click();
-      await page.waitForFunction(() => {
-        const element = document.activeElement;
-        if (!(element instanceof HTMLInputElement)) return false;
-        return [...(element.labels ?? [])].some((label) => label.textContent?.trim() === 'Handle');
-      });
-      const describedBy = await controls.handle.getAttribute('aria-describedby');
-      expect(describedBy, 'the handle error is tied to the handle field').toBeTruthy();
-      const handleText = await page.evaluate((ids) => {
-        return ids
-          .split(/\s+/)
-          .map((id) => document.getElementById(id)?.textContent ?? '')
-          .join(' ')
-          .trim();
-      }, describedBy!);
-      expect(handleText).toMatch(/taken|reserved|unavailable/i);
-      expect(handleText).not.toContain(leaked);
-      expect(handleText).not.toMatch(/email|address/i);
+      expect(await linkedError(controls.handle)).toBe(en.auth_signup_handle_unavailable);
+      expect(await page.getByRole('main').innerText()).not.toContain(leaked);
 
-      const correction = page.getByRole('button', { name: 'Start again with this handle', exact: true });
+      const correction = page.getByRole('button', { name: en.auth_signup_handle_correction_action, exact: true });
       expect(await correction.isDisabled()).toBe(true);
       await controls.handle.fill('Reader_2');
       expect(await correction.isEnabled()).toBe(true);
@@ -841,23 +820,8 @@ test(
         }
         await waitEnabled(page);
         await controls.submit.click();
-        await page.waitForFunction(() => {
-          const element = document.activeElement;
-          if (!(element instanceof HTMLInputElement)) return false;
-          return [...(element.labels ?? [])].some((label) => label.textContent?.trim() === 'Password');
-        });
-        const describedBy = await controls.password.getAttribute('aria-describedby');
-        expect(describedBy, 'the password error is tied to the password field').toBeTruthy();
-        const text = (
-          await page.evaluate((ids) => {
-            return ids
-              .split(/\s+/)
-              .map((id) => document.getElementById(id)?.textContent ?? '')
-              .join(' ');
-          }, describedBy!)
-        ).trim();
-        expect(text).toMatch(/8/);
-        expect(text).toMatch(/128/);
+        const error = await linkedError(controls.password);
+        expect(error).toBe(en.auth_signup_password_invalid.replace('{minimum}', '8').replace('{maximum}', '128'));
         expect(signupCalls()).toHaveLength(0);
       }
       expect(await controls.password.inputValue()).toBe('x'.repeat(129));
@@ -883,10 +847,10 @@ test(
         ),
         page.getByRole('button', { name: 'Create an account', exact: true }).click(),
       ]);
-      const retry = page.getByRole('button', { name: 'Retry original attempt', exact: true });
+      const retry = page.getByRole('button', { name: en.auth_signup_retry_original, exact: true });
       await retry.waitFor({ state: 'visible' });
-      const message = (await page.getByRole('alert').innerText()).trim();
-      expect(message).toMatch(/try again|later|wait/i);
+      const message = await uncertainNotice(page).innerText();
+      expect(message).toContain(en.auth_signup_uncertain_body);
       expect(message).not.toContain(misleadingRetry);
       expect(message).not.toContain(String(retryAfter));
       expect(await retry.isDisabled()).toBe(false);

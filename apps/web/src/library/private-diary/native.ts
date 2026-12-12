@@ -3,7 +3,6 @@ import type { DiaryOccurrence, DiaryPage, KernelClient } from '@rezics/client';
 import { isPlatformClosedProblem } from '../../session/reading-policy';
 
 export const PRIVATE_DIARY_PAGE_LIMIT = 25;
-export const PRIVATE_DIARY_PAGE_BYTES = 65_536;
 
 export type { DiaryOccurrence, DiaryPage };
 export type ConsumptionSummary = NonNullable<

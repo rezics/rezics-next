@@ -17,37 +17,21 @@ import { Button } from '@rezics/ui/shadcn/button';
 const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
 /** Differences describe these supplied observations only; they make no claim about other holdings. */
-function Difference({ different, compared }: { different: boolean; compared: boolean }) {
-  if (!compared) return null;
-  return (
-    <p className="mt-1 text-xs font-medium text-muted-foreground">
-      {different ? m.library_copy_compare_different() : m.library_copy_compare_same()}
-    </p>
-  );
-}
-
-function Fact({
-  label,
-  children,
-  different,
-  compared,
-}: {
-  label: string;
-  children: ReactNode;
-  different: boolean;
-  compared: boolean;
-}) {
+function Fact({ label, children, different = false }: { label: string; children: ReactNode; different?: boolean }) {
+  if (children === null && !different) return null;
   return (
     <div className="min-w-0 border-t border-border py-3">
-      <dt className="text-sm font-semibold">{label}</dt>
-      <dd className="h-auto min-w-0 space-y-1 pt-1 text-sm [overflow-wrap:anywhere]">{children}</dd>
-      <Difference different={different} compared={compared} />
+      <dt className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+        {label}
+        {different ? (
+          <span className="text-xs font-medium text-muted-foreground">{m.library_copy_compare_different()}</span>
+        ) : null}
+      </dt>
+      <dd className="min-w-0 space-y-1 pt-1 text-sm [overflow-wrap:anywhere]">
+        {children ?? <span className="text-muted-foreground">{m.library_copy_compare_not_recorded()}</span>}
+      </dd>
     </div>
   );
-}
-
-function MissingObservation() {
-  return <span className="text-muted-foreground">{m.library_copy_compare_not_recorded()}</span>;
 }
 
 function HistoricalLabel({ value, language }: { value: string | undefined; language: string | undefined }) {
@@ -86,7 +70,6 @@ function ReceivedCopy({
         locale,
       )
     : null;
-  const compared = selected.length > 1;
   const different = (field: 'location' | 'source' | 'note' | 'acquiredOn' | 'disposedOn') =>
     selected.some((other) => other[field] !== copy[field]);
   const conditionKey = (value: CopyConditionDisplay | undefined) =>
@@ -123,101 +106,73 @@ function ReceivedCopy({
           {m.library_copy_compare_page_position({ position })}
         </p>
         <h3 id={heading} lang={title?.lang} className="h-auto font-semibold [overflow-wrap:anywhere]">
-          {title?.text ?? m.library_subject_unavailable()}
-        </h3>
-      </header>
-      <dl className="min-w-0">
-        <Fact label={m.library_copy_compare_edition()} different={false} compared={false}>
           {href ? (
-            <a href={href} lang={title?.lang} className="text-primary underline underline-offset-4">
+            <a href={href} className="text-primary underline underline-offset-4">
               {title!.text}
             </a>
           ) : (
-            <span>{m.library_subject_unavailable()}</span>
+            m.library_subject_unavailable()
           )}
-          {copy.subject?.typeLabel ? <p>{copy.subject.typeLabel}</p> : null}
-        </Fact>
-        <Fact label={m.library_copy_compare_context()} different={false} compared={false}>
+        </h3>
+        {copy.subject?.typeLabel ? <p className="text-sm">{copy.subject.typeLabel}</p> : null}
+      </header>
+      <dl className="min-w-0">
+        <Fact label={m.library_copy_compare_context()}>
           <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={locale} />
         </Fact>
-        <Fact label={m.library_copy_kind()} different={differentKind} compared={compared}>
+        <Fact label={m.library_copy_kind()} different={differentKind}>
           <HistoricalLabel value={copy.kindLabel} language={copy.kindLabelLanguage} />
         </Fact>
-        <Fact label={m.library_copy_status()} different={differentStatus} compared={compared}>
+        <Fact label={m.library_copy_status()} different={differentStatus}>
           <HistoricalLabel value={copy.statusLabel} language={copy.statusLabelLanguage} />
           <CopyInventoryHistory copy={copy} />
         </Fact>
-        <Fact label={m.library_copy_location()} different={different('location')} compared={compared}>
-          {copy.location === null ? (
-            <MissingObservation />
-          ) : (
+        <Fact label={m.library_copy_location()} different={different('location')}>
+          {copy.location === null ? null : (
             <CopyTextReader
-              label={m.library_copy_location()}
               value={copy.location}
               expandLabel={m.library_copy_note_reader_expand_location()}
               collapseLabel={m.library_copy_note_reader_collapse_location()}
             />
           )}
         </Fact>
-        <Fact label={m.library_copy_source()} different={different('source')} compared={compared}>
-          {copy.source === null ? (
-            <MissingObservation />
-          ) : (
+        <Fact label={m.library_copy_source()} different={different('source')}>
+          {copy.source === null ? null : (
             <CopyTextReader
-              label={m.library_copy_source()}
               value={copy.source}
               expandLabel={m.library_copy_note_reader_expand_source()}
               collapseLabel={m.library_copy_note_reader_collapse_source()}
             />
           )}
         </Fact>
-        <Fact label={m.library_copy_acquired()} different={different('acquiredOn')} compared={compared}>
-          {copy.acquiredOn === null ? (
-            <MissingObservation />
-          ) : (
+        <Fact label={m.library_copy_acquired()} different={different('acquiredOn')}>
+          {copy.acquiredOn === null ? null : (
             <time dateTime={copy.acquiredOn}>{dateText(copy.acquiredOn)}</time>
           )}
         </Fact>
-        <Fact label={m.library_copy_disposed()} different={different('disposedOn')} compared={compared}>
-          {copy.disposedOn === null ? (
-            <MissingObservation />
-          ) : (
+        <Fact label={m.library_copy_disposed()} different={different('disposedOn')}>
+          {copy.disposedOn === null ? null : (
             <time dateTime={copy.disposedOn}>{dateText(copy.disposedOn)}</time>
           )}
         </Fact>
-        <Fact label={m.library_copy_note()} different={different('note')} compared={compared}>
-          {copy.note === null ? (
-            <MissingObservation />
-          ) : (
+        <Fact label={m.library_copy_note()} different={different('note')}>
+          {copy.note === null ? null : (
             <CopyTextReader
-              label={m.library_copy_note()}
               value={copy.note}
               expandLabel={m.library_copy_note_reader_expand_note()}
               collapseLabel={m.library_copy_note_reader_collapse_note()}
             />
           )}
         </Fact>
-        <Fact
-          label={m.library_copy_condition_media()}
-          different={differentCondition('mediaCondition')}
-          compared={compared}
-        >
+        <Fact label={m.library_copy_condition_media()} different={differentCondition('mediaCondition')}>
           {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded' ? (
             copyConditionDisplayText(copy.mediaCondition)
-          ) : (
-            <MissingObservation />
-          )}
+          ) : null}
         </Fact>
-        <Fact
-          label={m.library_copy_condition_packaging()}
-          different={differentCondition('packagingCondition')}
-          compared={compared}
-        >
+        <Fact label={m.library_copy_condition_packaging()} different={differentCondition('packagingCondition')}>
           {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded' ? (
             copyConditionDisplayText(copy.packagingCondition)
-          ) : (
-            <MissingObservation />
-          )}
+          ) : null}
         </Fact>
         <div className="min-w-0 border-t border-border py-3">
           <dt className="sr-only">{m.library_copy_compare_identifiers()}</dt>
@@ -378,41 +333,26 @@ export function CopyInventoryReview({
           >
             {m.library_copy_compare_heading()}
           </h2>
-          {selection.open ? <p className="text-sm text-muted-foreground">{m.library_copy_compare_scope()}</p> : null}
-          <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
+          <p role="status" aria-atomic="true" className={compact ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {m.library_copy_compare_count({ count: selection.count })}
           </p>
         </div>
         <div className="flex min-w-0 flex-wrap gap-2">
-          {!selection.open ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              onClick={selection.show}
-              aria-expanded={false}
-              aria-controls={`${id}-body`}
-            >
-              {m.library_copy_compare_open()}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              onClick={selection.close}
-              aria-expanded={true}
-              aria-controls={`${id}-body`}
-            >
-              {m.library_copy_compare_close()}
-            </Button>
-          )}
           <Button
             type="button"
             variant="outline"
             className={control}
-            hidden={compact}
-            disabled={!selection.count && !selection.retired.length}
+            onClick={selection.open ? selection.close : selection.show}
+            aria-expanded={selection.open}
+            aria-controls={`${id}-body`}
+          >
+            {selection.open ? m.library_copy_compare_close() : m.library_copy_compare_open()}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            hidden={!selection.count && !selection.retired.length}
             onClick={() => {
               selection.reset();
               focusHeading();

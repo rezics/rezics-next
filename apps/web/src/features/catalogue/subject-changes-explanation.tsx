@@ -263,7 +263,7 @@ export function ChangeExplanation({
           )}
         </section>
       )}
-      {summary.kind === 'adoption' && (
+      {summary.kind === 'adoption' && (summary.mode || !!summary.selection?.length) && (
         <section className="space-y-2 text-sm" aria-label={m.changes_recorded({}, o)}>
           <h3 className="font-medium">{m.changes_recorded({}, o)}</h3>
           {summary.mode && (
@@ -296,12 +296,6 @@ export function ChangeExplanation({
               </li>
             ))}
           </ol>
-          {pageHref && onReviewCandidate && !!summary.selection?.length && (
-            <>
-              <p className="text-sm text-muted-foreground">{m.changes_choose_candidate({}, o)}</p>
-              <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
-            </>
-          )}
         </section>
       )}
       <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
@@ -311,7 +305,6 @@ export function ChangeExplanation({
         summary.candidate &&
         summary.property && (
           <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
-            <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
             <CurrentReviewLink
               pageHref={pageHref}
               address={{

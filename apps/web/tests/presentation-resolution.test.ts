@@ -411,7 +411,6 @@ test('presentation editing and published preview put draft meaning first and kee
   );
   const recoveryText = textOutsideDisclosures(recoveryHtml);
   expect(recoveryText).toContain(m.curation_stale());
-  expect(recoveryText).toContain(m.curation_review_stale());
   expect(recoveryText).toContain(m.curation_retry_original());
   expect(recoveryText).toContain(m.curation_reload_head());
   expect(recoveryText).toContain(m.curation_discard());

@@ -209,7 +209,7 @@ export function ProfileAvatar({
           ref={choose}
           type="button"
           variant="outline"
-          className="h-auto max-w-full whitespace-normal break-words min-h-7"
+          className="h-auto min-h-11 max-w-full whitespace-normal break-words"
           disabled={chooseDisabled}
           onClick={() => {
             if (upload.canUpload()) input.current?.click();
@@ -235,7 +235,7 @@ export function ProfileAvatar({
             ref={cancel}
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal break-words min-h-7"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled}
             onClick={() => {
               if (disabled || !upload.canInteract()) return;
@@ -250,7 +250,7 @@ export function ProfileAvatar({
         {state.phase === 'original-only' ? (
           <Button
             type="button"
-            className="h-auto max-w-full whitespace-normal break-words min-h-7"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={chooseDisabled}
             onClick={(event) => {
               if (!upload.canUpload()) return;
@@ -265,7 +265,7 @@ export function ProfileAvatar({
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal break-words min-h-7"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled || waiting}
             onClick={() => {
               if (disabled || waiting || !upload.canInteract()) return;
@@ -281,7 +281,7 @@ export function ProfileAvatar({
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal break-words min-h-7"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled || adviceWaiting}
             onClick={() => {
               if (disabled || adviceWaiting || !upload.canInteract()) return;
@@ -295,7 +295,7 @@ export function ProfileAvatar({
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal break-words min-h-7"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={editDisabled}
             onClick={() => {
               if (!upload.canInteract()) return;

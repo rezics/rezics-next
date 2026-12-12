@@ -12,6 +12,8 @@ import {
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { fullDateTime } from '../threads/byline-time';
 import { HostedBookReaderLink } from '../books/reader/link';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
 import { m } from '../paraglide/messages.js';
@@ -160,9 +162,6 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
       <h3 id={headingId} ref={pageHeading} tabIndex={-1}>
         {m.studio_book_history_heading({}, options)}
       </h3>
-      <p className="studio-help">
-        {inventory ? m.rw_studio_history_help({}, options) : m.studio_book_history_intro({}, options)}
-      </p>
       {state.kind === 'loading' ? <p role="status">{m.studio_book_history_loading({}, options)}</p> : null}
       {state.kind === 'ended' ? <p role="alert">{m.studio_book_history_ended({}, options)}</p> : null}
       {state.kind === 'failed' ? (
@@ -187,7 +186,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
           {state.page.items.length ? (
             <ol className="studio-history-list" aria-label={m.studio_book_history_list({}, options)}>
               {state.page.items.map((entry) => (
-                <li key={entry.revisionId} className="studio-stack min-w-0">
+                <li key={entry.revisionId} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                   <div className="studio-action-row">
                     <strong className="min-w-0 [overflow-wrap:anywhere]">
                       {entry.kind === 'structure'
@@ -197,10 +196,9 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                     {entry.isCurrentDraft ? <span>{m.studio_book_history_current_draft({}, options)}</span> : null}
                     {entry.isCurrentRelease ? <span>{m.studio_book_history_current_release({}, options)}</span> : null}
                   </div>
-                  <NativeTimestamp entry={entry} />
-                  <p className="studio-help studio-break">
-                    {m.studio_book_history_version_value({ revision: entry.revisionId }, options)}
-                  </p>
+                  <time dateTime={entry.createdAt} title={entry.createdAt} className="studio-help me-auto">
+                    {fullDateTime(entry.createdAt, locale)}
+                  </time>
                   <Button
                     type="button"
                     variant="outline"
@@ -246,9 +244,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               >
                 {m.studio_book_history_older({}, options)}
               </Button>
-            ) : (
-              <p className="studio-help">{m.studio_book_history_complete({}, options)}</p>
-            )}
+            ) : null}
             <Button
               type="button"
               variant="ghost"
@@ -291,20 +287,20 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                   {m.revision_history_close_inspector({}, options)}
                 </Button>
               </div>
-              <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
-              <dl className="studio-break">
-                <dt>{m.studio_book_catalogue({}, options)}</dt>
-                <dd>{state.selection.entry.catalogueId}</dd>
-                <dt>{m.studio_book_history_version({}, options)}</dt>
-                <dd>{state.selection.entry.revisionId}</dd>
-                {state.selection.entry.sourceRevisionId ? (
-                  <>
-                    <dt>{m.studio_book_history_source({}, options)}</dt>
-                    <dd>{state.selection.entry.sourceRevisionId}</dd>
-                  </>
-                ) : null}
-              </dl>
-              <NativeTimestamp entry={state.selection.entry} />
+              <details className="studio-technical" key={state.selection.entry.revisionId}>
+                <NativeDisclosureSummary>{m.catalogue_technical_details({}, options)}</NativeDisclosureSummary>
+                <dl className="studio-help studio-break">
+                  <dt>{m.studio_book_catalogue({}, options)}</dt>
+                  <dd>{state.selection.entry.catalogueId}</dd>
+                  {state.selection.entry.sourceRevisionId ? (
+                    <>
+                      <dt>{m.studio_book_history_source({}, options)}</dt>
+                      <dd>{state.selection.entry.sourceRevisionId}</dd>
+                    </>
+                  ) : null}
+                </dl>
+                <time dateTime={state.selection.entry.createdAt}>{state.selection.entry.createdAt}</time>
+              </details>
               {inventory && state.selection.kind === 'ready' && visit.canCheckReader(state.selection) ? (
                 <HistoryReaderLink visit={visit} selection={state.selection} />
               ) : null}
@@ -363,15 +359,6 @@ function HistoryReaderLink({ visit, selection }: { visit: HostedHistoryVisit; se
   );
 }
 
-function NativeTimestamp({ entry }: { entry: HostedHistoryEntry }) {
-  // Keep microseconds and the native offset; Date formatting would silently truncate precision.
-  return (
-    <time className="studio-help studio-break" dateTime={entry.createdAt}>
-      {entry.createdAt}
-    </time>
-  );
-}
-
 function HistorySelection({
   selection,
   onRetry,
@@ -401,7 +388,9 @@ function HistorySelection({
   const emptyVersion = cursor === null && page.nextCursor === null && page.items.length === 0;
   return (
     <div className="studio-stack">
-      <p className="studio-help">{m.studio_book_history_outline_help({}, options)}</p>
+      {page.items.length && (cursor !== null || page.nextCursor !== null) ? (
+        <p className="studio-help">{m.studio_book_history_outline_help({}, options)}</p>
+      ) : null}
       {page.items.length ? (
         <HistoryOutline page={page} title={versionTitle(selection.entry)} />
       ) : (
@@ -457,7 +446,20 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
               <>
                 <strong className="studio-break">{item.title}</strong>
                 {item.kind === 'chapter' ? (
-                  <dl className="studio-help studio-break">
+                  <p className="studio-help">
+                    {releaseSelectionCopy[options.locale].defaultLanguage} ·{' '}
+                    <bdi>{item.selectedLanguage ?? releaseSelectionCopy[options.locale].unlabelledLanguage}</bdi>
+                  </p>
+                ) : (
+                  <p className="studio-help">{m.book_reader_part({}, options)}</p>
+                )}
+              </>
+            )}
+            <details className="studio-technical">
+              <NativeDisclosureSummary>{m.catalogue_technical_details({}, options)}</NativeDisclosureSummary>
+              <dl className="studio-help studio-break">
+                {item.availability !== 'unavailable' && item.kind === 'chapter' ? (
+                  <>
                     <dt>
                       {'documentId' in item.target
                         ? bookDocumentCopy[options.locale].document
@@ -466,28 +468,20 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
                     <dd>
                       <bdi>{hostedTargetId(item.target)}</bdi>
                     </dd>
-                    <dt>{releaseSelectionCopy[options.locale].defaultLanguage}</dt>
-                    <dd>
-                      <bdi>{item.selectedLanguage ?? releaseSelectionCopy[options.locale].unlabelledLanguage}</bdi>
-                    </dd>
                     <dt>{m.studio_book_history_pinned({}, options)}</dt>
                     <dd>{item.target.revisionId}</dd>
                     <dt>{m.studio_revision_digest({}, options)}</dt>
                     <dd>{item.target.sha256}</dd>
-                  </dl>
-                ) : (
-                  <p className="studio-help">{m.book_reader_part({}, options)}</p>
-                )}
-              </>
-            )}
-            <dl className="studio-help studio-break">
-              <dt>{m.studio_book_history_occurrence({}, options)}</dt>
-              <dd>{item.occurrenceId}</dd>
-              <dt>{m.studio_book_history_parent({}, options)}</dt>
-              <dd>{item.parentId ?? m.studio_book_history_none({}, options)}</dd>
-              <dt>{m.studio_book_history_position({}, options)}</dt>
-              <dd>{item.position}</dd>
-            </dl>
+                  </>
+                ) : null}
+                <dt>{m.studio_book_history_occurrence({}, options)}</dt>
+                <dd>{item.occurrenceId}</dd>
+                <dt>{m.studio_book_history_parent({}, options)}</dt>
+                <dd>{item.parentId ?? m.studio_book_history_none({}, options)}</dd>
+                <dt>{m.studio_book_history_position({}, options)}</dt>
+                <dd>{item.position}</dd>
+              </dl>
+            </details>
           </div>
         </li>
       ))}

@@ -11,7 +11,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@rezics/ui/shadcn/empty';
+import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -313,20 +313,13 @@ export function ContextDirectoryView({
         : input.query
           ? m.ctxw_no_matches({}, o)
           : m.ctxw_empty({}, o);
-  const emptyHelp =
-    page?.kind === 'ready' && page.value.next
-      ? m.ctxw_empty_page_help({}, o)
-      : input.cursor
-        ? m.ctxw_empty_final_page_help({}, o)
-        : m.ctxw_empty_help({}, o);
   return (
     <article className={width} aria-busy={!data}>
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-56 space-y-1.5">
+        <div className="min-w-0 flex-1 basis-56">
           <PageHeading ref={heading} tabIndex={-1}>
             {m.ctxw_title({}, o)}
           </PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_intro({}, o)}</p>
         </div>
         <div className="grid justify-items-start gap-2 sm:max-w-64">
           {canCreate ? (
@@ -429,7 +422,6 @@ export function ContextDirectoryView({
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{emptyTitle}</EmptyTitle>
-            <EmptyDescription>{emptyHelp}</EmptyDescription>
           </EmptyHeader>
           {input.query ? (
             <a
@@ -653,12 +645,7 @@ export function ContextCreateView({
         <PageHeading lang={createdName?.lang ?? undefined} dir="auto">
           {createdName?.text || m.ctxw_create({}, o)}
         </PageHeading>
-        {!created ? (
-          <>
-            <CreationPermission actions={actions} locale={locale} />
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_create_help({}, o)}</p>
-          </>
-        ) : null}
+        {!created && <CreationPermission actions={actions} locale={locale} />}
       </header>
       <MutationFeedback intent={intent} locale={locale} />
       {created ? (
@@ -808,7 +795,7 @@ function SubjectJourney({
 }: {
   id: string;
   locale: string;
-  search?: EntityPickerSearch;
+  search: EntityPickerSearch;
   restoreChoice?: SubjectChoiceReader;
   directoryScope?: DirectoryScope;
 }) {
@@ -827,9 +814,8 @@ function SubjectJourney({
     pending.current = null;
     setChoice((previous) => (previous?.kind === 'loading' ? null : previous));
   }
-  const canSearch = !!search;
   useLayoutEffect(() => {
-    if (!router || !directoryScope || !canSearch) return;
+    if (!router || !directoryScope) return;
     const controller = new AbortController();
     const entry = router.history.location.state.__TSR_key;
     const live = () => !controller.signal.aborted && current() && entry === router.history.location.state.__TSR_key;
@@ -859,7 +845,7 @@ function SubjectJourney({
       controller.abort();
       if (pending.current === controller) pending.current = null;
     };
-  }, [current, router, directoryScope, canSearch, detail, id, restoreChoice]);
+  }, [current, router, directoryScope, detail, id, restoreChoice]);
   const selected = useId();
   const o = options(locale);
   const subject = choice && choice.kind !== 'loading' ? choice.subject : undefined;
@@ -879,27 +865,24 @@ function SubjectJourney({
       onCompositionStartCapture={cancelRestore}
     >
       <h2 className="text-xl font-semibold">{m.rw_curation_review_subject({}, o)}</h2>
-      <p className="text-sm text-muted-foreground">{m.ctxw_subjects_help({}, o)}</p>
-      {search ? (
-        <EntityPicker
-          search={search}
-          value={subject ? [subject] : []}
-          onValueChange={([next]) => {
-            if (!current()) return;
-            cancelRestore();
-            setChoice(next ? { kind: 'selected', subject: next } : null);
-          }}
-          label={m.ctxw_choose_subject({}, o)}
-          placeholder={m.ctxw_choose_subject({}, o)}
-          src={(id, variant) => `/media/images/${id}/${variant}`}
-        />
-      ) : null}
+      <EntityPicker
+        search={search}
+        value={subject ? [subject] : []}
+        onValueChange={([next]) => {
+          if (!current()) return;
+          cancelRestore();
+          setChoice(next ? { kind: 'selected', subject: next } : null);
+        }}
+        label={m.ctxw_choose_subject({}, o)}
+        placeholder={m.ctxw_choose_subject({}, o)}
+        src={(id, variant) => `/media/images/${id}/${variant}`}
+      />
       {choice?.kind === 'loading' && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.rwctxrestore_loading({}, o)}
         </p>
       )}
-      {search && subject && review ? (
+      {subject && review ? (
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
           <div id={selected} role="status" className="min-w-0 flex-1 basis-40">
             <p
@@ -1059,16 +1042,29 @@ export function ContextDetailView({
             </section>
           ) : null}
           {current.context ? (
-            <div className="grid min-w-0 gap-6 @min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8">
-              <SubjectJourney
-                key={`${id}:${locale}`}
-                id={id}
-                locale={locale}
-                {...(canChoose && search ? { search } : {})}
-                {...(restoreChoice ? { restoreChoice } : {})}
-                {...(directoryScope ? { directoryScope } : {})}
-              />
-              <div className="min-w-0 border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0">
+            <div
+              className={cn(
+                'grid min-w-0 gap-6',
+                canChoose && '@min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8',
+              )}
+            >
+              {canChoose && search && (
+                <SubjectJourney
+                  key={`${id}:${locale}`}
+                  id={id}
+                  locale={locale}
+                  search={search}
+                  {...(restoreChoice ? { restoreChoice } : {})}
+                  {...(directoryScope ? { directoryScope } : {})}
+                />
+              )}
+              <div
+                className={cn(
+                  'min-w-0',
+                  canChoose &&
+                    'border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0',
+                )}
+              >
                 <CapturedSettings
                   locale={locale}
                   captured={{ settings: current.context.settings, defaults: current.context.defaults }}

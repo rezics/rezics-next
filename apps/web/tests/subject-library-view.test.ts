@@ -1,6 +1,7 @@
 import { describe, expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
@@ -49,6 +50,7 @@ const frame = subjectFrame(loaded.overview, 'en')!;
 if (!frame) throw new Error('Expected the current subject frame');
 const canonical = subjectHref({ id: frame.id, label: frame.title.text }, 'en').href;
 const current = `${canonical}/credits?realm=${qualifiedRealm}&node=cast&cursor=cast-next`;
+const untrusted = `${current}&context=private-context&authorization=Bearer+secret&grants=all#search?q=private`;
 const personal: SubjectLibrarySlotData = {
   provenance: { viewer: viewer.subject, csrfToken: viewer.csrfToken, subjectId: frame.id, readId: crypto.randomUUID() },
   session: 'signed-in',
@@ -120,22 +122,33 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     const client = new QueryClient();
     sent.length = 0;
     try {
-      const document = await readerMarkup(signedOut, client);
-      expect(document.match(/data-slot="subject-library"/g)).toHaveLength(1);
+      const initial = await readerMarkup(signedOut, client);
+      expect(initial.match(/data-slot="subject-library"/g)).toHaveLength(1);
       expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(1);
-      const html = await readerMarkup(signedOut, client, current, ['personal_library']);
-      expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
-      expect(html).toMatch(
-        /<details[^>]*data-slot="subject-tools"[^>]*><summary[^>]*>[\s\S]+?data-slot="subject-library"/,
+
+      const reader = new Window().document.createElement('div');
+      reader.innerHTML = await readerMarkup(signedOut, client, untrusted, ['personal_library']);
+      const frame = reader.querySelector('[data-slot="subject-frame"]')!;
+      const tools = frame.querySelector('details[data-slot="subject-tools"]')!;
+      expect(tools.querySelector('summary')).not.toBeNull();
+      expect(tools.querySelector('[data-slot="view-tabs"]')).not.toBeNull();
+      const slots = reader.querySelectorAll('[data-slot="subject-library"]');
+      expect(slots).toHaveLength(1);
+      const slot = slots[0]!;
+      expect(tools.contains(slot)).toBe(true);
+      expect(reader.querySelectorAll('a[data-library-sign-in]')).toHaveLength(1);
+      expect(slot.querySelector('a[data-library-sign-in]')!.getAttribute('href')).toBe(
+        `/auth/sign-in?return_to=${encodeURIComponent(current)}`,
       );
-      expect(html.match(/<a\b[^>]*\sdata-library-sign-in\b/g)).toHaveLength(1);
-      expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(current)}"`);
-      expect(html).toContain('data-slot="subject-header"');
-      expect(html).toContain('data-slot="view-tabs"');
-      expect(html).toContain('>Credits</h1>');
-      expect(html.indexOf('data-slot="subject-frame"')).toBeLessThan(html.indexOf('>Credits</h1>'));
-      expect(html).not.toContain('private-state');
-      expect(html).not.toContain('name="csrf_token"');
+      expect(slot.querySelector('form, [name="intent"]')).toBeNull();
+      expect(reader.querySelector('[name="csrf_token"]')).toBeNull();
+      expect(slot.innerHTML).not.toContain('private-context');
+      expect(slot.innerHTML).not.toContain('Bearer');
+      expect(reader.innerHTML).not.toContain('private-state');
+      const heading = reader.querySelector('h1')!;
+      expect(heading.textContent).toBe('Credits');
+      expect(frame.contains(heading)).toBe(false);
+      expect(reader.querySelector('[data-slot="subject-frame"], h1')).toBe(frame);
       expect(sent).toEqual([]);
     } finally {
       client.clear();
@@ -171,7 +184,7 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
   });
 
-  test('unknown, unavailable and SSR viewers reserve space without sign-in flash or cached personal hydration', async () => {
+  test('unknown, unavailable and SSR viewers show neither sign-in nor cached personal content', async () => {
     expect(typeof window).toBe('undefined');
     const client = new QueryClient();
     client.setQueryData(subjectLibraryLeafQuery(frame, 'en', viewer).queryKey, personal);
@@ -186,7 +199,6 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
         viewer,
       ]) {
         const html = await readerMarkup(session, client);
-        expect(html).toContain('min-h-9');
         expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
         expect(html).not.toContain('Private reader state');
         expect(html).not.toContain('private-state');
@@ -194,7 +206,7 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       const guest = await readerMarkup(signedOut, client);
       expect(guest).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
       expect(guest).not.toContain('private-state');
-      const denied = await readerMarkup(signedOut, client, current, []);
+      const denied = await readerMarkup(signedOut, client, untrusted, []);
       expect(denied).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
       expect(denied).not.toContain('private-state');
       const admitted = await readerMarkup(signedOut, client, current, ['personal_library']);

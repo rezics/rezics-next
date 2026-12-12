@@ -934,13 +934,15 @@ Decision: Whole-filtered Web add uses an explicit writable curated destination a
 
 Decision: Inline bulk add recovery reads one native outcome page at a time; a new confirmation uses the preview's captured sender, credential and headers with its own key, and uncertain retries retain that entire command.
 
-Web's public download controls admit a detached first-page capture of viewer, native metadata revision and exact
-occurrences, then compare it with current native FULL reads at admission and terminal delivery. Each read uses the
-existing 100-member page bound: two reads examine at most 200 returned members, two Collection headers and at most
-four existing viewer-action/follow point reads. There is no cursor accumulation. The resulting ItemList retains
-occurrence identifiers, permitted notes and order; cancellation retires delivery and retry keeps the same capture.
-Decision: Malformed or noncanonical captured Collection export addresses return unavailable before native reads; valid
-captures retain the exact addressed page and existing public eligibility.
+[Public search metadata](seo.md#metadata) describes the public occurrences. A downloaded ItemList
+also includes their identifiers and preserves permitted curator notes. Markdown includes titles and links only.
+
+Web captures the current reader, address, revision and occurrences when the reader requests a file.
+The native source confirms the same complete window at admission and delivery. Each FULL read has a
+100-member limit. Together they read at most 200 members, two headers and four viewer actions or follow
+states. Malformed and noncanonical addresses stop before native reads. A changed or incomplete window
+produces no file.
+
 Larger, later-page and filtered curated populations remain explicitly unavailable until native durable preparation
 is integrated. Decision: unavailable preparation never falls back to exporting the displayed partial population;
 expired preparation will require a new admitted request. The default Members factory and worker are unavailable
@@ -972,9 +974,9 @@ Decision: Reopened bulk Library removals offer one explicit restore at a time; a
 
 ## Personal portability
 
-The private native export has version 2 coverage for retained entry annotations, accepted source observations and
-live occurrence journals. Its version matrix, omission rules and bounds are owned by [Personal Library export](library-export.md)
-and [Private annotation and occurrence journal export](library-journal-export.md); version 1 remains unchanged.
+[Personal Library export](library-export.md) defines the canonical v1 archive and its 22 sections.
+[Private annotation and occurrence journal export](library-journal-export.md) covers retained annotations,
+accepted source observations and occurrence journals.
 
 Provider-imported date adoption uses the [consumption-date contract](library-import-consumption-dates.md).
 
@@ -984,7 +986,7 @@ Web assembles the versioned artifact after the final manifest. Native edits requ
 immediately denies delivery. Installed Bangumi and unexpired MAL source rows preserve personal evidence and provider identifiers;
 this is neither a full account export nor an automatic restore. The separate [archive review and merge](library-archive-merge.md)
 consumer accepts a completed file, keeps unsupported sections as private evidence and requires current explicit
-mapping before selected entry, label or assignment effects. Reviewed V2 annotation and journal-date adoption is
+mapping before selected entry, label or assignment effects. Reviewed annotation and journal-date adoption is
 specified in [Personal archive annotation and journal recovery](library-archive-personal-fact-recovery.md). Archive confirmation names each ordinal and its native `reviewRevision`; a replaced or mixed review is refused before effects, and accepted retries retain original keys and operands.
 
 ## Indexed filtering and disclosure

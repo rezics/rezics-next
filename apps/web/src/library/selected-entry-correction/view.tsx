@@ -28,6 +28,14 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 
 const button = 'h-auto min-h-7 max-w-full whitespace-normal';
+export function useSelectedEntryCorrectionAccess() {
+  const createAllowed = useOperation('library_entry_annotation_correction.create');
+  const confirmAllowed = useOperation('library_entry_annotation_correction.confirm_item');
+  const readAllowed = useOperation('library_entry_annotation_correction.read');
+  const cancelAllowed = useOperation('library_entry_annotation_correction.cancel');
+  return createAllowed && confirmAllowed && readAllowed && cancelAllowed;
+}
+
 export function SelectedEntryCorrection({
   entries,
   selected,
@@ -43,16 +51,11 @@ export function SelectedEntryCorrection({
 }) {
   const origin = useContext(PersonalShelfOrigin);
   const session = useSession();
-  const createAllowed = useOperation('library_entry_annotation_correction.create');
-  const confirmAllowed = useOperation('library_entry_annotation_correction.confirm_item');
-  const readAllowed = useOperation('library_entry_annotation_correction.read');
-  const cancelAllowed = useOperation('library_entry_annotation_correction.cancel');
   const [visit, setVisit] = useState<{ selection: SelectedEntry[]; current: () => boolean } | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const latest = useRef({ isCurrent, subject: session.subject });
   latest.current = { isCurrent, subject: session.subject };
-  const admitted = createAllowed && confirmAllowed && readAllowed && cancelAllowed;
-  if (!admitted) return null;
+  if (!selected.length && !visit) return null;
   return (
     <div className="min-w-0 space-y-3">
       <Button

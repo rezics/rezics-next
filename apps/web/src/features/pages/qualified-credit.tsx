@@ -1,7 +1,6 @@
 import type { CoverProps } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
 import type { ReactNode } from 'react';
-import { CoverCredit } from '../../shell/cover-credit';
 import { m } from '../../paraglide/messages.js';
 import { relationTargetHref } from './edition-work';
 import type { RowValue } from './overview';
@@ -98,7 +97,6 @@ export function QualifiedCredit({
                 })}
               </ul>
             )}
-            <CoverCredit cover={cover.cover} locale={value.locale} />
             {inspection}
           </>
         }

@@ -177,98 +177,96 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
     <>
       <div className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-3 [overflow-wrap:anywhere]">
         <p className="text-sm font-medium">{m.revision_history_loaded({ count: number(summaries.length) })}</p>
-        <p id={helpId} className="text-sm text-muted-foreground">
-          {m.revision_history_loaded_help()}
-        </p>
         <details className="min-w-0 text-sm text-muted-foreground">
           <NativeDisclosureSummary className="inline-flex max-w-full cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {m.revision_history_about()}
           </NativeDisclosureSummary>
           <div className="space-y-2 pt-2">
-            <p>{m.revision_history_privacy_help()}</p>
-            <p>{m.revision_history_provenance_help()}</p>
-            <p>{m.revision_history_return_help()}</p>
+            <p id={helpId}>{m.revision_history_loaded_help()}</p>
+            <p>{m.revision_history_keyboard_help()}</p>
+            {openExactRevision ? <p>{m.revision_history_return_help()}</p> : null}
+            {hasMore ? <p>{m.revision_history_more_help()}</p> : null}
           </div>
         </details>
-        <nav aria-label={m.revision_history_navigator()} aria-describedby={helpId} className="min-w-0 space-y-3">
-          <div className="flex min-w-0 flex-wrap items-end gap-2">
-            <div className="grid min-w-0 flex-1 gap-1">
-              <label htmlFor={`${prefix}-destination`} className="text-sm font-medium">
-                {m.revision_history_choose()}
-              </label>
-              <SharedSelect.Select
-                value={destination || null}
-                items={[
-                  { value: null, label: m.revision_history_choose_placeholder() },
-                  ...summaries.map((summary) => ({
-                    value: String(summary.index),
-                    label: m.thread_history_version({ number: number(summary.index + 1) }),
-                  })),
-                ]}
-                onValueChange={(value) => {
-                  if (ownsInteraction()) setDestination(value ?? '');
-                }}
-              >
-                <SharedSelect.SelectTrigger
-                  id={`${prefix}-destination`}
-                  aria-describedby={helpId}
-                  className="w-full min-w-0 max-w-full"
+        {summaries.length > 1 ? (
+          <nav aria-label={m.revision_history_navigator()} aria-describedby={helpId} className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-end gap-2">
+              <div className="grid min-w-0 flex-1 gap-1">
+                <label htmlFor={`${prefix}-destination`} className="text-sm font-medium">
+                  {m.revision_history_choose()}
+                </label>
+                <SharedSelect.Select
+                  value={destination || null}
+                  items={[
+                    { value: null, label: m.revision_history_choose_placeholder() },
+                    ...summaries.map((summary) => ({
+                      value: String(summary.index),
+                      label: m.thread_history_version({ number: number(summary.index + 1) }),
+                    })),
+                  ]}
+                  onValueChange={(value) => {
+                    if (ownsInteraction()) setDestination(value ?? '');
+                  }}
                 >
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    <SharedSelect.SelectItem value={null}>
-                      {m.revision_history_choose_placeholder()}
-                    </SharedSelect.SelectItem>
-                    {summaries.map((summary) => (
-                      <SharedSelect.SelectItem key={summary.revisionId} value={String(summary.index)}>
-                        {m.thread_history_version({ number: number(summary.index + 1) })}
+                  <SharedSelect.SelectTrigger
+                    id={`${prefix}-destination`}
+                    aria-describedby={helpId}
+                    className="w-full min-w-0 max-w-full"
+                  >
+                    <SharedSelect.SelectValue />
+                  </SharedSelect.SelectTrigger>
+                  <SharedSelect.SelectContent>
+                    <SharedSelect.SelectGroup>
+                      <SharedSelect.SelectItem value={null}>
+                        {m.revision_history_choose_placeholder()}
                       </SharedSelect.SelectItem>
-                    ))}
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
+                      {summaries.map((summary) => (
+                        <SharedSelect.SelectItem key={summary.revisionId} value={String(summary.index)}>
+                          {m.thread_history_version({ number: number(summary.index + 1) })}
+                        </SharedSelect.SelectItem>
+                      ))}
+                    </SharedSelect.SelectGroup>
+                  </SharedSelect.SelectContent>
+                </SharedSelect.Select>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className={navigationAction}
+                disabled={destination === ''}
+                onClick={() => inspect(Number(destination), true)}
+              >
+                {m.revision_history_go()}
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className={navigationAction}
-              disabled={destination === ''}
-              onClick={() => inspect(Number(destination), true)}
-            >
-              {m.revision_history_go()}
-            </Button>
-          </div>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              className={navigationAction}
-              disabled={inspecting === null || inspecting === 0}
-              onClick={() => inspecting !== null && inspect(inspecting - 1, true)}
-            >
-              {m.revision_history_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className={navigationAction}
-              disabled={inspecting === null || inspecting === summaries.length - 1}
-              onClick={() => inspecting !== null && inspect(inspecting + 1, true)}
-            >
-              {m.revision_history_next()}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{m.revision_history_keyboard_help()}</p>
-        </nav>
-        <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+            {inspecting !== null ? (
+              <div className="flex min-w-0 flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={navigationAction}
+                  disabled={inspecting === 0}
+                  onClick={() => inspect(inspecting - 1, true)}
+                >
+                  {m.revision_history_previous()}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={navigationAction}
+                  disabled={inspecting === summaries.length - 1}
+                  onClick={() => inspect(inspecting + 1, true)}
+                >
+                  {m.revision_history_next()}
+                </Button>
+              </div>
+            ) : null}
+          </nav>
+        ) : null}
+        <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="sr-only">
           {inspecting === null
             ? m.revision_history_none()
             : m.revision_history_inspecting({ number: number(inspecting + 1), count: number(summaries.length) })}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {hasMore ? m.revision_history_more_help() : m.revision_history_end()}
         </p>
       </div>
       <ol
@@ -305,9 +303,13 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
               {...(openExactRevision ? { openExactRevision } : {})}
               onInspect={() => inspect(summary.index)}
               onCollapse={() => collapse(summary.index)}
-              onNavigate={() => {
-                if (ownsInteraction()) document.getElementById(`${prefix}-destination`)?.focus();
-              }}
+              onNavigate={
+                summaries.length > 1
+                  ? () => {
+                      if (ownsInteraction()) document.getElementById(`${prefix}-destination`)?.focus();
+                    }
+                  : undefined
+              }
             />
           );
         })}

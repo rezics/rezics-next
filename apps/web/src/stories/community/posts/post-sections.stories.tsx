@@ -158,7 +158,7 @@ async function visit({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(canvas.getByRole('button', { name: m.post_sections_title() }));
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(canvas.getByRole('button', { name: m.post_sections_title() })).toHaveFocus());
-  await userEvent.click(canvas.getByRole('button', { name: m.thread_provenance_heading() }));
+  await userEvent.click(canvas.getByText(m.conversation_post_details(), { selector: 'summary' }));
   await userEvent.click(await canvas.findByRole('link', { name: m.exact_revision_heading() }));
   await canvas.findByRole('heading', { name: m.exact_revision_heading() });
   const immutable = canvasElement.querySelector<HTMLElement>('[data-slot="post-reading-body"]')!;

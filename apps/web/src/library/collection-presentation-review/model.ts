@@ -143,11 +143,6 @@ export function presentationChanges(saved: PresentationSelection, draft: Present
   };
 }
 
-/** Labels stay separate from command identity and never guess a title for absent media. */
-export function loadedCoverSubject(id: string | null, options: readonly LoadedCoverOption[]): LibrarySubject | null {
-  return id === null ? null : (options.find((option) => option.mediaId === id)?.subject ?? null);
-}
-
 export type LoadedCoverAvailability = {
   eligible: number;
   withheld: number;

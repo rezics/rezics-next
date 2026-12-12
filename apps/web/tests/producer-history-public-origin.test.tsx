@@ -231,7 +231,7 @@ test('Organization origin completes three producer windows, exact Retry and corr
     await navigate(`${admittedHref.pathname}${admittedHref.search}`);
     await act(async () => tick());
     expect(router.state.location.pathname).toBe(admittedHref.pathname);
-    expect(host.textContent).toContain(messages.m.producer_history_intro());
+    expect(host.querySelector('h1')?.textContent).toContain(messages.m.producer_history_title());
     expect(producerReads.length).toBe(1);
     expect(producerReads[0]!.data.id).toBe(producerStudioId);
     expect(producerReads[0]!.data.context).toBeUndefined();

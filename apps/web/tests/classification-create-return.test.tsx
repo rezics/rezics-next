@@ -110,7 +110,6 @@ test('a missing classification concept returns to the exact unsent holder and re
       );
     await render(editor());
     await act(async () => button(host, m.facts_edit_field()).click());
-    expect(button(host, m.classification_create_missing())).toBeTruthy();
     await act(async () => button(host, m.classification_create_missing()).click());
     const created = assigned.at(-1);
     expect(created).toContain('/en/catalogue/concept?classificationHandoff=');
@@ -137,9 +136,10 @@ test('a missing classification concept returns to the exact unsent holder and re
     expect(host.textContent).toContain(
       m.classification_create_created_identity({ label: identity.label, type: identity.type }),
     );
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')?.value ?? '').toBe('');
+    const target = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    expect(target().value).toBe('');
     await act(async () => button(host, m.classification_create_choose()).click());
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')?.value ?? '').toBe(m.subject_value_unlabelled());
+    expect(target().value).toBe(m.subject_value_unlabelled());
     expect(
       [...host.querySelectorAll('button')].some((node) => node.textContent === m.classification_create_choose()),
     ).toBe(false);
@@ -224,6 +224,7 @@ test('independent classification callers keep create-missing off and a cancelled
         }),
       ),
     );
+    expect(button(host, m.classification_create_missing()).disabled).toBe(false);
     expect(host.textContent).not.toContain(m.classification_create_choose());
     expect(readClassificationCreateHandoff(token)?.phase).toBe('returned');
   });

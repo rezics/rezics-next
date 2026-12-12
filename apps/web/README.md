@@ -387,8 +387,9 @@ while Web is running and settles the workspace through its normal complete resul
 
 Host and server-independent files keep their own placement. Pure unit tests run directly,
 without the isolated wrapper or a slot, in a wider ten-lane pool configurable with `WEB_UNIT_CHECK_CONCURRENCY`. Both
-pools schedule files by their latest recorded wall time, longest first, and update
-[`check-timings.json`](check-timings.json) after the run. Each isolated test also gets private temporary Cloudflare
+pools start longer files first. Each measured wall time in the ignored `.cache/check-timings.json` overrides
+the corresponding [seed](check-timings.json). A worker reports its own measurements. The parent combines those
+results once, preserving unselected measurements already present in its own workspace. Each isolated test also gets private temporary Cloudflare
 Durable Object state, so parallel servers do not share SQLite data.
 Test Vite processes allocate that state separately under the operating system's temporary directory. `WEB_TEST_STATE_DIR`
 marks an inherited test root; it is not passed to Cloudflare as the instance's database path. A caller that needs one
@@ -484,13 +485,6 @@ The explicit DocumentBody image callback passes that component only its matching
 Its returned derivative variants use the existing authorized Worker download route through `coverSrc`; media source,
 container, ancestry, fence and lifecycle authorization remain independent of edition delivery. The renderer owns
 native media credit and download failure display. Edition permission grants no generic post or image access.
-
-Those original shared media files and Kernel's `content/media-presentation.ts` are absent in this checkout.
-`content-editions/edition-media.tsx` is an isolated consumer boundary using the declared exact DTO/export shapes.
-It resolves only the original shared module when present, using Vite's exact-path module glob and a direct original
-module import for Bun. Until it is present, reads return typed unavailable and the existing localized unavailable
-image remains visible. This boundary adds no native endpoint, permission authority or derivative renderer. Other
-document references retain shared renderer behavior; unresolved mentions reveal no inferred identity.
 
 Cost per visit or manual retry: at most two exact protected edition reads, followed by at most one exact subject point,
 one creator identity point and one shared media batch of at most 32 unique original IDs. Media has no per-image
@@ -1271,29 +1265,21 @@ Each server render and browser session has its own query cache. Public reads sta
 - **Bound:** K/D/R/A = 0; no body buffered; header parsing/sorting depends on header length, not database size
 - **Growth check:** `tests/request-cost.test.ts`: `locale resolution stays within its bound as s grows`
 
-### Search page (`/<locale>/search`)
+### Search in the page header
 
-- **Touches:** In parallel: one `POST /v1/subjects:search` and one `POST /v1/subjects:facets`; the search read asks for
-  descriptions, the reader's language chain (at most four languages) and the properties that give each hit its year
-  (at most four time properties across types, the type's first on a single-type search) plus, for a single-type search,
-  at most two facet properties; the facets read of a single-type search asks for the type's facet properties, and that
-  of a search across types asks for the type counts, so the types are listed by count; active definitions digest
-  cached for 60 s and release cached by digest without expiry
-- Non-English requests send the locale and its related scripts without English; English requests send `en` alone, so the kernel can choose a Japanese original title before falling back to English.
-- **Bound:** 2 K and 0 D per search; result page is at most 100 entries and facet work is bounded to 8 properties × 10
-  values; the response stays O(page size), with each description at most 200 grapheme clusters in at most four languages
-  and at most 3 properties × 3 values per hit, one cover summary per hit and no media call; 0 R/A
-- **Growth check:** `tests/search-facets.test.ts`:
-  `searches read the definitions release once per digest and make two kernel reads each`
-- **Growth check:** `tests/request-languages.test.ts` keeps search and home request counts fixed at 1, 10 and 100
-  matching subjects
+The header opens Search on the current page. A direct `/<locale>/search` visit returns a 307 to localized
+Home with the submitted query in `#search` or `#search-filters`. The fragment belongs to the browser.
+Opening a result or returning to the host preserves each page’s own position.
 
-### Top rated search
+A public mixed search makes one anonymous `POST /v1/subjects:search` for a `discovery-v1` window. It asks
+for up to 10 hits, a kind window of 8, descriptions and the selected language chain. It needs no per-hit
+reads. A stale result or kind cursor permits one restart without either cursor. Top rated sends
+`sort: rating` with the same query and filters. A missing score stays absent.
 
-- **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
-- **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
-- **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
+`tests/search.test.ts` covers the redirect. `tests/request-cost.test.ts`, `tests/request-languages.test.ts`
+and `tests/search-rating-sort.test.ts` cover request bounds, language selection and cursor recovery.
+`tests/header-search-composition.test.tsx` and `tests/search-results.test.ts` cover the header, result
+destinations and keyboard return.
 
 ### Suggestions (shell typeahead)
 
@@ -1462,10 +1448,10 @@ original Subject view.
 
 ### Page authors
 
-- **Touches:** one `GET /v1/accounts?ids=` per thread or board page view, for the page's distinct author ids.
-- **Bound:** at most 1 K per page view (0 when the page has no authors) whatever the number of posts, threads or
-  authors on it (at most 100 ids, one call); 0 D, R and A.
-- **Growth check:** `tests/bylines-cost.test.ts`: a thread or board page reads its authors in one request at every size
+A Thread reading page includes the visible post authors. The reader does not fetch each profile.
+The discussion list batches distinct current authors once per page. Hidden posts and replaced sessions
+cannot contribute stale names. See [thread reads](tests/threads-read.test.ts),
+[continuation](tests/thread-reading.test.ts) and [discussion journeys](tests/native/native-discussion.host.test.ts).
 
 ### Reaction
 
@@ -2115,19 +2101,12 @@ contract, media import credit type and the existing Worker `coverSrc` route.
 Local verification: `bun run --cwd apps/web typecheck` passed with no type errors in 1,146 files. Acceptance,
 native, browser and screenshot checks were not run under the minimal verification contract.
 
-### Post edit
+### Editing, deleting and restoring a post
 
-- **Touches:** One `POST /v1/posts/<id>/revisions`/K after the session read; send the current revision in `If-Match`
-  and render the returned post. A stale head gets one `GET /v1/posts/<id>`/K so the author can choose to load it.
-- **Bound:** Exactly 1 K for a successful edit and at most 1 additional K after a 412; ≤1 D; 0 R/A; constant as
-  the thread's post count grows
-- **Growth check:** `tests/post-editing-cost.test.ts`: `post edits keep K/D/R/A fixed as post data grows`
-
-### Post delete
-
-- **Touches:** One `DELETE /v1/posts/<id>`/K after the session read; preserve the erased post's thread slot.
-- **Bound:** Exactly 1 K and ≤1 D; 0 R/A; constant as the thread's post count grows
-- **Growth check:** `tests/post-editing-cost.test.ts`: `post deletions keep K/D/R/A fixed as post data grows`
+An edit submits one conditional revision. A stale head may add a read of that post to offer the current
+revision without losing the draft. Deleting preserves the thread slot. Restore uses a separate command key
+that remains stable across an uncertain response. The [writing checks](tests/posting.test.ts) and
+[Undo checks](tests/post-delete.test.ts) cover those requests and conflict paths.
 
 ### Reply image
 
@@ -2166,10 +2145,10 @@ named for this recovery surface, and none was needed.
   apart from `mediaIds` (at most 32)
 - **Bound:** Per image, 1 reserve K, ≤2 K and ≤1 R for the put, and ≤32 state-read K, each behind ≤1 D; waits start at
   250 ms and double to at most 2 s, stopping by 60 s. The reply and thread creation each remain ≤1 K write
-- **Growth check:** `tests/composer-media.test.ts`:
-  `a member adds an image to a reply, which uploads through the site and is sent with its media id` records the reserve,
-  the put, the state reads and `mediaIds`
-  `tests/new-thread-media-cost.test.ts`: `a new thread's opening image keeps K/D/R/A fixed as stored media grows`
+[Copied images](tests/composer-reupload.test.ts) cover paste and ownership in new and edited posts.
+[Upload recovery](tests/thread-upload.test.ts) and [media recovery](tests/thread-media-recovery.test.ts)
+cover reservation reuse, retirement and unavailable reads. [Opening image cost](tests/new-thread-media-cost.test.ts)
+covers the request bound as stored media grows.
 
 ### Subject page (`/<locale>/subjects/<id>`)
 
@@ -2303,18 +2282,14 @@ Full subject views page through their owner list read with the first page's para
 - **Bound:** ≤2 K (`pages:read`) and ≤1 D for a view page, plus 1 K more for the reader session when signed in; the
   kernel behind each read is one subject read plus the document's planned reads (at most 16, cost 128); 0 R/A. A full
   view reads one page at the component's `limit` (at most 24), so rendering stays O(limit × sections) plus O(s)
-- **Growth check:** `tests/subject-views.test.ts`: `the host renders a tab bar of the views that have data in the documented order, with counts, scrolling on phones without wrapping`; the preview bounds of
-  `tests/subject-data-components.test.ts`
+The Book overview leads with the reading. Its More menu keeps secondary views and their disclosed counts.
+Each named page links back to the work before its own heading. Its compact identity, admitted destinations and
+edition links reuse the supplied overview data. A withheld count cannot establish an empty view.
 
-### Subject view frame (every `/<locale>/subjects/<id>/<view>` and `/relations`)
-
-- **Touches:** Nothing beyond the reads above: the compact header (xs cover, title, original title, type, date) and
-  the view tabs are built from the overview page read the view already makes. The Relations view takes its subject
-  from that overview page read (`POST /v1/pages:read`) instead of `GET /v1/subjects/<id>`, so its request count is
-  unchanged; type frame and relation labels come from the cached definitions
-- **Bound:** A constant number of fields of one subject, however large it is; the same ≤2 K for a view page and 2 K
-  for Relations; 0 R/A
-- **Growth check:** `tests/subject-view-frame.test.ts`: `the compact header and tabs render without JavaScript and add no kernel read beyond what the view already makes`
+`tests/subject-views.test.ts` covers the Book, Screen and general navigation choices.
+`tests/subject-view-frame.test.ts` covers the compact return and the named Realm view.
+`tests/subject-reading-composition.test.tsx` covers public rating recovery and the editions cursor.
+`tests/subject-data-components.test.ts` covers preview bounds.
 
 ### Agent page (`/<locale>/@<handle>` and `/<locale>/@<handle>/<view>`)
 
@@ -2735,7 +2710,7 @@ The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/p
 opens through the Collection route and AppShell. The [Collection Editor stories](src/stories/library/collections/collection-editor.stories.tsx)
 include the workbench and add-occurrence outcomes under one catalogue entry.
 
-`Pages/Library/Collections` and Collection page stories remain actual component compositions. Menu Edit, keyboard
+`Lists/Collections/Collection Page` uses the live Collection components. Menu Edit, keyboard
 reorder, selection, note, Save, Cancel and shared filter opening use real play interactions. Dynamic Rule demonstrates
 the current immutable built-in and its actual view filter; saved rule editing awaits its producer.
 `tests/collection-browse-editor.test.ts` is the focused stack-free presenter/fake regression, including native-total

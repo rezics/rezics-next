@@ -662,7 +662,6 @@ function QuotationVisitView({
             ) : null
           }
         />
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.quotation_intro({}, o)}</p>
       </header>
       {loading && <p role="status">{m.quotation_loading({}, o)}</p>}
       {error && (

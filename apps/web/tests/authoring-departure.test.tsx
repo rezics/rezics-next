@@ -163,11 +163,11 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   };
   const click = async (label: string) => act(async () => user.click(button(label)));
   const textbox = (label: string) =>
-    [...window.document.querySelectorAll<HTMLElement>('[role="textbox"]')].find(
-      (item) => item.getAttribute('aria-label') === label,
+    [...window.document.querySelectorAll<HTMLElement>('[role="textbox"][contenteditable="true"]')].find(
+      (item) => item.getAttribute('aria-label') === label && item.getAttribute('aria-readonly') === 'false',
     );
   const typeBody = async (label: string, content: string) => {
-    await settle(() => textbox(label)?.classList.contains('ProseMirror') === true);
+    await settle(() => !!textbox(label));
     await act(async () => {
       await user.click(textbox(label)!);
       await user.keyboard(content);
@@ -185,9 +185,7 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   try {
     await router.load();
     await act(async () => root.render(createElement(RouterProvider, { router })));
-    await settle(
-      () => titleInput() !== null && textbox(m.thread_new_body_label())?.classList.contains('ProseMirror') === true,
-    );
+    await settle(() => titleInput() !== null && !!textbox(m.thread_new_body_label()));
     expect(beforeUnloadIsBlocked()).toBe(false);
     await act(async () => user.type(titleInput()!, 'An unsaved opening'));
     await typeBody(m.thread_new_body_label(), 'A structured opening paragraph.');
@@ -239,7 +237,7 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
     expect(dialog()).toBeNull();
 
     await act(async () => router.navigate({ href: '/reply' }));
-    await settle(() => textbox(m.thread_reply_label())?.classList.contains('ProseMirror') === true);
+    await settle(() => !!textbox(m.thread_reply_label()));
     expect(beforeUnloadIsBlocked()).toBe(false);
     await click('Leave conversation');
     await settle(() => router.state.location.pathname === '/inbox');

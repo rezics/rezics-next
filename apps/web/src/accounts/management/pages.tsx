@@ -518,7 +518,9 @@ function Responsibilities({
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">{m.managed_no_responsibilities()}</p>
+          <p className="text-muted-foreground">
+            {page.next ? m.settings_managed_no_responsibilities_page() : m.managed_no_responsibilities()}
+          </p>
         )}
         <WindowControls navigation={navigation} cursor={page.next} field="operatorsCursor" cursors={cursors} />
       </ContentSectionBody>
@@ -717,6 +719,16 @@ export function AccountManagementPage({
   const value = page.value;
   if (value.account.kind === 'organization')
     return <OrganizationManagement page={page} cursors={cursors} navigation={navigation} retry={retry} />;
+  const actions = page.authNavigation?.accountId === value.account.id ? page.authNavigation.actions : undefined;
+  const links = (['rename', 'transfer'] as const).flatMap((name) => {
+    const action = actions?.[name];
+    if (action?.state !== 'available') return [];
+    return [
+      <a key={name} className={actionClass} href={action.href}>
+        {name === 'rename' ? m.managed_actions_rename() : m.managed_actions_transfer()}
+      </a>,
+    ];
+  });
   const deletion = value.self ? issuerPage(page.issuer, '/account/delete') : null;
   return (
     <Frame title={name(value.account)}>
@@ -735,16 +747,7 @@ export function AccountManagementPage({
           </ContentSectionDescription>
         </ContentSectionHeader>
         <ContentSectionBody data-slot="account-management-identity" className="grid min-w-0 gap-3">
-          {value.account.handle ? (
-            <a
-              className={`${linkClass} text-base font-semibold sm:text-lg`}
-              href={`/${getLocale()}/@${encodeURIComponent(value.account.handle)}`}
-            >
-              @{value.account.handle}
-            </a>
-          ) : (
-            <p>{m.managed_handleless()}</p>
-          )}
+          <AccountProfile account={value.account} className={`${linkClass} text-base font-semibold sm:text-lg`} />
           {value.role ? (
             <p className="flex flex-wrap items-center gap-2">
               {m.managed_your_role()}{' '}
@@ -775,41 +778,20 @@ export function AccountManagementPage({
       <ContentSection>
         <ContentSectionHeader>
           <ContentSectionTitle>
-            <ContentItemHeading level={2}>{m.managed_changes_title()}</ContentItemHeading>
+            <ContentItemHeading level={2}>{m.managed_actions_title()}</ContentItemHeading>
           </ContentSectionTitle>
         </ContentSectionHeader>
         <ContentSectionBody className="space-y-4 text-sm text-muted-foreground">
-          <div className="space-y-2">
+          <nav aria-label={m.managed_actions_title()} className={actionGroupClass}>
             <a className={actionClass} href={managedAccountHref(`/${getLocale()}/settings`, value.account.id)}>
               {m.managed_options()}
             </a>
-            <p>{m.managed_options_guidance()}</p>
-          </div>
-          {page.authNavigation ? (
-            <nav
-              aria-label={m.managed_actions_title()}
-              className={`${actionGroupClass} border-t border-border/70 pt-4`}
-            >
-              {(['rename', 'members', 'transfer'] as const).map((name) => {
-                const action = page.authNavigation!.actions[name];
-                const label =
-                  name === 'rename'
-                    ? m.managed_actions_rename()
-                    : name === 'members'
-                      ? m.managed_actions_members()
-                      : m.managed_actions_transfer();
-                return action.state === 'available' ? (
-                  <a key={name} className={actionClass} href={action.href}>
-                    {label}
-                  </a>
-                ) : null;
-              })}
-            </nav>
-          ) : null}
-          {value.relation && page.authNavigation?.actions.transfer?.state !== 'available' ? (
+            {links}
+          </nav>
+          {value.relation && actions?.transfer.state !== 'available' ? (
             <p>{m.managed_transfer_unavailable()}</p>
           ) : null}
-          <p>{m.managed_operation_status()}</p>
+          <AccountChangeHelp />
           {deletion ? (
             <a className={actionClass} href={deletion}>
               {m.managed_delete_self()}
@@ -821,6 +803,27 @@ export function AccountManagementPage({
         {m.managed_refresh()}
       </Button>
     </Frame>
+  );
+}
+
+function AccountProfile({ account, className }: { account: Identity; className: string }) {
+  if (!account.handle) return <p>{m.managed_handleless()}</p>;
+  if (!account.displayName) return <ProfileLink handle={account.handle} />;
+  return (
+    <a className={className} href={publicProfileHref(account.handle)}>
+      @{account.handle}
+    </a>
+  );
+}
+
+function AccountChangeHelp() {
+  return (
+    <details className="min-w-0 text-sm open:basis-full">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-muted-foreground">
+        {m.managed_changes_title()}
+      </NativeDisclosureSummary>
+      <p className="max-w-prose text-muted-foreground">{m.managed_operation_status()}</p>
+    </details>
   );
 }
 
@@ -860,13 +863,7 @@ function OrganizationManagement({
           <div className="min-w-0 flex-1">
             <PageHeading className="text-2xl sm:text-3xl">{name(account)}</PageHeading>
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
-              {account.handle ? (
-                <a className={quietLink} href={publicProfileHref(account.handle)}>
-                  @{account.handle}
-                </a>
-              ) : (
-                <p>{m.managed_handleless()}</p>
-              )}
+              <AccountProfile account={account} className={quietLink} />
               {role && (
                 <p className="flex min-h-11 flex-wrap items-center gap-2">
                   {m.managed_your_role()}
@@ -885,15 +882,7 @@ function OrganizationManagement({
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             {m.managed_options()}
           </a>
-          <details className="min-w-0 text-sm open:basis-full">
-            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-muted-foreground">
-              {m.managed_changes_title()}
-            </NativeDisclosureSummary>
-            <div className="max-w-prose space-y-2 text-muted-foreground">
-              <p>{m.managed_options_guidance()}</p>
-              <p>{m.managed_operation_status()}</p>
-            </div>
-          </details>
+          <AccountChangeHelp />
         </div>
       </header>
       <div

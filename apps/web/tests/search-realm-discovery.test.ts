@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import { RealmDiscoverySection, type RealmDiscoveryEntry } from '../src/community/realm-discovery';
+import type { RealmDiscoveryEntry } from '../src/community/realm-discovery';
 import { loadRealmDiscovery } from '../src/community/realm-discovery/source';
 import {
   isRealmDiscoverySearch,
@@ -49,19 +49,10 @@ test('the existing empty-query Search page composes the sole Content section wit
       }),
     ),
   );
-  expect(html.match(new RegExp(`<h2[^>]*>${m.header_search_popular_realms()}</h2>`, 'g'))).toHaveLength(1);
-  expect(html).toContain(m.search_facet_retry());
+  expect(html.match(/data-slot="realm-discovery"/g)).toHaveLength(1);
+  expect(html).toContain(m.realm_discovery_popular());
+  expect(html).toContain(m.realm_discovery_retry());
   expect(reads).toBe(0);
-  // The same Content export is the presenter; Search does not own another card implementation.
-  const section = renderToStaticMarkup(
-    createElement(RealmDiscoverySection, {
-      sort: 'popular',
-      state: { kind: 'unavailable' },
-      locale: 'en',
-      onRetry() {},
-    }),
-  );
-  expect(html).toContain(section);
   client.clear();
 });
 
@@ -111,7 +102,7 @@ test('actual queries, selected filters and advanced conditions never turn into g
         }),
       ),
     );
-    expect(html).not.toContain(m.header_search_popular_realms());
+    expect(html).not.toContain('data-slot="realm-discovery"');
     expect(html).toContain('name="q"');
     if (state.filter) expect(html).toContain('name="filter" value="selected native scope"');
     if (state.condition) expect(html).toContain('name="condition"');

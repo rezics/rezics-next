@@ -35,7 +35,12 @@ test('Entitlement shared summaries preserve supplied identity and honest histori
         placeholder: { thumbhash: '', color: '#654321' },
         variants: [{ format: 'webp', width: 96 }],
         focalPoint: null,
-        credit: null,
+        credit: {
+          rightsHolder: 'Illustrator of the purchased edition',
+          via: { name: 'Illustration catalogue', url: 'https://example.test/credits' },
+          license: 'CC BY 4.0',
+          obligations: ['cc:Attribution'],
+        },
       },
     },
   };
@@ -95,6 +100,8 @@ test('Entitlement shared summaries preserve supplied identity and honest histori
     expect(image.getAttribute('src')).toBe('/media/supplied-entitlement-cover/webp-96');
     expect(image.getAttribute('alt')).toBe('');
     expect(image.getAttribute('loading')).toBe('lazy');
+    expect(host.textContent).not.toContain('Illustrator of the purchased edition');
+    expect(host.querySelector('a[href="https://example.test/credits"]')).toBeNull();
     expect(rows[0]!.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(m.benefit_heading());
     expect(rows[1]!.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(m.benefit_heading());
     expect(rows[1]!.querySelector('[data-slot="cover"]')?.getAttribute('aria-hidden')).toBe('true');

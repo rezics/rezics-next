@@ -22,9 +22,6 @@ import {
   resolveEditorAgent,
   searchType,
   walkReadinessUrls,
-  websiteAccessToken,
-  websiteCredentialHeaders,
-  websiteCredentialUrls,
 } from '../scripts/semantic-first-public-native.ts';
 
 const stack = {
@@ -527,38 +524,7 @@ test('the authored catalogue fixture waits for Book Search readiness and returns
   expect(denied.body.code).toBe('platform_closed');
 });
 
-test('editor website credentials POST the issuer Origin and keep native JWKS and definition readiness', async () => {
-  const seen: { url: string; origin: string; cookie?: string }[] = [];
-  const token = await websiteAccessToken(
-    stack.issuer,
-    { email: 'developer@rezics.test', password: 'secret', clientId: 'rezics-website', scope: 'openid' },
-    (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      const cookie = request.headers.get('cookie');
-      seen.push({
-        url: request.url,
-        origin: request.headers.get('origin') ?? '',
-        ...(cookie === null ? {} : { cookie }),
-      });
-      if (new URL(request.url).pathname === '/signin')
-        return new Response('{}', { status: 200, headers: { 'set-cookie': 'session=walk; Path=/' } });
-      return Response.json({ access_token: 'website-token' });
-    }) as typeof fetch,
-  );
-  expect(token).toBe('website-token');
-  expect(websiteCredentialUrls(stack.issuer)).toEqual({
-    signin: `${stack.issuer}/signin`,
-    token: `${stack.issuer}/token`,
-  });
-  expect(websiteCredentialHeaders(stack.issuer)).toEqual({
-    origin: stack.issuer,
-    'content-type': 'application/json',
-  });
-  expect(seen).toEqual([
-    { url: `${stack.issuer}/signin`, origin: stack.issuer },
-    { url: `${stack.issuer}/token`, origin: stack.issuer, cookie: 'session=walk' },
-  ]);
-  expect(seen.some((entry) => entry.url.startsWith(stack.native))).toBe(false);
+test('readiness uses native JWKS and Kernel definitions', () => {
   expect(walkReadinessUrls(stack)).toEqual({
     jwks: `${stack.native}/.well-known/jwks.json`,
     definitions: `${stack.kernel}/v1/definitions`,

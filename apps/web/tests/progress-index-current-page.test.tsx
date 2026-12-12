@@ -1,4 +1,4 @@
-import { selectValue, chooseSelect } from './support/select';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, type ReactNode } from 'react';
@@ -225,7 +225,7 @@ async function mount(initial = page()) {
   };
   const body = within(window.document.body as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document as unknown as Document });
-  const form = () => host.querySelector('form')!;
+  const form = () => host.querySelector('[data-progress-start] form')!;
   const key = () => form().querySelector<HTMLInputElement>('[name="idempotencyKey"]')!.value;
   const total = () => body.getByRole('textbox', { name: m.library_progress_total() }) as HTMLInputElement;
   const beforeUnload = () => {
@@ -561,6 +561,49 @@ test('Current row complete and abandon keep native CAS and uncertain keys, then 
   }
 });
 
+test('start offers only declared modes and units, applying total policy as the pair changes', async () => {
+  const initial = page();
+  initial.progressChoices = [
+    {
+      mode: 'scalar_amount',
+      units: [
+        { id: 'folio-x', label: 'Folio', step: '0.01', total: 'required' },
+        { id: 'ratio-x', label: 'Coverage', step: '0.1', total: 'forbidden' },
+      ],
+    },
+    { mode: 'cursor_position', units: [{ id: 'coordinate-x', label: 'Position', step: 'any', total: 'optional' }] },
+  ];
+  const h = await mount(initial);
+  try {
+    const start = within(h.host.querySelector('[data-progress-start]') as unknown as HTMLElement);
+    const unit = () => start.getByRole('combobox', { name: m.library_progress_unit() });
+    const labels = async () => (await selectOptions(unit())).map((option) => option.textContent?.trim());
+    expect(start.getAllByRole('radio')).toHaveLength(2);
+    expect(await labels()).toEqual(['Folio', 'Coverage']);
+    expect(h.total().required).toBe(true);
+    await chooseSelect(unit(), 'Coverage');
+    expect(start.queryByRole('textbox', { name: m.library_progress_total() })).toBeNull();
+    await act(async () => h.user.click(start.getByRole('radio', { name: m.library_progress_mode_cursor() })));
+    expect(await labels()).toEqual(['Position']);
+  } finally {
+    await h.close();
+  }
+});
+
+test('a missing progress profile keeps existing sessions readable without offering a new one', async () => {
+  const initial = page();
+  initial.progressChoices = undefined;
+  const h = await mount(initial);
+  try {
+    expect(h.host.querySelector('[data-progress-session-id] a[href]')).not.toBeNull();
+    const start = h.host.querySelector('[data-progress-start]')!;
+    expect(start.textContent).toContain(m.library_progress_unsupported());
+    expect(start.querySelector('form')).toBeNull();
+  } finally {
+    await h.close();
+  }
+});
+
 test('start validates required fixed decimals before capture, omits empty optional totals and retries original operands', async () => {
   for (const policy of ['required', 'optional', 'forbidden'] as const) {
     const initial = page();
@@ -615,7 +658,7 @@ test('start validates required fixed decimals before capture, omits empty option
   }
 });
 
-test('admitted window controls wrap, route keyboard focus to the list, and yield to exact returned-row focus', async () => {
+test('admitted window controls distinguish pointer and keyboard navigation and restore exact returned-row focus', async () => {
   const h = await mount(page());
   const moves: { kind: string; keyboard: boolean }[] = [];
   const actions = {
@@ -642,22 +685,16 @@ test('admitted window controls wrap, route keyboard focus to the list, and yield
     await h.show(page(), { cursor: 'native/earlier', windowActions: actions });
     const heading = h.host.querySelector('#progress-index-sessions-heading')!;
     expect(window.document.activeElement).toBe(heading);
-    for (const name of [
-      m.library_progress_index_previous(),
-      m.library_collections_first_page(),
-      m.library_progress_more(),
-      m.library_progress_index_refresh(),
-    ]) {
-      const control = h.body.getByRole('button', { name, exact: true });
-      expect(control.classList.contains('min-h-7')).toBe(true);
-      expect(control.classList.contains('h-auto')).toBe(true);
-      expect(control.classList.contains('max-md:hitbox-[9px]')).toBe(true);
-      expect(control.classList.contains('pointer-coarse:hitbox-[9px]')).toBe(true);
-    }
+    await h.click(m.library_progress_more());
+    await h.click(m.library_progress_index_refresh());
+    expect(moves).toEqual([
+      { kind: 'more', keyboard: false },
+      { kind: 'refresh', keyboard: false },
+    ]);
     const previous = h.body.getByRole('button', { name: m.library_progress_index_previous(), exact: true });
     previous.focus();
     await act(async () => h.user.keyboard('{Enter}'));
-    expect(moves).toEqual([{ kind: 'previous', keyboard: true }]);
+    expect(moves.at(-1)).toEqual({ kind: 'previous', keyboard: true });
     await h.click(m.library_collections_first_page());
     expect(moves.at(-1)).toEqual({ kind: 'first', keyboard: false });
 

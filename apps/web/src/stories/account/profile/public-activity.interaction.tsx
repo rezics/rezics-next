@@ -114,15 +114,8 @@ export const refusedSaveRecovery: Story = {
     });
 
     const saveActivity = canvas.getByRole('button', { name: m.settings_profile_save_activity() });
-    await expect(saveActivity).toHaveClass('min-h-11');
-    await expect(saveActivity).toHaveClass('h-auto');
-    await expect(saveActivity).toHaveClass('w-full');
-    await expect(saveActivity).toHaveClass('max-w-sm');
-    await expect(saveActivity).toHaveClass('whitespace-normal');
-    await expect(saveActivity).toHaveClass('break-words');
-    await expect(saveActivity).toHaveClass('mt-2');
-    await expect(saveActivity).toHaveClass('focus-visible:ring-3');
-
+    await expect(saveActivity.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(saveActivity.scrollWidth).toBeLessThanOrEqual(saveActivity.clientWidth);
     saveActivity.focus();
     await expect(saveActivity).toHaveFocus();
     await expect(onSave).toHaveBeenCalledTimes(1);

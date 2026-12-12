@@ -153,9 +153,10 @@ export const AnswerReturnInteraction: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
     await expect(jump).toHaveFocus();
 
-    const activity = canvas.getByRole('link', {
-      name: m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
-    });
+    await expect(canvasElement.querySelector('[data-slot="thread-activity"]')).toHaveTextContent(
+      m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
+    );
+    const activity = canvas.getByRole('link', { name: m.thread_posts_heading() });
     activity.focus();
     await userEvent.keyboard('{Enter}');
     const first = canvasElement.querySelector<HTMLElement>(`#post-${questionReplies[0]!.id}`)!;

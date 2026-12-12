@@ -80,6 +80,12 @@ test.each(['discussion', 'review', 'reply'] as const)(
         },
       ],
     });
+    expect(requests.map((url) => url.pathname).sort()).toEqual([
+      '/v1/accounts',
+      `/v1/accounts/${author}/${kind === 'reply' ? 'posts' : 'threads'}`,
+      '/v1/realmAddresses/reader-club',
+      `/v1/realms/${realm}`,
+    ]);
     expect(requests.find((url) => url.pathname === '/v1/accounts')?.searchParams.get('handle')).toBe('alice');
   },
 );
@@ -93,8 +99,7 @@ test.each(['denied', 'retired'] as const)('%s selection reads no author contribu
     new AbortController().signal,
   );
   expect(result.state).toBe(mode === 'retired' ? 'missing-author' : 'missing-realm');
-  expect(requests.some((url) => url.pathname.endsWith('/posts'))).toBeFalse();
-  expect(requests.some((url) => url.pathname.startsWith('/v1/realmAddresses/'))).toBeFalse();
+  expect(requests.map((url) => url.pathname).sort()).toEqual(['/v1/accounts', `/v1/realms/${realm}`]);
 });
 
 test('sparse and invalid continuations retain the chosen Realm, author and kind', async () => {

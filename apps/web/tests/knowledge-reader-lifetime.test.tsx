@@ -1,5 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense, type ReactElement } from 'react';
+import { knowledgeMediaSource } from '@rezics/definitions/knowledge-media';
+import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
 import { installPostReadingDom } from './post-reading-dom';
 import {
@@ -31,6 +33,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 const { readerSessionSource } = await import('../src/reader/lifetime');
 const { sessionQuery } = await import('../src/session/query');
 const sessionState = await import('../src/session/state');
+const mediaServer = await import('../src/knowledge/media-read');
 const transferServer = await import('../src/knowledge/transfer-server');
 const referenceServer = await import('../src/knowledge/reference-server');
 
@@ -123,13 +126,7 @@ async function mount(
     async click(name: string) {
       const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
       expect(button).toBeDefined();
-      const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-      const onClick = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!]?.onClick;
-      expect(typeof onClick).toBe('function');
-      await act(async () => {
-        onClick!();
-        await Promise.resolve();
-      });
+      await act(async () => button!.click());
     },
     async dispose() {
       await act(async () => root.unmount());
@@ -138,6 +135,72 @@ async function mount(
     },
   };
 }
+
+test('only loaded document images contribute sources and withdrawal retires the credit with its image', async () => {
+  const { documentId, revisionId, sourceSha256, publicationId } = knowledgeReadyDocument;
+  const source = knowledgeMediaSource(knowledgeOtherRevisionId, {
+    representation: 'public',
+    documentId,
+    revisionId,
+    sourceSha256,
+    publicationId,
+  });
+  const credit = {
+    rightsHolder: 'Maritime Museum',
+    via: { name: 'Harbour archive', url: 'https://archive.test/harbour' },
+    license: 'CC0-1.0',
+    obligations: [],
+  };
+  const media = spyOn(mediaServer, 'readKnowledgeMediaRequest').mockResolvedValue({
+    state: 'ready',
+    images: [
+      {
+        source,
+        presentation: {
+          id: knowledgeOtherRevisionId,
+          containerId: documentId,
+          digest: 'a'.repeat(64),
+          width: 640,
+          height: 480,
+          variants: [{ format: 'webp', width: 640, height: 480 }],
+          placeholder: null,
+          focalPoint: null,
+          credit,
+        },
+      },
+    ],
+  });
+  const base = fromPlainText(knowledgePublicationText, 'blocks');
+  const body = {
+    ...base,
+    doc: {
+      ...base.doc,
+      content: [
+        ...base.doc.content,
+        { type: 'image', attrs: { id: 'harbour', src: source, alt: 'Ferry at low tide' } },
+      ],
+    },
+  };
+  const visit = visitOf(knowledgeLiveRequest, { state: 'ready', document: { ...knowledgeReadyDocument, body } });
+  const mounted = await mount(visit, knowledgeLiveRequest);
+  try {
+    const image = mounted.host.querySelector('[data-slot="knowledge-image"] img')!;
+    expect(mounted.host.textContent).not.toContain(credit.rightsHolder);
+    await act(async () => {
+      image.dispatchEvent(new Event('load'));
+    });
+    expect(image.closest('figure')?.textContent).not.toContain(credit.rightsHolder);
+    const link = mounted.host.querySelector(`a[href="${credit.via.url}"]`)!;
+    expect(link.closest('section')?.textContent).toContain(credit.rightsHolder);
+    expect(link.closest('section')?.textContent).toContain(credit.license);
+    await mounted.show(visitOf(knowledgeLiveRequest, { state: 'denied', status: 403 }));
+    expect(mounted.host.textContent).not.toContain(credit.rightsHolder);
+    expect(link.isConnected).toBe(false);
+  } finally {
+    media.mockRestore();
+    await mounted.dispose();
+  }
+});
 
 test('sign-in to reuse a public document returns to the exact publication and keeps withdrawal unavailable', async () => {
   const subjectReturn = `/en/subjects/${knowledgeReadyDocument.subjectId}/selected-public-knowledge`;
@@ -395,13 +458,7 @@ test('copy feedback stays on the current citation and a later address drops it',
     (item) => item.textContent?.trim() === m.knowledge_citation_copy(),
   );
   expect(button).toBeDefined();
-  const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-  const onClick = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!]?.onClick;
-  expect(typeof onClick).toBe('function');
-  await act(async () => {
-    onClick!();
-    await Promise.resolve();
-  });
+  await act(async () => button!.click());
   expect(writes).toEqual([`https://site.test${knowledgeCitationHref('en', knowledgeReadyDocument)}`]);
   expect(host.textContent).toContain(m.knowledge_citation_copied());
   await act(async () => {

@@ -89,13 +89,11 @@ test('Overflowing names read locally by touch and keyboard; fitting names keep o
     expect(short!.querySelector('button')).toBeNull();
     expect(text.textContent).toBe(name);
     expect(text.closest('[lang]')?.getAttribute('lang')).toBe('fr');
-    expect(text.className).toContain('whitespace-break-spaces [overflow-wrap:anywhere] line-clamp-2 sm:line-clamp-1');
+    expect(control.getAttribute('aria-expanded')).toBe('false');
     expect(control.closest('a')).toBeNull();
-    expect(control.classList.contains('min-h-11') && control.classList.contains('min-w-11')).toBe(true);
     expect(long!.querySelector('a')?.getAttribute('href')).toBe('/fr/library?label=label-0');
     await act(async () => user.pointer([{ keys: '[TouchA>]', target: control }, { keys: '[/TouchA]' }]));
     expect(control.getAttribute('aria-expanded')).toBe('true');
-    expect(text.className).not.toContain('line-clamp');
     control.focus();
     await act(async () => user.keyboard(' '));
     expect(control.getAttribute('aria-expanded')).toBe('false');

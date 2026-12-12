@@ -177,6 +177,7 @@ test('Default composed member recovery admits only its live reader and preserves
   const { CompositionRender } = await import('../src/features/pages/render');
   const { layoutComponents, PageRoot, pageDefinitions } = await import('../src/features/pages/layout');
   const { sessionQuery } = await import('../src/session/query');
+  const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
@@ -309,7 +310,7 @@ test('Default composed member recovery admits only its live reader and preserves
     });
     await flush();
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(2);
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
 
     // Context replacement retires a delayed success, while the replacement representation can recover.
     context = {
@@ -444,14 +445,10 @@ test('Default composed member recovery admits only its live reader and preserves
     expect(status().textContent).toBe('');
     const continuationStart = nativeCalls.length;
     const trigger = button();
-    expect(trigger.className).toContain('min-h-11');
-    expect(trigger.className).toContain('min-w-11');
-    expect(trigger.className).toContain('whitespace-normal');
-    expect(trigger.className).toContain('focus-visible:outline-2');
     expect(trigger.getAttribute('aria-describedby')).toBe(status().id);
     const release = hold();
     await press(trigger);
-    expect(status().textContent).toBe('Loading more…');
+    expect(status().textContent).toBe(m.subject_relation_loading());
     expect(trigger.getAttribute('aria-disabled')).toBe('true');
     expect(window.document.activeElement).toBe(trigger);
     await press(trigger); // Repeated activation cannot issue another read.
@@ -472,7 +469,7 @@ test('Default composed member recovery admits only its live reader and preserves
       );
     });
     await flush();
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
     expect(status().getAttribute('aria-atomic')).toBe('true');
     expect(window.document.activeElement).toBe(trigger);
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(2);
@@ -485,7 +482,7 @@ test('Default composed member recovery admits only its live reader and preserves
     await setReader('reader-two');
     await flush();
     expect(list().textContent).toContain('The Tale of Genji');
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
 
     const upper = (member: NativeMember): NativeMember => ({
       ...member,
@@ -494,14 +491,14 @@ test('Default composed member recovery admits only its live reader and preserves
     });
     responses.push(page([upper(recording.members[0]!), recording.members[2]!], 'all-duplicates'));
     await press();
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     expect(list().textContent!.indexOf('The Tale of Genji')).toBeLessThan(
       list().textContent!.indexOf('The Little Prince'),
     );
     responses.push(page(recording.members.slice(0, 3).map(upper), 'empty-end'));
     await press();
-    expect(status().textContent).toBe('New visible items in Books: 0. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 0 }));
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     expect(list().textContent).toContain('first-fact');
     expect(list().textContent).toContain('second-fact');
@@ -509,7 +506,9 @@ test('Default composed member recovery admits only its live reader and preserves
     expect(window.document.activeElement).toBe(trigger);
     responses.push(page([], 'other-end'));
     await press(button('other-members'));
-    expect(status('other-members').textContent).toBe('New visible items in Other books: 0. You can load more.');
+    expect(status('other-members').textContent).toBe(
+      m.subject_relation_completed_more({ label: 'Other books', count: 0 }),
+    );
     expect(list('other-members').querySelectorAll('[data-slot="cover-card"]')).toHaveLength(1);
     const finish = hold();
     await press(trigger);
@@ -519,7 +518,7 @@ test('Default composed member recovery admits only its live reader and preserves
       finish(page([], null));
     });
     await flush();
-    expect(status().textContent).toBe('New visible items in Books: 0. End of this list.');
+    expect(status().textContent).toBe(m.subject_relation_completed_end({ label: 'Books', count: 0 }));
     expect(list().querySelector('button')).toBeNull();
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     expect(window.document.activeElement).toBe(otherTrigger);
@@ -584,18 +583,18 @@ test('Default composed member recovery admits only its live reader and preserves
     await press();
     expect(nativeCalls.slice(-2).map(({ input }) => input.continuation?.cursor)).toEqual(['window-32', 'window-32']);
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(34);
-    expect(status().textContent).toBe('New visible items in Books: 0. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 0 }));
     const callsBeforeSparse = nativeCalls.length;
     await flush();
     expect(nativeCalls).toHaveLength(callsBeforeSparse);
     responses.push(page([recording.members[2]!], 'window-32'));
     await press();
-    expect(button().textContent).toBe('Start again');
+    expect(button().textContent).toBe(m.member_window_restart());
     expect(list().textContent).toContain('The Little Prince');
     responses.push(new Error('Restart unavailable'));
     await press();
     expect(nativeCalls.at(-1)?.input.continuation).toBeUndefined();
-    expect(button().textContent).toBe('Start again');
+    expect(button().textContent).toBe(m.member_window_restart());
     responses.push(page([recording.members[2]!], 'restarted-next'));
     await press();
     expect(nativeCalls.at(-1)?.input.continuation).toBeUndefined();
@@ -603,10 +602,10 @@ test('Default composed member recovery admits only its live reader and preserves
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(1);
     expect(list().textContent).not.toContain('Snow Country');
     expect(list().textContent).not.toContain('first-fact');
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
     responses.push(page([recording.members[1]!], 'restarted-next'));
     await press();
-    expect(button().textContent).toBe('Start again');
+    expect(button().textContent).toBe(m.member_window_restart());
     expect(list().textContent).toContain('The Little Prince');
     expect(list().textContent).not.toContain('The Tale of Genji');
     const retiredRestart = hold();
@@ -734,14 +733,14 @@ test('Default composed member recovery admits only its live reader and preserves
       retiredContinuationA(new Error('Retired reader failed'));
     });
     await flush();
-    expect(status().textContent).toBe('Loading more…');
+    expect(status().textContent).toBe(m.subject_relation_loading());
     expect(list().textContent).not.toContain('The Little Prince');
     expect(window.document.activeElement).toBe(replacementTrigger);
     await act(async () => {
       currentContinuationA(page([recording.members[0]!, recording.members[2]!], 'current-a-next'));
     });
     await flush();
-    expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
     expect(list().textContent).toContain('The Little Prince');
     expect(window.document.activeElement).toBe(replacementTrigger);
     for (const boundary of ['reader', 'context', 'node']) {
@@ -784,7 +783,7 @@ test('Default composed member recovery admits only its live reader and preserves
       expect(window.document.activeElement).toBe(currentTrigger);
       responses.push(page([recording.members[0]!, recording.members[2]!], `current-${boundary}`));
       await press(currentTrigger);
-      expect(status().textContent).toBe('New visible items in Books: 1. You can load more.');
+      expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 1 }));
       expect(list().textContent).toContain('The Little Prince');
     }
 
@@ -801,14 +800,14 @@ test('Default composed member recovery admits only its live reader and preserves
         expect(host.querySelector(`[data-node="${document.content[0]!.props.id}"]`)).toBeNull();
         continue;
       }
-      expect(status().textContent).toBe(code === 202 ? 'These results are being prepared.' : '');
+      expect(status().textContent).toBe(code === 202 ? m.public_read_preparing() : '');
       expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength([401, 403, 409].includes(code) ? 0 : 2);
       responses.push(page([], null));
       await press();
       expect(nativeCalls.at(-1)?.input.continuation?.cursor).toBe(
         [401, 403, 409].includes(code) ? undefined : `retained-refusal-${code}`,
       );
-      expect(status().textContent).toContain('0. End of this list.');
+      expect(status().textContent).toBe(m.subject_relation_completed_end({ label: 'Books', count: 0 }));
     }
     document = {
       ...document,

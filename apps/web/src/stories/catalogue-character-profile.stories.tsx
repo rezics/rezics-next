@@ -165,7 +165,7 @@ export const LanguageRowRecovery: Story = {
       'A new traveler',
       '新しい旅人',
     );
-    await retryLanguageRecovery(canvasElement, m.character_create(), m.correction_retry(), observed, {
+    await retryLanguageRecovery(canvasElement, m.character_create(), m.catalogue_create_retry(), observed, {
       type: 'wd:Q95074',
       ...terms,
       statements: {
@@ -322,7 +322,7 @@ export const UncertainRetry: Story = {
     const observed = args.onCreate as ReturnType<typeof createObserver>;
     await expect(observed).not.toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: m.character_create() }));
-    const retry = await canvas.findByRole('button', { name: m.correction_retry() });
+    const retry = await canvas.findByRole('button', { name: m.catalogue_create_retry() });
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeDisabled();
     for (const control of form.querySelectorAll(
       'fieldset input, fieldset textarea, fieldset select, fieldset button',

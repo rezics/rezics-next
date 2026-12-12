@@ -4,13 +4,7 @@ import { renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import { createNavigation, resolveNavigation, type NavigationSession } from '../src/shell/navigation';
 import { threadsNavigation } from '../src/threads/navigation';
-import { catalogueNavigation } from '../src/features/catalogue/navigation';
-import { importReviewNavigation } from '../src/features/import-review/navigation';
-import { communityNavigation } from '../src/community/navigation';
-import { libraryNavigation } from '../src/library/navigation';
-import { contextsNavigation } from '../src/features/contexts/navigation';
-import { zonesNavigation } from '../src/features/zones/manage/navigation';
-import { myLogsNavigation } from '../src/library/my-logs';
+import { siteNavigation as contributions } from '../src/shell/site-navigation';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -19,16 +13,6 @@ const exposure = await import('../src/kernel/exposure');
 const { NavigationLinks, NavigationProvider, defaultNavigation } = await import('../src/shell/navigation-view');
 const { PhoneCreationLinks } = await import('../src/shell/phone-navigation');
 afterAll(() => mock.restore());
-const owners = {
-  catalogueNavigation,
-  importReviewNavigation,
-  communityNavigation,
-  libraryNavigation,
-  contextsNavigation,
-  zonesNavigation,
-  myLogsNavigation,
-};
-const contributions = Object.values(owners).flat();
 const context = { locale: 'en' as const, pathname: '/en/discussions/new' };
 const targets = [
   '/discussions',
@@ -50,13 +34,7 @@ const gates = {
   collections: '/collections/new',
 };
 
-test('root composes every journey owner once, with unique ids and destinations', async () => {
-  const root = await Bun.file(new URL('../src/routes/__root.tsx', import.meta.url)).text();
-  for (const name of Object.keys(owners)) {
-    expect(root.match(new RegExp(`import \\{ ${name} \\}`, 'g'))).toHaveLength(1);
-    expect(root.match(new RegExp(`\\.\\.\\.${name}\\b`, 'g'))).toHaveLength(1);
-  }
-  expect(root).toContain('<AppShell navigation={commerceNavigation}');
+test('the site navigation resolves each journey once and matches whole path segments', () => {
   expect(defaultNavigation.filter((entry) => entry.id === 'content.discussions')).toHaveLength(1);
   const resolved = resolveNavigation(createNavigation([...defaultNavigation, ...contributions]), context);
   expect(resolved.filter(({ path }) => targets.includes(path)).map(({ path }) => path)).toEqual(targets);
@@ -78,7 +56,7 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
   const ui = (session: NavigationSession, phone = false) => (
     <NavigationProvider contributions={contributions}>
       {phone ? (
-        <PhoneCreationLinks actions={[]} pathname={context.pathname} session={session} />
+        <PhoneCreationLinks pathname={context.pathname} session={session} />
       ) : (
         <NavigationLinks context={context} session={session} desktop label="Navigation" />
       )}

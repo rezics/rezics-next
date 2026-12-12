@@ -83,11 +83,11 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       '/fr/editions/new?editionId=draft%2F%E8%8D%89%E7%A8%BF%2B%3Ffrom%3Delse%26x%3D%25%23',
     );
     expect(draftRow.querySelectorAll('a')).toHaveLength(1);
-    expect(draftRow.textContent).toContain(m.edition_identity_date_missing());
+    expect(draftRow.textContent).not.toContain(m.edition_identity_date_missing());
     const withdrawnRow = rows[2]!;
     expect(withdrawnRow.querySelector('h2')?.textContent).toBe(m.edition_identity_withheld());
     expect(withdrawnRow.querySelector('h2')?.getAttribute('lang')).toBeNull();
-    expect(withdrawnRow.querySelector('[role="status"]')?.textContent).toBe(m.edition_identity_recovery());
+    expect(withdrawnRow.textContent).not.toContain(m.edition_identity_recovery());
     expect(withdrawnRow.querySelector('a, button, [data-content-item-slot="actions"]')).toBeNull();
 
     // Fixed facts and the disclosure use the shared raised layer, outside primary navigation.
@@ -102,21 +102,16 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     for (const [index, edition] of [published, draft, withdrawn].entries()) {
       const row = rows[index]!;
       expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect(row.parentElement?.classList.contains('divide-y')).toBe(true);
       expect(
         row.querySelector('li, a a, a button, a summary, h2 a, img, [data-content-item-slot="visual"]'),
       ).toBeNull();
       const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
-      expect(metadata.querySelector('p')?.textContent).toBe(
-        m.creator_editions_version({ version: edition.editionRevision }),
-      );
       const licence = metadata.querySelector('dl')!;
       expect(licence.querySelector('dt')?.textContent).toBe(m.creator_editions_licence());
       expect(licence.querySelector('dd')?.textContent).toBe(edition.licence);
       const details = metadata.querySelector('details')!;
       expect(details.hasAttribute('open')).toBe(false);
       expect(details.querySelector('summary')?.textContent).toBe(m.edition_identity_details());
-      expect(details.querySelector('summary')?.classList.contains('min-h-11')).toBe(true);
       expect([...details.querySelectorAll('dd')].map((entry) => entry.textContent)).toEqual([
         edition.editionId,
         edition.targetSubjectId,
@@ -124,14 +119,12 @@ test('Shared creator edition summaries preserve fixed identity state licence and
         edition.editionRevision,
         edition.sha256,
       ]);
-      expect([...details.querySelectorAll('dd')].every((entry) => entry.classList.contains('select-all'))).toBe(true);
       const disclosureControl = details.closest('[data-slot="list-row-control"]');
       expect(disclosureControl !== null && metadata.contains(disclosureControl)).toBe(true);
       expect(details.closest('a')).toBeNull();
     }
     for (const action of [offer, resume]) {
       expect(action.closest('[data-slot="list-row-control"]')?.getAttribute('data-content-item-slot')).toBe('actions');
-      expect(action.classList.contains('min-h-11')).toBe(true);
       action.focus();
       expect(window.document.activeElement === action).toBe(true);
       expect(action.closest('a') === primary).toBe(false);
@@ -153,9 +146,9 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       primary.getAttribute('href'),
     );
     for (const row of recoveryRows) {
-      expect(row.querySelector('[role="status"]')?.textContent).toBe(m.edition_identity_recovery());
+      expect(row.textContent).not.toContain(m.edition_identity_recovery());
       expect(row.querySelector('h2')?.getAttribute('lang')).toBeNull();
-      expect(row.textContent).toContain(m.edition_identity_date_missing());
+      expect(row.textContent).not.toContain(m.edition_identity_date_missing());
       expect(row.textContent).not.toContain('こころ');
       expect(
         row.querySelector(

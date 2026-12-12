@@ -9,7 +9,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ReconciliationSender } from '../../../checkout/order-reconcile';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { receiptStoryMoney, setMappedCheckoutStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { receiptStoryMoney, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
 import { AppShell } from '../../../shell/shell';
 import {
@@ -285,10 +285,10 @@ export const RecordedMoneyUnavailable: Story = {
 export const MappedCurrentUse: Story = {
   name: 'Buyer, current fixed edition use (constructed responses)',
   beforeEach() {
-    setMappedCheckoutStory(true);
+    setMappedOrderStory(true);
     setEntitlementStoryMode('mapped');
     return () => {
-      setMappedCheckoutStory(false);
+      setMappedOrderStory(false);
       setEntitlementStoryMode('active');
     };
   },
@@ -303,10 +303,10 @@ export const MappedCurrentUse: Story = {
 export const MappedRefundedPage: Story = {
   name: 'Buyer, paid receipt with refunded access (constructed responses)',
   beforeEach() {
-    setMappedCheckoutStory(true);
+    setMappedOrderStory(true);
     setEntitlementStoryMode('mapped-refunded');
     return () => {
-      setMappedCheckoutStory(false);
+      setMappedOrderStory(false);
       setEntitlementStoryMode('active');
     };
   },
@@ -409,8 +409,8 @@ export const ReconciliationRetry: Story = {
 export const MappedFixedEdition: Story = {
   name: 'Buyer, paid fixed edition and access record',
   beforeEach() {
-    setMappedCheckoutStory(true);
-    return () => setMappedCheckoutStory(false);
+    setMappedOrderStory(true);
+    return () => setMappedOrderStory(false);
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,
   async play({ canvasElement }) {

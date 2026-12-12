@@ -25,8 +25,10 @@ const Page = observeLocaleComponent(function Page() {
     </AuthShell>
   );
 });
-const apply = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.auth-locale-actions button')!.click();
-const selectedLabel = (control: Element) => control.querySelector('[data-slot="select-value"]')?.textContent;
+const action = (host: HTMLElement, name: string) =>
+  [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === name);
+const apply = (host: HTMLElement) => action(host, m.auth_locale_apply())!.click();
+const selectedLabel = (control: Element) => control.textContent?.trim();
 
 const shellChoices =
   'real shell offers eight autonyms, stages/cancels with focus, and preserves rapid/restored choices';
@@ -53,24 +55,30 @@ test(shellChoices, async () => {
   );
   await flush(() => document.querySelector<HTMLElement>('[role=option][lang=en]')!.click());
   const control = p.host.querySelector<HTMLButtonElement>('[role=combobox]')!;
-  expect(p.host.querySelector(`label[for="${control.id}"]`)?.textContent).toContain('Language');
+  expect(p.host.querySelector(`label[for="${control.id}"]`)?.textContent).toContain(m.auth_locale_label());
   await chooseLocale(p.host, 'ja');
   expect(getLocale()).toBe('en');
-  await flush(() => p.host.querySelectorAll<HTMLButtonElement>('.auth-locale-actions button')[1]!.click());
+  await flush(() => action(p.host, m.auth_locale_cancel())!.click());
   expect(selectedLabel(control)).toBe(localeNames.en);
   expect(document.activeElement).toBe(control);
   for (const locale of locales) {
+    const current = getLocale();
     await chooseLocale(p.host, locale);
-    if (p.host.querySelector('.auth-locale-actions')) await flush(() => apply(p.host));
+    expect(getLocale()).toBe(current);
+    if (current !== locale) {
+      await flush(() => apply(p.host));
+      expect(document.activeElement).toBe(control);
+    }
     expect(document.documentElement.lang).toBe(locale);
     expect(selectedLabel(control)).toBe(localeNames[locale]);
     expect(p.host.querySelector('h1')?.textContent).toBe(m.auth_login_heading({}, { locale }));
     expect(control).toBe(p.host.querySelector('[role=combobox]'));
   }
   expect(p.calls).toHaveLength(0);
-  expect(document.cookie).toBe(`${cookieName}=es`);
+  const last = locales.at(-1)!;
+  expect(document.cookie).toBe(`${cookieName}=${last}`);
   expect(applyDocumentLocale('../../unsupported')).toBe('unsupported');
-  expect(getLocale()).toBe('es');
+  expect(getLocale()).toBe(last);
   await chooseLocale(p.host, 'ja');
   await chooseLocale(p.host, 'de');
   await flush(() => apply(p.host));
@@ -84,7 +92,8 @@ test(shellChoices, async () => {
   });
   expect(selectedLabel(control)).toBe(localeNames.fr);
   expect(document.cookie).toBe(`${cookieName}=fr`);
-  expect(p.host.querySelector('.auth-locale-actions')).toBeNull();
+  expect(action(p.host, m.auth_locale_apply())).toBeUndefined();
+  expect(action(p.host, m.auth_locale_cancel())).toBeUndefined();
   expect(p.calls).toHaveLength(0);
 });
 

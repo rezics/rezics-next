@@ -1,4 +1,3 @@
-import { CoverCredit } from '../shell/cover-credit';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
@@ -8,7 +7,6 @@ import {
   fallbackListFactProperties,
   fallbackListPresentation,
   parseListPresentation,
-  needsImageCredit,
   sharedRatio,
   type CoverRatio,
   type ListPresentation,
@@ -286,11 +284,7 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        typeName.text ||
-        date !== undefined ||
-        aliases?.length ||
-        facts.length > 0 ||
-        needsImageCredit(cover?.credit) ? (
+        typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
           <>
             <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
             {aliases?.length ? (
@@ -346,7 +340,6 @@ export function ResultRow({
                 />
               </p>
             ) : null}
-            <CoverCredit cover={cover} locale={locale} />
           </>
         ) : null
       }

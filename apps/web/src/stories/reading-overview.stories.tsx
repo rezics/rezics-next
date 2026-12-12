@@ -121,8 +121,12 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       if (state === 'rich') {
         await canvas.findByText('A quiet story with a lasting afterglow');
         const fourthReview = canvas.queryByText('Notes for a second visit');
-        if (domain === 'book') await expect(fourthReview).toBeVisible();
-        else await expect(fourthReview).not.toBeInTheDocument();
+        if (domain === 'book') {
+          await expect(fourthReview).toBeVisible();
+          const sources = await canvas.findByRole('region', { name: m.subject_sources() });
+          await expect(within(sources).getByRole('link', { name: 'Generated fixture' })).toBeVisible();
+          await expect(within(headers[0]!).queryByRole('link', { name: 'Generated fixture' })).toBeNull();
+        } else await expect(fourthReview).not.toBeInTheDocument();
       }
     },
   };

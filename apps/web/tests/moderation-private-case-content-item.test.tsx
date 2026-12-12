@@ -179,16 +179,14 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
       try {
         const { host } = rendered;
         expect(host.querySelectorAll('h1')).toHaveLength(1);
-        expect(host.querySelectorAll('h2').length).toBeGreaterThanOrEqual(3);
-        expect(host.querySelectorAll('h3').length).toBeGreaterThanOrEqual(2);
-        expect(host.querySelectorAll('[data-content-item-slot="title"]').length).toBeGreaterThanOrEqual(5);
         expect(host.querySelector('header [aria-live="polite"]')?.textContent).toContain(
           outcome === null
-            ? m.reporter_status_pending_explanation()
+            ? m.reporter_status_pending()
             : outcome === 'actioned'
-              ? m.reporter_status_actioned_explanation()
-              : m.reporter_status_dismissed_explanation(),
+              ? m.moderation_actioned()
+              : m.moderation_dismissed(),
         );
+        if (outcome === 'actioned') expect(host.textContent).toContain(m.reporter_status_actioned_explanation());
         expect(host.querySelector('section[aria-labelledby="reporter-status-submission"]')?.textContent).toContain(
           submittedEvidence,
         );
@@ -199,13 +197,6 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
         expect(host.textContent).toContain(submittedEvidence);
         expect(host.textContent).toContain(m.report_spam());
         expect(host.textContent).toContain(
-          outcome === null
-            ? m.reporter_status_pending()
-            : outcome === 'actioned'
-              ? m.moderation_actioned()
-              : m.moderation_dismissed(),
-        );
-        expect(host.textContent).toContain(
           targetAvailability === 'available' ? m.reporter_status_available() : m.moderation_target_unavailable(),
         );
         expect(host.textContent).toContain('UTC');
@@ -214,9 +205,8 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
 
         const timeline = host.querySelector('ol[aria-label]');
         expect(timeline?.getAttribute('aria-label')).toBe(m.reporter_status_timeline());
-        expect(timeline?.querySelectorAll('li')).toHaveLength(2);
+        expect(timeline?.querySelectorAll('li')).toHaveLength(outcome === null ? 1 : 2);
         if (outcome === null) {
-          expect(timeline?.textContent).toContain(m.reporter_status_awaiting_review());
           expect(timeline?.textContent).not.toContain(m.reporter_status_reviewed());
           expect(timeline?.querySelectorAll('time')).toHaveLength(1);
         }
@@ -267,7 +257,6 @@ test('an unavailable review date leaves an observed outcome intact without sugge
     const { host } = receipt;
     expect(host.textContent).toContain(m.moderation_dismissed());
     expect(host.querySelector('ol')?.textContent).toContain(m.reporter_status_review_time_unavailable());
-    expect(host.textContent).not.toContain(m.reporter_status_awaiting_review());
     expect(host.querySelectorAll('time')).toHaveLength(1);
   } finally {
     await receipt.window.happyDOM.close();

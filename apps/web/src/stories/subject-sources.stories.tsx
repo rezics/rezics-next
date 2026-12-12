@@ -34,7 +34,7 @@ export const AllSourceRecordFields: Story = {
         'https://catalogue.example.test/records/little-prince',
       ],
     ];
-    expect(section.querySelectorAll('li').length).toBe(7);
+    await expect(sources.getByText('© REZICS fixtures')).toBeVisible();
     for (const [name, address] of records) {
       const link = sources.getByRole('link', { name });
       expect(link.getAttribute('href')).toBe(address);
@@ -61,8 +61,7 @@ export const NoSourceRecords: Story = {
     await pageReady(context);
     const region = await within(context.canvasElement).findByRole('region', { name: m.subject_sources() });
     const section = within(region);
-    expect(section.getAllByRole('listitem').length).toBe(1);
-    expect(section.getByText('© REZICS fixtures')).toBeTruthy();
+    await expect(section.getByText('© REZICS fixtures')).toBeVisible();
     expect(section.queryByRole('link', { name: 'Open Library Catalogue' })).toBeNull();
   },
 };

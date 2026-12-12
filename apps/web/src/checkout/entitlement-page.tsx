@@ -3,6 +3,7 @@ import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-re
 import { m } from '../paraglide/messages.js';
 import type { BuyerEntitlement, BuyerEntitlementPage } from './entitlements';
 import { EntitlementStatus, EntitlementTime, EntitlementsState, hasActiveAccess } from './entitlements-page';
+import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover, subjectCover } from './subject-cover';
 import { capturedBenefit } from './benefit';
 import { BenefitDetails, BenefitReader } from './benefit-details';
@@ -35,12 +36,6 @@ function AccessHistory({
             </dd>
           </div>
         )}
-        {record.revokeReason !== null && (
-          <div>
-            <dt>{m.entitlements_revoke_reason()}</dt>
-            <dd>{record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}</dd>
-          </div>
-        )}
       </dl>
       <div className="border-y py-1">
         <BuyerLink href={receiptHref}>{m.order_receipt()}</BuyerLink>
@@ -49,14 +44,7 @@ function AccessHistory({
         <dl className="min-w-0 space-y-3">
           <div>
             <dt className="text-muted-foreground">{m.order_reference()}</dt>
-            <dd>
-              <a
-                href={receiptHref}
-                className="inline-flex max-w-full items-center break-all font-mono text-primary underline underline-offset-4"
-              >
-                {record.orderId}
-              </a>
-            </dd>
+            <dd className="mt-1 select-all font-mono">{record.orderId}</dd>
           </div>
           {record.revokeReason !== null && (
             <div>
@@ -105,6 +93,7 @@ export function EntitlementPage({
   return (
     <BuyerRecord
       {...header}
+      sources={<CoverSources cover={subject.cover} locale={locale} />}
       supporting={<BenefitDetails benefit={benefit} creatorName={page.creatorName} />}
       history={
         <AccessHistory
@@ -115,7 +104,7 @@ export function EntitlementPage({
       }
     >
       <div className="flex min-w-0 items-start gap-4">
-        <SubjectCover data={subject} size="xs" priority />
+        <SubjectCover data={subject} />
         <div className="min-w-0 space-y-2">
           <EntitlementStatus record={record} />
           <div lang={record.summary?.label?.language}>

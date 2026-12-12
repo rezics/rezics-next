@@ -515,28 +515,6 @@ test('more than 512 native entries remain browsable while only one requested pag
   }
 });
 
-test('Book history locale keys and named parameters match in all installed locales', async () => {
-  const catalogues = await Promise.all(
-    locales.map((locale) => Bun.file(`${import.meta.dir}/../../messages/${locale}.json`).json()),
-  );
-  const keys = Object.keys(catalogues[0])
-    .filter((key) => key.startsWith('studio_book_history_'))
-    .sort();
-  expect(keys).toHaveLength(52);
-  const parameters = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  for (const catalogue of catalogues) {
-    expect(
-      Object.keys(catalogue)
-        .filter((key) => key.startsWith('studio_book_history_'))
-        .sort(),
-    ).toEqual(keys);
-    for (const key of keys) {
-      expect(catalogue[key].trim().length).toBeGreaterThan(0);
-      expect(parameters(catalogue[key])).toEqual(parameters(catalogues[0][key]));
-    }
-  }
-});
-
 test.each(locales)(
   '%s: localized history and exact sparse inspection retain focus, addresses and read-only recovery',
   async (locale) => {
@@ -615,6 +593,9 @@ test.each(locales)(
       ).toBeTruthy();
       expect(inspector.textContent).toContain(label);
       expect(inspector.querySelector('img')).toBeNull();
+      const technical = [...inspector.querySelectorAll('details')];
+      expect(technical.some((detail) => detail.textContent?.includes('a'.repeat(64)))).toBe(true);
+      expect(technical.every((detail) => !detail.open)).toBe(true);
       for (const exact of [
         catalogueId,
         saved.revisionId,

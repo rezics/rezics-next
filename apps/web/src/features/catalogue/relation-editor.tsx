@@ -1352,8 +1352,8 @@ function RelationEditorLive({
   const departure = navigation?.(navigationState);
   const content = visible ? (
     <section aria-label={m.relation_title({}, options)} className={relationSurface} aria-busy={busy}>
-      <header className="space-y-2">
-        {composition ? (
+      {composition ? (
+        <header className="space-y-2">
           <h2
             ref={openingHeading}
             tabIndex={onOpeningFocus ? -1 : undefined}
@@ -1362,16 +1362,15 @@ function RelationEditorLive({
           >
             {m.relation_title({}, options)}
           </h2>
-        ) : (
-          <>{!embedded && <h1 className="text-3xl font-semibold tracking-tight">{m.relation_title({}, options)}</h1>}</>
-        )}
-        <p className="text-sm text-muted-foreground">{m.relation_intro({}, options)}</p>
-        {composition && onClose && (
-          <Button ref={closeButton} variant="outline" disabled={closeLocked} onClick={requestCompositionClose}>
-            {m.work_parts_draft_close({}, options)}
-          </Button>
-        )}
-      </header>
+          {onClose && (
+            <Button ref={closeButton} variant="outline" disabled={closeLocked} onClick={requestCompositionClose}>
+              {m.work_parts_draft_close({}, options)}
+            </Button>
+          )}
+        </header>
+      ) : (
+        !embedded && <h1 className="text-3xl font-semibold tracking-tight">{m.relation_title({}, options)}</h1>
+      )}
       {closeConfirmation && composition && onClose && (
         <ContentItemFrame
           as="div"
@@ -1991,9 +1990,6 @@ function RelationEditorLive({
                             <ContentItemHeading level={3} className="text-base font-semibold">
                               {pinnedName(item.statement.property.id, item.release)}
                             </ContentItemHeading>
-                            <p className="break-all text-sm">
-                              {m.work_parts_candidate({ candidate: item.id }, options)}
-                            </p>
                             <Statement
                               statement={item.statement}
                               publicRead={current.public}
@@ -2010,25 +2006,27 @@ function RelationEditorLive({
                                 ? ` · ${item.rank === 'preferred' ? m.relation_preferred({}, options) : m.relation_normal({}, options)}`
                                 : ''}
                             </p>
-                            <p className="text-sm text-muted-foreground">
-                              {item.source && 'source' in item.source
-                                ? m.candidate_provenance({}, options)
-                                : m.candidate_editorial({}, options)}
-                            </p>
-                            {item.source && 'source' in item.source && (
-                              <details>
-                                <NativeDisclosureSummary>{m.candidate_provenance({}, options)}</NativeDisclosureSummary>
-                                <p>
-                                  {item.source.source} · {item.source.external_id}
-                                </p>
-                                <p>
-                                  {m.candidate_source_revision({}, options)}: {item.source.record_revision}
-                                </p>
-                                <p>
-                                  {m.candidate_converter({}, options)}: {item.source.converter_revision}
-                                </p>
-                              </details>
-                            )}
+                            <details className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                              <NativeDisclosureSummary>
+                                {item.source && 'source' in item.source
+                                  ? m.candidate_provenance({}, options)
+                                  : m.candidate_editorial({}, options)}
+                              </NativeDisclosureSummary>
+                              <p>{m.work_parts_candidate({ candidate: item.id }, options)}</p>
+                              {item.source && 'source' in item.source && (
+                                <>
+                                  <p>
+                                    {item.source.source} · {item.source.external_id}
+                                  </p>
+                                  <p>
+                                    {m.candidate_source_revision({}, options)}: {item.source.record_revision}
+                                  </p>
+                                  <p>
+                                    {m.candidate_converter({}, options)}: {item.source.converter_revision}
+                                  </p>
+                                </>
+                              )}
+                            </details>
                             <Button
                               variant="outline"
                               disabled={frozen || item.retracted !== null || item.rank === 'deprecated'}
@@ -2115,80 +2113,72 @@ function RelationEditorLive({
                           </section>
                         </div>
                         <p role="status">
-                          {candidate.decision === 'accepted'
-                            ? m.candidate_accepted({}, options)
-                            : candidate.decision === 'rejected'
-                              ? m.relation_rejected({}, options)
-                              : m.candidate_pending({}, options)}
+                          {selected
+                            ? m.candidate_selected({}, options)
+                            : result?.kind === 'pending'
+                              ? m.candidate_pending({}, options)
+                              : candidate.decision === 'accepted'
+                                ? m.candidate_accepted({}, options)
+                                : candidate.decision === 'rejected'
+                                  ? m.relation_rejected({}, options)
+                                  : m.relation_unreviewed({}, options)}
                         </p>
-                        {selected ? (
-                          <p role="status">{m.candidate_selected({}, options)}</p>
-                        ) : result && !current.page ? (
-                          <p role="status">
-                            {result.kind === 'accepted'
-                              ? m.candidate_accepted({}, options)
-                              : result.kind === 'rejected'
-                                ? m.relation_rejected({}, options)
-                                : m.candidate_pending({}, options)}
-                          </p>
-                        ) : (
-                          !confirmation && (
-                            <>
-                              {candidate.decision === 'accepted' && allows('adopt') && (
-                                <Field>
-                                  <FieldLabel htmlFor={`${formId}-rank`}>{m.relation_rank({}, options)}</FieldLabel>
-                                  <Select
-                                    value={rank}
-                                    disabled={frozen}
-                                    onValueChange={(next) => {
-                                      if (editable() && (next === 'normal' || next === 'preferred')) setRank(next);
-                                    }}
-                                  >
-                                    <SelectTrigger id={`${formId}-rank`}>
-                                      <SelectValue>
-                                        {rank === 'preferred'
-                                          ? m.relation_preferred({}, options)
-                                          : m.relation_normal({}, options)}
-                                      </SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectGroup>
-                                        <SelectItem value="normal">{m.relation_normal({}, options)}</SelectItem>
-                                        <SelectItem value="preferred">{m.relation_preferred({}, options)}</SelectItem>
-                                      </SelectGroup>
-                                    </SelectContent>
-                                  </Select>
-                                </Field>
-                              )}
-                              <div className="flex flex-wrap gap-2">
-                                <Button
-                                  disabled={
-                                    frozen ||
-                                    candidate.retracted !== null ||
-                                    !allows(candidate.decision === 'accepted' ? 'adopt' : 'accept')
-                                  }
-                                  onClick={() =>
-                                    editable() &&
-                                    allows(candidate.decision === 'accepted' ? 'adopt' : 'accept') &&
-                                    setConfirmation(candidate.decision === 'accepted' ? 'adopt' : 'accept')
-                                  }
+                        {!selected && !confirmation && (
+                          <>
+                            {candidate.decision === 'accepted' && allows('adopt') && (
+                              <Field>
+                                <FieldLabel htmlFor={`${formId}-rank`}>{m.relation_rank({}, options)}</FieldLabel>
+                                <Select
+                                  value={rank}
+                                  disabled={frozen}
+                                  onValueChange={(next) => {
+                                    if (editable() && (next === 'normal' || next === 'preferred')) setRank(next);
+                                  }}
                                 >
-                                  {candidate.decision === 'accepted'
-                                    ? m.candidate_adopt({}, options)
-                                    : m.candidate_accept({}, options)}
+                                  <SelectTrigger id={`${formId}-rank`}>
+                                    <SelectValue>
+                                      {rank === 'preferred'
+                                        ? m.relation_preferred({}, options)
+                                        : m.relation_normal({}, options)}
+                                    </SelectValue>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectGroup>
+                                      <SelectItem value="normal">{m.relation_normal({}, options)}</SelectItem>
+                                      <SelectItem value="preferred">{m.relation_preferred({}, options)}</SelectItem>
+                                    </SelectGroup>
+                                  </SelectContent>
+                                </Select>
+                              </Field>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                disabled={
+                                  frozen ||
+                                  candidate.retracted !== null ||
+                                  !allows(candidate.decision === 'accepted' ? 'adopt' : 'accept')
+                                }
+                                onClick={() =>
+                                  editable() &&
+                                  allows(candidate.decision === 'accepted' ? 'adopt' : 'accept') &&
+                                  setConfirmation(candidate.decision === 'accepted' ? 'adopt' : 'accept')
+                                }
+                              >
+                                {candidate.decision === 'accepted'
+                                  ? m.candidate_adopt({}, options)
+                                  : m.candidate_accept({}, options)}
+                              </Button>
+                              {candidate.decision !== 'rejected' && (
+                                <Button
+                                  variant="outline"
+                                  disabled={frozen || !allows('reject')}
+                                  onClick={() => editable() && allows('reject') && setConfirmation('reject')}
+                                >
+                                  {m.relation_reject({}, options)}
                                 </Button>
-                                {candidate.decision !== 'rejected' && (
-                                  <Button
-                                    variant="outline"
-                                    disabled={frozen || !allows('reject')}
-                                    onClick={() => editable() && allows('reject') && setConfirmation('reject')}
-                                  >
-                                    {m.relation_reject({}, options)}
-                                  </Button>
-                                )}
-                              </div>
-                            </>
-                          )
+                              )}
+                            </div>
+                          </>
                         )}
                         {selected && publicRead && (
                           <a
@@ -2209,8 +2199,10 @@ function RelationEditorLive({
           </>
         )
       )}
-      {proposed && <p role="status">{m.relation_proposed({}, options)}</p>}
-      {proposedId && <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>}
+      {proposed && !concealed && !selected && !result && <p role="status">{m.relation_proposed({}, options)}</p>}
+      {proposedId && !current?.page?.candidates.some((item) => item.id === proposedId) && (
+        <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>
+      )}
       {confirmation && !concealed && (
         <ContentItemFrame
           as="div"

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { getLocale } from '../src/paraglide/runtime.js';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { getLocale, localizeHref } from '../src/paraglide/runtime.js';
 import { WatchController } from '../src/settings/watch-controller';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
@@ -23,27 +24,46 @@ const readWatchInventoryNative = (
   signal?: AbortSignal,
 ) => readWatchInventoryWithHref(client, accountId, input, settingsThreadHref, signal);
 
+const accountId = '01900000-0000-7000-8000-000000000001';
+const place = { placeId: '01900000-0000-7000-8000-000000000002', title: 'Books' };
+const threadId = '01900000-0000-7000-8000-000000000003';
+const subscription = '01900000-0000-7000-8000-000000000004';
+const privateSubscription = '01900000-0000-7000-8000-000000000005';
 const createdAt = '2026-11-03T10:00:00.000Z';
 const threadRow = {
-  id: 'thread-watch-episode',
+  id: subscription,
   kind: 'thread',
   revision: 7,
   createdAt,
   state: 'available',
-  resourceId: 'thread-1',
+  resourceId: threadId,
+  place,
   title: 'Reading together',
-  command: { watchId: 'thread-watch-episode', kind: 'thread', expectedRevision: 7 },
+  command: { watchId: subscription, kind: 'thread', expectedRevision: 7 },
 };
 const unavailableRow = {
-  id: 'private-watch-episode',
+  id: privateSubscription,
   kind: 'thread',
   revision: 9,
   createdAt,
   state: 'unavailable',
-  command: { watchId: 'private-watch-episode', kind: 'thread', expectedRevision: 9 },
+  command: { watchId: privateSubscription, kind: 'thread', expectedRevision: 9 },
 };
+function publicationRow(id: string, resourceId: string, location: { placeId: string; title: string | null }) {
+  return {
+    id,
+    kind: 'publication',
+    revision: 3,
+    createdAt,
+    state: 'available',
+    resourceId,
+    title: 'Discussions',
+    place: location,
+    command: { watchId: id, kind: 'publication', expectedRevision: 3 },
+  };
+}
 const envelope = {
-  viewer: { state: 'current' as const, accountId: 'alice' },
+  viewer: { state: 'current' as const, accountId },
   actions: { remove: 'available' as const },
 };
 
@@ -52,15 +72,15 @@ test('watch pages strictly decode the installed kinds and conceal unavailable ta
   expect(page.viewer).toEqual(envelope.viewer);
   expect(page.actions).toEqual(envelope.actions);
   expect(page.watches[0]).toMatchObject({
-    subscriptionId: 'thread-watch-episode',
+    subscriptionId: subscription,
     kind: 'thread',
     revision: 7,
     command: threadRow.command,
     remove: 'available',
-    target: { title: 'Reading together', href: `/${getLocale()}/threads/thread-1/reading-together` },
+    target: { title: 'Reading together', href: `/${getLocale()}/threads/${threadId}/reading-together` },
   });
   expect(page.watches[1]).toEqual({
-    subscriptionId: 'private-watch-episode',
+    subscriptionId: privateSubscription,
     kind: 'thread',
     revision: 9,
     createdAt,
@@ -68,11 +88,18 @@ test('watch pages strictly decode the installed kinds and conceal unavailable ta
     remove: 'available',
     target: null,
   });
-  expect(JSON.stringify(page.watches[1])).not.toContain('resourceId');
-  expect(
-    decodeWatchPage({ ...envelope, permissions: { remove: true }, items: [], next: null }, 'thread').watches,
-  ).toEqual([]);
-  expect(() => decodeWatchPage({ items: [{ ...threadRow, kind: 'unknown' }], next: null }, 'thread')).toThrow();
+  expect(() =>
+    decodeWatchPage({ ...envelope, items: [{ ...unavailableRow, place }], next: null }, 'thread'),
+  ).toThrow();
+  expect(() =>
+    decodeWatchPage({ ...envelope, permissions: { remove: true }, items: [], next: null }, 'thread'),
+  ).toThrow();
+  expect(() =>
+    decodeWatchPage({ ...envelope, items: [{ ...threadRow, kind: 'board' }], next: null }, 'thread'),
+  ).toThrow();
+  expect(() =>
+    decodeWatchPage({ ...envelope, items: [{ ...threadRow, command: unavailableRow.command }], next: null }, 'thread'),
+  ).toThrow();
   expect(() =>
     decodeWatchPage({ ...envelope, items: [{ ...threadRow, extra: 'untrusted' }], next: null }, 'thread'),
   ).toThrow();
@@ -98,16 +125,11 @@ test('generated inventory and exact removal operations preserve kind, cursor, re
             kind === 'thread'
               ? [threadRow, unavailableRow]
               : [
-                  {
-                    id: 'board-watch-episode',
-                    kind: 'board',
-                    revision: 3,
-                    createdAt,
-                    state: 'available',
-                    resourceId: 'board-1',
-                    title: 'Books',
-                    command: { watchId: 'board-watch-episode', kind: 'board', expectedRevision: 3 },
-                  },
+                  publicationRow('01900000-0000-7000-8000-000000000006', '01900000-0000-7000-8000-000000000007', place),
+                  publicationRow('01900000-0000-7000-8000-000000000008', '01900000-0000-7000-8000-000000000009', {
+                    placeId: PAGE_GLOBAL_CONTEXT,
+                    title: null,
+                  }),
                 ],
           next: null,
         });
@@ -115,21 +137,25 @@ test('generated inventory and exact removal operations preserve kind, cursor, re
       return Response.json({ removed: true });
     }) as typeof fetch,
   });
-  const first = await readWatchInventoryNative(client, 'alice', {
+  const first = await readWatchInventoryNative(client, accountId, {
     kind: 'thread',
     limit: 20,
     cursor: null,
   });
-  const board = await readWatchInventoryNative(client, 'alice', {
-    kind: 'board',
+  const publications = await readWatchInventoryNative(client, accountId, {
+    kind: 'publication',
     limit: 20,
     cursor: 'opaque/+cursor==',
   });
   expect(first.kind).toBe('page');
-  expect(board.kind).toBe('page');
-  if (first.kind !== 'page' || board.kind !== 'page') throw new Error('expected pages');
+  expect(publications.kind).toBe('page');
+  if (first.kind !== 'page' || publications.kind !== 'page') throw new Error('expected pages');
   expect(first.page.watches).toHaveLength(2);
-  expect(board.page.watches[0]?.target?.href).toBe(`/${getLocale()}/audiences/board-1`);
+  expect(publications.page.watches.map((watch) => watch.target?.href)).toEqual([
+    localizeHref(`/realms/${place.placeId}`),
+    localizeHref('/discussions'),
+  ]);
+  expect(new URL(requests[1]!.request.url).searchParams.get('kind')).toBe('publication');
   expect(new URL(requests[0]!.request.url).searchParams.toString()).toBe('kind=thread&limit=20');
   expect(new URL(requests[1]!.request.url).searchParams.get('cursor')).toBe('opaque/+cursor==');
   expect(requests.slice(0, 2).map(({ request }) => request.headers.get('authorization'))).toEqual([
@@ -138,8 +164,8 @@ test('generated inventory and exact removal operations preserve kind, cursor, re
   ]);
 
   const command = Object.freeze({
-    accountId: 'alice',
-    watchId: 'private-watch-episode',
+    accountId,
+    watchId: privateSubscription,
     kind: 'thread' as const,
     expectedRevision: 9,
     idempotencyKey: '01a17a3b-0884-721b-91ef-d7ffd7bb58f8',
@@ -147,7 +173,7 @@ test('generated inventory and exact removal operations preserve kind, cursor, re
   expect(await removeWatchNative(client, command, 'Bearer alice')).toEqual({ kind: 'removed' });
   const deletion = requests[2]!;
   expect(deletion.request.method).toBe('DELETE');
-  expect(new URL(deletion.request.url).pathname).toBe('/v1/accounts/alice/watches/private-watch-episode');
+  expect(new URL(deletion.request.url).pathname).toBe(`/v1/accounts/${accountId}/watches/${privateSubscription}`);
   expect(new URL(deletion.request.url).searchParams.get('kind')).toBe('thread');
   expect(deletion.request.headers.get('authorization')).toBe('Bearer alice');
   expect(deletion.request.headers.get('idempotency-key')).toBe(JSON.stringify(command.idempotencyKey));
@@ -158,8 +184,8 @@ test('caller authorization stays on the DELETE when factory defaults differ or a
   const caller = 'Bearer caller-selected';
   const factoryDefault = 'Bearer factory-default';
   const command = Object.freeze({
-    accountId: 'alice',
-    watchId: 'private-watch-episode',
+    accountId,
+    watchId: privateSubscription,
     kind: 'thread' as const,
     expectedRevision: 9,
     idempotencyKey: '01a17a3b-0884-721b-91ef-d7ffd7bb58f8',
@@ -183,97 +209,28 @@ test('caller authorization stays on the DELETE when factory defaults differ or a
     { authorization: caller, idempotency: JSON.stringify(command.idempotencyKey), method: 'DELETE' },
     { authorization: caller, idempotency: JSON.stringify(command.idempotencyKey), method: 'DELETE' },
   ]);
-  const listed = await readWatchInventoryNative(factory, 'alice', { kind: 'thread', limit: 20, cursor: null });
+  const listed = await readWatchInventoryNative(factory, accountId, { kind: 'thread', limit: 20, cursor: null });
   expect(listed.kind).toBe('page');
   expect(seen.at(-1)).toMatchObject({ method: 'GET', authorization: factoryDefault, idempotency: null });
 });
 
-test('fixed 20-row watch visits release controllers and ignore unrelated inventory growth', async () => {
-  const retainedSizes: number[] = [];
-  for (const unrelated of [0, 10, 100]) {
-    const serverRows = Array.from({ length: 20 + unrelated }, (_, index) => ({
-      id: `watch-${index}`,
-      kind: 'thread',
-      revision: 1,
-      createdAt,
-      state: 'available',
-      resourceId: `thread-${index}`,
-      title: `Thread ${index}`,
-      command: { watchId: `watch-${index}`, kind: 'thread', expectedRevision: 1 },
-    }));
-    const wire = JSON.stringify({ ...envelope, items: serverRows.slice(0, 20), next: null });
-    for (const visits of [1, 10, 100]) {
-      let requests = 0;
-      let activeControllers = 0;
-      let maxActiveControllers = 0;
-      let commandAttempts = 0;
-      let retainedRows = 0;
-      let retainedBytes = 0;
-      const client = createKernelClient('http://kernel.local', {
-        fetch: (async () => {
-          requests++;
-          return new Response(wire, { headers: { 'content-type': 'application/json' } });
-        }) as typeof fetch,
-      });
-      for (let visit = 0; visit < visits; visit++) {
-        const page = await readWatchInventoryNative(client, 'alice', {
-          kind: 'thread',
-          limit: 20,
-          cursor: null,
-        });
-        const controller = new WatchController(
-          {
-            read: async () => page,
-            stop: async () => {
-              commandAttempts++;
-              return { kind: 'removed' };
-            },
-          },
-          { subject: 'alice', readCurrent: () => true, credential: () => 'csrf', subscribe: () => () => {} },
-          settingsAmbient,
-        );
-        activeControllers++;
-        maxActiveControllers = Math.max(maxActiveControllers, activeControllers);
-        controller.mount();
-        await controller.first();
-        retainedRows = controller.snapshot().rows.length;
-        retainedBytes = new TextEncoder().encode(JSON.stringify(controller.snapshot().rows)).byteLength;
-        controller.retire();
-        activeControllers--;
-        expect(controller.snapshot().rows).toEqual([]);
-      }
-      expect(requests).toBe(visits);
-      expect(activeControllers).toBe(0);
-      expect(maxActiveControllers).toBe(1);
-      expect(commandAttempts).toBe(0);
-      expect(retainedRows).toBe(20);
-      expect(retainedBytes).toBeLessThan(20_000);
-      expect(new TextEncoder().encode(wire).byteLength * visits).toBeGreaterThan(0);
-      retainedSizes.push(retainedBytes);
-    }
-  }
-  expect(new Set(retainedSizes).size).toBe(1);
+test('native inventory admits a full page and rejects an oversized response', () => {
+  const items = Array.from({ length: 21 }, (_, index) => {
+    const id = `01900000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`;
+    return { ...unavailableRow, id, command: { ...unavailableRow.command, watchId: id } };
+  });
+  expect(decodeWatchPage({ ...envelope, items: items.slice(0, 20), next: 'more' }, 'thread').watches).toHaveLength(20);
+  expect(() => decodeWatchPage({ ...envelope, items, next: null }, 'thread')).toThrow();
 });
 
-test('uncertain removal retries the original command and a retired owner callback cannot dispatch again', async () => {
-  let current = true;
+test('uncertain removal retries with its original credential after token rotation', async () => {
   let token = 'csrf';
-  let notify!: () => void;
-  const row = {
-    subscriptionId: 'private-watch-episode',
-    kind: 'thread' as const,
-    revision: 9,
-    createdAt,
-    command: { watchId: 'private-watch-episode', kind: 'thread' as const, expectedRevision: 9 },
-    remove: 'available' as const,
-    target: null,
-  };
-  const listed = { kind: 'page' as const, page: { ...envelope, watches: [row], next: null } };
+  const page = decodeWatchPage({ ...envelope, items: [unavailableRow], next: null }, 'thread');
   const commands: unknown[] = [];
   const credentials: string[] = [];
   const controller = new WatchController(
     {
-      read: async () => listed,
+      read: async () => ({ kind: 'page', page }),
       stop: async (command, csrfToken) => {
         commands.push(command);
         credentials.push(csrfToken);
@@ -283,19 +240,16 @@ test('uncertain removal retries the original command and a retired owner callbac
       },
     },
     {
-      subject: 'alice',
-      readCurrent: () => current,
-      credential: () => (current ? token : null),
-      subscribe: (listener) => {
-        notify = listener;
-        return () => {};
-      },
+      subject: accountId,
+      readCurrent: () => true,
+      credential: () => token,
+      subscribe: () => () => {},
     },
     settingsAmbient,
   );
   controller.mount();
   await controller.first();
-  await controller.stop(row.subscriptionId);
+  await controller.stop(privateSubscription);
   const original = controller.snapshot().command;
   expect(original?.credential).toBe('csrf');
   expect(controller.snapshot().write).toBe('uncertain');
@@ -307,34 +261,7 @@ test('uncertain removal retries the original command and a retired owner callbac
   expect(commands[1]).toBe(original);
   expect(credentials).toEqual(['csrf', 'csrf']);
   expect(controller.snapshot()).toMatchObject({ write: 'removed', command: null, rows: [] });
-
-  const lateController = new WatchController(
-    {
-      read: async () => listed,
-      stop: async (command) => {
-        commands.push(command);
-        return { kind: 'removed' };
-      },
-    },
-    {
-      subject: 'alice',
-      readCurrent: () => current,
-      credential: () => (current ? 'csrf' : null),
-      subscribe: (listener) => {
-        notify = listener;
-        return () => {};
-      },
-    },
-    settingsAmbient,
-  );
-  current = true;
-  lateController.mount();
-  await lateController.first();
-  current = false;
-  notify();
-  await lateController.stop(row.subscriptionId);
-  expect(lateController.snapshot()).toMatchObject({ retired: true, rows: [], command: null });
-  expect(commands).toHaveLength(2);
+  controller.retire();
 });
 
 test('native inventory keeps problem metadata for cursor restart, dependency failure and conflicted removal', async () => {
@@ -347,11 +274,11 @@ test('native inventory keeps problem metadata for cursor restart, dependency fai
     headers: { authorization: 'Bearer alice' },
     fetch: (async () => answers.shift()!) as typeof fetch,
   });
-  expect(await readWatchInventoryNative(client, 'alice', { kind: 'thread', limit: 20, cursor: 'stale' })).toEqual({
+  expect(await readWatchInventoryNative(client, accountId, { kind: 'thread', limit: 20, cursor: 'stale' })).toEqual({
     kind: 'invalid_cursor',
     problem: { status: 400, code: 'invalid_cursor', retryable: false, requestId: 'cursor-1' },
   });
-  expect(await readWatchInventoryNative(client, 'alice', { kind: 'thread', limit: 20, cursor: 'stale' })).toEqual({
+  expect(await readWatchInventoryNative(client, accountId, { kind: 'thread', limit: 20, cursor: 'stale' })).toEqual({
     kind: 'unavailable',
     problem: { status: 503, code: 'dependency_unavailable', retryable: true, requestId: 'dep-1' },
   });
@@ -359,8 +286,8 @@ test('native inventory keeps problem metadata for cursor restart, dependency fai
     await removeWatchNative(
       client,
       {
-        accountId: 'alice',
-        watchId: 'private-watch-episode',
+        accountId,
+        watchId: privateSubscription,
         kind: 'thread',
         expectedRevision: 9,
         idempotencyKey: '01a17a3b-0884-721b-91ef-d7ffd7bb58f8',

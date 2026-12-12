@@ -423,7 +423,6 @@ test('the mounted importer keeps review, native result, assignments and departur
   for (const width of [390, 1280]) {
     const fixture = createProductionJourneyPort();
     const router = await mountProductionPage(fixture.port, width);
-    expect(host.querySelector('main')?.className).toContain('max-w-3xl');
     expect(host.querySelector('[data-bangumi-stage="review"]')).toBeNull();
     const file = new File(['retained upload'], 'collection.json', { type: 'application/json' });
     Object.defineProperty(host.querySelector('input[type="file"]') as HTMLInputElement, 'files', {

@@ -2,7 +2,7 @@ import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { blockCitationOptions } from './block-citation-options';
-import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
+import { knowledgeControl, knowledgeLink } from './workspace';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -25,6 +25,7 @@ import {
 export type KnowledgeDocumentPageProps = {
   request: KnowledgeReadRequest;
   page: KnowledgeReadState;
+  hasSubjectReturn?: boolean;
   onRetry?: () => void;
   onSourceLost?: () => void;
   retrying?: boolean;
@@ -101,16 +102,10 @@ function KnowledgeCitation({
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby={statusId}>
-      <h2 id={statusId} className="text-sm font-medium text-foreground">
-        {label}
-      </h2>
-      <a
-        href={href}
-        className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <bdi dir="ltr">{destination}</bdi>
-      </a>
       <div className="flex flex-wrap items-center gap-3">
+        <a id={statusId} href={href} className={knowledgeLink}>
+          {label}
+        </a>
         <Button type="button" variant="outline" className={controlClass()} onClick={() => void copy()}>
           {block ? m.knowledge_block_citation_copy() : m.knowledge_citation_copy()}
         </Button>
@@ -212,6 +207,7 @@ function BlockCitation({
 export function KnowledgeDocumentPage({
   request,
   page,
+  hasSubjectReturn,
   onRetry,
   onSourceLost,
   retrying = false,
@@ -247,7 +243,7 @@ export function KnowledgeDocumentPage({
       else target.setAttribute('tabindex', previousTabIndex);
     };
   }, [blockId, document, preparing]);
-  const subject = document ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
+  const subject = document && !hasSubjectReturn ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeLiveHref(locale, request.documentId);
   const exactHref = document
     ? knowledgeExactHref(locale, document.documentId, document.revisionId, {
@@ -280,21 +276,16 @@ export function KnowledgeDocumentPage({
       aria-busy={preparing}
     >
       <header className="space-y-2 border-b border-border pb-5">
-        <p className="text-sm font-medium text-muted-foreground">
-          {exact ? m.knowledge_exact_kind() : m.knowledge_live_kind()}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span>{exact ? m.knowledge_exact_kind() : m.knowledge_live_kind()}</span>
+          {document && <time dateTime={document.publishedAt}>{publicationTime(document.publishedAt, locale)}</time>}
+        </div>
         <PageHeading>{document?.title ?? m.knowledge_heading()}</PageHeading>
-        {document ? <p className="text-sm text-muted-foreground">{m.knowledge_unattributed()}</p> : null}
-        {document ? (
-          <p className="text-sm text-muted-foreground">
-            <time dateTime={document.publishedAt}>{publicationTime(document.publishedAt, locale)}</time>
-          </p>
-        ) : null}
-        {subject ? (
+        {subject && (
           <a href={subject.href} className={knowledgeLink}>
             {m.knowledge_subject()}
           </a>
-        ) : null}
+        )}
       </header>
       {preparing ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -326,46 +317,32 @@ export function KnowledgeDocumentPage({
         </div>
       ) : null}
       {!preparing && document ? (
-        <>
-          <div ref={body} className="min-w-0">
-            <KnowledgeReferenceBody
-              key={`${document.documentId}:${document.revisionId}`}
-              document={document.body}
-              references={document.references}
-              locale={locale}
-              mediaSelection={{
-                representation: 'public',
-                documentId: document.documentId,
-                revisionId: document.revisionId,
-                sourceSha256: document.sourceSha256,
-                publicationId: document.publicationId,
-              }}
-            />
+        <KnowledgeReferenceBody
+          key={`${document.documentId}:${document.revisionId}`}
+          bodyRef={body}
+          document={document.body}
+          references={document.references}
+          locale={locale}
+          mediaSelection={{
+            representation: 'public',
+            documentId: document.documentId,
+            revisionId: document.revisionId,
+            sourceSha256: document.sourceSha256,
+            publicationId: document.publicationId,
+          }}
+        >
+          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {document.language && (
+              <span>
+                <span className="sr-only">{m.knowledge_language()} </span>
+                <bdi dir="ltr">{document.language}</bdi>
+              </span>
+            )}
+            <span>
+              <span className="sr-only">{m.knowledge_licence()} </span>
+              <bdi>{document.licence}</bdi>
+            </span>
           </div>
-          <KnowledgeDetails label={m.knowledge_workspace_details()}>
-            {document ? (
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="font-medium text-foreground">{m.knowledge_published()}</dt>
-                  <dd>
-                    <time dateTime={document.publishedAt}>{publicationTime(document.publishedAt, locale)}</time>
-                  </dd>
-                </div>
-                {document.language ? (
-                  <div>
-                    <dt className="font-medium text-foreground">{m.knowledge_language()}</dt>
-                    <dd>
-                      <bdi dir="ltr">{document.language}</bdi>
-                    </dd>
-                  </div>
-                ) : null}
-                <div className={document.language ? 'sm:col-span-2' : undefined}>
-                  <dt className="font-medium text-foreground">{m.knowledge_licence()}</dt>
-                  <dd>{document.licence}</dd>
-                </div>
-              </dl>
-            ) : null}
-          </KnowledgeDetails>
           {exact && readComparison && (
             <PublicComparison
               key={JSON.stringify([exactHref, document.sha256])}
@@ -401,7 +378,7 @@ export function KnowledgeDocumentPage({
               {m.knowledge_current_open()}
             </a>
           ) : null}
-        </>
+        </KnowledgeReferenceBody>
       ) : null}
     </article>
   );

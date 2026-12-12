@@ -199,13 +199,13 @@ export function NewCollectionForm({
             </p>
           </div>
         </section>
-        <aside className="min-w-0 space-y-4" aria-label={m.collection_choice_heading()}>
+        <aside className="min-w-0 space-y-4" aria-label={m.library_collection_kind()}>
           <details
             className="min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0"
             data-collection-presentation-settings
           >
             <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.collection_choice_heading()}
+              {m.library_collection_kind()}
             </NativeDisclosureSummary>
             <div className="pt-3">
               <CollectionPresentationFields
@@ -228,7 +228,6 @@ export function NewCollectionForm({
           <p className="whitespace-pre-wrap font-medium">{title}</p>
           {description ? <p className="whitespace-pre-wrap text-muted-foreground">{description}</p> : null}
           <CollectionPresentationSummary kind={kind} types={types} />
-          <p className="text-sm text-muted-foreground">{m.collection_review_native_help()}</p>
         </section>
       ) : null}
       {failure ? <p role="alert">{failure}</p> : null}

@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -14,6 +15,9 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
     Element: window.Element,
     Node: window.Node,
     Text: window.Text,
@@ -225,11 +229,8 @@ test('A contributor retries only the failed reading after a confirmed save', asy
       );
       await Bun.sleep(10);
     });
-    await act(async () => {
-      const mode = termsControl('terms-labels-mode');
-      mode.value = 'set';
-      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const select = (id: string, value: string) => chooseSelect(termsControl(id), value);
+    await select('terms-labels-mode', 'set');
     await input('terms-labels', 'Corrected title');
     await act(async () => button(m.catalogue_terms_save()).click());
     const receipt = await submitTerms.mock.results[0]!.value;
@@ -292,19 +293,12 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     await act(async () => {
       await Bun.sleep(10);
     });
-    const select = async (id: string, value: string) => {
-      await act(async () => {
-        const control = termsControl(id);
-        control.value = value;
-        control.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
-    };
     await select('terms-labels-mode', 'set');
     await input('terms-labels', 'Phone draft');
     await select('terms-descriptions-mode', 'remove');
     await input('terms-new-language', 'it');
     await act(async () => button(m.catalogue_create_add_language()).click());
-    expect(termsControl('terms-language').value).toBe('it');
+    expect(selectValue(termsControl('terms-language'))).toBe('it');
     await select('terms-aliases-mode', 'set');
     await act(async () => {
       const aliases = termsControl('terms-aliases');
@@ -359,11 +353,7 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     const choice = [...overlap.querySelectorAll('label')].find(
       (element) => element.textContent === m.catalogue_terms_resolve_choice(),
     )!;
-    await act(async () => {
-      const control = window.document.getElementById(choice.htmlFor) as HTMLSelectElement;
-      control.value = 'draft';
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(window.document.getElementById(choice.htmlFor), 'draft');
     await act(async () => button(m.catalogue_terms_review()).click());
     await act(async () => button(m.catalogue_terms_confirm()).click());
     expect(host.textContent).toContain(m.catalogue_terms_uncertain());

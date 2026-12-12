@@ -10,9 +10,10 @@ supplies neither. Opening a row takes the reader to the Realm for current partic
 
 The direct and configured Zone routes share one directory. Keep the selected order alongside the results,
 show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact
-heading and ranking help in embedded Search. Both use the same primary identity link, optional image credit
-and independent resource actions. Sort changes belong to a new Search reader. Continue and Retry keep a
-successful window visible while waiting. A sparse page can continue. Closure removes every row and credit.
+heading and ranking help in embedded Search. Both use the same primary identity link and independent
+resource actions. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
+Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
+waiting. A sparse page can continue. Closure removes every row.
 
 The directory observes the installed session only for its destinations. Signed-out Create Realm opens the
 account dialog with the localized creation destination. A signed-in reader can open Your Realms or creation
@@ -31,8 +32,9 @@ returns to the exact window visited, even when it was sparse. A direct cursor of
 invented predecessor.
 
 Creation explains visibility and membership before saving. Setup for an existing Realm uses its own heading.
-Only a form offering visibility shows that guidance. Keep it alongside the fields on wide layouts and disclose
-the details in place on phones. Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
+Each visibility option describes its effect beside the radio button at every width. Receipts and
+address-only forms omit this guidance.
+Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
 A successful creation focuses the confirmed identity and offers home and setup links. Creation alone does
 not establish membership.
 

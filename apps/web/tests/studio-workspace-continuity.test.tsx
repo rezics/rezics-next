@@ -27,13 +27,7 @@ async function mount(profile: 'book' | 'column', scenario: 'populated' | 'dirty'
     fixture.dispose,
   );
   const { host } = mounted;
-  const button = (name: string) => {
-    const scope =
-      name === workbenchCopy.en.closeHistory
-        ? getByRole(host, 'region', { name: m.studio_workspace_versions(), exact: true })
-        : host;
-    return getByRole(scope, 'button', { name, exact: true }) as HTMLButtonElement;
-  };
+  const button = (name: string) => getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement;
   return {
     ...fixture,
     host,

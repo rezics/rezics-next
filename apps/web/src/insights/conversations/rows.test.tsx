@@ -160,7 +160,16 @@ test('publication windows cross-filter replies, keep undated entries separate an
     await view.render({
       ...page,
       items: [
-        { ...exact, publishedAt: '2026-12-04T23:59:59Z' },
+        {
+          ...exact,
+          publishedAt: '2026-12-04T23:59:59Z',
+          activity: {
+            state: 'current',
+            cohort: 'public',
+            count: { kind: 'exact', value: 1 },
+            lastActivityAt: '2026-12-04T23:59:59.000Z',
+          },
+        },
         { ...minimum, publishedAt: '2026-12-05T00:00:00Z' },
         { ...zero, publishedAt: '2026-12-11T23:59:59Z' },
         { ...uncertain, publishedAt: '2026-12-12T00:00:00Z' },
@@ -169,6 +178,7 @@ test('publication windows cross-filter replies, keep undated entries separate an
     });
     await choose('current7');
     expect(view.ids()).toEqual([minimum.id, zero.id]);
+    expect(view.host.querySelector('time[datetime="' + lastActivityAt + '"]')).not.toBeNull();
     expect(view.replies().map((link) => link.dataset.historyReturnKey)).toEqual(['replies-' + minimum.id]);
     await view.select(m.rwreplies_zero());
     expect(view.ids()).toEqual([zero.id]);
@@ -177,6 +187,8 @@ test('publication windows cross-filter replies, keep undated entries separate an
     expect(view.ids()).toEqual([]);
     await view.select(m.rwreplies_all());
     expect(view.ids()).toEqual([exact.id]);
+    expect(view.host.querySelector('time[datetime="2026-12-04T23:59:59Z"]')).not.toBeNull();
+    expect(view.host.querySelector('time[datetime="2026-12-04T23:59:59.000Z"]')).toBeNull();
     expect(view.replies().map((link) => link.dataset.historyReturnKey)).toEqual(['replies-' + exact.id]);
     await choose('current28');
     expect(view.ids()).toEqual([exact.id, minimum.id, zero.id]);

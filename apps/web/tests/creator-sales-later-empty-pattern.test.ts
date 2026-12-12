@@ -14,7 +14,6 @@ test('A later empty ready Sales page keeps original cursor destinations and is n
   setLocale('en', { reload: false });
   const later = show('later-empty', laterCursor);
   expect(later).toContain(m.creator_sales_page_empty());
-  expect(later).toContain(m.creator_sales_empty_hint());
   expect(later).not.toContain(m.creator_sales_empty());
   expect(later).not.toContain(m.creator_sales_preparing());
   expect(later).toContain(`href="/en/creator/sales?cursor=${encodeURIComponent(laterCursor)}"`);

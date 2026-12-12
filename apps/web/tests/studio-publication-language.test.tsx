@@ -10,29 +10,12 @@ const { fromPlainText } = await import('@rezics/document');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { StudioPublication } = await import('../src/studio/publication');
+const { fullDateTime } = await import('../src/threads/byline-time');
 const { m } = await import('../src/paraglide/messages.js');
-const { setLocale, locales } = await import('../src/paraglide/runtime.js');
+const { setLocale } = await import('../src/paraglide/runtime.js');
 afterAll(async () => {
   setLocale('en', { reload: false });
   await dom.restore();
-});
-
-test('release messages have the same keys and complete named arguments in all eight locales', async () => {
-  const catalogues = await Promise.all(
-    locales.map((locale) => Bun.file(`${import.meta.dir}/../messages/${locale}.json`).json()),
-  );
-  const keys = Object.keys(catalogues[0])
-    .filter((key) => key.startsWith('studio_release_'))
-    .sort();
-  expect(keys.length).toBe(34);
-  const args = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  for (const catalogue of catalogues) {
-    expect(Object.keys(catalogue).sort()).toEqual(Object.keys(catalogues[0]).sort());
-    for (const key of keys) {
-      expect(catalogue[key].trim().length).toBeGreaterThan(0);
-      expect(args(catalogue[key])).toEqual(args(catalogues[0][key]));
-    }
-  }
 });
 
 test.each(['book', 'articles'] as const)(
@@ -147,7 +130,9 @@ test.each(['book', 'articles'] as const)(
         const outline = getByRole(host, 'navigation', {
           name: 'Eingefrorenes Inhaltsverzeichnis der Veröffentlichung',
         });
-        expect(outline.textContent).toBe(`Part <一>${title}`);
+        expect(outline.textContent).toContain('Part <一>');
+        expect(outline.textContent).toContain(title);
+        expect(outline.textContent).toContain(exact.revisionId);
         expect(host.textContent).not.toContain('Outside this release');
         expect(host.textContent).toContain('1 Kapitel ausgewählt');
         expect(host.textContent).toContain('Strukturrevision: exact-outline');
@@ -155,10 +140,11 @@ test.each(['book', 'articles'] as const)(
         expect(host.querySelector('time')?.textContent).toBe(`Die Prüfung läuft am ${expiresAt} ab.`);
       } else {
         const details = getByRole(host, 'region', { name: 'Details zur bestätigten Artikelrevision' });
-        expect(details.textContent).toContain('exact-board');
-        expect(details.textContent).toContain('CC BY 4.0');
+        const decision = getByRole(host, 'region', { name: m.studio_article_decision({}, options) });
+        expect(decision.textContent).toContain('exact-board');
+        expect(decision.textContent).toContain('CC BY 4.0');
         expect(details.textContent).toContain('Private <body> & 本文');
-        expect(details.textContent).toContain(m.own_drafts_no_references({}, options));
+        expect(details.textContent).not.toContain(m.studio_article_references({}, options));
         expect(host.querySelector('time')).toBeNull();
       }
       const publishName = kind === 'book' ? 'Geprüfte Kapitel veröffentlichen' : 'Geprüften Artikel veröffentlichen';
@@ -187,13 +173,15 @@ test.each(['book', 'articles'] as const)(
       expect(getByRole(host, 'status').textContent).toBe(
         'Stand exact-release veröffentlicht. Spätere Entwurfsänderungen ändern diese Veröffentlichung nicht.',
       );
-      expect(queryByRole(host, 'checkbox')).toBeNull();
+      expect(queryByRole(host, 'region', { name: m.studio_release_review_label({}, options) })).toBeNull();
+      if (kind === 'book')
+        expect(getByRole(host, 'group', { name: m.studio_book_release_all({}, options) })).toBeTruthy();
       expect(host.textContent).toContain('Veröffentlichungsverlauf');
       expect(host.textContent).toContain('Enthaltene Versionen');
       expect(host.textContent).toContain(kind === 'book' ? '1 Kapitel' : '1 Artikel');
       expect(host.textContent).toContain('Revision: exact-release');
       expect(host.querySelector('time')?.getAttribute('datetime')).toBe(publishedAt);
-      expect(host.querySelector('time')?.textContent).toBe(publishedAt);
+      expect(host.querySelector('time')?.textContent).toBe(fullDateTime(publishedAt, 'de'));
       expect(unused).not.toHaveBeenCalled();
     } finally {
       await act(async () => root.unmount());

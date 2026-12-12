@@ -1,5 +1,7 @@
 import { SecurityInventory, type InventorySource } from '../../../security-inventory-view';
 import type { GrantedConsent, InventoryPage } from '../../../security-inventory';
+import { SecurityPage } from '../../../routes/security';
+import { initial } from '../security/fixtures';
 import { AuthPage } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { permissionRemovalLabel } from '../../../permission-description';
@@ -32,6 +34,11 @@ function inventory(rows: () => GrantedConsent[]): InventorySource {
     ({ kind: 'ready', rows: view === 'clients' ? [] : rows(), next: null }) as InventoryPage<typeof view>;
 }
 const current = inventory(() => [consent]);
+const identitySource = async () => ({
+  kind: 'ready' as const,
+  accountId: initial.accountId,
+  email: 'reader@example.test',
+});
 
 async function expectAuthPage(canvas: HTMLElement, heading = m.auth_security_heading()) {
   const main = await waitFor(() => canvas.querySelector('main'));
@@ -57,7 +64,7 @@ async function selectSubset(canvas: HTMLElement) {
   ).click();
   (await waitFor(() => !review.disabled && review)).click();
   await waitFor(() => canvas.textContent?.includes(m.auth_inventory_reduce_confirm({ name: 'Reading companion' })));
-  const fieldset = canvas.querySelector('fieldset');
+  const fieldset = canvas.querySelector('#inventory-consents-heading')?.parentElement?.querySelector('fieldset');
   if (!fieldset?.textContent?.includes('offline_access'))
     throw new Error('Confirmation must show exact removed permission');
   if (fieldset.querySelector('input[type="checkbox"]')) throw new Error('No grant or restore checkbox is allowed');
@@ -66,35 +73,34 @@ async function selectSubset(canvas: HTMLElement) {
 export const SubsetReduction = {
   render: () => (
     <AuthStory>
-      <AuthPage heading={m.auth_security_heading()}>
-        <SecurityInventory source={current} />
-      </AuthPage>
+      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={current} />
     </AuthStory>
   ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await selectSubset(canvasElement);
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_reduced()));
-    if (canvasElement.querySelector('code')) throw new Error('Acknowledgement must discard old permission rows');
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_acknowledged()));
     await waitFor(() => canvasElement.querySelector('a[href="/login"]'));
+    if (canvasElement.querySelector('#inventory-consents-heading') || canvasElement.textContent?.includes('Security key'))
+      throw new Error('Acknowledgement must retire the previous security page');
   },
 };
 export const UnknownResponse = {
   render: () => (
     <AuthStory mode="unknown">
-      <AuthPage heading={m.auth_security_heading()}>
-        <SecurityInventory source={current} />
-      </AuthPage>
+      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={current} />
     </AuthStory>
   ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await selectSubset(canvasElement);
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_unknown()));
-    if (canvasElement.textContent?.includes(m.auth_inventory_reduced()))
+    if (canvasElement.textContent?.includes(m.auth_connected_operation_acknowledged()))
       throw new Error('Unknown cannot confirm reduction');
     if (button(canvasElement, m.auth_inventory_reduce())) throw new Error('Unknown cannot replay the old draft');
-    await waitFor(() => canvasElement.querySelector('a[href="/login"]'));
+    (await waitFor(() => button(canvasElement, m.auth_connected_review_current()))).click();
+    await waitFor(() => canvasElement.textContent?.includes('Reading companion'));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_unknown()));
   },
 };
 export const PendingOnConfirmation = {
@@ -103,17 +109,19 @@ export const PendingOnConfirmation = {
     const source = inventory(() => [{ ...consent, pending_reduction: ++reads > 1 }]);
     return (
       <AuthStory>
-        <AuthPage heading={m.auth_security_heading()}>
-          <SecurityInventory source={source} />
-        </AuthPage>
+        <SecurityPage initial={initial} identitySource={identitySource} inventorySource={source} />
       </AuthStory>
     );
   },
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await selectSubset(canvasElement);
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_denied()));
-    if (canvasElement.textContent?.includes(m.auth_inventory_reduced())) throw new Error('Stale DTO must not write');
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_consent_pending()));
+    if (
+      button(canvasElement, m.auth_inventory_reduce()) ||
+      button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' }))
+    )
+      throw new Error('A pending reduction must be read-only');
   },
 };
 export const StaleReviewRequiresFreshDecision = {
@@ -127,9 +135,7 @@ export const StaleReviewRequiresFreshDecision = {
     ]);
     return (
       <AuthStory mode="refused">
-        <AuthPage heading={m.auth_security_heading()}>
-          <SecurityInventory source={source} />
-        </AuthPage>
+        <SecurityPage initial={initial} identitySource={identitySource} inventorySource={source} />
       </AuthStory>
     );
   },
@@ -138,8 +144,7 @@ export const StaleReviewRequiresFreshDecision = {
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_consent_stale_review()));
     await waitFor(() => canvasElement.textContent?.includes('account:read'));
-    if (canvasElement.textContent?.includes(m.auth_inventory_reduced()))
-      throw new Error('A stale review cannot confirm or replay a reduction');
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_refused()));
     if (!button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })))
       throw new Error('The updated grant must be available for a fresh decision');
   },

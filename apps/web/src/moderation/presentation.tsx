@@ -1,7 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 
@@ -88,17 +87,14 @@ export function ModerationReference({
   );
 }
 
-/** Admission describes this read only; native action advice remains with each form. */
 export function ModerationScope({
   kind,
   id,
   label,
-  admitted,
 }: {
   kind: 'board' | 'catalogue' | 'realm';
   id?: string;
   label?: string | null | undefined;
-  admitted: boolean;
 }) {
   const scopeLabel = {
     board: m.moderation_queue_board,
@@ -108,10 +104,7 @@ export function ModerationScope({
   return (
     <div className="min-w-0 space-y-2 border-l-2 border-primary pl-4">
       <p className="text-xs font-medium text-muted-foreground">{m.moderation_scope_label()}</p>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{label || scopeLabel()}</p>
-        {admitted ? <Badge variant="secondary">{m.moderation_admission_current()}</Badge> : null}
-      </div>
+      <p className="min-w-0 text-base font-semibold wrap-anywhere">{label || scopeLabel()}</p>
       {id ? (
         <p dir="ltr" className="select-text break-all font-mono text-xs text-muted-foreground">
           {id}

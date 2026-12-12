@@ -22,7 +22,6 @@ export type WorkTagProjection = {
   state: 'available' | 'empty' | 'unsupported' | 'unavailable';
   rows: WorkTagAssertion[];
   disclosedCount: number;
-  hasUnavailable: boolean;
   workHref: string;
   sourceKey: string;
 };
@@ -84,23 +83,20 @@ export function projectWorkTags(input: {
   spoilerThreshold: number;
   currentHref?: string | undefined;
   realm?: string | undefined;
-}): WorkTagProjection | null {
+}): WorkTagProjection {
   const { subject, related, definitions, locale, spoilerThreshold } = input;
   const workHref = subjectHref({ id: subject.id, label: pageText(subject.labels, locale).text }, locale).href;
   const sourceKey = workTagSourceKey(input);
-  if (!definitions)
-    return { state: 'unavailable', rows: [], disclosedCount: 0, hasUnavailable: false, workHref, sourceKey };
-  if (!definitions.types[subject.type])
-    return { state: 'unavailable', rows: [], disclosedCount: 0, hasUnavailable: false, workHref, sourceKey };
+  if (!definitions?.types[subject.type])
+    return { state: 'unavailable', rows: [], disclosedCount: 0, workHref, sourceKey };
   if (!typeExtends(definitions, subject.type, 'schema:CreativeWork'))
-    return { state: 'unsupported', rows: [], disclosedCount: 0, hasUnavailable: false, workHref, sourceKey };
+    return { state: 'unsupported', rows: [], disclosedCount: 0, workHref, sourceKey };
 
   const propertyIds = facetProperties(definitions, [subject.type]);
   const rows: WorkTagAssertion[] = [];
   let itemFacets = 0;
   let missingFacetLabel = false;
   let disclosedCount = 0;
-  let hasUnavailable = false;
 
   for (const property of propertyIds) {
     const definition = definitions.properties[property];
@@ -156,7 +152,6 @@ export function projectWorkTags(input: {
       if (row.spoilerLevel > spoilerThreshold) continue;
       rows.push(row);
       if (conceptLabel(row.targetId, related, definitions, locale)) disclosedCount += 1;
-      else hasUnavailable = true;
     }
   }
 
@@ -166,10 +161,10 @@ export function projectWorkTags(input: {
         ? 'unavailable'
         : 'unsupported'
       : rows.length === 0
-        ? missingFacetLabel || hasUnavailable
+        ? missingFacetLabel
           ? 'unavailable'
           : 'empty'
         : 'available';
 
-  return { state, rows, disclosedCount, hasUnavailable, workHref, sourceKey };
+  return { state, rows, disclosedCount, workHref, sourceKey };
 }

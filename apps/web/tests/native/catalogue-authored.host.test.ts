@@ -3,6 +3,7 @@ import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/docu
 import { expect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { loseCommandResponse } from './catalogue-creation-fixture.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -13,7 +14,7 @@ const property = 'schema:abstract';
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const title = 'Native original catalogue text';
 const currentText = 'The existing public abstract remains selected.';
-const replacementText = 'An original account of the book, written for this catalogue.';
+const replacementText = `An original account of the book, written for this catalogue. ${crypto.randomUUID()}`;
 const citation = 'https://example.org/native-original-text';
 const lifecycle = new NativeTestLifecycle('native catalogue authored suite');
 let stack: NativeWebStack;
@@ -155,28 +156,17 @@ test('a contributor submits, retries, reviews and selects an original abstract t
 
     const candidatePath = `/v1/subjects/${subjectId}/candidates`;
     const observedFrom = stack.kernelRequests().length;
-    let droppedResponse: { status: number; body: string } | undefined;
-    const dropFirstProposalResponse = async (route: import('playwright').Route) => {
-      if (
-        !droppedResponse &&
-        route.request().method() === 'POST' &&
-        route.request().postData()?.includes(replacementText)
-      ) {
-        const response = await route.fetch();
-        droppedResponse = { status: response.status(), body: await response.text() };
-        await route.abort('failed');
-        return;
-      }
-      await route.continue();
-    };
-    await page.route('**/_serverFn/**', dropFirstProposalResponse);
-    await contribution.getByRole('button', { name: m.authored_submit_contribution() }).click();
-    const retry = page.getByRole('button', { name: m.correction_retry() });
-    await expect(retry).toBeVisible();
+    const retry = page.getByRole('button', { name: m.correction_retry(), exact: true });
+    const lostBody = await loseCommandResponse(
+      page,
+      replacementText,
+      () => contribution.getByRole('button', { name: m.authored_submit_contribution() }).click(),
+      retry,
+    );
+    expect(lostBody).not.toContain('Bearer ');
     await expect(comparison).toContainText(currentText);
     await expect(comparison).not.toContainText(replacementText);
     await retry.click();
-    await page.unroute('**/_serverFn/**', dropFirstProposalResponse);
     await expect(contribution.getByText(m.authored_submitted(), { exact: true })).toBeVisible();
     await page.getByRole('button', { name: m.authored_compose_step(), exact: true }).click();
     await expect(page.getByRole('button', { name: m.correction_review() })).toBeVisible();
@@ -188,10 +178,7 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       .kernelRequests()
       .slice(observedFrom)
       .filter((request) => request.method === 'POST' && request.url.split('?')[0] === candidatePath);
-    expect(attempts).toHaveLength(2);
-    expect(droppedResponse?.status).toBe(200);
-    expect(droppedResponse?.body).not.toContain('Bearer ');
-    expect(attempts[0]?.responseStatus).toBe(201);
+    expect(attempts.map((attempt) => attempt.responseStatus)).toEqual([201, 201]);
     expect(attempts[0]?.authorization).toMatch(/^Bearer /);
     expect(attempts[1]?.authorization).toMatch(/^Bearer /);
     expect(attempts[0]?.idempotencyKey).toBeTruthy();
@@ -279,7 +266,10 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     const review = page.locator('#candidate-review');
     await expect(review).toBeVisible();
     await review.getByRole('button', { name: m.candidate_accept() }).click();
-    await review.getByRole('button', { name: m.candidate_accept() }).last().click();
+    await review
+      .getByRole('region', { name: m.candidate_confirm_title({ action: m.candidate_accept() }), exact: true })
+      .getByRole('button', { name: m.candidate_accept(), exact: true })
+      .click();
     await expect(review.getByText(m.candidate_accepted())).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);
 
@@ -300,7 +290,10 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     await oldCheckbox.click();
     await newCheckbox.click();
     await review.getByRole('button', { name: m.candidate_adopt() }).click();
-    await review.getByRole('button', { name: m.candidate_adopt() }).last().click();
+    await review
+      .getByRole('region', { name: m.candidate_confirm_title({ action: m.candidate_adopt() }), exact: true })
+      .getByRole('button', { name: m.candidate_adopt(), exact: true })
+      .click();
     await expect(selectedRegion).toContainText(replacementText);
     await expect(selectedRegion).not.toContainText(currentText);
 

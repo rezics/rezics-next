@@ -1,3 +1,4 @@
+import { chooseAddonBase } from '../../addon-creation';
 import { chooseSelectValue, expectSelectValue } from '../../select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -397,20 +398,14 @@ export const AddonCompatibility: Story = {
   args: { mode: 'addon' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const useBase = await canvas.findByRole('button', { name: m.addon_use_base() });
-    await userEvent.click(useBase);
-    const frame = canvasElement.querySelector<HTMLElement>('[data-slot="game-initial-fact"]')!;
-    await expect(frame).toBeVisible();
-    const property = 'wdt:P8646';
-    await expect(
-      within(frame).getByRole('heading', {
-        level: 2,
-        name: pickText(definitions.release.properties[property].labels, getLocale()).text,
-      }),
-    ).toBeVisible();
-    await userEvent.click(within(frame).getByRole('button', { name: m.recipe_remove_field() }));
-    await expect(canvasElement.querySelector('[data-slot="game-initial-fact"]')).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.addon_use_base() })).toBeEnabled();
+    await chooseAddonBase(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.recipe_remove_field() }));
+    const confirmation = canvas.getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
+    });
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.recipe_remove_field() }));
+    await expect(canvas.queryByText(m.addon_base_draft_note())).toBeNull();
+    await expect(canvas.getByRole('heading', { name: m.addon_base_context_title() })).toBeVisible();
   },
 };
 

@@ -1031,8 +1031,7 @@ function SessionEditor({
   const [phone, setPhone] = useState(false);
   const addId = useId();
   const removeId = useId();
-  const addHint = useId();
-  const removeHint = useId();
+  const unitsHint = useId();
   const changesHeading = useId();
   const unitsHeading = useId();
   const amountHint = useId();
@@ -1212,7 +1211,8 @@ function SessionEditor({
 
   function explain(reason: ProgressFailure['reason'], recording = false) {
     setAlert(progressFailureMessage(reason));
-    if (reason === 'forbidden' || reason === 'closed') {
+    const rejectedRecording = recording && reason === 'unsupported_library_profile';
+    if (rejectedRecording || reason === 'forbidden' || reason === 'closed') {
       const origin = lifetime.current;
       if (origin) {
         delete origin.custody.retry;
@@ -1227,11 +1227,14 @@ function SessionEditor({
       setRemoveText('');
       setReview(null);
       setConflict(false);
-      setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
       setEditing(false);
-    }
-    if (recording && reason === 'unsupported_library_profile') {
-      setUnsupported(true);
+      if (rejectedRecording) {
+        // The record was refused. Keep the saved session and use a fresh key for independent actions.
+        setKey(crypto.randomUUID());
+        setUnsupported(true);
+      } else {
+        setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
+      }
     }
   }
 
@@ -1664,29 +1667,27 @@ function SessionEditor({
             )}
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
               <Button type="submit">{m.library_progress_record()}</Button>
-              <p className="text-sm text-muted-foreground">
-                {session.mode === 'scalar_amount'
-                  ? m.library_progress_scalar_meaning()
-                  : m.library_progress_cursor_meaning()}
-              </p>
+              {session.mode === 'cursor_position' ? (
+                <p className="text-sm text-muted-foreground">{m.library_progress_cursor_meaning()}</p>
+              ) : null}
             </div>
           </form>
         ) : null}
         {offered && session.state === 'active' && session.mode === 'completed_units' ? (
           <div className="space-y-4">
+            <p id={unitsHint} className="text-sm text-muted-foreground">
+              {m.library_progress_batch_limit()}
+            </p>
             <div className="space-y-2">
               <label htmlFor={addId} className="text-sm font-medium">
                 {m.library_progress_add_units()}
               </label>
               <Textarea
                 id={addId}
-                aria-describedby={addHint}
+                aria-describedby={unitsHint}
                 value={addText}
                 onChange={(event) => editRecord(() => setAddText(event.target.value))}
               />
-              <p id={addHint} className="text-sm text-muted-foreground">
-                {m.library_progress_batch_limit()}
-              </p>
               <Button variant="outline" onClick={() => void onUnits('add')}>
                 {m.library_progress_add_units()}
               </Button>
@@ -1697,13 +1698,10 @@ function SessionEditor({
               </label>
               <Textarea
                 id={removeId}
-                aria-describedby={removeHint}
+                aria-describedby={unitsHint}
                 value={removeText}
                 onChange={(event) => editRecord(() => setRemoveText(event.target.value))}
               />
-              <p id={removeHint} className="text-sm text-muted-foreground">
-                {m.library_progress_batch_limit()}
-              </p>
               <Button variant="outline" onClick={() => void onUnits('remove')}>
                 {m.library_progress_remove_units()}
               </Button>
@@ -2207,20 +2205,14 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
   return (
     <details className="space-y-3 text-sm text-muted-foreground">
       <LibraryDisclosureSummary>{m.library_progress_profile_rules()}</LibraryDisclosureSummary>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <dt>{m.library_progress_mode()}</dt>
-          <dd>
-            <code className="break-all">{session.mode}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>{m.library_progress_unit()}</dt>
-          <dd>
-            <code className="whitespace-pre-wrap break-all">{session.unit}</code>
-          </dd>
-        </div>
-      </dl>
+      <p>
+        {m.library_progress_mode()}: <code className="break-all">{session.mode}</code>
+        {measures.some((measure) => measure.unit === session.unit) ? null : (
+          <span>
+            {' · '}{m.library_progress_unit()}: <code className="whitespace-pre-wrap break-all">{session.unit}</code>
+          </span>
+        )}
+      </p>
       <p>{meaning}</p>
       {session.mode === 'scalar_amount' && measures.length > 1 ? (
         <p className="text-sm">{m.library_progress_independent_meaning()}</p>

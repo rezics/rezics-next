@@ -102,6 +102,8 @@ async function reviewAppend(workspace: Workspace) {
   await expect(review.getByText(copy().pinHelp)).toBeVisible();
   await expect(review.getByRole('heading', { name: chapter.title })).toBeVisible();
   await expect(review.getByRole('article')).toHaveTextContent(chapter.text);
+  const exact = within(review.getByRole('article')).getByText(m.studio_revision_exact(), { selector: 'summary' });
+  await userEvent.click(exact);
   await expect(review.getByText(/^[a-f0-9]{64}$/)).toBeVisible();
   await expect(review.getByRole('button', { name: m.studio_root_append_submit() })).toBeEnabled();
   return review;

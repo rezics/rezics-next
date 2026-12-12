@@ -69,11 +69,8 @@ export function ArchiveCollectionWorkspace({
             {collection ? (
               <section
                 className="grid min-w-0 flex-1 basis-72 gap-1"
-                aria-label={m.library_archive_recovery_selected_label()}
+                aria-label={m.library_archive_recovery_title_label()}
               >
-                <p className="text-xs font-medium text-muted-foreground">
-                  {m.library_archive_recovery_selected_label()}
-                </p>
                 <p className="h-auto break-words font-medium">
                   {collection.title || m.library_archive_recovery_untitled()}
                 </p>

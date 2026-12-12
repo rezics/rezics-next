@@ -26,6 +26,7 @@ export type Stmt = Snak & {
   qualifiers: Snak[];
   references: { parts: Snak[] }[];
 };
+
 export type Sources = {
   credit: NonNullable<Summary['cover']>['credit'] | null;
   records: unknown[];

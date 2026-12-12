@@ -7,7 +7,10 @@ import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type Page } from 'playwright';
 import { closeAccountMenu, openAccountMenu } from './support/account-menu';
 
-import { createFakeKernelFetch } from '../src/kernel/fake.ts';
+import { createFakeKernelFetch, createStoryRecordedKernelFetch } from '../src/kernel/fake.ts';
+import { interfaceRealmDiscussionThreads } from '../src/kernel/fake/realm-home-interface';
+import generalSearch from '../src/kernel/recorded/search.json';
+import { threadHref } from '../src/threads/thread-href';
 import fixtures from '../src/kernel/fixtures.json';
 import { download } from '../src/media/download.ts';
 import type { MediaEnv } from '../src/media/index.ts';
@@ -47,8 +50,7 @@ const hostile = '<script>window.__x=1</script>';
 const subjectId = fixtures.subjects[0]!.id;
 let hostileLabel = false;
 const kernel = createFakeKernelFetch(fixtures);
-const threadId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
-const metadata = { route: 0, visibility: 'published', securityRevision: '1', createdAt: '2026-01-01T00:00:00.000Z' };
+const recorded = createStoryRecordedKernelFetch();
 
 // Auth as it serves the website client. The person is already signed in there, so authorization answers at once.
 const fake = Bun.serve({
@@ -157,28 +159,7 @@ const fake = Bun.serve({
         headers: { location: url.searchParams.get('post_logout_redirect_uri') ?? issuer },
       });
     }
-    if (url.pathname === `/v1/threads/${threadId}`)
-      return json({
-        thread: {
-          ...metadata,
-          id: threadId,
-          boardId: threadId,
-          authorId: 'alice',
-          licence: 'CC-BY-4.0',
-          subjectIds: [],
-          title: 'Reading room',
-          availability: 'available',
-          firstPost: null,
-        },
-      });
-    if (url.pathname === `/v1/threads/${threadId}/posts`)
-      return json({ posts: [], next: null, as_of: metadata.createdAt });
-    if (url.pathname === '/v1/subjects:search')
-      return json({
-        subjects: [{ id: subjectId, labels: fixtures.subjects[0]!.labels, descriptions: {} }],
-        next: null,
-        as_of: metadata.createdAt,
-      });
+    if (url.pathname.startsWith('/v1/threads/') || url.pathname === '/v1/subjects:search') return recorded(request);
     if (url.pathname.includes(':authorizeDownload'))
       return json({
         allowed: true,
@@ -353,14 +334,21 @@ test(
   "the built site's pages hydrate under a nonce-based content security policy with no violations",
   async () => {
     const origin = await site();
+    const searchEntry = `/en/search?q=${encodeURIComponent(generalSearch.query)}`;
+    const thread = threadHref(interfaceRealmDiscussionThreads[0]!);
     for (const signedIn of [false, true]) {
       const tab = await page(signedIn);
       try {
-        for (const path of ['/en', `/en/subjects/${subjectId}`, '/en/search?q=reading', `/en/threads/${threadId}`]) {
+        for (const path of ['/en', `/en/subjects/${subjectId}`, searchEntry, `/en${thread}`]) {
           const response = await tab.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
           expect(response!.status()).toBe(200);
           nonce(response!.headers()['content-security-policy'] ?? null);
           await tab.locator('html[data-hydrated]').waitFor();
+          if (path === searchEntry) {
+            const results = tab.locator('[data-search-overlay-results] [data-search-results]');
+            for (const book of generalSearch.subjects)
+              await results.getByRole('link', { name: book.labels.en, exact: true }).waitFor();
+          }
           expect(await tab.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
         }
       } finally {

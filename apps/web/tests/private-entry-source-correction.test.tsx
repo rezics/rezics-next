@@ -1,3 +1,5 @@
+import { chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ComponentProps } from 'react';
@@ -65,6 +67,25 @@ async function renderedReader(
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    Element: window.Element,
+    Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    Event: window.Event,
+    FocusEvent: window.FocusEvent,
+    FormData: window.FormData,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -141,20 +162,18 @@ async function renderedReader(
     if (!value) throw new Error(`Fieldset not found: ${legend}`);
     return value;
   };
-  const change = async (element: HTMLInputElement | HTMLSelectElement, value: string | boolean) => {
-    if (element.tagName === 'INPUT' && (element as HTMLInputElement).type === 'checkbox') {
-      await act(async () => {
-        if ((element as HTMLInputElement).checked !== value) element.click();
-        await pause();
-      });
-      return;
-    }
-    const property = typeof value === 'boolean' ? 'checked' : 'value';
-    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), property)?.set;
-    setter?.call(element, value);
-    const type = element.tagName === 'SELECT' || property === 'checked' ? 'change' : 'input';
+  const mode = (group: HTMLFieldSetElement, choice: string) =>
+    chooseSelect(within(group).getByRole('combobox', { name: m.library_rich_entry_field_action() }), choice);
+  const kind = (group: HTMLFieldSetElement, choice: string) =>
+    chooseSelect(within(group).getByRole('combobox', { name: m.library_rich_entry_value_kind() }), choice);
+  const change = async (element: HTMLInputElement, value: string | boolean) => {
     await act(async () => {
-      element.dispatchEvent(new window.Event(type, { bubbles: true }));
+      if (typeof value === 'boolean') {
+        if (element.checked !== value) element.click();
+      } else {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+        element.dispatchEvent(new window.Event('input', { bubbles: true }));
+      }
       await pause();
     });
   };
@@ -171,7 +190,7 @@ async function renderedReader(
       descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
     allow.mockRestore();
   };
-  return { host, render, button, click, field, change, reply, writes, cleanup, m };
+  return { host, render, button, click, field, mode, kind, change, reply, writes, cleanup, m };
 }
 
 test('source corrections preserve, set, or clear each fact independently and retain timestamp precision and zone', () => {
@@ -287,22 +306,20 @@ test('review and recovery retry the exact command, then require re-review after 
     await reader.click(reader.m.library_rich_entry_edit_source_facts());
 
     const privacy = reader.field(reader.m.library_rich_entry_privacy());
-    await reader.change(privacy.querySelector('select')!, 'set');
-    const privacySelects = [...privacy.querySelectorAll('select')];
-    await reader.change(privacySelects[1]!, 'unknown');
+    await reader.mode(privacy, reader.m.library_rich_entry_set_fact());
+    await reader.kind(privacy, reader.m.library_rich_source_unknown());
     await reader.change(privacy.querySelector('input[type="text"]') as HTMLInputElement, 'private_flag_v2');
 
     const created = reader.field(reader.m.library_rich_entry_source_created());
-    await reader.change(created.querySelector('select')!, 'set');
-    const createdSelects = [...created.querySelectorAll('select')];
-    await reader.change(createdSelects[1]!, 'known');
+    await reader.mode(created, reader.m.library_rich_entry_set_fact());
+    await reader.kind(created, reader.m.library_rich_entry_known_timestamp());
     await reader.change(
       created.querySelector('input[type="text"]') as HTMLInputElement,
       '2004-02-29T23:59:01.123+08:00',
     );
 
     const updated = reader.field(reader.m.library_rich_entry_source_updated());
-    await reader.change(updated.querySelector('select')!, 'clear');
+    await reader.mode(updated, reader.m.library_rich_entry_clear_fact());
     expect(reader.host.textContent).toContain('2004-02-29T23:59:01.123+08:00');
     expect(reader.button(reader.m.library_rich_entry_save_source_correction()).disabled).toBe(true);
     await reader.change(reader.host.querySelector('input[type="checkbox"]') as HTMLInputElement, true);
@@ -419,9 +436,8 @@ test('private source facts and late results retire when account, incarnation, or
       await reader.render();
       await reader.click(reader.m.library_rich_entry_edit_source_facts());
       const created = reader.field(reader.m.library_rich_entry_source_created());
-      await reader.change(created.querySelector('select')!, 'set');
-      const selects = [...created.querySelectorAll('select')];
-      await reader.change(selects[1]!, 'known');
+      await reader.mode(created, reader.m.library_rich_entry_set_fact());
+      await reader.kind(created, reader.m.library_rich_entry_known_timestamp());
       await reader.change(created.querySelector('input[type="text"]') as HTMLInputElement, '2007-08');
       await reader.change(reader.host.querySelector('input[type="checkbox"]') as HTMLInputElement, true);
       await reader.click(reader.m.library_rich_entry_save_source_correction());

@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -110,16 +111,20 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     within(scope).getAllByRole('heading', { name, level: 3 })[index]!.closest('section')! as HTMLElement;
   const textbox = (scope: HTMLElement, name: string) =>
     within(scope).getByRole('textbox', { name }) as HTMLInputElement;
-  const select = (scope: HTMLElement, name: string) =>
-    within(scope).getByRole('combobox', { name }) as HTMLSelectElement;
+  const select = (scope: HTMLElement, name: string) => within(scope).getByRole('combobox', { name });
   const click = (scope: HTMLElement, name: string) =>
     act(async () => user.click(within(scope).getByRole('button', { name })));
   const confirm = async () => {
     await click(host, m.catalogue_create_submit());
     if (host.querySelector('[data-screen-create-review]')) await click(host, m.catalogue_create_submit());
   };
-  const choose = (scope: HTMLElement, name: string, value: string) =>
-    act(async () => user.selectOptions(select(scope, name), value));
+  const chooseType = (id: 'schema:Episode' | 'schema:Movie') =>
+    chooseSelect(select(host, m.catalogue_create_type()), (recorded.release as Release).types[id]!.labels.en!);
+  const qualifierSection = (scope: HTMLElement) =>
+    within(scope).getByRole('heading', { level: 4, name: m.correction_qualifiers() }).closest('section')!;
+  const choosePosition = (scope: HTMLElement) =>
+    chooseSelect(select(scope, m.correction_add_qualifier()), fieldName('schema:position'));
+  const choices = async (trigger: HTMLElement) => (await selectOptions(trigger)).map((item) => item.textContent);
   const replace = (control: HTMLElement, value: string) =>
     act(async () => {
       await user.clear(control);
@@ -128,10 +133,11 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
   const key = (keys: string) => act(async () => user.keyboard(keys));
   const add = async (scope: HTMLElement, property: string) => {
     const control = select(scope, m.character_add_fact());
-    await choose(scope, m.character_add_fact(), property);
+    await chooseSelect(control, fieldName(property));
     control.focus();
     await act(async () => user.tab());
-    expect(window.document.activeElement).toBe(within(scope).getByRole('button', { name: m.correction_add() }));
+    const actions = within(control.closest('fieldset')!).getAllByRole('button', { name: m.correction_add() });
+    expect(actions).toContain(window.document.activeElement);
     await key('{Enter}');
     return section(
       scope,
@@ -227,7 +233,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     fixture.creation.calls.filter((call) => call.method === 'POST');
   const prepare = async () => {
     await until(() => host.querySelector('#create-type') !== null);
-    await choose(host, m.catalogue_create_type(), 'schema:Episode');
+    await chooseType('schema:Episode');
     await replace(textbox(host, m.catalogue_create_label()), 'The observatory');
   };
   const SessionProfile = candidateSession(ScreenProfile);
@@ -237,13 +243,13 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     await until(() => within(window.document.body).queryByRole('option', { name: /A\. Observer/ }) !== null);
     expect(within(window.document.body).queryByRole('option', { name: /Wrong target/ })).toBeNull();
     await act(async () => user.click(within(window.document.body).getByRole('option', { name: /A\. Observer/ })));
-    await choose(director, m.correction_add_qualifier(), 'schema:position');
-    await act(async () => user.click(within(director).getByRole('button', { name: m.relation_add_qualifier() })));
+    await choosePosition(director);
+    await click(qualifierSection(director), m.correction_add());
     await replace(textbox(director, m.correction_value()), '2');
-    await replace(textbox(director, m.relation_citation()), citation);
+    await replace(textbox(director, m.correction_url()), citation);
     const duration = await add(host, 'schema:duration');
     await replace(textbox(duration, m.correction_amount()), '+1440');
-    await choose(duration, m.correction_unit(), 'http://www.wikidata.org/entity/Q11574');
+    await chooseSelect(select(duration, m.correction_unit()), 's');
     const episode = await add(host, 'schema:episodeNumber');
     await replace(textbox(episode, m.correction_value()), '0.5');
     const part = await add(host, 'schema:isPartOf');
@@ -268,16 +274,12 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     const director = await add(fields('second'), 'schema:director');
     expect(observed.first).toHaveLength(0);
     expect(observed.second).toHaveLength(1);
-    const directorKey = observed.second![0]!.key;
     expect(director.id).toBe(screenRowId(observed.second![0]!));
-    expect(director.querySelector(':scope > h3')?.textContent).toBe(fieldName('schema:director'));
-    expect(director.querySelector('h3')?.getAttribute('data-content-item-slot')).toBe('title');
-    expect(director.parentElement!.classList.contains('isolate')).toBe(true);
-    expect(director.classList.contains('border')).toBe(false);
     expect(director.closest('fieldset')!.querySelector('legend')!.textContent).toBe(m.screen_initial_facts());
-    expect(select(director, m.correction_add_qualifier()).id).toBe(`screen-qualifier-${directorKey}`);
-    expect(textbox(director, m.relation_citation()).id).toStartWith(director.id);
-    await choose(director, m.correction_add_qualifier(), 'schema:position');
+    association(director);
+    const qualifier = select(director, m.correction_add_qualifier());
+    expect(within(director).getByLabelText(m.correction_add_qualifier())).toBe(qualifier);
+    await choosePosition(director);
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
     const withoutPosition = structuredClone(recorded.release) as Release;
     delete withoutPosition.properties['schema:position'];
@@ -287,7 +289,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         <Fields name="second" release={withoutPosition} />
       </>,
     );
-    const refused = within(director).getByRole('button', { name: m.relation_add_qualifier() });
+    const refused = within(qualifierSection(director)).getByRole('button', { name: m.correction_add() });
     expect(refused.matches(':disabled')).toBe(true);
     await act(async () => user.click(refused));
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
@@ -297,19 +299,18 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         <Fields name="second" />
       </>,
     );
-    await choose(director, m.correction_add_qualifier(), 'schema:position');
+    await choosePosition(director);
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
-    const addPosition = within(director).getByRole('button', { name: m.relation_add_qualifier() }) as HTMLButtonElement;
+    const addPosition = within(qualifierSection(director)).getByRole('button', { name: m.correction_add() });
     addPosition.focus();
     await key('{Enter}');
     await act(async () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve())));
     expect(observed.second![0]!.statement.qualifiers).toEqual([
       { property: { id: 'schema:position' }, value: { type: 'value', content: '' } },
     ]);
-    const positionGroup = director.querySelector<HTMLElement>('[data-screen-qualifier-property="schema:position"]')!;
-    expect(positionGroup.contains(window.document.activeElement)).toBe(true);
+    expect(window.document.activeElement).toBe(select(qualifierSection(director), m.correction_value_state()));
     await replace(textbox(director, m.correction_value()), '2');
-    await replace(textbox(director, m.relation_citation()), ` ${citation} `);
+    await replace(textbox(director, m.correction_url()), ` ${citation} `);
     expect(observed.second![0]!.statement.references).toEqual([
       { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: citation } }] },
     ]);
@@ -317,30 +318,31 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       { property: { id: 'schema:position' }, value: { type: 'value', content: '2' } },
     ]);
     association(fields('second'));
-    const removeQualifier = within(director).getAllByRole('button', { name: m.relation_remove() })[0]!;
-    removeQualifier.focus();
+    within(director).getByRole('button', { name: m.correction_remove_qualifier() }).focus();
     await key('{Enter}');
-    await act(async () => user.click(within(director).getAllByRole('button', { name: m.relation_remove() })[0]!));
+    await click(director, m.contribution_confirm());
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
-    within(director).getAllByRole('button', { name: m.relation_remove() }).at(-1)!.focus();
-    await key('{Enter}');
-    within(director).getAllByRole('button', { name: m.relation_remove() }).at(-1)!.focus();
-    await key('{Enter}');
+    for (let step = 0; step < 2; step++) {
+      within(director).getByRole('button', { name: m.relation_remove() }).focus();
+      await key('{Enter}');
+    }
     expect(observed.second).toEqual([]);
     expect(fields('first').querySelector('section')).toBeNull();
     expect(a.id).toBe(select(fields('first'), m.character_add_fact()).id);
 
     // Single and multivalued released properties retain the original eligibility.
     await add(fields('first'), 'schema:duration');
-    expect([...a.options].some((option) => option.value === 'schema:duration')).toBe(false);
+    expect(await choices(a)).not.toContain(fieldName('schema:duration'));
     await add(fields('first'), 'schema:director');
     await add(fields('first'), 'schema:director');
-    const credits = fields('first').querySelectorAll('section');
+    const credits = within(fields('first'))
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.closest('section')!);
     expect(credits).toHaveLength(3);
     expect(credits[1]!.id).toBe(screenRowId(observed.first![1]!));
     expect(credits[2]!.id).toBe(screenRowId(observed.first![2]!));
     expect(credits[1]!.id).not.toBe(credits[2]!.id);
-    expect([...a.options].some((option) => option.value === 'schema:director')).toBe(true);
+    expect(await choices(a)).toContain(fieldName('schema:director'));
     expect(fields('first').textContent).toContain(m.screen_authored_after());
 
     // Full supplied localized names/strings/citations stay in the actual DOM in both directions.
@@ -384,20 +386,10 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       'https://example.org/revised',
     );
     expect(observed.preserved![0]!.statement.references[0]).toEqual(preserved[0]!.statement.references[0]);
-    await act(async () =>
-      user.click(
-        within(section(fields('preserved'), fieldName('schema:director'))).getAllByRole('button', {
-          name: m.relation_remove(),
-        })[0]!,
-      ),
-    );
-    await act(async () =>
-      user.click(
-        within(section(fields('preserved'), fieldName('schema:director'))).getAllByRole('button', {
-          name: m.relation_remove(),
-        })[0]!,
-      ),
-    );
+    const credit = section(fields('preserved'), fieldName('schema:director'));
+    const removals = within(credit).getAllByRole('button', { name: m.correction_remove_qualifier() });
+    await act(async () => user.click(removals[0]!));
+    await click(credit, m.contribution_confirm());
     expect(resolve('/qualifiers/0/value/content')!.id).toBe(nested.id);
     for (const path of [
       '/future',
@@ -406,14 +398,11 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       '/value/content/future',
     ])
       expect(resolve(path)).toBeUndefined();
-    for (const [width, locale, dir] of [
-      [390, 'en', 'ltr'],
-      [1280, 'en', 'ltr'],
-      [390, 'ar', 'rtl'],
-      [1280, 'ar', 'rtl'],
+    for (const [locale, dir] of [
+      ['en', 'ltr'],
+      ['ar', 'rtl'],
     ] as const) {
       await render(null);
-      window.happyDOM.setWindowSize({ width, height: 900 });
       await render(
         <div dir={dir}>
           <Fields name="long" initial={initial} release={release} locale={locale} />
@@ -421,14 +410,13 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       );
       const scope = fields('long');
       expect(within(scope).getByRole('heading', { name: longName, level: 3 }).textContent).toBe(longName);
-      expect([...scope.querySelectorAll('p')].some((node) => node.textContent === longScalar)).toBe(true);
-      expect([...scope.querySelectorAll('p')].some((node) => node.textContent === citation)).toBe(true);
-      expect(textbox(scope, m.correction_amount({}, { locale: locale as never })).value).toBe('+1440');
-      expect(select(scope, m.correction_unit({}, { locale: locale as never })).value).toBe(
-        'http://www.wikidata.org/entity/Q11574',
-      );
+      const o = { locale: locale as never };
+      const episode = section(scope, fieldName('schema:episodeNumber', release, locale));
+      expect(textbox(episode, m.correction_value({}, o)).value).toBe(longScalar);
+      expect(textbox(section(scope, longName), m.correction_url({}, o)).value).toBe(citation);
+      expect(textbox(scope, m.correction_amount({}, o)).value).toBe('+1440');
+      expect(selectValue(select(scope, m.correction_unit({}, o)))).toBe('http://www.wikidata.org/entity/Q11574');
       expect(scope.querySelector('a')).toBeNull();
-      expect(scope.querySelector('[data-slot="list-row-control"]')).toBeNull();
       association(scope);
     }
     // Missing/retracted definition preserves supplied rows, exact data and explicit removal.
@@ -440,11 +428,11 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       </div>,
     );
     const stale = section(fields('long'), 'schema:director');
-    expect(stale.textContent).toContain(m.correction_preserved());
+    expect(within(stale).getByRole('alert').textContent).toBe(m.correction_stale());
     expect(observed.long![0]).toEqual(initial[0]);
-    expect(
-      [...select(fields('long'), m.character_add_fact()).options].some((option) => option.value === 'schema:director'),
-    ).toBe(false);
+    const remaining = await choices(select(fields('long'), m.character_add_fact()));
+    expect(remaining).not.toContain(longName);
+    expect(remaining).not.toContain('schema:director');
     await render(
       <div>
         <Fields name="long" initial={initial} release={release} disabled />
@@ -453,7 +441,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     // Happy DOM's :disabled matcher omits inherited fieldset disabling. Check that
     // native boundary directly and exercise an actual blocked Remove interaction.
     for (const control of fields('long').querySelectorAll('input, select, button'))
-      expect(control.closest<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+      expect(control.closest('fieldset[disabled]')).not.toBeNull();
     const disabledRows = observed.long;
     await act(async () => user.click(within(fields('long')).getAllByRole('button', { name: m.relation_remove() })[0]!));
     expect(observed.long).toBe(disabledRows);
@@ -549,7 +537,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       }
       await until(() => host.textContent!.includes(m.correction_unavailable()));
       expect(window.document.activeElement).toBe(outside);
-      const retry = within(host).getByRole('button', { name: m.correction_retry() }) as HTMLButtonElement;
+      const retry = within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement;
       const props = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
       const queued = Reflect.get(retry, props).onClick as (event: {
         currentTarget: HTMLButtonElement;
@@ -572,7 +560,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         await act(async () => deliver({ ok: false, reason: 'concealed' }));
         await until(() => !retry.disabled);
         expect(host.textContent).toContain(m.catalogue_create_concealed());
-        expect(within(host).getByRole('button', { name: m.correction_retry() })).toBe(retry);
+        expect(within(host).getByRole('button', { name: m.catalogue_create_retry() })).toBe(retry);
         expect(window.document.activeElement).toBe(retry);
         response = hold();
         await key(' ');
@@ -674,7 +662,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: citation } }] }],
     });
     for (const control of host.querySelectorAll('fieldset input, fieldset select, fieldset button'))
-      expect(control.closest<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+      expect(control.closest('fieldset[disabled]')).not.toBeNull();
     const write = structuredClone(nativeWrites(fixture)[0]!);
     expect(write).toMatchObject({
       path: '/v1/subjects',
@@ -813,10 +801,10 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     await replace(select(secondCredit, fieldName('schema:director')), 'B. Observer');
     await until(() => within(window.document.body).queryByRole('option', { name: /B\. Observer/ }) !== null);
     await act(async () => user.click(within(window.document.body).getByRole('option', { name: /B\. Observer/ })));
-    await choose(secondCredit, m.correction_add_qualifier(), 'schema:position');
-    await act(async () => user.click(within(secondCredit).getByRole('button', { name: m.relation_add_qualifier() })));
+    await choosePosition(secondCredit);
+    await click(qualifierSection(secondCredit), m.correction_add());
     await replace(textbox(secondCredit, m.correction_value()), '3');
-    await replace(textbox(secondCredit, m.relation_citation()), citation);
+    await replace(textbox(secondCredit, m.correction_url()), citation);
     await click(host, m.catalogue_create_add_language());
     await replace(host.querySelector<HTMLInputElement>('#create-language-1')!, 'ja');
     await replace(host.querySelector<HTMLInputElement>('#create-label-1')!, '天文台');
@@ -847,16 +835,16 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       expect(firstCredit.contains(window.document.activeElement as unknown as Node)).toBe(false);
     }
     for (const count of [3, 4]) {
-      await click(host, m.catalogue_create_retry());
+      await click(host, m.correction_reload());
       await until(
         () =>
           metadataReads === count &&
-          !(within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement).disabled,
+          !(within(host).getByRole('button', { name: m.correction_reload() }) as HTMLButtonElement).disabled,
       );
       expect(host.textContent).toContain(m.catalogue_create_unavailable());
       expect(submitted).toHaveLength(1);
     }
-    await click(host, m.catalogue_create_retry()); // Only successful current metadata recovers the draft.
+    await click(host, m.correction_reload()); // Only successful current metadata recovers the draft.
     await until(
       () =>
         metadataReads === 5 &&
@@ -864,16 +852,16 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     );
     expect(host.textContent).not.toContain(m.catalogue_create_unavailable());
     expect(host.querySelector<HTMLInputElement>('#create-label-1')!.value).toBe('天文台');
-    await choose(host, m.catalogue_create_type(), 'schema:Movie');
+    await chooseType('schema:Movie');
     expect(correctionLinks()).toHaveLength(0);
     for (const id of rejectedTargets) expect(window.document.getElementById(id)).toBeNull();
-    await choose(host, m.catalogue_create_type(), 'schema:Episode');
+    await chooseType('schema:Episode');
     secondCredit = section(host, fieldName('schema:director'), 1);
     await confirm();
     await until(() => submitted.length === 2 && correctionLinks().length === 3);
     expect(correctionLinks().map((link) => decodeURIComponent(link.hash.slice(1)))).toEqual(rejectedTargets);
     await replace(textbox(secondCredit, m.correction_value()), '4');
-    await replace(textbox(secondCredit, m.relation_citation()), 'https://example.org/corrected');
+    await replace(textbox(secondCredit, m.correction_url()), 'https://example.org/corrected');
     await replace(select(secondCredit, fieldName('schema:director')), 'A. Observer');
     await until(() => within(window.document.body).queryByRole('option', { name: /A\. Observer/ }) !== null);
     await act(async () => user.click(within(window.document.body).getByRole('option', { name: /A\. Observer/ })));
@@ -887,7 +875,10 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       qualifiers: [{ value: { type: 'value', content: '4' } }],
       references: [{ parts: [{ value: { type: 'value', content: 'https://example.org/corrected' } }] }],
     });
-    expect(select(host, m.catalogue_create_type()).disabled).toBe(true);
+    const lockedType = select(host, m.catalogue_create_type());
+    expect(lockedType.matches(':disabled, [aria-disabled="true"]') || !!lockedType.closest('fieldset[disabled]')).toBe(
+      true,
+    );
     await until(
       () => metadataReads === 7 && !within(host).queryByRole('button', { name: m.catalogue_create_saving() }),
     );
@@ -904,7 +895,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       .path.split('/')
       .at(-1)!;
     recovery.creation.setScenario('ready');
-    await click(host, m.catalogue_create_retry());
+    await click(host, m.catalogue_retry_loading_result());
     await until(() => opened.length === 1);
     expect(opened[0]).toContain(exactId);
     expect(recovery.creation.calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([

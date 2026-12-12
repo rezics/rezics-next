@@ -178,7 +178,6 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     bound(<ScreenEpisodeList locale="en" read={read} release={release} origin={origin} contentsHref={contentsHref} />),
   );
   expect(html).toContain(`href="${contentsHref}"`);
-  expect(html).not.toContain('grid-cols-[repeat(auto-fill');
   expect(html).toContain(`/en/subjects/${seasonId}/season-one`);
   expect(html).toContain(`/en/subjects/${episodeId}/the-special`);
   expect(html).not.toContain('SP 1');
@@ -189,7 +188,8 @@ test('screen episode windows retain ordered original memberships, disclosures, c
   const seasons = renderToStaticMarkup(
     bound(<ScreenEpisodeList locale="en" read={{ ...read, entries: read.entries.slice(0, 1) }} origin={origin} />),
   );
-  expect(seasons).toContain('grid-cols-[repeat(auto-fill');
+  expect(seasons).toContain(`/en/subjects/${seasonId}/season-one`);
+  expect(seasons).not.toContain(`/en/subjects/${episodeId}/the-special`);
   expect(seasons).not.toContain('/contents?');
 
   const specialHref = html.match(/href="([^"]*the-special[^"]*)"/)?.[1];

@@ -382,7 +382,9 @@ test('viewer replacement drops a late allowed observation; uncertain retry keeps
     expect(commands[1]!.item).toEqual(commands[0]!.item);
     expect(commands[0]!.item.type).toBe(retryPage.typeId);
     await act(async () =>
-      retryPage.user.click(retryPage.canvas.getByRole('button', { name: retryPage.m.catalogue_create_retry() })),
+      retryPage.user.click(
+        retryPage.canvas.getByRole('button', { name: retryPage.m.catalogue_retry_loading_result() }),
+      ),
     );
     await retryPage.waitFor(() =>
       expect(retryPage.canvas.getByRole('link', { name: retryPage.m.catalogue_create_open() })).toBeDefined(),

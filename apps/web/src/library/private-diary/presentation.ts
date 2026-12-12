@@ -67,7 +67,6 @@ export function reportPresentation(summary: ReportSummary, counts: ReportCounts,
     coverageScope: m.library_diary_period_coverage_scope({}, { locale }),
     ownerScope: m.library_diary_period_owner_scope({}, { locale }),
     unknownHistory: m.library_diary_period_unknown_history({}, { locale }),
-    yearHelp: m.library_diary_year_help({}, { locale }),
     precisionUnavailable: m.library_diary_period_precision_unavailable({}, { locale }),
     finishPrecision: counts.finishPrecision
       ? {
@@ -85,8 +84,6 @@ export function reportPresentation(summary: ReportSummary, counts: ReportCounts,
     ownerCoverage,
   };
 }
-
-export type ReportPresentation = ReturnType<typeof reportPresentation>;
 
 export function consumptionStatistics(summary: ConsumptionSummary) {
   return {

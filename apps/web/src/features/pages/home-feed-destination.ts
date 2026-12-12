@@ -1,5 +1,5 @@
 import { realmHomePath } from '../../community/realm-destination';
-import { accountHref, subjectHref } from '../../subject/subject-href';
+import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -60,7 +60,7 @@ export function homeFeedDestination(item: FeedItem, locale: string): string | un
       return subjectHref({ id: destination.id, label: homeFeedTitle(item, locale) }, locale).href;
     case 'account': {
       const handle = 'handle' in item.summary ? item.summary.handle : null;
-      return handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle) ? accountHref(locale, handle) : undefined;
+      return accountLookupHref(locale, handle);
     }
     case 'thread':
       return threadLocation(locale, destination);

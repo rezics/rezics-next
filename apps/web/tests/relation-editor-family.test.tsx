@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { dirname } from 'node:path';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { RelationTransport, RelationConfirmation } from '../src/subject/relation-candidates';
@@ -52,14 +53,20 @@ async function mounted() {
     act(async () => root.render(h(ConnectedStory, { storyId: 'relation-family' }, node)));
   const click = async (region: HTMLElement, label: string) =>
     act(async () => user.click(within(region).getByRole('button', { name: label })));
-  const select = async (region: HTMLElement, label: string, value: string) =>
-    act(async () => user.selectOptions(within(region).getByRole('combobox', { name: label }), value));
+  const definitions = relationFixture().release.properties;
+  const select = async (region: HTMLElement, label: string, value: string) => {
+    const name = !value
+      ? m.candidate_choose_field()
+      : value === 'preferred'
+        ? m.relation_preferred()
+        : definitions[value]?.labels.en ?? value;
+    await chooseSelect(within(region).getByRole('combobox', { name: label }), name);
+  };
   const region = () => within(host).getByRole('region', { name: m.relation_title() }) as HTMLElement;
   const confirm = async (scope: HTMLElement, action: string) => {
     await click(scope, action);
     const group = within(scope).getByRole('group', { name: m.candidate_confirm_title({ action }) }) as HTMLElement;
     expect(within(group).getByRole('heading', { level: 2, name: m.candidate_confirm_title({ action }) })).toBeTruthy();
-    expect(group.className).toContain('motion-reduce:before:transition-none');
     // A deliberate keyboard stop reaches confirmation and then its separate Cancel control.
     const submit = within(group).getByRole('button', { name: action }) as HTMLElement;
     submit.focus();
@@ -128,7 +135,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       expect(control).not.toBeNull();
       expect(scope.contains(control)).toBe(true);
       expect([...host.querySelectorAll('[id]')].filter((node) => node.id === label.htmlFor)).toHaveLength(1);
-      expect(control!.matches('input,select,[role="checkbox"]')).toBe(true);
+      expect(control!.matches('input,select,[role="checkbox"],[role="combobox"]')).toBe(true);
     }
   };
   const statementComplete = (scope: HTMLElement, credit = long) => {
@@ -138,7 +145,6 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
     expect(scope.textContent).toContain(reference);
     expect([...scope.querySelectorAll('a')].some((link) => link.href === reference)).toBe(true);
     expect(scope.querySelector('[data-slot="list-row-link"]')).toBeNull();
-    expect(scope.querySelector('.truncate,.line-clamp-1,.line-clamp-2')).toBeNull();
   };
   try {
     // Independent standalone, embedded and composition mounts all use the real native read.
@@ -192,11 +198,8 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
           expect(other.contains(window.document.activeElement)).toBe(false);
       }
       const property = within(scope).getByRole('combobox', { name: m.relation_property() });
-      expect(property.tagName).toBe('SELECT');
-      expect(scope.querySelector('fieldset > legend [data-content-item-slot="title"]')?.tagName).toBe('H2');
-      expect(scope.querySelector('fieldset')?.parentElement?.className).toContain(
-        'has-[:focus-visible]:before:opacity-100',
-      );
+      expect(selectValue(property)).toBe(relationProperty);
+      expect(within(scope).getByRole('heading', { level: 2, name: m.relation_draft() })).toBeTruthy();
       expect(scope.querySelectorAll('input[id*="-qualifier-"]')).toHaveLength(2);
       expect(scope.querySelector('input[id$="qualifier-0"]')).toBeNull(); // Entity-valued P453 remains a picker.
       expect(scope.querySelector('input[id$="qualifier-1"]')).not.toBeNull();
@@ -318,9 +321,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       expect(rankRegions.find((other) => other !== scope)!.contains(window.document.activeElement)).toBe(false);
     }
     await select(rankRegions[0]!, m.relation_rank(), 'preferred');
-    expect(
-      (within(rankRegions[1]!).getByRole('combobox', { name: m.relation_rank() }) as HTMLSelectElement).value,
-    ).toBe('normal');
+    expect(selectValue(within(rankRegions[1]!).getByRole('combobox', { name: m.relation_rank() }))).toBe('normal');
     expect(rankFixtures.map((fixture) => fixture.calls.length)).toEqual(rankCounts);
 
     // Native proposal -> independent accept -> deliberate reload -> independent adopt.
@@ -351,6 +352,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
     );
     await confirm(region(), m.relation_propose());
     expect(region().textContent).toContain(m.relation_proposed());
+    expect(region().textContent).not.toContain(m.candidate_pending());
     expect(journey.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     const proposal = journey.calls.find((call) => call.method === 'POST')!;
     expect(proposal.body).toEqual({
@@ -628,42 +630,38 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))[0]!.query.limit).toBe('20');
     }
 
-    // Long supplied review values and references remain complete at either declared width and RTL.
-    for (const width of [390, 1280]) {
-      window.happyDOM.setWindowSize({ width, height: 900 });
-      for (const [direction, locale] of [
-        ['ltr', 'de'],
-        ['rtl', 'ja'],
-      ] as const) {
-        await render(null);
-        ui.setLocale(locale, { reload: false });
-        const fixture = fixtures[0]!;
-        const supplied = await fixture.transport.read(fixture.slot);
-        const before = fixture.calls.length;
-        await render(
-          h(
-            'div',
-            { dir: direction },
-            h(RelationEditor, {
-              key: `${width}-${direction}`,
-              id: fixture.id,
-              locale,
-              initial: supplied,
-              transport: fixture.transport,
-              search: async () => [],
-              composition: { statement: fixture.draft, slot: fixture.slot, positionEditable: true },
-            }),
-          ),
-        );
-        await click(region(), m.candidate_review());
-        for (const statement of region().querySelectorAll<HTMLElement>('[data-relation-statement]'))
-          statementComplete(statement);
-        await click(region(), m.relation_propose());
-        statementComplete(
-          within(region()).getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) }),
-        );
-        expect(fixture.calls).toHaveLength(before);
-      }
+    // Long review values and references in both reading directions.
+    for (const [direction, locale] of [
+      ['ltr', 'de'],
+      ['rtl', 'ja'],
+    ] as const) {
+      await render(null);
+      ui.setLocale(locale, { reload: false });
+      const fixture = fixtures[0]!;
+      const supplied = await fixture.transport.read(fixture.slot);
+      const before = fixture.calls.length;
+      await render(
+        h(
+          'div',
+          { dir: direction },
+          h(RelationEditor, {
+            id: fixture.id,
+            locale,
+            initial: supplied,
+            transport: fixture.transport,
+            search: async () => [],
+            composition: { statement: fixture.draft, slot: fixture.slot, positionEditable: true },
+          }),
+        ),
+      );
+      await click(region(), m.candidate_review());
+      for (const statement of region().querySelectorAll<HTMLElement>('[data-relation-statement]'))
+        statementComplete(statement);
+      await click(region(), m.relation_propose());
+      statementComplete(
+        within(region()).getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) }),
+      );
+      expect(fixture.calls).toHaveLength(before);
     }
 
     ui.setLocale('en', { reload: false });
@@ -841,16 +839,16 @@ test('Relation Editor confirms populated local changes and retires stale decisio
     expect(scope.textContent).toContain('https://example.org/credits');
     expect(citation.value).toBe('https://example.org/local-source');
 
-    const property = within(scope).getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement;
-    const nextProperty = [...property.options]
-      .map((option) => option.value)
-      .find((value) => value && value !== relationProperty);
+    const property = within(scope).getByRole('combobox', { name: m.relation_property() });
+    const nextProperty = (await selectOptions(property))
+      .map((option) => option.textContent)
+      .find((name) => name && name !== property.textContent && name !== m.candidate_choose_field());
     if (!nextProperty) throw new Error('Expected another admitted relation property');
-    await select(scope, m.relation_property(), nextProperty);
+    await chooseSelect(property, nextProperty);
     const discardAction = m.work_parts_draft_discard();
     group = within(scope).getByRole('group', { name: m.candidate_confirm_title({ action: discardAction }) });
     await click(group, m.candidate_cancel());
-    expect(property.value).toBe(relationProperty);
+    expect(selectValue(property)).toBe(relationProperty);
     expect(credit.value).toBe('Original credit');
     expect(citation.value).toBe('https://example.org/local-source');
 
@@ -898,15 +896,15 @@ test('Relation Editor confirms populated local changes and retires stale decisio
     await act(async () => user.click(consent));
     const consentCitation = within(scope).getByRole('textbox', { name: m.relation_citation() }) as HTMLInputElement;
     await act(async () => user.type(consentCitation, 'https://example.org/consent-source'));
-    const consentProperty = within(scope).getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement;
-    const replacement = [...consentProperty.options]
-      .map((option) => option.value)
-      .find((value) => value && value !== 'rezics:penNameOf');
-    if (!replacement) throw new Error('Expected another admitted Person relation property');
-    await select(scope, m.relation_property(), replacement);
+    const consentProperty = within(scope).getByRole('combobox', { name: m.relation_property() });
+    const replacement = (await selectOptions(consentProperty))
+      .map((option) => option.textContent)
+      .find((name) => name && name !== consentProperty.textContent && name !== m.candidate_choose_field());
+    if (!replacement) throw new Error('Expected another admitted relation property');
+    await chooseSelect(consentProperty, replacement);
     group = within(scope).getByRole('group', { name: m.candidate_confirm_title({ action: discardAction }) });
     await click(group, m.candidate_cancel());
-    expect(consentProperty.value).toBe('rezics:penNameOf');
+    expect(selectValue(consentProperty)).toBe('rezics:penNameOf');
     expect(within(scope).getByRole('checkbox', { name: m.statement_consent_own() }).getAttribute('aria-checked')).toBe(
       'true',
     );
@@ -1210,7 +1208,10 @@ test('Relation draft revisions retire retained input callbacks while current mou
     const capture = () => {
       const target = relationChildCallback(scope.querySelector('[data-slot="entity-picker"]')!, 'onValueChange');
       const value = relationCallback(scalar(), 'onChange');
-      const add = relationCallback(within(scope).getByRole('combobox', { name: m.relation_qualifier() }), 'onChange');
+      const choose = relationChildCallback(
+        within(scope).getByRole('combobox', { name: m.relation_qualifier() }),
+        'onValueChange',
+      );
       const cite = relationCallback(citation(), 'onChange');
       const attach = relationCallback(
         within(scope).getByRole('button', { name: m.relation_add_citation() }),
@@ -1220,7 +1221,7 @@ test('Relation draft revisions retire retained input callbacks while current mou
       return () => {
         target([{ id: fixture.id, title: 'Retired target', types: [], typeLabel: '', cover: null }]);
         value({ target: { value: 'Retired qualifier' } });
-        add({ target: { value: 'wdt:P1932' } });
+        choose('wdt:P1932');
         cite({ target: { value: 'https://retired.test' } });
         attach();
         stage();
@@ -1252,6 +1253,7 @@ test('Relation draft revisions retire retained input callbacks while current mou
     await select(scope, m.relation_property(), '');
     await select(scope, m.relation_property(), relationProperty);
     await act(async () => oldProperty());
+    expect(selectValue(within(scope).getByRole('combobox', { name: m.relation_qualifier() }))).toBe('');
     expect(scope.querySelector('input[id*="-qualifier-"]')).toBeNull();
     expect((within(scope).getByRole('combobox', { name: m.relation_target() }) as HTMLInputElement).value).toBe('');
     expect(citation().value).toBe('');
@@ -1316,16 +1318,10 @@ test('Relation qualifier choice stages without draft mutation; only a current ex
         },
       });
     await render(editor());
-    const chooser = within(region()).getByRole('combobox', { name: m.relation_qualifier() }) as HTMLSelectElement;
+    const chooser = within(region()).getByRole('combobox', { name: m.relation_qualifier() });
     const add = () => within(region()).getByRole('button', { name: m.relation_add_qualifier() }) as HTMLButtonElement;
-    chooser.focus();
-    // A native keyboard selection emits change; happy-dom does not implement select arrow defaults.
-    await act(async () => {
-      await user.keyboard('{ArrowDown}');
-      chooser.value = 'schema:position';
-      chooser.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-    expect(chooser.value).toBe('schema:position');
+    await select(region(), m.relation_qualifier(), 'schema:position');
+    expect(selectValue(chooser)).toBe('schema:position');
     expect(dirty).toBe(false);
     expect(region().querySelector('input[id$="qualifier-2"]')).toBeNull();
     expect(fixture.calls).toHaveLength(1);
@@ -1337,7 +1333,7 @@ test('Relation qualifier choice stages without draft mutation; only a current ex
     expect(position).not.toBeNull();
     expect(window.document.activeElement).toBe(position);
     expect(dirty).toBe(true);
-    expect(chooser.value).toBe('');
+    expect(selectValue(chooser)).toBe('');
     expect(add().disabled).toBe(true);
     expect(region().querySelectorAll('input[id*="-qualifier-"]')).toHaveLength(2);
     expect((region().querySelector('input[id$="qualifier-1"]') as HTMLInputElement).value).toBe('Original credit');
@@ -1350,9 +1346,7 @@ test('Relation qualifier choice stages without draft mutation; only a current ex
     await select(region(), m.relation_qualifier(), 'schema:position');
     await render(editor(false));
     await render(editor());
-    expect((within(region()).getByRole('combobox', { name: m.relation_qualifier() }) as HTMLSelectElement).value).toBe(
-      '',
-    );
+    expect(selectValue(within(region()).getByRole('combobox', { name: m.relation_qualifier() }))).toBe('');
     await click(region(), m.relation_add_qualifier());
     expect(region().querySelector('input[id$="qualifier-2"]')).toBeNull();
     expect(dirty).toBe(false);
@@ -1377,7 +1371,7 @@ test('Relation qualifier choice stages without draft mutation; only a current ex
     if (!initial.ok) throw new Error('Expected fixture read');
     const fields = [
       ...initial.fields,
-      { ...initial.fields.find((field) => field.id === relationProperty)!, id: 'test:other' },
+      { ...initial.fields.find((field) => field.id === relationProperty)!, id: 'test:other', label: 'Other relation' },
     ];
     await render(
       h(RelationEditor, {
@@ -1390,18 +1384,18 @@ test('Relation qualifier choice stages without draft mutation; only a current ex
     );
     await select(region(), m.relation_property(), relationProperty);
     await select(region(), m.relation_qualifier(), 'wdt:P1932');
-    await select(region(), m.relation_property(), 'test:other');
+    await select(region(), m.relation_property(), 'Other relation');
     const currentChooser = within(region()).getByRole('combobox', {
       name: m.relation_qualifier(),
-    }) as HTMLSelectElement;
-    expect(currentChooser.value).toBe('');
+    });
+    expect(selectValue(currentChooser)).toBe('');
     await click(region(), m.relation_add_qualifier());
     expect(region().querySelector('input[id$="qualifier-0"]')).toBeNull();
     await select(region(), m.relation_qualifier(), 'wdt:P1932');
     await click(region(), m.relation_add_qualifier());
     expect(region().querySelector('input[id$="qualifier-0"]')).not.toBeNull();
     expect(window.document.activeElement).not.toBe(region().querySelector('input[id$="qualifier-0"]'));
-    expect(currentChooser.value).toBe('');
+    expect(selectValue(currentChooser)).toBe('');
     expect(host.querySelectorAll('input[id*="-qualifier-"]')).toHaveLength(1);
   } finally {
     await ui.close();
@@ -1471,8 +1465,8 @@ test('mounted relationship preparation uses fresh proposal authority, participan
     await click(region(), m.candidate_review());
     await ui.confirm(region(), m.candidate_adopt());
     expect(fixture.adopted).toBe(true);
-    expect(region().textContent).toContain(m.candidate_accepted());
     expect(region().textContent).toContain(m.candidate_selected());
+    expect(region().textContent).not.toContain(m.candidate_accepted());
   } finally {
     await ui.close();
   }

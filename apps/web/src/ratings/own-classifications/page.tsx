@@ -205,7 +205,7 @@ export function OwnClassificationsWorkspace({
           ) : null}
           <ol
             key={generation}
-            className="divide-y divide-border border-y"
+            className="divide-y divide-border border-y empty:hidden"
             aria-label={m.own_classifications_title({}, options)}
           >
             {admitted.items.map((row, position) => {

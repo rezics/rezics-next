@@ -727,7 +727,7 @@ function OccurrenceControls({
         <div className="space-y-2">
           <p role="status">{m.library_occurrence_unavailable()}</p>
           <Button type="button" variant="outline" onClick={() => void query.refetch()}>
-            {m.library_selection_retry()}
+            {m.library_progress_retry()}
           </Button>
         </div>
       ) : null}
@@ -749,7 +749,6 @@ function OccurrenceControls({
       {journal && editing ? (
         <form className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
           <h3 className="text-lg font-semibold">{m.library_journal_edit_entry()}</h3>
-          <p className="text-sm text-muted-foreground">{m.library_occurrence_date_help()}</p>
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
             {(['reflection', 'startDate', 'finishDate', 'assessment'] as const).map((field) => (
@@ -1241,7 +1240,6 @@ function JournalDraftReview({
     <section className="space-y-4 border-t border-border pt-4" aria-label={m.library_journal_review()}>
       <h3 className="font-semibold">{m.library_journal_review()}</h3>
       <p className="text-sm text-muted-foreground">{m.library_journal_review_basis({ revision })}</p>
-      <p className="text-sm text-muted-foreground">{m.library_occurrence_private_help()}</p>
       <dl className="space-y-4">
         {reviewJournalDraft(journal, draft).map((field) => (
           <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
@@ -1314,10 +1312,13 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
           <dt className="text-sm text-muted-foreground">{m.library_occurrence_assessment()}</dt>
           <dd>
             <JournalValue
-              value={journal.assessment.units === null ? null : formatJournalAssessment(journal.assessment.units)}
+              value={
+                journal.assessment.units === null
+                  ? null
+                  : m.library_diary_assessment_value({ value: formatJournalAssessment(journal.assessment.units) })
+              }
             />
           </dd>
-          <dd className="text-sm text-muted-foreground">{m.library_occurrence_assessment_help()}</dd>
         </div>
         <div className="min-w-0 space-y-1 col-span-2">
           <dt className="text-sm text-muted-foreground">{m.library_occurrence_reflection()}</dt>

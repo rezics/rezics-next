@@ -805,14 +805,10 @@ test('MAL confirmation requires privacy and timestamp checks on keyboard-sized c
   await click(m.library_mal_continue_confirm());
   expect(host.querySelector('[data-import-source-record="anime/9"]')).not.toBeNull();
   expect(button(m.library_mal_confirm())?.hasAttribute('disabled')).toBe(true);
-  expect([...host.querySelectorAll('[data-slot="checkbox"]')].every((item) => item.className.includes('size-11'))).toBe(
-    true,
-  );
-  expect(host.querySelector('label[for="mal-source-privacy"]')?.className).toContain('min-h-11');
-  expect(host.querySelector('label[for="mal-source-timestamps"]')?.className).toContain('min-h-11');
   await clickLabel(m.library_import_source_privacy_confirm());
   expect(button(m.library_mal_confirm())?.hasAttribute('disabled')).toBe(true);
   await clickLabel(m.library_import_source_timestamps_confirm());
+  expect(button(m.library_mal_confirm())?.hasAttribute('disabled')).toBe(false);
   await click(m.library_mal_confirm());
   expect(admits).toHaveLength(1);
   expect(admits[0]).toMatchObject({

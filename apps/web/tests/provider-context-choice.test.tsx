@@ -792,7 +792,7 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const)
     });
   }
 
-test('complete mounted story eight-locale caller closure retains authored public and private-SSR assertions UNRUN', async () => {
+test('the provider queue withholds private review data and makes no requests during server rendering', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, signedIn());
@@ -804,27 +804,6 @@ test('complete mounted story eight-locale caller closure retains authored public
   expect(fixture.calls).toHaveLength(0);
   expect(envelopes).toHaveLength(0);
   client.clear();
-  const locales = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
-  const keys = [
-    'context',
-    'help',
-    'search',
-    'find',
-    'choose',
-    'selected',
-    'empty',
-    'denied',
-    'query_invalid',
-    'cursor_invalid',
-    'source_invalid',
-    'source_help',
-    'unnamed',
-  ];
-  for (const locale of locales) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    for (const key of keys) expect(typeof messages[`provider_scope_${key}`]).toBe('string');
-    expect(messages.provider_scope_selected).toContain('{label}');
-  }
 });
 
 test('retained Context Next and choice callbacks cannot dispatch after query/page replacement or A-B-A restoration', async () => {

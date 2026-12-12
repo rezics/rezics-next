@@ -183,6 +183,7 @@ test('a clean or confirmed current profile displays the saved preview while pend
     const html = renderToStaticMarkup(
       performanceAmbientTree(<ProfilePreview {...draft} hasUnsavedChanges={hasUnsavedChanges} />),
     );
+    expect(html.includes(m.settings_profile_preview_description())).toBe(local);
     expect(html).toContain(local ? m.settings_profile_preview_draft() : m.settings_profile_preview_saved());
   }
 });

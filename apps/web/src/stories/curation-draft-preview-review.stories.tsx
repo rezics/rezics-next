@@ -10,13 +10,14 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import recorded from '../kernel/recorded/subject.json';
 import type { SubjectPageData } from '../features/pages/subject';
 import type { CurationAdmissionLease } from '../features/pages/curation-reader-admission';
 import type { DraftPreviewInput, DraftPreviewRead, DraftPreviewResult } from '../features/pages/draft-preview';
 import { DraftPreviewPanel } from '../features/pages/draft-preview-view';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { selectSharedOption } from './shared-select-interaction';
 
 const sampleDocument: CompositionDocument = {
@@ -71,12 +72,12 @@ function success(input: DraftPreviewInput): DraftPreviewResult {
   };
 }
 
-function PanelFrame({ read }: { read: DraftPreviewRead }) {
+function PanelFrame(args: ComponentProps<typeof DraftPreviewPanel>) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }));
   return (
     <QueryClientProvider client={client}>
       <main className="mx-auto max-w-5xl p-4 sm:p-8">
-        <DraftPreviewPanel profile={profile} locale="en" lease={lease} read={read} />
+        <DraftPreviewPanel {...args} locale={getLocale()} />
       </main>
     </QueryClientProvider>
   );
@@ -90,7 +91,8 @@ const meta = {
     layout: 'fullscreen',
     viewport: {},
   },
-  render: ({ read }) => <PanelFrame read={read} />,
+  args: { profile, locale: 'en', lease },
+  render: (args) => <PanelFrame {...args} />,
 } satisfies Meta<typeof DraftPreviewPanel>;
 
 export default meta;
@@ -98,35 +100,40 @@ type Story = StoryObj<typeof meta>;
 
 export const CapturedSubject: Story = {
   args: {
-    profile,
-    locale: 'en',
-    lease,
     read: async (input) => success(input),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Subject ID' }), recorded.subject.id);
-    await userEvent.click(canvas.getByRole('button', { name: 'Capture current candidate' }));
-    await waitFor(() => expect(canvas.getByRole('heading', { name: 'A captured reading view' })).toBeVisible());
+    await userEvent.type(canvas.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
+    await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
+    await expect(await canvas.findByRole('heading', { name: 'A captured reading view' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.draft_preview_retry() })).toBeNull();
   },
 };
 
 export const ChangedAccountAndRouteCandidate: Story = {
   args: {
-    profile,
-    locale: 'en',
-    lease,
     read: async (input) => success(input),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(canvas.getByRole('combobox', { name: 'Target' }), m.draft_preview_account());
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Account handle' }), 'public-reader');
-    await userEvent.click(canvas.getByRole('button', { name: 'Capture current candidate' }));
-    await waitFor(() => expect(canvas.getByRole('heading', { name: 'A captured reading view' })).toBeVisible());
-    await selectSharedOption(canvas.getByRole('combobox', { name: 'Target' }), m.presentation_preview_route());
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Route' }), '/');
-    await expect(canvas.getByText(/Current input differs from this captured preview/)).toBeVisible();
+    await selectSharedOption(
+      canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
+      m.draft_preview_account(),
+    );
+    await userEvent.type(canvas.getByRole('textbox', { name: m.draft_preview_account() }), 'public-reader');
+    await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
+    await expect(await canvas.findByRole('heading', { name: 'A captured reading view' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.draft_preview_retry() })).toBeNull();
+    await selectSharedOption(
+      canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
+      m.presentation_preview_route(),
+    );
+    await userEvent.type(canvas.getByRole('textbox', { name: m.presentation_preview_route() }), '/');
+    await expect(canvas.getByText(m.draft_preview_changed())).toBeVisible();
+    const captured = within(canvas.getByRole('region', { name: m.draft_preview_captured_summary() }));
+    await expect(captured.getByText('public-reader')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.draft_preview_retry() })).toBeEnabled();
   },
 };
 
@@ -138,30 +145,28 @@ const unavailableReader: DraftPreviewRead = async (input) => {
 
 export const UnavailableRetryVersusRecapture: Story = {
   args: {
-    profile,
-    locale: 'en',
-    lease,
     read: unavailableReader,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     unavailableInputs.length = 0;
-    const panel = canvas.getByRole('region', { name: 'Captured draft preview' });
-    const subject = canvas.getByRole('textbox', { name: 'Subject ID' });
+    const panel = canvas.getByRole('region', { name: m.draft_preview_title() });
+    const subject = canvas.getByRole('textbox', { name: m.draft_preview_subject_id() });
     await userEvent.type(subject, recorded.subject.id);
-    await userEvent.click(canvas.getByRole('button', { name: 'Capture current candidate' }));
-    await waitFor(() =>
-      expect(canvas.getByText(/preview service or one of its required reads is unavailable/i)).toBeVisible(),
+    await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
+    await expect(await canvas.findByText(m.draft_preview_dependency_failure())).toBeVisible();
+    await selectSharedOption(
+      canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
+      m.draft_preview_account(),
     );
-    await selectSharedOption(canvas.getByRole('combobox', { name: 'Target' }), m.draft_preview_account());
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Account handle' }), 'current-reader');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Retry captured target' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.draft_preview_account() }), 'current-reader');
+    await userEvent.click(within(panel).getByRole('button', { name: m.draft_preview_retry() }));
     await waitFor(() => expect(unavailableInputs).toHaveLength(2));
     await expect(unavailableInputs[1]!.target).toEqual({ subject: recorded.subject.id, view: 'overview' });
-    await userEvent.click(within(panel).getByRole('button', { name: 'Capture current candidate' }));
+    await userEvent.click(within(panel).getByRole('button', { name: m.draft_preview_recapture() }));
     await waitFor(() => expect(unavailableInputs).toHaveLength(3));
     await expect(unavailableInputs[2]!.target).toEqual({ account: 'current-reader', view: 'overview' });
-    await expect(within(panel).getByRole('button', { name: 'Retry captured target' })).toBeVisible();
-    await expect(within(panel).getByRole('button', { name: 'Capture current candidate' })).toBeVisible();
+    await expect(within(panel).getByRole('button', { name: m.draft_preview_retry() })).toBeVisible();
+    await expect(within(panel).getByRole('button', { name: m.draft_preview_recapture() })).toBeVisible();
   },
 };
