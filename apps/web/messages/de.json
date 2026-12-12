@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "Beitragsziel",
   "composition_destination_inspect_rules": "Aktuelle Regeln ansehen",
   "composition_destination_rules_changed": "Die Community-Regeln haben sich geändert, seit du sie zuletzt angesehen hast. Sieh dir die aktuelle Version an, wenn du bereit bist.",
+  "composition_destination_subjects_help": "Verknüpfte Subjects zeigen, worum es geht. Sie ändern weder den Veröffentlichungsort noch die geltenden Regeln.",
   "composition_rules_reader_close": "Regeln schließen und zum Schreiben zurückkehren",
   "composition_rules_reader_heading": "Community-Regeln",
   "composition_rules_reader_omitted": "{count} weitere Überschriften",

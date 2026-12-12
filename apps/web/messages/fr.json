@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "Destination de publication",
   "composition_destination_inspect_rules": "Consulter les règles actuelles",
   "composition_destination_rules_changed": "Les règles de la communauté ont changé depuis votre dernière consultation. Vérifiez la version actuelle lorsque vous serez prêt.",
+  "composition_destination_subjects_help": "Les sujets liés indiquent de quoi vous discutez. Ils ne changent ni le lieu de publication ni les règles applicables.",
   "composition_rules_reader_close": "Fermer les règles et revenir à la rédaction",
   "composition_rules_reader_heading": "Règles de la communauté",
   "composition_rules_reader_omitted": "{count} autres titres",

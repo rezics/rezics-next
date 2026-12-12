@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "貼文目的地",
   "composition_destination_inspect_rules": "查看目前規則",
   "composition_destination_rules_changed": "自你上次查看後，社群規則已變更。準備好時請審閱目前版本。",
+  "composition_destination_subjects_help": "連結的主題說明你在討論什麼，不會改變貼文發布的位置或適用的規則。",
   "composition_rules_reader_close": "關閉規則並返回撰寫",
   "composition_rules_reader_heading": "社群規則",
   "composition_rules_reader_omitted": "還有 {count} 個標題",

@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "게시 위치",
   "composition_destination_inspect_rules": "현재 규칙 보기",
   "composition_destination_rules_changed": "커뮤니티 규칙을 마지막으로 본 이후 규칙이 바뀌었습니다. 준비되면 현재 버전을 검토하세요.",
+  "composition_destination_subjects_help": "연결한 대상은 무엇에 대해 이야기하는지 보여 줍니다. 게시 위치나 적용되는 규칙은 바뀌지 않습니다.",
   "composition_rules_reader_close": "규칙을 닫고 작성으로 돌아가기",
   "composition_rules_reader_heading": "커뮤니티 규칙",
   "composition_rules_reader_omitted": "제목 {count}개 더",

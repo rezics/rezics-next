@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "发帖目标",
   "composition_destination_inspect_rules": "查看当前规则",
   "composition_destination_rules_changed": "自您上次查看后，社区规则已更改。准备好后请审阅当前版本。",
+  "composition_destination_subjects_help": "关联的条目说明你在讨论什么，不会改变发帖位置或适用的规则。",
   "composition_rules_reader_close": "关闭规则并返回写作",
   "composition_rules_reader_heading": "社区规则",
   "composition_rules_reader_omitted": "另有 {count} 个标题",

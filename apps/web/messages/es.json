@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "Destino de publicación",
   "composition_destination_inspect_rules": "Ver las reglas actuales",
   "composition_destination_rules_changed": "Las reglas de la comunidad han cambiado desde la última vez que las viste. Revisa la versión actual cuando estés listo.",
+  "composition_destination_subjects_help": "Las fichas enlazadas indican de qué se habla. No cambian dónde se publica ni qué reglas se aplican.",
   "composition_rules_reader_close": "Cerrar las reglas y volver a escribir",
   "composition_rules_reader_heading": "Reglas de la comunidad",
   "composition_rules_reader_omitted": "{count} encabezados más",

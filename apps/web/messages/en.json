@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "Posting destination",
   "composition_destination_inspect_rules": "View current rules",
   "composition_destination_rules_changed": "The community rules changed since you last viewed them. Review the current version when ready.",
+  "composition_destination_subjects_help": "Linked subjects describe what you’re discussing. They don’t change where you post or which rules apply.",
   "composition_rules_reader_close": "Close rules and return to writing",
   "composition_rules_reader_heading": "Community rules",
   "composition_rules_reader_omitted": "{count} additional headings",

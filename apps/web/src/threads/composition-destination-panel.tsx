@@ -19,7 +19,6 @@ export function CompositionDestinationPanel({
   const headingId = useId();
   const readerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
   const restoreFocus = useRef(false);
   const [open, setOpen] = useState(false);
   const [inspected, setInspected] = useState<CompositionRulesIdentity | null>(null);
@@ -30,12 +29,15 @@ export function CompositionDestinationPanel({
   const readerVisible = Boolean(open && available && sameCompositionRulesIdentity(inspected, currentIdentity ?? null));
 
   useLayoutEffect(() => {
-    if ((wasOpen.current || restoreFocus.current) && !readerVisible && isCurrent(destination)) {
+    const revisionClosedReader = open && !readerVisible;
+    if (revisionClosedReader) setOpen(false);
+    // A writer can keep the rules open beside the editor during a refresh.
+    const lostFocus = revisionClosedReader && document.activeElement === document.body;
+    if ((lostFocus || restoreFocus.current) && !readerVisible && isCurrent(destination)) {
       triggerRef.current?.focus();
       restoreFocus.current = false;
     }
-    wasOpen.current = readerVisible;
-  }, [destination, isCurrent, readerVisible]);
+  }, [destination, isCurrent, open, readerVisible]);
 
   const inspectCurrent = () => {
     if (!available || !currentIdentity || !isCurrent(destination)) return;
@@ -58,7 +60,13 @@ export function CompositionDestinationPanel({
     >
       <h2 id={headingId} className={available ? 'sr-only lg:not-sr-only lg:text-base lg:font-semibold' : 'sr-only'}>
         {m.board_community_rules()}
+        {available && community.state === 'available' ? (
+          <bdi className="block text-sm font-normal text-muted-foreground">{community.name}</bdi>
+        ) : null}
       </h2>
+      {destination.purpose === 'discussion' ? (
+        <p className="text-sm leading-relaxed text-muted-foreground">{m.composition_destination_subjects_help()}</p>
+      ) : null}
       {community.state === 'global' ? (
         <p className="text-sm leading-relaxed text-muted-foreground">{m.board_community_global()}</p>
       ) : community.state === 'unavailable' ? (

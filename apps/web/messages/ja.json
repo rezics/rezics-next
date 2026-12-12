@@ -1659,6 +1659,7 @@
   "composition_destination_heading": "投稿先",
   "composition_destination_inspect_rules": "現在のルールを見る",
   "composition_destination_rules_changed": "前回見てから、コミュニティのルールが変わりました。準備ができたら、現在の版を確認してください。",
+  "composition_destination_subjects_help": "関連付けた対象は、何について話すかを示します。投稿先や適用されるルールは変わりません。",
   "composition_rules_reader_close": "ルールを閉じて執筆に戻る",
   "composition_rules_reader_heading": "コミュニティのルール",
   "composition_rules_reader_omitted": "ほか {count} 件の見出し",
