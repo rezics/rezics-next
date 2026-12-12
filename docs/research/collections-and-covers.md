@@ -296,7 +296,7 @@ The public audit's lowercase `book` assertion failure is already recorded on tha
 
 ### Accessibility and focused evidence to retain or add after adoption
 
-Keep shared Cover load/error/placeholder and identity/credit tests, native list-fact privacy tests, cursor/disclosure/lifecycle tests and explicit unsupported/preparing outcomes. Relevant sources include `packages/ui/tests/cover.test.ts`, `cover-placeholder.test.ts`, `cover-card.test.ts`; `packages/definitions/test/type-list-presentation.test.ts`; `services/kernel/test/semantic/list-presentation-facts.test.ts`, `list-presentation-privacy.test.ts`, `growth-list-presentation-facts.test.ts`; and `apps/web/tests/collection-presentation.test.ts`, `collection-browse-editor.test.ts`, `library-collection-cost.test.ts`, `native/native-curated-collections.host.test.ts`. Their existence establishes neither execution nor a universal journey.
+Keep shared Cover load/error/placeholder and identity/credit tests, native list-fact privacy tests, cursor/disclosure/lifecycle tests and explicit unsupported/preparing outcomes. Relevant sources include `packages/ui/tests/cover.test.ts`, `cover-card.test.ts`; `packages/definitions/test/type-list-presentation.test.ts`; `services/kernel/test/semantic/list-presentation-facts.test.ts`, `list-presentation-privacy.test.ts`, `growth-list-presentation-facts.test.ts`; and `apps/web/tests/collection-presentation.test.ts`, `collection-browse-editor.test.ts`, `library-collection-cost.test.ts`, `native/native-curated-collections.host.test.ts`. Their existence establishes neither execution nor a universal journey.
 
 After adoption, acceptance should exercise the real route and API first, then recordings/presentation and bounded visual review. It should cover:
 

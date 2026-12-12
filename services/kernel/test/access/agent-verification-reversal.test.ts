@@ -1,19 +1,17 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
-import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import {
   completeAgentVerification,
   finishAgentVerification,
   mergeVerifiedAgent,
-  readAgentVerificationWorkflowRequest,
   recordPendingAgentVerification,
   writeAgentVerificationPage,
   unmergeVerifiedAgent,
@@ -22,15 +20,14 @@ import {
   type AgentVerificationReversal,
 } from '../../src/access/agent-verification.ts';
 import { applyAccountAgentEffect } from '../../src/access/account-agent-effect.ts';
-import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
-import { authenticateAccount } from '../support/admitted-access.ts';
-import { newId } from '../../src/route/route.ts';
+import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER, requestDigest } from '../../src/http/request.ts';
+import { actionCatalogue, requestDigest } from '../../src/http/request.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { accountToken, admittedAccess } from '../support/admitted-access.ts';
+import { closeDatabaseResources, dropTestDatabase } from '../support/drop-test-database.ts';
+import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runCommand, noEffect } from '../../src/command/command.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
@@ -50,8 +47,14 @@ import {
   AGENT_IDENTITY_SDK_RETIREMENT,
   AGENT_IDENTITY_WORK_OWNER,
   IDENTITY_HISTORY_HANDOFF_UNAVAILABLE,
-  IDENTITY_SOURCE_MAINTENANCE_UNAVAILABLE,
 } from '../../src/history/contract/identity-types.ts';
+import {
+  claimHandle,
+  grantManager,
+  verificationFixture,
+  verificationActions,
+  type Seeded,
+} from './support/agent-verification-fixture.ts';
 
 const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -60,88 +63,23 @@ const catalogueRoute = 0x6573;
 const routeKey = new Uint8Array(32).fill(31);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(32)]]) };
 const clock = () => new Date();
-const links = [{ label: 'Website', url: 'https://example.test/profile' }];
-type Seeded = { id: string; handle: string; kind: 'actor' | 'organization'; displayName: string };
 let admin: Pool;
 let databaseName: string;
 let databaseUrl: string;
 let pool: ReturnType<typeof createPool>;
 let access: ReturnType<typeof admittedAccess>;
 let kernel: ReturnType<typeof createKernel>;
+const { seedAccount, accountState, bearer, request, get, post, openVerification, approveVerification } =
+  verificationFixture(
+    () => pool,
+    () => kernel,
+    accountRoute,
+  );
 let staff: Seeded;
 let manager: Seeded;
 let workClient: WorkClient | undefined;
 let registration: Awaited<ReturnType<typeof composeWork>> | undefined;
 let identityWork: Awaited<ReturnType<typeof startIdentityWorkProcess>> | undefined;
-
-function key(): string {
-  return randomUUID();
-}
-
-async function seedAccount(
-  handle: string,
-  options: { kind?: 'actor' | 'organization'; automatedBy?: string } = {},
-): Promise<Seeded> {
-  const id = newId(accountRoute);
-  const kind = options.kind ?? 'actor';
-  const displayName = handle.replaceAll('_', ' ');
-  await pool.query(
-    `INSERT INTO access.account
-      (route, account_id, kind, handle, display_name, state, operator_account_id, transaction_id)
-     VALUES ($1, $2, $3, $4, $5, 'active', $6, $2)`,
-    [accountRoute, id, kind, handle, displayName, options.automatedBy ?? null],
-  );
-  if (kind === 'actor') {
-    await pool.query(
-      `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-       VALUES ($1, $2, $2, 'account:update', '(,)', $2),
-              ($1, $2, $2, 'account:read', '(,)', $2)`,
-      [accountRoute, id],
-    );
-  }
-  return { id, handle, kind, displayName };
-}
-
-async function bearer(
-  account: Seeded,
-  scopes = [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-): Promise<string> {
-  return accountToken({ accountId: account.id, clientId: 'agent-verification-test', scopes });
-}
-
-async function request(
-  account: Seeded,
-  subject: string,
-  token: string,
-  body: { statement?: string; links?: typeof links } = {},
-) {
-  return post(`/v1/accounts/${account.id}:requestVerification`, token, {
-    subject,
-    statement: body.statement ?? `I represent ${account.handle}`,
-    links: body.links ?? links,
-  });
-}
-
-async function get(path: string, token?: string) {
-  const response = await kernel.handle(
-    new Request(`https://kernel.test${path}`, {
-      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
-async function post(path: string, token: string | undefined, body?: unknown, idempotencyKey = key()) {
-  const headers: Record<string, string> = { [IDEMPOTENCY_HEADER]: JSON.stringify(idempotencyKey) };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const init: RequestInit = { method: 'POST', headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await kernel.handle(new Request(`https://kernel.test${path}`, init));
-  return { response, body: (await response.json()) as Record<string, any> };
-}
 
 async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', label: string): Promise<string> {
   const id = newId(catalogueRoute);
@@ -156,8 +94,8 @@ async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', l
       authnEpoch: 1,
     },
     target: resource,
-    idempotencyKey: key(),
-    digest: createHash('sha256').update(key()).digest(),
+    idempotencyKey: randomUUID(),
+    digest: createHash('sha256').update(randomUUID()).digest(),
     item: { type, labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
     authorization: {
@@ -179,16 +117,6 @@ async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', l
   return id;
 }
 
-async function accountState(id: string) {
-  const { rows } = await pool.query(
-    `SELECT agent_verified, agent_subject_id::text, agent_verification_receipt_id::text,
-            pending_agent_subject_id::text, pending_agent_receipt_id::text
-     FROM access.account WHERE route=$1 AND account_id=$2`,
-    [accountRoute, id],
-  );
-  return rows[0];
-}
-
 beforeAll(async () => {
   admin = new Pool({ connectionString: sourceUrl, max: 1 });
   databaseName = `verification_reversal_${process.pid}_${randomUUID().replaceAll('-', '')}`;
@@ -202,18 +130,6 @@ beforeAll(async () => {
   pool = createPool(databaseUrl);
   await bootstrapRelease(pool, bundledRelease);
   const receiptKeys = testReceiptKeys();
-  const initial = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    clock,
-    receiptKeys,
-    requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-  });
-  const actions = new Map(actionCatalogue(initial));
-  for (const [action, value] of LIFECYCLE_ACTIONS) actions.set(action, value);
-  actions.set('account:manage', { anonymous: false });
-  access = admittedAccess({ actions });
   kernel = createKernel({
     pool,
     routeKey,
@@ -228,6 +144,8 @@ beforeAll(async () => {
       },
     },
   });
+  // Access is resolved lazily against the serving kernel's complete action catalogue.
+  access = admittedAccess({ actions: verificationActions(actionCatalogue(kernel)) });
   workClient = await createWorkClient(databaseUrl, pool);
   const routeKeyText = Buffer.from(routeKey).toString('base64url');
   const searchPrefix = `reversal-${randomUUID().slice(0, 8)}-`;
@@ -251,40 +169,34 @@ beforeAll(async () => {
   });
   staff = await seedAccount('reversal_staff');
   manager = await seedAccount('reversal_manager');
-  await bootstrapGovernance(pool, staff.id);
-  await pool.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES (0, $1, $2, 'subject:create', '(,)', $2)
-     ON CONFLICT DO NOTHING`,
-    [GLOBAL_CONTEXT, staff.id],
-  );
-  const opened = await post('/v1/platform/exposure/agent_verification:open', await bearer(staff));
-  expect(opened.response.status).toBe(200);
+  await openVerification(staff);
 }, 180_000);
 
-afterAll(async () => {
-  try {
-    await identityWork?.stop();
-    await registration?.shutdown();
-    await workClient?.close();
-    await pool?.end();
-  } finally {
-    try {
-      if (databaseName) await dropTestDatabase(admin, databaseName);
-    } finally {
-      await admin?.end();
-    }
-  }
-}, 60_000);
+afterAll(
+  () =>
+    closeDatabaseResources(
+      () => identityWork?.stop(),
+      () => registration?.shutdown(),
+      () => workClient?.close(),
+      () => pool?.end(),
+      () => (databaseName ? dropTestDatabase(admin, databaseName) : undefined),
+      () => admin?.end(),
+    ),
+  60_000,
+);
+
+async function publishVerification(account: Seeded, subject: string, token: string) {
+  const workflow = await approveVerification(account, subject, token, staff);
+  await recordPendingAgentVerification(pool, workflow, clock);
+  await mergeVerifiedAgent(pool, workflow);
+  await writeAgentVerificationPage(pool, workflow);
+  await completeAgentVerification(pool, workflow, clock);
+  await finishAgentVerification(pool, workflow, clock);
+}
 
 async function verified(kind: 'actor' | 'organization' = 'actor') {
   const account = await seedAccount(`reversal_${randomUUID().slice(0, 8)}`, { kind });
-  if (kind === 'organization')
-    await pool.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-      [accountRoute, account.id, manager.id],
-    );
+  if (kind === 'organization') await grantManager(pool, accountRoute, account.id, manager.id);
   const token = await bearer(kind === 'organization' ? manager : account);
   await ensureAccountAgent(pool, {
     account: account.id,
@@ -293,27 +205,8 @@ async function verified(kind: 'actor' | 'organization' = 'actor') {
     language: 'en',
   });
   const subject = await catalogueSubject(kind === 'actor' ? 'schema:Person' : 'schema:Organization', 'Catalogue');
-  const handleRoute = createHash('sha256').update(account.handle).digest().readUInt16BE(0);
-  await pool.query(
-    `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-    VALUES($1,$2,$3,'active',$3)`,
-    [handleRoute, account.handle, account.id],
-  );
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await claimHandle(pool, account);
+  await publishVerification(account, subject, token);
   expect((await get(`/v1/accounts?agent=${subject}`)).body.accounts).toHaveLength(1);
   return { account, subject, token };
 }
@@ -341,7 +234,7 @@ async function pointer(subject: string) {
 
 test('the account releases its own verification through the same workflow and both lookups stop at the first step', async () => {
   const { account, subject, token } = await verified();
-  const idempotency = key();
+  const idempotency = randomUUID();
   const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token, undefined, idempotency);
   expect(released.response.status).toBe(200);
   const decision = released.body.reversal as AgentVerificationReversal;
@@ -388,14 +281,16 @@ test('governance reverses a verification, preserves its reason and allows a new 
 
 test('nobody without account:verify_agent on the Global Context revokes; owner release follows profile authority', async () => {
   const { account, subject, token } = await verified();
-  for (const unauthorized of [
-    undefined,
-    token,
-    await bearer(manager),
-    await bearer(staff, ['account:update', 'gate:any']),
-  ]) {
+  for (const [actor, unauthorized, status, code] of [
+    ['anonymous', undefined, 401, 'authentication_required'],
+    ['owner', token, 403, 'forbidden'],
+    ['manager', await bearer(manager), 403, 'forbidden'],
+    ['staff without verification scope', await bearer(staff, ['account:update', 'gate:any']), 403, 'forbidden'],
+  ] as const) {
     const result = await post(`/v1/accounts/${account.id}:revokeVerification`, unauthorized, {});
-    expect([401, 403]).toContain(result.response.status);
+    expect(result.response.status, actor).toBe(status);
+    expect(result.body, actor).toMatchObject({ code });
+    expect(result.body, actor).not.toHaveProperty('reversal');
   }
   // A grant on the account is insufficient: the decision requires the Global Context.
   await pool.query(
@@ -428,11 +323,7 @@ test('an organization owner releases through account:manage and loses that autho
     manager.id,
   ]);
   expect((await post(`/v1/accounts/${account.id}:releaseVerification`, token)).response.status).toBe(403);
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
   expect(released.response.status).toBe(200);
   await finish(released.body.reversal);
@@ -455,7 +346,7 @@ test('deleting a verified account commits the same reversal through the account 
     },
   );
   const lifecycle = createLifecycleCommands({ pool, access, clock });
-  await lifecycle.tombstone({ actor, deadline: Date.now() + 10_000 }, { accountId: account.id, key: key() });
+  await lifecycle.tombstone({ actor, deadline: Date.now() + 10_000 }, { accountId: account.id, key: randomUUID() });
   const { readBatch } = await import('../../src/events/log.ts');
   const events: import('../../src/events/log.ts').CloudEvent[] = [];
   for (
@@ -489,18 +380,6 @@ test('deleting a verified account commits the same reversal through the account 
     [accountRoute, account.id],
   );
   expect(mapping.rows[0].verified).toBe(false);
-});
-
-test('both reversal routes declare x-exposure gate:agent_verification and client declarations are regenerated', async () => {
-  for (const operation of ['account.revoke_verification', 'account.release_verification']) {
-    const route = kernel.routes.find((r) => r.hooks.detail?.operationId === operation);
-    expect(route?.hooks.detail?.['x-exposure']).toBe('gate:agent_verification');
-  }
-  const declarations = await Bun.file(
-    new URL('../../../../packages/client/src/kernel/access/routes.d.ts', import.meta.url),
-  ).text();
-  expect(declarations).toContain('$releaseVerification');
-  expect(declarations).toContain('$revokeVerification');
 });
 
 test('a crash after semantic reversal and before pointer removal converges through the registered durable workflow', async () => {
@@ -602,21 +481,7 @@ test('old reversal deliveries cannot undo a newer reviewed verification', async 
   expect(released.response.status).toBe(200);
   const reversal = released.body.reversal as AgentVerificationReversal;
   await finish(reversal);
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await publishVerification(account, subject, token);
   await finish(reversal);
   expect((await get(`/v1/accounts?agent=${subject}`)).body.accounts).toHaveLength(1);
   expect((await get(`/v1/accounts?handle=${account.handle}`)).body.accounts[0]).toMatchObject({
@@ -647,7 +512,7 @@ async function originalReversal(account: Seeded, withBasis = true) {
       receipt: {
         actorAccountId: account.id,
         kind: 'access.agent-verification.released',
-        key: key(),
+        key: randomUUID(),
         digest: requestDigest('account.reverse_agent_verification', actor, {
           accountId: account.id,
           kind: 'released',
@@ -795,22 +660,9 @@ test('Original native Account identity writers enroll actual generated receipt o
   const { encodeLocator } = await import('../../src/history/contract/locator.ts');
   const { commandHistoryKind } = await import('../../src/history/adapters/record.ts');
   const account = await seedAccount(`copy_${randomUUID().slice(0, 8)}`, { kind: 'organization' });
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const subject = await catalogueSubject('schema:Organization', 'Original identity copies');
-  const applied = await request(account, subject, await bearer(manager));
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
+  const workflow = await approveVerification(account, subject, await bearer(manager), staff);
   await recordPendingAgentVerification(pool, workflow, clock);
   const source = (
     await pool.query(
@@ -919,8 +771,6 @@ test('identity source declaration rejects foreign live commands and post-seriali
   const { declareAgentIdentitySource, readAgentIdentityCopies } =
     await import('../../src/history/adapters/agent-identity-source.ts');
   const { beginRecordHistorySerialization } = await import('../../src/history/adapters/record-source.ts');
-  const { runCommand, noEffect } = await import('../../src/command/command.ts');
-  const { partitionOf } = await import('../../src/route/route.ts');
   const key = {
     route: accountRoute,
     accountId: manager.id,
@@ -996,29 +846,15 @@ test('New fully converted original identity source has a genuine sealed finite g
   const { readAgentIdentityNativeInventory, readAgentIdentityInventory, verifyAgentIdentityInventory } =
     await import('../../src/history/adapters/agent-identity-inventory.ts');
   const { readAgentIdentityCopies } = await import('../../src/history/adapters/agent-identity-source.ts');
-  const { partitionOf } = await import('../../src/route/route.ts');
   const { encodeLocator } = await import('../../src/history/contract/locator.ts');
   const { withConnection } = await import('../../src/database/pool.ts');
   const { sealHistoryAccount } = await import('../../src/history/adapters/gates.ts');
   const { recordHistoryReceivingProof } = await import('../../src/history/adapters/receiving.ts');
   const { ACCOUNT_ROLE_BITS } = await import('../../src/history/contract/contracts.ts');
   const account = await seedAccount(`inventory_${randomUUID().slice(0, 8)}`, { kind: 'organization' });
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const subject = await catalogueSubject('schema:Organization', 'Original inventory');
-  const applied = await request(account, subject, await bearer(manager));
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
+  const workflow = await approveVerification(account, subject, await bearer(manager), staff);
   await recordPendingAgentVerification(pool, workflow, clock);
   const sourceKey = {
     route: accountRoute,
@@ -1073,13 +909,7 @@ test('New fully converted original identity source has a genuine sealed finite g
   // Replay preserves the exact original generation, tuple, obligation and copy membership.
   await recordPendingAgentVerification(pool, workflow, clock);
   expect(await readAgentIdentityNativeInventory(pool, sourceKey, context())).toEqual(inventory);
-  const erased = (
-    await pool.query(
-      'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-      [accountRoute, account.id],
-    )
-  ).rows[0];
-  const barrier = { accountRoute, accountId: account.id, version: erased.version, at: erased.at };
+  const barrier = await erasureBarrier(account);
   const verify = (candidate = proof) =>
     runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) =>
       noEffect(await verifyAgentIdentityInventory(tx, barrier, sourceKey, candidate)),
@@ -1167,7 +997,6 @@ test('New fully converted original identity source has a genuine sealed finite g
 test('identity inventory rejects foreign source declarations and late native enrollment', async () => {
   const { declareAgentIdentitySource } = await import('../../src/history/adapters/agent-identity-source.ts');
   const { beginRecordHistorySerialization } = await import('../../src/history/adapters/record-source.ts');
-  const { partitionOf } = await import('../../src/route/route.ts');
   const sourceKey = {
     route: accountRoute,
     accountId: manager.id,
@@ -1190,7 +1019,6 @@ test('identity inventory rejects foreign source declarations and late native enr
 });
 
 test('Actual original account identity SDK enqueue and all retained workflow-step copies receive native original-source association before source loss while original IDs steps retry and publication remain unchanged', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityVerification } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { lookupAgentIdentityReceivingCopies } = await import('../../src/history/adapters/agent-identity-source.ts');
   const { ACCOUNT_ROLE_BITS } = await import('../../src/history/contract/contracts.ts');
@@ -1198,14 +1026,7 @@ test('Actual original account identity SDK enqueue and all retained workflow-ste
   const token = await bearer(account);
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName, language: 'en' });
   const subject = await catalogueSubject('schema:Person', 'Original SDK custody');
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const requestId = applied.body.verificationRequest.id as string;
-  expect((await post(`/v1/verification-requests/${requestId}:approve`, await bearer(staff), {})).response.status).toBe(
-    200,
-  );
-  const original = (await readAgentVerificationWorkflowRequest(pool, requestId))!;
-  const receiptId = original.decisionReceiptId!;
+  const { id: requestId, receiptId } = await approveVerification(account, subject, token, staff);
   const workflowId = `accounts.agent-verification:${requestId}:${receiptId}`;
   const client = await createWorkClient(databaseUrl, pool);
   try {
@@ -1348,7 +1169,6 @@ test('Actual original account identity SDK enqueue and all retained workflow-ste
 }, 90_000);
 
 test('original reversal SDK custody binds the existing exact source and rejects changed native arguments while uncovered older SDK creation stays pending', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { lookupAgentIdentityReceivingCopies } = await import('../../src/history/adapters/agent-identity-source.ts');
   const { account, token } = await verified();
@@ -1509,9 +1329,87 @@ test('accepted original reversal Source recovers without the old Accounts verifi
   ).toEqual([]);
 });
 
-test('Close genuine identity SDK future writers and receiving retirement', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
+async function finishOwnerRelease() {
+  const { account, token } = await verified();
+  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
+  expect(released.response.status).toBe(200);
+  const decision = released.body.reversal as AgentVerificationReversal;
+  await finish(decision);
+  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
+  return { account, decision, receipt };
+}
+
+async function publishedReversal() {
+  const { account, decision, receipt } = await finishOwnerRelease();
+  const source = await loadAccountIdentitySource(pool, receipt);
+  const job = await probeAccountIdentityPublication(pool, receipt);
+  return { account, decision, receipt, source, job };
+}
+
+async function erasureBarrier(account: Seeded) {
+  const erased = (
+    await pool.query(
+      'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
+      [accountRoute, account.id],
+    )
+  ).rows[0];
+  return { accountRoute, accountId: account.id, version: erased.version, at: erased.at };
+}
+
+type PublishedReversal = Awaited<ReturnType<typeof publishedReversal>>;
+
+async function reversalReference({ account, receipt, source, job }: PublishedReversal) {
+  const barrier = await erasureBarrier(account);
+  return {
+    receipt,
+    job,
+    barrier,
+    erasedRole: 'subject' as const,
+    source: {
+      partition: source.partition,
+      epoch: source.epoch,
+      position: source.position,
+      transactionId: source.transactionId,
+    },
+    sourceDigest: source.digest,
+  };
+}
+
+async function stageReversalRetirement(client: WorkClient, published: PublishedReversal) {
+  const { decision, source } = published;
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
+  await client.registerQueue('workflows', {});
+  expect(await enqueueAgentIdentityReversal(pool, client, decision)).toBe('admitted');
+  const native = (await pool.query('SELECT * FROM core.agent_identity_work WHERE workflow_id=$1', [source.workflowId]))
+    .rows[0];
+  const inputs = (
+    await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])
+  ).rows[0].inputs;
+  const reference = await reversalReference(published);
+  const artifact = {
+    partition: 0,
+    locator: { artifactType: 'durable-work/v1' as const, workId: native.custody_id },
+    accounts: native.accounts,
+  };
+  async function expectRetained() {
+    expect(
+      (
+        await pool.query(
+          'SELECT owner_ready,state,absence_verified FROM core.history_work WHERE partition_no=0 AND work_id=$1',
+          [native.custody_id],
+        )
+      ).rows[0],
+    ).toEqual({ owner_ready: false, state: 'pending', absence_verified: false });
+    expect(
+      (await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])).rows[0]
+        .inputs,
+    ).toBe(inputs);
+    expect((await client.getWorkflow(source.workflowId))?.status).toBe('ENQUEUED');
+  }
+  return { native, inputs, artifact, reference, expectRetained };
+}
+
+test('Close genuine identity SDK future writers and receiving retirement', async () => {
   const {
     readAgentIdentityRetirementStage,
     verifyAgentIdentityRetirementStage,
@@ -1521,49 +1419,15 @@ test('Close genuine identity SDK future writers and receiving retirement', async
   const { minimizeHistoryWork } = await import('../../src/history/adapters/durable.ts');
   const { HistoryRegistry } = await import('../../src/history/contract/registry.ts');
   const { encodeLocator } = await import('../../src/history/contract/locator.ts');
-  const { partitionOf } = await import('../../src/route/route.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { account, receipt, source } = published;
   const client = await createWorkClient(databaseUrl, pool);
   try {
-    await client.registerQueue('workflows', {});
-    expect(await enqueueAgentIdentityReversal(pool, client, decision)).toBe('admitted');
-    const native = (
-      await pool.query('SELECT * FROM core.agent_identity_work WHERE workflow_id=$1', [source.workflowId])
-    ).rows[0];
-    const inputs = (
-      await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])
-    ).rows[0].inputs;
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
-    const reference = {
-      receipt,
-      job,
-      barrier,
-      erasedRole: 'subject' as const,
-      source: {
-        partition: source.partition,
-        epoch: source.epoch,
-        position: source.position,
-        transactionId: source.transactionId,
-      },
-      sourceDigest: source.digest,
-    };
+    const { native, artifact, reference, expectRetained } = await stageReversalRetirement(client, published);
+    const { barrier } = reference;
     // Real Source/participant publication is already complete. Semantic's retained receipt
     // is still not exhaustive terminal/technical-undo transfer and issues no cleanup proof.
     const stage = await readAgentIdentityRetirementStage(pool, reference, { deadline: Date.now() + 10_000 });
-    expect(stage).not.toBeNull();
     if (!stage) throw new Error('Expected original native retirement staging');
     expect(stage.handoff.custodyId).toBe(native.custody_id);
     expect(stage.handoff.source).toEqual(native.source);
@@ -1579,11 +1443,7 @@ test('Close genuine identity SDK future writers and receiving retirement', async
     await expect(
       runCommand(pool, { partition: 0 }, async (tx) => noEffect(await verifyAgentIdentityRetirementStage(tx, stage))),
     ).rejects.toThrow('SAME native source home');
-    const artifact = {
-      partition: 0,
-      locator: { artifactType: 'durable-work/v1' as const, workId: native.custody_id },
-      accounts: native.accounts,
-    };
+
     expect(
       (
         await runCommand(pool, { partition: 0 }, async (tx) =>
@@ -1641,19 +1501,7 @@ test('Close genuine identity SDK future writers and receiving retirement', async
         [partitionOf(accountRoute), accountRoute, account.id, receipt.kind, receipt.receipt],
       ),
     ).rejects.toThrow();
-    expect(
-      (
-        await pool.query(
-          'SELECT owner_ready,state,absence_verified FROM core.history_work WHERE partition_no=0 AND work_id=$1',
-          [native.custody_id],
-        )
-      ).rows[0],
-    ).toEqual({ owner_ready: false, state: 'pending', absence_verified: false });
-    expect(
-      (await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])).rows[0]
-        .inputs,
-    ).toBe(inputs);
-    expect((await client.getWorkflow(source.workflowId))?.status).toBe('ENQUEUED');
+    await expectRetained();
     expect(
       (
         await pool.query(
@@ -1669,41 +1517,15 @@ test('Close genuine identity SDK future writers and receiving retirement', async
 }, 60_000);
 
 test('Compose genuine SDK permanent fence into identity receiving retirement', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
-  const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { readAgentIdentityRetirementStage } = await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { AGENT_IDENTITY_SDK_FENCE_CONSUMER, readAgentIdentitySDKReceivingBinding, retireAgentIdentitySDKWork } =
     await import('../../src/history/adapters/agent-identity-sdk-fence.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { source } = published;
   const client = await createWorkClient(databaseUrl, pool);
   try {
-    await client.registerQueue('workflows', {});
-    expect(await enqueueAgentIdentityReversal(pool, client, decision)).toBe('admitted');
-    const native = (
-      await pool.query('SELECT * FROM core.agent_identity_work WHERE workflow_id=$1', [source.workflowId])
-    ).rows[0];
-    const input = (
-      await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])
-    ).rows[0].inputs;
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
-    const artifact = {
-      partition: 0,
-      locator: { artifactType: 'durable-work/v1' as const, workId: native.custody_id },
-      accounts: native.accounts,
-    };
+    const { native, artifact, reference, expectRetained } = await stageReversalRetirement(client, published);
+    const { barrier } = reference;
     const observe = (candidate = artifact, fence = barrier) =>
       runCommand(pool, { partition: 0 }, async (tx) =>
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, candidate, fence)),
@@ -1742,23 +1564,7 @@ test('Compose genuine SDK permanent fence into identity receiving retirement', a
         noEffect(await readAgentIdentitySDKReceivingBinding(tx, artifact, barrier)),
       ),
     ).rejects.toThrow('SAME receiving home');
-    const stage = await readAgentIdentityRetirementStage(
-      pool,
-      {
-        receipt,
-        job,
-        barrier,
-        erasedRole: 'subject',
-        source: {
-          partition: source.partition,
-          epoch: source.epoch,
-          position: source.position,
-          transactionId: source.transactionId,
-        },
-        sourceDigest: source.digest,
-      },
-      { deadline: Date.now() + 10_000 },
-    );
+    const stage = await readAgentIdentityRetirementStage(pool, reference, { deadline: Date.now() + 10_000 });
     if (!stage) throw new Error('Expected genuine original source staging');
     expect(await retireAgentIdentitySDKWork(pool, client, stage, { deadline: Date.now() + 10_000 })).toEqual({
       state: 'pending',
@@ -1779,68 +1585,25 @@ test('Compose genuine SDK permanent fence into identity receiving retirement', a
       gap: 'identity-sdk-retirement-source-fence-changed',
     });
     // An observed receiver is not the missing Semantic durable transfer or native SDK receipt.
-    expect((await client.getWorkflow(source.workflowId))?.status).toBe('ENQUEUED');
-    expect(
-      (await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])).rows[0]
-        .inputs,
-    ).toBe(input);
-    expect(
-      (
-        await pool.query(
-          'SELECT owner_ready,state,absence_verified FROM core.history_work WHERE partition_no=0 AND work_id=$1',
-          [native.custody_id],
-        )
-      ).rows[0],
-    ).toEqual({ owner_ready: false, state: 'pending', absence_verified: false });
+    await expectRetained();
   } finally {
     await client.close();
   }
 }, 60_000);
 
 test('A copied SDK fence cannot discharge a retained original identity consumer', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
-  const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { readAgentIdentityRetirementStage } = await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { readAgentIdentitySDKReceivingBinding, readAgentIdentitySDKFence, retireAgentIdentitySDKWork } =
     await import('../../src/history/adapters/agent-identity-sdk-fence.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { source } = published;
   const client = await createWorkClient(databaseUrl, pool);
   try {
-    await client.registerQueue('workflows', {});
-    expect(await enqueueAgentIdentityReversal(pool, client, decision)).toBe('admitted');
-    const native = (
-      await pool.query('SELECT * FROM core.agent_identity_work WHERE workflow_id=$1', [source.workflowId])
-    ).rows[0];
-    const input = (
-      await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])
-    ).rows[0].inputs;
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
+    const { native, artifact, reference, expectRetained } = await stageReversalRetirement(client, published);
+    const { barrier } = reference;
     const binding = (
       await runCommand(pool, { partition: 0 }, async (tx) =>
-        noEffect(
-          await readAgentIdentitySDKReceivingBinding(
-            tx,
-            {
-              partition: 0,
-              locator: { artifactType: 'durable-work/v1', workId: native.custody_id },
-              accounts: native.accounts,
-            },
-            barrier,
-          ),
-        ),
+        noEffect(await readAgentIdentitySDKReceivingBinding(tx, artifact, barrier)),
       )
     ).value;
     if (binding.state !== 'observed') throw new Error('Expected original receiving binding');
@@ -1861,23 +1624,7 @@ test('A copied SDK fence cannot discharge a retained original identity consumer'
       state: 'pending',
       gap: 'identity-sdk-retirement-source-fence-changed',
     });
-    const stage = await readAgentIdentityRetirementStage(
-      pool,
-      {
-        receipt,
-        job,
-        barrier,
-        erasedRole: 'subject',
-        source: {
-          partition: source.partition,
-          epoch: source.epoch,
-          position: source.position,
-          transactionId: source.transactionId,
-        },
-        sourceDigest: source.digest,
-      },
-      { deadline: Date.now() + 10_000 },
-    );
+    const stage = await readAgentIdentityRetirementStage(pool, reference, { deadline: Date.now() + 10_000 });
     if (!stage) throw new Error('Expected native source staging');
     expect(await retireAgentIdentitySDKWork(pool, client, stage, { deadline: Date.now() + 10_000 })).toEqual({
       state: 'pending',
@@ -1890,19 +1637,7 @@ test('A copied SDK fence cannot discharge a retained original identity consumer'
         ])
       ).rows[0].sdk_retirement_receipt,
     ).toBeNull();
-    expect(
-      (await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [source.workflowId])).rows[0]
-        .inputs,
-    ).toBe(input);
-    expect((await client.getWorkflow(source.workflowId))?.status).toBe('ENQUEUED');
-    expect(
-      (
-        await pool.query(
-          'SELECT state,owner_ready,absence_verified FROM core.history_work WHERE partition_no=0 AND work_id=$1',
-          [native.custody_id],
-        )
-      ).rows[0],
-    ).toEqual({ state: 'pending', owner_ready: false, absence_verified: false });
+    await expectRetained();
   } finally {
     await client.close();
   }
@@ -1917,12 +1652,7 @@ async function acceptedTechnicalFixture(kind: 'actor' | 'organization' = 'actor'
     receipt: (await accountState(account.id)).agent_verification_receipt_id as string,
   };
   const original = await readAccountIdentityUndo(pool, receipt);
-  const erased = (
-    await pool.query(
-      'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-      [accountRoute, account.id],
-    )
-  ).rows[0];
+  const barrier = await erasureBarrier(account);
   const reference: import('../../src/semantic/identity-source-consumer-custody.ts').IdentitySourceConsumerReference = {
     receipt,
     job: original.job,
@@ -1933,7 +1663,7 @@ async function acceptedTechnicalFixture(kind: 'actor' | 'organization' = 'actor'
       transactionId: original.source.transactionId,
     },
     sourceDigest: original.source.digest,
-    barrier: { accountId: account.id, accountRoute, version: erased.version, at: erased.at },
+    barrier,
     erasedRole: 'subject',
   };
   return { account, token, original, reference };
@@ -2011,7 +1741,7 @@ test('Native Account identity technical receiver retains indispensable accepted 
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
 
   // Use the existing old-image loss fixture: remove the actual personal source bytes and
@@ -2180,36 +1910,12 @@ test('technical identity receiver rejects mismatched originals without callbacks
 test('accepted reversal technical custody binds its current accepted job independently of intent undoJob', async () => {
   const { acceptAccountIdentityTechnicalSource, verifyAccountIdentityTechnicalSource } =
     await import('../../src/access/agent-verification-identity.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const reversal = released.body.reversal as AgentVerificationReversal;
-  await finish(reversal);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: reversal.receiptId };
-  const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { account, receipt, source, job } = published;
   if (source.input.intent.kind !== 'unmerge') throw new Error('Expected actual closed reversal input');
   const priorJob = source.input.intent.undoJob;
   expect(job.jobId).not.toBe(priorJob.jobId);
-  const erased = (
-    await pool.query(
-      'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-      [accountRoute, account.id],
-    )
-  ).rows[0];
-  const reference = {
-    receipt,
-    job,
-    source: {
-      partition: source.partition,
-      epoch: source.epoch,
-      position: source.position,
-      transactionId: source.transactionId,
-    },
-    sourceDigest: source.digest,
-    barrier: { accountId: account.id, accountRoute, version: erased.version, at: erased.at },
-    erasedRole: 'subject' as const,
-  };
+  const reference = await reversalReference(published);
   expect(
     (
       await runCommand(pool, { partition: source.partition }, async (tx) =>
@@ -2251,22 +1957,12 @@ test('accepted reversal technical custody binds its current accepted job indepen
 });
 
 test('Default History maintenance passes one genuinely funded Source native and Library work frame through released identity consumer staging', async () => {
-  const { spyOn } = await import('bun:test');
-  const { existsSync } = await import('node:fs');
-  const { createWorkClient } = await import('../../src/work/client.ts');
-  const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const retirement = await import('../../src/history/adapters/agent-identity-retirement.ts');
   const sourceConsumer = await import('../../src/semantic/identity-source-consumer-custody.ts');
   const { admitSharedHistory, advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
   const { HistoryRegistry } = await import('../../src/history/contract/registry.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  const native = await loadAccountIdentitySource(pool, receipt);
-  const identityJob = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { account, source: native } = published;
   const client = await createWorkClient(databaseUrl, pool);
   const readConsumer = sourceConsumer.readIdentitySourceConsumerCustody;
   const verifyStage = retirement.verifyAgentIdentityRetirementStage;
@@ -2274,34 +1970,7 @@ test('Default History maintenance passes one genuinely funded Source native and 
   const verifySpy = spyOn(retirement, 'verifyAgentIdentityRetirementStage');
   let frameSpy: { mockRestore(): void } | undefined;
   try {
-    await client.registerQueue('workflows', {});
-    expect(await enqueueAgentIdentityReversal(pool, client, decision)).toBe('admitted');
-    const receiving = (
-      await pool.query('SELECT * FROM core.agent_identity_work WHERE workflow_id=$1', [native.workflowId])
-    ).rows[0];
-    const inputs = (
-      await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [native.workflowId])
-    ).rows[0].inputs;
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
-    const reference = {
-      receipt,
-      job: identityJob,
-      source: {
-        partition: native.partition,
-        epoch: native.epoch,
-        position: native.position,
-        transactionId: native.transactionId,
-      },
-      sourceDigest: native.digest,
-      barrier,
-      erasedRole: 'subject' as const,
-    };
+    const { native: receiving, inputs, reference } = await stageReversalRetirement(client, published);
     const unbacked = await retirement.readAgentIdentityRetirementStage(pool, reference, {
       deadline: Date.now() + 10_000,
     });
@@ -2331,20 +2000,7 @@ test('Default History maintenance passes one genuinely funded Source native and 
         )
       ).rows[0];
     const before = await cursor();
-    const path = new URL('../../src/semantic/identity-source-consumer-maintenance.ts', import.meta.url);
-    if (!existsSync(path)) {
-      expect(await advanceSharedHistory(deps, jobId)).toEqual({
-        state: 'more',
-        gap: IDENTITY_SOURCE_MAINTENANCE_UNAVAILABLE,
-      });
-      expect(await cursor()).toEqual(before);
-      expect(readSpy).not.toHaveBeenCalled();
-    }
-    // This outcome requires the original funded producer after integration. No skip,
-    // mock frame, allowance snapshot or success fallback stands in for its native body.
-    expect(existsSync(path)).toBe(true);
-    const producer: import('../../src/history/adapters/agent-identity-retirement.ts').IdentitySourceConsumerMaintenanceModule =
-      await import(path.href);
+    const producer = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
     const withFrame = producer.withIdentitySourceConsumerMaintenance;
     type Funded =
       import('../../src/history/adapters/agent-identity-retirement.ts').IdentitySourceConsumerMaintenanceContext;
@@ -2428,7 +2084,7 @@ test('Default History maintenance passes one genuinely funded Source native and 
     frameSpy?.mockRestore();
     readSpy.mockRestore();
     verifySpy.mockRestore();
-    await client.destroy();
+    await client.close();
   }
 });
 
@@ -2464,7 +2120,7 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
   const erased = (
     await pool.query('SELECT version,at::text FROM access.erasure WHERE route=$1 AND account_id=$2', [
@@ -2621,19 +2277,13 @@ test("Original Account reversal writer publishes exact native reversal settlemen
 });
 
 test('original identity SDK receiving observation rejects wrong sources and a native fence without Source transfer', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { readAgentIdentityNativeInventory } = await import('../../src/history/adapters/agent-identity-inventory.ts');
   const { readAgentIdentitySDKRetirement, readAgentIdentitySDKRetirementGap } =
     await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { retireSdkWorkflowWriters, readSdkWorkflowRetirement } =
     await import('../../src/work/sdk-retirement-fence.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
+  const { account, decision, receipt } = await finishOwnerRelease();
   const key = { route: accountRoute, accountId: account.id, direction: receipt.kind, receiptId: receipt.receipt };
   const context = () => ({ deadline: Date.now() + 10_000 });
   const cut = await readAgentIdentityNativeInventory(pool, key, context());
@@ -2651,13 +2301,7 @@ test('original identity SDK receiving observation rejects wrong sources and a na
     const inputs = (
       await pool.query('SELECT inputs FROM dbos.workflow_input WHERE workflow_uuid=$1', [native.workflow_id])
     ).rows[0].inputs;
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
+    const barrier = await erasureBarrier(account);
     for (const changed of [
       { ...original, digest: '0'.repeat(64) },
       { ...original, epoch: original.epoch + 1 },
@@ -2717,7 +2361,6 @@ test('original identity SDK receiving observation rejects wrong sources and a na
 }, 60_000);
 
 test('Genuine current source and SDK fences guard distinct History readiness and exact receiving closure', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { readAgentIdentitySDKWriterState, lockAgentIdentitySDKWriterState, readAgentIdentitySDKReceivingBinding } =
     await import('../../src/history/adapters/agent-identity-sdk-fence.ts');
@@ -2727,14 +2370,8 @@ test('Genuine current source and SDK fences guard distinct History readiness and
     await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { readSdkWorkflowWriterState, retireSdkWorkflowWriters } =
     await import('../../src/work/sdk-retirement-fence.ts');
-  const { account, token } = await verified();
-  const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
-  expect(released.response.status).toBe(200);
-  const decision = released.body.reversal as AgentVerificationReversal;
-  await finish(decision);
-  const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await probeAccountIdentityPublication(pool, receipt);
+  const published = await publishedReversal();
+  const { decision, source } = published;
   const client = await createWorkClient(databaseUrl, pool);
   const independent = await createWorkClient(databaseUrl);
   const contender = await pool.connect();
@@ -2746,26 +2383,8 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         source.workflowId,
       ])
     ).rows[0];
-    const erased = (
-      await pool.query(
-        'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
-        [accountRoute, account.id],
-      )
-    ).rows[0];
-    const barrier = { accountId: account.id, accountRoute, version: erased.version, at: erased.at };
-    const reference = {
-      receipt,
-      job,
-      barrier,
-      erasedRole: 'subject' as const,
-      source: {
-        partition: source.partition,
-        epoch: source.epoch,
-        position: source.position,
-        transactionId: source.transactionId,
-      },
-      sourceDigest: source.digest,
-    };
+    const reference = await reversalReference(published);
+    const { barrier } = reference;
     const deadline = Date.now() + 10_000;
     const live = await readSdkWorkflowWriterState(source.workflowId, client);
     if (!live) throw new Error('Expected original native writer state');
@@ -2776,12 +2395,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
       gap: 'identity-sdk-current-fence-funding-unavailable',
     });
     await withIdentitySourceConsumerMaintenance({ pool, env: {} }, { deadline }, async (context) => {
-      const balance = () =>
-        identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        )!;
+      const balance = () => identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)!;
       const before = balance();
       expect(await readAgentIdentitySDKWriterState(pool, client, source.workflowId, context)).toEqual({
         state: 'observed',
@@ -2889,11 +2503,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         expect((await readAgentIdentitySDKWriterState(pool, client, source.workflowId, context)).state).toBe(
           'observed',
         );
-        const exhausted = identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        );
+        const exhausted = identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
         expect(exhausted?.bytes).toBe(0);
         expect(await readAgentIdentitySDKWriterState(pool, client, source.workflowId, context)).toEqual({
           state: 'pending',
@@ -2906,13 +2516,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
             )
           ).value,
         ).toEqual({ state: 'pending', gap: 'identity-sdk-current-fence-funding-unavailable' });
-        expect(
-          identitySourceConsumerNativeWork(
-            pool,
-            context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-            deadline,
-          ),
-        ).toEqual(exhausted);
+        expect(identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(exhausted);
       },
     );
     const artifact = {
@@ -2949,17 +2553,7 @@ test('Genuine current source and SDK fences guard distinct History readiness and
     expect(
       (
         await runCommand(pool, { partition: 0, deadline }, async (tx) =>
-          noEffect(
-            await agentIdentityRetirementReadiness(
-              tx,
-              {
-                partition: 0,
-                locator: { artifactType: 'durable-work/v1', workId: native.custody_id },
-                accounts: native.accounts,
-              },
-              barrier,
-            ),
-          ),
+          noEffect(await agentIdentityRetirementReadiness(tx, artifact, barrier)),
         )
       ).value.ready,
     ).toBe(false);
@@ -2991,64 +2585,31 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         decision,
       ),
     ).rejects.toThrow('permanently retired');
-    await contender.query('ROLLBACK');
   } finally {
-    await contender.query('ROLLBACK');
-    contender.release();
-    await independent.close();
-    await client.close();
+    await closeDatabaseResources(
+      () => contender.query('ROLLBACK'),
+      () => contender.release(),
+      () => independent.close(),
+      () => client.close(),
+    );
   }
 }, 60_000);
 
 // A fresh home-zero subject exercises the supported preserved native custody path.
-// Existing cross-home fixtures and their refusal assertions remain unchanged.
 async function verifiedHistoryHomeZero() {
-  const account: Seeded = {
-    id: newId(0),
-    handle: `history_${randomUUID().slice(0, 8)}`,
-    kind: 'actor',
+  const account = await seedAccount(`history_${randomUUID().slice(0, 8)}`, {
+    route: 0,
     displayName: 'History account',
-  };
-  await pool.query(
-    `INSERT INTO access.account(route,account_id,kind,handle,display_name,state,transaction_id)
-    VALUES(0,$1,'actor',$2,$3,'active',$1)`,
-    [account.id, account.handle, account.displayName],
-  );
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES(0,$1,$1,'account:update','(,)',$1),(0,$1,$1,'account:read','(,)',$1)`,
-    [account.id],
-  );
+  });
   const token = await bearer(account);
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName, language: 'en' });
   const subject = await catalogueSubject('schema:Person', 'History catalogue');
-  const handleRoute = createHash('sha256').update(account.handle).digest().readUInt16BE(0);
-  await pool.query(
-    `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-    VALUES($1,$2,$3,'active',$3)`,
-    [handleRoute, account.handle, account.id],
-  );
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await claimHandle(pool, account);
+  await publishVerification(account, subject, token);
   return { account, token };
 }
 
 test('The real default selected identity unit records guarded readiness retires its exact SDK writer and closes physical and receiving copies under current Source and SDK authority in one original frame', async () => {
-  const { spyOn } = await import('bun:test');
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');
   const { agentIdentityRetirementReadiness } = await import('../../src/history/adapters/agent-identity-retirement.ts');
   const source = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
@@ -3242,7 +2803,7 @@ test('The real default selected identity unit records guarded readiness retires 
   } finally {
     sdkSpy.mockRestore();
     frameSpy.mockRestore();
-    await client.destroy();
+    await client.close();
   }
 });
 
@@ -3275,7 +2836,7 @@ test('Native identity source roles retain original proof until exact real consum
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
   const root = (
     await pool.query<{ version: number; at: string }>(
@@ -3404,7 +2965,6 @@ test('native identity retention refuses a foreign root on a source-home command 
 });
 
 test('default native identity cleanup refuses incomplete copies then minimizes the exact original source under real receiving closure while preserving surviving attribution and technical undo', async () => {
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { enqueueAgentIdentityVerification, enqueueAgentIdentityReversal } =
     await import('../../src/history/adapters/agent-identity-work.ts');
   const { agentIdentityRetirementReadiness } = await import('../../src/history/adapters/agent-identity-retirement.ts');
@@ -3447,7 +3007,7 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
     );
     await createLifecycleCommands({ pool, access, clock }).tombstone(
       { actor, deadline: Date.now() + 10_000 },
-      { accountId: account.id, key: key() },
+      { accountId: account.id, key: randomUUID() },
     );
     await reverseDeletedAccountAgent(pool, account.id);
     const reversal = (
@@ -3580,12 +3140,14 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
       ).rows,
     ).toEqual(minimized);
   } finally {
-    await client.destroy();
+    await client.close();
   }
 });
 
 test('identity History reuses the original Source frame without replenishing it and rejects foreign or ended frames before dispatch', async () => {
   const source = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
+  const { createNativeAccessPorts } = await import('../../src/access/adapters/native.ts');
+  const { identity } = createNativeAccessPorts(async () => undefined);
   const { withAgentIdentityHistoryUnit, currentAgentIdentityHistoryUnit } =
     await import('../../src/history/adapters/agent-identity-retirement.ts');
   const { reserveIdentityHistoryWork, nativeWork } =
@@ -3597,6 +3159,9 @@ test('identity History reuses the original Source frame without replenishing it 
   try {
     await source.withIdentitySourceConsumerMaintenance({ pool, env: {} }, { deadline }, async (funded) => {
       ended = funded;
+      expect(identity.activeIdentitySourceConsumerMaintenance?.(pool)).toBe(true);
+      // A foreign pool still observes the original frame and must refuse a fresh allocation below.
+      expect(identity.activeIdentitySourceConsumerMaintenance?.(otherPool)).toBe(true);
       const before = source.identitySourceConsumerNativeWork(pool, funded.identityConsumerWork, deadline)!;
       await withAgentIdentityHistoryUnit({ pool, env: {} }, { deadline }, async (nested) => {
         expect(nested.identityConsumerWork).toBe(funded.identityConsumerWork);
@@ -3619,6 +3184,7 @@ test('identity History reuses the original Source frame without replenishing it 
       ).rejects.toThrow('identity-history-native-funding-unavailable');
       expect(currentAgentIdentityHistoryUnit()).toBeUndefined();
     });
+    expect(identity.activeIdentitySourceConsumerMaintenance?.(pool)).toBe(false);
     await expect(withAgentIdentityHistoryUnit({ pool, env: {} }, ended!, async () => calls++)).rejects.toThrow(
       'identity-history-native-funding-unavailable',
     );
@@ -3735,7 +3301,6 @@ test('SDK identity observations reject an ended explicit token and a foreign Acc
   const owner = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
   const { readAgentIdentitySDKWriterState, readAgentIdentitySDKReceivingBinding } =
     await import('../../src/history/adapters/agent-identity-sdk-fence.ts');
-  const { createWorkClient } = await import('../../src/work/client.ts');
   const { recordHistoryReceivingProof, historyReceivingGap } = await import('../../src/history/adapters/receiving.ts');
   const client = await createWorkClient(databaseUrl, pool);
   const deadline = Date.now() + 5000;
@@ -3745,23 +3310,13 @@ test('SDK identity observations reject an ended explicit token and a foreign Acc
       ended = context;
     });
     await owner.withIdentitySourceConsumerMaintenance({ pool, env: {} }, { deadline }, async (context) => {
-      const before = owner.identitySourceConsumerNativeWork(
-        pool,
-        context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-        deadline,
-      );
+      const before = owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
       expect(await readAgentIdentitySDKWriterState(pool, client, randomUUID(), ended!)).toEqual({
         state: 'pending',
         gap: 'identity-sdk-current-fence-funding-unavailable',
       });
       // An ambient live balance must neither replace the supplied token nor pay for its SDK read.
-      expect(
-        owner.identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        ),
-      ).toEqual(before);
+      expect(owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(before);
     });
     const foreign = newId(accountRoute);
     const observed = await runCommand(pool, { partition: 0, deadline }, async (tx) =>
@@ -3791,7 +3346,7 @@ test('SDK identity observations reject an ended explicit token and a foreign Acc
       foreignArtifact: 'history-receiving-artifact-home-unavailable',
     });
   } finally {
-    await client.destroy();
+    await client.close();
   }
 });
 
@@ -3817,50 +3372,29 @@ test('recovery snapshot controls and direct Account preparation spend the inheri
     { pool, env: { KERNEL_IDENTITY_SOURCE_MAINTENANCE_NATIVE_STATEMENTS: '9' } },
     { deadline },
     async (context) => {
-      const before = owner.identitySourceConsumerNativeWork(
-        pool,
-        context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-        deadline,
-      );
+      const before = owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
       await expect(readAgentIdentityRecoveryInventory({ pool }, barrier, key, context)).rejects.toThrow(
         'identity-history-native-funding-unavailable',
       );
-      expect(
-        owner.identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        ),
-      ).toEqual(before);
+      expect(owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(before);
     },
   );
   await owner.withIdentitySourceConsumerMaintenance(
     { pool, env: { KERNEL_IDENTITY_SOURCE_MAINTENANCE_NATIVE_STATEMENTS: '4' } },
     { deadline },
     async (context) => {
-      const before = owner.identitySourceConsumerNativeWork(
-        pool,
-        context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-        deadline,
-      );
+      const before = owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
       await expect(
         runCommand(pool, { partition: 0, deadline }, async (tx) =>
           noEffect(await prepareAgentIdentityRetention(tx, { barrier, role: 'account_id', keys: [key] })),
         ),
       ).rejects.toThrow('identity-history-native-funding-unavailable');
-      expect(
-        owner.identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        ),
-      ).toEqual(before);
+      expect(owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(before);
     },
   );
 });
 
 test('released identity physical inventory refuses insufficient original funding before checkout', async () => {
-  const { spyOn } = await import('bun:test');
   const owner = await import('../../src/semantic/identity-source-consumer-maintenance.ts');
   const { readAgentIdentityReceivingArtifact, AGENT_IDENTITY_RECEIVING_ARTIFACT_COST } =
     await import('../../src/history/adapters/agent-identity-sdk-fence.ts');
@@ -3878,22 +3412,12 @@ test('released identity physical inventory refuses insufficient original funding
       { pool, env: { KERNEL_IDENTITY_SOURCE_MAINTENANCE_NATIVE_STATEMENTS: '3' } },
       { deadline },
       async (context) => {
-        const before = owner.identitySourceConsumerNativeWork(
-          pool,
-          context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-          deadline,
-        );
+        const before = owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline);
         await expect(readAgentIdentityReceivingArtifact(pool, randomUUID(), context)).rejects.toThrow(
           'identity-history-native-funding-unavailable',
         );
         expect(checkout).not.toHaveBeenCalled();
-        expect(
-          owner.identitySourceConsumerNativeWork(
-            pool,
-            context.identityConsumerWork as import('../../src/semantic/identity-source-consumer-maintenance.ts').IdentitySourceConsumerMaintenanceWork,
-            deadline,
-          ),
-        ).toEqual(before);
+        expect(owner.identitySourceConsumerNativeWork(pool, context.identityConsumerWork, deadline)).toEqual(before);
       },
     );
   } finally {

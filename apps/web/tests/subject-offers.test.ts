@@ -150,6 +150,7 @@ test('native original targets and captured versions stay intact, while malformed
   for (const offers of [
     [{ ...subjectOfferFixture, targetSubjectId: otherSubject.subject.id }],
     [{ ...subjectOfferFixture, targetSubjectId: 'malformed' }],
+    [{ ...subjectOfferFixture, unitAmountMinor: 0 }],
     [{ ...subjectOfferFixture, contentEdition: { ...terms, quantity: 2 } }],
     [{ ...subjectOfferFixture, contentEdition: { ...terms, benefit: { ...terms.benefit, action: 'subject:read' } } }],
     [{ ...subjectOfferFixture, contentEdition: { ...terms, benefit: { ...terms.benefit, version: null } } }],

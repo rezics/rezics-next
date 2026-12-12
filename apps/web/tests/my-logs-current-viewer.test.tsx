@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -54,32 +55,15 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: `${origin}/en/library/logs` });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   scrollTo: () => {},
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const server = await import('../src/library/logs-server');
 const kernel = await import('../src/kernel/client');
 const definitions = await import('../src/subject/definitions');
@@ -88,10 +72,7 @@ const { prepareSession, sessionSubject } = await import('../src/session/request'
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [name, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restoreDomGlobals();
 });
 
 test('actual My Logs viewer export refuses stale or missing preparation without owner data or fallback IO', async () => {

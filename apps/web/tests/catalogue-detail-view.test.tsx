@@ -14,6 +14,7 @@ import { gameRequirementsExample } from '../src/features/catalogue/game-requirem
 import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
 import { readSoftwareCurrentRelease } from '../src/features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../src/features/pages/page-model';
+import { m } from '../src/paraglide/messages.js';
 import { subjectPageMessages } from '../src/features/pages/route-support';
 import { SubjectViewPage as SubjectViewPageContent } from '../src/features/pages/subject-frame';
 import { SubjectPage as SubjectPageContent } from '../src/features/pages/subject';
@@ -79,10 +80,11 @@ test('the declared Gallery tab mounts the shared player with no external frame i
     },
   ] as SubjectRead['subject']['statements'][string];
   expect(subjectTabs(page(work, 'overview')).some(({ view }) => view === 'gallery')).toBeTrue();
-  const html = markup(page(work, 'gallery'), '/en/subjects/fixture/harbour/gallery', 'gallery');
+  const current = subjectViewHref({ id: work.subject.id, label: work.subject.labels.en! }, 'en', 'gallery');
+  const html = markup(page(work, 'gallery'), current, 'gallery');
   expect(html).toContain('data-slot="gallery"');
   expect(html).toContain(`href="${link}"`);
-  expect(html).toContain('Load video');
+  expect(html).toContain(m.subject_gallery_load({}, { locale: 'en' }));
   expect(html).not.toContain('<iframe');
 });
 
@@ -90,14 +92,13 @@ test('requirements uses the current composition window and links to the exact re
   const { work, exact, body } = gameRequirementsExample();
   const current = subjectViewHref({ id: work.subject.id, label: work.subject.labels.en! }, 'en', 'requirements');
   const works = markup(page(work, 'requirements', body), current, 'requirements');
-  const release = body.links[0]!.summary!;
+  const release = body.links.find((row) => row.subject === exact.subject.id)!.summary!;
   const destination = subjectViewHref({ id: release.id, label: release.label!.value }, 'en', 'requirements');
   expect(works).toContain(`${destination}?via=`);
   expect(works).toContain('Harbour standalone release');
   const exactRequirements = markup(page(exact, 'requirements'), destination, 'requirements');
   expect(exactRequirements).toContain('data-slot="game-release-requirements"');
   expect(exactRequirements).toContain('8 GiB');
-  expect(exactRequirements).not.toContain('rounded-md border border-border p-3');
 });
 
 test('software history keeps its opaque cursor on the current Subject view and its admitted relation node', () => {

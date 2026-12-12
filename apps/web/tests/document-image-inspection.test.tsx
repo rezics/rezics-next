@@ -2,7 +2,7 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
-import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import type { DocumentImagePresentation } from '../src/threads/document-media';
@@ -84,7 +84,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
         ...supplied.post.body.doc,
         content: supplied.post.body.doc.content!.map((node) =>
           node.type === 'image'
-            ? { ...node, attrs: { ...node.attrs, alt: longAlt }, marks: [{ type: 'spoiler' }] }
+            ? { ...node, attrs: { ...node.attrs, alt: longAlt, conceal: true } }
             : node,
         ),
       },
@@ -119,7 +119,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     expect(host.querySelector('img')).toBeNull();
     expect(button(host, inspectLabel)).toBeNull();
 
-    const reveal = button(host, m.thread_reveal_spoiler());
+    const reveal = button(host, m.editor_media_reveal_image());
     expect(reveal).not.toBeNull();
     await act(async () => user.click(reveal!));
     const inline = host.querySelector('img')!;
@@ -128,7 +128,8 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     await act(async () => inline.dispatchEvent(new window.Event('load')));
     const inspect = button(host, inspectLabel)!;
     expect(inspect).not.toBeNull();
-    expect(inspect.className).toContain('min-h-11');
+    expect(host.querySelector('[data-slot="post-image-sources"] a')?.getAttribute('href')).toBe(image.credit!.via.url);
+    expect(inline.closest('figure')?.textContent).not.toContain(longRightsHolder);
 
     await act(async () => user.click(inspect));
     let dialog = window.document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')!;
@@ -149,9 +150,6 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     expect(inspected.style.width).toBe(`${largestDelivered.width}px`);
     expect(inspected.style.height).toBe(`${largestDelivered.height}px`);
     expect(stage.tabIndex).toBe(0);
-    expect(button(dialog, closeLabel)!.className).toContain('min-h-11');
-    expect(dialog.className).toContain('100dvh');
-    expect(dialog.className).toContain('motion-reduce:animate-none');
 
     await act(async () => user.click(button(dialog, closeLabel)!));
     expect(window.document.activeElement).toBe(inspect);
@@ -199,7 +197,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     await act(async () => retiredSurface.dispatchEvent(new window.Event('load')));
     expect(window.document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
 
-    const revisedReveal = button(host, m.thread_reveal_spoiler())!;
+    const revisedReveal = button(host, m.editor_media_reveal_image())!;
     await act(async () => user.click(revisedReveal));
     const revisedInline = host.querySelector('img')!;
     await act(async () => revisedInline.dispatchEvent(new window.Event('load')));
@@ -328,9 +326,7 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
       expect(active[0]!.getAttribute('src')).toBe(largest.src);
       expect(inline.every((image) => image.loading === 'lazy')).toBe(true);
       expect(dialog.querySelectorAll('img')).toHaveLength(1);
-      await act(async () =>
-        user.click([...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === closeLabel)!),
-      );
+      await act(async () => user.click(dialog.querySelector(`button[aria-label="${closeLabel}"]`)!));
       expect(window.document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
     }
     for (const index of [0, 1, 2, 3]) {

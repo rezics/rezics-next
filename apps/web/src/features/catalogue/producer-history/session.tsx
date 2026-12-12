@@ -107,7 +107,7 @@ function ProducerHistorySessionLive({
           )}
           {state === 'unavailable' && (
             <Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}>
-              {m.correction_retry()}
+              {m.erasure_retry_session()}
             </Button>
           )}
         </div>

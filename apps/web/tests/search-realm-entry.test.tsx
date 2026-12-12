@@ -18,7 +18,7 @@ const { useDiscoveryPersonalResults } = await import('../src/search/discovery-pe
 const id = '00000000-0000-4000-8000-000000000811',
   otherId = '00000000-0000-4000-8000-000000000812',
   reader = '00000000-0000-4000-8000-000000000813';
-const returnTo = '/en/search?q=reading&kind=realm&layout=rows&cursor=next#context';
+const returnTo = '/en?cursor=home#search?q=reading&kinds=realm&cursor=next';
 function fixture(following = false): DiscoveryPage {
   return {
     hits: [
@@ -98,7 +98,9 @@ test('Search uses the current Realm identity, named entry and follow advice', ()
     );
     expect(html).toContain('Native identity');
     expect(html).toContain('Current purpose');
-    expect(html).toContain(`/${locale}/realms/by-address/reading`);
+    const href = `/${locale}/realms/by-address/reading`;
+    expect(html).toContain(`href="${href}"`);
+    expect(html).toContain(`href="${href}?view=about#realm-rules"`);
   }
   const anonymous = renderToStaticMarkup(
     <RealmEntryControls
@@ -110,6 +112,16 @@ test('Search uses the current Realm identity, named entry and follow advice', ()
     />,
   );
   expect(anonymous).toContain(encodeURIComponent(returnTo));
+  const unavailable = renderToStaticMarkup(
+    <RealmEntryControls
+      id={id}
+      row={{ ...row, follow: { state: 'unavailable' } }}
+      locale="en"
+      returnTo={returnTo}
+    />,
+  );
+  expect(unavailable).not.toContain('<button');
+  expect(unavailable).toContain('?view=about#realm-rules');
   const disabled = renderToStaticMarkup(
     <RealmEntryControls
       id={id}

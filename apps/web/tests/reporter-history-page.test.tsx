@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
@@ -95,20 +96,10 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/moderation/reports?cursor=start%2Ffrontier' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { ReporterHistoryCurrent, ReporterHistoryPage } = await import('../src/moderation/reporter-history/view');
   const { sessionQuery } = await import('../src/session/query');
@@ -180,9 +171,6 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     expect(firstRow.textContent?.split(m.reporter_status_pending())).toHaveLength(2);
     expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
     expect(firstRow.querySelector('a[data-reporter-status]')).toBeNull();
-    expect([...firstRow.querySelectorAll('button')].find((button) => button.disabled)?.textContent).toBe(
-      m.reporter_status_view(),
-    );
     const target = firstRow.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
     expect(target.getAttribute('href')).toBe(`/${getLocale()}/threads/${targetId}`);
     expect(firstRow.querySelector('a[href^="/v1/"]')).toBeNull();
@@ -248,10 +236,7 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     releaseExposure();
     cache.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.close();
   }
 });

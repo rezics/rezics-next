@@ -7,7 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { subjectHref } from '../subject/subject-href';
 import type { ContentEditionState } from './edition-model';
-import { NativeDocumentImage } from './edition-media';
+import { NativeDocumentImage } from '../threads/document-media-image';
 
 export type ContentEditionReturnOrigin = {
   kind: 'order' | 'entitlement';
@@ -52,11 +52,6 @@ export function ContentEditionReader({
       ? m.content_edition_return_order()
       : m.content_edition_return_entitlement()
     : m.content_edition_purchases();
-  const returnContext = returnOrigin
-    ? returnOrigin.kind === 'order'
-      ? m.content_edition_from_order()
-      : m.content_edition_from_entitlement()
-    : null;
   const returnLink = (className: string) => (
     <a href={returnHref} className={className}>
       {returnLabel}
@@ -68,14 +63,16 @@ export function ContentEditionReader({
       aria-busy={page.state === 'loading' || retrying}
     >
       <header className="space-y-3 border-b pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium text-muted-foreground">
-          {published && returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
-          <p>{m.content_edition_fixed()}</p>
-        </div>
+        {published && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
+            <p>{m.content_edition_fixed()}</p>
+          </div>
+        )}
         <PageHeading className="font-serif leading-tight">{subject?.label || m.content_edition_heading()}</PageHeading>
-        {published ? (
+        {creator || subject ? (
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <p>{creator ? m.content_edition_creator({ name: creator.name }) : m.content_edition_creator_unknown()}</p>
+            {creator && <p>{m.content_edition_creator({ name: creator.name })}</p>}
             {subject && (
               <a
                 className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
@@ -86,13 +83,6 @@ export function ContentEditionReader({
             )}
           </div>
         ) : null}
-        {published ? null : (
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium">{m.content_edition_identifier()}:</span>{' '}
-            <span className="break-all font-mono">{editionId}</span>
-          </p>
-        )}
-        {returnContext ? <p className="text-sm text-muted-foreground">{returnContext}</p> : null}
       </header>
       {page.state === 'loading' ? (
         <div className="space-y-4">

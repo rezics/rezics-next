@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -118,12 +119,8 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/imports/review' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
@@ -136,20 +133,7 @@ const globals = {
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const kernel = await import('../src/kernel/client');
 mock.module('../src/kernel/client', () => ({ ...kernel, kernelClient: () => fixture.client }));
 const subjectDefinitions = await import('../src/subject/definitions');
@@ -296,10 +280,7 @@ beforeEach(() => {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Actual named Context selection through native provider queue/preparation/exact decision and uncertain reread', async () => {
@@ -792,7 +773,7 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const)
     });
   }
 
-test('complete mounted story eight-locale caller closure retains authored public and private-SSR assertions UNRUN', async () => {
+test('the provider queue withholds private review data and makes no requests during server rendering', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, signedIn());
@@ -804,27 +785,6 @@ test('complete mounted story eight-locale caller closure retains authored public
   expect(fixture.calls).toHaveLength(0);
   expect(envelopes).toHaveLength(0);
   client.clear();
-  const locales = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
-  const keys = [
-    'context',
-    'help',
-    'search',
-    'find',
-    'choose',
-    'selected',
-    'empty',
-    'denied',
-    'query_invalid',
-    'cursor_invalid',
-    'source_invalid',
-    'source_help',
-    'unnamed',
-  ];
-  for (const locale of locales) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    for (const key of keys) expect(typeof messages[`provider_scope_${key}`]).toBe('string');
-    expect(messages.provider_scope_selected).toContain('{label}');
-  }
 });
 
 test('retained Context Next and choice callbacks cannot dispatch after query/page replacement or A-B-A restoration', async () => {

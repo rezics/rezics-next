@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
@@ -8,25 +9,15 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/subjects/one' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   Document: window.Document,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { useRatingSourceRetryFocus } = await import('../src/features/pages/subject-rating-retry-focus');
@@ -159,9 +150,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  for (const [key, descriptor] of previous)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -87,33 +89,16 @@ async function mountEditor() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const offers = await import('../src/checkout/creator-offers');
@@ -151,17 +136,17 @@ async function mountEditor() {
       );
     });
   };
-  const field = (name: string) => host.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
+  const currency = () => host.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
+  const field = (name: string) => host.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
   const form = () => host.querySelector('form')!;
   const action = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const saved = () => host.querySelector<HTMLAnchorElement>('a[href*="/offers/019"]');
   const change = async (name: string, value: string) => {
+    if (name === 'currency') return chooseSelect(currency(), value.toUpperCase());
     await act(async () => {
       const node = field(name);
-      const prototype =
-        node.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(node, value);
-      node.dispatchEvent(new window.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(node, value);
+      node.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
   const fill = async (title = 'Original title', price = '12.99', currency = 'usd', taxCode = 'txcd_10000000') => {
@@ -195,6 +180,7 @@ async function mountEditor() {
     calls,
     render,
     field,
+    currency,
     form,
     action,
     saved,
@@ -218,10 +204,7 @@ async function mountEditor() {
       setLocale(previousLocale, { reload: false });
       host.remove();
       await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }
@@ -231,22 +214,18 @@ test('Creator edition replacement cannot reuse another edition pending creation 
     await withEditor(async (page) => {
       await page.render();
       await page.fill();
-      const currency = page.field('currency');
-      expect(currency.getAttribute('data-slot')).toBe('native-select');
-      expect(currency.required).toBe(true);
-      expect([...currency.querySelectorAll('option')].map((option) => option.getAttribute('value'))).toEqual([
-        '',
-        'usd',
-        'eur',
-      ]);
+      const currency = page.currency();
+      expect(currency.getAttribute('aria-required')).toBe('true');
+      const options = await selectOptions(currency);
+      expect(options.map((option) => option.textContent)).toEqual([page.m.creator_select_currency(), 'USD', 'EUR']);
       await page.change('currency', 'eur');
       expect(page.field('price').value).toBe('');
-      expect(page.field('currency').value).toBe('eur');
+      expect(selectValue(page.currency())).toBe('eur');
       await page.change('price', '12.99');
       await page.submit(true);
       expect(page.calls).toHaveLength(1);
       expect(page.calls[0]!.data.currency).toBe('eur');
-      expect(page.field('currency').disabled).toBe(true);
+      expect(page.currency().disabled).toBe(true);
       const original = page.calls[0]!.data;
       await page.render(second);
       if (second.editor.kind !== 'ready') throw new Error('Ready fixture');
@@ -259,8 +238,8 @@ test('Creator edition replacement cannot reuse another edition pending creation 
         expect(page.host.textContent).toContain(value);
       expect(page.host.textContent).not.toContain(id(5));
       expect(page.field('title').value).toBe('');
-      expect(page.field('currency').value).toBe('');
-      expect(page.field('currency').disabled).toBe(false);
+      expect(selectValue(page.currency())).toBe('');
+      expect(page.currency().disabled).toBe(false);
       expect(page.field('price').value).toBe('');
       expect(page.field('taxCode').value).toBe('');
       expect(page.saved()).toBeNull();
@@ -381,7 +360,7 @@ test('same-edition refresh, schema, locale and nonempty CSRF rotation preserve e
       };
       await page.render(refreshed, { ...seller, csrfToken: 'rotated-session-csrf' }, true, 'fr');
       expect(page.form()).toBe(form);
-      expect(page.field('currency').value).toBe('usd');
+      expect(selectValue(page.currency())).toBe('usd');
       expect(page.field('price').value).toBe('12.99');
       expect(page.host.textContent).not.toContain(page.m.creator_invalid_price());
       expect(page.calls).toHaveLength(1);

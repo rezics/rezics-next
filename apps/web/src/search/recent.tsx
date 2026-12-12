@@ -20,7 +20,7 @@ import {
   recentReplayDestination,
 } from './recent-replay';
 import { recentItemAction } from './recent-response';
-import { admitRecentCursor, admitRecentEntry, admitRecentWrite } from './recent-request';
+import { admitRecentCursor, admitRecentWrite } from './recent-request';
 import {
   RECENT_LIFETIME_MS,
   type RecentChange,
@@ -36,9 +36,9 @@ export type RecentItem = RecentNativeItem;
 export type Change = RecentChange;
 export type Pending = RecentPending;
 export { useRecentSearches, useRecentHistory };
+
+/** In-memory story data. Account persistence belongs to recent-history.ts and recent-sync.ts. */
 export type LocalRecent = { revision: number; entries: RecentItem[]; pending: Pending[] };
-/** Compatibility helpers for existing pure fixtures; production persists only recent-history.ts. */
-export const RECENT_STORAGE = 'rezics.search-history.v1:';
 export const emptyRecent = (): LocalRecent => ({ revision: 0, entries: [], pending: [] });
 export const entryKey = (entry: RecentEntry) => JSON.stringify(entry);
 const queryDisplay = (entry: Extract<RecentEntry, { kind: 'query' }>) => {
@@ -88,58 +88,7 @@ export function localChange(
   }
   return { ...state, entries, pending };
 }
-/** Persist references only for scopes. Current private names and avatars never survive in browser storage. */
-export function savedRecent(state: LocalRecent): string {
-  return JSON.stringify({
-    ...state,
-    entries: state.entries.map((item) => ({ ...item, display: item.entry.scope ? null : item.display })),
-  });
-}
-export function restoreRecent(value: string | null, now = Date.now()): LocalRecent {
-  if (!value || value.length > 262144) return emptyRecent();
-  try {
-    const state = JSON.parse(value) as LocalRecent;
-    const text = (value: unknown, max: number) => typeof value === 'string' && value.length > 0 && value.length <= max;
-    const bounded = <T,>(items: T[], max: number, valid: (item: T) => boolean) =>
-      Array.isArray(items) && items.length <= max && items.every(valid);
-    const validEntry = (entry: RecentEntry): boolean => {
-      try {
-        admitRecentEntry(entry);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const validItem = (i: RecentItem) =>
-      validEntry(i.entry) && text(i.id, 80) && Number.isFinite(Date.parse(i.lastUsed));
-    const validPending = (p: Pending) =>
-      text(p.key, 80) &&
-      !!p.change &&
-      Number.isFinite(Date.parse(p.queuedAt)) &&
-      (p.change.kind === 'use'
-        ? validEntry(p.change.entry)
-        : p.change.kind === 'clear' || (p.change.kind === 'remove' && text(p.change.id, 80)));
-    if (
-      !Number.isInteger(state.revision) ||
-      state.revision < 0 ||
-      !bounded(state.entries, 100, validItem) ||
-      !bounded(state.pending, 100, validPending)
-    )
-      return emptyRecent();
-    return {
-      ...state,
-      pending: state.pending.filter((p) => Date.parse(p.queuedAt) > now - RECENT_LIFETIME_MS),
-      entries: state.entries
-        .filter((i) => Date.parse(i.lastUsed) > now - RECENT_LIFETIME_MS)
-        .map((i) => ({
-          ...i,
-          display: i.entry.kind === 'query' && !i.entry.scope ? queryDisplay(i.entry) : null,
-        })),
-    };
-  } catch {
-    return emptyRecent();
-  }
-}
+
 async function authenticatedRecent() {
   const { env } = await import('cloudflare:workers');
   const { prepareSession, sessionSubject, viewerCredential } = await import('../session/request');

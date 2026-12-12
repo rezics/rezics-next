@@ -6,18 +6,24 @@ import offer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
 import { recordedStripeUnit } from './creator-offers';
 
-/** Constructed closed-wire presentation examples, not native recordings or live discovery evidence. */
+/** The example lists and current terms share one edition. Historical receipts retain their own disclosure. */
+export function fixedOfferTerms(currency: string) {
+  return {
+    revision: 3,
+    moneyUnit: currency === 'jpy' ? { ...recordedStripeUnit, exponent: 0 } : recordedStripeUnit,
+    taxBehavior: 'exclusive',
+    contentEdition: fixedEditionTerms,
+    contentPost: null,
+  } as const;
+}
+
 export const subjectOfferFixture: SubjectOffer = {
   id: offer.offer.id,
   targetSubjectId: offer.offer.targetSubjectId,
   title: offer.offer.title,
   currency: offer.offer.currency,
   unitAmountMinor: offer.offer.unitAmountMinor,
-  moneyUnit: recordedStripeUnit,
-  taxBehavior: 'exclusive',
-  revision: 3,
-  contentEdition: fixedEditionTerms,
-  contentPost: null,
+  ...fixedOfferTerms(offer.offer.currency),
 };
 export type SubjectPurchaseStoryState =
   | 'ready'

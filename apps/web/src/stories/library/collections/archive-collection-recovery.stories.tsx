@@ -387,10 +387,11 @@ export const UnsupportedCollectionsRemainVisible: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: m.library_archive_recovery_choose_collection() })).toBeDisabled();
     await expect(canvas.getByText(collection.title!)).toBeVisible();
-    await expect(canvas.getAllByText(m.library_archive_recovery_coverage_empty())).toHaveLength(1);
-    await expect(canvas.getAllByText(m.library_archive_recovery_coverage_requires_mapping({ rows: 1 }))).toHaveLength(
-      1,
-    );
+    const empty = canvas.getByText(m.library_archive_recovery_coverage_empty());
+    await expect(empty).not.toBeVisible();
+    await userEvent.click(canvas.getByText(m.library_archive_recovery_coverage_title()));
+    await expect(empty).toBeVisible();
+    await expect(canvas.getByText(m.library_archive_recovery_coverage_requires_mapping({ rows: 1 }))).toBeVisible();
   },
 };
 

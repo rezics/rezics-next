@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -11,7 +12,6 @@ async function mounted(
     host: HTMLElement;
     render: (node: ReactNode) => Promise<void>;
     enter: (input: HTMLInputElement, value: string) => Promise<void>;
-    choose: (select: HTMLSelectElement, value: string) => Promise<void>;
   }) => Promise<void>,
 ) {
   const require = createRequire(import.meta.url);
@@ -43,12 +43,6 @@ async function mounted(
         await act(async () => {
           Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
           input.dispatchEvent(new window.Event('input', { bubbles: true }));
-        });
-      },
-      choose: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
       },
     });
@@ -112,7 +106,7 @@ async function classified() {
 }
 
 test('Add-on classifications review the changed set, copy evidence, repair a nested part, and return independent native outcomes', async () => {
-  await mounted(async ({ host, render, enter, choose }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { statementInput } = await import('../src/features/catalogue/statement-editor');
     const { addonBase } = await import('../src/features/catalogue/addon-profile');
     const { AddonClassifications, m, fixture, read, addonPlatformId, addonProfileId, addonWorkId, statement } =
@@ -188,7 +182,9 @@ test('Add-on classifications review the changed set, copy evidence, repair a nes
     expect(host.textContent).toContain(m.addon_classification_independent());
     expect(host.textContent).toContain(addonPlatformId);
     expect(host.textContent).not.toContain(addonWorkId);
-    await choose(field(host, platform).querySelector<HTMLSelectElement>('select')!, platformId);
+    const source = selectTrigger(field(host, platform));
+    await chooseSelect(source, m.facts_selected_value({ number: 1 }));
+    expect(selectValue(source)).toBe(platformId);
     await act(async () => button(field(host, platform), m.facts_edit_field()).click());
     await enter(field(host, platform).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/edited`);
     await act(async () => button(field(host, genre), m.facts_edit_field()).click());

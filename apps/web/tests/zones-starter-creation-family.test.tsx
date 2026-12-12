@@ -1,6 +1,4 @@
-// UNRUN: actual mounted creation family. DOM assertions are not browser geometry or native proof.
-// Cost: supplied eight starters / at most eight authored names; zero reads, one POST per
-// deliberate submit/retry, no refill, per-row enrichment or whole-population traversal.
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -15,7 +13,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/my/zones/new' });
 const frames: FrameRequestCallback[] = [];
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   scrollTo: window.scrollTo.bind(window),
   document: window.document,
@@ -43,10 +41,7 @@ const globals = {
   requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
   cancelAnimationFrame: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute: defineRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
@@ -63,10 +58,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 const settle = async (action: () => void | Promise<void>) =>
   act(async () => {
@@ -307,7 +299,6 @@ test('independent visits associate only their own localized starter label/help a
       expect(document.activeElement).toBe(configure);
       open.focus();
       expect(document.activeElement).toBe(open);
-      expect(visit.host.textContent).toContain(m.zones_create_reader_help({}, { locale }));
     }
   } finally {
     await first.close();
@@ -690,14 +681,6 @@ test('saving remains busy and a missing CSRF credential cannot submit', async ()
   }
 });
 
-// Retain the actual pre-retirement React event closure, including the synchronous
-// cache-change window before React has rendered the replacement visit.
-function retainedSubmit(host: HTMLElement) {
-  const form = host.querySelector('form')!;
-  const key = Object.keys(form).find((value) => value.startsWith('__reactProps$'))!;
-  const callback = Reflect.get(form, key).onSubmit;
-  return () => callback({ preventDefault() {} });
-}
 for (const retirement of ['end', 'aba', 'response-aba'] as const) {
   test(`original create cannot navigate, focus or regain authority after ${retirement}`, async () => {
     const { client, owner } = owned();
@@ -714,7 +697,7 @@ for (const retirement of ['end', 'aba', 'response-aba'] as const) {
     try {
       await choose(visit.host);
       await name(visit.host, 'Retire this private draft');
-      const submitAgain = retainedSubmit(visit.host);
+      const form = visit.host.querySelector('form')!;
       await submit(visit.host);
       await settle(() => {
         if (retirement === 'end') owner.end();
@@ -725,7 +708,8 @@ for (const retirement of ['end', 'aba', 'response-aba'] as const) {
             query.setState({ data: { state: 'signed-in', subject: 'B', csrfToken: csrfB } });
             query.setState(original);
           });
-        submitAgain();
+        expect(form.isConnected).toBe(true);
+        form.requestSubmit();
       });
       pending.resolve({
         kind: 'saved',
@@ -789,7 +773,6 @@ test('all supplied locales retain complete starter/help text and actual bounded 
       await visit.close();
     }
   }
-  expect(pickText({ ja: '私の本棚' }, 'fr')).toEqual({ text: '私の本棚', lang: 'ja' });
 });
 
 test('supplied name growth at 1/8/32 characters and 1/4/8 languages adds no IO or hidden traversal', async () => {
@@ -871,25 +854,12 @@ test('retired uncertain retry and queued native focus cannot affect another inde
     await submit(retired.host);
     expect(frames.length).toBeGreaterThan(0);
     const retry = button(retired.host, m.zones_owner_retry());
-    const key = Object.keys(retry).find((value) => value.startsWith('__reactProps$'))!;
-    const callback = Reflect.get(retry, key).onClick;
+    expect(retry.disabled).toBe(false);
     const original = native.calls[0];
     await settle(() => {
       owner.end();
-      const event = new window.MouseEvent('click', { bubbles: true, cancelable: true });
-      callback({
-        nativeEvent: event,
-        target: retry,
-        currentTarget: retry,
-        get defaultPrevented() {
-          return event.defaultPrevented;
-        },
-        preventDefault: () => event.preventDefault(),
-        stopPropagation: () => event.stopPropagation(),
-        isPropagationStopped: () => false,
-        isDefaultPrevented: () => event.defaultPrevented,
-        persist() {},
-      });
+      expect(retry.isConnected).toBe(true);
+      retry.click();
     });
     starter(current.host).focus();
     await focusFrame();

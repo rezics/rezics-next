@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test, mock } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -8,25 +9,15 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useRouter } =
@@ -163,11 +154,11 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   };
   const click = async (label: string) => act(async () => user.click(button(label)));
   const textbox = (label: string) =>
-    [...window.document.querySelectorAll<HTMLElement>('[role="textbox"]')].find(
-      (item) => item.getAttribute('aria-label') === label,
+    [...window.document.querySelectorAll<HTMLElement>('[role="textbox"][contenteditable="true"]')].find(
+      (item) => item.getAttribute('aria-label') === label && item.getAttribute('aria-readonly') === 'false',
     );
   const typeBody = async (label: string, content: string) => {
-    await settle(() => textbox(label)?.classList.contains('ProseMirror') === true);
+    await settle(() => !!textbox(label));
     await act(async () => {
       await user.click(textbox(label)!);
       await user.keyboard(content);
@@ -185,9 +176,7 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   try {
     await router.load();
     await act(async () => root.render(createElement(RouterProvider, { router })));
-    await settle(
-      () => titleInput() !== null && textbox(m.thread_new_body_label())?.classList.contains('ProseMirror') === true,
-    );
+    await settle(() => titleInput() !== null && !!textbox(m.thread_new_body_label()));
     expect(beforeUnloadIsBlocked()).toBe(false);
     await act(async () => user.type(titleInput()!, 'An unsaved opening'));
     await typeBody(m.thread_new_body_label(), 'A structured opening paragraph.');
@@ -239,7 +228,7 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
     expect(dialog()).toBeNull();
 
     await act(async () => router.navigate({ href: '/reply' }));
-    await settle(() => textbox(m.thread_reply_label())?.classList.contains('ProseMirror') === true);
+    await settle(() => !!textbox(m.thread_reply_label()));
     expect(beforeUnloadIsBlocked()).toBe(false);
     await click('Leave conversation');
     await settle(() => router.state.location.pathname === '/inbox');
@@ -282,9 +271,6 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   } finally {
     await act(async () => root.unmount());
     window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

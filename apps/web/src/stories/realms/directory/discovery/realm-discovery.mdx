@@ -1,0 +1,31 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks';
+import * as Discovery from './realm-discovery.stories';
+
+<Meta of={Discovery} name="Realm discovery" />
+
+# Realm Discovery Results
+
+`RealmDiscoverySection` presents the public result list used by the Realm directory and Search. Each result uses
+the shared <a href="/?path=/docs/discovery-directories-discovery-card--docs" target="_parent">Discovery Card</a>.
+
+The routed <a href="/?path=/story/zones-realm-directory--public-home" target="_parent">Realm directory</a> shows
+the complete page and its sort controls.
+
+All shows eligible public Realms. Popular covers public discussion starts in the previous 30 complete UTC days,
+and Trending covers the previous complete UTC day. The Realm service applies ranking and public disclosure.
+The result list receives a page outcome and callbacks from its caller.
+
+A page with a continuation can be empty. Continue follows that cursor. Unavailable results offer manual retry.
+Closure clears the list and ends pagination. A displayed Realm links to its localized Realm page.
+Open About to see the sources for the current icon and banner.
+
+The examples use recorded Realm details and illustrative page responses. Change locale, theme and viewport from
+the toolbar.
+
+<Canvas of={Discovery.Available} />
+<Canvas of={Discovery.Sparse} />
+<Canvas of={Discovery.Empty} />
+<Canvas of={Discovery.Loading} />
+<Canvas of={Discovery.Unavailable} />
+<Canvas of={Discovery.ComposedRows} />
+<Canvas of={Discovery.Closed} />

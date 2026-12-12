@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -106,25 +107,7 @@ async function musicContextSession(locale = 'en') {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: `https://site.test/${locale}/catalogue/music-context` });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
@@ -171,9 +154,7 @@ async function musicContextSession(locale = 'en') {
     },
     async close() {
       await act(async () => root.unmount());
-      for (const [key, descriptor] of previous)
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      restoreDomGlobals();
     },
   };
 }
@@ -382,7 +363,9 @@ test('viewer replacement drops a late allowed observation; uncertain retry keeps
     expect(commands[1]!.item).toEqual(commands[0]!.item);
     expect(commands[0]!.item.type).toBe(retryPage.typeId);
     await act(async () =>
-      retryPage.user.click(retryPage.canvas.getByRole('button', { name: retryPage.m.catalogue_create_retry() })),
+      retryPage.user.click(
+        retryPage.canvas.getByRole('button', { name: retryPage.m.catalogue_retry_loading_result() }),
+      ),
     );
     await retryPage.waitFor(() =>
       expect(retryPage.canvas.getByRole('link', { name: retryPage.m.catalogue_create_open() })).toBeDefined(),

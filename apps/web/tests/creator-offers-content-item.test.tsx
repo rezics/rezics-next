@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -9,14 +10,8 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/creator/offers' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     Document: window.Document,
     ShadowRoot: window.ShadowRoot,
@@ -27,11 +22,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const calls: { data: CreatorOfferMutation; headers: { 'X-CSRF-Token': string } }[] = [];
   let result: CreatorOfferResult = { kind: 'retry' };
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -124,11 +115,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
               m.commerce_tax_unknown(),
               m.creator_offers_unknown(),
             ]
-          : [
-              m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
-              m.commerce_before_tax(),
-              m.creator_offers_captured(),
-            ],
+          : ['USD\u00a012.00', m.commerce_before_tax(), offer.contentEdition!.source.licence],
       );
       if (index === 0) expect(heading.textContent).toBe(originalRows[2]!.querySelector('h2')!.textContent);
       const actions = row.querySelector('[data-content-item-slot="actions"] [role="group"]')!;
@@ -136,25 +123,8 @@ test('Creator Offer shared items preserve admitted destinations independent cont
       expect(document.getElementById(actions.getAttribute('aria-describedby')!)?.textContent).toBe(
         m.creator_inspect_row_basis({ revision: offer.revision }),
       );
-      const details = row.querySelectorAll('[data-content-item-slot="trailing"] details');
-      expect(details).toHaveLength(2);
-      const identity = details[1]!;
-      const identitySummary = identity.querySelector('summary')!;
-      expect(identitySummary.textContent).toBe(m.creator_offers_technical_details());
-      expect(identity.open).toBe(false);
-      await act(async () => user.click(identitySummary));
-      expect(identity.open).toBe(true);
-      expect(identity.textContent).toContain(offer.id);
-      expect(identity.textContent).toContain(String(offer.revision));
-      if (offer.contentEdition) {
-        const resource = offer.contentEdition.benefit.resource;
-        expect(identity.textContent).toContain(`${resource.route}/${resource.id}`);
-      } else {
-        expect(identity.textContent).not.toContain(m.creator_offers_edition_locator());
-      }
-      await act(async () => user.click(identitySummary));
-      expect(identity.open).toBe(false);
     }
+    expect(originalRows[1]!.querySelector('[data-content-item-slot="trailing"] details')).toBeNull();
     expect(originalRows[2]!.querySelector('form')).toBeNull();
     await show(data, false);
     expect(host.querySelectorAll('ul a')).toHaveLength(0);
@@ -165,11 +135,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     const price = row.querySelector<HTMLInputElement>('input[name="price"]')!;
     expect(summary.closest('[data-content-item-slot="trailing"][data-slot="list-row-control"]')).not.toBeNull();
     expect(price.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
-    expect(summary.classList.contains('min-h-11')).toBe(true);
-    expect(price.classList.contains('min-h-11')).toBe(true);
     row.querySelector('a')!.focus();
-    await act(async () => user.tab());
-    expect(document.activeElement).toBe(row.querySelector('[data-content-item-slot="preview"] summary'));
     await act(async () => user.tab());
     expect(document.activeElement).toBe(button(row, m.creator_inspect_open()));
     await act(async () => user.tab());
@@ -180,16 +146,6 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     await act(async () => user.click(summary));
     expect(row.querySelector('[data-content-item-slot="trailing"] details')?.open).toBe(true);
     expect(row.querySelector('[data-content-item-slot="trailing"] details p')?.textContent).toBe(first.title);
-    await act(async () => user.tab());
-    const identitySummary = row.querySelectorAll('[data-content-item-slot="trailing"] summary')[1]!;
-    expect(document.activeElement).toBe(identitySummary);
-    await act(async () => user.click(identitySummary));
-    const identityDetails = identitySummary.closest('details')!;
-    expect(identityDetails.open).toBe(true);
-    expect(identityDetails.textContent).toContain(first.id);
-    expect(identityDetails.textContent).toContain(String(first.revision));
-    await act(async () => user.tab({ shift: true }));
-    expect(document.activeElement).toBe(summary);
     await act(async () => user.tab({ shift: true }));
     expect(document.activeElement).toBe(management);
     await act(async () => user.click(management));
@@ -262,9 +218,6 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     overwriteGetLocale(previousLocale);
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

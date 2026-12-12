@@ -16,6 +16,8 @@ navigation, not grant advice. Unavailable or denied management retains no tester
 Staff tools is the return destination, including after a refusal. Keep the current observation time, reload and
 page recovery beside the group list. At phone widths stack the group name, public state and permitted actions.
 On a wider screen align these fields across rows. Read-only viewers get the current state and no change buttons.
+Show a continuation only when the current response supplies one. If management succeeds, an optional discovery
+failure has no bearing on that view. If it fails, label the whole fallback list as partial with unknown status.
 
 Selecting Open or Close moves focus to the review under that group. Show the exact group, effect and separate
 confirmation. Cancel or Escape before submission sends nothing and restores focus to the opener when present.

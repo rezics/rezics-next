@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { seedDiscussionThreads } from './discussion-place-seed.ts';
 
 export type ReportGrowthRow = {
   reportId: string;
@@ -13,80 +14,67 @@ export type ReportGrowthRow = {
   reporterAccountId?: string | null;
 };
 
-export type ReportGrowthBoard = {
-  id: string;
-  route: number;
-  subjectId: string;
-  transactionId: string;
-};
-
 /** Seed fixture noise with set-based writes while retaining the real indexed report shapes. */
 export async function seedReportGrowth(
   admin: Pool,
   rows: readonly ReportGrowthRow[],
-  boards: readonly ReportGrowthBoard[] = [],
+  policyIds: readonly string[] = [],
   options: {
+    authorId?: string;
     projectTargets?: boolean;
     commandEvents?: { principalId: string; principalKind: 'account' | 'anonymous'; clientId?: string };
   } = {},
 ): Promise<void> {
-  if (rows.length === 0 && boards.length === 0) return;
+  if (rows.length === 0) return;
   const client = await admin.connect();
   try {
     await client.query('BEGIN');
-    if (boards.length > 0) {
-      await client.query(
-        `INSERT INTO content.board
-           (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         SELECT route, board_id, subject_id, 'Distractor', 'published', 1, transaction_id
-         FROM unnest($1::integer[], $2::uuid[], $3::uuid[], $4::uuid[])
-           AS row(route, board_id, subject_id, transaction_id)`,
-        [
-          boards.map((board) => board.route),
-          boards.map((board) => board.id),
-          boards.map((board) => board.subjectId),
-          boards.map((board) => board.transactionId),
-        ],
+    if (policyIds.length) {
+      if (!options.authorId || policyIds.length !== rows.length || rows.some((row) => row.targetKind !== 'thread'))
+        throw new Error('Thread distractors require one discussion policy per report and an author');
+      await seedDiscussionThreads(
+        client,
+        options.authorId,
+        rows.map((row) => row.targetId),
+        policyIds,
       );
     }
-    if (rows.length > 0) {
-      await client.query(
-        `INSERT INTO content.report
+    await client.query(
+      `INSERT INTO content.report
            (route, report_id, target_kind, target_id, revision_id, reason, evidence, reporter_account_id,
             created_at, recorded_transaction_id)
          SELECT report_route, report_id, target_kind, target_id, NULL, 'spam', 'Report evidence', reporter_account_id,
                 created_at, transaction_id
          FROM unnest($1::integer[], $2::uuid[], $3::text[], $4::uuid[], $5::timestamptz[], $6::uuid[], $7::uuid[])
            AS row(report_route, report_id, target_kind, target_id, created_at, transaction_id, reporter_account_id)`,
-        [
-          rows.map((row) => row.reportRoute),
-          rows.map((row) => row.reportId),
-          rows.map((row) => row.targetKind),
-          rows.map((row) => row.targetId),
-          rows.map((row) => row.createdAt),
-          rows.map((row) => row.transactionId),
-          rows.map((row) => row.reporterAccountId ?? null),
-        ],
-      );
-      if (options.projectTargets ?? true) {
-        await client.query(
-          `INSERT INTO content.report_target
+      [
+        rows.map((row) => row.reportRoute),
+        rows.map((row) => row.reportId),
+        rows.map((row) => row.targetKind),
+        rows.map((row) => row.targetId),
+        rows.map((row) => row.createdAt),
+        rows.map((row) => row.transactionId),
+        rows.map((row) => row.reporterAccountId ?? null),
+      ],
+    );
+    if (options.projectTargets ?? true) {
+      await client.query(
+        `INSERT INTO content.report_target
              (route, target_kind, target_id, report_route, report_id, created_at)
            SELECT target_route, target_kind, target_id, report_route, report_id, created_at
            FROM unnest($1::integer[], $2::text[], $3::uuid[], $4::integer[], $5::uuid[], $6::timestamptz[])
              AS row(target_route, target_kind, target_id, report_route, report_id, created_at)`,
-          [
-            rows.map((row) => row.targetRoute),
-            rows.map((row) => row.targetKind),
-            rows.map((row) => row.targetId),
-            rows.map((row) => row.reportRoute),
-            rows.map((row) => row.reportId),
-            rows.map((row) => row.createdAt),
-          ],
-        );
-      }
-      if (options.commandEvents) await seedCommandEvents(client, rows, options.commandEvents);
+        [
+          rows.map((row) => row.targetRoute),
+          rows.map((row) => row.targetKind),
+          rows.map((row) => row.targetId),
+          rows.map((row) => row.reportRoute),
+          rows.map((row) => row.reportId),
+          rows.map((row) => row.createdAt),
+        ],
+      );
     }
+    if (options.commandEvents) await seedCommandEvents(client, rows, options.commandEvents);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');

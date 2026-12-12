@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,20 +9,10 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench?place=board&queue=appeals' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
+const restoreDomGlobals = installReactGlobals(browser, {
   HTMLButtonElement: browser.HTMLButtonElement,
-  Element: browser.Element,
-  Node: browser.Node,
   MutationObserver: browser.MutationObserver,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
@@ -99,9 +90,7 @@ async function activate(control: HTMLButtonElement, pointer = false) {
 afterEach(unmount);
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of saved)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
 test('keyboard retries focus each admitted recovery control and the queue after deferred recovery', async () => {

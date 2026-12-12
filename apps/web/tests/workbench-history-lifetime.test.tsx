@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -7,20 +8,10 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
+const restoreDomGlobals = installReactGlobals(window, {
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const React = await import('react');
 const { act } = React;
 const { createRoot } = await import('react-dom/client');
@@ -32,7 +23,7 @@ const { workbenchSearch } = await import('../src/moderation/workbench-queue/scop
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { m } = await import('../src/paraglide/messages.js');
 const search = workbenchSearch({
-  board: 'board-one',
+  place: '01900000-0000-7000-8000-000000000001',
   history: true,
   cursor: 'queue-original',
   historyDecision: 'decision',
@@ -53,7 +44,11 @@ const native = createKernelClient('https://kernel.invalid', {
     const request = new Request(input, init);
     expect(init?.cache).toBe('no-store');
     expect(request.headers.get('authorization')).toBe('Bearer prepared');
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams } = new URL(request.url);
+    if (path === `/v1/publication-places/${search.place}/moderation-history`) {
+      expect(searchParams.get('kind')).toBe('discussion');
+      expect(searchParams.has('cursor')).toBe(false);
+    } else expect(path).toBe('/v1/moderation-decisions/decision');
     const data =
       path === '/v1/moderation-decisions/decision'
         ? {
@@ -68,7 +63,6 @@ const native = createKernelClient('https://kernel.invalid', {
             targetContext: { state: 'concealed' },
           }
         : { viewer: { kind: 'board-moderator' }, entries: [entry], nextCursor: null };
-    expect(['/v1/audiences/board-one/moderation-history', '/v1/moderation-decisions/decision']).toContain(path);
     return Response.json(data, { headers: { [SESSION_HEADER]: 'native-source' } });
   }) as typeof fetch,
 });
@@ -157,8 +151,5 @@ test('late reads cannot revive a replaced visit; queue return restores the origi
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });

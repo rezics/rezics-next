@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -12,26 +13,9 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/orders' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const cookie = `__Host-rezics_session=${'a'.repeat(43)}`;
 let preparation: 'active' | 'absent' | 'unavailable' = 'active';
@@ -111,10 +95,7 @@ function deferred<T>() {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Actual history provenance belongs to its one prepared native dispatch, preserving legacy refusal, bounds and failure semantics', async () => {
@@ -842,9 +823,12 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
     expect(visit.windows.window('orders').pending).toBeUndefined();
     await click(m.buyer_history_next(), true);
     expect(document.activeElement?.id).toBe('orders-heading');
+    expect(host.textContent).toContain(m.buyer_history_previous());
+    expect(host.textContent).not.toContain(m.buyer_history_first());
     await click(m.buyer_history_next());
     expect(host.textContent).toContain(m.orders_page_empty());
     expect(visit.windows.window('orders').predecessorCount).toBe(2);
+    expect(host.textContent).toContain(m.buyer_history_first());
     await click(m.buyer_history_previous());
     await click(order('A').title);
     expect(router.state.location.pathname).toBe(`/orders/${order('A').id}`);

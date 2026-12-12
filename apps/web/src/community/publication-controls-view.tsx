@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import {
   useContext,
@@ -31,6 +30,7 @@ import {
   admittedPublicationCommand,
   unavailablePublicationPreparation,
   type PublicationPrepare,
+  type PublicationPresentation,
 } from './realm-publication-preparation';
 import type { PublishedSubject } from './realm-page-model';
 import { sessionQuery, useSession } from '../session/query';
@@ -281,6 +281,62 @@ export function PublicationControls(props: PublicationControlsProps) {
   return <PublicationControlsVisit key={props.control.scope} {...props} />;
 }
 
+function PublicationSubject({
+  id,
+  presentation,
+  terminal = false,
+  redirected,
+}: {
+  id: string;
+  presentation: PublicationPresentation | null | undefined;
+  terminal?: boolean;
+  redirected: boolean;
+}) {
+  const label = presentation?.label;
+  const cover = presentation?.cover;
+  const title = label?.state === 'available' ? label.value : m.realm_publication_selected();
+  return (
+    <div className="min-w-0 space-y-1" data-publication-presentation={terminal ? 'terminal' : 'original'}>
+      {redirected ? (
+        <p className="text-xs text-muted-foreground">
+          {terminal ? m.realm_publication_terminal_subject() : m.realm_publication_original_subject()}
+        </p>
+      ) : null}
+      <ContentItemHeading
+        level={4}
+        tabIndex={-1}
+        className="break-words text-[17px] leading-snug font-semibold sm:text-lg"
+      >
+        <bdi lang={label?.state === 'available' ? label.language : undefined}>{title}</bdi>
+      </ContentItemHeading>
+      <p className="break-words text-sm text-muted-foreground">{id}</p>
+      {label && label.state !== 'available' ? (
+        <p data-publication-label={label.state} className="text-sm text-muted-foreground">
+          {label.state === 'empty'
+            ? m.realm_publication_label_empty()
+            : label.state === 'concealed'
+              ? m.realm_publication_label_concealed()
+              : m.realm_publication_label_unavailable()}
+        </p>
+      ) : null}
+      {cover?.state === 'available' ? (
+        <div className="flex min-w-0 flex-wrap items-start gap-3 pt-1">
+          <Cover subject={{ id, title, types: [] }} cover={cover.value} src={coverSrc} size="xs" decorative />
+          <CoverCredit full cover={cover.value} locale={getLocale()} />
+        </div>
+      ) : cover ? (
+        <p data-publication-cover={cover.state} className="text-sm text-muted-foreground">
+          {cover.state === 'empty'
+            ? m.realm_publication_cover_empty()
+            : cover.state === 'concealed'
+              ? m.realm_publication_cover_concealed()
+              : m.realm_publication_cover_unavailable()}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWork }: PublicationControlsProps) {
   const [expanded, setOpen] = useState(false);
   const open = fixedWork || expanded;
@@ -288,12 +344,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
   const searchSubjects = useMemo(() => search ?? publicationSubjectSearch(locale), [search, locale]);
   const selected = control.target;
   const preparation = control.preparation;
-  const originalPresentation = preparation?.subject.presentation.original;
-  const terminalPresentation = preparation?.subject.presentation.terminal;
-  const title =
-    originalPresentation?.label.state === 'available'
-      ? originalPresentation.label.value
-      : m.realm_publication_selected();
+  const redirected = preparation && preparation.subject.currentId !== preparation.subject.originalId;
   const actionLabel = (action: PublicationChange['action'] | undefined) =>
     action === 'publish'
       ? m.realm_publication_publish()
@@ -378,84 +429,41 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
       {!fixedWork && (
-        <Button
-          ref={opener}
-          className="h-auto min-h-7 max-w-full whitespace-normal"
-          variant="outline"
-          aria-expanded={open}
-          onClick={() => {
-            if (open) {
-              focusRequest.current = null;
-              opener.current?.focus();
-            }
-            setOpen(!open);
-          }}
-        >
-          {m.realm_publication_curate()}
-        </Button>
+        <h3>
+          <Button
+            ref={opener}
+            className="h-auto min-h-7 max-w-full whitespace-normal"
+            variant="outline"
+            aria-expanded={open}
+            onClick={() => {
+              if (open) {
+                focusRequest.current = null;
+                opener.current?.focus();
+              }
+              setOpen(!open);
+            }}
+          >
+            {m.realm_publication_curate()}
+          </Button>
+        </h3>
       )}
       {open ? (
         <div className="min-w-0 max-w-xl space-y-3">
-          {!fixedWork && (
-            <ContentItemHeading level={3} className="text-lg font-semibold">
-              {m.realm_publication_curate()}
-            </ContentItemHeading>
-          )}
           <fieldset disabled={control.locked} className="min-w-0 space-y-3">
             {selected ? (
               <ContentItemFrame
                 as="div"
                 role="group"
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
+                className="grid min-w-0 items-start gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
                 aria-label={m.realm_publication_selected()}
                 data-publication-subject="original"
               >
-                <div ref={summary} className="min-w-0 space-y-1">
-                  <p className="text-xs text-muted-foreground">{m.realm_publication_original_subject()}</p>
-                  <ContentItemHeading
-                    level={4}
-                    tabIndex={-1}
-                    className="break-words text-[17px] leading-snug font-semibold sm:text-lg"
-                  >
-                    <bdi
-                      lang={
-                        originalPresentation?.label.state === 'available'
-                          ? originalPresentation.label.language
-                          : undefined
-                      }
-                    >
-                      {title}
-                    </bdi>
-                  </ContentItemHeading>
-                  <p className="break-words text-sm text-muted-foreground">{selected.id}</p>
-                  {originalPresentation && originalPresentation.label.state !== 'available' ? (
-                    <p
-                      data-content-item-slot="metadata"
-                      data-publication-label={originalPresentation.label.state}
-                      className="text-sm text-muted-foreground"
-                    >
-                      {originalPresentation.label.state === 'empty'
-                        ? m.realm_publication_label_empty()
-                        : originalPresentation.label.state === 'concealed'
-                          ? m.realm_publication_label_concealed()
-                          : m.realm_publication_label_unavailable()}
-                    </p>
-                  ) : null}
-                  {originalPresentation && originalPresentation.cover.state !== 'available' ? (
-                    <p
-                      data-publication-cover={originalPresentation.cover.state}
-                      className="text-sm text-muted-foreground"
-                    >
-                      {originalPresentation.cover.state === 'empty'
-                        ? m.realm_publication_cover_empty()
-                        : originalPresentation.cover.state === 'concealed'
-                          ? m.realm_publication_cover_concealed()
-                          : m.realm_publication_cover_unavailable()}
-                    </p>
-                  ) : null}
-                  <p data-content-item-slot="preview" className="text-sm text-muted-foreground">
-                    {m.realm_publication_confirm()}
-                  </p>
+                <div ref={summary} className="min-w-0">
+                  <PublicationSubject
+                    id={selected.id}
+                    presentation={preparation?.subject.presentation.original}
+                    redirected={Boolean(redirected)}
+                  />
                 </div>
                 {!fixedWork && (
                   <ListRowControl data-content-item-slot="actions" className="min-w-0">
@@ -500,23 +508,24 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                 />
               </div>
             )}
+            {redirected ? (
+              <div className="min-w-0 border-s border-border ps-3" data-publication-subject="terminal">
+                <PublicationSubject
+                  id={preparation.subject.currentId}
+                  presentation={preparation.subject.presentation.terminal}
+                  terminal
+                  redirected
+                />
+              </div>
+            ) : null}
             {preparation ? (
-              <section
-                aria-label={m.realm_publication_scope()}
-                className={cn(listRowFrameClassName, 'min-w-0 space-y-2 py-3')}
-              >
-                <p>
+              <div className={cn(listRowFrameClassName, 'min-w-0 space-y-2 py-3')}>
+                <p className="font-medium">
                   {m.realm_publication_prepared_realm({
                     realm:
                       preparation.realm.title.state === 'available'
                         ? preparation.realm.title.value
                         : m.realm_publication_title_unavailable(),
-                  })}
-                </p>
-                <p className="break-words text-sm">
-                  {m.realm_publication_prepared_subject({
-                    original: preparation.subject.originalId,
-                    current: preparation.subject.currentId,
                   })}
                 </p>
                 <p>
@@ -543,9 +552,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                     <Button
                       key={action}
                       className="h-auto min-h-7 max-w-full whitespace-normal"
-                      disabled={
-                        !selected || control.locked || !preparation || !admittedPublicationCommand(preparation, action)
-                      }
+                      disabled={!selected || control.locked || !admittedPublicationCommand(preparation, action)}
                       onClick={(event) => {
                         onCommand?.(event);
                         void control.change(action);
@@ -555,38 +562,9 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                     </Button>
                   ))}
                 </ListRowControl>
-              </section>
+              </div>
             ) : null}
           </fieldset>
-          {preparation && preparation.subject.currentId !== preparation.subject.originalId ? (
-            <section
-              className="min-w-0 space-y-1 border-s border-border ps-3"
-              aria-label={m.realm_publication_terminal_subject()}
-              data-publication-subject="terminal"
-            >
-              <h4 className="font-semibold">{m.realm_publication_terminal_subject()}</h4>
-              <p className="break-words text-sm">{preparation.subject.currentId}</p>
-              {terminalPresentation && terminalPresentation.label.state !== 'available' ? (
-                <p data-publication-label={terminalPresentation.label.state} className="text-sm text-muted-foreground">
-                  {terminalPresentation.label.state === 'empty'
-                    ? m.realm_publication_label_empty()
-                    : terminalPresentation.label.state === 'concealed'
-                      ? m.realm_publication_label_concealed()
-                      : m.realm_publication_label_unavailable()}
-                </p>
-              ) : null}
-              {terminalPresentation && terminalPresentation.cover.state !== 'available' ? (
-                <p data-publication-cover={terminalPresentation.cover.state} className="text-sm text-muted-foreground">
-                  {terminalPresentation.cover.state === 'empty'
-                    ? m.realm_publication_cover_empty()
-                    : terminalPresentation.cover.state === 'concealed'
-                      ? m.realm_publication_cover_concealed()
-                      : m.realm_publication_cover_unavailable()}
-                </p>
-              ) : null}
-            </section>
-          ) : null}
-
           {control.preparationState && control.preparationState !== 'ready' ? (
             <div role="status" className="min-w-0 max-w-xl space-y-2 text-sm">
               {control.preparationState === 'loading'
@@ -598,29 +576,28 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                     : null}
             </div>
           ) : null}
-          {control.busy ? (
-            <ContentItemFrame as="div" role="status" className="max-w-xl space-y-2 py-3 text-sm">
-              {control.target ? (
-                <p className="break-words">
-                  <span>{m.realm_publication_original_subject()}</span>
-                  <bdi>{control.target.id}</bdi>
-                </p>
-              ) : null}
-              {control.action ? <p>{actionLabel(control.action)}</p> : null}
-              {m.realm_publication_saving()}
-            </ContentItemFrame>
+          {(selected || control.preparationState) && !control.busy && control.outcome?.kind !== 'conflict' ? (
+            <Button
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              variant="outline"
+              disabled={control.preparationState === 'loading'}
+              onClick={() => void control.inspect()}
+            >
+              {m.realm_publication_read()}
+            </Button>
           ) : null}
-          {!control.busy && control.outcome ? (
-            <ContentItemFrame as="div" role="status" className="min-w-0 max-w-xl space-y-2 py-3 text-sm">
-              {control.target ? (
-                <>
-                  <p>{m.realm_publication_original_subject()}</p>
-                  <p className="break-words">
-                    <bdi>{control.target.id}</bdi>
-                  </p>
-                </>
-              ) : null}
-              {control.action ? <p>{actionLabel(control.action)}</p> : null}
+        </div>
+      ) : null}
+      {control.busy || control.outcome ? (
+        <ContentItemFrame as="div" role="status" className="min-w-0 max-w-xl space-y-2 py-3 text-sm">
+          {!open && selected ? <p className="break-words">{selected.id}</p> : null}
+          {control.action &&
+          (control.busy || control.outcome?.kind === 'unavailable' || control.outcome?.kind === 'conflict') ? (
+            <p>{actionLabel(control.action)}</p>
+          ) : null}
+          {control.busy ? <p>{m.realm_publication_saving()}</p> : null}
+          {control.outcome ? (
+            <>
               {control.outcome.kind === 'saved' ? (
                 <p>
                   {control.action === 'publish'
@@ -658,7 +635,10 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                         className="h-auto min-h-7 max-w-full whitespace-normal"
                         variant="outline"
                         disabled={control.preparationState === 'loading'}
-                        onClick={() => void control.review()}
+                        onClick={() => {
+                          setOpen(true);
+                          void control.review();
+                        }}
                       >
                         {m.realm_publication_review()}
                       </Button>
@@ -677,111 +657,9 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                   </div>
                 </>
               ) : null}
-            </ContentItemFrame>
+            </>
           ) : null}
-          {(selected || control.preparationState) &&
-          !control.busy &&
-          control.outcome?.kind !== 'unavailable' &&
-          control.outcome?.kind !== 'conflict' ? (
-            <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal"
-              variant="outline"
-              disabled={control.preparationState === 'loading'}
-              onClick={() => void control.inspect()}
-            >
-              {m.realm_publication_read()}
-            </Button>
-          ) : null}
-          {open && selected && preparation ? (
-            <div className="min-w-0 max-w-xl space-y-2">
-              <details className="min-w-0">
-                <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
-                  {m.realm_publication_original_subject()}
-                </NativeDisclosureSummary>
-                <section className="min-w-0 space-y-2 pb-3" data-publication-presentation="original">
-                  {originalPresentation?.label.state === 'available' ? (
-                    <p className="break-words">
-                      <bdi lang={originalPresentation.label.language}>{originalPresentation.label.value}</bdi>
-                    </p>
-                  ) : null}
-                  {originalPresentation?.cover.state === 'available' ? (
-                    <div className="flex min-w-0 items-start gap-3">
-                      <Cover
-                        subject={{ id: preparation.subject.originalId, title, types: [] }}
-                        cover={originalPresentation.cover.value}
-                        src={coverSrc}
-                        size="xs"
-                        decorative
-                      />
-                      <CoverCredit full cover={originalPresentation.cover.value} locale={locale} />
-                    </div>
-                  ) : null}
-                </section>
-              </details>
-              {preparation.subject.currentId !== preparation.subject.originalId ? (
-                <details className="min-w-0">
-                  <NativeDisclosureSummary className="flex cursor-pointer items-center font-medium">
-                    {m.realm_publication_terminal_subject()}
-                  </NativeDisclosureSummary>
-                  <section
-                    className="min-w-0 space-y-2 pb-3"
-                    data-publication-subject="terminal"
-                    data-publication-presentation="terminal"
-                  >
-                    <h4 className="font-semibold">{m.realm_publication_terminal_subject()}</h4>
-                    <p className="break-words text-sm">{preparation.subject.currentId}</p>
-                    {terminalPresentation?.label.state === 'available' ? (
-                      <p className="break-words">
-                        <bdi lang={terminalPresentation.label.language}>{terminalPresentation.label.value}</bdi>
-                      </p>
-                    ) : terminalPresentation ? (
-                      <p
-                        data-publication-label={terminalPresentation.label.state}
-                        className="text-sm text-muted-foreground"
-                      >
-                        {terminalPresentation.label.state === 'empty'
-                          ? m.realm_publication_label_empty()
-                          : terminalPresentation.label.state === 'concealed'
-                            ? m.realm_publication_label_concealed()
-                            : m.realm_publication_label_unavailable()}
-                      </p>
-                    ) : null}
-                    {terminalPresentation?.cover.state === 'available' ? (
-                      <div className="flex min-w-0 items-start gap-3">
-                        <Cover
-                          subject={{
-                            id: preparation.subject.currentId,
-                            title:
-                              terminalPresentation.label.state === 'available'
-                                ? terminalPresentation.label.value
-                                : m.realm_publication_selected(),
-                            types: [],
-                          }}
-                          cover={terminalPresentation.cover.value}
-                          src={coverSrc}
-                          size="xs"
-                          decorative
-                        />
-                        <CoverCredit full cover={terminalPresentation.cover.value} locale={locale} />
-                      </div>
-                    ) : terminalPresentation ? (
-                      <p
-                        data-publication-cover={terminalPresentation.cover.state}
-                        className="text-sm text-muted-foreground"
-                      >
-                        {terminalPresentation.cover.state === 'empty'
-                          ? m.realm_publication_cover_empty()
-                          : terminalPresentation.cover.state === 'concealed'
-                            ? m.realm_publication_cover_concealed()
-                            : m.realm_publication_cover_unavailable()}
-                      </p>
-                    ) : null}
-                  </section>
-                </details>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        </ContentItemFrame>
       ) : null}
     </div>
   );

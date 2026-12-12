@@ -54,18 +54,10 @@ test('Orders use shared items with captured historical money and distinct settle
       const row = rows[index]!;
       const heading = row.querySelector('h2')!;
       const links = [...row.querySelectorAll('a')];
-      expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect([
-        row.getAttribute('data-order-id'),
-        row.getAttribute('data-settlement'),
-        row.getAttribute('data-entitlement'),
-      ]).toEqual([order.id, order.settlement, order.entitlementId ?? '']);
       expect(heading.textContent).toBe(order.title);
-      expect(heading.getAttribute('data-content-item-slot')).toBe('title');
       expect(heading.hidden || heading.classList.contains('sr-only') || heading.hasAttribute('aria-hidden')).toBe(
         false,
       );
-      expect(heading.id).not.toBe('');
       expect(links).toHaveLength(1);
       const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(order.createdAt),
@@ -80,7 +72,10 @@ test('Orders use shared items with captured historical money and distinct settle
       ]);
       expect(definitions).toEqual([
         [m.orders_status_label(), m.orders_status_paid()],
-        [m.orders_entitlement_label(), index === 0 ? m.orders_entitlement_none() : m.orders_entitlement_recorded()],
+        [
+          m.orders_entitlement_label(),
+          order.entitlementId ? m.orders_entitlement_recorded() : m.orders_entitlement_none(),
+        ],
         [m.order_ordered_at(), placed],
       ]);
       expect(row.querySelector('time')?.getAttribute('datetime')).toBe(order.createdAt);

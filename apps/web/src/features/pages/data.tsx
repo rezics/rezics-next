@@ -25,14 +25,14 @@ import { TypeList, TypeListContext } from './type-list';
 import type { TypeListTarget } from './type-list-model';
 import { Fragment, createContext, useContext, useMemo, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { coverOf, coverSubject } from '../../media/summary';
+import { coverOf, coverSource, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage, originalTitle } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related, Subject, Summary } from '../../subject/types';
-import { subjectHref } from '../../subject/subject-href';
+import { viewHref } from './overview-context';
 import type { PageDocument } from './render';
 import { statementDocument } from './documents';
 import * as accounts from './account';
@@ -444,6 +444,36 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
+  // The selected cover is intentionally omitted from the fact list. Keep its own
+  // correction reachable, without borrowing the representative edition's image.
+  const image =
+    options.subject === subject.id && subject.context === candidateContext && summary?.cover
+      ? subject.statements['schema:image']?.find(
+          (statement) =>
+            statement.value.type === 'value' &&
+            statement.value.content === summary.cover?.media &&
+            statement.qualifiers.every(
+              (part) =>
+                part.property.id !== 'rezics:imageRole' ||
+                (part.value.type === 'value' && part.value.content === 'cover'),
+            ),
+        )
+      : undefined;
+  const headerActions = image ? (
+    <>
+      {options.headerActions}
+      <StatementCorrectionLink
+        id={subject.id}
+        title={title}
+        statement={image.id}
+        property="schema:image"
+        datatype="media"
+        locale={options.locale}
+      />
+    </>
+  ) : (
+    options.headerActions
+  );
   const cover = (size: 'sm' | 'md' | 'lg' | 'fill', ratio?: CoverRatio) => (
     <SubjectPageCover
       subject={coverFor}
@@ -496,7 +526,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         }
         actions={
           <>
-            {options.headerActions}
+            {headerActions}
             <BookRatingLink subjectId={subject.id} locale={options.locale} />
           </>
         }
@@ -542,7 +572,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
               : null}
           </SoftwareDeveloperLine>
           <SoftwareSecondaryActions locale={options.locale}>
-            {options.headerActions}
+            {headerActions}
             {options.subject === subject.id && (
               <SubjectPurchaseSlot
                 context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
@@ -573,7 +603,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         identity={<GameLeadFacts />}
         summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
         rating={<WorkRatingHeadline locale={options.locale} />}
-        actions={options.headerActions}
+        actions={headerActions}
       />
     );
   }
@@ -653,7 +683,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             literary && 'items-start border-t border-border/80 pt-4',
           )}
         >
-          {options.headerActions}
+          {headerActions}
         </div>
         {aliases.length > 0 && !literary && (
           <details data-slot="subject-aliases" className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1">
@@ -1070,7 +1100,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ),
     }),
     sources: {
-      credit: read.summary?.cover?.credit ?? null,
+      credit: coverSource(read.summary?.cover),
       records,
       urls: [...urls].filter((url) => !records.some((record) => isRecord(record) && record.url === url)),
       identifiers,
@@ -1133,6 +1163,7 @@ export function PageData({
   gameLead,
   contentLanguage,
   pageSource,
+  appendCoverSources,
   children,
 }: {
   locale: string;
@@ -1189,6 +1220,8 @@ export function PageData({
   detailsHref?: string | undefined;
   /** The caller page owns its artwork and its public link sections. Equal replacements start a new visit. */
   pageSource?: object;
+  /** Only standalone templates can omit an explicit Sources slot for their primary cover. */
+  appendCoverSources?: boolean;
   children?: ReactNode;
 }) {
   const reader = preferences ?? defaultReader;
@@ -1367,6 +1400,14 @@ export function PageData({
     Object.entries(plan.reads).flatMap(([key, planned]) =>
       planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
     )[0];
+  // A linked subject or a list of recommendations cannot supply the page's own cover.
+  const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources') =>
+    nodesOfType(composition.content, type).some(({ id }) => nodes.get(id)?.sources === sources);
+  const needsCoverSources =
+    appendCoverSources &&
+    sources?.credit &&
+    (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))) &&
+    !placesPrimary('Sources');
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
   const firstSummary = nodesOfType(composition.content, 'Summary')[0];
@@ -1404,6 +1445,7 @@ export function PageData({
     unlabelled: resolved.unlabelled,
     spoilerShow: resolved.spoilerShow,
     details: resolved.details,
+    ...(readingView ? { readingView } : {}),
     cover: resolved.cover,
     coverVia: resolved.coverVia,
     source: resolved.source,
@@ -1507,6 +1549,11 @@ export function PageData({
                 }}
               >
                 {children}
+                {needsCoverSources && (
+                  <div className="mt-8 min-w-0">
+                    <SubjectSources />
+                  </div>
+                )}
               </PageContext.Provider>
             </TypeListContext.Provider>
           </CharacterReadingBinding>
@@ -1516,23 +1563,26 @@ export function PageData({
   );
 }
 
-/** The overview's last section: the cover's credit, the sources of the facts shown, identifiers, and Details. */
+/** Keep the public bibliography below the reading and editing controls, even when they are folded. */
 export function SubjectSources() {
   const { sources } = useContext(PageContext);
   const value = useContext(overview.OverviewContext);
-  if (!value?.subject || !sources) return null;
-  return <overview.SourcesSection value={value} sources={sources} />;
+  if (!value) return null;
+  if (sources && value.subject) return <overview.SourcesSection value={value} sources={sources} />;
+  if (value.account && value.profile?.id === value.account.id && value.profile.avatar?.credit)
+    return <overview.SourcesSection value={value} sources={{ credit: null, records: [], urls: [], identifiers: [] }} />;
+  return null;
 }
 
 /** Entry to the current, public per-field explanation, even when no citations were supplied. */
 export function SubjectSourcesLink() {
-  const { subject, locale, link: Link } = useContext(PageContext);
+  const { locale, link: Link } = useContext(PageContext);
   const value = useContext(overview.OverviewContext);
-  if (!subject) return null;
-  const href = subjectHref({ id: subject, label: value?.subjectLabel ?? '' }, locale).href;
+  const href = value && viewHref(value, 'sources');
+  if (!href) return null;
   return (
     <p className="text-sm">
-      <Link className="text-primary underline underline-offset-4" href={`${href}/sources`}>
+      <Link className="text-primary underline underline-offset-4" href={href}>
         {m.sources_open_detail({}, { locale: locale as never })}
       </Link>
     </p>

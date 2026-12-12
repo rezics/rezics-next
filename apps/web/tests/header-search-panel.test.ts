@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HeaderSearch, HeaderSearchView } from '../src/search/header-search/header-search';
 import { RecentSearchBinding } from '../src/session/recent-search-binding';
@@ -20,11 +20,9 @@ import type { SuggestionResult } from '../src/search/suggestions';
 import { searchFormFields } from '../src/search/search-params';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
-import { RecentPanel } from '../src/search/recent-panel';
-import type { RecentHistory } from '../src/search/recent-history';
 import { renderedDocument } from './support/rendered-document';
 
-const scope: SearchScope = { kind: 'Collection', id: 'reading', name: 'Reading list' };
+const scope: SearchScope = { kind: 'Collection', id: '019f0000-0000-7000-8000-734100000002', name: 'Reading list' };
 const result: SuggestionResult = {
   as_of: '2026-10-27T11:31:57.344Z',
   subjects: [
@@ -45,38 +43,6 @@ function present(state: HeaderSearchState, extra: Partial<Parameters<typeof Head
 function inputCount(markup: string) {
   return (markup.match(/<input\b[^>]*role="combobox"/g) ?? []).length;
 }
-
-test('Recent omits routine storage copy while retaining history actions and truthful recovery states', () => {
-  const history: RecentHistory = {
-    entries: [{ id: 'recent', query: 'Kokoro', visitedAt: 1 }],
-    persistence: 'local',
-    sync: 'local-only',
-    remember() {},
-    remove() {},
-    retry() {},
-  };
-  const render = (extra: Partial<RecentHistory>) =>
-    renderToStaticMarkup(createElement(RecentPanel, { history: { ...history, ...extra }, global: false }));
-  for (const persistence of ['local', 'memory'] as const) {
-    const markup = render({ persistence });
-    expect(markup).not.toContain(m.header_search_history_local());
-    expect(markup).not.toContain(m.header_search_history_memory());
-    expect(markup).toContain(m.header_search_history());
-    expect(markup).toContain('Kokoro');
-    expect(markup).toContain(m.header_search_remove_recent({ name: 'Kokoro' }));
-  }
-  for (const [state, message] of [
-    [{ failure: 'conflict' }, m.search_history_conflict()],
-    [{ failure: 'unavailable' }, m.search_history_offline()],
-    [{ persistence: 'unavailable' }, m.shell_account_unavailable()],
-    [{ persistence: 'memory', sync: 'pending' }, m.header_search_history_pending()],
-  ] satisfies [Partial<RecentHistory>, string][]) {
-    const markup = render(state);
-    expect(markup).toContain(message);
-    expect(markup).toContain('Kokoro');
-    if ('failure' in state) expect(markup).toContain(m.search_history_reload());
-  }
-});
 
 test('the localized phone trigger names its visible query or scope and exposes shortcut help', () => {
   const previousLocale = getLocale();
@@ -121,46 +87,36 @@ test('the localized phone trigger names its visible query or scope and exposes s
 });
 
 test('the single input keeps its search purpose name and associates shortcut help and expanded status descriptions', () => {
-  const input = (markup: string) => markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/)?.[0] ?? '';
-  const shortcut = { keyboardShortcut: true };
+  function check(state: HeaderSearchState, placeholder: string, status?: string) {
+    const document = renderedDocument(present(state, { keyboardShortcut: true }));
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[role="combobox"]');
+    expect(inputs).toHaveLength(1);
+    const input = inputs[0]!;
+    expect(input.getAttribute('aria-label')).toBe(m.search_label());
+    expect(input.placeholder).toBe(placeholder);
+    const descriptions = input
+      .getAttribute('aria-describedby')!
+      .split(/\s+/u)
+      .map((id) => document.getElementById(id));
+    expect(descriptions.map((node) => node?.textContent)).toContain(m.header_search_keyboard_help());
+    expect(descriptions.find((node) => node?.getAttribute('role') === 'status')?.textContent).toBe(status);
+  }
 
-  const globalRest = present(initialHeaderSearchState(), shortcut);
-  expect(input(globalRest)).toContain(`aria-label="${m.search_label()}"`);
-  expect(input(globalRest)).toContain(`placeholder="${m.header_search_global()}"`);
-  expect(input(globalRest)).toContain('aria-describedby="header-keyboard-help"');
-  expect(globalRest).toContain(m.header_search_keyboard_help());
-
-  let globalExpanded = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' });
-  globalExpanded = reduceHeaderSearchState(globalExpanded, { type: 'suggestions', state: 'loading' });
-  const loading = present(globalExpanded, shortcut);
-  expect(input(loading)).toContain(`aria-label="${m.search_label()}"`);
-  expect(input(loading)).toContain(`placeholder="${m.header_search_global()}"`);
-  expect(input(loading)).toContain('aria-describedby="header-keyboard-help header-status"');
-  expect(loading).toContain(`id="header-status" role="status"`);
-  expect(loading).toContain(m.header_search_loading());
-  expect(inputCount(loading)).toBe(1);
-
-  let scoped = reduceHeaderSearchState(initialHeaderSearchState(scope), { type: 'focus' });
-  scoped = reduceHeaderSearchState(scoped, { type: 'query', query: 'Prince & fox' });
-  const scopedExpanded = present(scoped, { ...shortcut, locale: 'en' });
-  expect(input(scopedExpanded)).toContain(`aria-label="${m.search_label()}"`);
-  expect(input(scopedExpanded)).toContain(`placeholder="${m.header_search_in_scope({ scope: scope.name })}"`);
-  expect(input(scopedExpanded)).toContain('aria-describedby="header-keyboard-help header-status"');
-  expect(scopedExpanded).toContain(m.header_search_scope_unavailable());
-  expect(inputCount(scopedExpanded)).toBe(1);
-
-  const collapsed = reduceHeaderSearchState(scoped, { type: 'escape' });
-  const scopedCollapsed = present(collapsed, shortcut);
-  expect(input(scopedCollapsed)).toContain(`aria-label="${m.search_label()}"`);
-  expect(input(scopedCollapsed)).toContain(`placeholder="${m.header_search_in_scope({ scope: scope.name })}"`);
-  expect(inputCount(scopedCollapsed)).toBe(1);
-
-  const phone = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Prince'), { type: 'open-phone' });
-  const phoneSheet = present(phone, shortcut);
-  expect(phoneSheet).toContain('role="dialog" aria-modal="true"');
-  expect(input(phoneSheet)).toContain(`aria-label="${m.search_label()}"`);
-  expect(input(phoneSheet)).toContain('aria-describedby="header-keyboard-help"');
-  expect(inputCount(phoneSheet)).toBe(1);
+  check(initialHeaderSearchState(), m.header_search_global());
+  const loading = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Prince'), { type: 'focus' });
+  check(
+    reduceHeaderSearchState(loading, { type: 'suggestions', state: 'loading' }),
+    m.header_search_global(),
+    m.header_search_loading(),
+  );
+  const scoped = reduceHeaderSearchState(initialHeaderSearchState(scope, 'Prince & fox'), { type: 'focus' });
+  const placeholder = m.header_search_in_scope({ scope: scope.name });
+  check(scoped, placeholder, m.header_search_scope_unavailable());
+  check(reduceHeaderSearchState(scoped, { type: 'escape' }), placeholder);
+  check(
+    reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Prince'), { type: 'open-phone' }),
+    m.header_search_global(),
+  );
 });
 
 test('one actual query surface renders and transitions through scoped expanded and failure states without a duplicate input or authority widening', async () => {
@@ -312,38 +268,35 @@ test('retains named facet values and sort, while dropping the cursor on a change
   expect(markup).not.toContain('name="unsupported"');
 });
 
-test('the real controller server-renders one native GET query input and no extra action', () => {
-  const markup = renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client: new QueryClient() },
-      createElement(RecentSearchBinding, null, createElement(HeaderSearch, { locale: 'en', slots: { ask: null } })),
-    ),
-  );
-  expect(inputCount(markup)).toBe(1);
-  expect(markup).toContain('name="q"');
-  const form = markup.match(/<form[^>]+>/)?.[0];
-  expect(form).toContain('method="get"');
-  expect(form).toContain('action="/en/search"');
-  expect(markup).not.toContain('aria-label="Ask"');
-  expect(markup).not.toContain('disabled=""');
-});
-
-test('before hydration the single GET field is reachable at phone width without a JavaScript-only tap', () => {
-  const html = renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client: new QueryClient() },
-      createElement(RecentSearchBinding, null, createElement(HeaderSearch, { locale: 'zh-Hant', nativeEntry: true })),
-    ),
-  );
-  expect(inputCount(html)).toBe(1);
-  const form = html.match(/<form[^>]+>/)?.[0];
-  expect(form).toContain('method="get"');
-  expect(form).toContain('action="/zh-Hant/search"');
-  expect(html).toContain('data-native-search="true"');
-  expect(form).not.toMatch(/(?:^| )hidden[ "]/);
-  expect(html.match(/<button[^>]+class="header-search-trigger[^>]*>/)?.[0]).toMatch(/ hidden[ "]/);
+test('the default and pre-hydration controllers expose one enabled, localized GET field', () => {
+  for (const [locale, nativeEntry] of [
+    ['en', false],
+    ['zh-Hant', true],
+  ] as const) {
+    const document = renderedDocument(
+      renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(
+            RecentSearchBinding,
+            null,
+            createElement(HeaderSearch, { locale, nativeEntry, slots: { ask: null } }),
+          ),
+        ),
+      ),
+    );
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[role="combobox"]');
+    expect(inputs).toHaveLength(1);
+    const field = inputs[0]!;
+    expect(field.name).toBe('q');
+    expect(field.disabled).toBe(false);
+    expect(field.form?.method).toBe('get');
+    expect(field.form?.getAttribute('action')).toBe(`/${locale}/search`);
+    expect(field.hasAttribute('data-native-search')).toBe(nativeEntry);
+    expect(field.closest('[hidden], [inert]')).toBeNull();
+    expect(document.querySelector('[aria-label="Ask"]')).toBeNull();
+  }
 });
 
 test('ready suggestions keep localized canonical targets and each member type frame', () => {
@@ -376,25 +329,15 @@ test('phone sheet and unavailable filters preserve the same input and query', ()
   expect(state.query).toBe('Prince');
 });
 
-// These exercise the shipped presenter and bounded history boundary without starting a service.
-test('empty phone composer exposes Recent and a real filter button without invented discovery or a screen focus ring', () => {
-  const state = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' });
-  const markup = present(state, { region: { activeCount: 2, open() {} } });
-  expect(inputCount(markup)).toBe(1);
-  expect(markup).toContain('data-search-composer');
-  expect(markup).toContain(m.header_search_recent());
-  expect(markup).toContain(m.header_search_history());
-  expect(markup).toContain(m.search_filters());
-  expect(markup).not.toContain(m.header_search_trending_searches());
-  expect(markup).not.toContain(m.header_search_trending_communities());
-  expect(markup).not.toContain(m.header_search_popular_realms());
-  expect(markup).not.toContain('focus-within:border-ring');
-  expect(markup.indexOf(m.search_filters())).toBeLessThan(markup.indexOf(m.header_search_recent()));
-});
-
 test('recent history is bounded and isolated per account and guest, rejects corrupt scopes and preserves native scoped authority', async () => {
-  const { recentBucket, readRecentHistory, rememberRecent, writeRecentHistory, RECENT_HISTORY_LIMIT } =
-    await import('../src/search/recent-history');
+  const {
+    recentBucket,
+    readRecentHistory,
+    rememberRecent,
+    writeRecentHistory,
+    recentHistoryKey,
+    RECENT_HISTORY_LIMIT,
+  } = await import('../src/search/recent-history');
   const values = new Map<string, string>();
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
@@ -408,11 +351,16 @@ test('recent history is bounded and isolated per account and guest, rejects corr
   expect(recentBucket('unknown', 'alice')).toBeNull();
   expect(recentBucket('unavailable', 'alice')).toBeNull();
   expect(recentBucket('signed-in')).toBeNull();
-  let entries = rememberRecent([], 'Private query', scope, 1);
+  const disclosed = { ...scope, searchAction: `/en/collections/${scope.id}`, image: '/private.webp' };
+  let entries = rememberRecent([], 'Private query', disclosed, 1);
   writeRecentHistory(storage, alice, entries);
+  const persisted = storage.getItem(recentHistoryKey(alice));
+  expect(persisted).not.toContain(scope.name);
+  expect(persisted).not.toContain(disclosed.searchAction);
+  expect(persisted).not.toContain(disclosed.image);
   expect(readRecentHistory(storage, bob)).toEqual([]);
   expect(readRecentHistory(storage, guest)).toEqual([]);
-  expect(readRecentHistory(storage, alice)[0]?.scope).toEqual(scope);
+  expect(readRecentHistory(storage, alice)[0]?.scope).toEqual({ kind: scope.kind, id: scope.id, name: '' });
   // A remembered name never creates search authority.
   expect(headerSearchAction('en', readRecentHistory(storage, alice)[0]?.scope)).toBeUndefined();
   for (let i = 0; i < 50; i++) entries = rememberRecent(entries, `query ${i}`, undefined, i + 2);
@@ -426,51 +374,12 @@ test('recent history is bounded and isolated per account and guest, rejects corr
     entries.filter((entry) => entry.id !== removed),
   );
   expect(readRecentHistory(storage, alice).some((entry) => entry.id === removed)).toBe(false);
-  const key = [...values.keys()][0]!;
+  const key = recentHistoryKey(alice);
   values.set(
     key,
     JSON.stringify([{ query: 'hidden', visitedAt: 1, scope: { kind: 'unsupported', name: 'Old scope' } }]),
   );
   expect(readRecentHistory(storage, alice)).toEqual([]);
-});
-
-test('phone Create consumes shared contextual creation links without exposing navigation leaves or private entries', async () => {
-  const { NavigationProvider } = await import('../src/shell/navigation-view');
-  const { PhoneCreationLinks } = await import('../src/shell/phone-navigation');
-  const { getLocale } = await import('../src/paraglide/runtime.js');
-  const locale = getLocale();
-  const render = (pathname: string) =>
-    renderToStaticMarkup(
-      createElement(NavigationProvider, {
-        contributions: [
-          {
-            id: 'fixture.creation',
-            kind: 'creation',
-            group: 'create',
-            order: 0,
-            label: 'Contextual creation',
-            href: ({ pathname }) => (pathname === '/context' ? '/context/new' : null),
-          },
-          {
-            id: 'fixture.private',
-            kind: 'creation',
-            group: 'create',
-            order: 1,
-            label: 'Private creation',
-            href: '/private/new',
-            signedIn: true,
-            operation: 'collection.create',
-          },
-        ],
-        children: createElement(PhoneCreationLinks, { actions: [], pathname, session: 'signed-out' }),
-      }),
-    );
-  const supported = render(`/${locale}/context`);
-  expect(supported).toContain(`href="/${locale}/context/new"`);
-  expect(supported).toContain('Contextual creation');
-  expect(supported).not.toContain('/private/new');
-  expect(supported).not.toContain(`href="/${locale}/search"`);
-  expect(render('/other')).not.toContain('/context/new');
 });
 
 test('phone composer keeps shared failure recovery and never points at a missing suggestion', () => {
@@ -506,20 +415,7 @@ test('recent history round-trips native query text without trimming its meaning'
   expect(rememberRecent([], '   ')).toEqual([]);
 });
 
-test('opening empty phone search reserves one discovery section without starting browser work during SSR', () => {
-  let calls = 0;
-  const markup = present(reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' }), {
-    locale: 'zh-Hant',
-    loadRealmDiscovery: async () => {
-      calls++;
-      return { kind: 'unavailable' };
-    },
-  });
-  expect(renderedDocument(markup).querySelectorAll('[data-slot="realm-discovery"]')).toHaveLength(1);
-  expect(calls).toBe(0);
-});
-
-test('the existing global empty-query phone search surface composes the sole native Realm discovery section with one explicit bounded shared-loader request per page while preserving scope Recent filters focus and navigation', async () => {
+test('global empty search loads one Realm section and requests only explicit pages', async () => {
   const { createSearchRealmDiscoveryPage } = await import('../src/search/realm-discovery-section');
   type State = import('../src/search/realm-discovery-section').RealmDiscoveryState;
   type Request = import('../src/search/realm-discovery-section').SearchRealmDiscoveryRequest;
@@ -532,36 +428,50 @@ test('the existing global empty-query phone search surface composes the sole nat
     return new Promise<Page>((resolve) => completions.push(resolve));
   };
   const page = createSearchRealmDiscoveryPage(load, 'zh-Hans', (state) => states.push(state));
-  // Constructing the controller or rendering the rest shell does not read discovery.
-  expect(requests).toEqual([]);
-  expect(present(initialHeaderSearchState(), { loadRealmDiscovery: load })).not.toContain(
-    'data-search-realm-discovery',
-  );
+  // Let the lazy Recent panel resolve before inspecting the server response.
+  async function panel(state: HeaderSearchState) {
+    const stream = await renderToReadableStream(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(HeaderSearchView, {
+          id: 'header',
+          state,
+          locale: 'zh-Hans',
+          region: { activeCount: 2, open() {} },
+          loadRealmDiscovery: load,
+          discovery: { popularRealms: [{ id: 'legacy', name: 'Legacy card', description: '', href: '/invented' }] },
+        }),
+      ),
+    );
+    await stream.allReady;
+    return renderedDocument(await new Response(stream).text());
+  }
   const expanded = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' });
-  const markup = present(expanded, {
-    loadRealmDiscovery: load,
-    region: { activeCount: 2, open() {} },
-    discovery: { popularRealms: [{ id: 'legacy', name: 'Legacy card', description: '', href: '/invented' }] },
-  });
-  expect(inputCount(markup)).toBe(1);
-  expect(markup.match(/data-search-realm-discovery/g) ?? []).toHaveLength(1);
-  expect(markup).toContain(m.header_search_recent());
-  expect(markup).toContain(m.header_search_history());
-  expect(markup).toContain(m.header_search_trending_searches());
-  expect(markup).toContain(m.search_filters());
-  expect(markup).not.toContain('Legacy card');
-  expect(markup).not.toContain('/invented');
-  expect(markup.indexOf(m.search_filters())).toBeLessThan(markup.indexOf(m.header_search_recent()));
-  expect(requests).toEqual([]);
+  const visible = await panel(expanded);
+  const options = { locale: 'zh-Hans' as const };
+  expect(visible.querySelectorAll('[data-slot="realm-discovery"]')).toHaveLength(1);
+  expect(visible.querySelectorAll('[role="combobox"]')).toHaveLength(1);
+  expect(visible.querySelector(`section[aria-label="${m.header_search_recent({}, options)}"]`)).not.toBeNull();
+  expect(
+    visible.querySelector(`section[aria-label="${m.header_search_trending_searches({}, options)}"]`),
+  ).not.toBeNull();
+  const filters = [...visible.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes(m.search_filters({}, options)),
+  );
+  expect(filters?.disabled).toBe(false);
+  expect(visible.querySelector('a[href="/invented"]')).toBeNull();
+  expect(visible.body.textContent).not.toContain('Legacy card');
   for (const hidden of [
+    initialHeaderSearchState(),
     reduceHeaderSearchState(expanded, { type: 'escape' }),
     reduceHeaderSearchState(expanded, { type: 'query', query: 'Prince' }),
     reduceHeaderSearchState(expanded, { type: 'sync-scope', scope }),
-  ])
-    expect(present(hidden, { loadRealmDiscovery: load })).not.toContain('data-search-realm-discovery');
-  const expandedForm = present(expanded);
-  expect(expandedForm).toContain('method="get"');
-  expect(expandedForm).toContain('action="/en/search"');
+  ]) {
+    const document = await panel(hidden);
+    expect(document.querySelector('[data-search-realm-discovery]')).toBeNull();
+  }
+  expect(requests).toEqual([]);
 
   const first = page.start();
   void page.start();

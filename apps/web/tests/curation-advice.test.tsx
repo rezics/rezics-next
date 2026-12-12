@@ -1,3 +1,5 @@
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -68,19 +70,13 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
@@ -89,11 +85,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const storybook = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const userEvent = (await import(storybook.resolve('@testing-library/user-event'))).default;
@@ -154,14 +146,8 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
   const button = (label: string) =>
     [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
   const draftRoute = async () => {
-    await user.selectOptions(
-      [...host.querySelectorAll('select')].find((item) =>
-        [...host.querySelectorAll('label')].some(
-          (label) => label.textContent === m.curation_scope() && label.control === item,
-        ),
-      )!,
-      'route',
-    );
+    const scope = [...host.querySelectorAll('label')].find((label) => label.textContent === m.curation_scope())!;
+    await chooseSelect(scope.control, m.curation_route());
     const key = [...host.querySelectorAll('label')].find((label) => label.textContent === m.curation_key())!
       .control as HTMLInputElement;
     await user.type(key, '/books');
@@ -198,6 +184,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     for (const [publish, activate] of [
       ['denied', 'denied'],
       ['allowed', 'denied'],
+      ['allowed', 'unavailable'],
       ['denied', 'allowed'],
       ['unavailable', 'unavailable'],
     ] as const) {
@@ -206,6 +193,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
       await draftRoute();
       expect(button(m.curation_publish()).disabled).toBe(publish !== 'allowed');
       expect(host.textContent).toContain(m.curation_advice_heading());
+      if (publish === 'allowed') expect(host.textContent).toContain(m.curation_advice_publish_only());
       if (publish === 'denied' && activate === 'allowed')
         expect(host.textContent).toContain(m.curation_advice_activate_only());
       await act(async () => root.render(null));
@@ -256,14 +244,17 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     await settle(
       () => host.textContent?.includes(m.curation_published_waiting({ digest: lastReceiptDigest })) === true,
     );
+    expect(host.textContent).toContain(m.curation_partial());
+    expect(button(m.curation_retry_activation()).disabled).toBe(true);
     expect(activationCalls).toBe(0);
     refresh = async (expectedReader) => ({
       ...opening(advice('denied', 'allowed')),
       reader: expectedReader,
     });
     await act(async () => button(m.curation_advice_refresh()).click());
-    await settle(() => host.textContent?.includes(m.curation_retry_activation_help()) === true);
-    expect(button(m.curation_publish()).disabled).toBe(true);
+    await settle(() => !button(m.curation_retry_activation()).disabled);
+    expect(button(m.curation_publish())).toBeUndefined();
+    expect(button(m.curation_reload())).toBeUndefined();
     await act(async () => button(m.curation_retry_activation()).click());
     await settle(() => host.textContent?.includes(m.presentation_editor_published()) === true);
     expect(publishKeys.length).toBe(beforeActivationRecovery + 1);
@@ -292,9 +283,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
   } finally {
     await act(async () => root.unmount());
     runtime.setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

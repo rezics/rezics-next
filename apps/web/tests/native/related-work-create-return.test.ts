@@ -1,3 +1,4 @@
+import { installReactGlobals } from '../support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
@@ -23,15 +24,9 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   window.location.assign = ((url: string) => {
     assigned.push(String(url));
   }) as typeof window.location.assign;
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -40,11 +35,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -55,7 +46,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   const { RelatedWorkCreate } = await import('../../src/features/catalogue/related-work-handoff-view');
   const { relationFixture } = await import('../../src/kernel/fake/catalogue-relations');
   const { catalogueCreateFixture, catalogueCreatedId } = await import('../../src/kernel/fake/catalogue-create');
-  const { ConnectedStory } = await import('../../src/stories/connected-story');
+  const { ConnectedStory } = await import('../../src/stories/support/connected-story');
   const { m } = await import('../../src/paraglide/messages.js');
   const { setLocale } = await import('../../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
@@ -188,11 +179,11 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
       user.click(canvas().getByRole('button', { name: new RegExp(m.catalogue_create_type_select()) })),
     );
     await click(m.catalogue_create_submit());
-    await waitFor(() => canvas().getByRole('button', { name: m.catalogue_create_retry() }));
+    await waitFor(() => canvas().getByRole('button', { name: m.catalogue_retry_loading_result() }));
     expect(create.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects')).toHaveLength(1);
     expect(canvas().queryByRole('button', { name: m.related_work_return_to_draft() })).toBeNull();
     create.setScenario('ready');
-    await click(m.catalogue_create_retry());
+    await click(m.catalogue_retry_loading_result());
     await waitFor(() => canvas().getByRole('button', { name: m.related_work_return_to_draft() }));
     expect(create.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects')).toHaveLength(1);
     expect(readRelatedWorkHandoff(token)?.identity?.id).toBe(catalogueCreatedId);
@@ -225,7 +216,6 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
     await act(async () => root.unmount());
     await window.happyDOM.close();
     mock.restore();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

@@ -1,10 +1,11 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { PersonalLibraryEntry } from '../src/library/entries-read';
 import type { Release } from '../src/subject/definitions';
-import { performanceAmbientTree } from './performance-ambient';
 
 // Source regression inputs at HTTP, not a native positive recording or a replacement mutation adapter.
 test('the selected shelf reviews a persisted native status operation, confirms it deliberately, and recovers authoritative outcomes', async () => {
@@ -12,19 +13,15 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
+  });
   const originalFetch = globalThis.fetch;
   const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
   const csrfToken = 'a'.repeat(22);
@@ -113,8 +110,9 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   let confirmationAttempts = 0;
   const reads: string[] = [];
   const operationReads: string[] = [];
+  const operationId = id(8000);
   const operation = (phase: string) => ({
-    id: 'operation-1',
+    id: operationId,
     route: 1,
     action: 'set_status',
     selectionKind: 'explicit',
@@ -180,17 +178,17 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       nativeCalls.push({ request: req.clone(), body });
       return Response.json({ operation: operation('preview') }, { status: 201 });
     }
-    if (req.method === 'POST' && url.pathname === '/v1/libraryOperations/operation-1:confirm') {
+    if (req.method === 'POST' && url.pathname === `/v1/libraryOperations/${operationId}:confirm`) {
       const body = (await req.clone().json()) as Record<string, unknown>;
       nativeCalls.push({ request: req.clone(), body });
       if (++confirmationAttempts === 1) throw new TypeError('confirmation response lost');
       return Response.json({ operation: operation('queued') });
     }
-    if (req.method === 'GET' && url.pathname === '/v1/libraryOperations/operation-1') {
+    if (req.method === 'GET' && url.pathname === `/v1/libraryOperations/${operationId}`) {
       operationReads.push(url.pathname);
       return Response.json({ operation: operation('completed') });
     }
-    if (req.method === 'GET' && url.pathname === '/v1/libraryOperations/operation-1/outcomes') {
+    if (req.method === 'GET' && url.pathname === `/v1/libraryOperations/${operationId}/outcomes`) {
       operationReads.push(url.pathname);
       return Response.json({ outcomes: targetOutcomes, next: null });
     }
@@ -219,9 +217,10 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     epoch: () => '0',
     retains: () => authorityCurrent,
   };
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { shelfApplication } = await import('./helpers/shelf-application');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
@@ -229,7 +228,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: id(700), csrfToken });
-  client.setQueryData(exposureQuery.queryKey, admitted);
+  const application = shelfApplication(client, admitted);
   let entries: PersonalLibraryEntry[] = [];
   let layout: 'grid' | 'list' | 'table' = 'grid';
   let remount = 0;
@@ -253,24 +252,25 @@ test('the selected shelf reviews a persisted native status operation, confirms i
         createElement(
           StrictMode,
           null,
-          createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+          application.render(createElement(RouterProvider, { router })),
         ),
       );
     });
   };
   const button = (text: string) =>
-    Array.from(host.querySelectorAll('button')).find((node) => node.textContent === text)!;
+    Array.from(document.querySelectorAll('button')).find((node) => node.textContent === text)!;
+  const openReview = async () => {
+    if (!document.querySelector('[role="dialog"] [data-selection-review-entry]'))
+      await act(async () => button(m.library_selection_review()).click());
+    return document.querySelector<HTMLElement>('[role="dialog"]')!;
+  };
   const choose = async (state = chosen) => {
-    await act(async () => {
-      const select = host.querySelector<HTMLSelectElement>('select')!;
-      select.value = state;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
-    });
+    const choice = options.find((option) => option.id === state)!;
+    await chooseSelect(selectTrigger(await openReview()), choice.label.text);
   };
   const apply = async () => {
-    await act(async () => {
-      button(m.library_bulk_status_review()).click();
-    });
+    await openReview();
+    await act(async () => button(m.library_bulk_status_review()).click());
   };
   try {
     const page = await readPersonalLibrary({ data: {} });
@@ -292,12 +292,13 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     expect(nativeCalls).toHaveLength(0);
     expect(host.querySelector('[aria-label="' + m.library_selection_heading() + '"]')).toBeNull();
     expect(host.querySelectorAll('[role="checkbox"][aria-label^="Work "]')).toHaveLength(5);
-    expect(host.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(6);
+    expect(host.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(5);
     await act(async () => {
       button(m.library_selection_page()).click();
     });
     expect(host.textContent).toContain(m.library_selection_count({ count: 5 }));
     await choose();
+    expect(nativeCalls).toHaveLength(0);
     await apply();
     expect(nativeCalls).toHaveLength(1);
     expect(nativeCalls[0]!.body).toEqual({
@@ -327,12 +328,12 @@ test('the selected shelf reviews a persisted native status operation, confirms i
 
     // A selection change also retires the review and requires another native preview.
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][aria-pressed]')!.click();
+      host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][role="checkbox"]')!.click();
     });
     expect(button(m.library_bulk_status_confirm())).toBeUndefined();
     expect(host.textContent).toContain(m.library_bulk_status_review_required());
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][aria-pressed]')!.click();
+      host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][role="checkbox"]')!.click();
     });
     await apply();
     expect(nativeCalls).toHaveLength(3);
@@ -355,7 +356,9 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       confirms[0]!.request.headers.get('idempotency-key'),
     );
     expect(confirms[1]!.request.headers.get('authorization')).toBe(confirms[0]!.request.headers.get('authorization'));
-    expect(host.textContent).toContain(m.library_bulk_status_operation_id({ id: 'operation-1' }));
+    const operationLink = `a[href="/en/library/operations/${operationId}"]`;
+    expect(host.querySelector(operationLink)?.textContent).toBe(m.library_filtered_add_recovery());
+    expect(host.querySelector('[data-bulk-status-phase] [data-selection-review-entry]')).toBeNull();
     expect(host.querySelectorAll('[data-bulk-status-outcome="applied"]')).toHaveLength(1);
     expect(host.querySelectorAll('[data-bulk-status-outcome="conflict"]')).toHaveLength(1);
     expect(host.querySelectorAll('[data-bulk-status-outcome="denied"]')).toHaveLength(1);
@@ -387,7 +390,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     remount++;
     await render();
     expect(host.querySelectorAll('[data-bulk-status-outcome]')).toHaveLength(0);
-    expect(host.querySelector('select')).toBeNull();
+    expect(button(m.library_selection_review())).toBeUndefined();
     // All layouts use the same bounded selection, including the table's phone list fallback.
     for (const nextLayout of ['list', 'table'] as const) {
       layout = nextLayout;
@@ -414,7 +417,8 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       originListeners.forEach((listener) => listener());
       refreshView?.();
     });
-    expect(host.textContent).not.toContain(m.library_bulk_status_operation_id({ id: 'operation-1' }));
+    expect(host.querySelector('[data-bulk-status-phase]')).toBeNull();
+    expect(host.querySelector(operationLink)).toBeNull();
     await act(async () => staleConfirm.click());
     expect(nativeCalls.filter(({ request }) => request.url.includes(':confirm'))).toHaveLength(confirmationCount);
     authorityCurrent = true;
@@ -447,20 +451,18 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     });
     expect(host.textContent).toContain(m.library_selection_count({ count: 100 }));
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('[aria-label="Bounded work 100"][aria-pressed]')!.click();
+      host.querySelector<HTMLButtonElement>('[aria-label="Bounded work 100"][role="checkbox"]')!.click();
     });
     expect(host.textContent).toContain(m.library_selection_count({ count: 100 }));
     expect(host.textContent).toContain(m.library_selection_limit_reached({ limit: 100 }));
     expect(reads).toEqual(['/v1/libraryEntries']);
   } finally {
     await act(async () => root.unmount());
+    application.release();
     client.clear();
     globalThis.fetch = originalFetch;
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

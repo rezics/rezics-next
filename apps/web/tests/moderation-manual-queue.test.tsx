@@ -1,6 +1,8 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
+import { chooseSelect } from './select-interaction';
 import type { WorkbenchSearch } from '../src/moderation/workbench-queue/scope';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -13,18 +15,19 @@ test('manual queue entry preserves discovery return and retires with its private
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(browser, {
+    HTMLInputElement: browser.HTMLInputElement,
+    HTMLSelectElement: browser.HTMLSelectElement,
+    HTMLButtonElement: browser.HTMLButtonElement,
+    ShadowRoot: browser.ShadowRoot,
+    Event: browser.Event,
+    NodeFilter: browser.NodeFilter,
+    KeyboardEvent: browser.KeyboardEvent,
+    FocusEvent: browser.FocusEvent,
+    MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    CSS: browser.CSS,
+  });
   const { createRoot } = await import('react-dom/client');
   const { ManualModerationScope } = await import('../src/moderation/workbench-queue/manual-scope');
   const host = document.createElement('main');
@@ -42,21 +45,24 @@ test('manual queue entry preserves discovery return and retires with its private
         }),
       ),
     );
+    host.querySelector('details')!.open = true;
     const input = host.querySelector('input')!;
-    const select = host.querySelector('select')!;
+    const trigger = host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    const open = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(open.disabled).toBe(true);
     await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, 'board-exact');
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, '  place-exact  ');
       input.dispatchEvent(new browser.Event('input', { bubbles: true }));
-      select.value = 'appeals';
-      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
     });
+    await chooseSelect(trigger, m.moderation_workbench_queue_appeals());
+    expect(open.disabled).toBe(false);
     const submit = () =>
       host.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }));
     await act(async () => {
       submit();
     });
     expect(selected[0]).toMatchObject({
-      board: 'board-exact',
+      place: 'place-exact',
       queue: 'appeals',
       directoryCursor: 'directory-frontier',
       directoryRealm: 'discovery-realm',
@@ -75,8 +81,6 @@ test('manual queue entry preserves discovery return and retires with its private
   } finally {
     await act(async () => root.unmount());
     await browser.happyDOM.close();
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

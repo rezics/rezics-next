@@ -24,8 +24,6 @@ test('catalogue selectors, chips and recovery use Type in all eight launch local
     'home_kinds_retry',
     'home_kinds_next',
     'search_type',
-    'search_types',
-    'search_clear_type',
     'search_result_kind',
     'search_result_kinds',
     'search_all_kinds',

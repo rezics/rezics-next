@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
@@ -9,25 +10,15 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/curate/presentation' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   Document: window.Document,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { CurationPublication } = await import('../src/features/pages/curation-publish');
@@ -60,7 +51,9 @@ window.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
 
 function region(from: ParentNode = host) {
-  return from.querySelector<HTMLElement>(`[aria-label="${m.curation_recovery()}"]`);
+  return from.querySelector<HTMLElement>(
+    `section[aria-label="${m.curation_recovery()}"], section[aria-label="${m.presentation_editor_publication_details()}"]`,
+  );
 }
 function action(label: string, from: ParentNode = host) {
   return [...from.querySelectorAll('button')].find((node) => node.textContent === label) ?? null;
@@ -125,9 +118,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  for (const [key, descriptor] of previous)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

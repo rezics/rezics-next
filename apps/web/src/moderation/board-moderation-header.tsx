@@ -100,7 +100,7 @@ export function BoardModerationHeader({
   activeTab: BoardModerationTab;
   currentSignalHref?: string;
   title: string;
-  description: string;
+  description?: string | undefined;
   headingId?: string | undefined;
   admitted: boolean;
   onNavigate?: Navigate;
@@ -146,7 +146,9 @@ export function BoardModerationHeader({
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-2">
             <PageHeading id={headingId}>{title}</PageHeading>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
+            {description ? (
+              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
+            ) : null}
           </div>
           {boardId ? (
             <div className="min-w-0 sm:max-w-sm">
@@ -154,7 +156,6 @@ export function BoardModerationHeader({
                 kind="board"
                 id={boardId}
                 label={boardLabel(boardId, admitted ? boardTitle : null)}
-                admitted={admitted}
               />
             </div>
           ) : null}

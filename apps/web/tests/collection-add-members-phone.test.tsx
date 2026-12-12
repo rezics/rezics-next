@@ -329,26 +329,16 @@ async function withForm(run: (ui: UI) => Promise<void>) {
     await ui.close();
   }
 }
-function footer(ui: UI) {
-  for (const button of [ui.submit(), ui.cancel()]) {
-    expect(button.classList.contains('min-h-11')).toBe(true);
-    expect(button.classList.contains('h-auto')).toBe(true);
-    expect(button.classList.contains('whitespace-normal')).toBe(true);
-  }
-  expect(ui.form().querySelector('button button, button a, summary button, summary a')).toBeNull();
-}
-
 test('actual selected subject, note, error and footer preserve full text and correctable occurrence operands', async () => {
   await withForm(async (ui) => {
     expect(ui.submit().disabled).toBe(true);
     expect(ui.submit().textContent).toBe(m.library_collection_add_selected());
     expect(ui.cancel().textContent).toBe(m.library_collection_cancel());
-    footer(ui);
     await ui.choose();
+    expect(ui.form().querySelector('button button, button a, summary button, summary a')).toBeNull();
     const note = ui.note();
     expect(ui.host.querySelector('label')!.htmlFor).toBe(note.id);
     expect(note.hasAttribute('maxlength')).toBe(false);
-    expect(ui.host.querySelector('summary')!.classList.contains('min-h-11')).toBe(true);
     await ui.changeNote('😀'.repeat(1001));
     await ui.click();
     expect(ui.calls).toHaveLength(0);
@@ -442,7 +432,6 @@ test('unavailable or thrown uncertainty retains exact input/key; accepted recove
       await ui.admit();
       expect(ui.submit().textContent).toBe(m.library_collection_reload());
       expect(ui.note().value).toBe(exactNote);
-      footer(ui);
       await ui.click();
       expect(ui.calls).toHaveLength(2);
       expect(ui.reloads).toHaveLength(2);

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select';
 import type { Page, Request as PlaywrightRequest } from 'playwright';
 import {
   startCatalogueTermsFixture,
@@ -58,15 +60,13 @@ async function patchTerms(id: string, revision: number, patch: TermsCommand['pat
 }
 
 function fieldset(page: Page, legend: string) {
-  return page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
+  return page.getByRole('group', { name: legend, exact: true });
 }
 
 async function replaceField(page: Page, legend: string, value: string): Promise<void> {
   const group = fieldset(page, legend);
-  await group.locator('select').selectOption('set');
-  const control = group.getByLabel(legend, { exact: true });
-  await control.waitFor({ state: 'visible' });
-  await control.fill(value);
+  await chooseBrowserSelect(group.getByLabel(m.catalogue_terms_action(), { exact: true }), m.catalogue_terms_replace());
+  await group.getByLabel(legend, { exact: true }).fill(value);
 }
 
 function extractCommand(value: unknown): TermsCommand | undefined {
@@ -103,24 +103,21 @@ async function openTerms(page: Page, subject: CatalogueTermsSubject): Promise<vo
   const response = await page.goto(`${fixture.stack.web}${subject.termsPath}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await hydrate(page);
-  await page.getByRole('heading', { name: 'Edit names and descriptions', exact: true }).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Save terms', exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: m.catalogue_terms_title(), exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.catalogue_terms_save(), exact: true }).waitFor({ state: 'visible' });
 }
 
-async function submitTerms(
-  page: Page,
-  name: string,
-): Promise<{ request: PlaywrightRequest; commands: TermsCommand[] }> {
-  const commands: TermsCommand[] = [];
+async function submitTerms(page: Page, name = m.catalogue_terms_save()): Promise<TermsCommand> {
+  let command: TermsCommand | undefined;
   const pending = page.waitForRequest((request) => {
     if (request.method() !== 'POST' || !new URL(request.url()).pathname.startsWith('/_serverFn/')) return false;
-    const command = commandFrom(request);
-    if (!command?.patch) return false;
-    commands.push(command);
-    return true;
+    command = commandFrom(request);
+    return !!command;
   });
   await page.getByRole('button', { name, exact: true }).click();
-  return { request: await pending, commands };
+  await pending;
+  if (!command) throw new Error('No terms command in the submitted request');
+  return command;
 }
 
 function bff(requests: readonly NativeKernelRequest[], after: number, id: string) {
@@ -144,16 +141,16 @@ describe('native catalogue terms', () => {
     const page = journey.context.pages().at(-1)!;
     page.setDefaultTimeout(30_000);
     await hydrate(page);
-    await page.getByRole('heading', { name: 'Edit names and descriptions', exact: true }).waitFor({ state: 'visible' });
-    await page.getByRole('button', { name: 'Save terms', exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: m.catalogue_terms_title(), exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: m.catalogue_terms_save(), exact: true }).waitFor({ state: 'visible' });
 
     const beforeCorrection = stack.kernelRequests().length;
     const original = await readSubject(corrected.id);
-    await replaceField(page, 'Name', name);
-    await replaceField(page, 'Short description (optional)', description);
-    await replaceField(page, 'Aliases (optional)', aliases);
-    const saved = await submitTerms(page, 'Save terms');
-    await page.getByText('Terms saved.').waitFor({ state: 'visible' });
+    await replaceField(page, m.catalogue_create_label(), name);
+    await replaceField(page, m.catalogue_create_description(), description);
+    await replaceField(page, m.catalogue_create_aliases(), aliases);
+    const saved = await submitTerms(page);
+    await page.getByText(m.catalogue_terms_saved()).waitFor({ state: 'visible' });
     await stack.refreshKernelRequests();
     const correctionTraffic = bff(stack.kernelRequests(), beforeCorrection, corrected.id);
     const patch = correctionTraffic.find(
@@ -164,8 +161,8 @@ describe('native catalogue terms', () => {
       (request, index) =>
         index > patchIndex && request.method === 'GET' && request.url.split('?')[0] === `/v1/subjects/${corrected.id}`,
     );
-    expect(saved.commands).toHaveLength(1);
-    expect(saved.commands[0]).toMatchObject({
+    expect(correctionTraffic.filter((request) => request.method === 'PATCH')).toHaveLength(1);
+    expect(saved).toMatchObject({
       id: corrected.id,
       etag: `"${original.subject.revision}"`,
       patch: {
@@ -176,8 +173,8 @@ describe('native catalogue terms', () => {
     });
     expect(patch).toBeDefined();
     expect(patch?.ifMatch).toBe(`"${original.subject.revision}"`);
-    expect(patch?.idempotencyKey).toBe(saved.commands[0]!.key);
-    expect(JSON.parse(patch?.body ?? 'null')).toEqual(saved.commands[0]!.patch);
+    expect(patch?.idempotencyKey).toBe(saved.key);
+    expect(JSON.parse(patch?.body ?? 'null')).toEqual(saved.patch);
     expect(reread).toBeDefined();
     expect(reread?.session).toBeTruthy();
     expect(correctionTraffic.some((request) => request.method === 'POST' && request.url.includes('/candidates'))).toBe(
@@ -199,9 +196,9 @@ describe('native catalogue terms', () => {
     await openTerms(page, corrected);
     const unchanged = await readSubject(corrected.id);
     const beforeNoEffect = stack.kernelRequests().length;
-    await replaceField(page, 'Name', name);
-    await submitTerms(page, 'Save terms');
-    await page.getByText('Terms saved.').waitFor({ state: 'visible' });
+    await replaceField(page, m.catalogue_create_label(), name);
+    await submitTerms(page);
+    await page.getByText(m.catalogue_terms_saved()).waitFor({ state: 'visible' });
     expect((await readSubject(corrected.id)).subject.revision).toBe(unchanged.subject.revision);
     await stack.refreshKernelRequests();
     const noEffectPatch = bff(stack.kernelRequests(), beforeNoEffect, corrected.id).find(
@@ -212,22 +209,25 @@ describe('native catalogue terms', () => {
 
     await openTerms(page, stale);
     const staleBefore = await readSubject(stale.id);
-    await replaceField(page, 'Name', 'Alice stale draft');
+    await replaceField(page, m.catalogue_create_label(), 'Alice stale draft');
     await patchTerms(stale.id, staleBefore.subject.revision, { labels: { en: 'Concurrent native title' } });
     const beforeStale = stack.kernelRequests().length;
-    await submitTerms(page, 'Save terms');
-    await page
-      .getByText('These terms changed. Reload and compare before confirming again. Your draft is kept.')
-      .waitFor({
-        state: 'visible',
-      });
-    await page.getByRole('button', { name: 'Reload and compare', exact: true }).click();
+    await submitTerms(page);
+    await page.getByText(m.catalogue_terms_stale()).waitFor({
+      state: 'visible',
+    });
+    await page.getByRole('button', { name: m.catalogue_terms_compare(), exact: true }).click();
     await page.getByText('Concurrent native title', { exact: true }).waitFor({ state: 'visible' });
     await page.getByText('Alice stale draft', { exact: true }).waitFor({ state: 'visible' });
-    await fieldset(page, 'en: Name').getByLabel('Resolution', { exact: true }).selectOption('draft');
-    await page.getByRole('button', { name: 'Review resolved patch', exact: true }).click();
-    await submitTerms(page, 'Confirm changes to latest terms');
-    await page.getByText('Terms saved.').waitFor({ state: 'visible' });
+    await chooseBrowserSelect(
+      fieldset(page, 'en: ' + m.catalogue_create_label()).getByLabel(m.catalogue_terms_resolve_choice(), {
+        exact: true,
+      }),
+      m.catalogue_terms_use_draft(),
+    );
+    await page.getByRole('button', { name: m.catalogue_terms_review(), exact: true }).click();
+    await submitTerms(page, m.catalogue_terms_confirm());
+    await page.getByText(m.catalogue_terms_saved()).waitFor({ state: 'visible' });
     await stack.refreshKernelRequests();
     const staleTraffic = bff(stack.kernelRequests(), beforeStale, stale.id).filter(
       (request) => request.method === 'PATCH',
@@ -240,7 +240,7 @@ describe('native catalogue terms', () => {
     expect(recovered.subject.descriptions).toEqual(stale.descriptions);
 
     await openTerms(page, uncertain);
-    await replaceField(page, 'Name', 'Uncertain native title');
+    await replaceField(page, m.catalogue_create_label(), 'Uncertain native title');
     await stack.injectKernelFailureOnce({
       method: 'PATCH',
       path: `/v1/subjects/${uncertain.id}/terms`,
@@ -256,15 +256,13 @@ describe('native catalogue terms', () => {
       }),
     });
     const beforeUncertain = stack.kernelRequests().length;
-    const first = await submitTerms(page, 'Save terms');
-    await page
-      .getByText('The result is uncertain. Retry the same request; your draft and request key are kept.')
-      .waitFor({
-        state: 'visible',
-      });
-    const retry = await submitTerms(page, 'Retry');
-    await page.getByText('Terms saved.').waitFor({ state: 'visible' });
-    expect(retry.commands[0]).toEqual(first.commands[0]);
+    const first = await submitTerms(page);
+    await page.getByText(m.catalogue_terms_uncertain()).waitFor({
+      state: 'visible',
+    });
+    const retry = await submitTerms(page, m.catalogue_create_retry());
+    await page.getByText(m.catalogue_terms_saved()).waitFor({ state: 'visible' });
+    expect(retry).toEqual(first);
     await stack.refreshKernelRequests();
     const uncertainPatches = bff(stack.kernelRequests(), beforeUncertain, uncertain.id).filter(
       (request) => request.method === 'PATCH',
@@ -278,7 +276,7 @@ describe('native catalogue terms', () => {
     expect((await readSubject(uncertain.id)).subject.labels.ja).toBe(uncertain.labels.ja);
 
     await openTerms(page, concealed);
-    await replaceField(page, 'Name', 'Withheld imported text');
+    await replaceField(page, m.catalogue_create_label(), 'Withheld imported text');
     await stack.injectKernelFailureOnce({
       method: 'PATCH',
       path: `/v1/subjects/${concealed.id}/terms`,
@@ -293,9 +291,9 @@ describe('native catalogue terms', () => {
         effect_status: 'not_applied',
       }),
     });
-    await submitTerms(page, 'Save terms');
-    await page.getByText('This subject is not available.', { exact: true }).waitFor({ state: 'visible' });
-    expect(await page.getByText('Terms saved.').count()).toBe(0);
+    await submitTerms(page);
+    await page.getByText(m.catalogue_create_concealed(), { exact: true }).waitFor({ state: 'visible' });
+    expect(await page.getByText(m.catalogue_terms_saved()).count()).toBe(0);
     const withheld = await readSubject(concealed.id);
     expect(withheld.subject.labels.en).toBe(concealed.labels.en);
     expect(withheld.subject.labels).not.toHaveProperty('en', 'Withheld imported text');

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -13,37 +14,17 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  Document: window.Document,
   NodeFilter: window.NodeFilter,
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  getComputedStyle: window.getComputedStyle.bind(window),
-  ResizeObserver: window.ResizeObserver,
-  MutationObserver: window.MutationObserver,
   HTMLInputElement: window.HTMLInputElement,
-  Node: window.Node,
-  Element: window.Element,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 afterAll(async () => {
   overwriteGetLocale(originalGetLocale);
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 const query = {
   subjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000011',
@@ -94,7 +75,7 @@ test('bounded named controls use native historical labels and meanings, retainin
       expect(host.textContent).toContain(`loan — ${m.library_copy_filter_unavailable()}`);
       expect(host.textContent).toContain(m.library_copy_filter_options_unavailable());
       const options = await selectOptions(kinds);
-      expect(options.find((item) => item.dataset.value === 'old.print')?.getAttribute('lang')).toBe('fr');
+      expect(options.find((item) => item.textContent?.includes('Ancien papier'))?.getAttribute('lang')).toBe('fr');
       expect(options.map((item) => item.textContent).join(' ')).toContain(m.library_copy_filter_unsupported());
       expect(options.map((item) => item.textContent).join(' ')).toContain(m.library_copy_filter_unavailable());
     } finally {
@@ -113,14 +94,14 @@ test('filter changes submit the exact Subject and other filter, omit empty predi
   try {
     await act(async () => root.render(<CopyInventoryFilters {...props} current={() => current} />));
     const kind = selectTrigger(host);
-    await chooseSelect(kind, 'retired');
+    await chooseSelect(kind, 'Retired medium — ' + m.library_copy_filter_unsupported());
     const form = host.querySelector('form')!;
     expect([...new window.FormData(form).entries()]).toEqual([
       ['subjectId', query.subjectId!],
       ['kind', 'retired'],
       ['status', 'loan'],
     ]);
-    await chooseSelect(kind, '');
+    await chooseSelect(kind, m.library_copy_filter_any());
     expect([...new window.FormData(form).keys()]).toEqual(['subjectId', 'status']);
     current = false;
     const event = new window.Event('submit', { bubbles: true, cancelable: true });

@@ -1,33 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import type { DocumentImagePresentation } from './document-media';
+import { storyPostPhotos } from '../stories/community/post-photo-fixtures';
+import { PostImageSources } from './document-image-credit';
 import { NativeDocumentImage } from './document-media-image';
+import { PostImageGallery } from './post-image-gallery';
 
-const alt = `A charcoal field drawing of a mountain village, with a river crossing the foreground and a small bridge beside the old stone mill. ${'The artist marks the evening light across the rooftops. '.repeat(5)}`;
-const viaName = `The Regional Archive Collection ${'Conservation and Image Records '.repeat(4)}`;
-const viaUrl = 'https://images.example.test/collections/river-village';
-const rightsHolder = `Mira Chen and the Regional Archive ${'Image Preservation Contributors '.repeat(3)}`;
-
-const image: DocumentImagePresentation = {
-  id: '0192f3a0-6c1e-7b2a-9d4e-000000000041',
-  containerId: '0192f3a0-6c1e-7b2a-9d4e-000000000042',
-  digest: 'a'.repeat(64),
-  width: 960,
-  height: 640,
-  variants: [
-    { format: 'avif', width: 960, height: 640 },
-    { format: 'webp', width: 480, height: 320 },
-  ],
-  placeholder: null,
-  focalPoint: null,
-  credit: {
-    rightsHolder,
-    via: { name: viaName, url: viaUrl },
-    license: 'CC-BY-4.0',
-    obligations: ['cc:Attribution'],
-  },
-};
-
+const photos = storyPostPhotos('0192f3a0-6c1e-7b2a-9d4e-000000000042');
+const { image, alt } = photos[0]!;
 const meta = {
   title: 'Content/Writing/Document Image Attribution',
   id: 'interfaces-content-document-image-attribution',
@@ -39,15 +18,36 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AvailableCredit: Story = {
+  render: () => (
+    <div className="mx-auto max-w-xl">
+      <PostImageGallery images={photos} href="#post" locale="en" />
+      <article id="post">
+        <PostImageSources locale="en" enabled>
+          {photos.map((photo) => (
+            <NativeDocumentImage key={photo.image.id} {...photo} locale="en" />
+          ))}
+        </PostImageSources>
+      </article>
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const source = canvas.getByRole('link', { name: viaName });
-    await userEvent.tab();
-    await expect(document.activeElement).toBe(source);
-    await expect(source).toHaveAttribute('href', viaUrl);
-    await expect(canvas.getByRole('img', { name: alt })).toBeVisible();
-    await expect(canvas.getByText(rightsHolder, { exact: false })).toBeVisible();
-    await expect(canvas.getByText('CC-BY-4.0')).toBeVisible();
+    const gallery = canvas.getByRole('group');
+    await expect(within(gallery).getAllByRole('link')).toHaveLength(photos.length);
+    await expect(gallery).not.toHaveTextContent(image.credit.rightsHolder);
+    await userEvent.click(within(gallery).getByRole('link', { name: alt }));
+    const post = within(canvas.getByRole('article'));
+    const sources = post.getByRole('region', { name: 'Sources' });
+    await expect(within(sources).getAllByRole('link')[0]).toHaveAttribute('href', image.credit.via.url);
+    const second = photos[1]!;
+    const inspect = await post.findByRole('button', { name: `Inspect image — ${second.alt}` });
+    await userEvent.click(inspect);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(within(dialog).getByRole('img', { name: second.alt })).toBeVisible();
+    await expect(dialog).toHaveTextContent(second.image.credit.rightsHolder);
+    await expect(dialog).not.toHaveTextContent(image.credit.rightsHolder);
+    await userEvent.keyboard('{Escape}');
+    await expect(inspect).toHaveFocus();
   },
 };
 

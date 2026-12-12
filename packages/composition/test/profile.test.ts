@@ -15,7 +15,7 @@ import {
   resolveView,
   validateProfile,
 } from '../src/index.ts';
-import platform from '../profiles/platform.json' with { type: 'json' };
+import platform from '@rezics/composition/profiles/platform.json' with { type: 'json' };
 
 const page = (id: string, text: string) => ({
   root: { props: {} },

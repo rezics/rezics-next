@@ -25,7 +25,7 @@ at most 64 relation streams are accepted. Each native page has at most 20 rows, 
 JSON, and at most 2,686,976 total bytes. Opaque cursors are at most 4,096 UTF-16 units and an immediate repeat is
 unavailable. The reader retains one accepted page, up to eight accepted navigation addresses, one pending address and one keyboard
 origin. No historical response bodies are retained. Previous reads the original opaque address and session, with no
-calculated offsets; after oldest-first eviction, Previous stops at the earliest retained address. Start discards that
+calculated offsets. After oldest-first eviction, Previous stops at the earliest retained address. First page discards that
 trail on success. Stream selection discards the old cursor and trail immediately, reads that stream's start, and shows
 any retained response explicitly as the last accepted reading. Only dependency-unavailable permits that retained page;
 denied, withheld, invalid and stale responses remove it and its navigation. Retry resends only the exact unavailable

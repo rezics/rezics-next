@@ -83,43 +83,45 @@ export function WritingInspectionOutline({
   const token = inspection.token();
   return (
     <div className="grid min-w-0 gap-5 md:grid-cols-2">
-      <nav aria-label={m.thread_inspection_outline()} className="min-w-0 space-y-2">
-        <h3 className="font-medium">{m.thread_inspection_outline()}</h3>
-        <ol className="max-h-72 min-w-0 divide-y divide-border overflow-auto">
-          {projection.outline.map((entry) => (
-            <li key={entry.ordinal} className="min-w-0 py-2" data-inspection-outline-row>
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                <Button
-                  nativeButton={false}
-                  variant="link"
-                  className={`${inspectionActionClass} min-w-0 flex-1 justify-start`}
-                  render={<a href={`#${prefix}-block-${entry.ordinal}`} />}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (inspection.matches(token)) navigate(entry);
-                  }}
-                >
-                  {outlineEntryLabel(entry)}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={inspectionActionClass}
-                  aria-label={m.thread_inspection_repair_block({ block: outlineEntryLabel(entry) })}
-                  onClick={() => inspection.repair(entry.id, false, token)}
-                >
-                  {m.thread_inspection_repair()}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ol>
-        {projection.outlineTotal > projection.outline.length ? (
-          <p className="text-sm text-muted-foreground">
-            {m.thread_inspection_outline_omitted({ count: projection.outlineTotal - projection.outline.length })}
-          </p>
-        ) : null}
-      </nav>
+      {projection.outline.length > 0 ? (
+        <nav aria-label={m.thread_inspection_outline()} className="min-w-0 space-y-2">
+          <h3 className="font-medium">{m.thread_inspection_outline()}</h3>
+          <ol className="max-h-72 min-w-0 divide-y divide-border overflow-auto">
+            {projection.outline.map((entry) => (
+              <li key={entry.ordinal} className="min-w-0 py-2" data-inspection-outline-row>
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
+                  <Button
+                    nativeButton={false}
+                    variant="link"
+                    className={`${inspectionActionClass} min-w-0 flex-1 justify-start`}
+                    render={<a href={`#${prefix}-block-${entry.ordinal}`} />}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      if (inspection.matches(token)) navigate(entry);
+                    }}
+                  >
+                    {outlineEntryLabel(entry)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={inspectionActionClass}
+                    aria-label={m.thread_inspection_repair_block({ block: outlineEntryLabel(entry) })}
+                    onClick={() => inspection.repair(entry.id, false, token)}
+                  >
+                    {m.thread_inspection_repair()}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {projection.outlineTotal > projection.outline.length ? (
+            <p className="text-sm text-muted-foreground">
+              {m.thread_inspection_outline_omitted({ count: projection.outlineTotal - projection.outline.length })}
+            </p>
+          ) : null}
+        </nav>
+      ) : null}
       <section aria-label={m.thread_inspection_issues()} className="min-w-0 space-y-2">
         <h3 className="font-medium">{m.thread_inspection_issues()}</h3>
         {projection.issueTotal === 0 ? (

@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h, useState } from 'react';
@@ -95,18 +96,7 @@ test('a rate-limited continuation keeps its window until a current owner retries
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
@@ -258,8 +248,7 @@ test('a rate-limited continuation keeps its window until a current owner retries
     await act(async () => root.unmount());
     client.clear();
     mock.restore();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

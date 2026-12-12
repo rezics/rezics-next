@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -140,25 +141,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const reads = await import('../src/library/personal-library-server');
   const calls: Request[] = [];
   let stale = false;
@@ -314,6 +297,8 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const { createRoot, hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { LibraryApplicationContext } = await import('../src/library/application');
+  const { libraryApplication } = await import('../src/session/library-application');
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { PersonalLibraryCurrent } = await import('../src/library/personal-library-current');
@@ -399,7 +384,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     <StrictMode>
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
-          <PersonalLibraryCurrent windows={windows} initial={initial} search={search} locale="en" display={display} />
+          <LibraryApplicationContext value={libraryApplication}>
+            <PersonalLibraryCurrent windows={windows} initial={initial} search={search} locale="en" display={display} />
+          </LibraryApplicationContext>
         </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>
@@ -420,7 +407,14 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
           subject: observation.observation.subject,
           admitted: admitted
-            ? ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign']
+            ? [
+                'personal_library',
+                'reading_progress',
+                'collections',
+                'library_entry.delete',
+                'library_label.list',
+                'library_label.assign',
+              ]
             : [],
           state: admitted ? 'ready' : 'denied',
         });
@@ -547,10 +541,10 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     await act(async () => controls.askRemove(id(1)));
     expect(document.body.textContent).toContain(m.library_remove_confirm());
     const obsoleteControls = controls;
-    let batch!: Promise<void>;
+    let change!: Promise<void>;
     await act(async () => {
       controls.cancelRemove();
-      batch = controls.changeSelectedState('completed');
+      change = controls.changeState(id(1), 'completed');
     });
     expect(writes).toHaveLength(1);
     expect(writes[0]!.input.data).toEqual({
@@ -580,7 +574,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         ok: true,
         entry: { subjectId: id(1), state: 'completed', revision: 8, updatedAt: '2026-02-01' },
       });
-      await batch;
+      await change;
     });
     retired('A');
     expect(writes).toHaveLength(2);
@@ -733,10 +727,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     for (const spy of [observeRows, transport, continueTransport, write, remove, restore, assign, picker, toast])
       spy.mockRestore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 

@@ -54,7 +54,6 @@ export const savingBoundaries: Story = {
         await expect(profile.getByRole('button', { name: m.settings_profile_choose_avatar() })).toBeVisible();
         await expect(profile.getByRole('button', { name: m.settings_profile_reload_current() })).toBeVisible();
         for (const control of profileElement.querySelectorAll('[data-slot="input"], [data-slot="button"]')) {
-          await expect(control).toHaveClass('min-h-11');
           await expect(parseFloat(getComputedStyle(control).minHeight)).toBeGreaterThanOrEqual(44);
         }
 

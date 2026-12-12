@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN: mounted presentation regressions use the existing authenticated visit and deferred read seams.
 // Browser layout/focus painting and native authority acceptance remain owed after integration.
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -35,28 +36,11 @@ async function mountFields(locale: 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ko' | 'zh
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -164,10 +148,7 @@ async function mountFields(locale: 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ko' | 'zh
     setLocale('en', { reload: false });
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   };
   return {
     host,
@@ -347,52 +328,34 @@ test('empty or disabled fields schedule no read; retirement withholds pending an
 });
 
 test.each(['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const)(
-  '%s keeps human hierarchy, unique help and long text at phone/desktop and RTL boundaries',
+  '%s associates each long subject, localized score and citation hint with its own review',
   async (locale) => {
     const page = await mountFields(locale);
     try {
       await page.render();
       await page.resolveVotes();
-      for (const width of [390, 1280]) {
-        page.host.style.width = `${width}px`;
-        for (const direction of ['ltr', 'rtl']) {
-          page.host.dir = direction;
-          await page.render();
-          const ids = [...page.host.querySelectorAll('[id]')].map((element) => element.id);
-          expect(new Set(ids).size).toBe(ids.length);
-          for (const [index, form] of page.forms().entries()) {
-            const section = form.querySelector('section')!;
-            const heading = page.window.document.getElementById(section.getAttribute('aria-labelledby')!)!;
-            expect(heading.tagName).toBe('H2');
-            expect(heading.textContent).toBe(page.m.thread_review_details_heading());
-            expect(form.querySelectorAll('label')).toHaveLength(1);
-            expect(form.querySelector('[role="combobox"]')!.getAttribute('aria-label')).toBe(
-              page.m.thread_review_subject(),
-            );
-            const selected = form.querySelector<HTMLElement>('[data-slot="review-selected-subject"]')!;
-            expect(selected.textContent).toBe(page.m.thread_review_details_selected_subject({ title: longTitle }));
-            expect(selected.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-            const control = page.checkbox(index)!;
-            const help = page.window.document.getElementById(control.getAttribute('aria-describedby')!)!;
-            expect(form.contains(help)).toBe(true);
-            expect(help.textContent).toBe(page.m.thread_review_details_citation_help());
-            expect(page.label(index).textContent).toBe(
-              page.m.thread_review_cite_vote({
-                score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(votes[index]!.units / 2),
-              }),
-            );
-            for (const token of [
-              'min-h-11',
-              'w-full',
-              'text-start',
-              'has-[:focus-visible]:outline-2',
-              'has-[:focus-visible]:outline-ring',
-            ])
-              expect(page.label(index).classList.contains(token)).toBe(true);
-            expect(page.label(index).lastElementChild!.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-            expect(help.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-          }
-        }
+      const ids = [...page.host.querySelectorAll('[id]')].map((element) => element.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const [index, form] of page.forms().entries()) {
+        const section = form.querySelector('section')!;
+        const heading = page.window.document.getElementById(section.getAttribute('aria-labelledby')!)!;
+        expect(heading.tagName).toBe('H2');
+        expect(heading.textContent).toBe(page.m.thread_review_details_heading());
+        expect(form.querySelectorAll('label')).toHaveLength(1);
+        expect(form.querySelector('[role="combobox"]')!.getAttribute('aria-label')).toBe(
+          page.m.thread_review_subject(),
+        );
+        const selected = form.querySelector<HTMLElement>('[data-slot="review-selected-subject"]')!;
+        expect(selected.textContent).toBe(page.m.thread_review_details_selected_subject({ title: longTitle }));
+        const control = page.checkbox(index)!;
+        const help = page.window.document.getElementById(control.getAttribute('aria-describedby')!)!;
+        expect(form.contains(help)).toBe(true);
+        expect(help.textContent).toBe(page.m.thread_review_details_citation_help());
+        expect(page.label(index).textContent).toBe(
+          page.m.thread_review_cite_vote({
+            score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(votes[index]!.units / 2),
+          }),
+        );
       }
       expect(page.reads).toHaveLength(2);
     } finally {

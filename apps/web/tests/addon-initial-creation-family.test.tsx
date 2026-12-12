@@ -1,4 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
+import { chooseSelect, selectOptions } from './support/select';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,17 +13,12 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-// Authored UNRUN: mounted actual components and canonical HTTP fixtures, with explicit failure seams.
-// Widths express review intent; DOM assertions are not geometry, native, SSR or physical growth proof.
-// Cost: one frame/action around already bounded facts, O(supplied rows/text), constant overhead per group.
-// Staging adds zero IO; the 1/8/32 witness preserves the metadata-pair/write/reader request count.
-// Existing shared reference-choice enumeration remains unchanged; no hidden population traversal is added.
 test('add-on initial creation preserves explicit bases, independent corrections, evidence and exact creation ownership', async () => {
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/addon' });
   const extraIO: string[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -42,10 +39,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       extraIO.push(String(input));
       throw new Error('Initial creation presentation must not acquire data');
     }) as typeof fetch,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
   const { AddonProfile } = await import('../src/features/catalogue/addon-profile-view');
@@ -59,7 +53,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
   const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as HTMLElement;
@@ -129,16 +123,27 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     await input(scope.querySelector('input[id="create-label-0"]')!, label);
     await input(scope.querySelector('input[id="create-language-0"]')!, 'en');
   }
-  async function add(property: string, scope: HTMLElement = host) {
-    await act(async () =>
-      user.selectOptions(within(group(scope)).getByRole('combobox', { name: m.character_add_fact() }), property),
-    );
+  const release = addonProfileFixture().release;
+  const propertyName = (id: string) => pageText(release.properties[id]!.labels, 'en').text;
+  const fieldPicker = (scope: HTMLElement = host) =>
+    within(group(scope)).getByRole('combobox', { name: m.character_add_fact() });
+  async function chooseWork() {
+    const picker = within(group()).getByRole('combobox', { name: m.addon_base() });
+    await act(async () => user.type(picker, 'Harbor'));
+    const body = within(window.document.body as unknown as HTMLElement);
+    const list = await body.findByRole('listbox');
+    const option = await within(list).findByText('Harbor');
+    await act(async () => user.click(option));
+    await waitFor(() => expect(group().textContent).toContain(m.addon_base_draft_note()));
+  }
+  async function add(property: string, scope: HTMLElement = host, label = propertyName(property)) {
+    await chooseSelect(fieldPicker(scope), label);
     await act(async () => user.click(within(group(scope)).getAllByRole('button', { name: m.correction_add() })[0]!));
     return rows(scope).at(-1)!;
   }
   async function part(row: HTMLElement, label: string, property: string) {
     const select = within(row).getByRole('combobox', { name: label });
-    await act(async () => user.selectOptions(select, property));
+    await chooseSelect(select, propertyName(property));
     await click(m.correction_add(), select.closest('[data-slot="field"]')!.parentElement!);
   }
   function direct(
@@ -184,35 +189,23 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       expect(host.querySelectorAll('h1')).toHaveLength(0);
       const frame = group();
       expect(frame.getAttribute('aria-label')).toBe(m.game_profile_initial());
-      expect(frame.className).toContain('group relative isolate');
-      expect(frame.className).toContain('min-w-0');
-      expect(frame.className).toContain('[overflow-wrap:anywhere]');
-      expect(frame.className).not.toMatch(/bg-card|border-border|truncate|line-clamp/);
-      expect(frame.querySelector('fieldset > legend')?.textContent).toBe(m.game_profile_initial());
       expect(frame.closest('form')).toBe(forms()[0]!);
       expect(rows()).toHaveLength(0);
       expect(searches).toBe(0);
-      const action = within(frame).getByRole('button', { name: m.addon_use_base() });
-      expect(action.getAttribute('type')).toBe('button');
-      expect(action.className).toContain('min-h-11');
-      expect(action.className).toContain('min-w-11');
-      expect(action.className).toContain('md:pointer-fine:min-h-8');
-      expect(action.className).toContain('whitespace-normal');
-      expect(action.className).toContain('focus-visible:outline-2');
-      action.focus();
-      await act(async () => user.keyboard('{Enter}'));
-      expect(rows()).toHaveLength(1);
-      expect(within(frame).queryByRole('button', { name: m.addon_use_base() })).toBeNull();
-      // No action remains to insert a second identical supplied native base.
-      const baseRow = rows()[0]!;
-      expect(baseRow.querySelector('h2')?.textContent).toBe(
-        pageText(read.release.properties[addonBase]!.labels, 'en').text,
-      );
-      await click(m.recipe_remove_field(), baseRow);
+      expect(fixture.calls).toHaveLength(baseline);
+      await chooseWork();
+      expect(within(frame).queryByRole('heading', { name: m.addon_base_context_title() })).toBeNull();
       expect(rows()).toHaveLength(0);
-      await click(m.addon_use_base());
-      expect(rows()).toHaveLength(1);
-      expect(within(frame).queryByRole('button', { name: m.addon_use_base() })).toBeNull();
+      await click(m.recipe_remove_field(), frame);
+      const removal = within(frame).getByRole('group', {
+        name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
+      });
+      await click(m.recipe_remove_field(), removal);
+      expect(within(frame).getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
+      await chooseWork();
+      expect(fixture.calls.slice(baseline).filter((call) => call.path === `/v1/subjects/${addonWorkId}`)).toHaveLength(2);
+      expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+      const checked = fixture.calls.length;
       await terms();
       const description = '追加作品の説明 — 설명 — وصف '.repeat(6);
       await input(host.querySelector('input[id="create-description-0"]')!, description);
@@ -238,7 +231,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       const url = `https://example.org/evidence/${'NorthernLights'.repeat(40)}?language=ja`;
       await input(within(platform).getByRole('textbox', { name: m.correction_url() }), url);
       expect((within(platform).getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement).value).toBe(url);
-      expect(fixture.calls).toHaveLength(baseline);
+      expect(fixture.calls).toHaveLength(checked);
       await confirm();
       await until(() => !!within(host).queryByRole('link', { name: m.catalogue_create_open() }));
       const item = commands[0]!.item as GameItem;
@@ -266,18 +259,18 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       ]);
       expect(created.at(-1)).toMatchObject({ id: addonCreatedId, reader: { state: 'ready' } });
       expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
-      expect(fixture.calls.length - baseline).toBe(4); // metadata pair, one write, exact public reader
-      expect(searches).toBe(1);
+      expect(fixture.calls.length - checked).toBe(4); // metadata pair, one write, exact public reader
+      expect(Object.keys(item.statements).sort()).toEqual([addonBase, 'schema:gamePlatform'].sort());
     }
 
-    // Supplied work is context, never an automatic assertion; absent work exposes no supplied-base action.
+    // A route suggestion never becomes an assertion without an explicit choice.
     for (const supplied of [true, false]) {
       const fixture = addonProfileFixture();
       const read = await fixture.transport.load(supplied ? { work: addonWorkId } : {});
       if (!read.ok) throw new Error('Expected creation read');
       await render(direct(read, fixture.transport));
       await until(() => forms().length === 1);
-      expect(!!within(host).queryByRole('button', { name: m.addon_use_base() })).toBe(supplied);
+      expect(!!within(host).queryByRole('heading', { name: m.addon_base_context_title() })).toBe(supplied);
       await terms();
       await confirm();
       await until(() => !!within(host).queryByRole('link', { name: m.catalogue_create_open() }));
@@ -297,9 +290,9 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     host.dir = 'rtl';
     await render(direct({ ...localizedRead, release: localizedRelease }, localized.transport));
     await until(() => forms().length === 1);
-    const choice = within(group()).getByRole('option', { name: localizedName });
-    expect(choice.getAttribute('lang')).toBe('ar');
-    const localizedRow = await add('schema:gamePlatform');
+    const choice = (await selectOptions(fieldPicker())).find((option) => option.textContent === localizedName);
+    expect(choice?.getAttribute('lang')).toBe('ar');
+    const localizedRow = await add('schema:gamePlatform', host, localizedName);
     const localizedHeading = within(localizedRow).getByRole('heading', { name: localizedName });
     expect(localizedHeading.getAttribute('lang')).toBe('ar');
     expect(localizedHeading.textContent).toBe(localizedName);
@@ -364,18 +357,15 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     // Released multiplicity and target admission come from the real controls, not fixture-only commands.
     await render(direct(read, pair.transport));
     await until(() => forms().length === 1);
-    const select = within(group()).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement;
-    expect(
-      [...select.options]
-        .filter((option) => option.value)
-        .map((option) => option.value)
-        .sort(),
-    ).toEqual(addonFields(read.release).sort());
+    const offered = async () => (await selectOptions(fieldPicker())).map((option) => option.textContent);
+    const initial = await offered();
+    expect(initial).not.toContain(propertyName(addonBase));
+    for (const property of addonFields(read.release).filter((id) => id !== addonBase))
+      expect(initial).toContain(propertyName(property));
     await add('schema:url');
-    expect([...select.options].some((option) => option.value === 'schema:url')).toBe(false);
+    expect(await offered()).not.toContain(propertyName('schema:url'));
     await add('schema:sameAs');
-    expect([...select.options].some((option) => option.value === 'schema:sameAs')).toBe(true);
-    expect([...select.options].some((option) => option.value === 'schema:name')).toBe(false);
+    expect(await offered()).toContain(propertyName('schema:sameAs'));
     const citationRow = rows()[1]!;
     for (let index = 0; index < 16; index++) await click(m.correction_add_reference(), citationRow);
     expect(
@@ -387,8 +377,8 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       (property) => property !== addonBase,
     );
     await render(direct({ ...read, release: ineligible }, pair.transport));
-    await until(() => !!within(host).queryByRole('button', { name: m.addon_use_base() }));
-    expect((within(host).getByRole('button', { name: m.addon_use_base() }) as HTMLButtonElement).disabled).toBe(true);
+    await until(() => host.textContent!.includes(m.addon_base_withdrawn()));
+    expect((within(group()).getByRole('combobox', { name: m.addon_base() }) as HTMLInputElement).disabled).toBe(true);
 
     // Supplied-data growth at the real 32-row maximum: no lookups, refill or population traversal.
     for (const count of [1, 8, 32]) {
@@ -409,9 +399,6 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       expect(rows()).toHaveLength(count);
       expect(fixture.calls).toHaveLength(baseline);
       if (count === 32) {
-        await act(async () =>
-          user.selectOptions(within(group()).getByRole('combobox', { name: m.character_add_fact() }), 'schema:sameAs'),
-        );
         expect(
           (within(group()).getAllByRole('button', { name: m.correction_add() })[0] as HTMLButtonElement).disabled,
         ).toBe(true);
@@ -430,6 +417,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     if (!refreshRead.ok) throw new Error('Expected refresh read');
     const addresses: unknown[] = [];
     const refreshCommands: CreateSubjectCommand[] = [];
+    let refuseRefresh = true;
     await render(
       direct(refreshRead, {
         ...refresh.transport,
@@ -444,7 +432,8 @@ test('add-on initial creation preserves explicit bases, independent corrections,
         },
         load: async (address) => {
           addresses.push(address);
-          return { ok: false, reason: 'denied' };
+          if (refuseRefresh) return { ok: false, reason: 'denied' };
+          return refresh.transport.load(address);
         },
       }),
     );
@@ -454,10 +443,14 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     await input(within(fact).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirm();
     await until(() => host.textContent!.includes(m.catalogue_create_unavailable()));
-    expect(forms()).toHaveLength(0);
+    const submit = await within(host).findByRole('button', { name: m.catalogue_create_submit() });
+    expect(submit).toHaveProperty('disabled', true);
     expect(addresses).toEqual([{ work: addonWorkId }]);
-    await click(m.catalogue_create_retry());
-    await until(() => forms().length === 1);
+    refuseRefresh = false;
+    await click(m.correction_reload());
+    await until(() => submit.isConnected && !submit.matches(':disabled'));
+    expect(addresses).toEqual([{ work: addonWorkId }, { work: addonWorkId }]);
+    expect(within(host).queryByRole('button', { name: m.correction_reload() })).toBeNull();
     expect((host.querySelector('input[id="create-label-0"]') as HTMLInputElement).value).toBe('Northern lights');
     expect((within(rows()[0]!).getByRole('textbox', { name: m.correction_value() }) as HTMLInputElement).value).toBe(
       'ja',
@@ -512,7 +505,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       await until(() => forms().length === 1);
       await terms();
       if (scenario === 'uncertain') {
-        await click(m.addon_use_base());
+        await chooseWork();
         const optional = await add('schema:inLanguage');
         await input(within(optional).getByRole('textbox', { name: m.correction_value() }), 'ja');
       }
@@ -548,7 +541,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
             state === 'concealed' ? m.catalogue_create_concealed() : m.catalogue_create_reader_unavailable(),
           );
           const before = fixture.calls.length;
-          await click(m.catalogue_create_retry());
+          await click(m.catalogue_retry_loading_result());
           expect(fixture.calls.length - before).toBe(1);
           expect(fixture.calls.at(-1)!.path).toBe(`/v1/subjects/${addonCreatedId}`);
         }
@@ -582,9 +575,6 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

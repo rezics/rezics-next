@@ -324,13 +324,16 @@ describe('mounted Kernel OpenAPI', () => {
   test('the mounted Kernel publishes closed review and immediate-parent context without losing reaction fields', () => {
     expect(paths['/v1/libraryShelfScorePreparation'].post.operationId).toBe('library_shelf_score.prepare');
     const page = paths['/v1/feedItems'].get.responses['200'].content['application/json'].schema;
-    const state = (schema: any, name: string) =>
-      schema.anyOf.find((entry: any) => entry.properties?.state?.const === name).properties;
+    const variant = (schema: any, state: string) => {
+      const match = schema.anyOf.find((entry: any) => entry.properties?.state?.const === state);
+      if (!match) throw new Error(`Missing feed variant for state ${state}`);
+      return match;
+    };
+    const state = (schema: any, name: string) => variant(schema, name).properties;
     const personal = page.properties.viewerPersonalActions;
-    const rows = state(personal, 'current').rows;
-    expect(personal.anyOf.find((entry: any) => entry.properties.state.const === 'current').additionalProperties).toBe(
-      false,
-    );
+    const current = variant(personal, 'current');
+    const rows = current.properties.rows;
+    expect(current.additionalProperties).toBe(false);
     expect(rows.maxItems).toBe(100);
     expect(state(rows.items.properties.actions, 'current').allowed.type).toBe('array');
     expect(state(personal, 'unavailable').reason.enum).toContain('response_limit');

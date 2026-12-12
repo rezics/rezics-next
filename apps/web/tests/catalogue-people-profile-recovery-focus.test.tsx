@@ -96,7 +96,7 @@ test('People correction focus stays current and profile creation keeps authority
     reload().focus();
     await act(async () => user.keyboard('{Enter}'));
     await settle(() => failure({ ok: false, reason: 'unavailable' }));
-    const retry = within(host).getByRole('button', { name: m.correction_retry() });
+    const retry = within(host).getByRole('button', { name: m.candidate_reload() });
     expect(window.document.activeElement).toBe(retry);
 
     const moved = next();

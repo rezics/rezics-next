@@ -117,16 +117,8 @@ test('directory, organization, account and recovery retain independent phone con
       if (control.matches(':disabled')) continue;
       control.focus();
       expect(window.document.activeElement).toBe(control);
-      if (control.matches('[data-slot="list-row-link"]')) continue;
-      expect(control.classList.contains('min-h-11')).toBe(true);
-      expect(control.classList.contains('whitespace-normal')).toBe(true);
-      expect(control.classList.contains('wrap-anywhere')).toBe(true);
-      if (control.tagName === 'BUTTON') expect(control.classList.contains('h-auto')).toBe(true);
-      else expect(control.className).toContain('focus-visible:outline-2');
     }
     expect(host.querySelectorAll('h1')).toHaveLength(1);
-    for (const heading of host.querySelectorAll('h2'))
-      expect(heading.getAttribute('data-content-item-slot')).toBe('title');
   };
   try {
     // One connected view walk: use the actual emitted destination to choose the next supplied page.
@@ -259,10 +251,14 @@ test('directory, organization, account and recovery retain independent phone con
     await mount(<AccountManagementPage page={projected(automation.id, detail)} retry={retry} />);
     expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
     expect(host.querySelector('[data-management-feed="membersCursor"] input[type="search"]')).toBeTruthy();
+    const stale = projected(organization.id, self);
+    if (stale.state !== 'ready' || !stale.authNavigation) throw new Error('Expected management actions');
+    stale.authNavigation.actions.rename = { state: 'available', href: 'https://auth.example.test/account/rename' };
+    await mount(<AccountManagementPage page={stale} retry={retry} />);
+    expect(host.querySelector('a[href*="/account/rename"], a[href*="/organizations/members"]')).toBeNull();
     await follow('/en/accounts');
     await follow(managementHref(human, cursors));
     expect(text()).toContain(inventory.account.displayName!);
-    expect(text()).toContain(m.managed_options_guidance());
     expect(text()).toContain(m.managed_operation_status());
     link('https://auth.example.test/account/delete');
     link('/en/settings#profile');
@@ -329,9 +325,16 @@ test('directory, organization, account and recovery retain independent phone con
           expect(host.querySelector('a[href="https://auth.example.test/organizations/new"]')).toBeNull();
         }
         for (const next of [null, 'sparse-next']) {
-          const empty = { ...inventory, organizations: { state: 'ready' as const, items: [], next } };
+          const empty = {
+            ...inventory,
+            organizations: { state: 'ready' as const, items: [], next },
+            responsibilities: { items: [], next },
+          };
           await mount(directory(ready(empty)));
           expect(text()).toContain(next ? m.managed_no_current_page() : m.managed_no_organizations());
+          expect(text()).toContain(
+            next ? m.settings_managed_no_responsibilities_page() : m.managed_no_responsibilities(),
+          );
         }
         await mount(directory(ready({ ...inventory, organizations: { state: 'preparing', items: [], next: null } })));
         expect(text()).toContain(m.managed_preparing_text());

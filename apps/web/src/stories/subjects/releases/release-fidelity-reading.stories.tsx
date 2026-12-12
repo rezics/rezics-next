@@ -1,4 +1,4 @@
-import { chooseSelectOptionByName } from '../../select-option';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';

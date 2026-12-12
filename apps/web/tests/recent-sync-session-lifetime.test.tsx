@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -55,17 +56,17 @@ const [{ sessionQuery }, { useRecentSearchSyncAdapter }, { RecentSearchBinding }
 
 test('same-account session replacement retires late work and resumes its pending visit with current reads', async () => {
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    },
+    { preserveWritability: true },
+  );
   client = new QueryClient();
   const values = new Map<string, string>();
   const storage = {
@@ -155,8 +156,7 @@ test('same-account session replacement retires late work and resumes its pending
     expect(published).not.toContain('Stale old session');
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     client.clear();
   }
 });

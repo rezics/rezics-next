@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
@@ -161,8 +162,9 @@ test('refused readings retire markup and callbacks, recovery retains sealed draf
     }
     elsewhere.remove();
     await settle(() => button(m.relation_open()).click());
-    await act(async () =>
-      user.selectOptions(within(host).getByRole('combobox', { name: m.relation_property() }), 'rezics:storyArc'),
+    await chooseSelect(
+      within(host).getByRole('combobox', { name: m.relation_property() }),
+      fixture.release.properties['rezics:storyArc']!.labels.en!,
     );
     await settle(() =>
       [...host.querySelectorAll('button')].find((node) => node.textContent === m.relation_edit_existing())!.click(),
@@ -293,7 +295,7 @@ test('refused readings retire markup and callbacks, recovery retains sealed draf
     const posts = () => fixture.creation.calls.filter((call) => call.method === 'POST').length;
     expect(posts()).toBe(1);
     fixture.creation.setScenario('ready');
-    await settle(() => button(m.catalogue_create_retry()).click());
+    await settle(() => button(m.catalogue_retry_loading_result()).click());
     const continuation = [...host.querySelectorAll('a')].find((node) => node.textContent === m.story_arc_continue())!;
     expect(continuation.href).toContain(`/subjects/${storyArcCreatedId}/a-real-arc/story-arc`);
     await settle(() => continuation.click());

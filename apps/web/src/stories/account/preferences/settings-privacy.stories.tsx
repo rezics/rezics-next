@@ -14,7 +14,7 @@ import type {
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Account/Preferences/Collection Privacy',
@@ -171,7 +171,6 @@ export const Collections: Story = {
     const view = within(canvasElement);
     const link = await view.findByRole('link', { name: initial.title });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${encodeURIComponent(initial.id)}`);
-    await expect(view.getByText(m.rwcollectionprivacy_scope(), { exact: false })).toBeVisible();
     const select = view.getByRole('combobox', { name: m.settings_privacy_visibility_label() });
     await expect(select).toHaveTextContent(m.settings_privacy_public());
     await expect(select).toHaveAccessibleDescription(
@@ -186,7 +185,7 @@ export const PublicChangedPrivate: Story = {
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
     await view.findByText(m.settings_saved());
-    await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_private() }));
+    await view.findByText(m.settings_privacy_private_text());
   },
 };
 export const PendingSave: Story = {

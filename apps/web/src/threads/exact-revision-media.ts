@@ -1,3 +1,4 @@
+import { previewUploads } from '@rezics/document';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import {
   DOCUMENT_MEDIA_LIMIT,
@@ -27,6 +28,7 @@ export function revisionDocumentImageIds(revisions: readonly RevisionImageSource
     const declared = new Set(revision.mediaIds);
     const visit = (node: DocumentNode) => {
       if (ids.size === DOCUMENT_MEDIA_LIMIT) return;
+      for (const id of previewUploads(node)) if (ids.size < DOCUMENT_MEDIA_LIMIT && declared.has(id)) ids.add(id);
       if (node.type === 'image' && typeof node.attrs?.src === 'string' && declared.has(node.attrs.src))
         ids.add(node.attrs.src);
       for (const child of node.content ?? []) {

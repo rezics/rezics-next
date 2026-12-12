@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -19,20 +20,10 @@ test('Following uses shared item headings and independent native actions while p
   );
   const window = new Window({ url: 'https://site.test/en/library/following', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
     FocusEvent: window.FocusEvent,
@@ -40,14 +31,7 @@ test('Following uses shared item headings and independent native actions while p
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
     scrollTo: window.scrollTo.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -177,7 +161,7 @@ test('Following uses shared item headings and independent native actions while p
     expect(heading.lang).toBe('ja');
     expect(heading.closest('[aria-hidden="true"]')).toBeNull();
     expect(heading.tabIndex).toBe(-1);
-    expect(rows[0]!.querySelectorAll('a')).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll('a')).toHaveLength(1);
     expect(rows[0]!.querySelector('a a, a button, h2 a')).toBeNull();
     expect(rows[2]!.querySelector('a')?.getAttribute('href')).toBe(
       `/en/collections/${encodeURIComponent(collection.target!.id)}`,
@@ -275,9 +259,6 @@ test('Following uses shared item headings and independent native actions while p
     write.mockRestore();
     edgeRead.mockRestore();
     await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

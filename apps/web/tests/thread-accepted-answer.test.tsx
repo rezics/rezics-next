@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { Window } from 'happy-dom';
@@ -95,23 +96,13 @@ async function withReader(
   { signedIn = true, otherOwnerToken }: { signedIn?: boolean; otherOwnerToken?: string } = {},
 ) {
   const browser = new Window({ url: 'https://site.test/en/threads/question', width: 390, height: 900 });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
+  const restoreDomGlobals = installReactGlobals(browser, {
     location: browser.location,
-    HTMLElement: browser.HTMLElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
     MutationObserver: browser.MutationObserver,
     ResizeObserver: browser.ResizeObserver,
     scrollTo: browser.scrollTo.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const originals = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => start);
@@ -210,10 +201,7 @@ async function withReader(
     router.history.destroy();
     client.clear();
     write.mockRestore();
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 }

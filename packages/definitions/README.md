@@ -4,6 +4,10 @@ The immutable definition catalogue release format stored by the kernel. This pac
 exports the release types, the JSON Schema 2020-12 document at
 `@rezics/definitions/schema/release.json`, and pure validation and digest functions.
 
+The `schema:image` property admits optional role, focal point and zoom qualifiers. See
+[Subject artwork for Post previews](../../services/kernel/src/semantic/README.md#subject-artwork-for-post-previews)
+for selection, disclosure and the conditions for reusing a media reference.
+
 The root export's `browser` condition provides release types, constants, `valueSchema`,
 the pure `languageRanges`/`chooseLabel` policy and the synchronous `releaseDigest`, with the same canonical UTF-8 SHA-256 identity as
 the native entry. The `/bundled` browser export provides the compiled `bundledRelease`

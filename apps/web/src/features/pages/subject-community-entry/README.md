@@ -102,9 +102,8 @@ Decision: remote placement forwards the original launcher `GOAL_TASK_ID`, `GOAL_
 `GOAL_ACCEPTANCE_REQUIRES` into that walk command without rewriting recorded argv. Walk stacks cap OpenSearch at
 128m without mmap, give Postgres 384m and OpenSearch 768m docker ceilings so volume file cache cannot fill the 6 GiB
 run slice, and start Kernel HTTP without bun --smol and without `--watch` so catalogue subject create has heap.
-Waiters stay --smol. Native Auth and Kernel stay up for persona/seed;
-Web, Auth pages, Playwright and the one-worker pool start after seed, with issuer JWKS forwarded through native Auth
-until the pages bind. A failed seed reports the public HTTP status, code and type. The runner emits allowlisted
+The walk host provisions the developer account and starts native Auth and Kernel. The seed uses those services.
+Web, Auth pages and Playwright start after seed. The issuer forwards JWKS requests to native Auth until the pages bind. A failed seed reports the public HTTP status, code and type. The runner emits allowlisted
 Import Catalogue diagnostics and retains the full stack log in the private walk directory. Anonymous locale
 and viewport captures share one Chromium with separate contexts. The signed-in session uses a second browser.
 Concurrent remote-check walks share `/tmp/rezics-walk-stacks` and skip Docker-published or already-allocated slot ports.
@@ -117,13 +116,12 @@ parents keep Kernel, Postgres and dump modules off their waiter graphs; walk set
 and the Auth host writes frontend bindings after assemble. The walk parent sets `REZICS_WALK_SMOL` so database/search/setup use bun --smol,
 leftover Docker teardown never throws, and each walk/seed/browser phase asks the slice to reclaim inactive file cache.
 Launch the walk itself with `bun --smol` so the parent module graph shares that heap.
-`persona` reuses the host-written `seed.env` rather than assembling a second Auth+Kernel composition; issuer forwarding
-keeps POST bodies so seed sign-in reaches native Auth. The walk `start` waiter runs under bun --smol and fails if Host or Kernel exits before the walk
+The seed reads the host's `seed.env`. Issuer forwarding keeps POST bodies so seed sign-in reaches native Auth. The walk `start` waiter runs under bun --smol and fails if Host or Kernel exits before the walk
 signal, reprinting the stack log on start death and on a failed journey; Playwright and the Kernel client are imported only after seed.
 
-Decision: existing summary-family, current-visit, entry-return and contribution-actions host tests pin this journey;
-no extra stories. Region unit tests live in `subject-community-entry-region.test.ts` so Bun transpile does not share
-an output path with the render test. The seeded walk's VNDB release scan must fit the pinned dump; importer fidelity tests pin those
+[Subject community entry](../../../../tests/subject-community-entry.test.tsx) checks native policy and
+request scope through the mounted review action. The [return cases](../../../../tests/subject-community-entry-return.test.ts)
+cover signed-out and Realm destinations. The seeded walk's VNDB release scan must fit the pinned dump; importer fidelity tests pin those
 table budgets and the contract overflow error. The live ESM source-set owner binds itself into History so catalogue
 create shares the command maps that Subject writes began.
 

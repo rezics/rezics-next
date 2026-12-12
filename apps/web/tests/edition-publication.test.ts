@@ -68,6 +68,7 @@ async function fixture() {
         return Response.json(sourceStatus === 200 ? { post: revision } : { code: 'not_found' }, {
           status: sourceStatus,
         });
+      if (path === '/v1/media/presentations') return Response.json({ images: [] });
       if (path === '/v1/viewerActions') {
         const resource = (inputBody as { resources: { type: string; id: string }[] }).resources[0]!;
         return Response.json({
@@ -605,8 +606,10 @@ test('Current native media in exact authored edition creation and resumed draft 
   const controller = new EditionPublicationController(native.api, () => 'media-preview-create');
   await controller.select(identity);
   expect(controller.snapshot().source?.body).toEqual(native.revision.body);
-  // This checkout has no original reusable media producer. It must not substitute uploader GETs or guessed facts.
-  expect(controller.snapshot().source?.media).toEqual({ kind: 'unavailable' });
+  expect(native.calls.filter((call) => call.path === '/v1/media/presentations').map((call) => call.body)).toEqual([
+    { ids: [imageId] },
+  ]);
+  expect(controller.snapshot().source?.media).toEqual({ kind: 'ready', images: [] });
   expect(controller.snapshot().failure).toBeNull();
   controller.chooseSubject(subject);
   await controller.create();
@@ -622,7 +625,8 @@ test('Current native media in exact authored edition creation and resumed draft 
       .slice(before)
       .every((call) => call.path === `/v1/contentEditions/${editionId}` || call.path === '/v1/viewerActions'),
   ).toBe(true);
-  expect(native.calls.some((call) => /\/media\/[^/]+$|\/revision$|\/posts\/[^/]+$/.test(call.path))).toBe(false);
+  expect(native.calls.filter((call) => call.path.startsWith('/v1/media/'))).toHaveLength(1);
+  expect(native.calls.some((call) => /\/revision$|\/posts\/[^/]+$/.test(call.path))).toBe(false);
 });
 
 test('a changed source clears images synchronously and late media cannot replace the selected version', async () => {

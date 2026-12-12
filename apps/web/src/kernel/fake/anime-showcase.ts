@@ -30,6 +30,7 @@ import {
   animeSubjectRead,
   animeSummary,
   animeSynopsisDocument,
+  animeSynopsisChoices,
   filmStills,
   isAnimeShowcase,
 } from '../fixtures/anime-showcase';
@@ -45,7 +46,7 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 type AnimeFailure = 'failure' | 'failed-episodes' | 'failed-counts' | 'failed-own-reaction' | 'failed-listings';
-export type AnimeScenario = 'rich' | AnimeFailure | 'withheld-episodes' | 'withheld-cover';
+export type AnimeScenario = 'rich' | 'synopses' | AnimeFailure | 'withheld-episodes' | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
 let failureShown = false;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
@@ -260,7 +261,7 @@ export function animeShowcasePage(
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
-      const body = animePageSubjectRead(id, locale, context.id);
+      const body = animePageSubjectRead(id, locale, context.id, scenario === 'synopses');
       const cover = body.summary?.cover;
       const summary =
         scenario === 'withheld-cover' && id === animeSpecial.id && cover
@@ -463,13 +464,17 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!isAnimeShowcase(id)) return;
       const context = new URL(request.url).searchParams.get('context') ?? animeGlobal;
-      return { status: 200, ...animeSubjectRead(id, language(request), context) };
+      return { status: 200, ...animeSubjectRead(id, language(request), context, scenario === 'synopses') };
     },
   },
   {
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
     story: ({ match }) => {
+      if (scenario === 'synopses') {
+        const choice = animeSynopsisChoices.find(({ document }) => document.id === match?.[1]);
+        if (choice) return { status: 200, document: choice.document };
+      }
       if (match?.[1] === animeId(90)) return { status: 200, document: animeSynopsisDocument() };
       if (match?.[1] === animeId(94)) return { status: 200, document: animeSynopsisDocument(animeSpecial.id) };
     },

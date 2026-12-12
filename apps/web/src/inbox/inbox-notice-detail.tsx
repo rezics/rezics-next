@@ -83,6 +83,7 @@ export function InboxNoticeDetailView({
     content.initials,
   );
   const context = inboxTargetContext(notice.target);
+  const summary = inboxNoticeSummary(notice);
   const reason = inboxNoticeReason(notice, !!destination);
   const date = new Date(notice.createdAt);
   const timeLabel = Number.isFinite(date.getTime())
@@ -106,7 +107,7 @@ export function InboxNoticeDetailView({
                 id="inbox-notice-heading"
                 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight wrap-anywhere"
               >
-                {inboxNoticeSummary(notice)}
+                {summary}
               </h1>
               <div className="mt-5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -117,59 +118,59 @@ export function InboxNoticeDetailView({
                     fallbackClassName="mt-1 shrink-0 text-muted-foreground"
                     notice={notice}
                   />
-                  <div className="min-w-0">
-                    <p className="wrap-anywhere font-medium">{actorPresentation.label}</p>
-                    {actorPresentation.handle ? (
-                      <p className="wrap-anywhere text-sm text-muted-foreground">@{actorPresentation.handle}</p>
-                    ) : actorPresentation.unavailable ? (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {m.inbox_notice_actor_unavailable()}
-                      </p>
+                  <p className="min-w-0 wrap-anywhere font-medium">
+                    <bdi>{actorPresentation.label}</bdi>
+                    {actorPresentation.handle && actorPresentation.label !== `@${actorPresentation.handle}` ? (
+                      <bdi className="ms-2 inline-block text-sm font-normal text-muted-foreground">
+                        @{actorPresentation.handle}
+                      </bdi>
                     ) : null}
-                  </div>
+                  </p>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground">{m.inbox_notice_event_time()}</p>
-                  <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>
-                    {timeLabel}
-                  </time>
-                </div>
+                <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>
+                  <span className="sr-only">{m.inbox_notice_event_time()} </span>
+                  {timeLabel}
+                </time>
               </div>
             </header>
 
-            <section className="mt-5 max-w-prose">
-              <h2 className="text-sm font-semibold text-muted-foreground">{m.inbox_notice_context()}</h2>
-              {notice.target.state === 'available' && context ? (
-                <p className="mt-2 wrap-anywhere leading-relaxed">{context}</p>
-              ) : (
-                <p role="status" className="mt-2 text-sm text-muted-foreground">
-                  {m.inbox_notice_target_unavailable()}
+            {context ? (
+              context !== summary && (
+                <p className="mt-3 max-w-prose wrap-anywhere leading-relaxed">
+                  <span className="sr-only">{m.inbox_notice_context()} </span>
+                  <bdi>{context}</bdi>
                 </p>
-              )}
-            </section>
+              )
+            ) : (
+              <p role="status" className="mt-3 text-sm text-muted-foreground">
+                {m.inbox_notice_target_unavailable()}
+              </p>
+            )}
           </div>
 
           <div className="min-w-0 space-y-5">
-            <section
-              aria-label={m.inbox_notice_destination()}
-              className="flex min-w-0 flex-wrap items-start gap-2 border-y py-4"
-            >
-              {acknowledgement}
-              {destination ? (
-                <a
-                  ref={continuationRef}
-                  href={destination}
-                  className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
-                >
-                  <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
-                  <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
-                </a>
-              ) : (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.inbox_notice_destination_unavailable()}
-                </p>
-              )}
-            </section>
+            {destination || acknowledgement || context ? (
+              <section
+                aria-label={m.inbox_notice_destination()}
+                className="flex min-w-0 flex-wrap items-start gap-2 border-y py-4"
+              >
+                {acknowledgement}
+                {destination ? (
+                  <a
+                    ref={continuationRef}
+                    href={destination}
+                    className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+                  >
+                    <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
+                    <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
+                  </a>
+                ) : context ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {m.inbox_notice_destination_unavailable()}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
             {reason ? (
               <section className="max-w-prose text-sm">
                 <h2 className="font-semibold">{m.inbox_notice_reason_heading()}</h2>

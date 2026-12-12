@@ -7,7 +7,7 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 import { AppShell } from '../../../shell/shell';
 import { pagePaths, PatternStory } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Review on Subject Page',

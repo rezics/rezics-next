@@ -8,7 +8,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { ReviewJourney } from './review-journey';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { pickText } from '@rezics/composition';
 import { languageName } from '../../../subject/language';
 
@@ -76,7 +76,6 @@ export const Loaded: Story = {
     const candidate = await canvas.findByRole('checkbox');
     const entry = within(candidate.closest('li')!);
     expect(entry.getByText(m.prq_accepted())).toBeVisible();
-    expect(canvas.getAllByText(m.prq_accepted())).toHaveLength(3);
     const actions = canvas.getByText(m.prq_actions_current(), { exact: false });
     expect(actions).not.toHaveTextContent(m.candidate_accept());
     expect(actions).toHaveTextContent(m.candidate_reject());

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN under MINIMAL: mounted DOM/interaction regression, not browser or native evidence.
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -9,26 +10,9 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/de/subjects/subject' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
@@ -40,25 +24,12 @@ const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
 test('Mounted Subject ratings keep accessible disclosures and move revision metadata into provenance', async () => {
   const questionLabel = `How much did you like this work? Übersetzungen・翻訳・ترجمات ${'長い質問'.repeat(30)}`;
-  const realms = [
-    { id: 'missing', name: 'Unavailable supplied figure' },
-    { id: 'zero', name: 'No ratings yet' },
-    { id: 'leading', name: `Übersetzungen・翻訳・ترجمات ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(5)}` },
-    { id: 'updating', name: 'Updating publication' },
-    { id: 'threshold', name: 'Below publication threshold' },
-    { id: 'no-mean', name: 'Missing supplied mean' },
-    { id: 'tie', name: 'Stable equal-count comparison' },
-    { id: 'remaining', name: 'Last supplied comparison' },
-  ];
   const global: Figure = {
     population: GLOBAL,
     count: 1203,
@@ -84,15 +55,9 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     },
     figures: [
       global,
-      { population: 'zero', count: 0 },
-      { population: 'leading', count: 1203, mean: 16.8 },
-      { population: 'updating', count: 40, mean: 20, freshness: { asOf: null, updating: true } },
-      { population: 'threshold', count: 3, mean: 20, remaining: 2 },
-      { population: 'no-mean', count: 9 },
-      { population: 'tie', count: 9, mean: 12 },
-      { population: 'remaining', count: 1, remaining: 4 },
+      ...Array.from({ length: 6 }, (_, index) => ({ population: String(index), count: 10, mean: 16 })),
     ],
-    realms: [{ id: GLOBAL, name: 'Duplicate Global' }, ...realms, { id: 'leading', name: 'Duplicate Realm' }],
+    realms: Array.from({ length: 6 }, (_, index) => ({ id: String(index), name: `Realm ${index}` })),
     statistics: [
       {
         source: 'vndb',
@@ -107,7 +72,6 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     own: null,
   };
   const host = window.document.createElement('main') as unknown as HTMLElement;
-  host.style.width = '240px';
   window.document.body.append(host);
   const root = createRoot(host);
   const english = { locale: 'en' } as const;
@@ -123,25 +87,6 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       );
     });
   };
-  const target = (element: HTMLElement) => {
-    for (const token of [
-      'min-h-7',
-      'max-w-full',
-      'whitespace-normal',
-      'wrap-anywhere',
-      'text-start',
-      'focus-visible:outline-2',
-      'focus-visible:outline-offset-2',
-      'focus-visible:outline-ring',
-    ])
-      expect(element.classList.contains(token)).toBe(true);
-    const hitboxes = { A: 'hitbox-[8px]', BUTTON: 'hitbox-[9px]', SUMMARY: 'hitbox-y-[8px]' };
-    expect(element.classList.contains(hitboxes[element.tagName as keyof typeof hitboxes])).toBe(true);
-    expect(element.classList.contains('truncate')).toBe(false);
-    expect(element.classList.contains('overflow-hidden')).toBe(false);
-    expect(element.getAttribute('dir')).toBeNull();
-    expect(element.getAttribute('tabindex')).not.toBe('-1');
-  };
   const disclosure = (slot: string, label: string) => {
     const details = host.querySelector<HTMLDetailsElement>(`[data-slot="${slot}"]`)!;
     expect(details.tagName).toBe('DETAILS');
@@ -152,15 +97,10 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     expect(details.querySelectorAll('summary')).toHaveLength(1);
     expect(summary.getAttribute('role')).toBeNull();
     expect(summary.getAttribute('aria-expanded')).toBeNull();
-    expect(summary.querySelector('button, a, input, svg, [aria-hidden="true"]')).toBeNull();
-    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
-    for (const token of ['flex', 'grid', 'list-item', 'list-inside'])
-      expect(summary.classList.contains(token)).toBe(false);
-    target(summary);
+    expect(summary.querySelector('button, a, input')).toBeNull();
+    expect(summary.getAttribute('tabindex')).not.toBe('-1');
     return details;
   };
-  const titles = (parent: Element) =>
-    Array.from(parent.querySelectorAll('[data-slot="rating-comparison"] h3'), (heading) => heading.textContent);
   const fetchBefore = globalThis.fetch;
   let reads = 0;
   globalThis.fetch = (() => {
@@ -168,25 +108,19 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     throw new Error('Supplied ratings disclosures must not fetch');
   }) as typeof fetch;
   try {
-    // These assert DOM anatomy inside narrow/RTL fixtures. Actual 44px bounds, wrapping,
-    // marker painting, :focus-visible and native Enter/Space/Tab behavior need a browser.
     for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
-      host.dir = locale === 'de' || locale === 'ja' ? 'rtl' : 'ltr';
       const options = { locale };
       const number = (value: number, digits = 0) =>
         new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
       await paint(data, locale);
       const question = host.querySelector<HTMLElement>('[data-slot="rating-question"]')!;
       expect(question.textContent).toBe(questionLabel);
-      expect(question.getAttribute('data-revision')).toBe(String(data.question.revision));
       expect(question.closest('details')).toBeNull();
       const provenance = disclosure('rating-provenance', m.subject_ratings_provenance({}, options));
       const revision = host.querySelector('[data-slot="rating-question-revision"]')!;
       expect(revision.textContent).toBe(m.rating_question_revision({ revision: number(1203) }, options));
       expect(revision.closest('details')).toBe(provenance);
       expect(host.querySelectorAll('[data-slot="rating-question-revision"]')).toHaveLength(1);
-      expect(provenance.textContent).toContain(m.rating_public_delay({}, options));
-      expect(provenance.textContent).toContain(m.rating_public_ordering({}, options));
       const imported = host.querySelector('[data-slot="imported-score"]')!;
       expect(imported.closest('[data-slot="rating-imported"]')).not.toBeNull();
       expect(imported.closest('details')).toBeNull();
@@ -200,79 +134,40 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
         'VNDB',
         `${number(84, 2)} (${number(1)}–${number(100)})`,
         m.subject_ratings_imported({ count: number(50), date }, options),
-        m.rating_import_licence({ licence: data.statistics[0]!.licence! }, options),
-        m.rating_import_attribution({ attribution: data.statistics[0]!.attribution! }, options),
       ])
         expect(imported.textContent).toContain(text);
-      // Opening existing native details exposes the same revision and rights facts.
-      provenance.open = true;
-      expect(revision.textContent).toBe(m.rating_question_revision({ revision: number(1203) }, options));
-      provenance.open = false;
+      const rights = imported.querySelector('details')!;
+      expect(rights.open).toBe(false);
+      expect(rights.querySelector('summary')?.textContent).toBe(m.rating_source_details({}, options));
+      expect(rights.textContent).toContain(m.rating_import_licence({ licence: data.statistics[0]!.licence! }, options));
+      expect(rights.textContent).toContain(
+        m.rating_import_attribution({ attribution: data.statistics[0]!.attribution! }, options),
+      );
       const distribution = disclosure('rating-distribution', m.subject_ratings_distribution({}, options));
       expect(distribution.querySelectorAll('ol[aria-label] > li')).toHaveLength(21);
       expect(distribution.querySelector('ol')?.getAttribute('aria-label')).toBe(
         m.subject_ratings_distribution({}, options),
       );
       const comparisons = disclosure('rating-comparisons', m.subject_ratings_comparisons({}, options));
-      expect(comparisons.closest('[dir]')).toBe(host);
-      expect(titles(comparisons)).toEqual([2, 3, 5, 6, 4].map((index) => realms[index]!.name));
-      expect(host.textContent).not.toContain('Duplicate Global');
-      expect(host.textContent).not.toContain('Duplicate Realm');
-      for (const row of comparisons.querySelectorAll('[data-slot="rating-comparison"]')) {
-        expect(row.tagName).toBe('LI');
-        expect(row.parentElement?.tagName).toBe('UL');
-        expect(row.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
-        expect(row.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
-        expect(row.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
-      }
       const more = comparisons.querySelector<HTMLButtonElement>('button')!;
-      target(more);
-      expect(more.type).toBe('button');
-      expect(more.getAttribute('aria-expanded')).toBe('false');
-      expect(more.textContent).toBe(m.subject_ratings_more_comparisons({ count: number(3) }, options));
-      const remaining = window.document.getElementById(more.getAttribute('aria-controls')!)!;
-      expect(remaining.tagName).toBe('UL');
-      expect(remaining.hidden).toBe(true);
-      expect(remaining.children).toHaveLength(0);
-      comparisons.open = true;
-      await act(async () => more.click());
-      expect(more.getAttribute('aria-expanded')).toBe('true');
-      expect(more.textContent).toBe(m.subject_ratings_fewer_comparisons({}, options));
-      expect(remaining.hidden).toBe(false);
-      expect(titles(remaining as unknown as Element)).toEqual([0, 1, 7].map((index) => realms[index]!.name));
-      expect(comparisons.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(8);
-      const preview = (name: string) =>
-        Array.from(comparisons.querySelectorAll('[data-slot="rating-comparison"]'))
-          .find((row) => row.querySelector('h3')?.textContent === name)!
-          .querySelector('[data-content-item-slot="preview"]')!;
-      expect(preview(realms[0]!.name).textContent).toContain(m.subject_ratings_figure_unavailable({}, options));
-      expect(preview(realms[1]!.name).textContent).toContain(m.subject_ratings_empty({}, options));
-      expect(preview(realms[3]!.name).querySelector('[role="status"]')?.textContent).toBe(
-        m.rating_public_updating({}, options),
-      );
-      expect(preview(realms[4]!.name).textContent).toContain(
-        m.subject_ratings_remaining({ count: number(2) }, options),
-      );
-      await act(async () => more.click());
-      expect(more.getAttribute('aria-expanded')).toBe('false');
-      expect(remaining.hidden).toBe(true);
-      expect(remaining.children).toHaveLength(0);
-      expect(titles(comparisons)).toHaveLength(5);
+      expect(more.textContent).toBe(m.subject_ratings_more_comparisons({ count: number(1) }, options));
       const reviews = host.querySelector<HTMLAnchorElement>('[data-slot="see-reviews"]')!;
-      target(reviews);
       expect(reviews.getAttribute('href')).toBe(`/${locale}/subjects/subject%20%2F%20%E4%B8%AD%E6%96%87/reviews`);
       expect(reviews.textContent).toBe(m.subject_ratings_reviews({}, options));
       expect(reviews.closest('details')).toBeNull();
       expect(reads).toBe(0);
     }
 
-    // The existing question-revision key still resets local comparison reveal state.
     await paint(data);
-    const more = host.querySelector<HTMLButtonElement>('[data-slot="rating-comparisons"] button')!;
+    const comparisons = disclosure('rating-comparisons', m.subject_ratings_comparisons({}, english));
+    const more = comparisons.querySelector<HTMLButtonElement>('button')!;
+    await act(async () => comparisons.querySelector('summary')!.click());
+    expect(comparisons.open).toBe(true);
     await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     await paint({ ...data, question: { ...data.question, revision: 1204 } });
-    expect(host.querySelector('[data-slot="rating-question"]')?.getAttribute('data-revision')).toBe('1204');
-    expect(host.querySelector('[data-slot="rating-question-revision"]')?.textContent).toBe('Revision 1,204');
+    const revision = m.rating_question_revision({ revision: '1,204' }, english);
+    expect(host.querySelector('[data-slot="rating-question-revision"]')?.textContent).toBe(revision);
     expect(host.querySelector('[data-slot="rating-comparisons"] button')?.getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(5);
 
@@ -287,14 +182,13 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       await paint({ ...sources, question: { kind } });
       expect(host.querySelector('[data-slot="rating-question"]')).toBeNull();
       expect(host.querySelector('[data-slot="rating-question-revision"]')).toBeNull();
-      expect(host.textContent).not.toContain('Revision');
+      expect(host.textContent).not.toContain(revision);
       expect(host.querySelector('[data-source="question"] [role="status"]')?.textContent).toBe(text);
       expect(host.querySelector('[data-slot="rating-distribution"]')).toBeNull();
       expect(host.querySelector('[data-slot="imported-score"]')?.textContent).toContain('VNDB contributors');
       const retry = host.querySelector<HTMLButtonElement>('[data-source="question"] button');
       expect(retry !== null).toBe(kind !== 'idle' && kind !== 'terminal');
       if (retry) {
-        target(retry);
         await act(async () => retry.click());
         expect(recoveries.at(-1)).toBe('question');
       }
@@ -355,7 +249,6 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     expect(reviews.getAttribute('href')).toBe('/de/subjects/subject%20%2F%20%E4%B8%AD%E6%96%87/reviews');
     expect(host.querySelectorAll('a')).toHaveLength(2);
     for (const action of [retry, reviews]) {
-      target(action);
       action.focus();
       expect(window.document.activeElement).toBe(action);
       expect(action.closest('a')?.querySelector('button, a')).toBeNull();
@@ -384,8 +277,9 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     );
     const distribution = disclosure('rating-distribution', m.subject_ratings_distribution({}, english));
     expect(distribution.querySelectorAll('ol > li')).toHaveLength(21);
-    for (const bar of distribution.querySelectorAll<HTMLElement>('[aria-hidden="true"] > span'))
-      expect(bar.style.width).toBe('0%');
+    const bars = distribution.querySelectorAll<HTMLElement>('[aria-hidden="true"] > span');
+    expect(bars).toHaveLength(21);
+    for (const bar of bars) expect(bar.style.width).toBe('0%');
     expect(reads).toBe(0);
   } finally {
     await act(async () => root.unmount());

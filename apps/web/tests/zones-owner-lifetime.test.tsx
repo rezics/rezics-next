@@ -1,4 +1,4 @@
-// UNRUN: mounted owner-route integration and actual ZoneEditorSession retirement regression.
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -20,14 +20,20 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/my/zones' });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
-  HTMLSelectElement: window.HTMLSelectElement,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  KeyboardEvent: window.KeyboardEvent,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  CSS: window.CSS,
   Element: window.Element,
   Node: window.Node,
   DocumentFragment: window.DocumentFragment,
@@ -38,10 +44,7 @@ const globals = {
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: (...args: Parameters<typeof window.scrollTo>) => window.scrollTo(...args),
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('@tanstack/react-start', () => start);
 
 function deferred<T>() {
@@ -255,7 +258,10 @@ const { CreateZone } = await import('../src/features/zones/manage/create');
 const { ZonesRouteError } = await import('../src/features/zones/manage/route-feedback');
 const { readOwnedZones, changeOwnedZone, createOwnedZone } = await import('../src/features/zones/manage/request');
 const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { chooseSelect } = await import('./support/select');
+const { pickText } = await import('@rezics/composition');
+const { starterChoices } = await import('../src/features/zones/manage/starters');
 const { m } = await import('../src/paraglide/messages.js');
 
 const csrfA = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -469,30 +475,21 @@ function confirmTrash() {
   if (!confirm) throw new Error('Missing Zone trash confirmation');
   confirm.click();
 }
-// Resolve only the starter label's own native control inside this existing visit.
-function starterSelector(host: HTMLElement): string {
+function starterControl(host: HTMLElement) {
   const label = [...host.querySelectorAll('label')].find(
     (node) => node.textContent?.trim() === m.zones_create_starter({}, { locale: 'en' }),
   );
-  return `select[id="${label?.htmlFor ?? ''}"]`;
+  return label?.control ?? null;
 }
-function reactProps(element: Element): { [name: string]: unknown } | undefined {
-  for (const node of [element, ...element.querySelectorAll('*')]) {
-    const key = Object.keys(node).find((entry) => entry.startsWith('__reactProps$'));
-    if (key) return Reflect.get(element, key) as { [name: string]: unknown };
-  }
-  return undefined;
+async function chooseBooks(host: HTMLElement) {
+  const book = starterChoices.find((choice) => choice.id === 'book')!;
+  await chooseSelect(starterControl(host), pickText(book.labels, 'en').text);
 }
-function setInput(host: HTMLElement, selector: string, value: string) {
-  const target = host.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
-  if (!target) throw new Error(`Missing input: ${selector}`);
-  const onChange = reactProps(target)?.onChange;
-  target.value = value;
-  if (typeof onChange === 'function') onChange({ target, currentTarget: target });
-  else
-    target.dispatchEvent(
-      new window.Event(target instanceof window.HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
-    );
+function setName(host: HTMLElement, value: string) {
+  const field = host.querySelector<HTMLInputElement>('#zone-label-en');
+  if (!field) throw new Error('Missing primary Zone name');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 function signedIn(subject: string, csrfToken: string | null): Viewer {
   return { state: 'signed-in', subject, csrfToken };
@@ -501,10 +498,7 @@ function signedIn(subject: string, csrfToken: string | null): Viewer {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('mounted My Zones to publish journey keeps async state in its original reader visit', async () => {
@@ -551,9 +545,9 @@ test('mounted My Zones to publish journey keeps async state in its original read
     ]);
 
     await settle(() => router.navigate({ to: '/my/zones/new' }));
-    await until(() => !!host.querySelector(starterSelector(host)));
-    await settle(() => setInput(host, starterSelector(host), 'book'));
-    await settle(() => setInput(host, '#zone-label-en', 'Field Notes'));
+    await until(() => !!starterControl(host));
+    await chooseBooks(host);
+    await settle(() => setName(host, 'Field Notes'));
     await settle(() => button(host, m.zones_create_submit({}, { locale: 'en' })).click());
     await until(() => createCalls.length === 1);
     await until(() => navigations.length === 1);
@@ -562,7 +556,7 @@ test('mounted My Zones to publish journey keeps async state in its original read
     await until(() => host.querySelector('#zone-label-en') !== null);
 
     const loadedLabel = host.querySelector<HTMLInputElement>('#zone-label-en')!.value;
-    await settle(() => setInput(host, '#zone-label-en', 'Same-reader draft to retire'));
+    await settle(() => setName(host, 'Same-reader draft to retire'));
     backendViewer = signedIn('A', null);
     await settle(() => queryClient.setQueryData(sessionQuery.queryKey, backendViewer));
     await settle(() => router.invalidate());
@@ -585,7 +579,7 @@ test('mounted My Zones to publish journey keeps async state in its original read
     await settle(() => queryClient.setQueryData(sessionQuery.queryKey, backendViewer));
     await settle(() => router.invalidate());
     await until(() => !!host.querySelector('#zone-label-en') && button(host, m.zone_editor_save()).disabled);
-    await settle(() => setInput(host, '#zone-label-en', 'Saved notes'));
+    await settle(() => setName(host, 'Saved notes'));
     nextEditorWrite = 'unavailable';
     await settle(() => button(host, m.zone_editor_save()).click());
     await until(() => editorWrites.length === 1 && !host.querySelector('[aria-busy="true"]'));
@@ -595,7 +589,7 @@ test('mounted My Zones to publish journey keeps async state in its original read
     expect(editorWrites[1]!.data.key).toBe(editorWrites[0]!.data.key);
     expect(editorWrites[1]!.data.revision).toBe(editorWrites[0]!.data.revision);
 
-    await settle(() => setInput(host, '#zone-label-en', 'Uncertain draft to retire'));
+    await settle(() => setName(host, 'Uncertain draft to retire'));
     nextEditorWrite = 'unavailable';
     await settle(() => button(host, m.zone_editor_save()).click());
     await until(() => editorWrites.length === 3 && !host.querySelector('[aria-busy="true"]'));
@@ -608,13 +602,13 @@ test('mounted My Zones to publish journey keeps async state in its original read
         host.querySelector<HTMLInputElement>('#zone-label-en')?.value === 'Saved notes' &&
         button(host, m.zone_editor_save()).disabled,
     );
-    await settle(() => setInput(host, '#zone-label-en', 'Saved notes refreshed'));
+    await settle(() => setName(host, 'Saved notes refreshed'));
     await settle(() => button(host, m.zone_editor_save()).click());
     await until(() => editorWrites.length === 4 && !host.querySelector('[aria-busy="true"]'));
     expect(editorWrites[3]!.data.key).not.toBe(retiredRetryKey);
     expect(editorWrites[3]!.csrf).toBe(csrfC);
 
-    await settle(() => setInput(host, '#zone-visibility', 'public'));
+    await chooseSelect(host.querySelector('#zone-visibility'), m.library_visibility_public());
     await settle(() => button(host, m.zone_editor_publish()).click());
     await until(() => host.textContent?.includes(m.zone_editor_published()) ?? false);
     expect(editorWrites.at(-1)!.data.operation).toBe('publish');
@@ -630,11 +624,11 @@ test('mounted My Zones to publish journey keeps async state in its original read
     expect(oldReader.subject).toBe('A');
 
     await settle(() => void router.navigate({ to: '/my/zones/new' }));
-    await until(() => !!host.querySelector(starterSelector(host)));
+    await until(() => !!starterControl(host));
     backendViewer = signedIn('B', csrfB);
     await settle(() => queryClient.setQueryData(sessionQuery.queryKey, backendViewer));
-    await settle(() => setInput(host, starterSelector(host), 'book'));
-    await settle(() => setInput(host, '#zone-label-en', 'Late draft'));
+    await chooseBooks(host);
+    await settle(() => setName(host, 'Late draft'));
     const lateCreate = deferred<CommandOutcome>();
     delayedCreateOutcome = lateCreate;
     await settle(() => button(host, m.zones_create_submit({}, { locale: 'en' })).click());
@@ -835,7 +829,7 @@ test('mounted editor lifecycle stays on its captured owner visit after replaceme
     const pending = deferred<Result<LifecycleReading>>();
     heldEditorLifecycle = pending;
     const before = editorLifecycles.length;
-    await settle(() => button(visit.host, 'Delete zone').click());
+    await settle(() => button(visit.host, m.zone_lifecycle_delete()).click());
     await until(() => editorLifecycles.length === before + 1);
     backendViewer = signedIn('B', csrfB);
     await settle(() => visit.client.setQueryData(sessionQuery.queryKey, backendViewer));
@@ -848,7 +842,7 @@ test('mounted editor lifecycle stays on its captured owner visit after replaceme
       },
     });
     await flush();
-    expect(visit.host.textContent).not.toContain('Restore zone');
+    expect(visit.host.textContent).not.toContain(m.zone_lifecycle_restore());
   } finally {
     await visit.close();
   }
@@ -872,15 +866,15 @@ test('a mounted Zone editor returns to its exact address after sign-out', async 
   }
 });
 
-// UNRUN: connected original-visit regressions. These retain real rendered handlers and
-// invoke them in the SAME stack as a cache/route change, before React can run effects.
-const { getLocale } = await import('../src/paraglide/runtime.js');
 const { notifyManager } = await import('@tanstack/react-query');
 type BrowserCapture = NonNullable<Parameters<typeof createZone>[1]>;
 type CreateInput = Parameters<typeof createZone>[0];
 type LifecycleInput = Parameters<typeof changeZone>[0];
+// Only for callbacks captured before a rerender, navigation or unmount. Clicking a
+// disconnected node would skip the old visit's admission check entirely.
 function retainHandler(element: Element, name = 'onClick'): () => void {
-  const handler = reactProps(element)?.[name];
+  const key = Object.keys(element).find((entry) => entry.startsWith('__reactProps$'));
+  const handler = key && Reflect.get(element, key)[name];
   if (typeof handler !== 'function') throw new Error(`Missing mounted React ${name}`);
   return () => {
     const nativeEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
@@ -1085,7 +1079,7 @@ async function mountedVisit(path: string, strict = false, scenario: 'list' | 'tr
     path.includes('/edit')
       ? !!host.querySelector('#zone-label-en')
       : path.includes('/new')
-        ? !!host.querySelector(starterSelector(host))
+        ? !!starterControl(host)
         : !!host.querySelector('article'),
   );
   return {
@@ -1127,8 +1121,8 @@ function changeSessionBeforeEffects(visit: MountedVisit, change: SessionChange) 
   else visit.client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true });
 }
 async function fillCreate(visit: MountedVisit, label = 'Original private draft') {
-  await settle(() => setInput(visit.host, starterSelector(visit.host), 'book'));
-  await settle(() => setInput(visit.host, '#zone-label-en', label));
+  await chooseBooks(visit.host);
+  await settle(() => setName(visit.host, label));
 }
 function totals(visit: MountedVisit) {
   return [
@@ -1143,14 +1137,14 @@ function totals(visit: MountedVisit) {
 }
 
 for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as const) {
-  test(`UNRUN mounted create and uncertain retry refuse ${change} synchronously`, async () => {
+  test(`mounted create and uncertain retry refuse ${change} synchronously`, async () => {
     for (const uncertain of [false, true]) {
       const visit = await mountedVisit('/my/zones/new', false, 'uncertain');
       try {
         await fillCreate(visit);
         const originalSubmit = retainHandler(visit.host.querySelector('form')!, 'onSubmit');
         if (uncertain) {
-          await settle(originalSubmit);
+          await settle(() => button(visit.host, m.zones_create_submit()).click());
           await until(() => visit.host.textContent?.includes(m.zones_create_uncertain({}, { locale: 'en' })) ?? false);
           expect(visit.state.creates).toHaveLength(1);
         }
@@ -1161,7 +1155,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
         await settle(() => {
           changeSessionBeforeEffects(visit, change);
           callback();
-          originalSubmit(); // A separately retained pre-busy submit cannot reconstruct the command.
+          if (uncertain) originalSubmit(); // A pre-busy submit cannot reconstruct the command.
         });
         expect(totals(visit)).toEqual(before);
         expect(visit.host.textContent).not.toContain('Original private draft');
@@ -1170,7 +1164,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
         // A fresh admission, including one that returns to the very same reader, is usable.
         backendViewer = signedIn('A', csrfC);
         await settle(() => visit.client.setQueryData(sessionQuery.queryKey, backendViewer));
-        await until(() => !!visit.host.querySelector(starterSelector(visit.host)));
+        await until(() => !!starterControl(visit.host));
         await fillCreate(visit, 'Fresh private site');
         await settle(() => button(visit.host, m.zones_create_submit({}, { locale: 'en' })).click());
         await until(() => visit.state.creates.length === (uncertain ? 2 : 1));
@@ -1187,7 +1181,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
     }
   });
 
-  test(`UNRUN mounted list confirmation, retry and refresh refuse ${change} before effects`, async () => {
+  test(`mounted list confirmation, retry and refresh refuse ${change} before effects`, async () => {
     for (const action of ['confirmation', 'retry', 'refresh', 'restore'] as const) {
       const visit = await mountedVisit(
         action === 'restore' ? '/my/zones?trash=1' : '/my/zones',
@@ -1195,30 +1189,24 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
         action === 'restore' ? 'trash' : action === 'retry' ? 'uncertain' : 'list',
       );
       try {
-        let callback: () => void;
+        let control: HTMLButtonElement;
         if (action === 'confirmation' || action === 'retry') {
-          await settle(() => button(visit.host, m.zones_owner_trash_action({}, { locale: 'en' })).click());
-          callback = retainHandler(trashConfirmation());
+          await settle(() => button(visit.host, m.zones_owner_trash_action()).click());
+          control = trashConfirmation();
           if (action === 'retry') {
-            await settle(callback);
-            await until(
-              () => visit.host.textContent?.includes(m.zones_owner_unavailable({}, { locale: 'en' })) ?? false,
-            );
-            callback = retainHandler(button(visit.host, m.zones_owner_retry({}, { locale: 'en' })));
+            await settle(() => control.click());
+            await until(() => visit.host.textContent?.includes(m.zones_owner_unavailable()) ?? false);
+            control = button(visit.host, m.zones_owner_retry());
           }
-        } else
-          callback = retainHandler(
-            button(
-              visit.host,
-              action === 'restore'
-                ? m.zones_owner_restore({}, { locale: 'en' })
-                : m.zones_owner_refresh({}, { locale: 'en' }),
-            ),
-          );
+        } else {
+          control = button(visit.host, action === 'restore' ? m.zones_owner_restore() : m.zones_owner_refresh());
+        }
+        expect(control.disabled).toBe(false);
         const before = totals(visit);
         await settle(() => {
           changeSessionBeforeEffects(visit, change);
-          callback();
+          expect(control.isConnected).toBe(true);
+          control.click();
         });
         expect(totals(visit)).toEqual(before);
         expect(visit.host.querySelector('[data-slot="content-item"]')).toBeNull();
@@ -1238,15 +1226,15 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
     }
   });
 
-  test(`UNRUN connected editor callbacks and drafts retire on ${change} without transport`, async () => {
+  test(`connected editor callbacks and drafts retire on ${change} without transport`, async () => {
     const visit = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`);
     try {
       const preview = retainHandler(button(visit.host, m.zone_editor_preview()));
       const choices = retainHandler(button(visit.host, m.zone_editor_more()));
       const refresh = retainHandler(button(visit.host, m.zone_editor_refresh()));
-      await settle(() => setInput(visit.host, '#zone-visibility', 'public'));
+      await chooseSelect(visit.host.querySelector('#zone-visibility'), m.library_visibility_public());
       const publish = retainHandler(button(visit.host, m.zone_editor_publish()));
-      await settle(() => setInput(visit.host, '#zone-label-en', 'Old secret editor draft'));
+      await settle(() => setName(visit.host, 'Old secret editor draft'));
       const save = retainHandler(button(visit.host, m.zone_editor_save()));
       const before = totals(visit);
       await settle(() => {
@@ -1267,7 +1255,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
       await settle(() => visit.client.setQueryData(sessionQuery.queryKey, backendViewer));
       await settle(() => visit.router.invalidate());
       await until(() => !!visit.host.querySelector('#zone-label-en'));
-      await settle(() => setInput(visit.host, '#zone-label-en', 'Current editor work'));
+      await settle(() => setName(visit.host, 'Current editor work'));
       await settle(() => button(visit.host, m.zone_editor_save()).click());
       await until(() => editorWrites.length === before[4]! + 1);
       expect(editorWrites.at(-1)!.csrf).toBe(csrfC);
@@ -1278,14 +1266,13 @@ for (const change of ['equal-query', 'csrf-only', 'aba', 'error', 'remove'] as c
 }
 
 for (const strict of [false, true]) {
-  test(`UNRUN healthy reader rerenders and ${strict ? 'StrictMode replay' : 'ordinary mounts'} preserve exact uncertain commands`, async () => {
+  test(`healthy reader rerenders and ${strict ? 'StrictMode replay' : 'ordinary mounts'} preserve exact uncertain commands`, async () => {
     const create = await mountedVisit('/my/zones/new', strict, 'uncertain');
     try {
       await fillCreate(create, 'Unchanged request body');
       const submit = retainHandler(create.host.querySelector('form')!, 'onSubmit');
-      await settle(submit);
+      await settle(() => button(create.host, m.zones_create_submit()).click());
       await until(() => create.host.textContent?.includes(m.zones_create_uncertain({}, { locale: 'en' })) ?? false);
-      const retry = retainHandler(button(create.host, m.zones_owner_retry({}, { locale: 'en' })));
       const before = totals(create);
       await settle(() => {
         // A healthy cache notification and unrelated Query must not retire the reader.
@@ -1297,7 +1284,7 @@ for (const strict of [false, true]) {
         submit(); // Pre-uncertainty callback cannot issue a second command/key.
       });
       expect(totals(create)).toEqual(before);
-      await settle(retry);
+      await settle(() => button(create.host, m.zones_owner_retry()).click());
       await until(() => create.state.creates.length === 2 && create.state.navigations.length === 1);
       expect(create.state.creates[1]!.input).toEqual(create.state.creates[0]!.input);
       expect(create.state.creates[1]!.capture).toBe(create.state.creates[0]!.capture);
@@ -1324,7 +1311,7 @@ for (const strict of [false, true]) {
     }
     const editor = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`, strict);
     try {
-      await settle(() => setInput(editor.host, '#zone-label-en', 'Immutable saved body'));
+      await settle(() => setName(editor.host, 'Immutable saved body'));
       const start = editorWrites.length;
       nextEditorWrite = 'unavailable';
       await settle(() => button(editor.host, m.zone_editor_save()).click());
@@ -1343,7 +1330,7 @@ for (const strict of [false, true]) {
 
 for (const change of ['equal-query', 'csrf-only', 'aba'] as const) {
   for (const result of ['success', 'failure', 'throw'] as const) {
-    test(`UNRUN late create/list ${result} after ${change} cannot navigate, reload, focus or clear new busy state`, async () => {
+    test(`late create/list ${result} after ${change} cannot navigate, reload, focus or clear new busy state`, async () => {
       for (const surface of ['create', 'list', 'restore'] as const) {
         const visit = await mountedVisit(
           surface === 'create' ? '/my/zones/new' : surface === 'restore' ? '/my/zones?trash=1' : '/my/zones',
@@ -1369,7 +1356,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba'] as const) {
           await settle(() => changeSessionBeforeEffects(visit, change));
           let fresh: ReturnType<typeof deferred<CommandOutcome>> | undefined;
           if (surface === 'create') {
-            await until(() => !!visit.host.querySelector(starterSelector(visit.host)));
+            await until(() => !!starterControl(visit.host));
             await fillCreate(visit, 'New pending draft');
             fresh = deferred<CommandOutcome>();
             visit.state.commandGate = fresh;
@@ -1421,7 +1408,7 @@ for (const change of ['equal-query', 'csrf-only', 'aba'] as const) {
 
 for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as const) {
   for (const result of ['success', 'failure', 'throw'] as const) {
-    test(`UNRUN connected late editor ${phase}/${result} stays hidden and cannot start secondary work`, async () => {
+    test(`connected late editor ${phase}/${result} stays hidden and cannot start secondary work`, async () => {
       const visit = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`);
       const writing = deferred<Result<ZoneOwned>>();
       const reading = deferred<Loaded>();
@@ -1429,7 +1416,7 @@ for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as con
       const choosing = deferred<Loaded['options']['collections']>();
       try {
         if (phase === 'write' || phase === 'retry-read') {
-          await settle(() => setInput(visit.host, '#zone-label-en', 'Private retired write'));
+          await settle(() => setName(visit.host, 'Private retired write'));
           heldEditorWrite = writing;
           await settle(() => button(visit.host, m.zone_editor_save()).click());
         } else if (phase === 'read') {
@@ -1460,7 +1447,7 @@ for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as con
         }
         await settle(() => changeSessionBeforeEffects(visit, 'equal-query'));
         await until(() => !!visit.host.querySelector('#zone-label-en'));
-        await settle(() => setInput(visit.host, '#zone-label-en', 'Replacement live draft'));
+        await settle(() => setName(visit.host, 'Replacement live draft'));
         // Keep a replacement command busy while the original finishes.
         const freshWrite = deferred<Result<ZoneOwned>>();
         heldEditorWrite = freshWrite;
@@ -1512,7 +1499,7 @@ for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as con
 }
 
 for (const transition of ['route', 'id', 'search', 'locale', 'unmount'] as const) {
-  test(`UNRUN retained private callbacks retire on ${transition}, including a return to the same address`, async () => {
+  test(`retained private callbacks retire on ${transition}, including a return to the same address`, async () => {
     for (const surface of ['create', 'list', 'editor'] as const) {
       const start =
         surface === 'create' ? '/my/zones/new' : surface === 'list' ? '/my/zones' : `/my/zones/${fixtureZoneId}/edit`;
@@ -1584,7 +1571,7 @@ for (const transition of ['route', 'id', 'search', 'locale', 'unmount'] as const
   });
 }
 
-test('UNRUN original loader completions cannot install private data on an equal-counter replacement Query', async () => {
+test('original loader completions cannot install private data on an equal-counter replacement Query', async () => {
   for (const surface of ['list', 'editor'] as const) {
     const visit = await mountedVisit(surface === 'list' ? '/my/zones' : `/my/zones/${fixtureZoneId}/edit`);
     try {
@@ -1638,27 +1625,29 @@ test('UNRUN original loader completions cannot install private data on an equal-
   }
 });
 
-test('UNRUN editor uncertain retries cannot adopt a replacement token or Query before effects', async () => {
+test('editor uncertain retries cannot adopt a replacement token or Query before effects', async () => {
   for (const change of ['equal-query', 'csrf-only', 'aba'] as const) {
     const visit = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`);
     try {
-      await settle(() => setInput(visit.host, '#zone-label-en', 'Frozen original editor command'));
+      await settle(() => setName(visit.host, 'Frozen original editor command'));
       nextEditorWrite = 'unavailable';
       const count = editorWrites.length;
       await settle(() => button(visit.host, m.zone_editor_save()).click());
       await until(() => editorWrites.length === count + 1 && !visit.host.querySelector('[aria-busy="true"]'));
       const original = structuredClone(editorWrites[count]!);
-      const retry = retainHandler(button(visit.host, m.zone_editor_save()));
+      const retry = button(visit.host, m.zone_editor_save());
+      expect(retry.disabled).toBe(false);
       await settle(() => {
         changeSessionBeforeEffects(visit, change);
-        retry();
+        expect(retry.isConnected).toBe(true);
+        retry.click();
       });
       expect(editorWrites.length).toBe(count + 1);
       await until(() => !!visit.host.querySelector('#zone-label-en'));
       expect(visit.host.querySelector<HTMLInputElement>('#zone-label-en')?.value).not.toBe(
         'Frozen original editor command',
       );
-      await settle(() => setInput(visit.host, '#zone-label-en', 'Fresh explicit editor command'));
+      await settle(() => setName(visit.host, 'Fresh explicit editor command'));
       await settle(() => button(visit.host, m.zone_editor_save()).click());
       await until(() => editorWrites.length === count + 2);
       const fresh = editorWrites[count + 1]!;
@@ -1674,7 +1663,7 @@ test('UNRUN editor uncertain retries cannot adopt a replacement token or Query b
   }
 });
 
-test('UNRUN queued focus and a late list refresh finally cannot affect a new admission', async () => {
+test('queued focus and a late list refresh finally cannot affect a new admission', async () => {
   const originalRaf = globalThis.requestAnimationFrame;
   const originalFocus = window.HTMLElement.prototype.focus;
   const queued: FrameRequestCallback[] = [];
@@ -1748,10 +1737,10 @@ test('UNRUN queued focus and a late list refresh finally cannot affect a new adm
   }
 });
 
-test('UNRUN same-counter CSRF loss retains fresh preview/choices reads, and gain starts fresh write continuity', async () => {
+test('same-counter CSRF loss retains fresh preview/choices reads, and gain starts fresh write continuity', async () => {
   const visit = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`);
   try {
-    await settle(() => setInput(visit.host, '#zone-visibility', 'public'));
+    await chooseSelect(visit.host.querySelector('#zone-visibility'), m.library_visibility_public());
     const oldPublish = retainHandler(button(visit.host, m.zone_editor_publish()));
     const count = editorWrites.length;
     await settle(() => {
@@ -1783,7 +1772,7 @@ test('UNRUN same-counter CSRF loss retains fresh preview/choices reads, and gain
     });
     expect(editorWrites.length).toBe(count);
     await until(() => !!visit.host.querySelector('#zone-label-en'));
-    await settle(() => setInput(visit.host, '#zone-visibility', 'public'));
+    await chooseSelect(visit.host.querySelector('#zone-visibility'), m.library_visibility_public());
     await settle(() => button(visit.host, m.zone_editor_publish()).click());
     await until(() => editorWrites.length === count + 1);
     expect(editorWrites.at(-1)!.csrf).toBe(csrfC);
@@ -1794,7 +1783,7 @@ test('UNRUN same-counter CSRF loss retains fresh preview/choices reads, and gain
 });
 
 for (const transition of ['route', 'search', 'locale', 'unmount'] as const) {
-  test(`UNRUN in-flight private continuations stay retired after ${transition}`, async () => {
+  test(`in-flight private continuations stay retired after ${transition}`, async () => {
     for (const phase of ['create', 'lifecycle', 'write', 'retry-read', 'preview', 'choices'] as const) {
       for (const result of ['success', 'failure'] as const) {
         const visit = await mountedVisit(
@@ -1827,7 +1816,7 @@ for (const transition of ['route', 'search', 'locale', 'unmount'] as const) {
             if (phase === 'write' || phase === 'retry-read') {
               // A clean publish is effectful without a dirty-navigation confirmation.
               heldEditorWrite = writing;
-              await settle(() => setInput(visit.host, '#zone-visibility', 'public'));
+              await chooseSelect(visit.host.querySelector('#zone-visibility'), m.library_visibility_public());
               await settle(() => button(visit.host, m.zone_editor_publish()).click());
             } else if (phase === 'preview') {
               delayedPreview = previewing;
@@ -1929,10 +1918,10 @@ for (const transition of ['route', 'search', 'locale', 'unmount'] as const) {
   });
 }
 
-test('UNRUN stale leave controls cannot reset or proceed after a CSRF-only admission change', async () => {
+test('stale leave controls cannot reset or proceed after a CSRF-only admission change', async () => {
   const visit = await mountedVisit(`/my/zones/${fixtureZoneId}/edit`);
   try {
-    await settle(() => setInput(visit.host, '#zone-label-en', 'Old dirty confirmation'));
+    await settle(() => setName(visit.host, 'Old dirty confirmation'));
     await settle(() => {
       void visit.router.navigate({ to: '/elsewhere' });
     });

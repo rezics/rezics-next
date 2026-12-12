@@ -44,13 +44,11 @@ test('live and exact selected readers render the supplied canonical body and cit
   expect(live).toContain(knowledgeTitle);
   expect(live).toContain(knowledgeLicence);
   expect(live).toContain(m.knowledge_live_kind());
-  expect(live).toContain(m.knowledge_unattributed());
   expect(live).not.toMatch(/anonymous|deleted/i);
   expect(live).toContain(`/subjects/${knowledgeSubjectId}/`);
   expect(live).toContain(knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId));
   expect(live).toContain(m.knowledge_citation_copy());
   expect(live).not.toContain(m.knowledge_current_open());
-  expect(live).toContain('min-h-11');
 
   const exact = html(knowledgeReady, knowledgeExactRequest);
   expect(exact).toContain(m.knowledge_exact_kind());

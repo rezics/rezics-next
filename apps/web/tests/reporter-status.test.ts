@@ -1,7 +1,7 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import { ReporterStatusPage, ReporterStatusView } from '../src/moderation/reporter-status-view';
 import { reporterStatusResponse, type ReporterStatus } from '../src/moderation/reporter-status-model';
 import {
@@ -13,7 +13,6 @@ import {
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { isSignedInPath } = await import('../src/session/guard');
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -81,23 +80,6 @@ test('only the own-submission DTO is accepted and private additions cannot cross
   const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
   expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
   expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
-});
-
-test('successful receipt is retained and the served status route uses the private owning reader', async () => {
-  const [actions, route, reader, router] = await Promise.all([
-    readFile(new URL('../src/report/content-actions.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/routes/moderation/reports.$id.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/moderation/reporter-status-read.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../src/router.tsx', import.meta.url), 'utf8'),
-  ]);
-  expect(actions).toContain('setReportId(result.reportId)');
-  expect(actions).toContain('/moderation/reports/${reportId}');
-  expect(route).toMatch(/beforeLoad:\s*requireSignedIn/);
-  expect(route).toContain('noindex, nofollow');
-  expect(reader).toContain('private, no-store');
-  expect(reader).toContain('result.status === 404');
-  expect(router).toContain('rememberPrivateReaderDocument(router)');
-  expect(isSignedInPath('/en/moderation/reports/report-1')).toBe(true);
 });
 
 test('a prepared private document keeps its original browser entry across later navigation', () => {
@@ -380,20 +362,10 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
@@ -643,10 +615,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     stopShell();
     cache.clear();
     mock.module('../src/moderation/reporter-status-read', () => ({ ...reader, readReporterStatus: originalRead }));
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 

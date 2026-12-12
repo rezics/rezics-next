@@ -59,10 +59,14 @@ export function messagingStartCopy() {
 export type StartCopy = ReturnType<typeof messagingStartCopy>;
 
 function AccountName({ recipient }: { recipient: Recipient }) {
+  const handle = recipient.handle ? `@${recipient.handle}` : null;
+  const name = recipient.name === recipient.handle ? handle : recipient.name;
   return (
     <span className="min-w-0 wrap-anywhere">
-      <bdi className="font-medium">{recipient.name}</bdi>
-      {recipient.handle ? <bdi className="ms-2 text-sm text-muted-foreground">@{recipient.handle}</bdi> : null}
+      <bdi className="font-medium">{name || handle || m.messaging_page_unavailable_account()}</bdi>
+      {name && handle && name !== handle ? (
+        <bdi className="ms-2 text-sm text-muted-foreground">{handle}</bdi>
+      ) : null}
     </span>
   );
 }
@@ -212,6 +216,8 @@ export function MessagingStart({
   invite,
   loadMore,
   loadingMore,
+  loadError,
+  existingDirect,
   groupRecipientLimit,
   groupTitleLimit,
   onDirectRecipient,
@@ -227,6 +233,8 @@ export function MessagingStart({
   invite: Invite;
   loadMore?: (() => void) | undefined;
   loadingMore?: boolean;
+  loadError?: boolean;
+  existingDirect?: boolean;
   groupRecipientLimit: number;
   groupTitleLimit: number;
   onDirectRecipient?: (account: Recipient) => void;
@@ -249,6 +257,7 @@ export function MessagingStart({
     )
     .map((group) => ({ value: group.id, label: group.title }));
   const validGroup = groupId !== null && choices.some((choice) => choice.value === groupId);
+  const invited = isInvite && submission.state === 'saved';
   const takeMoreRecipients = isGroup && picked.length < groupRecipientLimit;
 
   function choose(account: Recipient) {
@@ -262,6 +271,7 @@ export function MessagingStart({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (existingDirect || invited) return;
     if (isGroup && title.trim()) {
       void submission.run(() => createGroup(title.trim(), picked));
     } else if (isInvite && validGroup && otherRecipient) {
@@ -364,7 +374,10 @@ export function MessagingStart({
                   value={validGroup ? groupId : null}
                   items={choices}
                   disabled={working}
-                  onValueChange={setGroupId}
+                  onValueChange={(id) => {
+                    if (id !== groupId) submission.clear();
+                    setGroupId(id);
+                  }}
                 >
                   <SelectTrigger id={groupField} className="w-full min-w-0">
                     <SelectValue placeholder={copy.chooseGroup} />
@@ -380,9 +393,9 @@ export function MessagingStart({
                   </SelectContent>
                 </Select>
               </Field>
-            ) : (
+            ) : !loadError && !loadMore ? (
               <EmptyState title={copy.noGroups} density="compact" />
-            )
+            ) : null
           ) : (
             <MessageBodyField
               label={copy.firstMessage}
@@ -393,25 +406,43 @@ export function MessagingStart({
               disabled={working}
             />
           )}
-          <FormActions>
-            <Button
-              type="submit"
-              disabled={working || (isGroup ? !title.trim() : isInvite ? !validGroup : !body.trim())}
-            >
-              {working ? copy.working : isGroup ? copy.create : isInvite ? copy.inviteAction : copy.sendRequest}
-            </Button>
+          {isInvite && loadError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {m.messaging_page_unavailable()}
+            </p>
+          ) : null}
+          <FormActions className="empty:hidden">
+            {!existingDirect && !invited && (!isInvite || choices.length > 0) ? (
+              <Button
+                type="submit"
+                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                disabled={working || (isGroup ? !title.trim() : isInvite ? !validGroup : !body.trim())}
+              >
+                {working ? copy.working : isGroup ? copy.create : isInvite ? copy.inviteAction : copy.sendRequest}
+              </Button>
+            ) : null}
             {isInvite && loadMore ? (
-              <Button type="button" variant="outline" disabled={loadingMore || working} onClick={loadMore}>
-                {loadingMore ? m.messaging_directory_loading_more() : m.messaging_directory_load_more()}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                disabled={loadingMore || working}
+                onClick={loadMore}
+              >
+                {loadingMore
+                  ? m.messaging_directory_loading_more()
+                  : loadError
+                    ? m.messaging_page_retry()
+                    : m.messaging_directory_load_more()}
               </Button>
             ) : null}
           </FormActions>
-          {submission.state === 'failed' ? (
+          {!existingDirect && submission.state === 'failed' ? (
             <p role="alert" className="text-sm text-destructive">
               {copy.failed}
             </p>
           ) : null}
-          {isInvite && submission.state === 'saved' ? (
+          {invited ? (
             <p role="status" className="text-sm text-muted-foreground">
               {copy.sentInvitation}
             </p>

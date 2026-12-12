@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -14,8 +16,6 @@ import { creatorSaleFixture } from '../src/kernel/fake/creator-sales';
 import { configuredPriceExample, creatorOfferFixture } from '../src/kernel/fake/creator-offers';
 import { creatorLineFixture, paidCreatorStatementFixture } from '../src/kernel/fake/creator-statements';
 
-// UNRUN: composed cache/DOM regressions for integration. These use the actual session QueryClient,
-// viewerExposureLifetime and subject-scoped admission, without native or browser acceptance claims.
 mock.module('@tanstack/react-start', () => ({
   ...start,
   createIsomorphicFn() {
@@ -41,25 +41,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/creator/offers' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installLayoutGlobals(window);
 const { createRoot } = await import('react-dom/client');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -67,6 +49,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { sessionQuery } = await import('../src/session/query');
+const buttons = await import('@rezics/ui/shadcn/button');
 const offers = await import('../src/checkout/creator-offers');
 const readBindings = await import('../src/routes/-creator-offer-read');
 const statements = await import('../src/checkout/creator-statements');
@@ -204,10 +187,7 @@ type StatementRead = CreatorStatementsCurrentRead | CreatorStatementCurrentRead;
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 async function workspace(run: (page: Awaited<ReturnType<typeof mount>>) => Promise<void>) {
   const page = await mount();
@@ -250,7 +230,9 @@ async function mount() {
     work: ReturnType<typeof deferred<CreatorOfferResult>>;
   }[] = [];
   const salesReads: ReturnType<typeof deferred<CreatorSalesCurrentRead>>[] = [];
+  const rendered = spyOn(buttons, 'Button');
   const spies = [
+    rendered,
     spyOn(sales, 'readCreatorSalesCurrent').mockImplementation(() => {
       const work = deferred<CreatorSalesCurrentRead>();
       salesReads.push(work);
@@ -340,19 +322,22 @@ async function mount() {
     });
     await tick();
   };
-  const props = (element: Element) => {
-    const key = Object.getOwnPropertyNames(element).find((name) => name.startsWith('__reactProps$'))!;
-    return (
-      element as unknown as Record<
-        string,
-        { onSubmit?: (event: { preventDefault(): void }) => unknown; onClick?: () => unknown }
-      >
-    )[key]!;
+  const retainDelist = () => {
+    const props = rendered.mock.calls.findLast(([button]) => button.children === m.creator_delist())?.[0];
+    if (!props?.onClick) throw new Error('Missing delist action');
+    return props.onClick as () => void;
   };
-  const submitCallback = () => props(host.querySelector('form')!).onSubmit!;
+  const submitCallback = () => {
+    const form = host.querySelector('form')!;
+    // Happy DOM proxies form keys. Retain this visit's submit handler for replay after replacement.
+    const key = Object.getOwnPropertyNames(form.querySelector('button')!).find((name) =>
+      name.startsWith('__reactProps$'),
+    )!;
+    return (form as unknown as Record<string, { onSubmit(event: { preventDefault(): void }): void }>)[key]!.onSubmit;
+  };
   const submit = () =>
     act(async () => {
-      submitCallback()({ preventDefault() {} });
+      host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
   const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
   const click = (label: string) =>
@@ -367,11 +352,7 @@ async function mount() {
     });
   const createDraft = async () => {
     await fill('title', 'Captured title');
-    await act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = 'usd';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(host.querySelector('[role="combobox"]'), 'USD');
     await fill('price', '12.99');
     await fill('taxCode', 'txcd_10000000');
   };
@@ -396,7 +377,7 @@ async function mount() {
     submitCallback,
     click,
     button,
-    props,
+    retainDelist,
     queryCallback,
     listReads,
     editorReads,
@@ -524,7 +505,7 @@ describe('Creator workspace retires observed stale read and command origins befo
       await p.show();
       await p.fill('price', '12.99');
       const oldSubmit = p.submitCallback();
-      const oldDelist = p.props(p.button(m.creator_delist())).onClick!;
+      const oldDelist = p.retainDelist();
       const oldRead = p.queryCallback('creator-offers-current');
       await p.submit();
       expect(p.writes).toHaveLength(1);

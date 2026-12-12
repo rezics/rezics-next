@@ -1,7 +1,7 @@
 import { Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react';
 import { sampleHomeLink } from './address';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
-import { gameWorks } from './games-data';
+import { gameLists, playTogether } from './games-data';
 import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
 import {
   SampleHeading,
@@ -13,7 +13,7 @@ import {
   type SampleVisit,
   type SampleZone,
 } from './sample-page';
-import { toolIntents, toolLists, toolPlatforms, toolWorks, tools } from './software-data';
+import { recordingTask, toolIntents, toolLists, toolPlatforms, toolWorks, tools } from './software-data';
 
 const catalogue = {
   path: 'tools',
@@ -33,12 +33,22 @@ const catalogue = {
 const topics = { path: 'topics', title: 'Tasks' } as const;
 const allTools = { path: catalogue.path, label: catalogue.title };
 const platforms = toolPlatforms.map(({ id, label }) => ({ label, path: catalogue.path, search: { platform: id } }));
-const mobile = platforms[1]!;
+const mobile = toolPlatforms.find(({ id }) => id === 'mobile')!;
+const workflows = [
+  { label: 'Stream on Linux', path: recordingTask.path, search: { platform: 'linux', mode: 'stream' } },
+  {
+    label: 'Edit an interview on Linux',
+    path: 'tasks/edit-audio',
+    search: { platform: 'linux', mode: 'local', q: 'interview' },
+  },
+  { label: 'Organize scans on Windows', path: 'tasks/organize-documents', search: { platform: 'windows' } },
+] as const;
 const menu = [
   {
     label: 'Browse',
     links: [
       allTools,
+      { label: 'Featured tools', path: 'tools/featured' },
       { label: 'Recording essentials', path: 'collections/recording-starter' },
       { label: 'Desktop picks', path: 'tools/recent' },
       { label: 'Organize local documents', path: 'guides/local-documents' },
@@ -56,7 +66,20 @@ const toolsById = new Map(toolWorks.map((work) => [work.id, work]));
 const picks = (ids: readonly string[]) => ids.map((id) => toolsById.get(id)!);
 
 const tabs = rankedDiscoveryTabs('tools', {
-  trending: listShelf('tools/featured').works,
+  trending: picks([
+    'framecast',
+    'pocket-scene',
+    'batch-trail',
+    'audio-overview',
+    'label-brush',
+    'folio-scan',
+    'field-note',
+    'draft-stacks',
+    'beam-capture',
+    'tonepad',
+    'thumb-crop',
+    'harmonic-fold',
+  ]),
   popular: picks([
     'paperfold',
     'quietdesk',
@@ -126,7 +149,11 @@ const home = {
   title: 'Software',
   catalogue: catalogue.path,
   featured,
-  daily: featured,
+  daily: [
+    { work: tools.deskclip, destination: { path: 'collections/recording-starter', label: 'Recording essentials' } },
+    { work: tools.quietdesk, destination: { path: 'guides/local-documents', label: 'Organize local documents' } },
+    { work: tools.relayroom, destination: { path: 'tools/game-tools', label: 'Game Tools' } },
+  ],
   overview: {
     title: catalogue.title,
     description: catalogue.description,
@@ -140,20 +167,20 @@ const home = {
     title: 'On the go',
     description: 'Tools for recording, editing and making things on your phone or tablet.',
     marks: [Smartphone, Tablet, Smartphone],
-    destination: { ...mobile, label: 'More mobile apps' },
-    works: samplePlatformWorks(toolWorks, toolPlatforms[1]),
+    destination: { ...allTools, label: 'More mobile apps', search: { platform: mobile.id } },
+    works: samplePlatformWorks(toolWorks, mobile),
   },
   collection: {
     title: 'We ♥ Games',
-    description: 'Find a game to play or set up the tools you play with.',
+    description: 'Pick a co-op game, set up a launcher or record a session with friends.',
     marks: [Gamepad, MonitorPlay, Gamepad2],
     tabs: [
       {
         id: 'games',
-        label: 'Games',
-        destination: { zone: 'games', path: 'games', label: 'More Games' },
-        catalogue: 'games',
-        works: gameWorks,
+        label: 'Co-op games',
+        destination: { zone: 'games', path: playTogether.path, label: 'More co-op games' },
+        catalogue: playTogether.path,
+        works: gameLists.get(playTogether.path)!.entries.map(({ work }) => work),
       },
       {
         ...listShelf('tools/emulators', 'More Emulators'),
@@ -181,6 +208,12 @@ function SoftwareTopics(visit: SampleVisit) {
   return (
     <div className="zone-sample-reading zone-sample-discovery">
       <SampleHeading title={topics.title} back={sampleHomeLink(visit)} />
+      <SampleSection title="Common workflows">
+        <SampleLinks
+          label="Common workflows"
+          links={workflows.map((link) => ({ label: link.label, href: sampleDestinationHref(visit, link) }))}
+        />
+      </SampleSection>
       <SampleSection title="By task">
         <SampleLinks
           label="Software tasks"

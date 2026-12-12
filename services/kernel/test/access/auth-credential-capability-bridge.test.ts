@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { exportJWK, generateKeyPair } from 'jose';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createAccess } from '../../src/access/index.ts';
+import { AuthBindingUnavailableError } from '../../src/access/auth-bindings.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -127,15 +128,17 @@ async function publicKey() {
   return { kind: 'key' as const, kid, publicJwk: { ...(await exportJWK(pair.publicKey)), kid } };
 }
 
-test('installed native bindings approve and revalidate beside consume and floor', () => {
-  for (const port of [
-    'approveCredentialEffect',
-    'revalidateCredentialEffect',
-    'consumeAuthorization',
-    'advanceCredentialFloor',
-  ] as const)
-    expect(typeof bindings.trustedAccess[port]).toBe('function');
+test('the installed native binding refuses a legacy unbound credential before consumption', async () => {
+  await expect(
+    bindings.trustedAccess.consumeAuthorization!({
+      purpose: 'add-key',
+      authorization: 'legacy',
+      subjectAccountId: newId(0x9400),
+      human: {} as never,
+    } as never),
+  ).rejects.toBeInstanceOf(AuthBindingUnavailableError);
 });
+
 test('own human set-password stages approves and applies through real Auth and installed native bindings', async () => {
   const human = await person();
   const input = await staged(human.accountId, human.headers, {

@@ -2696,7 +2696,7 @@ function DocumentDraftFields({
     onPendingChange(snapshot || reference || image);
   }
   const media = useKnowledgeImageUploader(draft.body, uploadBinding);
-  const renderImage = useKnowledgeImageRenderer(draft.body, mediaSelection, locale, media.ownedOriginal);
+  const { renderImage, sources } = useKnowledgeImageRenderer(draft.body, mediaSelection, locale, media.ownedOriginal);
   const title = (
     <Input
       id={ids.documentTitle}
@@ -2866,6 +2866,7 @@ function DocumentDraftFields({
         inspect={inspect}
         localSource={localSource}
       />
+      {sources}
     </div>
   );
 }

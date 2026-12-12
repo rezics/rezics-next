@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
@@ -214,30 +216,13 @@ async function conceptCreateSession(options?: { token?: string; prepare?: (stora
   window.location.assign = ((url: string) => {
     assigned.push(String(url));
   }) as typeof window.location.assign;
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFormElement: window.HTMLFormElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     sessionStorage: window.sessionStorage,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const previousFetch = globalThis.fetch;
   window.fetch = (async (input) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -307,17 +292,19 @@ async function conceptCreateSession(options?: { token?: string; prepare?: (stora
     async close() {
       await act(async () => root.unmount());
       globalThis.fetch = previousFetch;
-      for (const [key, descriptor] of previous)
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      restoreDomGlobals();
     },
   };
 }
 
-async function chooseTypeAndName(page: Awaited<ReturnType<typeof conceptCreateSession>>, type: string, label: string) {
-  await act(async () =>
-    page.user.selectOptions(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), type),
-  );
+async function chooseType(page: Awaited<ReturnType<typeof conceptCreateSession>>, type: typeof concept | typeof scheme) {
+  const trigger = page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() });
+  await chooseSelect(trigger, bundledRelease.types[type]!.labels!.en!);
+  expect(selectValue(trigger)).toBe(type);
+}
+
+async function chooseTypeAndName(page: Awaited<ReturnType<typeof conceptCreateSession>>, label: string) {
+  await chooseType(page, concept);
   await act(async () =>
     page.user.type(page.canvas.getByRole('textbox', { name: page.m.catalogue_create_language() }), 'en'),
   );
@@ -351,7 +338,7 @@ test('the mounted Concept visit keeps Types when eligibility is refused, unknown
       ),
     );
     expect(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() })).toBeDefined();
-    await chooseTypeAndName(page, concept, 'Kept draft');
+    await chooseTypeAndName(page, 'Kept draft');
     expect(submitButton(page).disabled).toBe(true);
     expect(commands).toHaveLength(0);
 
@@ -386,7 +373,7 @@ test('revoking create grant after an allowed Concept review cannot prepare a fre
   const page = await conceptCreateSession();
   try {
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
-    await chooseTypeAndName(page, concept, 'Stale grant concept');
+    await chooseTypeAndName(page, 'Stale grant concept');
     await confirmIdentity(page);
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
@@ -413,16 +400,12 @@ test('Concept Type drafts stay per Type; viewer replacement drops a late allowed
   const page = await conceptCreateSession();
   try {
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
-    await chooseTypeAndName(page, concept, 'Night');
-    await act(async () =>
-      page.user.selectOptions(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), scheme),
-    );
+    await chooseTypeAndName(page, 'Night');
+    await chooseType(page, scheme);
     await act(async () =>
       page.user.type(page.canvas.getByRole('textbox', { name: page.m.catalogue_create_label() }), 'Times'),
     );
-    await act(async () =>
-      page.user.selectOptions(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), concept),
-    );
+    await chooseType(page, concept);
     expect(
       (page.canvas.getByRole('textbox', { name: page.m.catalogue_create_label() }) as HTMLInputElement).value,
     ).toBe('Night');
@@ -491,7 +474,7 @@ test('uncertain Concept retry keeps the exact command; known-id recovery reads w
   const page = await conceptCreateSession();
   try {
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
-    await chooseTypeAndName(page, concept, 'Uncertain concept');
+    await chooseTypeAndName(page, 'Uncertain concept');
     await confirmIdentity(page);
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
@@ -506,7 +489,9 @@ test('uncertain Concept retry keeps the exact command; known-id recovery reads w
     expect(commands[1]!.key).toBe(commands[0]!.key);
     expect(commands[1]!.item).toEqual(commands[0]!.item);
     expect(commands[0]!.item.type).toBe(concept);
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas.getByRole('link', { name: page.m.catalogue_create_open() })).toBeDefined(),
     );
@@ -591,7 +576,7 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
   });
   try {
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
-    await chooseTypeAndName(page, concept, 'Recovered concept');
+    await chooseTypeAndName(page, 'Recovered concept');
     await confirmIdentity(page);
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
@@ -602,17 +587,23 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
     await page.remount();
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
     expect(commands).toHaveLength(1);
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable()));
     expect(page.host.textContent).toContain(createdId);
     expect(commands).toHaveLength(1);
 
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.catalogue_create_reader_stale()));
     expect(page.host.textContent).toContain(createdId);
     expect(page.canvas.queryByRole('button', { name: page.m.classification_create_return_to_draft() })).toBeNull();
 
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas.getByRole('link', { name: page.m.catalogue_create_open() })).toBeDefined(),
     );
@@ -650,7 +641,9 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
     };
     await page.remount();
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(readStarted).toBe(true));
     viewer = { state: 'signed-in', subject: 'bob', csrfToken: 'csrf-bob' };
     await page.refresh();
@@ -745,7 +738,7 @@ test('classification return records the admitted identity; expired handoff keeps
     expect(token).toBeTruthy();
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.classification_create_source()));
-    await chooseTypeAndName(page, concept, 'Night');
+    await chooseTypeAndName(page, 'Night');
     await confirmIdentity(page);
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
@@ -779,7 +772,7 @@ test('classification return records the admitted identity; expired handoff keeps
     await expiredPage.waitFor(() =>
       expect(expiredPage.host.textContent).toContain(expiredPage.m.identity_intake_authority_allowed()),
     );
-    await chooseTypeAndName(expiredPage, concept, 'Kept identity');
+    await chooseTypeAndName(expiredPage, 'Kept identity');
     await confirmIdentity(expiredPage);
     await act(async () => expiredPage.user.click(submitButton(expiredPage)));
     await expiredPage.waitFor(() =>

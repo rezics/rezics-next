@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { candidateContext } from '../src/subject/candidates';
@@ -128,18 +129,10 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window();
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     Text: window.Text,
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
     Range: window.Range,
     DOMRect: window.DOMRect,
@@ -153,16 +146,7 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value, writable: true });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
@@ -337,9 +321,6 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
     client.clear();
     window.close();
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 60_000);

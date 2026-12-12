@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
 import {
@@ -12,26 +13,9 @@ import type { readIdentityIntake } from '../src/features/catalogue/identity-inta
 test('current intent replaces late matches and offers only deliberate navigation or continuation', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { within, waitFor } = await import('@testing-library/dom');
@@ -185,8 +169,6 @@ test('current intent replaces late matches and offers only deliberate navigation
     await act(async () => root.unmount());
     setLocale(oldLocale, { reload: false });
     window.close();
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

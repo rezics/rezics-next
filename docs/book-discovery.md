@@ -28,9 +28,10 @@ retain their authority over facts, privacy, activation and budgets.
 | [Candidate Zone](../apps/web/src/zones/candidates/book.ts) | Synthetic results through the configured reader, including denial and readiness. | Rendering those states. |
 | [Editorial home](../apps/web/src/zones/previews/books.tsx) | [Storybook](https://storybook.rezics.com/?path=/story/zones-books--home) uses local arrays, sample routes and an in-memory editor. | Page composition and interactions. The lists, metrics, chapter text, reviews and settings come from fixtures. |
 
-The [preview catalogue](../apps/web/src/zones/previews/books.tsx) has 508 unique books. The rankings
-draw only from the 264 [generated works](../apps/web/src/zones/previews/books-fixtures.ts),
-including 132 serials and 66 completions. A correct production chart must consider every eligible
+The [preview catalogue](../apps/web/src/zones/previews/books.tsx) combines four classics with
+[23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts). Only the latter supply ranking data,
+including six ongoing and sixteen completed serials. A bonus chapter updates a completed work without
+changing its completion date. A correct production chart must consider every eligible
 work in its declared population even when the results fit in two rows.
 
 Source-backed configured reads require [Zone admission](zones.md#public-exposure-boundary).
@@ -217,7 +218,7 @@ define production ranking.
 
 ## Capability inventory
 
-The [editorial preview](../apps/web/src/stories/zones/books.stories.tsx) puts nine regions on one
+The [editorial preview](../apps/web/src/stories/zones/discovery/books.stories.tsx) puts nine regions on one
 scrolling home. Its [carousel and tabs](../apps/web/src/zones/previews/books-home-sections.tsx)
 use fixtures. The [starter](../packages/definitions/presentation/book/zone.json) supplies catalogue
 pages. A curator can add [editorial sections](../packages/composition/src/book-editorial.ts) and
@@ -531,7 +532,7 @@ For every increment compare API results and rendered identities using the same v
 mounted entry. Cover anonymous, granted, ungranted and suspended viewers, empty and sparse data,
 permission changes and retry. On phone and desktop exercise keyboard focus, touch, localized
 labels, independent tabs, the two-row charts, chapter dialog dismissal and return from a deep page.
-The [story](../apps/web/src/stories/zones/books.stories.tsx) exercises presentation. A fresh read
+The [story](../apps/web/src/stories/zones/discovery/books.stories.tsx) exercises presentation. A fresh read
 after a real source mutation is the decisive test for dynamic data.
 
 ## Design evidence

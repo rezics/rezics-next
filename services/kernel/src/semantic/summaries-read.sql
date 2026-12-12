@@ -6,7 +6,7 @@ SELECT s.subject_id::text AS id, s.type,
        COALESCE(labels.body, '{}'::jsonb) AS labels, original.language AS original,
        COALESCE(choices.body, '[]'::jsonb) AS choices
 FROM jsonb_to_recordset(:subjects::jsonb) AS requested(
-  route integer, partition_no integer, id uuid, image uuid, original uuid, publication_date uuid, representatives jsonb
+  route integer, partition_no integer, id uuid, image uuid, gallery uuid, original uuid, publication_date uuid, representatives jsonb
 )
 CROSS JOIN input
 JOIN LATERAL (
@@ -93,6 +93,8 @@ LEFT JOIN LATERAL (
   FROM (
     SELECT 'schema:image'::text AS property, requested.image AS slot, 0 AS ordinal
     UNION ALL
+    SELECT 'rezics:galleryImage', requested.gallery, 0 WHERE requested.gallery IS NOT NULL
+    UNION ALL
     SELECT 'schema:datePublished', requested.publication_date, 0
     WHERE requested.publication_date IS NOT NULL AND s.type = ANY(:publication_date_types::text[])
     UNION ALL
@@ -104,7 +106,7 @@ LEFT JOIN LATERAL (
     -- Keep the separately addressed edition relation on its original slot index.
     (
       SELECT operation FROM semantic.fact
-      WHERE slots.property IN ('schema:image', 'schema:datePublished') AND kind = 'statement' AND NOT relation
+      WHERE slots.property IN ('schema:image', 'rezics:galleryImage', 'schema:datePublished') AND kind = 'statement' AND NOT relation
         AND route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
         AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
       ORDER BY log_seq DESC LIMIT 1

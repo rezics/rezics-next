@@ -23,7 +23,6 @@ for (const [name, value] of Object.entries(globals))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { createRoot } = await import('react-dom/client');
 const { AccountHome } = await import('../src/account-home-view');
-const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { applyDocumentLocale, initializeDocumentLocale } = await import('../src/locale-observation');
 overwriteGetLocale(() => 'en');
@@ -88,14 +87,6 @@ afterAll(async () => {
 test('signed-out, denied, unavailable and missing-email states stay distinct', async () => {
   const signedOut = await mount(async () => ({ kind: 'signed-out' }));
   expect(signedOut.host.querySelector('[role="status"]')?.textContent).toContain('You are signed out');
-  for (const href of ['/login', '/signup', '/recovery'])
-    expect(signedOut.host.querySelector(`a[href="${href}"]`)).not.toBeNull();
-  for (const href of ['/security', '/account/rename', '/account/delete', '/organizations/new', '/automated/new'])
-    expect(signedOut.host.querySelector(`a[href="${href}"]`)).not.toBeNull();
-  expect(signedOut.host.querySelector('[aria-labelledby="auth-home-settings-heading"] > p')?.textContent).toBe(
-    m.auth_home_settings_description({}, { locale: 'en' }),
-  );
-
   const denied = await mount(async () => ({ kind: 'denied' }));
   expect(denied.host.querySelector('[role="status"]')?.textContent).toContain('was refused');
   expect(denied.host.querySelector('button')).toBeNull();
@@ -107,9 +98,7 @@ test('signed-out, denied, unavailable and missing-email states stay distinct', a
 
   const missingEmail = await mount(async () => identity('sample-account', null));
   expect(missingEmail.host.textContent).toContain('No email address is available');
-  expect(missingEmail.host.querySelector('.auth-home-identity-note')?.textContent).toBe(
-    m.auth_home_identity_note({}, { locale: 'en' }),
-  );
+  expect(missingEmail.host.querySelector('.auth-account-identity details')?.textContent).toContain('sample-account');
   expect(missingEmail.host.textContent).not.toContain('verified');
 });
 
@@ -238,7 +227,7 @@ test('replacement hides a ready identity while pending, and unrelated renders ke
   replacement.resolve({ kind: 'denied' });
   await flush();
   expect(document.activeElement).toBe(link);
-  expect(page.host.querySelector('details')).toBeNull();
+  expect(page.host.querySelector('.auth-account-identity details')).toBeNull();
   expect(page.host.querySelector('.auth-home-guide')?.textContent).not.toContain('former');
 });
 

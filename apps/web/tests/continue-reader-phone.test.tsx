@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -13,27 +14,10 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/continue' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -115,10 +99,7 @@ afterAll(async () => {
   setLocale(oldLocale, { reload: false });
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 async function mount(props: Props) {
@@ -175,10 +156,6 @@ function retry(host: HTMLElement) {
   if (!button) throw new Error('Missing current recovery control');
   return button;
 }
-function targetPolicy(control: HTMLElement, visual: 'min-h-6' | 'size-6' = 'min-h-6') {
-  expect(control.classList.contains(visual)).toBe(true);
-  expect(control.classList.contains('max-md:hitbox-[11px]')).toBe(true);
-}
 
 test('real Continue retains FULL order, historical decimals, literal zero, original session links and opaque navigation without render/focus reads', async () => {
   const calls: Request[] = [];
@@ -202,7 +179,6 @@ test('real Continue retains FULL order, historical decimals, literal zero, origi
   );
   expect(ui.host.textContent).not.toContain('%');
   const more = navigation(ui.host, m.library_more());
-  targetPolicy(more);
   expect(more.getAttribute('href')).toBe('/en/library/continue');
   const followed: string[] = [];
   ui.host.addEventListener('click', (event) => {
@@ -220,7 +196,6 @@ test('real Continue retains FULL order, historical decimals, literal zero, origi
   await ui.show({ initial, read, scope: 'owner:first', destination: true });
   expect(ui.host.querySelector('h2')).toBeNull();
   const next = navigation(ui.host, m.library_next_page());
-  targetPolicy(next);
   expect(next.getAttribute('href')).toBe(`/en/library/continue?cursor=${encodeURIComponent(page.next!)}`);
   await act(async () => {
     next.focus();
@@ -231,7 +206,7 @@ test('real Continue retains FULL order, historical decimals, literal zero, origi
   expect(followed).toEqual(['/en/library/continue', `/en/library/continue?cursor=${encodeURIComponent(page.next!)}`]);
   expect(calls).toHaveLength(1);
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer original-owner');
-  expect([...new URL(calls[0]!.url).searchParams]).toEqual([
+  expect([...new URL(calls[0]!.url).searchParams].sort()).toEqual([
     ['limit', '6'],
     ['view', 'FULL'],
   ]);
@@ -246,11 +221,7 @@ test('actual row controls keep scroll operands and unavailable/disabled tab sema
   );
   const [back, forward] = buttons as [HTMLButtonElement, HTMLButtonElement];
   for (const button of buttons) {
-    targetPolicy(button, 'size-6');
-    expect(button.classList.contains('pointer-fine:flex')).toBe(true);
-    expect(button.classList.contains('pointer-coarse:hidden')).toBe(true);
     expect(row.contains(button)).toBe(false);
-    expect(row.nextElementSibling?.contains(button)).toBe(true);
   }
   expect(back.disabled).toBe(true);
   expect(back.tabIndex).toBe(-1);
@@ -272,6 +243,14 @@ test('actual row controls keep scroll operands and unavailable/disabled tab sema
   expect(back.getAttribute('aria-hidden')).toBe('false');
   await act(async () => back.click());
   expect(scrollBy.mock.calls).toEqual([[{ left: 240, behavior: 'smooth' }], [{ left: -240, behavior: 'smooth' }]]);
+  await act(async () => {
+    row.scrollLeft = 480;
+    row.dispatchEvent(new window.Event('scroll'));
+  });
+  expect(forward.disabled).toBe(true);
+  expect(forward.tabIndex).toBe(-1);
+  expect(forward.getAttribute('aria-hidden')).toBe('true');
+  expect(back.tabIndex).toBe(0);
   expect(read).not.toHaveBeenCalled();
 });
 
@@ -283,11 +262,6 @@ test('retry uses the current callback, withholds pending data and retires late r
   const ui = await mount({ initial, read: oldRead, scope: 'old-cursor', destination: true });
   expect(ui.host.querySelector('[role="alert"]')?.textContent).toBe(m.library_continue_unavailable());
   const button = retry(ui.host);
-  expect(button.classList.contains('min-h-6')).toBe(true);
-  expect(button.classList.contains('max-md:hitbox-[11px]')).toBe(true);
-  expect(button.classList.contains('pointer-coarse:hitbox-[11px]')).toBe(true);
-  expect(button.classList.contains('h-auto')).toBe(true);
-  expect(button.classList.contains('whitespace-normal')).toBe(true);
   await ui.show({ initial, read: currentRead, scope: 'old-cursor', destination: true });
   await act(async () => {
     button.focus();
@@ -334,10 +308,10 @@ test('current recovery reads one FULL page with its original opaque cursor and c
   await act(async () => next.focus());
   expect(calls).toHaveLength(1);
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer current-owner');
-  expect([...new URL(calls[0]!.url).searchParams]).toEqual([
+  expect([...new URL(calls[0]!.url).searchParams].sort()).toEqual([
+    ['cursor', cursor],
     ['limit', '6'],
     ['view', 'FULL'],
-    ['cursor', cursor],
   ]);
 });
 

@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
-import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { importBangumiEpisodeFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   bangumiEpisodeDisplayPositions,
@@ -16,6 +13,7 @@ import {
   planBangumiEpisodeFidelity,
   readEpisodeTypeBindings,
 } from '../src/dev-fixtures/showcase/bangumi/bangumi-episode-fidelity.ts';
+import { authoredPort } from './support/cross-media.ts';
 
 function authoredTables() {
   const rows: Record<string, Record<string, unknown>[]> = {
@@ -79,40 +77,6 @@ const subjects: Record<string, object> = {
   },
 };
 
-function port(commands: BatchCommand[]): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      commands.push(...request.commands);
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {
-      throw new Error('No statistic in this authored fixture');
-    },
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      const known = subjects[id];
-      if (!known) return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-      return known as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
 test('operator plans authored episodes without using disc as identity and imports through the seed caller', async () => {
   expect(
     bangumiEpisodeDisplayPositions([
@@ -132,7 +96,7 @@ test('operator plans authored episodes without using disc as identity and import
   const commands: BatchCommand[] = [];
   const directory = await mkdtemp(join(tmpdir(), 'bangumi-episode-fidelity-'));
   try {
-    const bindings = await readEpisodeTypeBindings(port(commands), {
+    const bindings = await readEpisodeTypeBindings(authoredPort(commands, subjects), {
       schemeId,
       concepts: [{ code: '1', id: specialId }],
     });
@@ -140,7 +104,7 @@ test('operator plans authored episodes without using disc as identity and import
     const first = await importBangumiEpisodeFidelity({
       tables: authoredTables(),
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings,
     });
     expect(first.status).toBe('imported-with-gaps');
@@ -173,14 +137,14 @@ test('operator plans authored episodes without using disc as identity and import
     const again = await importBangumiEpisodeFidelity({
       tables: authoredTables(),
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings,
     });
     expect(again.runs.bangumi?.counts.unchanged).toBeGreaterThan(0);
     subjects[specialId] = {
       subject: { id: specialId, type: 'skos:Concept', statements: {} },
     };
-    const withheld = await readEpisodeTypeBindings(port([]), {
+    const withheld = await readEpisodeTypeBindings(authoredPort([], subjects), {
       schemeId,
       concepts: [{ code: '1', id: specialId }],
     });

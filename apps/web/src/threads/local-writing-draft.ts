@@ -1,3 +1,4 @@
+import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   browserWritingSubjectLimit,
   isPublicationWritingScope,
@@ -119,6 +120,10 @@ export function prepareWriting(title: string, body: DocumentSnapshot): WritingPa
   }
   let attachmentRepair = false;
   const visit = (node: DocumentNode): DocumentNode => {
+    if (subjectExtension(node)) {
+      if (previewUploads(node).length) attachmentRepair = true;
+      return replacePreviewUploads(node, () => null);
+    }
     if (['image', 'media', 'extensionBlock', 'extensionInline'].includes(node.type)) {
       attachmentRepair = true;
       const label = node.attrs?.alt ?? node.attrs?.caption ?? node.attrs?.fallback;

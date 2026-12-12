@@ -1,3 +1,4 @@
+import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { afterAll, expect, expectTypeOf, mock, test } from 'bun:test';
 import type { FeedItem as InstalledFeedItem, FeedPage as InstalledFeedPage } from '@rezics/client';
@@ -134,20 +135,10 @@ async function mountHomeFixture() {
   );
   const browser = new Window({ url: 'https://rezics.example/en' });
   browser.HTMLElement.prototype.scrollIntoView = function () {};
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
     ShadowRoot: browser.ShadowRoot,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
     Event: browser.Event,
     NodeFilter: browser.NodeFilter,
     KeyboardEvent: browser.KeyboardEvent,
@@ -155,14 +146,7 @@ async function mountHomeFixture() {
     MouseEvent: browser.MouseEvent,
     PointerEvent: browser.PointerEvent,
     CSS: browser.CSS,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -229,10 +213,7 @@ async function mountHomeFixture() {
     async close() {
       await act(async () => root.unmount());
       await browser.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }
@@ -1726,27 +1707,17 @@ test('Default Home resolves one exact Realm and carries its identity through pub
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: 'https://rezics.example/en' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,
     HTMLSelectElement: browser.HTMLSelectElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
     Document: browser.Document,
     ShadowRoot: browser.ShadowRoot,
     DocumentFragment: browser.DocumentFragment,
     MutationObserver: browser.MutationObserver,
     ResizeObserver: browser.ResizeObserver,
     getComputedStyle: browser.getComputedStyle.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { sessionQuery } = await import('../src/session/query');
   const client = new QueryClient();
@@ -1826,9 +1797,6 @@ test('Default Home resolves one exact Realm and carries its identity through pub
     await act(async () => root.unmount());
     client.clear();
     await browser.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

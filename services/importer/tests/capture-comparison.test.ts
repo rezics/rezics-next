@@ -1,35 +1,10 @@
-import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
 import { CAPTURE_SCAN_WINDOW, CaptureComparison } from '../src/ops/planning/capture-comparison.ts';
-import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
-
-const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
-
-function digest(seed: string): string {
-  return createHash('sha256').update(seed).digest('hex');
-}
-
-function temporaryState() {
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'capture-comparison-'));
-  const path = join(directory, 'state.sqlite');
-  const database = new Database(path, { create: true, strict: true });
-  const store = new RunStore<SourceProjection>(database, { projectionMode: 'source-record' });
-  return {
-    directory,
-    path,
-    database,
-    store,
-    close() {
-      store.close();
-      rmSync(directory, { recursive: true, force: true });
-    },
-  };
-}
+import type { RunStore, Run, SourceProjection } from '../src/runtime/run-store.ts';
+import { digest, finish, temporaryState } from './support/run-captures.ts';
 
 function staged(
   source: string,
@@ -74,11 +49,7 @@ function complete(store: RunStore<SourceProjection>, run: Run, present: string[]
     store.classify(run, key, { commands: [] });
     store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
   }
-  while (true) {
-    const result = store.finalize(run, 100);
-    if (result === 'complete') return;
-    if (result === 'incomplete') throw new Error('Generation could not finalize');
-  }
+  expect(finish(store, run)).toBe('complete');
 }
 
 async function compare(path: string, args: string[]) {
@@ -125,7 +96,7 @@ function documentOf(result: { code: number; stdout: string }) {
 }
 
 test('two complete same-source captures compare new changed unchanged vanished and reappeared inputs', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('capture-comparison-');
   try {
     const source = 'wikidata';
     const first = fixture.store.begin(source);
@@ -283,7 +254,7 @@ test('two complete same-source captures compare new changed unchanged vanished a
 });
 
 test('empty complete captures, unavailable states, unsafe paths and corrupt cursors fail closed', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('capture-comparison-');
   try {
     const empty = fixture.store.begin('wikidata');
     if (empty === 'busy') throw new Error('empty');
@@ -398,7 +369,7 @@ test('empty complete captures, unavailable states, unsafe paths and corrupt curs
 });
 
 test('cursors revalidate capture identity, retirement invalidates, and live imports do not retarget', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('capture-comparison-');
   try {
     const source = 'wikidata';
     const keys = Array.from({ length: 8 }, (_, index) => `Q${String(index).padStart(2, '0')}`);
@@ -483,7 +454,7 @@ test('cursors revalidate capture identity, retirement invalidates, and live impo
 });
 
 test('legacy projection stays unavailable and incomplete accounting is refused', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('capture-comparison-');
   try {
     const source = 'wikidata';
     const first = fixture.store.begin(source);
@@ -533,7 +504,7 @@ test('legacy projection stays unavailable and incomplete accounting is refused',
 
 test('count and paged union agree on 32/128/512 rows including sparse changes and unrelated history', async () => {
   for (const scale of [32, 128, 512]) {
-    const fixture = temporaryState();
+    const fixture = temporaryState('capture-comparison-');
     try {
       const source = 'wikidata';
       const unrelated = fixture.store.begin('openlibrary');
@@ -632,7 +603,7 @@ test('count and paged union agree on 32/128/512 rows including sparse changes an
 });
 
 test('control characters are escaped and inspect/compare routing is unchanged', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('capture-comparison-');
   try {
     const help = await runImportCli(['--help', 'capture-comparison']);
     expect(help.code).toBe(0);

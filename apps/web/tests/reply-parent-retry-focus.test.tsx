@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -5,18 +6,7 @@ import type { ReplyParentResult } from '../src/threads/reply-parent-read';
 
 test('retrying the off-page reply parent retains the selected disclosure keyboard position', async () => {
   const window = new Window({ url: 'https://site.test/en/thread' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installReactGlobals(window);
   let unmount = () => {};
   try {
     const { createRoot } = await import('react-dom/client');
@@ -70,10 +60,7 @@ test('retrying the off-page reply parent retains the selected disclosure keyboar
     expect(reads).toHaveLength(2);
   } finally {
     await act(async () => unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

@@ -296,3 +296,12 @@
     outline: 2px solid Highlight;
   }
 }
+
+.post-reading-document > [data-document-component='rezics.board'] {
+  grid-column: 1 / -1;
+}
+
+.post-reading-document [data-slot='subject-preview'] img {
+  margin: 0;
+  border-radius: 0;
+}

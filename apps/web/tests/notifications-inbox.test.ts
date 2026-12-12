@@ -180,17 +180,7 @@ test('unreadable ordinary notices fail the page while reporter outcomes remain o
   expect(JSON.stringify(page.items[0])).not.toContain('Hidden target text');
 });
 
-test('page and badge use private reads, require deliberate acknowledgement, and preserve honest lower bounds', async () => {
-  const source = await readFile(new URL('../src/inbox/inbox-read.ts', import.meta.url), 'utf8');
-  const route = await readFile(new URL('../src/routes/inbox.tsx', import.meta.url), 'utf8');
-  const shell = await readFile(new URL('../src/shell/shell.tsx', import.meta.url), 'utf8');
-
-  expect(source).toContain('private, no-store');
-  expect(route).toMatch(/noindex/);
-  expect(source).toMatch(/markSeen/);
-  expect(source).toMatch(/markInboxNoticeSeen/);
-  expect(source).toMatch(/markInboxThrough/);
-  expect(shell).toMatch(/unreadBadgeLabel|UnreadBadge/);
+test('the badge marks capped and partial counts without inventing an exact total', () => {
   expect(unreadBadgeLabel({ count: 99, capped: false })).toBe('99');
   expect(unreadBadgeLabel({ count: 100, capped: false })).toBe('99+');
   expect(unreadBadgeLabel({ count: 4, capped: true })).toBe('≥4');

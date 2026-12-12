@@ -1,0 +1,4 @@
+/* Standalone panels normally inherit spacing from the desktop shell. */
+#storybook-root > .content {
+  --inset: clamp(16px, 3vw, 60px);
+}

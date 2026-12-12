@@ -8,7 +8,7 @@ import type {
   HistoricalReadBinding,
   HistoricalReadEnvelope,
 } from '../src/threads/historical-reader-provenance';
-import { selected, later, id } from '../src/stories/exact-revision/fixture';
+import { selected, later, id } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import * as start from '../.storybook/react-start';
 
 const { Window } = await import(

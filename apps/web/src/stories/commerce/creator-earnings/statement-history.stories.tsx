@@ -112,10 +112,11 @@ export const LaterEmpty: Story = {
     await userEvent.click(view.getByRole('link', { name: m.statements_next() }));
     await expect(await view.findByText(m.statements_page_empty(), { exact: true })).toBeVisible();
     await expect(view.queryByText(m.statements_empty(), { exact: true })).toBeNull();
-    const restart = view.getByRole('link', { name: m.statements_restart() });
-    await expect(restart).toHaveAttribute('href', `/${getLocale()}/creator/statements`);
+    const previous = view.getByRole('link', { name: m.statements_previous() });
+    await expect(view.queryByRole('link', { name: m.statements_restart() })).toBeNull();
+    await expect(previous).toHaveAttribute('href', `/${getLocale()}/creator/statements`);
     await expect(view.getByRole('link', { name: m.statements_next() })).toBeVisible();
-    await userEvent.click(restart);
+    await userEvent.click(previous);
     await expect(
       await view.findByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(-3.15)),
     ).toBeVisible();

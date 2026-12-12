@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { resolve } from 'node:path';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { enrichAndReAdmitLabelRead } from '../../src/library/label-read-admission.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -97,10 +97,13 @@ test('label FULL pages name current labels include bounded owner entry tiles and
   expect((await closed.json()).code).toBe('platform_closed');
   expect((await send('GET', subjectPath + '&view=FULL')).status).toBe(200);
   expect((await send('GET', labelPath)).status).toBe(200);
-  const contract = await Bun.file(resolve(import.meta.dir, '../../../../contracts/openapi.json')).json();
-  const parameters = (path: string) => contract.paths[path].get.parameters.map((x: { name: string }) => x.name);
-  expect(parameters('/v1/libraryLabels')).toContain('q');
-  expect(parameters('/v1/libraryLabelAssignments')).toContain('view');
+  const contract = committedOpenApi();
+  expect(contract.paths['/v1/libraryLabels']?.get?.parameters).toContainEqual(
+    expect.objectContaining({ in: 'query', name: 'q' }),
+  );
+  expect(contract.paths['/v1/libraryLabelAssignments']?.get?.parameters).toContainEqual(
+    expect.objectContaining({ in: 'query', name: 'view' }),
+  );
 }, 120000);
 
 test('native maximum FULL label page preserves the raw cursor when a Subject summary is withheld', async () => {

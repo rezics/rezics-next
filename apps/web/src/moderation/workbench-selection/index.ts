@@ -1,4 +1,3 @@
-export { workbenchLoadedReports } from './loaded';
 export {
   createWorkbenchSelection,
   WorkbenchReportSelect,

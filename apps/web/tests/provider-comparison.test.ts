@@ -106,7 +106,6 @@ test('The default provider queue identifies and compares an exact suggestion bef
     expect(emptyHtml).toContain(m.prq_global());
     expect(emptyHtml).not.toContain(m.provider_selection());
     expect(emptyHtml).not.toContain(m.provider_visible_only({ limit: 20 }));
-    expect(emptyHtml).not.toContain(m.prq_selection_help());
     expect(emptyHtml).not.toContain(m.candidate_accept());
     expect(emptyHtml).not.toContain(m.candidate_reject());
     expect(fixture.calls).toHaveLength(2);

@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { copyConditionChoices, kindAdmitsCondition } from './copy-condition';
 import { getLocale } from '../paraglide/runtime.js';
 import { displayLibraryTitle } from './title';
@@ -16,6 +16,7 @@ const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
 /** Each ordinary form offers one advertised kind's statuses; the kernel still validates the current pair. */
 export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrfToken?: string | null | undefined }) {
   const formId = useId();
+  const kinds = page.subjectId ? page.profile?.kinds.filter((kind) => kind.statuses.length) : undefined;
   const selected = page.selectedSubject;
   const title = selected && selected.id === page.subjectId ? displayLibraryTitle(selected.label, getLocale()) : null;
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -40,24 +41,15 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
           </Button>
         </form>
       ) : null}
-      {page.profile?.kinds.length ? (
+      {kinds?.length ? (
         <details className="space-y-4">
           <LibraryDisclosureSummary className="whitespace-normal break-words rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30">
             {m.library_copy_add()}
           </LibraryDisclosureSummary>
           {title ? <p lang={title.lang}>{title.text}</p> : null}
-          {page.profile.kinds.map((kind, index) => {
+          {kinds.map((kind, index) => {
             const kindId = `${formId}-kind-${index}`;
             const statusId = `${formId}-status-${index}`;
-            const statusOptions = kind.statuses.map((status) => ({ value: status.id, label: status.label }));
-            const mediaConditionOptions = [
-              { value: null, label: m.library_copy_condition_omit() },
-              ...copyConditionChoices().map((choice) => ({ value: choice.id, label: choice.label })),
-            ];
-            const packagingConditionOptions = [
-              { value: null, label: m.library_copy_condition_omit() },
-              ...copyConditionChoices().map((choice) => ({ value: choice.id, label: choice.label })),
-            ];
             return (
               <form
                 key={kind.id}
@@ -70,81 +62,47 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                 {hidden('kind', kind.id)}
                 <FieldSet className="min-w-0">
                   <FieldLegend id={kindId} className="max-w-full whitespace-normal break-words">
-                    {kind.label}
+                    <span lang={kind.labelLanguage}>{kind.label}</span>
                   </FieldLegend>
                   <Field className="min-w-0">
-                    <FieldLabel id={`${statusId}-label`} htmlFor={statusId}>
-                      {metaText([kind.label, m.library_copy_status()])}
-                    </FieldLabel>
-                    <Select<string, false>
-                      items={statusOptions}
+                    <FieldLabel htmlFor={statusId}>{metaText([kind.label, m.library_copy_status()])}</FieldLabel>
+                    <NativeSelect
+                      id={statusId}
                       name="status"
-                      defaultValue={kind.statuses[0]?.id ?? null}
+                      className="w-full min-w-0"
+                      defaultValue={kind.statuses[0]!.id}
+                      required
                     >
-                      <SelectTrigger id={statusId} aria-labelledby={`${statusId}-label`} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {statusOptions.map(({ value, label, ...itemProps }) => (
-                            <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                      {kind.statuses.map((status) => (
+                        <NativeSelectOption key={status.id} value={status.id} lang={status.labelLanguage}>
+                          {status.label}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
                   </Field>
-                  {kindAdmitsCondition(kind.condition) ? (
-                    <>
-                      <Field className="min-w-0">
-                        <FieldLabel id={`${kindId}-media-label`} htmlFor={`${kindId}-media`}>
-                          {m.library_copy_condition_media()}
-                        </FieldLabel>
-                        <Select<string, false> items={mediaConditionOptions} name="mediaCondition">
-                          <SelectTrigger
-                            id={`${kindId}-media`}
-                            aria-labelledby={`${kindId}-media-label`}
-                            className="w-full"
+                  {kindAdmitsCondition(kind.condition)
+                    ? [
+                        { name: 'mediaCondition', label: m.library_copy_condition_media() },
+                        { name: 'packagingCondition', label: m.library_copy_condition_packaging() },
+                      ].map(({ name, label }) => (
+                        <Field key={name} className="min-w-0">
+                          <FieldLabel htmlFor={`${kindId}-${name}`}>{label}</FieldLabel>
+                          <NativeSelect
+                            id={`${kindId}-${name}`}
+                            name={name}
+                            className="w-full min-w-0"
+                            defaultValue=""
                           >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {mediaConditionOptions.map(({ value, label, ...itemProps }) => (
-                                <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                                  {label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                      <Field className="min-w-0">
-                        <FieldLabel id={`${kindId}-packaging-label`} htmlFor={`${kindId}-packaging`}>
-                          {m.library_copy_condition_packaging()}
-                        </FieldLabel>
-                        <Select<string, false> items={packagingConditionOptions} name="packagingCondition">
-                          <SelectTrigger
-                            id={`${kindId}-packaging`}
-                            aria-labelledby={`${kindId}-packaging-label`}
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {packagingConditionOptions.map(({ value, label, ...itemProps }) => (
-                                <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                                  {label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    </>
-                  ) : null}
+                            <NativeSelectOption value="">{m.library_copy_condition_omit()}</NativeSelectOption>
+                            {copyConditionChoices().map((choice) => (
+                              <NativeSelectOption key={choice.id} value={choice.id}>
+                                {choice.label}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                        </Field>
+                      ))
+                    : null}
                   <Button type="submit" className={controlWrap}>
                     {m.library_copy_add_submit()}
                   </Button>

@@ -27,19 +27,6 @@ const trending = (
   onRetry?: () => void,
 ) => renderToStaticMarkup(createElement(TrendingSearchesSection, { language, state, onRetry }));
 
-test('Recent search enlarges coarse-pointer controls and keeps the compact default rows', () => {
-  const entry = { id: '1', query, visitedAt: 1 };
-  const plain = recent('en', { history: history({ entries: [entry] }) });
-  const scoped = recent('en', {
-    history: history({ entries: [{ ...entry, scope: { id: 'library', kind: 'Library', name: 'Library' } }] }),
-  });
-
-  expect(plain).toContain(' min-h-6 ');
-  expect(plain).toContain('pointer-coarse:min-h-11');
-  expect(scoped).toContain('pointer-coarse:min-h-14');
-  expect(plain).toContain('pointer-coarse:size-11');
-});
-
 test('default header Recent and Trending copy follows the supplied language against the opposite ambient locale', () => {
   const previous = getLocale;
   try {
@@ -51,7 +38,6 @@ test('default header Recent and Trending copy follows the supplied language agai
       const options = copy(language);
       const opposite = copy(ambient);
       const empty = recent(language, { history: history({ entries: [] }) });
-      expect(empty).toContain(m.header_search_recent({}, options));
       expect(empty).toContain(`aria-label="${m.header_search_recent({}, options)}"`);
       expect(empty).toContain(m.header_search_history({}, options));
       expect(empty).toContain(m.header_search_recent_empty({}, options));
@@ -65,17 +51,15 @@ test('default header Recent and Trending copy follows the supplied language agai
       expect(pending).not.toContain(m.header_search_history_pending({}, opposite));
       expect(pending).not.toContain(m.header_search_remove_recent({ name: query }, opposite));
 
-      expect(recent(language, { history: history({ failure: 'conflict' }) })).toContain(
-        m.search_history_conflict({}, options),
-      );
-      expect(recent(language, { history: history({ failure: 'unavailable' }) })).toContain(
-        m.search_history_offline({}, options),
-      );
+      for (const failure of ['conflict', 'unavailable'] as const) {
+        const failed = recent(language, { history: history({ failure }) });
+        const message = failure === 'conflict' ? m.search_history_conflict : m.search_history_offline;
+        expect(failed).toContain(message({}, options));
+        expect(failed).toContain(m.search_history_reload({}, options));
+        expect(failed).toContain(m.header_search_remove_recent({ name: query }, options));
+      }
       expect(recent(language, { history: history({ persistence: 'unavailable' }) })).toContain(
         m.shell_account_unavailable({}, options),
-      );
-      expect(recent(language, { history: history({ failure: 'conflict' }) })).toContain(
-        m.search_history_reload({}, options),
       );
 
       const custom = recent(language, { recent: createElement('p', null, 'Custom recent') });
@@ -86,7 +70,6 @@ test('default header Recent and Trending copy follows the supplied language agai
         status: 'ready',
         page: { trendingSearches: [{ query: '"The Little Prince"', display }], next: null },
       });
-      expect(ready).toContain(m.header_search_trending_searches({}, options));
       expect(ready).toContain(`aria-label="${m.header_search_trending_searches({}, options)}"`);
       expect(ready).toContain(display);
       expect(ready).not.toContain('The Little Prince');

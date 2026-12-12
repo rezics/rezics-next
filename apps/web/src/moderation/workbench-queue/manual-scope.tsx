@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
-import { workbenchSearch, type WorkbenchSearch } from './scope';
+import { workbenchSearch, type WorkbenchQueueKind, type WorkbenchSearch } from './scope';
 
 /** A known scope is navigation input. Its exact native queue read supplies authority. */
 export function ManualModerationScope({
@@ -18,8 +18,8 @@ export function ManualModerationScope({
   isCurrent?: () => boolean;
 }) {
   const id = useId();
-  const [board, setBoard] = useState('');
-  const [queue, setQueue] = useState('reports');
+  const [place, setPlace] = useState('');
+  const [queue, setQueue] = useState<WorkbenchQueueKind>('reports');
   const current = () => !isCurrent || isCurrent();
   const discovery = {
     directory: true,
@@ -33,29 +33,25 @@ export function ManualModerationScope({
         {m.moderation_manual_heading()}
       </NativeDisclosureSummary>
       <div className="space-y-4 pt-2">
-        <p id={`${id}-hint`} className="text-sm leading-relaxed text-muted-foreground">
-          {m.moderation_manual_hint()}
-        </p>
         <form
           className="grid min-w-0 gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const boardId = board.trim();
-            if (current() && boardId) onSearch(workbenchSearch({ ...discovery, place: boardId, queue }));
+            const placeId = place.trim();
+            if (current() && placeId) onSearch(workbenchSearch({ ...discovery, place: placeId, queue }));
           }}
         >
           <div className="min-w-0 space-y-1">
-            <label htmlFor={`${id}-board`} className="block text-sm">
+            <label htmlFor={`${id}-place`} className="block text-sm">
               {m.moderation_manual_board()}
             </label>
             <Input
-              id={`${id}-board`}
-              name="board"
+              id={`${id}-place`}
+              name="place"
               required
               maxLength={128}
-              value={board}
-              onChange={(event) => setBoard(event.target.value)}
-              aria-describedby={`${id}-hint`}
+              value={place}
+              onChange={(event) => setPlace(event.target.value)}
               className="min-w-0 w-full max-w-full"
               autoCapitalize="none"
               autoComplete="off"
@@ -64,7 +60,7 @@ export function ManualModerationScope({
           </div>
           <Field className="min-w-0 space-y-1">
             <FieldLabel htmlFor={`${id}-queue`} className="block text-sm">
-              {m.moderation_workbench_heading()}
+              {m.moderation_tabs_label()}
             </FieldLabel>
             <Select
               items={[
@@ -74,7 +70,9 @@ export function ManualModerationScope({
               ]}
               name="queue"
               value={queue}
-              onValueChange={(value) => setQueue(value!)}
+              onValueChange={(value) => {
+                if (value === 'reports' || value === 'appeals' || value === 'resolved') setQueue(value);
+              }}
             >
               <SelectTrigger id={`${id}-queue`} className="w-full min-w-0">
                 <SelectValue />
@@ -88,7 +86,7 @@ export function ManualModerationScope({
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" className={control}>
+          <Button type="submit" className={control} disabled={!place.trim()}>
             {m.moderation_manual_open()}
           </Button>
         </form>

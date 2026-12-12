@@ -1,4 +1,4 @@
-import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
@@ -318,7 +318,7 @@ export const Uncertain: Story = {
     remove.click();
     await expect(terms.getAllByRole('textbox', { name: m.catalogue_create_language() })).toHaveLength(2);
     await expect(translation).toHaveValue(translationLabel);
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.correction_retry() })));
+    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.catalogue_create_retry() })));
     await expect(await canvas.findByText(m.manga_created())).toBeVisible();
   },
 };

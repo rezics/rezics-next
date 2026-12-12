@@ -276,6 +276,8 @@ export async function createSharedSummaryCoverFixture() {
     return {
       runtime,
       readerPool,
+      editorRequest: (path: string, body?: unknown) =>
+        runtime.request(path, body, editor.bearer, body ? randomUUID() : undefined),
       create,
       async selectDeprecatedImage(id: string, candidate: string) {
         const listing = await required(

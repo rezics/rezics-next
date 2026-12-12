@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
@@ -48,14 +49,15 @@ test('selected current facts and operational absence do not claim a definitive c
   expect(html).toContain('Displayed reason');
   expect(html).toContain('2026-11-02 14:05:00 UTC');
   expect(html).toContain(m.realm_bans_moderator_erased());
-  expect(html).toContain(m.realm_bans_help());
+  expect(html).toContain(m.realm_bans_active());
   expect(html).not.toContain('realm-ban-outcome');
   const absent = admitRealmBanCurrent(input, { state: 'absent', input });
   if (absent.state !== 'absent') throw new Error('Expected admitted absence');
   const absence = renderToStaticMarkup(createElement(RealmBanCurrentObservationView, { observation: absent }));
   expect(absence).toContain(m.realm_bans_inspect_absent());
   expect(absence).not.toContain('Displayed reason');
-  expect(absence).not.toContain(m.realm_bans_lifted());
+  expect(absence).toContain(input.accountId);
+  expect(absence).not.toContain('realm-ban-outcome');
 });
 
 test('inspection retry retains one frozen selection and leaves the list frontier and receipts independent', async () => {
@@ -64,26 +66,16 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { RealmBansControl } = await import('../src/community/realm-bans-control');
@@ -210,7 +202,6 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     const exactReceipt = host.querySelector('[data-slot="realm-ban-outcome"]')!;
     expect(exactReceipt.querySelector('h3')?.textContent).toBe(m.realm_bans_details_lifted_heading());
     expect(exactReceipt.textContent).toContain(m.realm_bans_receipt_previous());
-    expect(exactReceipt.textContent).not.toContain(m.realm_bans_lifted());
 
     const writes: BanWriteInput[] = [];
     let accepted: BanWriteResult = { ok: true, action: 'unban', accountId };
@@ -275,7 +266,6 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
     expect(lifted.isConnected).toBe(true);
     expect(lifted.textContent).toContain(m.realm_bans_receipt_previous());
-    expect(lifted.textContent).not.toContain(m.realm_bans_lifted());
     expect(host.querySelector('[data-slot="realm-ban-outcome"] time')?.getAttribute('datetime')).toBe(at);
     expect(host.textContent).toContain(m.realm_bans_removal_pending());
   } finally {
@@ -283,10 +273,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
       root.unmount();
       await tick();
     });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.close();
   }
 });

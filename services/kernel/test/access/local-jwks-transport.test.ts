@@ -17,36 +17,49 @@ const jwksGet = {
   signal: new AbortController().signal,
 };
 
-test('worker and Kernel HTTP admit issuer-origin JWKS and fetch it from native Auth', async () => {
+const issuer = 'http://127.0.0.1:20011';
+const publicAuth = {
+  AUTH_ISSUER: issuer,
+  AUTH_AUDIENCE: 'https://api.rezics.test',
+  AUTH_JWKS_URL: `${issuer}/.well-known/jwks.json`,
+};
+
+test('worker, walk stack and Kernel HTTP forward only the configured issuer JWKS document to native Auth', async () => {
+  const document = { keys: [{ kty: 'EC', kid: 'native' }] };
   const native = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: () => Response.json({ keys: [{ kty: 'EC', kid: 'native' }] }),
+    fetch: (request) =>
+      new URL(request.url).pathname === '/.well-known/jwks.json'
+        ? Response.json(document)
+        : new Response(null, { status: 404 }),
   });
   try {
-    const issuer = 'http://127.0.0.1:20011';
-    const nativeOrigin = `http://127.0.0.1:${native.port}`;
-    const env = {
-      ...keys,
-      AUTH_ISSUER: issuer,
-      AUTH_AUDIENCE: 'https://api.rezics.test',
-      AUTH_JWKS_URL: `${issuer}/.well-known/jwks.json`,
-      REZICS_LOCAL_STACK_NATIVE_ORIGIN: nativeOrigin,
+    const local = { REZICS_LOCAL_STACK_NATIVE_ORIGIN: `http://127.0.0.1:${native.port}` };
+    const env = { ...keys, ...publicAuth, ...local };
+    const walk = {
+      ...publicAuth,
+      AUTH_JWKS_URL: `${issuer}/jwks`,
+      REZICS_WALK_STACK_SLOT: '1',
+      KERNEL_ROUTE_KEY: keys.KERNEL_ROUTE_KEY,
+      KERNEL_WORKFLOW_REFERENCE_KEYS: JSON.stringify({
+        current: 7,
+        keys: { 7: Buffer.alloc(32, 71).toString('base64url') },
+      }),
     };
-    const membership = readMembershipWorkConfig(env);
-    expect(membership.auth.jwksUrl).toBe(env.AUTH_JWKS_URL);
-    expect(new URL(membership.auth.jwksUrl).origin).toBe(issuer);
-    const jwks = await membership.auth.fetch!(env.AUTH_JWKS_URL, jwksGet);
-    expect(await jwks.json()).toEqual({ keys: [{ kty: 'EC', kid: 'native' }] });
-    await expect(membership.auth.fetch!(`${issuer}/signin`, jwksGet)).rejects.toThrow(
-      'only the configured issuer JWKS URL',
-    );
-
-    const defaults = createKernelRuntimeDefaults({ env });
-    expect(defaults.auth?.jwksUrl).toBe(env.AUTH_JWKS_URL);
-    expect(await (await defaults.auth!.fetch!(env.AUTH_JWKS_URL, jwksGet)).json()).toEqual({
-      keys: [{ kty: 'EC', kid: 'native' }],
-    });
+    expect(readMembershipWorkConfig(walk).auth.fetch).toBeUndefined();
+    for (const [auth, url] of [
+      [readMembershipWorkConfig(env).auth, publicAuth.AUTH_JWKS_URL],
+      [createKernelRuntimeDefaults({ env }).auth!, publicAuth.AUTH_JWKS_URL],
+      [readMembershipWorkConfig({ ...walk, ...local }).auth, walk.AUTH_JWKS_URL],
+    ] as const) {
+      expect(auth.jwksUrl).toBe(url);
+      expect(await (await auth.fetch!(url, jwksGet)).json()).toEqual(document);
+      for (const refused of [`${issuer}/signin`, 'https://example.test/.well-known/jwks.json'])
+        await expect(auth.fetch!(refused, jwksGet)).rejects.toThrow(
+          'Local JWKS transport serves only the configured issuer JWKS URL',
+        );
+    }
   } finally {
     await native.stop(true);
   }
@@ -69,16 +82,19 @@ test('HTTPS issuers keep production JWKS identity and ignore a leftover native o
   ).toThrow(ConfigError);
 });
 
-test('membership admission refuses JWKS on native Auth loopback port', () => {
-  expect(() =>
-    readMembershipWorkConfig({
-      ...keys,
-      AUTH_ISSUER: 'http://127.0.0.1:20021',
-      AUTH_AUDIENCE: 'https://api.rezics.test',
-      AUTH_JWKS_URL: 'http://127.0.0.1:20022/.well-known/jwks.json',
-      REZICS_LOCAL_STACK_NATIVE_ORIGIN: 'http://127.0.0.1:20022',
-    }),
-  ).toThrow(ConfigError);
+test('membership refuses foreign JWKS origins even with a native loopback transport', () => {
+  const native = 'http://127.0.0.1:20012';
+  for (const transport of [{}, { REZICS_LOCAL_STACK_NATIVE_ORIGIN: native }]) {
+    for (const origin of [native, 'http://192.168.1.8:20012'])
+      expect(() =>
+        readMembershipWorkConfig({
+          ...keys,
+          ...publicAuth,
+          ...transport,
+          AUTH_JWKS_URL: origin + '/.well-known/jwks.json',
+        }),
+      ).toThrow(new ConfigError('AUTH_JWKS_URL'));
+  }
 });
 
 test('a malformed native origin is refused before any JWKS request', () => {

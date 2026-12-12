@@ -7,13 +7,14 @@ bound. Opening an inspection, copying a reference and preparing destinations add
 
 The list keeps the recognizable captured title, exact recorded price and currency, tax meaning, settlement and
 ordered time. Inspect sale focuses the reading heading. The selected reading exposes the full wrapping title,
-exact amount, raw integer, captured money-unit precision, tax meaning, distinct settlement explanation, exact
-recorded timestamp and labeled sale, offer and work references. Unknown money units show amount unavailable and
-the stored integer; they never borrow today's currency precision. The amount is a charged unit price, not a
-revenue total or payout. Pending, failed and unknown payment observations cannot establish earnings.
+exact amount, tax meaning, distinct settlement explanation and labeled sale, offer and work references.
+Open the price unit and time details for the raw integer, captured precision and exact timestamp.
+Unknown money units show the currency and stored integer in the primary reading instead of a decimal price.
+The charged unit price uses the precision recorded with the sale. Pending, failed and unknown payment
+observations cannot establish earnings.
 
 Escape or Close returns focus to the surviving initiating button without changing the address. Copy includes the
-localized Sale reference label; missing or refused clipboard access offers selectable text and reports failure.
+localized Sale reference label. Missing or refused clipboard access offers selectable text and reports failure.
 A reference is not an export, receipt or permission to read the buyer's order. Copy success belongs only to the
 still-open selection that initiated it, including when the same sale is closed and reopened.
 
@@ -35,8 +36,9 @@ retain an old reading. A native partial projection may contain supplied rows and
 projection state does not imply authorization preparation or completeness.
 
 Explicit refresh uses the existing current-source Query reader at the original cursor, retires selection during
-the request and admits a new observation before reselection. Page links retain ordinary native pagination. The native `next` remains opaque. A stale cursor offers a
-restart; empty first and continuation pages remain distinct, and a preparing projection never asserts zero sales.
+the request and admits a new observation before reselection. Keep opaque cursors in navigation links.
+Show Back to latest sales when Previous leads elsewhere or the reader entered a later page directly.
+A stale cursor offers a restart. Keep empty first and continuation pages distinct. Preparing never asserts zero sales.
 
 ## Destinations and ownership
 
@@ -72,8 +74,7 @@ do not gain an inferred work title. Equal offer references and captured titles n
 Comparison retains up to three exact order IDs from the same page even when filters hide them, and visibly names
 hidden selections. Each card preserves captured title, work/offer references, original creation observation, charged
 unit price, raw integer, currency, tax meaning, unit provenance and native payment state. Recorded-unit metadata is
-compared as supplied facts only. The money core is not delivered on this base; existing display adapters remain the
-seam, and no arithmetic, sorting by money, conversion or combined amount is introduced. Comparison is read-only.
+compared as supplied facts only. Comparison is read-only and preserves the native ordering and separate currencies.
 
 Reference copying names sale, offer, work or recorded terms and previews exactly the bounded text to be copied.
 The terms copy is one observation, never a receipt, payout, statement match or reconciliation. Changing the reference
@@ -128,9 +129,10 @@ Edition implementation behavior imports and adds one pure Edition-contract impor
 
 ## Creator offer identity disclosure
 
-Creator offer rows expose the supplied offer ID and revision in a labelled keyboard-operable disclosure. Include
-the supplied captured Edition route and ID only when present. Recognizable supplied offer titles lead the row;
-exact identifiers remain inspectable without an additional read. Sale work/offer navigation belongs to this complete
+Each offer row leads with the supplied title, status, revision, amount and tax treatment. Keep the licence visible
+when known. Inspect opens the full benefit and exact offer references without another read, including the Edition
+route and ID when present. Long titles also expand in the row without disturbing a draft.
+Sale work/offer navigation belongs to this complete
 journey, using supplied targetSubjectId/offerId and each public destination's own admission; a sale reference never
 supplies a buyer-private order destination. Source and story delivery leave native, browser and promotion acceptance
 independent.

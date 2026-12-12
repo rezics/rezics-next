@@ -1,3 +1,5 @@
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -22,15 +24,9 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -38,11 +34,7 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } =
@@ -65,6 +57,7 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
     profile,
     head: 7,
+    advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' } as const,
     digest: profileDigest(profile),
   };
   const attempts: PublishInput[] = [];
@@ -105,15 +98,9 @@ test('default presentation editor protects unsaved drafts and unresolved publica
       (section) => section.getAttribute('aria-label') === m.curation_templates(),
     );
     return ([...(region?.querySelectorAll('label') ?? [])].find((label) => label.textContent === name)?.control ??
-      null) as InstanceType<typeof window.HTMLSelectElement> | null;
+      null) as HTMLButtonElement | null;
   };
-  const select = async (name: string, value: string) => {
-    await act(async () => {
-      const control = templateControl(name)! as InstanceType<typeof window.HTMLSelectElement>;
-      control.value = value;
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
+  const select = (name: string, label: string) => chooseSelect(templateControl(name), label);
   const textField = (name: string) => [...host.querySelectorAll('textarea')].find((field) => field.name === name);
   const edit = async (name: string, value: string) => {
     await act(async () => {
@@ -148,6 +135,7 @@ test('default presentation editor protects unsaved drafts and unresolved publica
           initial,
           locale: 'en',
           transport: {
+            readOpening: async () => initial,
             // Even a matching active read cannot establish an unknown write's outcome.
             read: async () =>
               attempts[0]
@@ -200,17 +188,15 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     return event.defaultPrevented;
   };
   const assertSelection = () => {
-    expect((templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe(
-      JSON.stringify({ scope: 'type', key: 'schema:Book' }),
-    );
-    expect((templateControl(m.curation_view()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe('details');
+    expect(templateControl(m.curation_template())?.textContent).toBe(`${m.curation_type()}: schema:Book`);
+    expect(templateControl(m.curation_view())?.textContent).toBe(m.subject_details());
   };
   try {
     await router.load();
     await act(async () => root.render(createElement(RouterProvider, { router })));
     expect(unloadIsProtected()).toBe(false);
-    await select(m.curation_template(), JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-    await select(m.curation_view(), 'details');
+    await select(m.curation_template(), `${m.curation_type()}: schema:Book`);
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
     expect(unloadIsProtected()).toBe(false); // Opening a view is not an edit.
     await edit('text.en', 'Original publication');
@@ -230,10 +216,10 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     expect(attempts).toHaveLength(1);
     const original = structuredClone(attempts[0]!);
     await edit('text.en', 'Later unpublished draft');
-    await select(m.curation_view(), 'overview');
+    await select(m.curation_view(), m.subject_overview());
     await heading('book');
     await edit('text.en', 'Other view draft');
-    await select(m.curation_view(), 'details');
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
 
     const dialog = await attemptDeparture();
@@ -245,10 +231,10 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     expect(textField('text.en')!.value).toBe('Later unpublished draft');
     expect(textField('text.fr')!.value).toBe('');
     expect(attempts).toEqual([original]);
-    await select(m.curation_view(), 'overview');
+    await select(m.curation_view(), m.subject_overview());
     await heading('book');
     expect(textField('text.en')!.value).toBe('Other view draft');
-    await select(m.curation_view(), 'details');
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
     expect(textField('text.en')!.value).toBe('Later unpublished draft');
     expect(textField('text.fr')!.value).toBe('');
@@ -298,12 +284,12 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     await act(async () => {
       await router.navigate({ to: initialLocation });
     });
-    await select(m.curation_template(), JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-    await select(m.curation_view(), 'details');
+    await select(m.curation_template(), `${m.curation_type()}: schema:Book`);
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
     await edit('text.en', 'Confirmed publication');
     await click(m.curation_publish());
-    await settle(() => !!host.textContent?.includes(m.curation_published({ head: 8 })));
+    await settle(() => !!host.textContent?.includes(m.presentation_editor_published()));
     expect(host.textContent).toContain(m.curation_saved());
     expect(attempts).toHaveLength(3);
     expect(unloadIsProtected()).toBe(false);
@@ -318,10 +304,7 @@ test('default presentation editor protects unsaved drafts and unresolved publica
     await act(async () => root.unmount());
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 15000);
 
@@ -330,18 +313,12 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -349,11 +326,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { PresentationViewEditor } = await import('../src/features/pages/curate-view-editor');
@@ -371,7 +344,14 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
   });
   const readFor = (reader: string, route: string, head: number): CurationRead => {
     const profile = profileFor(route);
-    return { ok: true, reader, profile, digest: profileDigest(profile), head };
+    return {
+      ok: true,
+      reader,
+      profile,
+      digest: profileDigest(profile),
+      head,
+      advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' },
+    };
   };
   const initial = readFor(readerA, '/a-initial', 7);
   const reads: { reader: string; pending: ReturnType<typeof deferred<CurationRead>> }[] = [];
@@ -382,6 +362,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     pending?: ReturnType<typeof deferred<PublishResult>>;
   }[] = [];
   const transport: CurationEditorTransport = {
+    readOpening: (reader) => transport.read(reader),
     read: (reader) => {
       const pending = deferred<CurationRead>();
       reads.push({ reader, pending });
@@ -441,13 +422,9 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
       const label = [...preview.querySelectorAll('label')].find((item) => item.textContent === name)!;
       return window.document.getElementById(label.htmlFor)!;
     };
+    await chooseSelect(labeledControl(m.presentation_preview_target()), m.presentation_preview_route());
     await act(async () => {
-      const kind = labeledControl(m.presentation_preview_target()) as InstanceType<typeof window.HTMLSelectElement>;
-      kind.value = 'route';
-      kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-    await act(async () => {
-      const address = labeledControl(m.presentation_preview_address()) as InstanceType<typeof window.HTMLInputElement>;
+      const address = labeledControl(m.presentation_preview_route()) as InstanceType<typeof window.HTMLInputElement>;
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(address, route);
       address.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
@@ -458,7 +435,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
       (section) => section.getAttribute('aria-label') === m.curation_templates(),
     );
     return ([...(region?.querySelectorAll('label') ?? [])].find((label) => label.textContent === name)?.control ??
-      null) as InstanceType<typeof window.HTMLSelectElement> | null;
+      null) as HTMLButtonElement | null;
   };
   const switchReader = async (reader: string, readIndex: number, route: string, head: number) => {
     subject = reader;
@@ -468,10 +445,18 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     reads[readIndex]!.pending.resolve(readFor(reader, route, head));
     await settle(() => templateControl(m.curation_template()) !== null);
   };
-  const routeOptions = () =>
-    [...templateControl(m.curation_template())!.querySelectorAll('option')].map(
-      (option) => option.textContent?.trim() ?? '',
-    );
+  const routeOptions = async () =>
+    (await selectOptions(templateControl(m.curation_template()))).map((option) => option.textContent?.trim());
+  const addDraft = async (key: string) => {
+    const field = [...host.querySelectorAll('label')].find((label) => label.textContent === m.curation_key())!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field.control, key);
+      field.control!.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await click(m.curation_add());
+    await settle(() => [...host.querySelectorAll('button')].some((button) => button.textContent === m.curation_close()));
+    await click(m.curation_close());
+  };
   const expectedRoute = (route: string) => `${m.curation_route()}: ${route}`;
   const previewPage: PresentationPreview = {
     ok: true,
@@ -489,6 +474,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
   try {
     await render();
     expect(templateControl(m.curation_template())).not.toBeNull();
+    await addDraft('schema:Article');
     await click(m.curation_publish());
     await settle(() => publishes.length === 1);
     expect(publishes[0]!.reader).toBe(readerA);
@@ -497,15 +483,15 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     await settle(() => previewReads.length === 1);
 
     await switchReader(readerB, 0, '/b-current', 30);
-    expect(routeOptions()).toContain(expectedRoute('/b-current'));
-    expect(routeOptions()).not.toContain(expectedRoute('/a-initial'));
+    expect(await routeOptions()).toContain(expectedRoute('/b-current'));
+    expect(await routeOptions()).not.toContain(expectedRoute('/a-initial'));
     await click(m.curation_reload());
     await settle(() => reads.length === 2);
     await inspectPreview('/b-preview');
     await settle(() => previewReads.length === 2);
 
     await switchReader(readerA, 2, '/a-current', 40);
-    const curationSelect = templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>;
+    const curationSelect = templateControl(m.curation_template())!;
     curationSelect.focus();
     const focusedA = window.document.activeElement;
     const statusesA = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
@@ -518,8 +504,8 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     });
     expect(window.document.activeElement).toBe(focusedA);
     expect([...host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toEqual(statusesA);
-    expect(routeOptions()).toContain(expectedRoute('/a-current'));
-    expect(routeOptions()).not.toContain(expectedRoute('/b-late-reload'));
+    expect(await routeOptions()).toContain(expectedRoute('/a-current'));
+    expect(await routeOptions()).not.toContain(expectedRoute('/b-late-reload'));
     expect(host.textContent).not.toContain(m.presentation_editor_published());
     expect(host.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
     expect(host.textContent).not.toContain(m.presentation_preview_unavailable());
@@ -533,7 +519,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     await act(async () => {
       await Promise.resolve();
     });
-    expect(routeOptions()).toContain(expectedRoute('/b-again'));
+    expect(await routeOptions()).toContain(expectedRoute('/b-again'));
     expect(host.textContent).not.toContain(m.curation_unavailable());
     expect(host.textContent).not.toContain(m.presentation_editor_published());
 
@@ -545,7 +531,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     expect(publishes[1]!.input).toEqual(publishes[0]!.input);
 
     await switchReader(readerB, 6, '/b-ready', 32);
-    const focusedB = templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>;
+    const focusedB = templateControl(m.curation_template())!;
     focusedB.focus();
     const statusesB = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
     publishes[1]!.pending!.resolve({ ok: false, reason: 'unavailable', outcome: 'unknown' });
@@ -554,24 +540,22 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     });
     expect(window.document.activeElement).toBe(focusedB);
     expect([...host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toEqual(statusesB);
-    expect(routeOptions()).toContain(expectedRoute('/b-ready'));
-    expect(routeOptions()).not.toContain(expectedRoute('/a-current'));
+    expect(await routeOptions()).toContain(expectedRoute('/b-ready'));
+    expect(await routeOptions()).not.toContain(expectedRoute('/a-current'));
     expect(publishes).toHaveLength(2);
 
+    await addDraft('schema:Book');
     await click(m.curation_publish());
     await settle(() => publishes.length === 3);
     expect(publishes[2]!.reader).toBe(readerB);
     expect(publishes[2]!.input.keys.publish).not.toBe(publishes[0]!.input.keys.publish);
     expect(publishes[2]!.input.keys.activate).not.toBe(publishes[0]!.input.keys.activate);
     await settle(() => host.textContent?.includes(m.presentation_editor_published()) ?? false);
-    expect(routeOptions()).toContain(expectedRoute('/b-ready'));
+    expect(await routeOptions()).toContain(expectedRoute('/b-ready'));
   } finally {
     await act(async () => root.unmount());
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 15000);

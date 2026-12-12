@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -16,14 +17,8 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/creator/offers' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLAnchorElement: window.HTMLAnchorElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
   Document: window.Document,
   ShadowRoot: window.ShadowRoot,
@@ -34,11 +29,7 @@ const globals = {
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const offersApi = await import('../src/checkout/creator-offers');
@@ -98,10 +89,7 @@ afterAll(async () => {
   overwriteGetLocale(originalLocale);
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 describe('exact owned offer and captured terms inspection', () => {
@@ -142,7 +130,6 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(panel.textContent).toContain(terms.source.licence);
           expect(panel.textContent).toContain(m.creator_inspect_delivery_meaning());
           expect(panel.textContent).toContain(m.creator_inspect_acquisition_meaning());
-          expect(panel.textContent).toContain(m.creator_inspect_quantity_meaning());
           const references = panel.querySelector('details')!;
           expect(references.open).toBe(false);
           await act(async () => user.click(references.querySelector('summary')!));
@@ -151,17 +138,21 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(references.textContent).toContain(terms.benefit.version.revisionId);
           expect(references.textContent).toContain(terms.benefit.version.sha256);
           expect(references.textContent).toContain(terms.saleTermsReference);
-          expect(references.textContent).toContain(m.creator_inspect_hash_meaning());
+          const values = [...references.querySelectorAll('code')].map((node) => node.textContent);
+          expect(values).toContain(String(offer.unitAmountMinor));
+          expect(values).toContain(offer.currency);
           await act(async () => user.click(references.querySelector('summary')!));
           expect(references.open).toBe(false);
-          await page.click(m.creator_inspect_jump_references(), panel);
-          expect(references.open).toBe(true);
           expect(document.activeElement).toBe(references.querySelector('summary'));
         } else {
           expect(panel.textContent).toContain(m.creator_inspect_unknown_licence());
           expect(panel.textContent).toContain(m.creator_inspect_unknown_quantity());
-          expect(panel.textContent).toContain(m.creator_inspect_unknown_delivery());
-          expect(panel.textContent).toContain(m.creator_inspect_unknown_money());
+          expect(panel.textContent).toContain(
+            m.money_raw_minor_unknown_unit({
+              amount: String(offer.unitAmountMinor),
+              currency: offer.currency.toUpperCase(),
+            }),
+          );
           expect(panel.textContent).not.toContain(fixture.contentEdition!.benefit.version.sha256);
         }
         expect(row.querySelectorAll('a')).toHaveLength(offer.state === 'active' ? 1 : 0);
@@ -285,16 +276,18 @@ describe('same row management handoff', () => {
           );
           await page.click(m.creator_inspect_open(), row);
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_changed_heading());
-          await page.click(m.creator_inspect_review_received(), page.inspect()!);
+          await page.click(m.rwpriceproof_review({ revision: 8 }), page.inspect()!);
           expect(page.inspect()?.querySelector('h2')?.textContent).toBe('New received title');
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_command_original());
           const handoff = page.button(m.creator_inspect_go_management(), page.inspect()!).closest('section')!;
           const summary = handoff.querySelector('dl')!;
           expect(summary.closest('details')).toBeNull();
           expect(summary.textContent).toContain(
-            formatMinorAmount('en', fixture.currency, fixture.unitAmountMinor, fixture.moneyUnit)!,
+            formatMinorAmount('en', fixture.currency, fixture.unitAmountMinor, fixture.moneyUnit, 'summary-with-code')!,
           );
-          expect(summary.textContent).not.toContain(formatMinorAmount('en', fixture.currency, 2200, fixture.moneyUnit)!);
+          expect(summary.textContent).not.toContain(
+            formatMinorAmount('en', fixture.currency, 2200, fixture.moneyUnit, 'summary-with-code')!,
+          );
           expect(summary.textContent).toContain(fixture.contentEdition!.source.licence);
           expect(summary.textContent).toContain(m.creator_inspect_acquisition_meaning());
           expect(summary.textContent).toContain(source.benefit.resource.id);
@@ -338,13 +331,13 @@ describe('current received source and private inspection retirement', () => {
       expect(page.inspect()?.querySelector('h2')?.textContent).toBe(fixture.title);
       expect(page.inspect()?.textContent).toContain(m.creator_inspect_changed_heading());
       expect(page.rows()[0]!.querySelector('a')).toBeNull();
-      await page.click(m.creator_inspect_review_received(), page.inspect()!);
+      await page.click(m.rwpriceproof_review({ revision: 4 }), page.inspect()!);
       expect(page.inspect()?.querySelector('h2')?.textContent).toBe('Replacement');
       expect(page.inspect()?.querySelector('a')).toBeNull();
       await page.show(data([], 'next-not-read'));
       expect(page.inspect()?.textContent).toContain(m.creator_inspect_missing_meaning());
       expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_go_management());
-      expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_back_row());
+      expect(page.inspect()?.querySelectorAll('a')).toHaveLength(1);
       expect(page.inspect()?.querySelector('a')?.getAttribute('href')).toBe('/en/creator/offers');
       await page.show({ ...data(), page: { kind: 'denied' } });
       expect(page.inspect()).toBeNull();

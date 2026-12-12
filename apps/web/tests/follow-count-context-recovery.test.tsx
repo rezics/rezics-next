@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -98,31 +99,14 @@ test('empty and malformed contexts never supply a previous resource to the corre
 
 test('correction focuses the first invalid control and offers only the three admitted resource types', async () => {
   const window = new Window({ url: 'https://site.test/en/library/follow-counts?targetType=space' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     FormData: window.FormData,
-    Element: window.Element,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
@@ -173,9 +157,6 @@ test('correction focuses the first invalid control and offers only the three adm
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

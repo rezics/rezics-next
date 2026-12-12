@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -8,19 +9,12 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/subjects/recipe/recipe' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     HTMLButtonElement: window.HTMLButtonElement,
     Event: window.Event,
@@ -29,20 +23,10 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Range: window.Range,
     DOMRect: window.DOMRect,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { createRoot } = await import('react-dom/client');
@@ -170,7 +154,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   };
   const readRetry = () =>
     [...host.querySelectorAll<HTMLButtonElement>('section > div[tabindex="-1"] > button')].find(
-      (button) => button.textContent?.trim() === m.correction_retry(),
+      (button) => button.textContent?.trim() === m.correction_reload(),
     )!;
   try {
     outside.focus();
@@ -371,10 +355,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     await act(async () => root.unmount());
     client.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.close();
     mock.restore();
   }

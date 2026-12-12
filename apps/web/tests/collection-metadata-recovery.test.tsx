@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
@@ -29,23 +30,17 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/collections/alpha' });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/collections/alpha">';
-const globals = {
+const restoreDomGlobals = installReactGlobals(
   window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+  {
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+  },
+  { preserveWritability: true },
+);
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, useQuery } = await import('@tanstack/react-query');
 const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
@@ -82,10 +77,7 @@ afterAll(async () => {
   mock.restore();
   setLocale(locale, { reload: false });
   await window.happyDOM.close();
-  for (const [key, value] of previous) {
-    if (value) Object.defineProperty(globalThis, key, value);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 test('Cancel isolates metadata/notes; uncertain retry keeps identity; failed conflict reload preserves drafts until a ready replacement', async () => {
   const initial: EditableCollectionPage = {

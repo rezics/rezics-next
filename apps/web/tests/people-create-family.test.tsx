@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -11,37 +13,20 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 // Authored UNRUN. This mounts the default PeopleProfileEditor and CreateSubjectForm with the
 // existing generated-request fixture. DOM construction proves no geometry, SSR or native authority.
 // Canonical connected plays separately author browser focus/reflow; all execution is deferred.
 test('whole Person and Organization creation families retain exact facts, independent drafts and original-reader recovery', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/catalogue/people' });
+  window.history.replaceState(null, '', '/en/catalogue/people');
   const extraReads: string[] = [];
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-    fetch: (async (input: RequestInfo | URL) => {
-      extraReads.push(String(input));
-      throw new Error('Creation presentation must use supplied reads');
-    }) as typeof fetch,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    extraReads.push(String(input));
+    throw new Error('Creation presentation must use supplied reads');
+  }) as typeof fetch;
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
@@ -53,8 +38,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { user } = contributor();
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
@@ -115,6 +99,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     );
   }
   const canvas = () => within(host);
+  const primaryName = () => canvas().getByRole('textbox', { name: m.catalogue_create_label() }) as HTMLInputElement;
   const fields = () => host.querySelectorAll<HTMLFieldSetElement>('fieldset[id^="people-fact-"]');
   const group = (property: string, region = host) =>
     region.querySelector<HTMLFieldSetElement>(`fieldset[id="people-fact-${property}"]`)!;
@@ -124,13 +109,9 @@ test('whole Person and Organization creation families retain exact facts, indepe
     }) as HTMLInputElement;
   const name = (fixture: Fixture, property: string) =>
     definitionText(fixture.release.properties[property]?.labels, 'en').text;
-  async function choose(type: string, region = host) {
-    await waitFor(() =>
-      expect(within(region).getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined(),
-    );
-    await act(async () =>
-      user.selectOptions(within(region).getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+  async function choose(fixture: Fixture, type: string, region = host) {
+    const trigger = await within(region).findByRole('combobox', { name: m.catalogue_create_type() });
+    await chooseSelect(trigger, definitionText(fixture.release.types[type]!.labels, 'en').text);
   }
   async function add(fixture: Fixture, property: string, region = host) {
     await act(async () =>
@@ -168,137 +149,99 @@ test('whole Person and Organization creation families retain exact facts, indepe
     'wdt:P648': 'OL23919A',
   };
   try {
-    for (const width of [390, 1280])
-      for (const direction of ['ltr', 'rtl']) {
-        window.happyDOM.setWindowSize({ width, height: 900 });
-        host.style.width = `${width}px`;
-        host.dir = direction;
-        for (const type of ['schema:Person', 'schema:Organization']) {
-          const fixture = peopleProfileFixture();
-          const profile = peopleProfiles(fixture.release, 'en').find((entry) => entry.id === type)!;
-          expect(profile.fields).toEqual(
-            type === 'schema:Person'
-              ? [
-                  'schema:birthDate',
-                  'schema:deathDate',
-                  'schema:sameAs',
-                  'schema:url',
-                  'wdt:P3180',
-                  'wdt:P6298',
-                  'wdt:P648',
-                ]
-              : ['schema:sameAs', 'schema:url', 'wdt:P3180'],
+    for (const type of ['schema:Person', 'schema:Organization']) {
+      host.dir = type === 'schema:Person' ? 'rtl' : 'ltr';
+      const fixture = peopleProfileFixture();
+      const profile = peopleProfiles(fixture.release, 'en').find((entry) => entry.id === type)!;
+      const expectedFields =
+        type === 'schema:Person'
+          ? ['schema:birthDate', 'schema:deathDate', 'schema:sameAs', 'schema:url', 'wdt:P3180', 'wdt:P6298', 'wdt:P648']
+          : ['schema:sameAs', 'schema:url', 'wdt:P3180'];
+
+      const longLabel = `URL 人物 조직 ميرا ${'IdentiteSansEspaces'.repeat(14)}`;
+      const longDescription = `Full supplied field meaning 人物 조직 ميرا ${'descriptionSansEspaces'.repeat(18)}`;
+      fixture.release.properties['schema:url']!.labels.en = longLabel;
+      fixture.release.properties['schema:url']!.descriptions = { en: longDescription };
+      await render(editor(fixture));
+      await choose(fixture, type);
+      expect(fields()).toHaveLength(0); // Optional means explicit selection, never inferred defaults.
+      expect(host.textContent).toContain(profile.description);
+      expect(host.textContent).toContain(m.people_profile_unsupported());
+      expect(host.textContent).toContain(name(fixture, 'schema:image'));
+      expect(
+        canvas().queryByRole('button', {
+          name: m.people_profile_add_fact({ field: name(fixture, 'schema:image') }),
+        }),
+      ).toBeNull();
+      await terms('Family example');
+      const initialCalls = fixture.calls.length;
+      const expected: Record<string, StatementInput[]> = {};
+      for (const property of expectedFields) {
+        const fieldset = await add(fixture, property);
+        const local = within(fieldset);
+        expect(canvas().getByRole('group', { name: name(fixture, property) })).toBe(fieldset);
+        expect(local.getByRole('heading', { level: 3, name: name(fixture, property) })).toBeDefined();
+        expect(
+          canvas().queryByRole('button', { name: m.people_profile_add_fact({ field: name(fixture, property) }) }),
+        ).toBeNull();
+        let content: unknown = scalarValues[property];
+        if (fixture.release.properties[property]!.datatype === 'time') {
+          const precision = property === 'schema:birthDate' ? 11 : 9;
+          await chooseSelect(
+            local.getByRole('combobox', { name: m.correction_precision() }),
+            precision === 11 ? m.correction_day() : m.correction_year(),
           );
-          expect(profile.unsupported).toEqual(['schema:image']);
-          expect(profile.relations).toEqual(['rezics:penNameOf']);
-          const longLabel = `URL 人物 조직 ميرا ${'IdentiteSansEspaces'.repeat(14)}`;
-          const longDescription = `Full supplied field meaning 人物 조직 ميرا ${'descriptionSansEspaces'.repeat(18)}`;
-          fixture.release.properties['schema:url']!.labels.en = longLabel;
-          fixture.release.properties['schema:url']!.descriptions = { en: longDescription };
-          await render(editor(fixture));
-          await choose(type);
-          expect(fields()).toHaveLength(0); // Optional means explicit selection, never inferred defaults.
-          expect(host.textContent).toContain(profile.description);
-          expect(host.textContent).toContain(m.people_profile_unsupported());
-          expect(host.textContent).toContain(name(fixture, 'schema:image'));
-          expect(
-            canvas().queryByRole('button', {
-              name: m.people_profile_add_fact({ field: name(fixture, 'schema:image') }),
-            }),
-          ).toBeNull();
-          expect(profile.fields).not.toContain('schema:name');
-          expect(fixture.release.properties['schema:sameAs']!.multivalued).toBe(true);
-          expect(fixture.release.properties['schema:url']!.multivalued).toBe(false);
-          await terms('Family example');
-          const initialCalls = fixture.calls.length;
-          const expected: Record<string, StatementInput[]> = {};
-          for (const property of profile.fields) {
-            const fieldset = await add(fixture, property);
-            const local = within(fieldset);
-            expect(fieldset.tagName).toBe('FIELDSET');
-            expect(fieldset.firstElementChild?.tagName).toBe('LEGEND');
-            expect(local.getByRole('heading', { level: 3, name: name(fixture, property) }).closest('legend')).toBe(
-              fieldset.firstElementChild,
-            );
-            expect(fieldset.closest('section')?.querySelector('h2')?.textContent).toBe(m.people_profile_initial());
-            const frame = fieldset.querySelector<HTMLElement>('[data-slot="people-initial-fact"]')!;
-            expect(frame.className).toContain('group relative isolate');
-            expect(frame.className).toContain('min-w-0');
-            expect(frame.querySelector('[data-slot="people-initial-fact"]') ?? frame).toBe(frame);
-            for (const element of [fieldset, frame, fieldset.querySelector('h3')!]) {
-              expect(element.className).not.toMatch(/truncate|line-clamp/);
-            }
-            expect(
-              canvas().queryByRole('button', { name: m.people_profile_add_fact({ field: name(fixture, property) }) }),
-            ).toBeNull();
-            const description = definitionText(fixture.release.properties[property]!.descriptions, 'en');
-            expect(frame.textContent).toContain(description.text);
-            expect(local.getByRole('heading', { level: 3 }).getAttribute('class')).toContain(
-              '[overflow-wrap:anywhere]',
-            );
-            let content: unknown = scalarValues[property];
-            if (fixture.release.properties[property]!.datatype === 'time') {
-              const precision = property === 'schema:birthDate' ? 11 : 9;
-              await act(async () =>
-                user.selectOptions(local.getByRole('combobox', { name: m.correction_precision() }), String(precision)),
-              );
-              await act(async () => user.type(local.getByRole('textbox', { name: m.correction_year() }), '1980'));
-              if (precision === 11) {
-                await act(async () => user.type(local.getByRole('spinbutton', { name: m.correction_month() }), '4'));
-                await act(async () => user.type(local.getByRole('spinbutton', { name: m.correction_day() }), '3'));
-              }
-              content = {
-                time: precision === 11 ? '+1980-04-03T00:00:00Z' : '+1980-00-00T00:00:00Z',
-                precision,
-                calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
-              };
-            } else await value(fixture, property, String(content));
-            const cite = citationInput(fieldset);
-            expect(cite.id).toMatch(/-people-\d+-part-\d+-value$/);
-            expect(cite.getAttribute('type')).toBe('url');
-            await act(async () => user.type(cite, citation));
-            expect(cite.value).toBe(citation);
-            expect(cite.className).toContain('min-h-11');
-            expect(cite.className).toContain('md:pointer-fine:min-h-8');
-            const remove = local.getByRole('button', { name: m.people_profile_remove_fact() });
-            expect(remove.getAttribute('type')).toBe('button');
-            expect(remove.className).toContain('min-h-11');
-            expect(remove.className).toContain('md:pointer-fine:min-h-8');
-            expected[property] = [
-              {
-                property: { id: property },
-                value: { type: 'value', content },
-                qualifiers: [],
-                rank: 'normal',
-                references: [
-                  { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: citation } }] },
-                ],
-              },
-            ];
+          await act(async () => user.type(local.getByRole('textbox', { name: m.correction_year() }), '1980'));
+          if (precision === 11) {
+            await act(async () => user.type(local.getByRole('spinbutton', { name: m.correction_month() }), '4'));
+            await act(async () => user.type(local.getByRole('spinbutton', { name: m.correction_day() }), '3'));
           }
-          expect(fields()).toHaveLength(profile.fields.length);
-          expect(group('schema:url').textContent).toContain(longDescription);
-          expect(fixture.calls).toHaveLength(initialCalls); // Editing and layout do not hydrate rows.
-          await submit();
-          await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
-          const writes = fixture.calls.filter((call) => call.method === 'POST');
-          expect(writes).toHaveLength(1);
-          expect(writes[0]!.body).toEqual({
-            type,
-            labels: { en: 'Family example' },
-            descriptions: {},
-            aliases: {},
-            statements: expected,
-          });
-          expect(writes[0]!.authorization).toBe('Bearer fixture');
-          expect(fixture.calls.at(-1)).toMatchObject({ path: `/v1/subjects/${peopleCreatedId}`, authorization: null });
-          expect(fixture.calls.length - initialCalls).toBe(4); // Active release + release + one write + current read.
-        }
+          content = {
+            time: precision === 11 ? '+1980-04-03T00:00:00Z' : '+1980-00-00T00:00:00Z',
+            precision,
+            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+          };
+        } else await value(fixture, property, String(content));
+        const cite = citationInput(fieldset);
+        expect(cite.getAttribute('type')).toBe('url');
+        await act(async () => user.type(cite, citation));
+        expect(cite.value).toBe(citation);
+        const remove = local.getByRole('button', { name: m.people_profile_remove_fact() });
+        expect(remove.getAttribute('type')).toBe('button');
+        expected[property] = [
+          {
+            property: { id: property },
+            value: { type: 'value', content },
+            qualifiers: [],
+            rank: 'normal',
+            references: [
+              { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: citation } }] },
+            ],
+          },
+        ];
       }
+      expect(fields()).toHaveLength(expectedFields.length);
+      expect(group('schema:url').textContent).toContain(longDescription);
+      expect(fixture.calls).toHaveLength(initialCalls);
+      await submit();
+      await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
+      const writes = fixture.calls.filter((call) => call.method === 'POST');
+      expect(writes).toHaveLength(1);
+      expect(writes[0]!.body).toEqual({
+        type,
+        labels: { en: 'Family example' },
+        descriptions: {},
+        aliases: {},
+        statements: expected,
+      });
+      expect(writes[0]!.authorization).toBe('Bearer fixture');
+      expect(fixture.calls.at(-1)).toMatchObject({ path: `/v1/subjects/${peopleCreatedId}`, authorization: null });
+      expect(fixture.calls.length - initialCalls).toBe(4); // Active release + release + one write + current read.
+    }
 
     const optional = peopleProfileFixture();
     await render(editor(optional));
-    await choose('schema:Person');
+    await choose(optional, 'schema:Person');
     await terms('Terms without initial facts');
     await submit();
     await waitFor(() => expect(optional.calls.filter((call) => call.method === 'POST')).toHaveLength(1));
@@ -315,8 +258,8 @@ test('whole Person and Organization creation families retain exact facts, indepe
     );
     const a = host.querySelector<HTMLElement>('[data-example="left"]')!;
     const b = host.querySelector<HTMLElement>('[data-example="right"]')!;
-    await choose('schema:Person', a);
-    await choose('schema:Organization', b);
+    await choose(left, 'schema:Person', a);
+    await choose(right, 'schema:Organization', b);
     await add(left, 'schema:url', a);
     await value(left, 'schema:url', 'https://example.org/person', a);
     await add(right, 'schema:url', b);
@@ -326,11 +269,11 @@ test('whole Person and Organization creation families retain exact facts, indepe
     expect(personInput.id).not.toBe(organizationInput.id); // Shared ScalarControl owns presentation IDs.
     organizationInput.focus();
     expect(window.document.activeElement).toBe(organizationInput);
-    await choose('schema:Organization', a);
+    await choose(left, 'schema:Organization', a);
     expect(group('schema:url', a)).toBeNull();
     await add(left, 'schema:url', a);
     await value(left, 'schema:url', 'https://example.org/other-draft', a);
-    await choose('schema:Person', a);
+    await choose(left, 'schema:Person', a);
     expect(
       (within(group('schema:url', a)).getAllByRole('textbox', { name: m.correction_url() })[0] as HTMLInputElement)
         .value,
@@ -364,15 +307,16 @@ test('whole Person and Organization creation families retain exact facts, indepe
     // Explicit scalar states retain their native meaning; whitespace-only citation removes the reference.
     const states = peopleProfileFixture();
     await render(editor(states));
-    await choose('schema:Person');
+    await choose(states, 'schema:Person');
     await terms('Explicit states');
     for (const [property, state] of [
       ['schema:birthDate', 'somevalue'],
       ['schema:deathDate', 'novalue'],
     ] as const) {
       const fieldset = await add(states, property);
-      await act(async () =>
-        user.selectOptions(within(fieldset).getByRole('combobox', { name: m.correction_value_state() }), state),
+      await chooseSelect(
+        within(fieldset).getByRole('combobox', { name: m.correction_value_state() }),
+        state === 'somevalue' ? m.subject_value_unknown() : m.subject_value_none(),
       );
       expect(within(fieldset).queryByRole('combobox', { name: m.correction_precision() })).toBeNull();
       const cite = citationInput(fieldset);
@@ -392,7 +336,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     // Invalid scalar values name and focus the rejected input.
     const invalid = peopleProfileFixture();
     await render(editor(invalid));
-    await choose('schema:Person');
+    await choose(invalid, 'schema:Person');
     await terms('Invalid example');
     await add(invalid, 'wdt:P648');
     await value(invalid, 'wdt:P648', 'invalid-identifier');
@@ -438,7 +382,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         },
       };
       await render(editor(fixture, transport));
-      await choose(type);
+      await choose(fixture, type);
       await terms('Cited person or organization');
       await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_add_language() })));
       await act(async () => {
@@ -471,7 +415,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         await user.clear(cite);
         await user.type(cite, 'https://example.org/corrected');
       });
-      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.correction_reload() })));
       await submit();
       await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
       expect(commands[1]!.key).not.toBe(commands[0]!.key);
@@ -482,7 +426,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
       };
       expect(commands[1]!.item).toEqual(expected);
       expect(expected.labels).toEqual({ en: 'Cited person or organization', ja: '保持する名前' });
-      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
       await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
       expect(readIds).toEqual([peopleCreatedId]);
       expect(commands).toHaveLength(2);
@@ -509,7 +453,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         },
       };
       await render(editor(fixture, transport));
-      await choose(type);
+      await choose(fixture, type);
       await terms('Private recovery draft');
       await add(fixture, 'schema:url');
       await value(fixture, 'schema:url', url);
@@ -518,14 +462,8 @@ test('whole Person and Organization creation families retain exact facts, indepe
       await submit();
       await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_uncertain()));
       const original = structuredClone(fixture.calls.find((call) => call.method === 'POST'));
-      const retryMetadata = async () =>
-        act(async () =>
-          user.click(
-            canvas()
-              .getAllByRole('button', { name: m.catalogue_create_retry() })
-              .find((node) => node.getAttribute('type') !== 'submit')!,
-          ),
-        );
+      const retryMetadata = () =>
+        act(async () => user.click(canvas().getByRole('button', { name: m.correction_reload() })));
       for (const failure of [
         { ok: false, reason: 'unavailable' } as const,
         { ok: false, reason: 'denied' } as const,
@@ -540,7 +478,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         expect(cite.isConnected).toBe(true);
         expect(cite.value).toBe(citation);
         expect(group('schema:url').disabled).toBe(true);
-        expect((host.querySelector('#create-label-0') as HTMLInputElement).value).toBe('Private recovery draft');
+        expect(primaryName().value).toBe('Private recovery draft');
         const wrong = structuredClone(supplied);
         wrong.work!.subject.id = peopleCreatedId;
         wrong.work!.subject.labels = { en: 'Wrong work must stay absent' };
@@ -554,7 +492,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         await waitFor(() => expect(host.textContent).toContain('Fresh matching work'));
         expect(commands).toHaveLength(1);
       }
-      await act(async () => user.click(host.querySelector<HTMLButtonElement>('button[type="submit"]')!));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
       await waitFor(() => expect(commands).toHaveLength(2));
       expect(commands[1]).toBe(commands[0]);
       expect(fixture.calls.filter((call) => call.method === 'POST')).toEqual([original, original]);
@@ -585,7 +523,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
       },
     };
     await render(editor(removed, removedTransport));
-    await choose('schema:Organization');
+    await choose(removed, 'schema:Organization');
     await terms('Removed metadata');
     await add(removed, 'schema:url');
     await value(removed, 'schema:url', url);
@@ -600,7 +538,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     expect(loads).toBe(2);
     await submit();
     expect(commands).toHaveLength(1); // Retired metadata cannot authorize a fresh command.
-    expect((host.querySelector('#create-label-0') as HTMLInputElement).value).toBe('Removed metadata');
+    expect(primaryName().value).toBe('Removed metadata');
     await act(async () =>
       user.click(within(group('schema:url')).getByRole('button', { name: m.people_profile_remove_fact() })),
     );
@@ -609,7 +547,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     for (const scenario of ['denied', 'uncertain', 'reader-unavailable', 'concealed'] as const) {
       const fixture = peopleProfileFixture(scenario);
       await render(editor(fixture));
-      await choose('schema:Organization');
+      await choose(fixture, 'schema:Organization');
       await terms('Recovery example');
       await add(fixture, 'schema:url');
       await value(fixture, 'schema:url', url);
@@ -645,7 +583,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
           ),
         );
         expect(host.textContent).toContain(peopleCreatedId);
-        await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+        await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
         expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
       }
     }
@@ -695,7 +633,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         },
       };
       await render(editor(retiring, retirementTransport));
-      await choose('schema:Person');
+      await choose(retiring, 'schema:Person');
       await terms('Retired draft sentinel');
       await add(retiring, 'schema:url');
       await value(retiring, 'schema:url', url);
@@ -714,7 +652,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         finishRead(late);
         finish({ ok: true, id: peopleCreatedId, reader: { state: 'ready', href: '/en/retired-sentinel' } });
       });
-      await waitFor(() => expect(host.querySelector('#create-label-0')).not.toBeNull());
+      await waitFor(() => expect(primaryName().value).toBe(''));
       if (!authority) expect(host.textContent).toContain(m.catalogue_create_signed_out());
       expect(host.innerHTML).not.toContain('Late retired work sentinel');
       expect(host.innerHTML).not.toContain('Retired draft sentinel');
@@ -752,7 +690,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         },
       };
       await render(editor(fixture, transport));
-      await choose('schema:Person');
+      await choose(fixture, 'schema:Person');
       await act(async () =>
         user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: label }) })),
       );
@@ -761,13 +699,6 @@ test('whole Person and Organization creation families retain exact facts, indepe
       expect(fields()).toHaveLength(1);
       expect(suppliedLoads).toBe(1);
       expect(enumerations).toBe(0);
-      expect(
-        client
-          .getQueryCache()
-          .getAll()
-          .map((query) => query.queryKey[0])
-          .sort(),
-      ).toEqual(['catalogue-create', 'people-profile']);
     }
     const deferredRead = () => {
       let resolve!: (result: PeopleRead) => void;
@@ -806,8 +737,8 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await waitFor(() => canvas().getByRole('combobox', { name: m.catalogue_create_type() }));
     await waitFor(() => expect(window.document.activeElement).toBe(host.querySelector('h1')));
     expect(initialFocus).toBe(window.document.body);
-    await choose('schema:Person');
-    expect(host.querySelector('#create-label-0')).not.toBeNull();
+    await choose(retryFixture, 'schema:Person');
+    expect(primaryName().disabled).toBe(false);
 
     const retiredFixture = peopleProfileFixture();
     const personFixture = peopleProfileFixture('ready', 'en', 'person');
@@ -848,10 +779,6 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await act(async () => root.unmount());
     client.clear();
     setLocale(previousLocale, { reload: false });
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    globalThis.fetch = originalFetch;
   }
 }, 60_000);

@@ -19,7 +19,9 @@ import {
   bookReviewMembers,
   classicCatalogueBooks,
   mediaReviewMembers,
-  reviewArchiveBooks,
+  reviewArchiveBook,
+  reviewArchiveBookById,
+  reviewArchiveSize,
   reviewBooks,
   reviewDate,
   reviewFacts,
@@ -189,8 +191,12 @@ const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) =
   };
 };
 
+const ratingTiers = 5;
+function ratingTier(entry: ReviewItem) {
+  return Number(entry.id.slice(-3)) % ratingTiers;
+}
 function rating(entry: ReviewItem) {
-  const score = 7 + (Number(entry.id.slice(-3)) % 5) * 0.5;
+  const score = 7 + ratingTier(entry) * 0.5;
   return {
     questionId: QUESTION,
     populationId: GLOBAL,
@@ -215,22 +221,58 @@ type SearchInput = {
   facets?: { property: string; size?: number; cursor?: string }[];
 };
 type CatalogueHit = Extract<DiscoveryHit, { summary: { kind: 'subject' } }>;
-function searchEntries(input: SearchInput) {
-  const large = activeBookList === 'large' ? reviewArchiveBooks : [];
-  const catalogue = activeBookList === 'ready' ? classicCatalogueBooks : [...reviewBooks, ...reviewLiterary, ...large];
-  let entries = catalogue.filter((entry) => matches(entry, input.filter));
-  if (input.text?.trim()) {
-    const text = input.text.trim().toLocaleLowerCase();
-    entries = entries.filter((entry) =>
+function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } = {}) {
+  const text = input.text?.trim().toLocaleLowerCase();
+  const accepts = (entry: ReviewItem) =>
+    matches(entry, input.filter) &&
+    (!text ||
       [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].some((value) =>
         value.toLocaleLowerCase().includes(text),
-      ),
-    );
+      ));
+  const catalogue = activeBookList === 'ready' ? classicCatalogueBooks : [...reviewBooks, ...reviewLiterary];
+  const entries = catalogue.filter(accepts);
+  const ranked = input.sort === 'rating' && activeBookList !== 'ready';
+  // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
+  // zero, so stepping by five yields rating ties in ID order without sorting the whole archive.
+  const stride = ranked ? ratingTiers : 1;
+  for (let tier = stride - 1; tier >= 0; tier--) {
+    for (const entry of entries) {
+      if (ranked && ratingTier(entry) !== tier) continue;
+      if (offset) offset--;
+      else yield entry;
+    }
+    if (activeBookList !== 'large') continue;
+    let start = tier;
+    if (!text && (!input.filter || 'type' in input.filter)) {
+      // Every archive title is a Book with the same item facets as one of the eight examples.
+      if (facetsOnly || !matches(reviewBooks[0]!, input.filter)) continue;
+      const skip = Math.min(offset, Math.ceil((reviewArchiveSize - start) / stride));
+      offset -= skip;
+      start += skip * stride;
+    }
+    for (let index = start; index < reviewArchiveSize; index += stride) {
+      const entry = reviewArchiveBook(index);
+      if (!accepts(entry)) continue;
+      if (offset) offset--;
+      else yield entry;
+    }
   }
-  if (input.sort === 'rating' && activeBookList !== 'ready')
-    entries.sort((a, b) => rating(b).score - rating(a).score || a.id.localeCompare(b.id));
-  return entries;
 }
+
+const archiveCursorPrefix = 'book archive /+== native frontier : ';
+function archivePage(input: SearchInput) {
+  const limit = Math.min(input.limit ?? 20, 20);
+  const page = input.cursor ? Number(input.cursor.slice(archiveCursorPrefix.length)) : 1;
+  if (input.cursor && (!Number.isSafeInteger(page) || page < 2 || input.cursor !== archiveCursorPrefix + page)) return;
+  const selected: ReviewItem[] = [];
+  for (const entry of searchEntries(input, { offset: (page - 1) * limit })) {
+    if (selected.length === limit) return { selected, next: archiveCursorPrefix + (page + 1) };
+    selected.push(entry);
+  }
+  if (input.cursor && !selected.length) return;
+  return { selected, next: null };
+}
+
 export function collectionReviewCard(
   kind: keyof typeof collectionReviewIds,
   members: ReturnType<typeof collectionRows>,
@@ -336,21 +378,15 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (activeBookList === 'unavailable' && firstFailure(`search:${JSON.stringify(input)}`))
     return { status: 503, code: 'dependency_unavailable' };
   const locale = input.languages?.[0] ?? localeOf(request);
-  const rows = activeBookList === 'empty' ? [] : searchEntries(input);
   let selected: ReviewItem[];
   let next: string | null;
   if (activeBookList === 'large') {
-    const limit = Math.min(input.limit ?? 20, 20);
-    const frontiers = Array.from(
-      { length: Math.max(0, Math.ceil(rows.length / limit) - 1) },
-      (_, index) => `book archive /+== native frontier : ${index + 2}`,
-    );
-    const frontier = input.cursor ? frontiers.indexOf(input.cursor) : -1;
-    if (input.cursor && frontier === -1) return { status: 409, code: 'search_restart_required' };
-    const start = (frontier + 1) * limit;
-    selected = rows.slice(start, start + limit);
-    next = frontiers[frontier + 1] ?? null;
+    const result = archivePage(input);
+    if (!result) return { status: 409, code: 'search_restart_required' };
+    selected = result.selected;
+    next = result.next;
   } else {
+    const rows = activeBookList === 'empty' ? [] : [...searchEntries(input)];
     if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
       return { status: 409, code: 'search_restart_required' };
     const split = activeBookList === 'sparse' ? 1 : 6;
@@ -407,18 +443,24 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     ? collectionRows(kind, 'en')
         .map((row) => reviewItemMap.get(row.subjectId!)!)
         .filter((entry) => matches(entry, input.filter))
-    : searchEntries(input);
+    : searchEntries(input, { facetsOnly: true });
+  const facets = (input.facets ?? []).map((request) => ({
+    ...request,
+    values: new Map<string, { value: string; labels: Record<string, string> }>(),
+  }));
+  for (const entry of entries) {
+    const facts = reviewFacts(entry);
+    for (const { property, values } of facets) {
+      if (property === 'type')
+        values.set(entry.type, { value: entry.type, labels: definitions.release.types[entry.type].labels });
+      for (const fact of facts[property] ?? [])
+        if (fact.kind === 'item') values.set(fact.id, { value: fact.id, labels: fact.labels });
+    }
+  }
   return {
     status: 200,
     as_of: reviewDate,
-    facets: (input.facets ?? []).map(({ property, size = 10, cursor }) => {
-      const values = new Map<string, { value: string; labels: Record<string, string> }>();
-      for (const entry of entries) {
-        if (property === 'type')
-          values.set(entry.type, { value: entry.type, labels: definitions.release.types[entry.type].labels });
-        for (const fact of reviewFacts(entry)[property] ?? [])
-          if (fact.kind === 'item') values.set(fact.id, { value: fact.id, labels: fact.labels });
-      }
+    facets: facets.map(({ property, size = 10, cursor, values }) => {
       const rows = [...values.values()];
       const offset = cursor ? facetFrontiers.indexOf(cursor) + 1 : 0;
       return {
@@ -430,6 +472,10 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   };
 };
 
+function reviewEntry(id: string) {
+  return reviewItemMap.get(id) ?? (activeBookList === 'large' ? reviewArchiveBookById(id) : undefined);
+}
+
 /** The same released composition and Subject envelope as production; empty sections stay explicitly empty. */
 const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as {
@@ -440,7 +486,7 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
   const id = input.target.subject;
   if (!id) return;
   const locale = input.languages?.[0] ?? localeOf(request);
-  const subject = reviewSubjectRead(id, locale);
+  const subject = reviewSubjectRead(id, locale, reviewEntry(id));
   if (!subject) return;
   const definition = definitions.release.types[subject.subject.type as keyof typeof definitions.release.types];
   const target = { type: subject.subject.type, bases: definition.bases };
@@ -489,7 +535,8 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)$/,
     story: ({ match, request }) => {
-      const read = reviewSubjectRead(match![1]!, localeOf(request));
+      const id = match![1]!;
+      const read = reviewSubjectRead(id, localeOf(request), reviewEntry(id));
       return read ? { status: 200, ...read } : undefined;
     },
   },
@@ -497,7 +544,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/libraryEntries\/([^/]+)$/,
     story: ({ match, request }) =>
-      reviewItemMap.has(match![1]!)
+      reviewEntry(match![1]!)
         ? { status: request.headers.has('authorization') ? 404 : 401, code: 'not_found' }
         : undefined,
   },

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { BookListVisit } from '../../book-list-visit';
+import { BookListVisit } from '../../book/book-list-visit';
 
 const meta = {
   title: 'Library/Reading/Book Library Visit',

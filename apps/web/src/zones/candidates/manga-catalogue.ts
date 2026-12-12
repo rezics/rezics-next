@@ -1,20 +1,18 @@
 import type { CompositionDocument, CompositionNode } from '@rezics/composition';
 import { slug } from '@rezics/definitions/slug';
-import { mangaCandidateSubjects, mangaOngoingCatalogueRoute, type MangaWork } from './manga-discovery';
+import { mangaBrowseLinks, mangaCandidateSubjects, mangaCatalogueRoutes, type MangaWork } from './manga-discovery';
 
-const all = { route: 'catalogue', label: 'All manga' };
-const byGenre = { route: 'catalogue/genres', label: 'By genre' };
-
-type CatalogueLink = { route: string; label: string };
+const all = { route: mangaCatalogueRoutes.all, label: 'All manga' };
+const byGenre = { route: mangaCatalogueRoutes.genres, label: 'By genre' };
 
 function category(route: string, label: string, includes: (work: MangaWork) => boolean) {
   return { route, label, works: mangaCandidateSubjects.filter(includes) };
 }
 
 const statuses = [
-  category(mangaOngoingCatalogueRoute, 'Ongoing', (work) => work.state === 'ongoing'),
-  category('catalogue/completed', 'Completed', (work) => work.state !== 'ongoing'),
-  category('catalogue/one-shots', 'One-shots', (work) => work.state === 'one-shot'),
+  category(mangaCatalogueRoutes.ongoing, 'Ongoing', (work) => work.state === 'ongoing'),
+  category(mangaCatalogueRoutes.completed, 'Completed series', (work) => work.state === 'complete'),
+  category(mangaCatalogueRoutes.oneShots, 'One-shots', (work) => work.state === 'one-shot'),
 ];
 
 const genreLabels = [...new Set(mangaCandidateSubjects.map((work) => work.genre))].sort((left, right) =>
@@ -29,16 +27,6 @@ export const mangaCatalogueLinkedRoutes = [byGenre.route, ...categories.keys()];
 
 function heading(text: string): CompositionNode {
   return { type: 'Heading', props: { id: 'title', level: 1, text } };
-}
-
-function browseLinks(zone: string, choices: readonly CatalogueLink[]): CompositionNode {
-  return {
-    type: 'LinkGrid',
-    props: {
-      id: 'manga-catalogue-links',
-      links: choices.map(({ route, label }) => ({ label, href: `/zones/${encodeURIComponent(zone)}/${route}` })),
-    },
-  };
 }
 
 function cataloguePage(title: string, links?: CompositionNode): CompositionDocument {
@@ -57,13 +45,16 @@ function cataloguePage(title: string, links?: CompositionNode): CompositionDocum
 
 export function mangaCatalogueDocument(zone: string, route: string, browse: boolean): CompositionDocument | undefined {
   if (route === all.route)
-    return cataloguePage(all.label, browse ? browseLinks(zone, [...statuses, byGenre]) : undefined);
+    return cataloguePage(all.label, browse ? mangaBrowseLinks(zone, [...statuses, byGenre]) : undefined);
   if (!browse) return;
   if (route === byGenre.route)
-    return { root: { props: {} }, content: [heading('Manga by genre'), browseLinks(zone, genres)] };
+    return { root: { props: {} }, content: [heading('Manga by genre'), mangaBrowseLinks(zone, [all, ...genres])] };
 
   const selected = categories.get(route);
-  if (selected) return cataloguePage(selected.label, browseLinks(zone, [all, byGenre]));
+  if (selected) {
+    const siblings = statuses.includes(selected) ? statuses.filter((status) => status !== selected) : [];
+    return cataloguePage(selected.label, mangaBrowseLinks(zone, [all, ...siblings, byGenre]));
+  }
 }
 
 export function mangaCatalogueRows(route: string): readonly MangaWork[] | undefined {

@@ -502,7 +502,9 @@ test('actual Realm appearance management Page uses current route/native admissio
   const { createElement } = await import('react');
   const { renderToString } = await import('react-dom/server');
   const { m } = await import('../src/paraglide/messages.js');
-  const story = await Bun.file(new URL('../src/stories/realm-presentation-page.stories.tsx', import.meta.url)).text();
+  const story = await Bun.file(
+    new URL('../src/stories/realms/appearance/realm-presentation-page.stories.tsx', import.meta.url),
+  ).text();
   expect(story).toContain('/manage?section=appearance');
   expect(story).not.toMatch(/PatternStory|fixtureAdapter|realmAppearance=/);
   const route = await Bun.file(new URL('../src/routes/realms/$id_.manage.tsx', import.meta.url)).text();

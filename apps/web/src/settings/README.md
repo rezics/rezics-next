@@ -19,7 +19,7 @@ An admitted fragment selects one panel. Reading is the default for unknown or un
 An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
 forms when available, Auth security and POST sign-out work with the existing script-free constraints.
-Hydration applies the fragment without router scrolling. The delivery guide's Watches link and the section rail
+Hydration applies the fragment without router scrolling. The notification panel's Watches link and the section rail
 use the same selection, preserving the query. A keyboard activation returns to the last usable field or the
 section heading. Pointer selection, history and access changes do not replay an earlier focus request. An
 addressed notification still focuses its own switch on direct entry.
@@ -44,7 +44,10 @@ confirmed Reading choices disabled with read-only guidance.
 
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
-return to the localized directory with the remaining query context. Account security opens the configured Auth
+return to the localized directory with the remaining query context. Management links belong to the selected
+account. A link opens a review and conveys no authority. Account changes explains how to resume an uncertain
+operation. A responsibility window with a continuation can be empty before later holds appear.
+Account security opens the configured Auth
 destination. Payment methods and contribution progress keep their own access checks. An author opens
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
 page as the encyclopedia. Settings never loads the author's proposal list.
@@ -70,6 +73,8 @@ unacknowledged save and a known receipt.
 Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, Reading/Shelf/Collection privacy, managed-account inventory/detail/actions/rename, and HTTP handlers (those bind `createServerSettingsAmbient` / `serverSettingsTimer`). Remaining adapter sites: `settings/adapters/ambient.ts` (clock, UUID, timer) and `settings/adapters/ambient-view.tsx` (route-bound provider).
 
 **Decision:** Collection privacy uses the existing private owner inventory and native `collection:update` advice; logical built-ins remain inspectable and read-only without a command revision.
+Explain the audience with each visibility option before automatic saving. The closed row keeps the title and
+selection. During recovery, show the last confirmed value alongside the request and any newer draft.
 
 **Decision:** Settings consumes private Collection owner windows, privacy command/readback and Shelf type/default/column preferences through the typed Library port (`ports/library.ts`). Visibility, occurrence, frontier and preference vocabulary live in Library `settings-contract`; transport binds at `settings-adapter` and `adapters/library.ts`, presentation at `adapters/library-view.tsx`, composed from ordinary `/settings`. Exact failed cursors, independent command/read deadlines, drafts and acknowledged-original recovery stay on that port. Fewest tests: keep the existing Collection privacy and Shelf recovery suites and add one port-composition pin rather than a second suite.
 
@@ -116,6 +121,8 @@ an original retry, the server rereads the selected immutable account's private n
 captured body or key. Advice preflight and PATCH share one ten-second deadline. Failed current reads after receipt
 remain read-only recovery; current values never manufacture command acknowledgement. The local preview labels a
 clean, confirmed current profile as saved and retains its draft label while command readback is unresolved.
+Show the publishing guidance on draft previews only. During recovery put Reload with the affected panel's
+alert, keeping the other panel independently usable when Settings shows one section at a time.
 
 The preflight adds one exact-account private GET per dispatch; there is no directory, watch or profile-history
 scan. Profile editing retains one bounded profile, one draft and one original command; public-view admission examines

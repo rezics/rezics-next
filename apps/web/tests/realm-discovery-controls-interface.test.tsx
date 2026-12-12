@@ -8,7 +8,7 @@ import {
   type RealmDiscoverySectionProps,
 } from '../src/community/realm-discovery';
 import { createSearchRealmDiscoveryPage } from '../src/search/realm-discovery-section';
-import { discoveryRealm as card } from '../src/stories/patterns/realm-discovery/fixtures';
+import { discoveryRealm as card } from '../src/stories/realms/directory/discovery/fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 test('installed discovery retains rows through an actual page failure and retries exactly once before continuing', async () => {

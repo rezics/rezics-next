@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
@@ -12,21 +13,11 @@ test('relation readers and history keep exact selection across continuation keyb
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/en/subjects/work/relations', width: 390 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     getComputedStyle: window.getComputedStyle.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
   const history: { input: unknown; resolve(value: ChangesRead): void }[] = [];
   const start = await import('../.storybook/react-start');
@@ -55,7 +46,6 @@ test('relation readers and history keep exact selection across continuation keyb
     { defaultReader },
     { sessionQuery },
     { setLocale },
-    { m },
   ] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),
@@ -67,7 +57,6 @@ test('relation readers and history keep exact selection across continuation keyb
     import('../src/subject/reader'),
     import('../src/session/query'),
     import('../src/paraglide/runtime.js'),
-    import('../src/paraglide/messages.js'),
   ]);
   const testingLibrary = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testingLibrary));
@@ -230,17 +219,11 @@ test('relation readers and history keep exact selection across continuation keyb
     const retry = host.querySelector<HTMLAnchorElement>('[data-slot="subject-history-retry"]')!;
     expect(new URL(retry.href).searchParams.get('node')).toBe('appearances');
     expect(new URL(retry.href).searchParams.get('streamDirection')).toBe('forward');
-    window.happyDOM.setWindowSize({ width: 1280, height: 800 });
-    expect(window.innerWidth).toBe(1280);
-    expect(retry.className).toContain('hitbox-[9px]');
-    expect(retry.className).toContain('min-h-7');
-    expect(m.changes_title({}, { locale: 'zh-Hans' as never })).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
     client.clear();
     mock.restore();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

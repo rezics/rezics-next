@@ -1,6 +1,7 @@
 import { needsSessionRead, type SessionReread } from '../shell/session-reread';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
+import { Button } from '@rezics/ui/shadcn/button';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { createRootRouteWithContext, isNotFound, Scripts, useRouter, useRouterState } from '@tanstack/react-router';
 import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
@@ -26,17 +27,8 @@ import { Exposure, prepareExposure } from '../kernel/exposure';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
-import { createNavigation } from '../shell/navigation';
 import { m } from '../paraglide/messages.js';
-import { Tags, ChartNoAxesCombined, FileText } from 'lucide-react';
 import { subjectPurchaseRegions } from './-subject-purchase';
-import { contextsNavigation } from '../features/contexts/navigation';
-import { myLogsNavigation } from '../library/my-logs';
-import { zonesNavigation } from '../features/zones/manage/navigation';
-import { catalogueNavigation } from '../features/catalogue/navigation';
-import { importReviewNavigation } from '../features/import-review/navigation';
-import { communityNavigation } from '../community/navigation';
-import { libraryNavigation } from '../library/navigation';
 import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
 import { LibraryApplicationBoundary } from '../session/library-application';
 import { PageVisitBinding } from '../subject/page-visit-binding';
@@ -47,52 +39,6 @@ import { SettingsAmbientProvider } from '../settings/adapters/ambient-view.tsx';
 import { createPerformanceAmbient } from '../session/performance-ambient';
 
 const performanceAmbient = createPerformanceAmbient();
-
-export const commerceNavigation = createNavigation([
-  ...contextsNavigation,
-  ...myLogsNavigation,
-  ...zonesNavigation,
-  ...catalogueNavigation,
-  ...importReviewNavigation,
-  ...communityNavigation,
-  ...libraryNavigation,
-  {
-    id: 'commerce.creator-offers',
-    kind: 'navigation',
-    group: 'personal',
-    order: 15,
-    label: ({ locale }) => m.creator_offers_heading({}, { locale }),
-    href: '/creator/offers',
-    match: 'prefix',
-    signedIn: true,
-    operation: 'offer.list',
-    icon: Tags,
-  },
-  {
-    id: 'commerce.creator-sales',
-    kind: 'navigation',
-    group: 'personal',
-    order: 16,
-    label: ({ locale }) => m.creator_sales_heading({}, { locale }),
-    href: '/creator/sales',
-    match: 'prefix',
-    signedIn: true,
-    operation: 'commerce_sale.list',
-    icon: ChartNoAxesCombined,
-  },
-  {
-    id: 'commerce.creator-statements',
-    kind: 'navigation',
-    group: 'personal',
-    order: 17,
-    label: ({ locale }) => m.statements_heading({}, { locale }),
-    href: '/creator/statements',
-    match: 'prefix',
-    signedIn: true,
-    operation: 'payout_statement.list',
-    icon: FileText,
-  },
-]);
 
 const preserveErrorResponse = createIsomorphicFn()
   .server((matches: Parameters<typeof routeFailure>[0]) => {
@@ -163,9 +109,11 @@ function RootRoutes() {
 // Only an observed module failure exposes recovery; a pending operation has no deadline.
 const clientLoadRecovery = String.raw`(() => {
   const failed = () => {
-    if (!document.documentElement.hasAttribute('data-hydrated'))
-      document.documentElement.dataset.clientLoadFailed = '';
+    if (document.documentElement.hasAttribute('data-hydrated')) return;
+    document.documentElement.dataset.clientLoadFailed = '';
   };
+  // Reload the browser's current address. Its Search fragment is absent on the server.
+  document.querySelector('[data-client-load-recovery] button')?.addEventListener('click', () => location.reload());
   const importFailed = (message) =>
     /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
   window.addEventListener('error', (event) => {
@@ -204,7 +152,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
             <InboxAmbientProvider ambient={performanceAmbient.inbox}>
               <LocaleNavigationProvider>
                 <RecentSearchBinding>
-                  <AppShell navigation={commerceNavigation} subjectPurchase={siteSubjectRegions}>
+                  <AppShell subjectPurchase={siteSubjectRegions}>
                     {children}
                   </AppShell>
                 </RecentSearchBinding>
@@ -223,7 +171,6 @@ export function Root({ children }: { children: ReactNode }) {
   const { queryClient } = router.options.context;
   useEffect(() => watchDocumentSession(queryClient), [queryClient]);
   const nonce = router.options.ssr?.nonce;
-  const href = useRouterState({ select: (state) => state.location.publicHref });
   const locale = getLocale();
   router.options.context.buyerHistory?.observeLocale(locale);
   const options = { locale };
@@ -287,17 +234,17 @@ export function Root({ children }: { children: ReactNode }) {
         <CurrentReadingHead />
       </head>
       <body>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
         <div
           data-client-load-recovery
           role="alert"
           className="border-b border-border bg-background p-4 text-foreground"
         >
           <p>{m.shell_client_unavailable({}, options)}</p>
-          <a href={href} className="text-primary underline underline-offset-4">
+          <Button type="button" variant="outline" className="mt-2">
             {m.shell_client_reload({}, options)}
-          </a>
+          </Button>
         </div>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
         <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
         <Scripts />
       </body>

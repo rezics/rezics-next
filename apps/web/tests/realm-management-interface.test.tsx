@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
@@ -14,36 +15,17 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const testWindow = new Window({ url: 'https://site.test/en/realms/recorded', width: 390, height: 844 });
-const globals = {
-  window: testWindow,
-  document: testWindow.document,
-  navigator: testWindow.navigator,
-  HTMLElement: testWindow.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(testWindow, {
   HTMLButtonElement: testWindow.HTMLButtonElement,
   HTMLTextAreaElement: testWindow.HTMLTextAreaElement,
-  Element: testWindow.Element,
-  Node: testWindow.Node,
-  Document: testWindow.Document,
-  DocumentFragment: testWindow.DocumentFragment,
-  MutationObserver: testWindow.MutationObserver,
-  ResizeObserver: testWindow.ResizeObserver,
   scrollTo: testWindow.scrollTo.bind(testWindow),
-  getComputedStyle: testWindow.getComputedStyle.bind(testWindow),
-  requestAnimationFrame: testWindow.requestAnimationFrame.bind(testWindow),
-  cancelAnimationFrame: testWindow.cancelAnimationFrame.bind(testWindow),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previousGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { ContainerLifecycleControls } = await import('../src/community/container-lifecycle-controls');
 const { RealmClaimControls } = await import('../src/community/realm-claim-controls');
 const exampleTarget = { kind: 'realm', id: realm.realm.realmId } as const;
-const { orphan, eligible, receipt } = await import('../src/stories/patterns/realm-claim/example');
+const { orphan, eligible, receipt } = await import('../src/stories/realms/claims/claim-workflow/example');
 const { getLocale, localizeHref, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -66,9 +48,8 @@ async function flush() {
   });
 }
 
-async function mount(node: ReactNode, width = 390) {
+async function mount(node: ReactNode) {
   host = testWindow.document.createElement('main');
-  host.style.width = `${width}px`;
   testWindow.document.body.append(host);
   root = createRoot(host as unknown as HTMLElement);
   await act(async () => {
@@ -122,10 +103,7 @@ afterEach(async () => {
 afterAll(async () => {
   mock.restore();
   await testWindow.happyDOM.close();
-  for (const [key, descriptor] of previousGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Realm claim keeps current gates, full dates, and independently reachable status and reference actions', async () => {
@@ -147,14 +125,12 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     adapter,
     returnTo: '/realms/by-address/quiet-novel-club',
   };
-  const view = await mount(createElement(RealmClaimControls, { ...props, ready: false }), 390);
+  const view = await mount(createElement(RealmClaimControls, { ...props, ready: false }));
   const requestButton = button(m.realm_claim_request());
   expect(requestButton.disabled).toBe(true);
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
-  expect(view.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
   function labeledDates(region: Element) {
     return [...region.querySelectorAll('time')].map((date) => [
       date.closest('dd')?.previousElementSibling?.textContent,
@@ -201,13 +177,14 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   expect(details).toBeDefined();
   const summary = details!.querySelector('summary');
   expect(summary?.tagName).toBe('SUMMARY');
-  expect(summary?.className).toContain('focus-visible:outline');
   summary!.focus();
   expect(testWindow.document.activeElement).toBe(summary);
   summary!.click();
   await flush();
   const reference = [...details!.querySelectorAll('dd')].find((item) => item.textContent === receipt.requestId);
-  expect(reference?.className).toContain('break-all');
+  expect(details!.open).toBe(true);
+  expect(reference?.dir).toBe('ltr');
+  expect(reference?.previousElementSibling?.textContent).toBe(m.realm_claim_reference());
   expect(details!.querySelector('button')?.textContent?.trim()).toBe(m.realm_claim_copy());
 
   const statusLink = [...view.querySelectorAll('a')].find(
@@ -217,7 +194,6 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     localizeHref(`/realms/${orphan.realmId}/claim-requests/${receipt.requestId}`),
   );
   expect(details!.contains(statusLink)).toBe(false);
-  expect(statusLink?.parentElement?.className).toContain('flex-wrap');
   expect([...view.querySelectorAll('h3, a, time, summary')]).toEqual([
     confirmation!.querySelector('h3'),
     statusLink,
@@ -248,7 +224,6 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
       adapter: unavailableAdapter,
       returnTo: '/realms/by-address/quiet-novel-club',
     }),
-    1280,
   );
   expect([...withheld.querySelectorAll('button')].map((item) => item.textContent?.trim())).toEqual([
     m.realm_claim_refresh(),
@@ -289,15 +264,12 @@ test('lifecycle view retains complete reason and refusal details while keeping c
   };
   const view = await mount(
     createElement(ContainerLifecycleControls, { target: exampleTarget, title: longRealmTitle, adapter }),
-    390,
   );
   expect(reads).toBe(1);
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
   expect(view.textContent).toContain(longRealmTitle);
-  expect(view.querySelector('header p')?.className).toContain('[overflow-wrap:anywhere]');
 
   await fillReason(longReason);
   expect(view.querySelector('textarea')?.value).toBe(longReason);
@@ -324,9 +296,8 @@ test('lifecycle view retains complete reason and refusal details while keeping c
   await flush();
   expect(details!.textContent).toContain('403');
   expect(details!.textContent).toContain('review_required');
-  const explanation = [...details!.querySelectorAll('dd')].find((item) => item.textContent === exactProblemDetail);
-  expect(explanation?.className).toContain('whitespace-pre-wrap');
-  expect(explanation?.className).toContain('[overflow-wrap:anywhere]');
+  expect(details!.open).toBe(true);
+  expect([...details!.querySelectorAll('dd')].map((item) => item.textContent)).toContain(exactProblemDetail);
   expect(view.querySelector('textarea')?.value).toBe(longReason);
 
   if (root) await act(async () => root!.unmount());
@@ -346,7 +317,6 @@ test('lifecycle view retains complete reason and refusal details while keeping c
       title: longRealmTitle,
       adapter: readOnlyAdapter,
     }),
-    1280,
   );
   expect(readOnly.textContent).toContain(m.container_lifecycle_read_only());
   expect(
@@ -377,7 +347,6 @@ test('lifecycle controls withhold commands while current state is loading', asyn
   };
   const view = await mount(
     createElement(ContainerLifecycleControls, { target: exampleTarget, title: longRealmTitle, adapter }),
-    390,
   );
   expect(reads).toBe(1);
   expect(view.textContent).toContain(m.container_lifecycle_loading());

@@ -92,7 +92,7 @@ export function ProfilePreview({
       <Button
         type="button"
         variant="outline"
-        className="h-auto max-w-full whitespace-normal break-words min-h-7"
+        className="h-auto min-h-11 max-w-full whitespace-normal break-words"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => setOpen((value) => !value)}
@@ -111,7 +111,9 @@ export function ProfilePreview({
             <h3 id={headingId} className="font-sans text-xl font-semibold tracking-tight wrap-anywhere">
               {m.settings_profile_preview_heading()}
             </h3>
-            <p className="text-sm text-muted-foreground">{m.settings_profile_preview_description()}</p>
+            {hasUnsavedChanges ? (
+              <p className="text-sm text-muted-foreground">{m.settings_profile_preview_description()}</p>
+            ) : null}
             <p role="status" className="text-sm font-medium">
               {hasUnsavedChanges ? m.settings_profile_preview_draft() : m.settings_profile_preview_saved()}
             </p>
@@ -150,7 +152,7 @@ export function ProfilePreview({
                           ) : (
                             <span className="inline-flex max-w-full items-center wrap-anywhere">{label}</span>
                           )}
-                          {link.url ? (
+                          {link.url && link.url !== label ? (
                             <p className="max-w-full break-all text-xs text-muted-foreground">{link.url}</p>
                           ) : null}
                           {!valid ? (

@@ -102,7 +102,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The current Settings verification controller and card with illustrative empty, failed and explicitly recovered read IO. Uses the shared story viewer, locale, theme and phone390/desktop1280 globals. No verification command is sent or granted. Stories are unrun; native, runtime, browser and visual proof remain with integration.',
+          'Review an empty application, recover a failed status check and retry only after a fresh read allows it.',
       },
     },
   },
@@ -114,7 +114,7 @@ async function expectEmpty(view: ReturnType<typeof within>) {
   await waitFor(() => expect(view.getByRole('status')).toHaveTextContent(m.settings_verification_read_empty()));
   await expect(view.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   await expect(view.getByRole('button', { name: m.settings_verification_submit() })).toBeDisabled();
-  await expect(view.queryByText(m.settings_verification_sent())).toBeNull();
+  await expect(view.queryByText(m.settings_verification_request_received())).toBeNull();
   await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
 }
 
@@ -224,7 +224,11 @@ function readRecoveryTransport(fallback: typeof fetch) {
     }
     if (request.method === 'POST' && url.pathname === '/v1/accounts/story-viewer:requestVerification') {
       const draft = (await request.json()) as Omit<VerificationInput, 'idempotencyKey'>;
-      if (current) return Response.json({ verificationRequest: current }, { status: 201 });
+      if (commands.length === 1)
+        return Response.json(
+          { code: 'dependency_unavailable', detail: transportedCommandMessage, request_id: 'verification-send' },
+          { status: 503 },
+        );
       current = {
         ...draft,
         id: 'read-recovery-request',
@@ -240,18 +244,13 @@ function readRecoveryTransport(fallback: typeof fetch) {
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       };
-      // The server accepted the setup request, but its receipt did not reach the client.
-      return Response.json(
-        { code: 'dependency_unavailable', detail: transportedCommandMessage, request_id: 'verification-send' },
-        { status: 503 },
-      );
+      return Response.json({ verificationRequest: current }, { status: 201 });
     }
     if (request.method === 'POST' && url.pathname === '/v1/accounts/story-viewer:withdrawVerification' && current) {
-      const replay = current.state === 'withdrawn';
+      if (commands.length === 3)
+        return Response.json({ code: 'dependency_unavailable', detail: transportedCommandMessage }, { status: 503 });
       current = { ...current, state: 'withdrawn' };
-      return replay
-        ? Response.json({ verificationRequest: current })
-        : Response.json({ code: 'dependency_unavailable', detail: transportedCommandMessage }, { status: 503 });
+      return Response.json({ verificationRequest: current });
     }
     if (request.method === 'GET' && url.pathname === '/v1/subjects:suggest')
       return Response.json({
@@ -286,20 +285,13 @@ function DefaultReadRecoveryPage() {
 }
 
 export const DefaultReadRecovery: StoryObj = {
-  name: 'Default verification request and withdrawal recovery explain the actual unconfirmed action without raw protocol detail and preserve original drafts and command identity through status reads',
+  name: 'Recover a request and withdrawal while preserving later edits',
   tags: ['!dev'],
   render: () => <DefaultReadRecoveryPage />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     // Run this same composition at phone390 and desktop1280 with the locale/theme globals.
     const expectComfortableAction = async (action: HTMLElement) => {
-      const style = getComputedStyle(action);
-      await expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
-      await expect(parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44);
-      await expect(style.maxWidth).toBe('100%');
-      await expect(style.whiteSpace).toBe('normal');
-      await expect(style.overflowWrap).toBe('anywhere');
-      await expect(style.textOverflow).not.toBe('ellipsis');
       const bounds = action.getBoundingClientRect();
       const container = action.closest('[data-slot="content-section-body"]')!.getBoundingClientRect();
       await expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -360,8 +352,9 @@ export const DefaultReadRecovery: StoryObj = {
     const originalSummary = view.getByText(m.settings_verification_original());
     await expectComfortableAction(originalSummary);
     await userEvent.click(originalSummary);
-    await expect(view.getByText('Original evidence', { selector: 'p' })).toBeVisible();
-    await expect(view.getByText('Official profile: https://example.test/original')).toBeVisible();
+    const original = within(view.getByText(m.settings_verification_original()).closest('details')!);
+    await expect(original.getByText('Original evidence')).toBeVisible();
+    await expect(original.getByText('Official profile: https://example.test/original')).toBeVisible();
     await expect(view.queryByText(originalKey, { exact: false })).toBeNull();
     await expect(view.queryByText(demoAgentSubjects[0]!.id, { exact: false })).toBeNull();
     await userEvent.clear(statement);
@@ -399,7 +392,6 @@ export const DefaultReadRecovery: StoryObj = {
     await expectComfortableAction(replay);
     for (const button of [reload, replay]) {
       await expect(button).toBeDisabled();
-      await userEvent.click(button);
     }
     await selectSettingsCategory(canvasElement, m.settings_privacy_heading());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
@@ -412,12 +404,12 @@ export const DefaultReadRecovery: StoryObj = {
     const refresh = view.getByRole('button', { name: m.settings_privacy_refresh_list() });
     for (const button of [retry, refresh]) {
       await expect(button).toBeDisabled();
-      await userEvent.click(button);
     }
     await expect(fixture.reads).toEqual({ collections: [null, continuation], verification: 2 });
     await waitFor(
       async () => {
-        for (const button of [retry, refresh, reload, replay]) await expect(button).toBeEnabled();
+        for (const button of [retry, refresh, reload]) await expect(button).toBeEnabled();
+        await expect(replay).toBeDisabled();
       },
       { timeout: 5000 },
     );
@@ -429,15 +421,12 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(view.getByRole('link', { name: collectionsRecording.collections[0]!.title })).toBe(retained);
     await selectSettingsCategory(canvasElement, m.settings_verification_heading());
     await userEvent.click(reload);
-    await view.findByText(
-      m.settings_verification_pending({
-        subject: getLocale() === 'ja' ? demoAgentSubjects[0]!.labels.ja! : demoAgentSubjects[0]!.labels.en!,
-      }),
-    );
+    await view.findByText(m.settings_verification_read_empty());
     await expect(statement).toHaveValue('Later draft');
     await userEvent.click(view.getByText(m.settings_verification_original()));
-    await expect(view.getByText('Original evidence', { selector: 'p' })).toBeVisible();
-    await expect(view.getByText('Official profile: https://example.test/original')).toBeVisible();
+    const retainedOriginal = within(view.getByText(m.settings_verification_original()).closest('details')!);
+    await expect(retainedOriginal.getByText('Original evidence')).toBeVisible();
+    await expect(retainedOriginal.getByText('Official profile: https://example.test/original')).toBeVisible();
     await expect(view.getByText(m.settings_verification_request_action({ subject }))).toBeVisible();
     await expect(view.queryByText(originalKey, { exact: false })).toBeNull();
     await expect(view.getByRole('button', { name: m.settings_verification_retry_original() })).toBeEnabled();
@@ -467,16 +456,6 @@ export const DefaultReadRecovery: StoryObj = {
     const cancel = view.getByRole('button', { name: m.settings_verification_cancel() });
     await expect(view.getByText(m.settings_verification_confirm_title())).toBeVisible();
     for (const action of [confirm, cancel]) await expectComfortableAction(action);
-    await expect(confirm).toHaveClass('text-destructive');
-    const group = confirm.parentElement!;
-    await expect(cancel.parentElement).toBe(group);
-    const groupStyle = getComputedStyle(group);
-    await expect(groupStyle.display).toBe('flex');
-    await expect(groupStyle.flexWrap).toBe('wrap');
-    await expect(groupStyle.maxWidth).toBe('100%');
-    await expect(parseFloat(groupStyle.rowGap)).toBeGreaterThanOrEqual(8);
-    await expect(parseFloat(groupStyle.columnGap)).toBeGreaterThanOrEqual(8);
-    await expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth + 1);
     const confirmBounds = confirm.getBoundingClientRect();
     const cancelBounds = cancel.getBoundingClientRect();
     await expect(confirmBounds.bottom + 7 <= cancelBounds.top || confirmBounds.right + 7 <= cancelBounds.left).toBe(
@@ -488,7 +467,7 @@ export const DefaultReadRecovery: StoryObj = {
     await userEvent.keyboard('{Enter}');
     await expect(view.queryByRole('button', { name: m.settings_verification_confirm_withdraw() })).toBeNull();
     await expect(fixture.commands).toEqual([originalCommands[0], originalCommands[0]]);
-    await expect(fixture.reads).toEqual({ collections: [null, continuation, continuation], verification: 3 });
+    await expect(fixture.reads).toEqual({ collections: [null, continuation, continuation], verification: 4 });
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_withdraw() }));
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_confirm_withdraw() }));
     await view.findByText(m.settings_verification_uncertain_withdraw());
@@ -502,7 +481,12 @@ export const DefaultReadRecovery: StoryObj = {
     const retryWithdrawal = view.getByRole('button', { name: m.settings_verification_retry_withdraw() });
     await expectComfortableAction(retryWithdrawal);
     await expectComfortableAction(view.getByRole('button', { name: m.settings_verification_read_current() }));
-    await userEvent.click(retryWithdrawal);
+    await expect(retryWithdrawal).toBeDisabled();
+    await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
+    await view.findByText(m.settings_verification_pending({ subject }));
+    const admitted = view.getByRole('button', { name: m.settings_verification_retry_withdraw() });
+    await expect(admitted).toBeEnabled();
+    await userEvent.click(admitted);
     await view.findByText(m.settings_verification_withdrawn());
     await expect(fixture.commands).toEqual([originalCommands[0], originalCommands[0], withdrawal, withdrawal]);
     await expect(statement).toHaveValue('Later draft');

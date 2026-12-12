@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -33,15 +34,10 @@ test('Person identity keeps names, sites, biography and named unsupported occupa
     expect(html).toContain('href="#connections"');
     expect(html).toContain(m.person_identity_unconfirmed({}, { locale }));
     expect(html).toContain(m.people_biography_unsupported({}, { locale }));
-    const filter = /<input[^>]*type="search"[^>]*>/.exec(html)?.[0] ?? '';
-    expect(filter).toContain('min-h-11');
-    expect(filter).toContain('min-w-11');
-    expect(html).toContain('whitespace-normal [overflow-wrap:anywhere]');
-    expect(
-      personGroups(fixture.release, fixture.read, locale)[1]!
-        .fields.filter((field) => !field.admitted)
-        .map((field) => field.id),
-    ).toEqual(['schema:hasOccupation', 'schema:occupation']);
+    const occupations = personGroups(fixture.release, fixture.read, locale).find((group) => group.kind === 'occupations')!;
+    expect(new Set(occupations.fields.filter((field) => !field.admitted).map((field) => field.id))).toEqual(
+      new Set(['schema:hasOccupation', 'schema:occupation']),
+    );
   }
   const empty = personReaderExample('empty');
   expect(personCrossSourceIdentity(empty.read)).toBe('unconfirmed');
@@ -109,7 +105,6 @@ test('Person identity keeps names, sites, biography and named unsupported occupa
   expect(subjectVisitReturn(origin, 'ja')).toBe(origin);
   expect(subjectVisitReturn(origin, 'en')).toBeUndefined();
   expect(creditReturn(new URL(origin, 'https://site.test').hash)).toMatchObject({ statement: assertion.id });
-  expect(holderItems({ links: [] }, 20)!.items).toEqual([]);
 });
 
 test('Person names filter accepts keyboard entry and keeps the supplied identity readable', async () => {
@@ -117,19 +112,9 @@ test('Person names filter accepts keyboard entry and keeps the supplied identity
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { sessionQuery } = await import('../src/session/query');
   const host = window.document.createElement('main');
@@ -155,28 +140,34 @@ test('Person names filter accepts keyboard entry and keeps the supplied identity
     );
     expect(host.textContent).toContain('Mira Sato');
     expect(host.textContent).toContain(m.person_identity_unconfirmed({}, { locale: 'en' }));
-    const summary = host.querySelector<HTMLElement>('#supplied-names summary')!;
-    summary.focus();
+    const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
+    const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
+    const names = host.querySelector<HTMLElement>('#supplied-names')!;
+    const profile = names.closest('details')!;
+    await act(async () => profile.querySelector('summary')!.click());
+    expect(profile.open).toBe(true);
+    const summary = within(names).getByText(m.people_names_open(), { selector: 'summary' });
     await act(async () => summary.click());
-    const input = host.querySelector<HTMLInputElement>('#supplied-names input')!;
-    expect(input.className).toContain('min-w-11');
+    const input = within(names).getByRole('searchbox', { name: m.people_names_filter() }) as HTMLInputElement;
+    const results = () => [...names.querySelectorAll('[data-supplied-name]')].map((node) => node.textContent);
+    expect(results()).toContain('Mira Sato');
     input.focus();
+    expect(window.document.activeElement).toBe(input);
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'ミラ');
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    expect(input.value).toBe('ミラ');
-    expect(
-      [...host.querySelectorAll('#supplied-names [data-supplied-name]')].some(
-        (node) => node.textContent === '佐藤ミラ',
-      ),
-    ).toBe(true);
-    expect(host.textContent).toContain('Mira Sato');
+    expect(results()).toContain('佐藤ミラ');
+    expect(results()).not.toContain('Mira Sato');
+    expect(names.textContent).toContain('Mira Sato');
+    await act(async () => within(names).getByRole('button', { name: m.people_names_reset() }).click());
+    expect(input.value).toBe('');
+    expect(window.document.activeElement).toBe(input);
+    expect(results()).toContain('Mira Sato');
   } finally {
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

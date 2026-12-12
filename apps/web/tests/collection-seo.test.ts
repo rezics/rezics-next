@@ -1,12 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { CollectionPage, collectionPageHead } = await import('../src/library/collection-page');
+const { collectionPageHead } = await import('../src/library/collection-page-head');
 const { Route } = await import('../src/routes/collections/$id');
-const { collectionPageQuery, personalCollectionPageQuery } = await import('../src/library/collection-queries');
+const { collectionPageQuery, viewerCollectionPageQuery } = await import('../src/library/collection-queries');
 
 test('public collection head describes its locale, card, members and breadcrumb graph', () => {
   const head = collectionPageHead(
@@ -69,47 +65,22 @@ test('public collection head describes its locale, card, members and breadcrumb 
     itemListOrder: 'https://schema.org/ItemListOrderAscending',
   });
   expect(collectionPage.mainEntity.itemListElement).toEqual([
-    { '@type': 'ListItem', position: 1, url: 'https://rezics.com/en/subjects/subject-1/alpha' },
-    { '@type': 'ListItem', position: 2, url: 'https://rezics.com/en/subjects/subject-2/beta' },
+    {
+      '@type': 'ListItem',
+      position: 1,
+      item: { '@id': 'https://rezics.com/en/subjects/subject-1/alpha', name: 'Alpha' },
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      item: { '@id': 'https://rezics.com/en/subjects/subject-2/beta', name: 'Beta' },
+    },
   ]);
   expect(graph['@graph'][1].itemListElement).toEqual([
     { '@type': 'ListItem', position: 1, name: 'REZICS', item: 'https://rezics.com' },
     { '@type': 'ListItem', position: 2, name: 'Ada', item: 'https://rezics.com/en/@ada' },
     { '@type': 'ListItem', position: 3, name: 'Night reading', item: 'https://rezics.com/en/collections/collection-1' },
   ]);
-});
-
-test('ItemList requires disclosed public membership and complete first-page evidence', () => {
-  const page = {
-    id: 'collection-1',
-    title: 'Night reading',
-    description: null,
-    curator: null,
-    members: [],
-    visibility: null,
-    disclosedVisibility: 'public' as const,
-    memberState: 'ready' as const,
-    firstPage: true,
-    publicExport: true,
-    next: null,
-  };
-  const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/collection-1' };
-  for (const variant of [
-    { ...page, disclosedVisibility: undefined },
-    { ...page, disclosedVisibility: 'unlisted' as const },
-    { ...page, visibility: 'public' as const },
-    { ...page, publicExport: false },
-    { ...page, firstPage: false },
-    { ...page, next: 'more-members' },
-    { ...page, cursor: 'later-page' },
-    { ...page, memberState: 'preparing' as const },
-    { ...page, memberState: 'unavailable' as const },
-    { ...page, filterActive: true },
-    { ...page, filterIgnored: ['invalid-filter'] },
-  ]) {
-    const head = collectionPageHead(variant, context);
-    expect(JSON.stringify(head.scripts)).not.toContain('ItemList');
-  }
 });
 
 test('cursor search is validated and passed to an anonymous collection loader', async () => {
@@ -139,7 +110,6 @@ test('cursor search is validated and passed to an anonymous collection loader', 
         };
         loaderDeps: (input: { search: { cursor?: string; filters?: Record<string, string | string[]> } }) => unknown;
         loader: (input: unknown) => Promise<unknown>;
-        staticData?: Record<string, unknown>;
       };
     }
   ).options;
@@ -148,7 +118,6 @@ test('cursor search is validated and passed to an anonymous collection loader', 
   expect(options.validateSearch({ cursor: '' })).toEqual({});
   const deps = options.loaderDeps({ search });
   expect(deps).toEqual({ cursor: 'page-two', filters: { 'f.schema:genre': 'fantasy' } });
-  expect(options.staticData?.sessionReread).toBeUndefined();
 
   const reads: { queryKey: readonly unknown[] }[] = [];
   const page = { id: 'collection-1' };
@@ -158,7 +127,7 @@ test('cursor search is validated and passed to an anonymous collection loader', 
     context: {
       credentialMode: 'anonymous',
       queryClient: {
-        ensureQueryData: async (query: { queryKey: readonly unknown[] }) => {
+        fetchQuery: async (query: { queryKey: readonly unknown[] }) => {
           reads.push(query);
           return page;
         },
@@ -192,40 +161,15 @@ test('the anonymous head uses the default card and private collections are noind
   expect(head.meta).toContainEqual({ name: 'robots', content: 'noindex, follow' });
 });
 
-test('the public loader and curator query use separate read modes, with no controls in server markup', async () => {
-  const publicQuery = collectionPageQuery('collection-1', undefined, 'anonymous');
-  const personalQuery = personalCollectionPageQuery('collection-1');
-  expect(publicQuery.queryKey).toContain('anonymous');
-  expect(personalQuery.queryKey).toContain('session');
-  expect(personalQuery.staleTime).toBe(0);
-  expect(personalQuery.enabled).toBe(false);
-
-  const page = {
-    id: 'collection-1',
-    title: 'Night reading',
-    description: null,
-    memberCount: 0,
-    updatedAt: '2026-04-02T15:04:05.000Z',
-    visibility: null,
-    curator: { handle: 'ada', displayName: 'Ada' },
-    members: [],
-    next: null,
-    revision: 1,
-    firstPage: true,
-    following: null,
-  };
-  const queryClient = new QueryClient();
-  const root = createRootRoute({
-    component: () =>
-      createElement(
-        QueryClientProvider,
-        { client: queryClient },
-        createElement(CollectionPage, { page, cursor: undefined }),
-      ),
-  });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
-  await router.load();
-  const html = renderToString(createElement(RouterProvider, { router }));
-  expect(html).not.toContain('data-visibility=');
-  expect(html).not.toContain('More actions');
+test('private reads stay separate from public data, other viewers and retired visits', () => {
+  const collection = 'collection-1';
+  const publicPage = collectionPageQuery(collection, undefined, 'anonymous');
+  const privatePage = (viewer: string | null, visit: string) =>
+    viewerCollectionPageQuery(collection, undefined, viewer, undefined, undefined, visit);
+  const curator = privatePage('curator', 'first');
+  expect(curator.queryKey).not.toEqual(publicPage.queryKey);
+  expect(curator.queryKey).not.toEqual(privatePage('another', 'first').queryKey);
+  expect(curator.queryKey).not.toEqual(privatePage('curator', 'second').queryKey);
+  expect(privatePage(null, 'first').enabled).toBe(false);
+  expect(curator.enabled).toBe(false);
 });

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useRef, useState, type ComponentProps } from 'react';
@@ -10,29 +11,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/threads/one/reading?cursor=opaque%2Fcursor' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
+const restoreDomGlobals = installLayoutGlobals(browser, {
   location: browser.location,
-  HTMLElement: browser.HTMLElement,
   HTMLButtonElement: browser.HTMLButtonElement,
   HTMLFormElement: browser.HTMLFormElement,
-  Element: browser.Element,
-  Node: browser.Node,
-  Document: browser.Document,
-  DocumentFragment: browser.DocumentFragment,
-  MutationObserver: browser.MutationObserver,
-  ResizeObserver: browser.ResizeObserver,
-  getComputedStyle: browser.getComputedStyle.bind(browser),
-  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
   matchMedia: browser.matchMedia.bind(browser),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -41,7 +25,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { sessionQuery } = await import('../src/session/query');
 const { createReadingHistory } = await import('../src/shell/reading-history');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
-const { ReplyContext, ReplyButton, ReplyParentReader } = await import('../src/threads/reply-context');
+const { OpeningPostReply, ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
 const { m } = await import('../src/paraglide/messages.js');
 const { threadLocation } = await import('../src/threads/thread-href');
@@ -84,7 +68,7 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
           <li id={row.anchorId} tabIndex={-1}>
             <ReplyContext parentId={row.parentId} parents={parents} reader={reader} />
             <textarea aria-label={`Local draft ${row.index}`} defaultValue="" />
-            <ReplyButton
+            <OpeningPostReply
               disabled={false}
               onReply={() => setTarget((old) => ({ parentId: row.id, focusRequest: old.focusRequest + 1 }))}
             />
@@ -135,10 +119,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('follow, exact Reply selection, local collapse and keyboard return retain order, cursor and mounted writing', async () => {
@@ -161,7 +142,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
     composer.textContent = 'Unsent reply';
     composer.dispatchEvent(new browser.Event('input', { bubbles: true }) as unknown as Event);
   }
-  await click(button(row(3), m.thread_reply_to_post()));
+  await click(row(3).querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)!);
   const composerContext = [...host.querySelectorAll('[data-slot="reply-context"]')].at(-1)!;
   expect(composerContext.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(4)}`);
   const path = row(3).querySelector<HTMLDetailsElement>('details')!;

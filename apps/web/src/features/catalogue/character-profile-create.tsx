@@ -1106,7 +1106,7 @@ function CharacterProfileCreateLive({
           {busy
             ? m.catalogue_create_saving({}, o)
             : pending.current
-              ? m.correction_retry({}, o)
+              ? m.catalogue_create_retry({}, o)
               : review.status === 'current' && review.fingerprint === fingerprint
                 ? m.character_create({}, o)
                 : m.character_create_review({}, o)}

@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -16,26 +18,9 @@ test('standalone Literary creation reviews evidence, copies references, and retr
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/literary' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -84,17 +69,12 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     });
   }
   async function choose(type: string) {
-    await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+    const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
+    await chooseSelect(trigger, release.types[type]!.labels.en!);
   }
   async function add(property: string) {
-    const select = within(panel()).getByRole('combobox', { name: m.refinement_property() }) as HTMLSelectElement;
-    await act(async () => {
-      select.value = property;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const trigger = within(panel()).getByRole('combobox', { name: m.refinement_property() });
+    await chooseSelect(trigger, name(property));
     const addButton = [...panel().querySelectorAll<HTMLButtonElement>('button')]
       .filter((button) => button.textContent?.trim() === m.correction_add())
       .at(-1)!;
@@ -346,8 +326,10 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(host.textContent).toContain(literaryWorkId);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
-    await waitFor(() => expect(canvas().getByRole('button', { name: m.catalogue_create_retry() })).toBeDefined());
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
+    await waitFor(() =>
+      expect(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })).toBeDefined(),
+    );
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(
       unread.calls.filter((call) => call.method === 'GET' && call.path === `/v1/subjects/${literaryWorkId}`),
@@ -362,10 +344,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 45_000);
 

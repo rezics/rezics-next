@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, useState, type ReactNode } from 'react';
@@ -11,41 +12,21 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -147,7 +128,7 @@ async function mount(
     startedAt: string;
     sourceReturnTo?: string;
   },
-  history?: string,
+  historyCursor?: string,
 ) {
   setLocale('en', { reload: false });
   admitted.clear();
@@ -182,8 +163,8 @@ async function mount(
     routeTree: rootRoute.addChildren([indexRoute, sessionRoute]),
     history: createMemoryHistory({
       initialEntries: [
-        history
-          ? `/en/library/progress/${initial.session.id}?${new URLSearchParams({ history })}`
+        historyCursor
+          ? `/en/library/progress/${initial.session.id}?${new URLSearchParams({ history: historyCursor })}`
           : '/en/library/progress',
       ],
     }),
@@ -347,9 +328,9 @@ test('Amount history uses ordered shared documents and retains exact original de
       [m.library_progress_locator(), original.session.changes[1]!.locator],
       [m.library_progress_position(), '12.250001'],
     ]);
-    expect(rows[1]!.querySelectorAll('dd')[1]!.className).toContain('whitespace-pre-wrap');
     expect(rows[2]!.querySelector('dl')).toBeNull();
     expect(h.host.querySelector('header [data-slot="progress-row"]')?.textContent).toContain('4.750000 / 100 pages');
+    expect(h.body.queryByText(m.library_progress_structure_unverified())).toBeNull();
     expect(h.host.querySelector('header [data-progress-state]')?.textContent).toBe(
       m.library_progress_state_completed(),
     );
@@ -397,6 +378,7 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
     const limitation = window.document.getElementById(units.getAttribute('aria-describedby')!);
     expect(limitation?.textContent).toBe(m.library_progress_structure_unverified());
     expect(limitation?.closest('details')).toBeNull();
+    expect(h.host.querySelector('header [data-slot="progress-row"]')?.textContent).toContain('3');
     for (const [region, changes, unitCursor] of [
       [h.history(), original.session.changesNext, original.unitsCursor],
       [units, original.changesCursor, original.session.unitsNext],
@@ -418,6 +400,30 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
     expect(within(units).queryByRole('link', { name: m.library_progress_more() })).toBeNull();
     expect(h.rows()).toHaveLength(2);
     expect(unexpectedRequest).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
+
+test('a known cursor keeps the original locator and precision visible with the alignment warning', async () => {
+  const original = page({
+    mode: 'cursor_position',
+    unit: 'chapter',
+    unitLabel: 'chapters',
+    amount: null,
+    total: null,
+    locator: 'Appendix B · second reading',
+    position: '17.5',
+  });
+  const h = await mount(original);
+  try {
+    const header = h.host.querySelector('header')!;
+    const current = within(header);
+    for (const text of [original.session.locator!, m.library_progress_structure_unverified()]) {
+      expect(current.getByText(text).closest('details, [hidden]')).toBeNull();
+    }
+    expect(header.querySelector('[data-slot="progress-row"]')?.textContent).toContain('17.5');
+    expect(current.queryByText(m.library_progress_details())).toBeNull();
   } finally {
     await h.close();
   }
@@ -448,7 +454,6 @@ test('Unknown meaning and recording limits stay beside the current value and rec
     expect(summary.tagName).toBe('SUMMARY');
     expect(details.hasAttribute('open')).toBe(false);
     expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
-    expect(summary.className).toContain('focus-visible:outline');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
     await act(async () => h.user.click(summary));

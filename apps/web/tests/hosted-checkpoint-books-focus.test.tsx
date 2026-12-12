@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { Window } from 'happy-dom';
@@ -16,7 +17,7 @@ import type { Locale } from '../src/paraglide/runtime.js';
 
 const address = '/en/library/continue';
 const window = new Window({ url: `https://site.test${address}` });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   HTMLElement: window.HTMLElement,
@@ -24,18 +25,10 @@ const globals = {
   Element: window.Element,
   Node: window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previousGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previousGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const reads: {

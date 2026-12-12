@@ -152,7 +152,7 @@ test('specialist language choices preserve stable drafts, focus, corrections and
           const key = Object.keys(add).find((key) => key.startsWith('__reactProps$'))!;
           const queued = (Reflect.get(add, key) as { onClick: (event: unknown) => void }).onClick;
           await act(async () => {
-            queued({ currentTarget: add, detail: 0 });
+            add.click();
             setReading(false);
           });
           expect(document.activeElement).toBe(add);

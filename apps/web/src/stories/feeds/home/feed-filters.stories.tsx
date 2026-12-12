@@ -15,7 +15,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed';
@@ -187,11 +187,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await waitFor(() => expect(request).toHaveTextContent(question.id));
   await expect(request).toHaveTextContent(homeStorySpace.realmId);
   await expect(request).toHaveTextContent(kind.id);
-  const summaries = [...canvasElement.querySelectorAll('[data-home-filter-summary]')];
-  await expect(summaries).toHaveLength(2);
-  const outside = summaries.find((summary) => !panel.contains(summary));
-  if (!outside) throw new Error('The toolbar must retain selected filters');
-  await expect(Boolean(outside.closest('[inert]'))).toBe(phone);
+  await expect(canvas.getAllByRole('list', { name: m.refinement_selected() })).toHaveLength(1);
+  await expect(Boolean(trigger.closest('[inert]'))).toBe(phone);
   await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
   await userEvent.click(
     within(selected).getByRole('button', { name: m.refinement_remove({ value: homeStorySpace.title }) }),
@@ -202,7 +199,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   ).toHaveFocus();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(trigger).toHaveFocus());
-  await expect(outside.closest('[inert]')).toBeNull();
+  await expect(trigger.closest('[inert]')).toBeNull();
+  await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(question.label);
 
   // The sparse result has its own opener. Closing must return there without changing the page.
   const results = canvas.getByRole('region', { name: m.home_feed_discovery() });

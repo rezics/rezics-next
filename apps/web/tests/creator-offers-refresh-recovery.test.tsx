@@ -1,4 +1,5 @@
-import { chooseSelect } from './select-interaction';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -39,25 +40,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/creator/offers' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installLayoutGlobals(window);
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
@@ -124,10 +107,7 @@ function deferred<T>() {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 async function workspace(run: (page: Awaited<ReturnType<typeof mount>>) => Promise<void>) {
   const page = await mount();
@@ -237,24 +217,17 @@ async function mount() {
   };
   const submitCallback = () => {
     const form = host.querySelector('form')!;
-    const key = Object.getOwnPropertyNames(form).find((name) => name.startsWith('__reactProps$'))!;
-    const handler = key
-      ? (form as unknown as Record<string, { onSubmit?: (event: { preventDefault(): void }) => unknown }>)[key]
-          ?.onSubmit
-      : undefined;
-    return (
-      handler ??
-      ((event: { preventDefault(): void }) => {
-        event.preventDefault();
-        form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-      })
-    );
+    // Happy DOM proxies form keys. Retain this visit's handler for replay after the form is disconnected.
+    const key = Object.getOwnPropertyNames(form.querySelector('button')!).find((name) =>
+      name.startsWith('__reactProps$'),
+    )!;
+    return (form as unknown as Record<string, { onSubmit(event: { preventDefault(): void }): void }>)[key]!.onSubmit;
   };
   const submit = (twice = false) =>
     act(async () => {
-      const callback = submitCallback();
-      callback({ preventDefault() {} });
-      if (twice) callback({ preventDefault() {} });
+      const form = host.querySelector('form')!;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      if (twice) form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
   const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
   const click = (label: string) =>

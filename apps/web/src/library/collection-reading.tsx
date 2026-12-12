@@ -14,7 +14,6 @@ import { getLocale } from '../paraglide/runtime.js';
 import { collectionComparisonHref, type CollectionComparisonDefinitions } from './collection-comparison/model';
 import { useCollectionComparisonReturn } from './collection-comparison/return';
 import {
-  CollectionMemberEvidence,
   CollectionMemberNote,
   CollectionMemberOccurrenceDetails,
   CollectionMemberSummary,
@@ -22,6 +21,7 @@ import {
   type CollectionMemberShare,
   type CollectionReadMember,
 } from './collection-member-details';
+import { CollectionMemberViewerDetails } from './collection-member-row';
 import { collectionMemberRatio, type CollectionListPresentations } from './collection-presentation';
 import {
   collectionPositionScopeFromAddress,
@@ -242,7 +242,13 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           />
         }
         evidence={
-          <CollectionMemberEvidence member={member} viewerProjection={viewerProjection} collection={collection} />
+          viewerProjection?.state === 'current' ? (
+            <CollectionMemberViewerDetails
+              member={member}
+              projection={viewerProjection}
+              liked={collection?.builtinKind === 'liked'}
+            />
+          ) : null
         }
         detail={
           sharedNote ? (

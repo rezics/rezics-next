@@ -192,10 +192,13 @@ function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: Pane
           </Button>
         )}
       </header>
-      <CopyLabel copyId={copy.id} title={title} canDownload={() => source.isCurrent('copy.list')} disabled={disabled} />
-      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {m.library_copy_status()}: <span lang={copy.statusLabelLanguage}>{copy.statusLabel ?? copy.status}</span>
-      </p>
+      <CopyLabel
+        copyId={copy.id}
+        title={title?.text}
+        showId={!standalone}
+        canDownload={() => source.isCurrent('copy.list')}
+        disabled={disabled}
+      />
       {failed || unavailable ? (
         <div className="space-y-3">
           <p role="status">

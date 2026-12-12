@@ -448,17 +448,13 @@ test('Context summaries expose supplied multilingual headings and exact navigati
                   ? m.ctxw_no_matches({}, o)
                   : m.ctxw_empty({}, o);
             expect(document.querySelector('[data-slot="empty-title"]')?.textContent).toBe(title);
-            expect(document.querySelector('[data-slot="empty-description"]')?.textContent).toBe(
-              next
-                ? m.ctxw_empty_page_help({}, o)
-                : cursor
-                  ? m.ctxw_empty_final_page_help({}, o)
-                  : m.ctxw_empty_help({}, o),
-            );
             const links = [...document.querySelectorAll('a')];
             for (const [label, destination] of [
               [m.ctxw_next({}, o), next ? directoryHref('en', { ...selection, cursor: next }) : null],
-              [m.ctxw_restart({}, o), cursor ? directoryHref('en', { ...selection, cursor: undefined }) : null],
+              [
+                m.library_collections_first_page({}, o),
+                cursor ? directoryHref('en', { ...selection, cursor: undefined }) : null,
+              ],
             ]) {
               expect(links.find((link) => link.textContent === label)?.getAttribute('href') ?? null).toBe(destination);
             }

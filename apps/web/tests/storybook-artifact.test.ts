@@ -33,41 +33,45 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
   await writeFile(join(site, 'index.json'), '{"entries":{}}');
   await writeFile(join(site, 'iframe.html'), 'storybook');
   if (mode === 'full') {
-    await mkdir(join(site, 'ui'), { recursive: true });
-    await writeFile(join(site, 'ui', 'index.json'), '{"entries":{}}');
+    for (const id of ['ui', 'launcher']) {
+      await mkdir(join(site, id), { recursive: true });
+      await writeFile(join(site, id, 'index.json'), '{"entries":{}}');
+    }
   }
 }
 
-test.each(['scripts/paraglide-filesystem.ts', 'fixtures/literature/classics.json'])(
-  '%s changes both Storybook artifact keys',
-  async (input) => {
-    const { directory } = temporaryStore();
-    try {
-      for (const path of [
-        'apps/web/scripts/screenshots.ts',
-        'apps/web/scripts/storybook-artifact.ts',
-        'apps/web/scripts/generate.ts',
-        'apps/web/scripts/storybook-build.ts',
-        'apps/web/scripts/storybook-build-cleanup.ts',
-        'apps/web/scripts/storybook-build-output.ts',
-        'scripts/paraglide-filesystem.ts',
-        input,
-      ]) {
-        const file = join(directory, path);
-        await mkdir(dirname(file), { recursive: true });
-        await writeFile(file, 'original');
-      }
-      const modes = ['full', 'screenshot-test'] as const;
-      const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-      await writeFile(join(directory, input), 'changed');
-      const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-      expect(changed[0]).not.toBe(initial[0]);
-      expect(changed[1]).not.toBe(initial[1]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
+test.each([
+  'scripts/paraglide-filesystem.ts',
+  'fixtures/literature/classics.json',
+  'apps/launcher/src/renderer/installed-games.stories.tsx',
+])('%s invalidates only the Storybook artifacts that use it', async (input) => {
+  const { directory } = temporaryStore();
+  try {
+    for (const path of [
+      'apps/web/scripts/screenshots.ts',
+      'apps/web/scripts/storybook-artifact.ts',
+      'apps/web/scripts/generate.ts',
+      'apps/web/scripts/storybook-build.ts',
+      'apps/web/scripts/storybook-build-cleanup.ts',
+      'apps/web/scripts/storybook-build-output.ts',
+      'scripts/paraglide-filesystem.ts',
+      input,
+    ]) {
+      const file = join(directory, path);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, 'original');
     }
-  },
-);
+    const modes = ['full', 'screenshot-test'] as const;
+    const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
+    await writeFile(join(directory, input), 'changed');
+    const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
+    expect(changed[0]).not.toBe(initial[0]);
+    if (input.startsWith('apps/launcher/')) expect(changed[1]).toBe(initial[1]);
+    else expect(changed[1]).not.toBe(initial[1]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('same-key captures coalesce one build, reuse its bytes and retain the immutable result', async () => {
   const temporary = temporaryStore();
@@ -130,7 +134,7 @@ test('effective source, recorded response and build mode changes select a new ar
         async (site) => {
           builds += 1;
           await writeSite(site, mode);
-          return { nestedBuilds: mode === 'full' ? 2 : 1 };
+          return { nestedBuilds: mode === 'full' ? 3 : 1 };
         },
         { mode },
       );

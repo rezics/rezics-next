@@ -6,7 +6,7 @@ import * as start from '../.storybook/react-start';
 import { documentVersion, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
-import { preparedPostReading, readingSecret } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading, readingSecret } from '../src/stories/community/post-reading-fixtures';
 import type { ThreadPost } from '../src/threads/reads';
 import { admitWriting, PortableWritingError, portableWritingLimits } from '../src/threads/portable-writing';
 import {

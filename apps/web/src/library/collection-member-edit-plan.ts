@@ -268,12 +268,12 @@ export function collectionSaveHasUnknown(outcomes: readonly CollectionSaveStepOu
   return outcomes.some((outcome) => outcome.status === 'unknown' || outcome.status === 'pending');
 }
 
-/** Advances the one captured page plan; confirmed steps are skipped and a refusal stops its unsent remainder. */
+/** Resume at the first unconfirmed step. A refusal stops the unsent remainder. */
 export async function runCollectionSaveSteps(
   steps: readonly CollectionSavePlanStep[],
   outcomes: CollectionSaveStepOutcome[],
   execute: (step: CollectionSavePlanStep, index: number) => Promise<CollectionSaveStepOutcome | null>,
-  onChange: (outcomes: readonly CollectionSaveStepOutcome[]) => void,
+  onChange: () => void,
 ): Promise<{ complete: boolean; stoppedAt: number | null }> {
   if (steps.length > 301 || outcomes.length !== steps.length)
     throw new RangeError('Collection save review exceeds its loaded-page bound');
@@ -287,7 +287,7 @@ export async function runCollectionSaveSteps(
     const step = steps[index];
     if (!step) throw new RangeError('Collection save outcome has no captured operation');
     outcomes[index] = { stepId: step.id, status: 'pending' };
-    onChange(outcomes.map((outcome) => ({ ...outcome })));
+    onChange();
     let settled: CollectionSaveStepOutcome | null;
     try {
       settled = await execute(step, index);
@@ -302,7 +302,7 @@ export async function runCollectionSaveSteps(
     }
     if (settled.stepId !== step.id) throw new RangeError('Native result belongs to a different captured operation');
     outcomes[index] = settled;
-    onChange(outcomes.map((outcome) => ({ ...outcome })));
+    onChange();
     if (settled.status !== 'confirmed') return { complete: false, stoppedAt: index };
     index = nextCollectionSaveStepIndex(outcomes);
   }

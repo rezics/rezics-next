@@ -1,3 +1,4 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronLeftIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -5,6 +6,17 @@ import type { BulkOperation } from './bulk-operation-recovery-native';
 
 export const operationLayout = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:py-7';
 export const operationAction = 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+
+export function OperationDetailsLink({ id }: { id: string }) {
+  return (
+    <a
+      className={buttonVariants({ variant: 'link', size: 'sm' })}
+      href={`/${getLocale()}/library/operations/${encodeURIComponent(id)}`}
+    >
+      {m.library_filtered_add_recovery()}
+    </a>
+  );
+}
 
 export function OperationReturn({ id }: { id?: string }) {
   const library = `/${getLocale()}/library`;

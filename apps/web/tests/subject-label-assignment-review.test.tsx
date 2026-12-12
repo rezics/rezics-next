@@ -98,7 +98,6 @@ test('review markup keeps long names readable, identifies its region, and lays o
   expect(html).toContain('aria-labelledby=');
   expect(html).toContain('data-label-relationship');
   expect(html).toContain('aria-describedby=');
-  expect(html).toContain('break-words');
   expect(html).toContain(longName);
   expect(html).toContain(subjectName);
   expect(html).toContain('data-subject-label-review-apply');
@@ -108,8 +107,7 @@ test('all eight locale families provide the focused review language', async () =
   const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'];
   const required = [
     'library_subject_label_review_heading',
-    'library_subject_label_review_subject',
-    'library_subject_label_review_existing',
+    'library_subject_label_review_existing_note',
     'library_subject_label_review_proposed',
     'library_subject_label_review_proposal_note',
     'library_subject_label_review_apply',

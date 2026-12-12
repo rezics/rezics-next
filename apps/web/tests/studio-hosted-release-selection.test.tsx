@@ -361,7 +361,7 @@ test('locator-only resume keeps native counts, freezes retained input and explai
       root.render(<HostedReleasePreparationView visit={visit} locale="en" />);
       await visit.readProgress();
     });
-    expect(getByText(container, releaseSelectionCopy.en.resumed)).toBeDefined();
+    expect(getByRole(container, 'button', { name: releaseSelectionCopy.en.next })).toBeDefined();
     expect(getByText(container, '9,007,199,254,740,993')).toBeDefined();
     expect(selectionNative.readOutlineWindow).toHaveBeenCalledWith(
       {

@@ -2,13 +2,7 @@ import type { HTMLAttributes, ReactNode, Ref } from 'react';
 import { ContentItem, type ContentItemHeadingLevel, type ContentItemProps } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import {
-  FeedEmptyState,
-  feedAvailability,
-  type FeedEmptyContext,
-  type FeedEmptyExplanation,
-  type FeedEmptyKind,
-} from './feed-empty-state';
+import { FeedEmptyState, feedAvailability, type FeedEmptyContext, type FeedEmptyKind } from './feed-empty-state';
 
 export type FeedItemPresentation = Omit<Extract<ContentItemProps, { as?: 'li' }>, 'as' | 'headingLevel'> & {
   'data-feed-id'?: string;
@@ -41,13 +35,12 @@ export type FeedResultsResult<T> =
 export type FeedResultsMessages = {
   loading: ReactNode;
   partial: ReactNode;
+  partialSources?: ReactNode;
   empty: ReactNode;
   sparse: ReactNode;
   retry: ReactNode;
   restart: ReactNode;
   failure: Readonly<Record<FeedResultsFailureState, ReactNode>>;
-  /** Optional explained presentation; existing callers retain their supplied wording. */
-  explanations?: Partial<Record<FeedEmptyKind, FeedEmptyExplanation>>;
 };
 
 export type FeedResultsProps<T> = {
@@ -186,7 +179,7 @@ export function FeedResults<T>({
             <>
               {partial ? (
                 <p role="status" className="text-sm text-muted-foreground">
-                  {messages.partial}
+                  {messages.partialSources ?? messages.partial}
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">{readyActions}</div>

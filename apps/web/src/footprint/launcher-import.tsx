@@ -130,7 +130,7 @@ export function LauncherImport({
   }
   return (
     <details className="space-y-3 border-t border-border pt-3">
-      <NativeDisclosureSummary className="cursor-pointer font-medium">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
         {m.footprint_import_launcher()}
       </NativeDisclosureSummary>
       <ImportFileField
@@ -158,9 +158,11 @@ export function LauncherImport({
           onValueChange={(items) => setDevice(items.slice(-1))}
         />
       </div>
-      <Button type="button" variant="outline" disabled={busy || !file || complete} onClick={() => void importFile()}>
-        {failure ? m.footprint_retry() : m.footprint_import_launcher()}
-      </Button>
+      {file && !complete && (
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void importFile()}>
+          {failure ? m.footprint_retry() : m.footprint_import_launcher()}
+        </Button>
+      )}
       {(pending || count > 0 || complete) && <p role="status">{m.footprint_imported({ count })}</p>}
       {failure && <p role="alert">{m.footprint_import_failed()}</p>}
     </details>

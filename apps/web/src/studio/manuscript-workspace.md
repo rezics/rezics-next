@@ -24,9 +24,9 @@ Closing the editor reloads the page you came from and finds the same document, e
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
-**Review append** shows the exact saved text, version, digest and proposed chapter title before adding a new
-occurrence at the end of the outline. The placement title can differ from the private working title. Reopen the
-Book to organize the updated outline or open **Edit at outline anchors**.
+**Review append** shows the saved text, licence and proposed chapter title. Expand **Exact document version**
+to compare the revision and digest before adding a new occurrence at the end of the outline. The placement title
+can differ from the private working title. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
 
 To change an existing placement, open its chapter from the outline. The editor shows the destination Book
 and the original placement title while you edit and review the latest working version. It identifies the version

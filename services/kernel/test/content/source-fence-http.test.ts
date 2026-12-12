@@ -1,12 +1,7 @@
 import { suspendAccount, reinstateAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { createAuthService } from '@rezics/auth';
 import { createKernelClient } from '@rezics/client';
-import { readAccount } from '../../src/access/account-data.ts';
-import { createAccess } from '../../src/access/index.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import fenceRead from '../../src/content/read-source-fences.sql';
@@ -14,15 +9,16 @@ import permissionRead from '../../src/access/permission-check.sql';
 import timeRead from '../../src/access/permission-time.sql';
 import contextRead from '../../src/semantic/read-context.sql';
 import { createKernel } from '../../src/http/kernel.ts';
-import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { observeSql, permissionResourceId } from './support/sql-observer.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { openContentHttpAuth } from './support/http-auth.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 
 const action = 'source_fence:read';
 const routeKey = new Uint8Array(32).fill(7);
@@ -33,7 +29,7 @@ const partition = partitionOf(route);
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let observer: ReturnType<typeof observeSql>;
 let app: ReturnType<typeof createKernel>;
-let authPool: Pool;
+let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
 let bulk: string;
 let renewBulk: () => Promise<void>;
 let governance: string;
@@ -42,7 +38,6 @@ let ordinary: string;
 const bulkId = newId(0x1234);
 const governanceId = newId(0x2345);
 const ordinaryId = newId(0x3456);
-const authDatabase = `source_fence_auth_${process.pid}`;
 
 // Genuine Auth issuance and the mounted production Access factory. Only privileged
 // fixture setup writes Access rows; no evaluator or authorization result is replaced.
@@ -50,104 +45,25 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
   observer = observeSql(db.pool);
-  const authUrl = new URL(db.url);
-  authUrl.pathname = `/${authDatabase}`;
-  await db.admin.query(`CREATE DATABASE ${authDatabase}`);
-  const { migrate } = await import(new URL('../../../auth/scripts/database.ts', import.meta.url).href);
-  migrate(authUrl.toString());
-  authPool = new Pool({ connectionString: authUrl.toString() });
-  const signing = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'source-fence-http',
-    alg: 'ES256',
-  };
-  const issuer = 'https://auth.example.test';
-  const password = 'correct horse battery staple';
-  const approvals = new Set([bulkId, governanceId, ordinaryId]);
-  const auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience: 'https://api.rezics.test',
-    secret: 'source-fence-test-only-secret-at-least-32-bytes',
-    signing: { activeKid: signing.kid, privateKeys: [signing] },
-    trustedAccess: trustedAccessPorts({
-      async readAccount(id) {
-        const account = await readAccount(db.admin, routeOf(id)!, id);
-        return (
-          account && {
-            accountId: id,
-            kind: account.kind,
-            state: account.state,
-            authnEpoch: Number(account.minimumAuthnEpoch),
-            automated: false,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (!approvals.delete(reference)) throw new Error('No fixture provisioning approval');
-        return { accountId: reference };
-      },
-    }),
-  });
-  for (const clientId of ['bulk-import', 'governance'])
-    await auth.internal.registerClient({ clientId, firstParty: true, scopes: [action] });
-  for (const id of [bulkId, governanceId, ordinaryId]) {
-    await db.admin.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
-      VALUES ($1,$2,'actor','pending',$2)`,
-      [routeOf(id), id],
-    );
-    await auth.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
-    await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-      routeOf(id),
-      id,
-    ]);
-  }
-  async function issue(id: string, client_id: string, scope = [action]) {
-    const signed = await auth.handler(
-      new Request(`${issuer}/signin`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({ email: `${id}@example.test`, password, client_id, scope }),
-      }),
-    );
-    expect(signed.status).toBe(200);
-    const cookie = signed.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    const issued = await auth.handler(
-      new Request(`${issuer}/token`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json', cookie },
-        body: '{}',
-      }),
-    );
-    expect(issued.status).toBe(200);
-    return ((await issued.json()) as { access_token: string }).access_token;
-  }
+  auth = await openContentHttpAuth(
+    db.admin,
+    { 'bulk-import': [action], governance: [action] },
+    'https://auth.example.test',
+  );
+  for (const id of [bulkId, governanceId, ordinaryId]) await auth.provision(id);
+  const { issue } = auth;
   renewBulk = async () => {
     bulk = await issue(bulkId, 'bulk-import');
     noScope = await issue(bulkId, 'bulk-import', []);
   };
-  bulk = await issue(bulkId, 'bulk-import');
+  await renewBulk();
   governance = await issue(governanceId, 'governance');
-  noScope = await issue(bulkId, 'bulk-import', []);
   ordinary = await issue(ordinaryId, 'bulk-import');
   app = createKernel({
     pool: db.pool,
     routeKey,
     tokens,
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience: 'https://api.rezics.test',
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: (url, init) => auth.handler(new Request(url, init)),
-        },
-      }),
+    access: auth.access,
   });
   await grant(bulkId);
   await grant(governanceId);
@@ -160,12 +76,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await observer?.close();
-  await authPool?.end();
-  if (db) {
-    await dropTestDatabase(db.admin, authDatabase);
-    await db.close();
-  }
+  await closeDatabaseResources(
+    () => observer?.close(),
+    () => auth?.close(),
+    () => db?.close(),
+  );
 });
 
 async function grant(id: string, resource = { route: 0, id: GLOBAL_CONTEXT }, valid = '(,)') {
@@ -382,7 +297,7 @@ test('bounded closed tuple query and literal custom transport reject enumeration
 });
 
 test('AIP OpenAPI and generated client expose one protected read without write-family cost', async () => {
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const operation = document.paths['/v1/sourceFences:check']!.get!;
   expect(operation).toMatchObject({
     operationId: 'source_fence.read',

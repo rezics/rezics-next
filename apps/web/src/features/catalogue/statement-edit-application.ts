@@ -130,7 +130,10 @@ export function correctionProperty(
   return (
     !terms.has(property) &&
     !!release.types[type]?.properties.includes(property) &&
-    editableScalar(release.properties[property])
+    (editableScalar(release.properties[property]) ||
+      (property === 'schema:image' &&
+        release.properties[property]?.datatype === 'media' &&
+        release.properties[property]?.qualifiers.includes('rezics:imageRole') === true))
   );
 }
 

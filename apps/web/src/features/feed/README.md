@@ -48,8 +48,8 @@ unrelated failures remain visible.
 ## Empty feed and recovery
 
 `FeedEmptyState` composes the optional shared `@rezics/ui/empty-state` frame with a decorative state icon,
-semantic heading, concise explanation and separate recovery controls. Existing callers can keep their flat
-`messages`; `messages.explanations` adds localized titles and descriptions without changing item/action ports.
+a short heading and separate recovery controls. A partial page can add the affected sources below the heading.
+When the page already has rows, only those statuses appear, with the partial heading as a fallback.
 The explanation alone is live, so controls are not repeatedly announced. Ordinary empty, sparse, partial,
 loading, auth and closed states use status; a failed request, denied access, expired cursor, timeout or fully
 unavailable result uses alert. No frame moves focus. Home retains its current-visit explicit Next focus owner;
@@ -67,8 +67,8 @@ background refresh never moves focus.
   Cursor failure keeps Start again; other retryable failures keep the original callback. An owner's
   `failureActions` slot can supply its existing gate. Private error codes and source payloads are never copy.
 
-Decision: filtered empty recovery opens the existing filter controls. The filter surface and persistent summary
-offer independent removal and clear-all through the same URL/history/reader retirement owner.
+Filtered empty recovery opens the existing controls. Selected filters appear inside the open panel or
+below the closed toolbar. Both placements share the same removal, clear-all and focus behavior.
 Home Search and sign-in destinations remain localized. No new Follow destination is invented: Following
 can navigate through its existing Discover control. Source availability remains native authority.
 
@@ -82,8 +82,8 @@ Board supplies its page-empty, end and pin states and continuation under the lab
 `14-feed-empty-recovery` stories are visibly prepared presentation scenarios, not native acceptance. They
 cover complete discovery/Following/filter/end, sparse continuation, partial rows and no rows, initial loading,
 auth/closed/denied, cursor/deadline/request and unavailability at 390 and 1280, light/dark, long text and keyboard.
-The focused tests cover all fixed source combinations with 0/10/20 rows, explicit callbacks, localized gates,
-source explanation, retained row actions and focus during refresh. Existing Home lifetime tests retain
+Tests cover source precedence, explicit callbacks, localized gates,
+retained row actions and focus during refresh. Existing Home lifetime tests retain
 ownership of native request and session retirement.
 
 Home projects each native `FeedItem` into the existing card slots without new reads, inference or reordering.
@@ -290,7 +290,7 @@ Account avatars use 64 px on phone and 80 px on desktop. The supplied images kee
 Put author and creation date above the post title. Keep source accessible. A work groups its progress and
 current reader’s score beside its title. The action row holds commands and counts that describe those commands.
 The bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
-Keep the author, reviewed Subject, verified identity and required attribution links independently operable.
+Keep the author, reviewed Subject and verified identity independently operable.
 Long labels wrap.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
@@ -303,9 +303,9 @@ A Subject is labelled Work only when `creativeWork` is supplied. An unreadable d
 Keep the supplied title language and localized fallback. A missing author implies no deletion. Preserve
 explicit identity labels, including deleted identities. Never fetch additional details to fill a row.
 
-A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control and
-withholds its credit. Public previews use `CoverCredit` for explicit image obligations only. An editor can show
-the full credit. Only HTTP(S) source links are actionable. Previews preserve line breaks and wrap long text.
+A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control.
+Keep [image credits](../../../../../docs/development/feature-design.md#image-credits) on the destination and
+in the image viewer. A card adds no credit text, badges or source links. Previews preserve line breaks and wrap long text.
 
 Projection is O(N) in admitted rows plus supplied image variants: one cover or up to four post
 photos and at most one author avatar per row. A single photo fits within a bounded frame. Pairs sit side by
@@ -352,7 +352,7 @@ an intermediate draft. Closing simply returns to the results. Search retains its
 
 Decision: use one mounted selector tree in a compact anchored desktop dialog and a bottom sheet below 640px;
 selection is immediate and clear-all retains the stream, removes the cursor and issues at most one feed read.
-The sheet contains a heading, localized close action and a persistent selected-context footer. Visible controls use
+The sheet has a heading and a localized close action. Its footer holds any selected filters. Visible controls use
 official Mira sizes: default (`h-7`, 28px) for normal actions, inputs and selects, `sm` (`h-6`, 24px) or `xs`
 (`h-5`, 20px) for compact actions, and matching icon sizes (`icon` size-7, `icon-sm` size-6, `icon-xs` size-5).
 Phone and coarse pointers do not enlarge those controls. Long

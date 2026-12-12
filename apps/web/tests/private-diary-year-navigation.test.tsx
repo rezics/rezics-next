@@ -74,7 +74,6 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterC
   await import('@tanstack/react-router');
 const { PrivateDiaryPage } = await import('../src/library/private-diary/page');
 type PrivateDiaryReadingLoadResult = import('../src/library/private-diary/page').PrivateDiaryReadingLoadResult;
-const { ReportedYearPanel } = await import('../src/library/private-diary/year-summary');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const counts = (n = '0') => ({
@@ -347,17 +346,20 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
     expect(new URL(buckets[1]!.href).searchParams.get('month')).toBe('2');
     expect(new URL(buckets[12]!.href).searchParams.get('month')).toBe('unallocated');
     expect(buckets[12]!.textContent).toBe(m.library_diary_year_unallocated());
-    expect(h.host.textContent).not.toContain(m.library_diary_bucket_unavailable());
     await h.show({ ...loaded, reportedYear: { kind: 'unavailable' } });
     expect(h.host.textContent).not.toContain('9,007,199,254,740,993');
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());
+    expect(h.host.querySelector('[data-reported-months]')).toBeNull();
+    const retries = [...h.host.querySelectorAll('button')].filter(
+      (button) => button.textContent === m.library_progress_retry(),
+    );
+    expect(retries).toHaveLength(1);
     await h.show({ ...loaded, address: { year: 2021 } });
     expect(h.host.querySelector('dl')).toBeNull();
     await h.show(loaded, 'replacement');
     expect(h.host.querySelector('dl')).toBeNull();
-    await act(async () =>
-      h.root.render(<ReportedYearPanel year={2021} result={{ kind: 'ready', value: summary }} retry={() => {}} />),
-    );
+    await h.navigate({ year: 2021 });
+    await h.show({ ...loaded, address: { year: 2021 } });
     expect(h.host.querySelector('dl')).toBeNull();
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());
   } finally {
@@ -398,12 +400,12 @@ test('active period reads native all-time, year, month and unallocated counts wi
       expect(h.host.textContent).toContain(feedback);
       expect(h.host.querySelector('dl')).toBeNull();
       expect(h.host.textContent).toContain(m.library_diary_page_empty());
-      expect(h.host.textContent).not.toContain(m.library_selection_retry());
+      expect(h.host.textContent).not.toContain(m.library_progress_retry());
       await h.show({ ...allTimeLoad, diary: { kind } });
       expect(h.host.textContent).toContain(feedback);
       expect(h.host.textContent).toContain('9,007,199,254,740,993');
       expect(h.host.textContent).not.toContain(m.library_diary_page_empty());
-      expect(h.host.textContent).not.toContain(m.library_selection_retry());
+      expect(h.host.textContent).not.toContain(m.library_window_retry());
     }
 
     await h.navigate({ year: 2020 });
@@ -706,7 +708,6 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
       expect(new URL(open.href).pathname).toBe('/library/progress/' + id);
       const returned = historyReturn(new URL(open.href).searchParams.get('history'))!;
       expect(returned).toMatchObject({ ...address, snapshot: summary.currentness.revision });
-      expect(pageButton(h.host, m.library_diary_next()).className).toContain('min-h-11');
       await h.navigate(returned);
       await h.show({ ...value, address: returned });
       expect(h.host.querySelector('ol')).not.toBeNull();
@@ -716,7 +717,7 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         await h.show(refused);
         expect(h.host.textContent).toContain(kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied());
         expect(h.host.querySelector('ol, dl, details')).toBeNull();
-        expect(h.host.textContent).not.toContain(m.library_selection_retry());
+        expect(h.host.textContent).not.toContain(m.library_progress_retry());
         expect(h.host.textContent).not.toContain(m.library_diary_page_empty());
         expect(h.host.querySelector('li a')).toBeNull();
         await h.show(refused, 'replacement');
@@ -828,7 +829,7 @@ test('three admitted windows retain exact predecessors through a failed terminal
 
     await h.show({ ...diaryLoad(thirdAddress, null, 'native-slot'), diary: { kind: 'unavailable' } });
     expect(h.host.textContent).toContain(m.library_diary_read_unavailable());
-    await clickPageButton(h.host, m.library_selection_retry());
+    await clickPageButton(h.host, m.library_window_retry());
     expect(h.currentAddress()).toMatchObject(thirdAddress);
     await h.show(diaryLoad(thirdAddress, null, 'native-slot'));
     expect(h.host.textContent).toContain(m.library_diary_page_empty());
@@ -943,7 +944,7 @@ test('Close retries the exact failed continuation before returning', async () =>
     await h.show(diaryLoad(address, null, 'close-exact'));
     await clickPageButton(h.host, m.library_diary_return());
     expect(h.host.textContent).toContain(m.library_diary_cancel_unavailable());
-    await clickPageButton(h.host, m.library_selection_retry());
+    await clickPageButton(h.host, m.library_bulk_recovery_cancel_retry());
     expect(cancelled).toEqual(['close-exact', 'close-exact']);
     expect(assigned).toEqual([returnTo]);
   } finally {
@@ -986,7 +987,7 @@ test('late replacement cancellation cannot show stale retry state after the peri
     expect(cancelled).toEqual(['old-slot', 'new-slot']);
     expect(h.host.textContent).not.toContain(m.library_diary_cancel_unavailable());
     expect(
-      [...h.host.querySelectorAll('button')].some((item) => item.textContent === m.library_selection_retry()),
+      [...h.host.querySelectorAll('button')].some((item) => item.textContent === m.library_bulk_recovery_cancel_retry()),
     ).toBe(false);
   } finally {
     await h.close();
@@ -1077,7 +1078,9 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
     choices[0]!.click();
     expect(reviews[0]!.open).toBe(true);
     expect(reviews[0]!.textContent).toContain(row.recordedStartedAt);
-    expect(reviews[0]!.textContent).toContain(m.library_diary_reported_not_reported());
+    expect(reviews[0]!.closest('li')?.querySelector('dl')?.textContent).toContain(
+      m.library_diary_reported_not_reported(),
+    );
     const page = value.diary.kind === 'ready' ? value.diary.page : null;
     await h.show({ ...value, diary: { kind: 'ready', page: { ...page!, occurrences: [] } } });
     expect(h.host.textContent).not.toContain(m.rwdiaryspot_choose());

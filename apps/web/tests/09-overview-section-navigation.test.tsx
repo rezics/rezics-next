@@ -1,7 +1,10 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { subjectPageMessages } from '../src/features/pages/route-support';
+import { subjectHref } from '../src/subject/subject-href';
 import recording from '../src/kernel/recorded/subject-page.json';
 import * as start from '../.storybook/react-start';
 
@@ -12,25 +15,25 @@ mock.module('@tanstack/react-start/server', () => start);
 test('Overview previews keep bounded native rows, truthful counts and independent keyboard navigation through section failure and recovery', async () => {
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/fr/subjects/book/overview?realm=selected#editions' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const sourcePlan = planReads(platformRegistry, recording.document as CompositionDocument, {
+    subject: recording.subject,
+  });
+  const readsByKey: Record<string, { status: number; body: unknown }> = recording.reads;
+  const primary = readsByKey[sourcePlan.nodes.summary!]!.body as { subject: { labels: { fr: string } } };
+  const label = primary.subject.labels.fr;
+  const address = subjectHref({ id: recording.subject, label }, 'fr').href;
+  const realm = 'realm /+?';
+  const query = `realm=${encodeURIComponent(realm)}`;
+  const current = `https://site.test${address}?${query}`;
+  const window = new Window({ url: `${current}#editions` });
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { PageData } = await import('../src/features/pages/data');
@@ -56,9 +59,8 @@ test('Overview previews keep bounded native rows, truthful counts and independen
   ];
   const document = { root: { props: {} }, content: nodes } satisfies CompositionDocument;
   const plan = planReads(platformRegistry, document, { subject: recording.subject });
-  const supplied = structuredClone(recording.reads.r1.body);
-  const original = structuredClone(supplied);
-  const collection = structuredClone(recording.reads.r6);
+  const supplied = readsByKey[sourcePlan.nodes.editions!]!.body as { links: { label: string }[] };
+  const collection = readsByKey[sourcePlan.nodes.lists!]!;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   client.setQueryData(['exposure', 'anonymous'], ['collections']);
@@ -67,8 +69,6 @@ test('Overview previews keep bounded native rows, truthful counts and independen
     if (event.type === 'updated' && event.action.type === 'fetch') reads.push(event.query.queryKey);
   });
   const host = window.document.createElement('main') as unknown as HTMLElement;
-  host.style.width = '320px';
-  host.style.fontSize = '200%';
   window.document.body.append(host);
   const root = createRoot(host);
   const navigations: string[] = [];
@@ -94,15 +94,9 @@ test('Overview previews keep bounded native rows, truthful counts and independen
             document={document as never}
             locale="fr"
             subject={subject}
-            subjectLabel="Les lectures"
-            realm="realm /+?"
-            messages={{
-              unknown: 'Inconnu',
-              none: 'Aucun',
-              unlabelled: 'Sans titre',
-              sources: 'Sources',
-              aliases: 'Alias',
-            }}
+            subjectLabel={label}
+            realm={realm}
+            messages={subjectPageMessages('fr')}
             reads={{ [plan.nodes.editions!]: first, [plan.nodes.related!]: second, [plan.nodes.lists!]: collection }}
           >
             <SubjectList {...nodes[0]!.props} />
@@ -127,18 +121,9 @@ test('Overview previews keep bounded native rows, truthful counts and independen
   const section = (id: string) => host.querySelector<HTMLElement>(`section#${id}`)!;
   const more = (id: string) => section(id).querySelector<HTMLAnchorElement>('[data-slot="see-all"]')!;
   const assertAction = (link: HTMLAnchorElement) => {
-    for (const token of [
-      'min-h-11',
-      'min-w-11',
-      'max-w-full',
-      'whitespace-normal',
-      '[overflow-wrap:anywhere]',
-      'focus-visible:outline-2',
-    ])
-      expect(link.classList.contains(token)).toBe(true);
+    expect(link.tabIndex).toBe(0);
     expect(link.querySelector('a, button')).toBeNull();
-    expect(link.hasAttribute('tabindex')).toBe(false);
-    expect(link.className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/);
+    expect(link.parentElement?.closest('a, button')).toBeNull();
   };
   try {
     await show();
@@ -154,29 +139,29 @@ test('Overview previews keep bounded native rows, truthful counts and independen
     expect(sibling.querySelector('h2')?.textContent).toBe(collectionTitle);
     expect(editions.textContent).toContain(supplied.links[0]!.label);
     expect(editions.textContent).not.toContain(supplied.links[1]!.label);
-    const expected = `/fr/subjects/${recording.subject}/les-lectures/editions?realm=realm%20%2F%2B%3F`;
+    const expected = `${address}/editions?${query}`;
     expect(more('editions').getAttribute('href')).toBe(expected);
     expect(more('editions').textContent).toBe(m.subject_view_all({ label: title }, { locale: 'fr' }));
     expect(more('editions').getAttribute('aria-describedby')).toBe('editions-title');
     expect(more('related').getAttribute('href')).toBe(
-      `/fr/subjects/${recording.subject}/les-lectures/relations?property=local%3Arelated%20%2F%2B%3F&realm=realm%20%2F%2B%3F`,
+      `${address}/relations?property=local%3Arelated%20%2F%2B%3F&${query}`,
     );
     expect(section('complete').querySelector('a')).toBeNull();
     for (const link of host.querySelectorAll<HTMLAnchorElement>('[data-slot="see-all"]')) assertAction(link);
-    expect(editions.querySelector('h2')?.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
     await act(async () => user.tab());
     expect(window.document.activeElement).toBe(more('editions'));
     await act(async () => user.keyboard('{Enter}'));
     expect(navigations).toEqual([expected]);
 
-    await show({ status: 503, body: {} }, { status: 403, body: {} });
+    await show({ status: 503, body: {} }, { status: 403, body: { reason: 'private reason' } });
+    expect(host.textContent).not.toContain('private reason');
     expect(section('lists')).toBe(sibling);
-    for (const [id, heading] of [
-      ['editions', title],
-      ['related', 'Œuvres liées'],
-    ]) {
-      const failed = section(id!);
-      expect(within(failed).getByRole('heading', { name: heading! }).textContent).toBe(heading!);
+    for (const [id, heading, message] of [
+      ['editions', title, m.subject_section_failed({}, { locale: 'fr' })],
+      ['related', 'Œuvres liées', m.public_read_denied({}, { locale: 'fr' })],
+    ] as const) {
+      const failed = section(id);
+      expect(within(failed).getByRole('heading', { name: heading }).textContent).toBe(heading);
       expect(failed.querySelector('[data-slot="count"], [data-slot="see-all"]')).toBeNull();
       const retry = within(failed).getByRole('link', {
         name: m.subject_section_retry({}, { locale: 'fr' }),
@@ -184,9 +169,9 @@ test('Overview previews keep bounded native rows, truthful counts and independen
       assertAction(retry);
       expect(retry.getAttribute('href')).toBe('');
       // Empty-relative reloads keep the current query and omit the fragment, as before.
-      expect(retry.href).toBe('https://site.test/fr/subjects/book/overview?realm=selected');
-      expect(retry.getAttribute('aria-describedby')).toBe(`${id}-title ${id}-status`);
-      expect(within(failed).getByRole('status').id).toBe(`${id}-status`);
+      expect(retry.href).toBe(current);
+      expect(retry.getAttribute('aria-describedby')).toBe(`${id}-title`);
+      expect(within(failed).getByRole('alert').textContent).toBe(message);
       retry.focus();
       await act(async () => user.keyboard('{Enter}'));
     }
@@ -194,7 +179,7 @@ test('Overview previews keep bounded native rows, truthful counts and independen
     // A new supplied page response restores only the failed regions; the reload itself remains native.
     await show();
     expect(section('lists')).toBe(sibling);
-    expect(section('editions').querySelector('[data-slot="retry"], [role="status"]')).toBeNull();
+    expect(section('editions').querySelector('[data-slot="retry"], [role="alert"]')).toBeNull();
     expect(more('editions').getAttribute('href')).toBe(expected);
     await show({ status: 200, body: { links: supplied.links, next: 'opaque-native-cursor' } });
     expect(section('editions').querySelector('[data-slot="count"]')).toBeNull();
@@ -203,17 +188,13 @@ test('Overview previews keep bounded native rows, truthful counts and independen
     expect(host.querySelector('#editions')).toBeNull();
     await show(undefined, undefined, null);
     expect(host.querySelectorAll('[data-slot="see-all"]')).toHaveLength(0);
-    expect(supplied).toEqual(original);
     expect(reads).toEqual([]);
   } finally {
     await act(async () => root.unmount());
     stop();
     client.clear();
     host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

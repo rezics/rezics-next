@@ -182,33 +182,18 @@ test('Realm curators retire and restore without changing question meaning or pri
     expect(page.ratingQuestions).toHaveLength(1);
     expect(page.next).toBeString();
 
+    const point = `/v1/rating-questions/${question.id}`;
     const retireKey = randomUUID();
-    const retired = await json(
-      await call(
-        'POST',
-        `/v1/rating-questions/${question.id}/$retire`,
-        fixture.member,
-        { expectedLifecycleRevision: 1 },
-        retireKey,
-      ),
-    );
+    const retireOriginal = () =>
+      call('POST', `${point}:retire`, fixture.member, { expectedLifecycleRevision: 1 }, retireKey);
+    const retired = await json(await retireOriginal());
     expect(retired).toEqual({ questionId: question.id, lifecycle: { state: 'retired', revision: 2 } });
-    expect(
-      await json(
-        await call(
-          'POST',
-          `/v1/rating-questions/${question.id}/$retire`,
-          fixture.member,
-          { expectedLifecycleRevision: 1 },
-          retireKey,
-        ),
-      ),
-    ).toEqual(retired);
+    expect(await json(await retireOriginal())).toEqual(retired);
     // Retirement wins after preparation, before this command's admission/commit.
     await expect(admit()).rejects.toMatchObject({ code: 'vote_review_stale', reason: 'question_changed' });
     expect(
       (
-        await call('POST', `/v1/rating-questions/${question.id}/$restore`, fixture.member, {
+        await call('POST', `${point}:restore`, fixture.member, {
           expectedLifecycleRevision: 1,
         })
       ).status,
@@ -218,7 +203,6 @@ test('Realm curators retire and restore without changing question meaning or pri
     );
     const choices = await json(await call('GET', `/v1/rating-questions?realm=${realmId}`, fixture.member));
     expect(choices.ratingQuestions.map((item: { id: string }) => item.id)).toEqual([second.id]);
-    const point = `/v1/rating-questions/${question.id}`;
     expect(await json(await call('GET', point, fixture.member))).toMatchObject({
       lifecycle: { state: 'retired', revision: 2 },
       canonicalLabel: definition.label,
@@ -226,7 +210,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     });
     expect(
       (
-        await call('POST', `/v1/rating-questions/${STANDARD_QUESTION_ID}/$retire`, fixture.member, {
+        await call('POST', `/v1/rating-questions/${STANDARD_QUESTION_ID}:retire`, fixture.member, {
           expectedLifecycleRevision: 1,
         })
       ).status,
@@ -257,17 +241,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     });
 
     await json(await call('POST', '/v1/grants:revoke', fixture.owner, grant));
-    expect(
-      (
-        await call(
-          'POST',
-          `/v1/rating-questions/${question.id}/$retire`,
-          fixture.member,
-          { expectedLifecycleRevision: 1 },
-          retireKey,
-        )
-      ).status,
-    ).toBe(403);
+    expect((await retireOriginal()).status).toBe(403);
     expect((await call('DELETE', vote, fixture.member)).status).toBe(204);
     const retained = await system.database.pool.query(
       'SELECT units, revision FROM rating.vote WHERE voter_id=$1 AND question_id=$2 AND target_id=$3',
@@ -281,7 +255,7 @@ test('Realm curators retire and restore without changing question meaning or pri
 
     await json(await call('POST', '/v1/grants', fixture.owner, grant), 201);
     const restored = await json(
-      await call('POST', `/v1/rating-questions/${question.id}/$restore`, fixture.member, {
+      await call('POST', `${point}:restore`, fixture.member, {
         expectedLifecycleRevision: 2,
       }),
     );
@@ -304,7 +278,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     try {
       await Promise.race([snapshotReady.promise, waiting]);
       await json(
-        await call('POST', `/v1/rating-questions/${question.id}/$retire`, fixture.member, {
+        await call('POST', `${point}:retire`, fixture.member, {
           expectedLifecycleRevision: 3,
         }),
       );
@@ -313,7 +287,7 @@ test('Realm curators retire and restore without changing question meaning or pri
     }
     await expect(waiting).rejects.toMatchObject({ code: 'vote_review_stale', reason: 'question_changed' });
     await json(
-      await call('POST', `/v1/rating-questions/${question.id}/$restore`, fixture.member, {
+      await call('POST', `${point}:restore`, fixture.member, {
         expectedLifecycleRevision: 4,
       }),
     );
@@ -326,17 +300,7 @@ test('Realm curators retire and restore without changing question meaning or pri
       name: 'RealmRankQuestionUnavailableError',
       reason: 'unavailable',
     });
-    expect(
-      (
-        await call(
-          'POST',
-          `/v1/rating-questions/${question.id}/$retire`,
-          fixture.member,
-          { expectedLifecycleRevision: 1 },
-          retireKey,
-        )
-      ).status,
-    ).toBe(409);
+    expect((await retireOriginal()).status).toBe(409);
     await json(await call('PUT', vote, fixture.member, { units: 6 }));
     const unchanged = await system.database.pool.query(
       'SELECT owner_id, realm_id, meaning, revision, label, grain, minimum_units, maximum_units, step_units FROM rating.question WHERE id=$1',

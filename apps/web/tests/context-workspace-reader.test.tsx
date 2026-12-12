@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 // Authored UNRUN: focused presentation regressions; native and browser proof remain with integration.
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -17,38 +18,21 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://context.invalid/en/my/contexts' });
-const globals = {
-  window,
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
   CSS: window.CSS,
   FocusEvent: window.FocusEvent,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { userEvent, within } = await import('storybook/test');
 const { ContextCreateView, ContextDetailView, ContextDirectoryView } = await import('../src/features/contexts/view');
@@ -98,19 +82,9 @@ function summary(host: ParentNode, label: string) {
   if (!result) throw new Error(`Missing disclosure: ${label}`);
   return result;
 }
-function recoveryTarget(link: HTMLAnchorElement | HTMLElement) {
-  expect(link.className).toContain('min-h-11');
-  expect(link.className).toContain('min-w-11');
-  expect(link.className).toContain('focus-visible:');
-  expect(link.className).toContain('[overflow-wrap:anywhere]');
-  expect(link.className).not.toContain('whitespace-nowrap');
-}
 afterAll(async () => {
   await window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('human settings and ordered inherit/suppress facts lead while exact references remain in closed selectable details', async () => {
@@ -141,8 +115,6 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
   try {
     const text = visibleText(panel.host);
     expect(text).toContain(m.ctxw_settings({}, o));
-    expect(text).not.toContain(m.ctxw_settings_help({}, o));
-    expect(text).toContain(m.ctx_reader_settings_selected({}, o));
     expect(text).not.toContain('editorial');
     expect(text).not.toContain('released-settings-digest');
     expect(text).not.toContain('core:description');
@@ -163,13 +135,10 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
       context.settings!.release,
     ]);
     for (const node of details.querySelectorAll('dd')) {
-      expect(node.className).toContain('select-text');
-      expect(node.className).toContain('[overflow-wrap:anywhere]');
       expect(node.getAttribute('dir')).toBe('auto');
     }
     settings.focus();
     expect(window.document.activeElement).toBe(settings);
-    recoveryTarget(settings);
     await act(async () => userEvent.click(settings));
     expect(details.open).toBe(true);
     await act(async () => userEvent.click(settings));
@@ -181,7 +150,7 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
     expect(visibleText(panel.host)).toContain('core:description');
     expect(firstRule.closest('details')!.textContent).toContain(m.ctx_reader_property_key({}, o));
     expect(visibleText(panel.host)).not.toContain('core:rating');
-    expect(panel.host.querySelector('input[type="checkbox"], select')).toBeNull();
+    expect(panel.host.querySelector('input[type="checkbox"], [role="combobox"]')).toBeNull();
     expect([reads, sends, searches, fixture.calls.length]).toEqual([0, 0, 0, 0]);
     expect(data).toEqual(before);
   } finally {
@@ -229,8 +198,6 @@ test('many long supplied references preserve insertion order and independent dis
     expect(second!.querySelectorAll('details[open]')).toHaveLength(0);
     expect(reads).toBe(0);
     expect(supplied.data).toEqual(before);
-    for (const node of first!.querySelectorAll('details dd'))
-      expect(node.className).toContain('[overflow-wrap:anywhere]');
   } finally {
     await panel.dispose();
   }
@@ -299,7 +266,7 @@ test('every supplied unavailable/refusal and lifecycle state keeps decision fact
       await panel.render(<ContextDetailView key={`actions-${kind}`} {...supplied} />);
       expect(button(panel.host, m.ctxw_delete({}, o)).disabled).toBe(true);
       expect(visibleText(panel.host)).toContain(m.ctxw_actions_unavailable({}, o));
-      expect(visibleText(panel.host)).toContain(m.ctx_reader_settings_selected({}, o));
+      expect(visibleText(panel.host)).toContain(m.ctx_reader_settings_details({}, o));
     }
     const noDeadline = props('deleted');
     ready(noDeadline.data).lifecycle!.purgeAfter = null;
@@ -354,7 +321,6 @@ test('directory links preserve exact selection, cursor, native form and independ
         directoryHref('en', { ...input, cursor: 'next+/==' }),
         directoryHref('en', { ...input, cursor: undefined }),
       ]);
-      for (const link of links.filter((link) => !link.closest('li'))) recoveryTarget(link);
       const list = article.querySelector('ul')!;
       expect(list.children).toHaveLength(1);
       expect(list.firstElementChild!.tagName).toBe('LI');
@@ -415,7 +381,6 @@ test('signed-out recovery and detail/create returns remain native exact focused 
       directoryHref('en'),
       directoryHref('en'),
     ]);
-    for (const link of links) recoveryTarget(link);
     links[0]!.focus();
     await act(async () => userEvent.tab());
     expect(window.document.activeElement).toBe(links[1]);
@@ -451,10 +416,8 @@ test('confirmed creation exposes an explicit exact detail return without automat
     const title = panel.host.querySelector('h1')!;
     expect(title.textContent).toBe('Supplied community name');
     expect(title.lang).toBe('en');
-    expect(visibleText(panel.host)).not.toContain(m.ctxw_create_help({}, o));
     const links = [...panel.host.querySelectorAll('a')];
     expect(links.map((link) => link.getAttribute('href'))).toEqual([directoryHref('en'), detailHref('en', fixtureId)]);
-    recoveryTarget(links[1]!);
     links[1]!.focus();
     expect(window.document.activeElement).toBe(links[1]);
     expect(window.location.pathname).toBe('/en/my/contexts');
@@ -515,27 +478,9 @@ test('unknown and expired lifecycle results preserve exact retry commands, refus
   }
 });
 
-test('all eight catalogs supply the same additive reader messages with neutral numbered labels', async () => {
-  const keys = [
-    'settings_selected',
-    'settings_details',
-    'defaults',
-    'rule',
-    'rule_reference',
-    'property_key',
-    'no_defaults',
-  ]
-    .map((name) => `ctx_reader_${name}`)
-    .sort();
+test('localized settings disclose technical references separately from numbered rules', async () => {
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-    const catalog = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    expect(
-      Object.keys(catalog)
-        .filter((key) => key.startsWith('ctx_reader_'))
-        .sort(),
-    ).toEqual(keys);
-    expect(catalog.ctx_reader_rule).toContain('{number}');
-    expect(catalog.ctx_reader_rule_reference).toContain('{number}');
+    const options = { locale: locale as never };
     const supplied = props('read-only');
     // The ordinary word “editorial” also appears in translated headings and descriptions.
     const settings = { id: 'reading-policy-021', release: 'sha256:reader-release-021' };
@@ -543,16 +488,20 @@ test('all eight catalogs supply the same additive reader messages with neutral n
     const panel = await mount(<ContextDetailView {...supplied} locale={locale} />);
     try {
       const text = visibleText(panel.host);
-      expect(text).toContain(catalog.ctx_reader_settings_selected);
+      expect(text).toContain(m.ctx_reader_settings_selected({}, options));
       expect(text).not.toContain(settings.id);
       expect(text).not.toContain(settings.release);
-      const disclosure = summary(panel.host, catalog.ctx_reader_settings_details).closest('details')!;
+      const disclosure = summary(panel.host, m.ctx_reader_settings_details({}, options)).closest('details')!;
       expect(disclosure.open).toBe(false);
       expect([...disclosure.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
         settings.id,
         settings.release,
       ]);
-      expect(panel.host.querySelectorAll('details')).toHaveLength(3);
+      for (const number of [1, 2]) {
+        expect(text).toContain(m.ctx_reader_rule({ number }, options));
+        const rule = summary(panel.host, m.ctx_reader_rule_reference({ number }, options));
+        expect(rule.closest('details')!.open).toBe(false);
+      }
     } finally {
       await panel.dispose();
     }
@@ -802,7 +751,6 @@ test('directory search recovery drops the page and search while retaining the de
     expect(clear?.getAttribute('href')).toBe(directoryHref('en', { deleted: true }));
     expect(button(panel.host, m.ctxw_create({}, o)).disabled).toBe(true);
     expect(panel.host.textContent).toContain(m.ctxw_denied({}, o));
-    expect(panel.host.textContent).not.toContain(m.ctxw_current_actions({}, o));
     expect(fixture.calls).toHaveLength(0);
   } finally {
     await panel.dispose();

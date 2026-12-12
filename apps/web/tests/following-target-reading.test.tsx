@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { follow, mountFollowing, page, realmId, spaceId } from './helpers/following-reading';
 import { followedEntryLinks } from '../src/library/following-reading/destinations';
 import { prepareFollowing } from '../src/library/following-reading/presentation';
+import { m } from '../src/paraglide/messages.js';
 import type { MineFollow } from '../src/library/mine-following';
 
 test('only an identified catalogue entry offers editorial links and no list state travels with them', () => {
@@ -26,7 +27,7 @@ test('Zone opening uses only its supplied destination and visible identity', () 
     undefined,
     { kind: 'unavailable' },
     { kind: 'realm', realmId: spaceId, address: 'not-a-zone' },
-    { kind: 'realm', realmId },
+    { kind: 'realm', realmId, address: null },
   ];
   for (const destination of destinations)
     expect(prepareFollowing(page({ ...zone, destination }), 'en').rows[0]!.destination).toBeNull();
@@ -62,9 +63,9 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
   let reads = 0;
   const subject = follow('subject', 'subject-id');
   const collection = follow('collection', 'collection-id');
-  const zone = { ...follow('zone', 'zone-target'), destination: { kind: 'zone' as const, zoneId: realmId } };
+  const zone = { ...follow('zone', realmId), destination: { kind: 'zone' as const, zoneId: realmId } };
   const missing = { ...follow('realm', 'missing-id'), target: null };
-  const suppliedSpace = {
+  const suppliedRealm = {
     ...follow('realm', spaceId),
     destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet / reading' },
     actions: {
@@ -77,7 +78,7 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
   const follows = [
     subject,
     collection,
-    suppliedSpace,
+    suppliedRealm,
     zone,
     missing,
     ...Array.from({ length: 15 }, (_, i) =>
@@ -95,10 +96,14 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
         row.getAttribute('data-follow-target-type'),
       ),
     ).toEqual(follows.map((row) => row.targetType));
-    expect(h.host.querySelector<HTMLAnchorElement>(`[data-follow-target-type="space"] a`)?.getAttribute('href')).toBe(
+    expect(h.host.querySelector<HTMLAnchorElement>(`[data-follow-target-type="realm"] a`)?.getAttribute('href')).toBe(
       '/en/realms/by-address/quiet%20%2F%20reading',
     );
-    expect(h.host.querySelector(`[data-follow-target-type="space"] a`)?.getAttribute('href')).not.toContain(spaceId);
+    expect(h.host.querySelector(`[data-follow-target-type="realm"] a`)?.getAttribute('href')).not.toContain(spaceId);
+    expect(h.host.querySelector('[data-follow-target-type="subject"] a')?.getAttribute('href')).toContain('/subjects/');
+    expect(h.host.querySelector('[data-follow-target-type="collection"] a')?.getAttribute('href')).toBe(
+      '/en/collections/collection-id',
+    );
     for (const row of [subject, collection, zone]) {
       await h.inspect(row.targetId);
       const panel = h.host.querySelector('[role="dialog"]')!;
@@ -112,16 +117,16 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
       );
       if (row.targetType === 'zone') {
         expect(panel.textContent).toContain('Followed Zone ID');
-        expect(panel.textContent).not.toContain('Followed Space ID');
-        expect(panel.textContent).not.toContain('Reading this community');
+        expect(panel.textContent).not.toContain(m.following_reading_realm_id());
+        expect(panel.textContent).not.toContain(m.following_reading_preparing());
       }
     }
-    const missingRow = h.host.querySelectorAll('[data-follow-target-type="space"]')[1]!;
+    const missingRow = h.host.querySelectorAll('[data-follow-target-type="realm"]')[1]!;
     await h.settle(() => missingRow.querySelector<HTMLButtonElement>('button[aria-label^="Inspect "]')!.click());
     const panel = h.host.querySelector('[role="dialog"]')!;
     expect(panel.textContent).toContain('public identity is currently unavailable');
     expect(panel.querySelector('a')).toBeNull();
-    expect(panel.textContent).toContain('Followed Space ID');
+    expect(panel.textContent).toContain(m.following_reading_realm_id());
     expect(panel.textContent).toContain('missing-id');
     expect(reads).toBe(0);
   } finally {
@@ -144,7 +149,7 @@ test('Collection exposure withdrawal retires retained links and inspection witho
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
     await h.inspect(spaceId);
     expect(h.host.querySelector('[role="dialog"] a')).toBeNull();
-    expect(h.host.textContent).toContain('Actions for this destination are currently unavailable');
+    expect(h.host.textContent).toContain(m.following_reading_collection_withdrawn());
     expect(h.host.querySelector('[data-follow-target-type="collection"]')).not.toBeNull();
   } finally {
     await h.dispose();
@@ -164,9 +169,8 @@ test('identity leads independent Open and Inspect controls; current prose preced
       ...input,
       result: {
         state: 'ready',
-        space: {
-          spaceId,
-          realmId,
+        realm: {
+          realmId: spaceId,
           title: 'The current reading circle',
           summary: 'Read slowly together.',
           address: 'quiet-reading',
@@ -176,8 +180,8 @@ test('identity leads independent Open and Inspect controls; current prose preced
   });
   try {
     const row = h.host.querySelector<HTMLElement>('[data-follow-target]')!;
-    const open = row.querySelector<HTMLAnchorElement>('[data-content-item-slot="trailing"] a')!;
-    expect(open.getAttribute('aria-label')).toBe('Open space title');
+    const open = row.querySelector<HTMLAnchorElement>('a')!;
+    expect(open.getAttribute('aria-labelledby')).toBe(row.querySelector('h2')!.id);
     expect(open.getAttribute('href')).toBe('/en/realms/by-address/quiet-reading');
     expect(open.closest('button')).toBeNull();
     expect(row.textContent).not.toContain('Required by membership');

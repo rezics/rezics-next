@@ -16,7 +16,7 @@ import {
   type ContentEditionState,
 } from '../../../content-editions/edition-model';
 import { ContentEditionReader } from '../../../content-editions/edition-view';
-import type { DocumentImagePresentation } from '../../../content-editions/edition-media';
+import type { DocumentImagePresentation } from '../../../threads/document-media';
 import { AppShell } from '../../../shell/shell';
 import { EditionRoute } from '../../../content-editions/edition-route';
 import { deLocalizeUrl, localizeUrl } from '../../../paraglide/runtime.js';
@@ -41,7 +41,12 @@ export const editionImage: DocumentImagePresentation = {
   ],
   placeholder: null,
   focalPoint: null,
-  credit: null,
+  credit: {
+    rightsHolder: 'Lina Park',
+    via: { name: 'Paper Studio', url: 'https://example.org/illustrations/quiet-ending' },
+    license: 'CC0-1.0',
+    obligations: [],
+  },
 };
 export type EditionExampleState =
   | 'published'

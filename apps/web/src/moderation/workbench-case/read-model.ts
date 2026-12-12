@@ -91,9 +91,8 @@ export function parseWorkbenchCaseSearch(input: Record<string, unknown>): Workbe
   };
 }
 
-export function workbenchCaseInput(search: WorkbenchCaseSearch, reportId?: string): ReportReadInput {
+export function workbenchCaseInput(search: WorkbenchCaseSearch, reportId: string): ReportReadInput {
   if (search.container) {
-    if (!reportId) throw new Error('An exact community report ID is required');
     return {
       container: search.container,
       reportId,
@@ -103,7 +102,7 @@ export function workbenchCaseInput(search: WorkbenchCaseSearch, reportId?: strin
   }
   return {
     boardId: search.boardId,
-    ...(reportId ? { reportId } : {}),
+    reportId,
     ...reportSelection(search),
     ...(search.thread ? { threadId: search.thread } : {}),
     ...(search.post ? { postId: search.post } : {}),

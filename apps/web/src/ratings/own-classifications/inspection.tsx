@@ -66,7 +66,7 @@ export function ClassificationInspection({
               {m.own_classifications_technical({}, options)}
             </NativeDisclosureSummary>
             <div className="min-w-0 space-y-3 pt-3">
-              <h3>{m.subject_classification_assessment_provenance({}, options)}</h3>
+              {row.own.pending === 'current' ? <p>{m.own_classifications_current({}, options)}</p> : null}
               <dl className="space-y-2 break-all text-sm">
                 <div>
                   <dt>{m.own_classifications_original({}, options)}</dt>
@@ -85,6 +85,9 @@ export function ClassificationInspection({
                   </div>
                 ))}
               </dl>
+              {row.aggregate?.state === 'published' ? (
+                <p>{m.library_publication_published_generation({ generation: row.aggregate.generation }, options)}</p>
+              ) : null}
             </div>
           </details>
           <Aggregate row={row} locale={locale} />
@@ -113,13 +116,15 @@ export function OwnState({ row, locale }: { row: OwnClassification; locale: stri
           : m.subject_classification_assessment_own_oppose({}, options)}
       </p>
       {row.own.falsePositive ? <p>{m.subject_classification_assessment_own_lie({}, options)}</p> : null}
-      <p>
-        {row.own.pending === 'current'
-          ? m.own_classifications_current({}, options)
-          : row.own.pending === 'pending'
-            ? m.subject_classification_assessment_pending({}, options)
-            : m.own_classifications_unknown({}, options)}
-      </p>
+      {row.own.pending !== 'current' || row.state !== 'available' ? (
+        <p>
+          {row.own.pending === 'current'
+            ? m.own_classifications_current({}, options)
+            : row.own.pending === 'pending'
+              ? m.subject_classification_assessment_pending({}, options)
+              : m.own_classifications_unknown({}, options)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -158,7 +163,6 @@ function Aggregate({ row, locale }: { row: OwnClassification; locale: string }) 
         </p>
       ) : null}
       <p>{m.subject_classification_assessment_as_of({ date: row.aggregate.asOf }, options)}</p>
-      <p>{m.library_publication_published_generation({ generation: row.aggregate.generation }, options)}</p>
     </div>
   );
 }

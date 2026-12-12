@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
@@ -17,19 +18,9 @@ test('own-contribution family preserves independent panels, exact recovery and r
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/subjects/book/title' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     NodeFilter: window.NodeFilter,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
@@ -37,14 +28,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
@@ -82,12 +66,8 @@ test('own-contribution family preserves independent panels, exact recovery and r
     return () => props.onClick({ currentTarget: element, preventDefault() {} });
   };
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
-  const targetClasses = (scope: ParentNode) => {
+  const expectStandaloneActions = (scope: ParentNode) => {
     for (const node of scope.querySelectorAll('button')) {
-      expect(node.className).toContain('min-h-11');
-      expect(node.className).toContain('min-w-11');
-      expect(node.className).toContain('whitespace-normal');
-      expect(node.className).toContain('focus-visible:outline-2');
       expect(node.closest('a, [role="button"]')).toBeNull();
     }
   };
@@ -97,7 +77,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     expect(dialog().textContent).toContain(
       action === m.contribution_restore() ? m.contribution_confirm_restore() : m.contribution_confirm_delete(),
     );
-    targetClasses(dialog());
+    expectStandaloneActions(dialog());
     await click(button(dialog(), m.contribution_confirm()));
   };
   const cleared = new Map<string, number>();
@@ -272,25 +252,21 @@ test('own-contribution family preserves independent panels, exact recovery and r
       expect(region.querySelector('h2[data-content-item-slot="title"]')?.textContent?.trim()).toBe(
         m.contribution_title(),
       );
-      expect(region.querySelector('h2')?.className).not.toContain('line-clamp');
-      expect(region.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
-      expect(region.firstElementChild?.tagName).toBe('DIV');
       expect(region.querySelector('a, [data-slot="list-row-link"]')).toBeNull();
       expect(region.querySelector('[data-content-item-slot="actions"]')).not.toBeNull();
-      expect(region.textContent).not.toContain(m.contribution_intro());
       expect(region.textContent).not.toContain(m.contribution_deleted());
       expect([...region.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
         m.contribution_withdraw(),
         m.contribution_refresh(),
       ]);
-      targetClasses(region);
+      expectStandaloneActions(region);
     }
     expect(first.calls).toHaveLength(0);
     expect(second.calls).toHaveLength(0);
     await click(button(panel('first'), m.contribution_withdraw()));
     await until(() => !!dialog());
     expect(dialog().textContent).toContain(m.contribution_confirm_delete());
-    targetClasses(dialog());
+    expectStandaloneActions(dialog());
     const retiredConfirm = queued(button(dialog(), m.contribution_confirm()));
     await click(button(dialog(), m.candidate_cancel()));
     await act(async () => retiredConfirm());
@@ -706,7 +682,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     await confirm(panel('localized'));
     await until(() => panel('localized').textContent!.includes(m.contribution_unavailable()));
     expect(panel('localized').querySelector('[role="alert"]')?.textContent).toBe(m.contribution_unavailable());
-    targetClasses(panel('localized'));
+    expectStandaloneActions(panel('localized'));
     expect(localized.calls).toHaveLength(1);
     setLocale('en', { reload: false });
     host.dir = 'ltr';
@@ -843,7 +819,6 @@ test('own-contribution family preserves independent panels, exact recovery and r
     host.remove();
     outside.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 30_000);

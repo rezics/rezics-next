@@ -62,8 +62,23 @@ import {
 } from './settings-session-owner';
 
 const verificationActionClassName =
-  'h-auto w-full max-w-full whitespace-normal [overflow-wrap:anywhere] sm:w-auto min-h-7';
-const verificationSummaryClassName = 'max-w-full cursor-pointer py-1 whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-11 min-w-11 w-full max-w-full whitespace-normal wrap-anywhere sm:w-auto';
+const verificationSummaryClassName = 'min-h-11 max-w-full cursor-pointer content-center py-1 wrap-anywhere';
+
+function VerificationEvidence({ statement, links }: Pick<VerificationInput, 'statement' | 'links'>) {
+  return (
+    <div className="min-w-0 space-y-2 wrap-anywhere">
+      <p className="whitespace-pre-wrap">{statement}</p>
+      {links.length ? (
+        <ul>
+          {links.map(({ label, url }, index) => (
+            <li key={index}>{label === url ? url : `${label}: ${url}`}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 type VerificationPresentationFocusIntent = {
   id: number;
@@ -626,18 +641,7 @@ export function VerificationCard({
           )}
         </div>
         {verification && state.readStatus === 'success' ? (
-          <div className="space-y-2 break-words">
-            <p className="whitespace-pre-wrap">{verification.statement}</p>
-            {verification.links.length ? (
-              <ul>
-                {verification.links.map((link, index) => (
-                  <li key={index}>
-                    {link.label}: {link.url}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+          <VerificationEvidence statement={verification.statement} links={verification.links} />
         ) : null}
         {state.phase === 'sending' ? <p role="status">{m.settings_saving()}</p> : null}
         {state.readStatus === 'error' ? (
@@ -840,16 +844,7 @@ export function VerificationCard({
                   <NativeDisclosureSummary className={verificationSummaryClassName}>
                     {m.settings_verification_original()}
                   </NativeDisclosureSummary>
-                  <div className="space-y-2 break-words">
-                    <p className="whitespace-pre-wrap">{state.attempt.input.statement}</p>
-                    <ul>
-                      {state.attempt.input.links.map((link, index) => (
-                        <li key={index}>
-                          {link.label}: {link.url}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <VerificationEvidence statement={state.attempt.input.statement} links={state.attempt.input.links} />
                 </details>
               ) : boundedDiagnosticId(state.attempt.requestId) ? (
                 <details>

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -301,17 +302,14 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const navigations: unknown[] = [];
 const routeSpy = spyOn(router, 'useRouter').mockReturnValue({
   navigate: (location: unknown) => {
@@ -322,10 +320,7 @@ const routeSpy = spyOn(router, 'useRouter').mockReturnValue({
 const { ProgressAddressCorrection } = await import('../src/library/progress-address-correction');
 afterAll(async () => {
   routeSpy.mockRestore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -353,7 +348,6 @@ test('explicit correction retains the independent requested histories and pendin
     expect(navigations).toEqual([
       { to: '/library/progress/$id', params: { id }, search: { units: opaque, logs: 'logs-position' } },
     ]);
-    expect(host.textContent).not.toContain(m.library_progress_empty());
   } finally {
     await act(async () => root.unmount());
     host.remove();

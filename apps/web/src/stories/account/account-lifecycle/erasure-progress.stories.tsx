@@ -9,7 +9,7 @@ import { AuthorErasureOperationPage } from '../../../threads/author-erasure-oper
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { erasureStoryOperation } from '../../patterns/author-erasure/author-erasure-preview';
+import { erasureStoryOperation } from '../../community/authoring/author-erasure/author-erasure-preview';
 
 const meta = {
   title: 'Account/Account Lifecycle/Erasure Progress',

@@ -290,7 +290,7 @@ export async function restorePostRequest(
     const result = await client.posts({ id: input.postId }).$restore.post(undefined, {
       headers: {
         authorization,
-        'idempotency-key': input.idempotencyKey,
+        'idempotency-key': JSON.stringify(input.idempotencyKey),
       } as { 'idempotency-key': string },
     });
     if (result.error) return refusal(result.status, result.headers, result.error.value);

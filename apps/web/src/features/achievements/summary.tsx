@@ -1,31 +1,36 @@
 import { useId, type ReactNode } from 'react';
 import { Award } from 'lucide-react';
+import { m } from '../../paraglide/messages.js';
 import { AchievementDate } from './achievement-date';
 import type { AchievementBadge, AchievementUnlockNotice } from './contracts';
 
-export function ProfileAchievements({ badges }: { badges: readonly AchievementBadge[] }) {
+function AchievementSummary({ children }: { children: ReactNode }) {
   const headingId = useId();
-  if (badges.length === 0) return null;
   return (
     <section aria-labelledby={headingId}>
-      <h2 className="text-lg font-semibold" id={headingId}>
-        Achievements
+      <h2 className="flex items-center gap-2 text-lg font-semibold" id={headingId}>
+        <Award aria-hidden="true" className="size-5 shrink-0 text-primary" />
+        {m.rwearned_title()}
       </h2>
-      <ul className="mt-3 divide-y divide-border border-y border-border">
-        {badges.map(({ key, title, description, earnedAt }) => (
-          <li className="flex min-w-0 items-start gap-3 py-3" key={key}>
-            <Award aria-hidden="true" className="size-5 shrink-0 text-primary" />
-            <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="text-sm font-medium">{title}</p>
-              <p className="text-sm text-muted-foreground">{description}</p>
-              <span className="text-xs text-muted-foreground">
-                <AchievementDate value={earnedAt} />
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <ul className="mt-3 divide-y divide-border border-y border-border">{children}</ul>
     </section>
+  );
+}
+
+export function ProfileAchievements({ badges }: { badges: readonly AchievementBadge[] }) {
+  if (!badges.length) return null;
+  return (
+    <AchievementSummary>
+      {badges.map(({ key, title, description, earnedAt }) => (
+        <li className="min-w-0 py-3 text-sm wrap-anywhere" key={key}>
+          <p className="font-medium">{title}</p>
+          {description && description !== title ? <p className="text-muted-foreground">{description}</p> : null}
+          <span className="text-xs text-muted-foreground">
+            <AchievementDate value={earnedAt} />
+          </span>
+        </li>
+      ))}
+    </AchievementSummary>
   );
 }
 
@@ -34,33 +39,22 @@ export function AchievementUnlockNotices({
   renderProofLink,
 }: {
   notices: readonly AchievementUnlockNotice[];
-  renderProofLink?: (notice: AchievementUnlockNotice) => ReactNode;
+  renderProofLink: (notice: AchievementUnlockNotice) => ReactNode;
 }) {
-  const headingId = useId();
-  if (notices.length === 0) return null;
+  if (!notices.length) return null;
   return (
-    <section aria-labelledby={headingId}>
-      <h2 className="text-lg font-semibold" id={headingId}>
-        Achievement notices
-      </h2>
-      <ul className="mt-3 divide-y divide-border border-y border-border">
-        {notices.map((notice) => {
-          const { id, title, description, earnedAt } = notice;
-          return (
-            <li className="flex min-w-0 items-start gap-3 py-3" key={id}>
-              <Award aria-hidden="true" className="size-5 shrink-0 text-primary" />
-              <div className="min-w-0 [overflow-wrap:anywhere]">
-                <p className="text-sm font-medium">Achievement earned · {title}</p>
-                <p className="text-sm text-muted-foreground">{description}</p>
-                <span className="text-xs text-muted-foreground">
-                  <AchievementDate value={earnedAt} />
-                </span>
-                {renderProofLink?.(notice)}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <AchievementSummary>
+      {notices.map((notice) => (
+        <li
+          key={notice.id}
+          className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 py-1 text-sm wrap-anywhere"
+        >
+          {renderProofLink(notice)}
+          <span className="text-xs text-muted-foreground">
+            {m.rwearned_earned()} <AchievementDate value={notice.earnedAt} />
+          </span>
+        </li>
+      ))}
+    </AchievementSummary>
   );
 }

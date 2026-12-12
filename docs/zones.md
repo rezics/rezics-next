@@ -150,7 +150,7 @@ page at a time with `limit=20`, `deleted=false` for Active and `deleted=true` fo
 Changing the filter starts at the first page. Invalid or stale continuations offer a first-page link. An empty
 continuation says only that this page has no visible Zones. This list does not enumerate delegated
 grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader.
-The active title and Configure open the same editor. Each active row shows visibility and counts only the
+The active title opens the editor. Each active row shows visibility and counts only the
 pages in the disclosed navigation. A page in navigation can still depend on an unavailable source.
 On narrow screens row actions follow the name. Trash omits reader and editor links. Signed-in owners can
 open My Zones from Account tools and Create Zone from the shell’s Create menu or the owner directory.
@@ -464,7 +464,7 @@ selection. Neither path reuses the previous listing cursor. A configured home ca
 composition cursor. An empty language result offers all Zones. A sparse window keeps its continuation.
 
 Owners can save optional `configuration.introductions` in the native create and configure commands.
-In Web, open My Zones, choose Edit, and use Directory introduction and its translation fields.
+In Web, open My Zones, select the Zone title, and use Directory introduction and its translation fields.
 Saving uses the usual configuration revision. Clearing a field removes that translation.
 It is a sparse map of UI locale keys to nonblank plain text, capped at 280 Unicode code points per
 locale. The directory projects only disclosed values. A takedown of the map or one translation

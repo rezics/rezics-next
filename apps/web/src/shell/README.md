@@ -34,7 +34,9 @@ directory sites are themselves Zones and use the same selection rules. An unset 
 
 For signed-in readers, two parallel indexed Follow reads each request one 12-row FULL page, for
 `targetType=zone` and `targetType=space`. The shell displays current admitted Zone and Realm destinations and
-omits groups with no links. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
+omits groups with no links. An empty shortcut list leaves Manage following in place. It says nothing about
+other follow types or pages. A partial failure keeps the available group and a short warning. Only the full
+Following page describes an empty result. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
 link opens the existing authority for all follow types, including ordinary Spaces. Desktop and phone share
 disclosure state. Closing a group hides its links from focus. Collapsing the desktop
 sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter. If focus was
@@ -67,10 +69,9 @@ the shared feed information sidebar. The information sidebar follows the feed at
 
 ## Navigation contributions
 
-Journey owners supply leaves and creation links through `AppShellProps.navigation` in
-[`shell/shell.tsx`](shell.tsx). The shell retains desktop, phone and script-free rendering;
-owners do not copy its layout, menus, settings or Appearance controls. Phone CreateSheet consumes the same
-`NavigationEntries` with `kind="creation"`; the current navigation also renders contributed creation links.
+Use the [site navigation](site-navigation.ts) for shared destinations. The shell renders desktop, phone
+and script-free views. Both Create menus use `NavigationEntries` with `kind="creation"`. A standalone
+composition can override the complete contribution list with `AppShellProps.navigation`.
 
 [`shell/navigation.ts`](navigation.ts) exports `NavigationContribution`,
 `NavigationContext`, `NavigationOperation`, `NavigationSession`, `ResolvedNavigationEntry`, `createNavigation`,
@@ -82,6 +83,9 @@ prefix removed. Returning a null href omits an unsupported context. Matching is 
 descendants at a path-segment boundary. Query/fragment links retain their suffix and use the path for current state.
 Duplicate ids and destinations within the same kind are rejected. Snapshots copy and freeze metadata; callbacks
 must be pure, route-static functions, never close over account data, credentials or request state.
+
+[`siteNavigation`](site-navigation.ts) collects the feature destinations for the root, App Shell stories and
+navigation checks. Add each contribution once here.
 
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render
@@ -96,44 +100,9 @@ Fixed Subject, Realm and provider-review entries use exact operation markers fro
 
 The [Subject purchase slot](../features/pages/README.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
 
-A root composition can accept a real Commerce-owned private component and add a contextual native creation link
-without changing the shell (all imports below exist):
-
-```tsx
-import { AppShell, type AppShellProps } from '../../shell/shell';
-import { createNavigation } from '../../shell/navigation';
-import type { SubjectPurchaseRegions } from './subject-slots';
-import { m } from '../../paraglide/messages.js';
-
-const navigation = createNavigation([
-  {
-    id: 'library.create-collection',
-    kind: 'creation',
-    group: 'create',
-    order: 0,
-    label: ({ locale }) => m.library_collection_new({}, { locale }),
-    href: ({ pathname }) => (pathname.startsWith('/library') ? '/collections/new' : null),
-    signedIn: true,
-    operation: 'collection.create',
-  },
-]);
-
-function JourneyRoot({
-  children,
-  PurchaseEntry,
-}: {
-  children: AppShellProps['children'];
-  PurchaseEntry: NonNullable<SubjectPurchaseRegions['privateRegion']>;
-}) {
-  return (
-    <AppShell navigation={navigation} subjectPurchase={{ privateRegion: PurchaseEntry }}>
-      {children}
-    </AppShell>
-  );
-}
-```
-
-The shared navigation pattern is `Patterns/Navigation/Contributions` (public leaf, private pending, offered/gated creation, locale/path). It uses the delivered components; source integration and prepared patterns establish neither native journey acceptance nor full page/visual review.
+See [the navigation stories](../stories/site-shell/navigation/contributions.stories.tsx) for public links, private pending
+states and contextual destinations. The [Library contribution](../library/navigation.ts) shows how to
+offer a creation action under its own operation.
 
 ## Current workspace navigation
 
@@ -225,8 +194,9 @@ header while the server-rendered session is unknown.
 
 ## Session and navigation continuity
 
-Decision: both Create menus share the same session panel: preparing shows progress, signed-out offers sign-in,
-unavailable explains the failure and offers sign-in recovery, and signed-in shows the current admitted creations.
+Both Create menus use the same site navigation entries. The Library contribution supplies Create collection
+once. Sessions in preparation show progress. Signed-out readers see sign-in, and an unavailable session
+also explains the failure. A signed-in reader sees only actions admitted for that visit.
 The phone Inbox waits while preparation is pending or unavailable. Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
 Account and unread queries retain their existing owners, private exposure and viewer retirement.

@@ -166,8 +166,10 @@ retries that same intent; a new observation is a separate action. Studio reports
 current-post readback agrees with the acknowledged body and operands.
 
 Decision: article publication renders only the frozen `review.articleSnapshot` through the shared structured
-reader. Each review owns its disclosure, reference and wide-content inspector lifetime; replacement or retirement
-removes those views and suppresses late focus. Supplied destination/licence/operand labels may lead presentation,
+reader. The confirmation region names the destination and licence together with the exact revision. Show
+reference groups only for supplied subjects and media. Each review owns its disclosures and wide-content
+inspector. Replacement or retirement removes those views and suppresses late focus. Supplied destination,
+licence and operand labels may lead presentation,
 but exact IDs remain inspectable and an absent destination label stays unnamed. `StudioPublication.articlePresentation`
 is a synchronous, caller-supplied label projection of that exact review; it performs no reads. Media IDs never resolve attachments;
 there are no new reads or mention lookups. Notes use the admitted document's paragraphs/lists and shared spoiler
@@ -316,7 +318,10 @@ Remaining exception: simple creation has no unsent body command. Shell owns the 
 handoff for Menu dismissal. Real first-save, dirty switch/cancel, preview/history, original native authoring, keyboard and phone/desktop acceptance at the original
 URLs remain separate verifier work, as do compiler, tests, build and browser/capture execution.
 
-The document toolbar offers Save and one action that changes between Preview and Write. Version history is a
+The sticky toolbar identifies the selected document, reports save progress and offers Save, Preview or Write,
+and the current history toggle. Return to documents hides the unsent composer. New draft reopens the same form.
+During creation, the submitted title, destination and replay action stay together in the form. The workspace
+retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the
 same writing canvas. Opening history requests its first bounded metadata page only when none is retained. Reopening
 keeps the admitted page, inspected version and copy confirmation; explicit First/Previous/Next and retry keep their
@@ -334,7 +339,7 @@ orients to the history heading; pointer opening keeps the initiating control. Dr
 save/discard/keep-editing guard and current command permissions. The supplied rich working preview and first-save
 composer retain their existing snapshot and native command owners.
 
-Draft maintenance, exact saved provenance, workspace help and publication remain secondary. Unsaved text and discard
+Draft maintenance, exact saved provenance and publication remain secondary. Unsaved text and discard
 confirmation keep draft actions visible; active publication review and acknowledgement keep publication visible.
 Unknown commands and exact retry remain visible outside disclosures. Book-start recovery stays outside both disabled
 fieldsets so its frozen same-intent retry remains actionable. Missing titles keep localized untitled/unavailable
@@ -971,8 +976,10 @@ outline is read-only. Closing the disclosure destroys its visit. History never e
 release selection, review or publication commands; the current draft remains usable throughout inspection.
 
 The authenticated session-bound BFF calls `hosted_catalogue.history`, requesting at most 20 metadata rows per page.
-It performs no detail reads while listing. Native timestamps retain their original precision and offset; current-draft
-and current-release markers are native page observations, not comparisons with the loaded draft. Both revision kinds
+The list uses localized UTC dates and makes no detail reads. Inspection exposes the exact timestamp with
+its original precision and offset. Technical details group the catalogue and source references and each
+outline entry's position, parent and exact target when admitted. Current draft and release markers come
+from the native page. Both revision kinds
 share native ordering. An empty release is shown as a withdrawn release when its exact outline is opened.
 
 In Publication history, the return button focuses the Book title without closing the history or changing pages.
@@ -1186,6 +1193,11 @@ remain explicit author actions; every published selection retains its exact froz
 
 ## Shared release review language
 
+The Book picker shows selected and total chapters while the author is choosing. During review, the frozen
+outline replaces the picker. Each selected placement carries its own exact version and any distinct saved
+title. Cancelling returns to the selection. Withdrawal shows the current release and its consequences,
+and refreshing a withdrawal requests another withdrawal review.
+
 Decision: Book and article release review uses distinct `studio_release_*` messages in all eight launch locales,
 locale-selected plural chapter/article counts and complete messages around exact revisions and expiry timestamps.
 Visible copy and accessible names share the mounted locale. Existing withdrawal and account approval messages,
@@ -1322,7 +1334,10 @@ page at the retained source revision. A changed pointer requires fresh review; n
 while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
 progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
 
-Available chapter choices show the pinned default body revision and its declared language from that outline page.
+After reload, the acknowledged count and the current draft page show what can be continued. Checkboxes only
+represent unsent choices on that page. Technical details hold input and stage identifiers, placement and parent
+addresses and the source document. Available chapter choices show the pinned default body revision and its
+declared language from that outline page.
 Adding an occurrence submits its default body and all associated language alternatives together.
 
 Selection sources read before design: the [Prepared Book publication contract](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
@@ -1381,7 +1396,8 @@ page reads Content's authorized comparison for the same catalogue, stage and can
 the returned source revision and publication before showing added, changed or removed chapter-language targets.
 Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
 order. A details-only change requires matching source kind, source IDs, revision and digest.
-Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
+Show the change, language, titles and default or alternative role first. Technical details provide the exact
+occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
 Comparison reads never advance the authority pass or send an activation command. If the opening is private,
 the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
 A Book started from a Post keeps the article publication flow.

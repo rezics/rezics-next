@@ -52,13 +52,22 @@ async function unusedPort() {
   return address.port;
 }
 
-test('Complete standalone Web and UI dev catalogues supply local MCP docs and component manifests', async () => {
-  for (const { workspace, title, source, overviewHeading, port } of [
+test('Standalone Web, UI and Launcher catalogues supply local MCP docs and component manifests', async () => {
+  for (const { workspace, title, source, overviewHeading, prop, port } of [
     {
       workspace: 'packages/ui',
       title: 'Media/Cover',
       source: '/components/cover.stories.tsx',
       overviewHeading: 'UI Library',
+      prop: 'subject',
+      port: await unusedPort(),
+    },
+    {
+      workspace: 'apps/launcher',
+      title: 'Library/Installed Games',
+      source: '/renderer/installed-games.stories.tsx',
+      overviewHeading: 'Explore Launcher',
+      prop: 'development',
       port: await unusedPort(),
     },
     {
@@ -66,6 +75,7 @@ test('Complete standalone Web and UI dev catalogues supply local MCP docs and co
       title: 'Discover/Search/Search Refinement',
       source: '/stories/discover/search/search-refinement.stories.tsx',
       overviewHeading: 'Review and share a state',
+      prop: 'query',
       port: await unusedPort(),
     },
   ]) {
@@ -186,7 +196,7 @@ test('Complete standalone Web and UI dev catalogues supply local MCP docs and co
       // Every manifest-tagged canonical story remains reachable, including nested owner stories.
       const storyIds = new Set(components.flatMap((candidate) => candidate.stories.map((story) => story.id)));
       const expected = entries.filter((entry) => entry.type === 'story' && entry.tags.includes('manifest'));
-      expect(expected.length).toBeGreaterThan(100);
+      expect(expected.length).toBeGreaterThan(workspace === 'apps/launcher' ? 0 : 100);
       for (const entry of expected) expect(storyIds.has(entry.id), entry.id).toBe(true);
       stages.push('manifest ready');
       const text = (result: Reply['result']) =>
@@ -216,7 +226,7 @@ test('Complete standalone Web and UI dev catalogues supply local MCP docs and co
         ),
       );
       expect(shown).toContain(component!.id);
-      expect(shown).toContain(workspace === 'apps/web' ? 'query' : 'subject');
+      expect(shown).toContain(prop);
       const overview = text(
         await rpc(
           'tools/call',

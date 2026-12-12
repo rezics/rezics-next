@@ -115,7 +115,7 @@ export const EmptyWithNext = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_page_count({ count: 0 })));
     (await waitFor(() => button(canvasElement, m.auth_inventory_next())))!.click();
-    await waitFor(() => canvasElement.textContent?.includes('Reading companion'));
+    await waitFor(() => canvasElement.textContent?.includes('Long translated application label'));
   },
 };
 

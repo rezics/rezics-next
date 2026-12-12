@@ -351,7 +351,6 @@ export function LocalWritingDraftControls({
         <details ref={details}>
           <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
             {m.thread_draft_heading()}
-            {!state.saved && !preview && !state.pending && !state.issue ? ` · ${m.rw_drafts_no_copy()}` : null}
             {state.saved && !state.pending ? ` · ${m.thread_draft_dated({ date: date(state.saved.updated) })}` : null}
           </NativeDisclosureSummary>
           <div className="mt-2 space-y-3 leading-relaxed">

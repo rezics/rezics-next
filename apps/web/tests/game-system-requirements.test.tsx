@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -72,16 +73,13 @@ test('mounted release and work sections support filtering, sparse evidence and e
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: 'https://site.example/en/subjects/game/harbour-game/requirements' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window: browser,
     document: browser.document,
     HTMLElement: browser.HTMLElement,
     Event: browser.Event,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
@@ -130,10 +128,7 @@ test('mounted release and work sections support filtering, sparse evidence and e
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 });

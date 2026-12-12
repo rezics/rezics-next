@@ -134,6 +134,20 @@ export function SearchResultsRegion({
         ? data.discovery.page.next
         : result?.next
       : undefined;
+  const recovery = data?.recovery && data.recovery.status !== 'ready' ? data.recovery : undefined;
+  const retainedRows =
+    recovery &&
+    ['loading', 'sparse', 'exhausted', 'index-not-ready', 'source-not-ready', 'unavailable'].includes(
+      recovery.status,
+    ) &&
+    (discoveryPage ? discoveryPage.hits.length > 0 : !!result?.subjects.length);
+  const emptyRecovery =
+    !bookRecoveryAction &&
+    terminalMiss &&
+    (!data?.discovery ? !recovery : data.recovery?.status === 'ready') &&
+    executedState?.cursor === undefined
+      ? observation?.emptyRecovery
+      : undefined;
   return (
     <>
       <div className="space-y-2">
@@ -207,7 +221,7 @@ export function SearchResultsRegion({
           </a>
         </p>
       )}
-      {data?.queryState && windowNavigation && (!overlay || data.queryState.cursor || next) && (
+      {data?.queryState && windowNavigation && (
         <SearchWindowControls
           window={windowNavigation}
           cursor={data.queryState.cursor}
@@ -251,59 +265,49 @@ export function SearchResultsRegion({
               />
             )}
           </div>
-        ) : data?.recovery &&
-          data.recovery.status !== 'ready' &&
-          data.queryState &&
-          !(
-            ['loading', 'sparse', 'exhausted', 'index-not-ready', 'source-not-ready', 'unavailable'].includes(
-              data.recovery.status,
-            ) &&
-            (data.discovery || result)
-          ) ? (
-          <SearchRecovery
-            state={data.recovery}
-            retryHref={hrefFor(retryState ?? data.queryState)}
-            restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
-            onRetry={retryWithoutWaiting}
-            locale={locale}
-            {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
-          />
-        ) : data?.discovery ? (
+        ) : (
           <>
-            {data.recovery && data.recovery.status !== 'ready' ? (
+            {recovery && data?.queryState && (
               <SearchRecovery
-                state={data.recovery}
-                retryHref={hrefFor(retryState ?? data.queryState!)}
-                restartHref={hrefFor({ ...data.queryState!, cursor: undefined })}
+                state={recovery}
+                retryHref={hrefFor(retryState ?? data.queryState)}
+                restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
                 onRetry={retryWithoutWaiting}
                 locale={locale}
                 {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />
-            ) : null}
-            <DiscoveryResults
-              state={data.discovery}
-              renderPersonal={personal?.renderPersonal}
-              locale={locale}
-              yearProperties={data.yearProperties}
-              factDefinitions={data.conditionMetadata?.properties}
-              subjectHrefFor={subjectHrefFor}
-              restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
-              emptyAction={bookRecoveryAction}
-            />
-            {!bookRecoveryAction &&
-            data.recovery?.status === 'ready' &&
-            executedState &&
-            data.discovery.status === 'ready' &&
-            data.discovery.page.hits.length === 0 &&
-            data.discovery.page.next === null &&
-            executedState.cursor === undefined &&
-            data.discovery.page.emptyRecovery ? (
+            )}
+            {(!recovery || retainedRows) &&
+              (data?.discovery ? (
+                <DiscoveryResults
+                  state={data.discovery}
+                  renderPersonal={personal?.renderPersonal}
+                  locale={locale}
+                  yearProperties={data.yearProperties}
+                  factDefinitions={data.conditionMetadata?.properties}
+                  subjectHrefFor={subjectHrefFor}
+                  restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
+                  emptyAction={bookRecoveryAction}
+                />
+              ) : result?.subjects.length === 0 ? (
+                <ResultEmptyState locale={locale} actions={bookRecoveryAction} />
+              ) : (
+                <ResultList
+                  hits={result?.subjects ?? []}
+                  locale={locale}
+                  hitTypes={data?.hitTypes ?? {}}
+                  yearProperties={data?.yearProperties ?? []}
+                  factDefinitions={data?.conditionMetadata?.properties}
+                  subjectHrefFor={subjectHrefFor}
+                />
+              ))}
+            {emptyRecovery && data && executedState && (
               <EmptySearchRecovery
-                recovery={data.discovery.page.emptyRecovery}
+                recovery={emptyRecovery}
                 state={executedState}
                 locale={locale}
                 ownerKey={recoveryOwnerKey}
-                observation={data.discovery.page.emptyRecovery}
+                observation={emptyRecovery}
                 labels={{
                   typeLabels: data.typeLabels ?? {},
                   typeChoices: data.typeChoices,
@@ -315,47 +319,7 @@ export function SearchResultsRegion({
                 onRetry={onRetry}
                 {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />
-            ) : null}
-          </>
-        ) : result?.subjects.length === 0 ? (
-          <>
-            <ResultEmptyState locale={locale} actions={bookRecoveryAction} />
-            {!bookRecoveryAction &&
-            data &&
-            executedState &&
-            executedState.cursor === undefined &&
-            result.next === null &&
-            (!data?.recovery || data.recovery.status === 'ready') &&
-            result.emptyRecovery ? (
-              <EmptySearchRecovery
-                recovery={result.emptyRecovery}
-                state={executedState}
-                locale={locale}
-                ownerKey={recoveryOwnerKey}
-                observation={result.emptyRecovery}
-                labels={{
-                  typeLabels: data?.typeLabels ?? {},
-                  typeChoices: data?.typeChoices ?? [],
-                  selectedFacetLabels: data?.selectedFacetLabels ?? {},
-                  groups: data?.groups ?? [],
-                }}
-                onNavigate={onNavigate}
-                {...(overlay ? { hrefForState: hrefFor, onEditQuery } : {})}
-                onRetry={onRetry}
-                {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <ResultList
-              hits={result?.subjects ?? []}
-              locale={locale}
-              hitTypes={data?.hitTypes ?? {}}
-              yearProperties={data?.yearProperties ?? []}
-              factDefinitions={data?.conditionMetadata?.properties}
-              subjectHrefFor={subjectHrefFor}
-            />
+            )}
           </>
         )}
       </section>

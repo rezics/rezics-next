@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, type ReactNode } from 'react';
@@ -13,42 +14,22 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   CSS: window.CSS,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -241,7 +222,7 @@ test('Shared Progress preserves duplicate-subject sessions, literal positions, u
     expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([subject.label.value, subject.label.value]);
     expect(rows[0]!.querySelector('[data-slot="progress-row"]')?.textContent).toContain('Ch. 3, 9');
     expect(rows[0]!.querySelector('code')?.textContent).toBe('cursor_position / chapters');
-    expect(rows[0]!.textContent).toContain(m.library_history_unavailable());
+    expect(rows[0]!.textContent).toContain(m.library_progress_index_reader_history_unavailable());
     expect(rows[0]!.textContent).toContain(m.library_progress_state_active());
     expect(rows[1]!.querySelector('[data-slot="progress-row"]')?.textContent).toContain('2 tracks');
     expect(rows[1]!.textContent).not.toMatch(/1\s*[-–]\s*2/);

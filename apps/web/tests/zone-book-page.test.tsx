@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
 import { act } from 'react';
@@ -5,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { previewSources } from '../src/features/zones/editor/preview-sources';
+import { m } from '../src/paraglide/messages.js';
 import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
@@ -26,8 +28,9 @@ const list = (id: string, title: string) => ({
   type: 'TypeList',
   props: { id, title: { en: title }, types: ['schema:Book'], sort: 'name', limit: 6 },
 });
+const locale = 'zh-Hant';
 const visit: ZoneVisit = {
-  locale: 'zh-Hant',
+  locale,
   zoneId,
   target: { kind: 'route', route: '' },
   selection: { filters: [tag] },
@@ -90,13 +93,14 @@ test('a localized Zone term refines its own native list, with a current-page and
   const links = [...document.querySelectorAll('[data-book-section="works"] [role="group"] a')];
   const terms = links.filter((link) => link.textContent === '家庭');
   expect(terms).toHaveLength(2);
-  expect(terms[0]!.getAttribute('aria-current')).toBe('true');
+  const selected = terms.filter((link) => link.getAttribute('aria-current') === 'true');
+  expect(selected).toHaveLength(1);
   const clear = document.querySelector('[data-zone-filters] > a')!;
   const cleared = parseZoneVisit(clear.getAttribute('href')!);
   expect(cleared?.zoneId).toBe(zoneId);
   expect(cleared?.cursor).toBeUndefined();
   expect(cleared?.selection?.filters).toBeUndefined();
-  const next = parseZoneVisit(terms[1]!.getAttribute('href')!);
+  const next = parseZoneVisit(terms.find((term) => term !== selected[0])!.getAttribute('href')!);
   expect(next?.selection?.filters).toEqual([genre, tag]);
   expect(next?.cursor).toBeUndefined();
   const more = document.querySelector('[data-slot="next-page"]')!;
@@ -128,7 +132,11 @@ test('homonyms are numbered only within one property and still toggle the exact 
   expect(ids[0]!.textContent).toContain(tag.scheme);
   expect(ids[1]!.textContent).toContain(other.scheme);
   const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
-  expect(choices.map((choice) => choice.textContent)).toEqual(['家庭（選項 1）', '家庭（選項 2）', '家庭']);
+  expect(choices.map((choice) => choice.textContent)).toEqual([
+    m.bd_names_choice({ label: '家庭', position: 1 }, { locale }),
+    m.bd_names_choice({ label: '家庭', position: 2 }, { locale }),
+    '家庭',
+  ]);
   expect(parseZoneVisit(choices[0]!.getAttribute('href')!)?.selection).toBeUndefined();
   expect(parseZoneVisit(choices[1]!.getAttribute('href')!)?.selection?.filters).toEqual([tag, other]);
 });
@@ -437,7 +445,9 @@ test('the featured carousel positions only admitted rows and restores the exact 
     'first',
     'second',
   ]);
-  expect(slides[1]!.getAttribute('aria-label')).toBe('第 2 本，共 2 本');
+  expect(slides[1]!.getAttribute('aria-label')).toBe(
+    m.bd_feature_position({ position: '2', total: '2' }, { locale }),
+  );
   const link = slides[1]!.querySelector('a[data-slot="cover-card-title"]')!;
   const target = new URL(link.getAttribute('href')!, 'https://example.org');
   const back = parseZoneVisit(target.searchParams.get('via')!)!;
@@ -546,7 +556,7 @@ test('an empty feed points to its own filters and clearing them returns to that 
   const document = render(input, current);
   const section = document.querySelector('[data-book-section="updates"]')!;
   const [source, clear] = section.querySelectorAll('a');
-  expect(source!.textContent).toBe('已套用「Books」的篩選條件');
+  expect(source!.textContent).toBe(m.bd_scope_applied({ title: 'Books' }, { locale }));
   const controls = document.getElementById(source!.getAttribute('href')!.slice(1))!;
   expect(controls.hasAttribute('data-zone-filters')).toBe(true);
   expect(controls.getAttribute('tabindex')).toBe('-1');
@@ -671,7 +681,7 @@ test('Book cards keep first listing, main-story start and completion dates disti
   const listed = feedCard('new', [{ listedAt, startedAt }]);
   expect(listed.textContent).toContain('首次上架');
   expect(listed.querySelector('time')?.getAttribute('datetime')).toBe(listedAt);
-  expect(listed.textContent).not.toContain('開始連載');
+  expect(listed.textContent).not.toContain(m.book_feed_started({}, { locale }));
   const serial = feedCard('newSerials', [
     { ...serialStart(work, startedAt), chapterCount: 1234 },
     serialStart(concept, startedAt),
@@ -692,7 +702,7 @@ test('Book cards keep first listing, main-story start and completion dates disti
     expect(restoreBookFocus(serial.ownerDocument.body as unknown as HTMLElement, visit, origin)).toBe(false);
     expect(serial.ownerDocument.activeElement).toBe(link);
   }
-  expect(cards[0]!.textContent).toContain('開始連載');
+  expect(cards[0]!.textContent).toContain(m.book_feed_started({}, { locale }));
   expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
   expect(cards[0]!.textContent).toContain('1,234 章');
   expect(cards[1]!.textContent).not.toMatch(/\d+ 章/u);
@@ -709,7 +719,7 @@ test('Book cards keep first listing, main-story start and completion dates disti
   const complete = feedCard('recentlyCompleted', [{ completionDay, startedAt }], 'en');
   expect(complete.querySelector('time')?.getAttribute('datetime')).toBe('2024-02-29');
   expect(complete.textContent).toContain('February 29, 2024');
-  expect(complete.textContent).toContain('Completed');
+  expect(complete.textContent).toContain(m.book_feed_completed({}, { locale: 'en' }));
 });
 
 test('Top-Rated Completed shows the published Global mean and count, including a real zero, without rescaling votes', () => {
@@ -766,11 +776,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
   const current = { ...visit, focus: 'works.' + work };
   const context = bookPageContext(scoped, current)!;
   const window = new Window({ url: 'https://example.org' + zoneVisitHref(current) });
-  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals)) {
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installDomGlobals({ window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.body.appendChild(document.createElement('div'));
   const portal = document.body.appendChild(document.createElement('div'));
   const { createRoot } = await import('react-dom/client');
@@ -834,10 +840,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
     expect(portal.textContent).toBe('');
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

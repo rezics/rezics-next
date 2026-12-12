@@ -92,6 +92,10 @@ export const QualifiedRecordingCredit: Story = {
     await userEvent.click(occurrences[0]!);
     await canvas.findByText('Mina Kato');
     await canvas.findByText('lead vocals');
+    const inspection = canvasElement.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
+    const details = within(inspection).getByText(m.catalogue_technical_details(), { selector: 'summary' });
+    await userEvent.click(details);
+    await expect(within(inspection).getByText(m.music_release_pinned_release())).toBeVisible();
   },
 };
 export const PartialDate: Story = {};

@@ -1,4 +1,3 @@
-import { CoverCredit } from '../../shell/cover-credit';
 import type { ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
@@ -51,7 +50,6 @@ export function CollectionDiscoveryCard({
             memberCount={card.membershipKind === 'curated' ? card.memberCount : undefined}
             locale={locale}
           />
-          <CoverCredit cover={card.cover} locale={locale} />
         </>
       }
       preview={

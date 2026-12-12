@@ -22,6 +22,11 @@ Choose an entry by name to open it, follow its discussion, inspect sources or re
 reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
 helps form a readable address. Each destination reads the Subject again and checks the current permissions.
 
+Entry-specific actions appear after selection. Changing the query clears those actions while preserving the
+two review lists. Each entry already on a list has its own recheck and removal controls. Removing the final
+entry returns focus to the picker. A value explanation links once to Sources, preserving the exact field
+when it can be matched. A missing decision on a review page says nothing about rejection or publication.
+
 The picker uses Search's bounded Subject suggestions. The whole page must pass identity and summary checks
 before any option can lead to an entry. Equal titles keep separate IDs, type labels and recorded years.
 Editing retires the selected actions immediately. A failed lookup stays distinct from an empty list. Search
@@ -72,6 +77,19 @@ no draft or patch. The editor rereads the Subject and checks access again. Verif
 Return here to check again after editing. **Reviewed this visit** is a reversible reminder for this reading
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
+
+## Choosing a fact to correct
+
+A field with one selected statement on arrival opens that exact statement directly. Multiple selections
+retain their numbered evidence and require an explicit choice. When a refresh removes the chosen source,
+keep correction unavailable until the editor chooses its replacement, even after an intervening empty read.
+Adding another value remains a separate action for fields that allow it. Empty editable fields offer the
+action immediately. Once editing starts, the comparison distinguishes an absent baseline from an assertion
+that explicitly has no value.
+
+Book publication actions belong to the signed-in literary editor. Reading placements is optional and limited
+to the book’s partition. A known Realm destination can be checked independently. Only the prepared publication
+controls can confirm a change or retry an uncertain command.
 
 ## Catalogue reading and creation decisions
 

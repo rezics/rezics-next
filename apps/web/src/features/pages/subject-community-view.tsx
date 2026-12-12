@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -57,7 +57,12 @@ import {
 } from './subject-ratings';
 import { bookReviewBandLabel, WorkRatingDistribution, type BookReviewStarFilter } from './work-rating-distribution';
 import { subjectRatingQuery } from './subject-queries';
-import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
+import {
+  RatingsContext,
+  RatingsPreviewContext,
+  RatingsRecoveryContext,
+  RatingSourceStatus,
+} from './subject-ratings-view';
 import { useBookAudience } from './book-audience';
 import { BookRatingMarks } from './book-rating-stars';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
@@ -182,20 +187,57 @@ type BookReviewRatingsProps = {
   starFilter: BookReviewStarFilter;
 };
 
-function BookReviewRatings({
-  locale,
-  reviewTotal,
-  starFilter,
-  sources,
-}: BookReviewRatingsProps & { sources: RatingSources | null | undefined }) {
-  const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
-  if (!headline || !hasPublicMean(headline)) return null;
-  const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
-  const figure = sources?.global.kind === 'ready' ? sources.global.value : undefined;
+type ReviewRatingSource = 'figure' | 'question' | 'global';
+type BookRatingProps = BookReviewRatingsProps & {
+  subjectId: string;
+  sources: Pick<RatingSources, ReviewRatingSource> | null | undefined;
+  retryPage?: (source: ReviewRatingSource) => void;
+};
+
+function BookReviewRatings({ subjectId, locale, reviewTotal, starFilter, sources, retryPage }: BookRatingProps) {
+  const retryOverview = useContext(RatingsRecoveryContext);
+  const retry = retryPage ?? retryOverview;
+  if (!sources) return null;
+
+  // On Overview, the rating form already owns question recovery. The public score never depends on it.
+  const status = (source: ReviewRatingSource, children?: ReactNode) => {
+    const outcome = sources[source];
+    if (outcome.kind !== 'ready' && (!retry || (outcome.kind !== 'unavailable' && outcome.kind !== 'failed')))
+      return null;
+    return (
+      <RatingSourceStatus
+        source={source}
+        locale={locale}
+        owner={{ subject: subjectId }}
+        outcome={outcome}
+        retry={retry ? () => retry(source) : undefined}
+      >
+        {children}
+      </RatingSourceStatus>
+    );
+  };
+
+  const headline = sources.figure.kind === 'ready' ? sources.figure.value : undefined;
+  if (!headline || !hasPublicMean(headline)) return status('figure');
+  const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
+  const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
   const stars = (headline.mean * 5) / PUBLIC_RATING_SCALE.max;
-  return (
+  const distribution =
+    question && figure ? (
+      <WorkRatingDistribution
+        question={question}
+        figure={figure}
+        headline={headline}
+        population={GLOBAL}
+        locale={locale}
+        display="stars"
+        starFilter={question.id === BOOK_REVIEW_QUESTION_ID ? starFilter : undefined}
+      />
+    ) : null;
+  return status(
+    'figure',
     <div
       id="work-ratings"
       data-slot="work-ratings"
@@ -219,28 +261,33 @@ function BookReviewRatings({
             : ` · ${m.subject_review_profile_reviews({ count: number.format(reviewTotal) }, options)}`}
         </p>
       </div>
-      {question && figure && (
-        <WorkRatingDistribution
-          question={question}
-          figure={figure}
-          headline={headline}
-          population={GLOBAL}
-          locale={locale}
-          display="stars"
-          starFilter={question.id === BOOK_REVIEW_QUESTION_ID ? starFilter : undefined}
-        />
-      )}
-    </div>
+      {question && status('global', distribution)}
+      {!question && retryPage && status('question')}
+    </div>,
   );
 }
 
 /** The dedicated Reviews route shares the public rating cache with the Overview. */
 function BookReviewPageRatings({ subjectId, ...props }: BookReviewRatingsProps & { subjectId: string }) {
-  const figure = useQuery(subjectRatingQuery(subjectId, props.locale, 'figure')).data?.figure;
-  const global = useQuery(subjectRatingQuery(subjectId, props.locale, 'global')).data?.global;
-  const question = useQuery(subjectRatingQuery(subjectId, props.locale, 'question')).data?.question;
-  if (!figure || !global || !question) return null;
-  return <BookReviewRatings {...props} sources={{ figure, global, question, statistics: { kind: 'idle' } }} />;
+  const figure = useQuery(subjectRatingQuery(subjectId, props.locale, 'figure'));
+  const global = useQuery(subjectRatingQuery(subjectId, props.locale, 'global'));
+  const question = useQuery(subjectRatingQuery(subjectId, props.locale, 'question'));
+  const queries = { figure, global, question };
+  const idle = { kind: 'idle' } as const;
+  return (
+    <BookReviewRatings
+      {...props}
+      subjectId={subjectId}
+      sources={{
+        figure: figure.data?.figure ?? idle,
+        global: global.data?.global ?? idle,
+        question: question.data?.question ?? idle,
+      }}
+      retryPage={(source) => {
+        void queries[source].refetch({ cancelRefetch: false });
+      }}
+    />
+  );
 }
 
 function followBookReviewLink(
@@ -327,7 +374,7 @@ function BookReviewSearch({
         (paged && queryClient && sources === undefined ? (
           <BookReviewPageRatings {...ratingProps} subjectId={request.id} />
         ) : (
-          <BookReviewRatings {...ratingProps} sources={sources} />
+          <BookReviewRatings {...ratingProps} subjectId={request.id} sources={sources} />
         ))}
       <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
         <form

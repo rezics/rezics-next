@@ -1,39 +1,24 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, expectTypeOf, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
-import { createPool } from '../../src/database/pool.ts';
+import type { KernelClient } from '@rezics/client';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
-import { PROBLEMS, problemResponse, ProblemError } from '../../src/http/problem.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
-import type { Access, AccountActor } from '../../src/request/access.ts';
+import type { AccountActor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 
 const routeKey = new Uint8Array(32).fill(7);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
-const actor: AccountActor = {
-  kind: 'account',
-  accountId: newId(0x1234),
-  clientId: newId(0x5678),
-  scopes: [],
-  requestedBy: null,
-  authnEpoch: 1,
-};
-// Only transport uses this narrow fixture. Persona outcomes require the real Auth/Access driver.
-const access: Access = {
-  async authenticate() {
-    return actor;
-  },
-  async authorize() {
-    return true;
-  },
-};
-const contractPool = createPool('postgres://kernel.invalid/content-contract');
-afterAll(() => contractPool.end());
-const kernel = () => createKernel({ pool: contractPool, routeKey, tokens, access });
+type ContentRoute<Child extends string> = (params: { id: string }) => Record<'get' | 'reaction' | Child, unknown>;
+
 const routes = [
   ['POST', '/v1/threads', 'thread:create', 201],
   ['GET', '/v1/threads/:id', 'thread:read', 200],
@@ -43,71 +28,9 @@ const routes = [
   ['POST', '/v1/posts/:id/revisions', 'post:revise', 200],
   ['GET', '/v1/posts/:id/revisions', 'post:read', 200],
   ['GET', '/v1/posts/:id/revisions/:revisionId', 'post:read', 200],
-  ['GET', '/v1/audiences/:id', 'board:read', 200],
+  ['GET', '/v1/threads/:id/reading-page', 'thread:read', 200],
+  ['GET', '/v1/publication-places/:placeId/threads', 'thread:read', 200],
 ] as const;
-
-test('content HTTP mounts thread post reply and revision operations once with generated typed contracts', () => {
-  for (const app of [kernel(), kernel()]) {
-    const document = openApiDocument(app);
-    const actions = actionCatalogue(app);
-    for (const [method, path, action, success] of routes) {
-      expect(app.routes.filter((route) => route.method === method && route.path === path)).toHaveLength(1);
-      const operation = document.paths[path.replace(/:([^/]+)/g, '{$1}')]?.[method.toLowerCase()];
-      expect(operation).toBeDefined();
-      expect(operation?.['x-action']).toBe(action);
-      expect(operation?.operationId).toMatch(/^[a-z][a-z_]*\.[a-z][a-z_]*$/);
-      expect(operation?.responses?.[success]?.content?.['application/json']?.schema).toBeDefined();
-      expect(actions.get(action)?.anonymous).toBe(method === 'GET');
-      if (method === 'POST') {
-        expect(operation?.operationId).toBe(action.replace(':', '.'));
-        expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
-      }
-    }
-    expect(actions.has('subject:create')).toBe(true);
-    expect(actions.has('subject:read')).toBe(true);
-  }
-});
-
-test('every route has real action schema and RFC9457 errors', () => {
-  const document = openApiDocument(kernel());
-  for (const [method, path] of routes) {
-    const operation = document.paths[path.replace(/:([^/]+)/g, '{$1}')]?.[method.toLowerCase()];
-    expect(operation).toBeDefined();
-    const responses = operation!.responses!;
-    for (const status of method === 'POST' ? [400, 401, 403, 404, 413, 422, 500, 503] : [400, 401, 404, 500, 503]) {
-      const schema = responses[status]?.content?.['application/problem+json']?.schema;
-      expect(isProblemSchema(schema, document.components.schemas)).toBe(true);
-    }
-    if (method === 'POST') {
-      const body = operation!.requestBody?.content?.['application/json']?.schema;
-      expect(body).toBeDefined();
-      expect(JSON.stringify(body)).toContain('additionalProperties');
-      expect(operation!.security).toEqual([{ bearerAuth: [] }]);
-    } else {
-      expect(operation!.security).toContainEqual({});
-    }
-  }
-});
-
-test('shared oversized content problem has the approved nonretryable 413 contract', async () => {
-  expect(PROBLEMS).toHaveProperty('content_too_large', {
-    status: 413,
-    title: 'Content Too Large',
-    retryable: false,
-  });
-  const response = problemResponse(new ProblemError('content_too_large' as keyof typeof PROBLEMS), {
-    method: 'POST',
-    id: randomUUID(),
-  });
-  expect(response.status).toBe(413);
-  expect(response.headers.get('content-type')).toBe('application/problem+json');
-  expect(await response.json()).toMatchObject({
-    code: 'content_too_large',
-    title: 'Content Too Large',
-    retryable: false,
-    effect_status: 'not_applied',
-  });
-});
 
 const snapshot = (text: string) =>
   normalizeDocument({
@@ -126,32 +49,22 @@ describe('content HTTP with native database adapters', () => {
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let actor: AccountActor;
   let bearer: string;
-  const boardId = newId(0x4321);
+  let boardId: string;
   const subjectIds = [newId(0x6789)];
   const input = (text = 'HTTP canonical content') => ({
     title: 'HTTP thread',
     body: snapshot(text),
     licence: 'CC-BY-SA-4.0',
     subjectIds,
-    boardId,
+    placeId: GLOBAL_CONTEXT,
     visibility: 'published',
   });
 
   beforeAll(async () => {
     db = await openGrowthDatabase();
-    fixture = await standingFixture();
+    fixture = await standingFixture([], db.pool);
     await fixture.reset();
-    // Capture genuine Auth issuance, preserving verification on the same observed pool.
-    const authenticate = fixture.access.authenticate;
-    fixture.access.authenticate = (token, boundary) => {
-      bearer = token;
-      return authenticate(token, { ...boundary, pool: db.pool });
-    };
-    try {
-      actor = (await fixture.context()).actor;
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
+    ({ actor, bearer } = await fixture.context());
     app = createKernel({
       pool: db.pool,
       routeKey,
@@ -159,17 +72,8 @@ describe('content HTTP with native database adapters', () => {
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'content-http-test-only-secret-at-least-32-bytes' }),
     });
-    // The native standing fixture's catalogue declares bearer-only reads. Anonymous
-    // requests use the Kernel's mounted catalogue and production public-floor Access.
     anonymousApp = createKernel({ pool: db.pool, routeKey, tokens });
-    await fixture.grant(actor.accountId, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(actor.accountId, 'board:read', { route: routeOf(boardId)!, id: boardId });
-    await db.admin.query(
-      `INSERT INTO content.board
-         (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, 'HTTP board', 'published', 1, $4)`,
-      [routeOf(boardId), boardId, subjectIds[0], randomUUID()],
-    );
+    boardId = await grantGlobalDiscussion(fixture);
   });
   afterAll(async () => {
     await fixture?.close();
@@ -209,11 +113,58 @@ describe('content HTTP with native database adapters', () => {
     );
   }
 
+  test('thread, post, reading and publication routes mount once and publish their actions and problem responses', () => {
+    expectTypeOf<KernelClient['threads']>().toExtend<ContentRoute<'posts'>>();
+    expectTypeOf<KernelClient['posts']>().toExtend<ContentRoute<'revisions'>>();
+    const document = committedOpenApi();
+    const actions = actionCatalogue(anonymousApp);
+    for (const [method, path, action, success] of routes) {
+      expect(anonymousApp.routes.filter((route) => route.method === method && route.path === path)).toHaveLength(1);
+      const operation = document.paths[path.replace(/:([^/]+)/g, '{$1}')]?.[method.toLowerCase()];
+      expect(operation?.['x-action']).toBe(action);
+      expect(operation?.operationId).toMatch(/^[a-z][a-z_]*\.[a-z][a-z_]*$/);
+      expect(operation?.responses?.[success]?.content?.['application/json']?.schema).toBeDefined();
+      expect(actions.get(action)?.anonymous).toBe(method === 'GET');
+      for (const status of method === 'POST' ? [400, 401, 403, 404, 413, 422, 500, 503] : [400, 401, 404, 500, 503]) {
+        const schema = operation?.responses?.[status]?.content?.['application/problem+json']?.schema;
+        expect(isProblemSchema(schema, document.components.schemas)).toBe(true);
+      }
+      if (method === 'POST') {
+        expect(operation?.operationId).toBe(action.replace(':', '.'));
+        expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
+        expect(operation?.requestBody?.content?.['application/json']?.schema).toMatchObject({
+          additionalProperties: false,
+        });
+        expect(operation?.security).toEqual([{ bearerAuth: [] }]);
+      } else {
+        expect(operation?.security).toContainEqual({});
+      }
+    }
+    expect(actions.has('subject:create')).toBe(true);
+    expect(actions.has('subject:read')).toBe(true);
+    expect(document.paths['/v1/threads/{id}/reading-page']?.get).toMatchObject({
+      operationId: 'thread.reading_page',
+      'x-resource-types': ['content.thread'],
+      'x-exposure': 'public',
+    });
+    for (const path of Object.keys(document.paths)) {
+      if (/^\/v1\/(?:threads|posts)\/\{[^}]+\}(?:\/|$)/.test(path)) {
+        expect(path).toMatch(/^\/v1\/(?:threads|posts)\/\{id\}(?:\/|$)/);
+      }
+    }
+  });
+
   test('canonical oversized body returns 413 without effects', async () => {
     const before = await effects();
     const result = await call('POST', '/v1/threads', input('x'.repeat(2 * 1024 * 1024)));
     expect(result.response.status).toBe(413);
-    expect(result.body).toMatchObject({ code: 'content_too_large', retryable: false, effect_status: 'not_applied' });
+    expect(result.response.headers.get('content-type')).toBe('application/problem+json');
+    expect(result.body).toMatchObject({
+      code: 'content_too_large',
+      title: 'Content Too Large',
+      retryable: false,
+      effect_status: 'not_applied',
+    });
     expect(result.response.headers.get('location')).toBeNull();
     expect(result.response.headers.get(SESSION_HEADER)).toBeNull();
     expect(await effects()).toEqual(before);
@@ -221,7 +172,7 @@ describe('content HTTP with native database adapters', () => {
 
   test('native thread post reply and revisions retain exact stored metadata and body-only defaults', async () => {
     const thread = await create();
-    expect((await call('GET', `/v1/audiences/${boardId}`, undefined, undefined, false)).body.board.id).toBe(boardId);
+    expect(thread).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId });
     expect((await call('GET', `/v1/threads/${thread.id}`, undefined, undefined, false)).body.thread).toEqual({
       ...thread,
       reactions: {},
@@ -319,7 +270,6 @@ describe('content HTTP with native database adapters', () => {
   test('checkGrowth proves the declared three-scale machine-independent bound', async () => {
     const thread = await create('Fixed measured bytes');
     // The measured read includes production Access, including its anonymous eligibility checks.
-    const reader = createKernel({ pool: db.pool, routeKey, tokens });
     const bytes = Buffer.from(JSON.stringify(snapshot('Unrelated seeded bytes')));
     const digest = createHash('sha256').update(bytes).digest();
     const report = await checkGrowth(db, {
@@ -338,20 +288,13 @@ describe('content HTTP with native database adapters', () => {
         const client = await database.admin.connect();
         try {
           await client.query('BEGIN');
-          await client.query(
-            `INSERT INTO content.board
-               (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-             SELECT $1::integer, board_id, $2::uuid, 'Distractor board', 'published', 1, transaction_id
-             FROM unnest($3::uuid[], $4::uuid[]) AS row(board_id, transaction_id)`,
-            [distractorBoardRoute, subjectIds[0], boardIds, transactionIds],
-          );
+          const places = await seedDiscussionPlaces(client, actor.accountId, boardIds);
           await client.query(
             `INSERT INTO content.thread
-               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
-             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id,
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = row.board_id), '00000000-0000-8000-8000-000000000000'::uuid), row.board_id
-             FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(thread_id, board_id, transaction_id)`,
-            [thread.route, actor.accountId, threadIds, boardIds, transactionIds],
+               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id)
+             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id, place_id
+             FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[]) AS row(thread_id, board_id, transaction_id, place_id)`,
+            [thread.route, actor.accountId, threadIds, boardIds, transactionIds, places],
           );
           await client.query(
             `INSERT INTO content.post
@@ -392,12 +335,14 @@ describe('content HTTP with native database adapters', () => {
           client.release();
         }
         await database.admin.query(
-          'VACUUM (ANALYZE) content.board, content.thread, content.post, content.revision, access.resource_grant, access.resource_role_grant, access.resource_denial',
+          'VACUUM (ANALYZE) community.realm, community.realm_revision, content.publication_policy, content.thread, content.post, content.revision, access.resource_grant, access.resource_role_grant, access.resource_denial',
         );
       },
       async operation() {
         // This app and its actual Access use the observed db.pool; P=2 and H remain fixed.
-        const response = await reader.handle(new Request(`http://kernel.test/v1/threads/${thread.id}/posts?limit=2`));
+        const response = await anonymousApp.handle(
+          new Request(`http://kernel.test/v1/threads/${thread.id}/posts?limit=2`),
+        );
         expect(response.status).toBe(200);
         expect((await response.json()).posts).toHaveLength(2);
       },

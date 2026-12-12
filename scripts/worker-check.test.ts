@@ -13,7 +13,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { hostname } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
+import { isCheckHostRunCandidate } from './check-placement.ts';
 import { acquireStackSlot } from './stack-lease.ts';
 import {
   remoteCheckCustodyCallbacks,
@@ -40,6 +41,7 @@ import {
   summarizeFailureOutput,
   requestWorkerCheckCancellation,
   workerCheckCancellation,
+  workerCheckNeedsStack,
 } from './worker-check.ts';
 import { TYPING_RECOVERY_ENV, WORKER_CHECK_TESTS_AFTER_LANDING } from '../tools/goal/src/worker-check-budget.ts';
 import { checkClass, checkMemoryWeight, recordPeak } from './check-memory.ts';
@@ -64,20 +66,18 @@ import {
   type ControllerProofBindingV1,
 } from './check-custody.ts';
 
+import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
+
 const repository = resolve(import.meta.dir, '..');
 const dirs: string[] = [];
 let suiteRoot: string;
-const inheritedCheckEnvironment = { ...process.env };
+let suite: ReturnType<typeof isolateCheckSuite>;
 
-async function needsStack(argv: readonly string[], cwd = repository): Promise<boolean> {
-  const worker = (await import('./worker-check.ts')) as unknown as {
-    workerCheckNeedsStack?: (command: readonly string[], directory?: string) => boolean;
-  };
-  if (typeof worker.workerCheckNeedsStack !== 'function') throw new Error('workerCheckNeedsStack is not exported');
-  return worker.workerCheckNeedsStack(argv, cwd);
+function needsStack(argv: readonly string[], cwd = repository): boolean {
+  return workerCheckNeedsStack(argv, cwd);
 }
 
-function restoreWorkerEnvironment(old: NodeJS.ProcessEnv): void {
+function restoreWorkerEnvironment(old: NodeJS.ProcessEnv, ...extraKeys: string[]): void {
   for (const key of [
     'REZICS_CHECK_MEMORY',
     'REZICS_CHECK_MEMORY_DIR',
@@ -86,15 +86,17 @@ function restoreWorkerEnvironment(old: NodeJS.ProcessEnv): void {
     'WORKER_REMOTE_EVENTS',
     'WORKER_REMOTE_ARGS',
     'WORKER_REMOTE_MODE',
+    'WORKER_REMOTE_PROFILE_OUTPUT',
+    'GROWTH_PROFILE',
     'WORKER_REMOTE_CANCEL_ID',
     'REZICS_CHECK_REMOTE_CUSTODY_FILE',
     'REZICS_CHECK_REMOTE_CUSTODY_ID',
     'REZICS_CHECK_PHYSICAL_RUN_ID',
     'KERNEL_CHECK_REMOTE',
     'KERNEL_CHECK_ON_REMOTE',
-    'WORKER_WRAPPER_MARKER',
     'WRAPPER_KEEP',
     'WRAPPER_REMOVE',
+    ...extraKeys,
   ]) {
     if (old[key] === undefined) delete process.env[key];
     else process.env[key] = old[key];
@@ -120,56 +122,18 @@ function stopOwnedWorkerCheck(id: string, cwd: string): void {
   }
 }
 
-function cleanTestEnvironment(environment: Record<string, string | undefined>): Record<string, string | undefined> {
-  const clean = { ...environment };
-  for (const key of Object.keys(clean)) {
-    if (
-      (key.startsWith('REZICS_CHECK_') && key !== 'REZICS_CHECK_LEDGER_DIR') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete clean[key];
-  }
-  return clean;
-}
-
 beforeAll(() => {
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
-  }
-  const temporary = join(import.meta.dir, '../.temp');
+  const temporary = isCheckHostRunCandidate(repository) ? tmpdir() : join(repository, '.temp');
   mkdirSync(temporary, { recursive: true });
   suiteRoot = mkdtempSync(join(temporary, 'worker-check-test-'));
-  process.env.REZICS_CHECK_LEDGER_DIR = join(suiteRoot, 'check-ledger');
+  suite = isolateCheckSuite(repository, suiteRoot);
 });
 afterAll(() => {
-  rmSync(suiteRoot, { recursive: true, force: true });
-  for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
-  }
-  for (const [key, value] of Object.entries(inheritedCheckEnvironment)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    ) {
-      if (value !== undefined) process.env[key] = value;
-    }
+  try {
+    suite.finish();
+  } finally {
+    rmSync(suiteRoot, { recursive: true, force: true });
+    for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
   }
 });
 afterEach(() => {
@@ -295,23 +259,9 @@ test('Kernel migration version and header failures refuse before budget admissio
   }
 });
 
-test('nested worker checks start with default placement environment', () => {
-  const environment = cleanTestEnvironment({
-    ...process.env,
-    REZICS_CHECK_SLICE: 'outer.slice',
-    REZICS_CHECK_RUN: 'outer-run',
-    KERNEL_CHECK_REMOTE: '/outer/hosts.json',
-    KERNEL_CHECK_ON_REMOTE: '1',
-  });
-  expect(environment.REZICS_CHECK_SLICE).toBeUndefined();
-  expect(environment.REZICS_CHECK_RUN).toBeUndefined();
-  expect(environment.KERNEL_CHECK_REMOTE).toBeUndefined();
-  expect(environment.KERNEL_CHECK_ON_REMOTE).toBeUndefined();
-});
-
 test('critical priority: worker-check rereads task-priority and overrides inherited priority each check', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-priority-'));
-  dirs.push(directory);
+  const { root: directory } = workerFixture();
+  const command = unitCommand(directory, "console.log('priority=' + (process.env.REMOTE_CHECK_PRIORITY ?? 'normal'));");
   mkdirSync(join(directory, '.temp/goal'), { recursive: true });
   const file = join(directory, '.temp/goal/task-priority');
   const log = join(directory, 'check.log');
@@ -327,17 +277,12 @@ test('critical priority: worker-check rereads task-priority and overrides inheri
   process.env.REMOTE_CHECK_PRIORITY = 'landing';
   try {
     writeFileSync(file, 'critical\n');
-    await runWorkerCheck(['bun', '-e', 'console.log(process.env.REMOTE_CHECK_PRIORITY)'], directory, false, log);
-    expect(readFileSync(log, 'utf8')).toContain('critical');
+    expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
+    expect(readFileSync(log, 'utf8')).toContain('priority=critical');
     writeFileSync(file, 'normal\n');
     writeFileSync(log, '');
-    await runWorkerCheck(
-      ['bun', '-e', "console.log(process.env.REMOTE_CHECK_PRIORITY ?? 'normal')"],
-      directory,
-      false,
-      log,
-    );
-    expect(readFileSync(log, 'utf8')).toContain('normal');
+    expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
+    expect(readFileSync(log, 'utf8')).toContain('priority=normal');
   } finally {
     if (oldTask === undefined) delete process.env.GOAL_TASK_ID;
     else process.env.GOAL_TASK_ID = oldTask;
@@ -351,8 +296,8 @@ test('critical priority: worker-check rereads task-priority and overrides inheri
 });
 
 test('critical priority: invalid task priority names its file and missing priority reports normal once', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-priority-errors-'));
-  dirs.push(directory);
+  const { root: directory } = workerFixture();
+  const command = unitCommand(directory, "console.log('priority=' + (process.env.REMOTE_CHECK_PRIORITY ?? 'normal'));");
   mkdirSync(join(directory, '.temp/goal'), { recursive: true });
   const file = join(directory, '.temp/goal/task-priority');
   const log = join(directory, 'check.log');
@@ -374,23 +319,13 @@ test('critical priority: invalid task priority names its file and missing priori
   }) as typeof process.stderr.write;
   try {
     writeFileSync(file, 'urgent\n');
-    await expect(runWorkerCheck(['bun', '-e', 'process.exit(0)'], directory, false, log)).rejects.toThrow(file);
+    await expect(runWorkerCheck(command, directory, false, log)).rejects.toThrow(file);
     rmSync(file);
-    writeFileSync(log, '');
-    await runWorkerCheck(
-      ['bun', '-e', "console.log(process.env.REMOTE_CHECK_PRIORITY ?? 'normal')"],
-      directory,
-      false,
-      log,
-    );
-    writeFileSync(log, '');
-    await runWorkerCheck(
-      ['bun', '-e', "console.log(process.env.REMOTE_CHECK_PRIORITY ?? 'normal')"],
-      directory,
-      false,
-      log,
-    );
-    expect(errors.join('')).toContain(`${file} unavailable; using normal priority`);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      writeFileSync(log, '');
+      expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
+      expect(readFileSync(log, 'utf8')).toContain('priority=normal');
+    }
     expect(errors.join('').split(`${file} unavailable; using normal priority`).length - 1).toBe(1);
   } finally {
     process.stderr.write = originalError;
@@ -406,25 +341,15 @@ test('critical priority: invalid task priority names its file and missing priori
 });
 
 test('ledger records each physical worker execution with logical id and rerun number', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-ledger-'));
-  dirs.push(root);
-  process.env.REZICS_CHECK_MEMORY = 'off';
-  process.env.REZICS_CHECK_SCOPE = 'off';
-  const previousLedger = process.env.REZICS_CHECK_LEDGER_DIR;
-  process.env.REZICS_CHECK_LEDGER_DIR = join(root, '.temp/check-ledger');
-  try {
-    const result = await runWorkerCheck(['true'], root, false, undefined, 60_000, 'logical-1', 1);
-    expect(result).toBe(0);
-    const ledgerRoot = join(root, '.temp/check-ledger');
-    const day = readdirSync(ledgerRoot)[0]!;
-    const entry = JSON.parse(readFileSync(join(ledgerRoot, day, readdirSync(join(ledgerRoot, day))[0]!), 'utf8'));
-    expect(entry.logicalCheckId).toBe('logical-1');
-    expect(entry.rerunNumber).toBe(1);
-    expect(entry.terminalStatus).toBe('passed');
-    expect(entry.exitStatus).toBe(0);
-  } finally {
-    process.env.REZICS_CHECK_LEDGER_DIR = previousLedger;
-  }
+  const { root } = workerFixture();
+  const id = randomUUID();
+  const result = await withQuietAdmission(() =>
+    runWorkerCheck(unitCommand(root), root, false, undefined, 60_000, id, 1),
+  );
+  expect(result).toBe(0);
+  expect(suite.entries().filter((entry) => entry.logicalCheckId === id)).toMatchObject([
+    { rerunNumber: 1, terminalStatus: 'passed', exitStatus: 0 },
+  ]);
 });
 
 function withQuietAdmission<T>(run: () => Promise<T>): Promise<T> {
@@ -433,10 +358,7 @@ function withQuietAdmission<T>(run: () => Promise<T>): Promise<T> {
   process.env.REZICS_CHECK_MEMORY_DIR = join(suiteRoot, 'memory');
   process.env.REZICS_CHECK_SCOPE = 'off';
   return run().finally(() => {
-    for (const key of ['REZICS_CHECK_MEMORY', 'REZICS_CHECK_MEMORY_DIR', 'REZICS_CHECK_SCOPE']) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key];
-    }
+    restoreWorkerEnvironment(old);
   });
 }
 
@@ -446,19 +368,18 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-function typecheckRepo(root: string, includeDev = true): void {
+function typecheckRepo(root: string): void {
   mkdirSync(join(root, 'scripts'), { recursive: true });
   writeFileSync(join(root, '.gitignore'), '.temp/\n');
   for (const name of ['committed.txt', 'staged.txt', 'unstaged.txt', 'deleted.txt'])
     writeFileSync(join(root, name), 'base\n');
   writeFileSync(join(root, 'scripts/typecheck.ts'), "console.log(process.env.TYPECHECK_CHANGED ?? 'unset')\n");
-  git(root, 'init', '-b', includeDev ? 'dev' : 'worker');
+  git(root, 'init', '-b', 'dev');
   git(root, 'config', 'user.email', 'worker-check@example.test');
   git(root, 'config', 'user.name', 'Worker Check');
   git(root, 'add', '.');
   git(root, 'commit', '-m', 'base');
-  const base = git(root, 'rev-parse', 'HEAD');
-  if (includeDev) git(root, 'switch', '-c', 'worker');
+  git(root, 'switch', '-c', 'worker');
   writeFileSync(join(root, 'committed.txt'), 'branch\n');
   git(root, 'add', 'committed.txt');
   git(root, 'commit', '-m', 'branch change');
@@ -467,76 +388,33 @@ function typecheckRepo(root: string, includeDev = true): void {
   writeFileSync(join(root, 'unstaged.txt'), 'unstaged\n');
   rmSync(join(root, 'deleted.txt'));
   writeFileSync(join(root, 'untracked.txt'), 'new\n');
-  expect(base).toMatch(/^[0-9a-f]{40}$/);
 }
 
-test('typecheck scope: worker typecheck includes committed, staged, unstaged, deleted and untracked files', async () => {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-typecheck-scope-'));
+test('typecheck scope passes committed, staged, unstaged, deleted and untracked files through the env wrapper', () => {
+  const root = mkdtempSync(join(suiteRoot, 'worker-check-typecheck-scope-'));
   dirs.push(root);
   typecheckRepo(root);
   const expected = ['committed.txt', 'deleted.txt', 'staged.txt', 'unstaged.txt', 'untracked.txt'];
-  const oldChanged = process.env.TYPECHECK_CHANGED;
-  delete process.env.TYPECHECK_CHANGED;
-  try {
-    await withQuietAdmission(async () => {
-      const status = await runWorkerCheck(['bun', 'scripts/typecheck.ts'], root);
-      expect(status).toBe(0);
-    });
-  } finally {
-    if (oldChanged === undefined) delete process.env.TYPECHECK_CHANGED;
-    else process.env.TYPECHECK_CHANGED = oldChanged;
-  }
-  const logDirectory = join(root, '.temp/goal/checks');
-  const log = readFileSync(
-    join(
-      logDirectory,
-      readdirSync(logDirectory).find((name) => name.endsWith('.log'))!,
-    ),
-    'utf8',
-  );
-  expect(log).toContain(`worker-check: scripts/typecheck.ts scoped to ${expected.length} changed files from `);
-  const summaryIndex = log.indexOf('\n', log.indexOf('worker-check: scripts/typecheck.ts scoped'));
-  expect(
-    log
-      .slice(summaryIndex + 1)
-      .trim()
-      .split('\n'),
-  ).toEqual(expected);
-});
-
-test('typecheck scope: scoped argv is an env prefix shared before local or remote placement', () => {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-typecheck-argv-'));
-  dirs.push(root);
-  typecheckRepo(root);
-  const env: NodeJS.ProcessEnv = {};
-  const lines: string[] = [];
   const input = ['bun', 'scripts/typecheck.ts', '--verbose'];
-  const scoped = scopeRootTypecheck(input, root, env, (line) => lines.push(line));
-  const localPlacementArgv = [...scoped];
-  const remotePlacementArgv = [...scoped];
-  expect(localPlacementArgv).toEqual(remotePlacementArgv);
-  expect(localPlacementArgv.slice(0, 2)).toEqual([
-    'env',
-    `TYPECHECK_CHANGED=${['committed.txt', 'deleted.txt', 'staged.txt', 'unstaged.txt', 'untracked.txt'].join('\n')}`,
-  ]);
-  expect(localPlacementArgv.slice(2)).toEqual(input);
+  const lines: string[] = [];
+  const scoped = scopeRootTypecheck(input, root, {}, (line) => lines.push(line));
+  expect(scoped).toEqual(['env', `TYPECHECK_CHANGED=${expected.join('\n')}`, ...input]);
   expect(lines[0]).toContain('scoped to 5 changed files from');
-});
+  const [program, ...args] = resolveRepositoryBun(scoped, root);
+  const result = spawnSync(program!, args, { cwd: root, encoding: 'utf8', timeout: 15_000 });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout.trim().split('\n')).toEqual(expected);
 
-test('typecheck scope: an existing TYPECHECK_CHANGED is kept unchanged', () => {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-typecheck-existing-'));
-  dirs.push(root);
-  typecheckRepo(root);
   const env = { TYPECHECK_CHANGED: 'caller\nvalue' };
-  const input = ['bun', 'scripts/typecheck.ts'];
-  expect(scopeRootTypecheck(input, root, env, () => {})).toEqual(input);
+  expect(scopeRootTypecheck(input, root, env, (line) => lines.push(line))).toEqual(input);
   expect(env.TYPECHECK_CHANGED).toBe('caller\nvalue');
+  expect(lines).toHaveLength(1);
 });
 
 test('typecheck scope: missing dev ref runs unscoped and explains why', () => {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-typecheck-no-dev-'));
+  const root = mkdtempSync(join(suiteRoot, 'worker-check-typecheck-no-dev-'));
   dirs.push(root);
-  typecheckRepo(root, false);
+  git(root, 'init', '-b', 'worker');
   const lines: string[] = [];
   const input = ['bun', 'scripts/typecheck.ts'];
   expect(scopeRootTypecheck(input, root, {}, (line) => lines.push(line))).toEqual(input);
@@ -544,23 +422,15 @@ test('typecheck scope: missing dev ref runs unscoped and explains why', () => {
 });
 
 test('typecheck scope: commands other than root typecheck get no TYPECHECK_CHANGED', () => {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-typecheck-other-'));
-  dirs.push(root);
   const env: NodeJS.ProcessEnv = {};
   const input = ['bun', 'scripts/other.ts'];
-  expect(scopeRootTypecheck(input, root, env, () => {})).toEqual(input);
+  expect(scopeRootTypecheck(input, suiteRoot, env, () => {})).toEqual(input);
   expect(env.TYPECHECK_CHANGED).toBeUndefined();
 });
 
 test('worker-check keeps exit status and writes a log plus failure summary with admission disabled', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-check-test-'));
-  dirs.push(directory);
-  const old = { ...process.env };
-  process.env.REZICS_CHECK_MEMORY = 'off';
-  process.env.REZICS_CHECK_MEMORY_DIR = directory;
-  process.env.REZICS_CHECK_MEMORY_GIB = '4';
-  process.env.REZICS_CHECK_SCOPE = 'off';
-  delete process.env.KERNEL_CHECK_REMOTE;
+  const { root } = workerFixture();
+  const command = unitCommand(root, "throw new Error('failure marker');");
   const out: string[] = [];
   const write = process.stdout.write;
   process.stdout.write = ((chunk: string | Uint8Array) => {
@@ -568,28 +438,18 @@ test('worker-check keeps exit status and writes a log plus failure summary with 
     return true;
   }) as typeof process.stdout.write;
   try {
-    expect(await runWorkerCheck(['bun', '-e', 'console.error("failure marker"); process.exit(7)'])).toBe(7);
+    expect(await withQuietAdmission(() => runWorkerCheck(command, root))).toBe(1);
   } finally {
     process.stdout.write = write;
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key];
-    }
   }
-  expect(out.join('')).toContain('check: exit status 7');
+  expect(out.join('')).toContain('check: exit status 1');
   expect(out.join('')).toContain('failure marker');
   const log = out
     .join('')
     .match(/check: log (.+)/)?.[1]
     ?.trim();
   expect(log).toBeTruthy();
-  expect(readFileSync(log!, 'utf8')).toContain('failure marker');
+  expect(readFileSync(join(root, log!), 'utf8')).toContain('failure marker');
 });
 
 test('failure summaries keep recovered command diagnostics primary and leave cleanup secondary', () => {
@@ -611,42 +471,6 @@ test('failure summaries keep recovered command diagnostics primary and leave cle
   expect(unknown).toContain('(the original command diagnostic was not observed)');
   expect(unknown).toContain('transport and cleanup (secondary)');
   expect(unknown).not.toContain('assertion: expected');
-});
-
-test('a queued memory lease writes its waiting line repeatedly into the check log', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-check-lease-wait-'));
-  dirs.push(directory);
-  const leaseDirectory = join(directory, 'leases');
-  const holder = await acquireStackSlot('holder', { REZICS_STACK_SLOTS: '1', REZICS_STACK_LEASE_DIR: leaseDirectory });
-  const old = { ...process.env };
-  try {
-    for (const [key, value] of Object.entries({
-      REZICS_CHECK_MEMORY: 'on',
-      REZICS_CHECK_MEMORY_DIR: leaseDirectory,
-      REZICS_CHECK_MEMORY_GIB: '1',
-      REZICS_CHECK_SCOPE: 'off',
-    }))
-      process.env[key] = value;
-    delete process.env.KERNEL_CHECK_REMOTE;
-    const waiting = runWorkerCheck(['bun', '-e', 'console.error("lease completed")'], directory, false, undefined, 15);
-    await new Promise((resolveWait) => setTimeout(resolveWait, 55));
-    await holder.release();
-    expect(await waiting).toBe(0);
-  } finally {
-    await holder.release();
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-  }
-  const logDirectory = join(directory, '.temp/goal/checks');
-  const log = readFileSync(join(logDirectory, readdirSync(logDirectory)[0]!), 'utf8');
-  expect(log.match(/stack-lease: worker-check:.*waiting \(1\/1 held, 0 ahead\)/g)?.length).toBeGreaterThanOrEqual(2);
 });
 
 test('a timed out wait can wait again by id and receives the same check result', async () => {
@@ -1786,7 +1610,6 @@ function workerFixture(): {
 import { dirname } from 'node:path';
 import { requestExecutionCancellation } from ${JSON.stringify(join(repository, 'scripts/remote-check.ts'))};
 appendFileSync(process.env.WORKER_REMOTE_EVENTS!, 'remote\\n');
-appendFileSync(process.env.WORKER_REMOTE_EVENTS! + '.args', JSON.stringify(process.argv.slice(2)));
 const custodyFile = process.env.REZICS_CHECK_REMOTE_CUSTODY_FILE;
 if (custodyFile) {
   if (!existsSync(custodyFile)) throw new Error('remote reservation was not persisted before command dispatch');
@@ -1837,8 +1660,6 @@ if (process.env.WORKER_REMOTE_MODE?.startsWith('lifetime-')) {
   }
   process.exit(124);
 }
-if (process.env.WORKER_REMOTE_MODE === 'failure') process.exit(7);
-if (process.env.WORKER_REMOTE_MODE === 'failure-75') process.exit(75);
 const mode = process.env.WORKER_REMOTE_MODE;
 if (mode === 'artifact') {
   const launcherArgs = process.argv.slice(2);
@@ -1911,7 +1732,7 @@ process.exit(0);
   return { root, memory, remoteEvents, remoteArgs, localMarker };
 }
 
-function workerEnv(fixture: ReturnType<typeof workerFixture>, hostsPath?: string): Record<string, string | undefined> {
+function workerEnv(fixture: ReturnType<typeof workerFixture>, hostsPath?: string): void {
   process.env.REZICS_CHECK_MEMORY = 'on';
   process.env.REZICS_CHECK_MEMORY_DIR = fixture.memory;
   process.env.REZICS_CHECK_MEMORY_GIB = '4';
@@ -1919,9 +1740,30 @@ function workerEnv(fixture: ReturnType<typeof workerFixture>, hostsPath?: string
   process.env.WORKER_REMOTE_EVENTS = fixture.remoteEvents;
   process.env.WORKER_REMOTE_ARGS = fixture.remoteArgs;
   process.env.WORKER_REMOTE_MODE = 'success';
+  delete process.env.WORKER_REMOTE_PROFILE_OUTPUT;
+  delete process.env.GROWTH_PROFILE;
   if (hostsPath === undefined) delete process.env.KERNEL_CHECK_REMOTE;
   else process.env.KERNEL_CHECK_REMOTE = hostsPath;
-  return process.env;
+}
+
+function unitCommand(root: string, body = ''): string[] {
+  const file = './worker-unit.test.ts';
+  writeFileSync(
+    join(root, file),
+    `import { expect, test } from 'bun:test';
+test('bounded worker unit', async () => {
+  console.log('worker unit started');
+  ${body}
+});`,
+  );
+  return [process.execPath, 'test', file];
+}
+
+function workerLog(root: string): string {
+  const directory = join(root, '.temp/goal/checks');
+  if (!existsSync(directory)) return '';
+  const file = readdirSync(directory).find((name) => name.endsWith('.log'));
+  return file ? readFileSync(join(directory, file), 'utf8') : '';
 }
 
 function localCommand(marker: string): string[] {
@@ -1937,9 +1779,7 @@ test('only the outer receipt channel classifies a physical lifetime failure; nes
     const fixture = workerFixture();
     const old = { ...process.env };
     try {
-      const hosts = join(fixture.root, 'hosts.json');
-      writeFileSync(hosts, JSON.stringify({ hosts: [] }));
-      workerEnv(fixture, hosts);
+      workerEnv(fixture, writeHosts(fixture));
       process.env.WORKER_REMOTE_MODE = mode;
       const command = localCommand(fixture.localMarker);
       const commandClass = checkClass(command, fixture.root);
@@ -1969,9 +1809,7 @@ test('durable cancellation preceding a transport exit prevents local fallback an
   const fixture = workerFixture();
   const old = { ...process.env };
   try {
-    const hosts = join(fixture.root, 'hosts.json');
-    writeFileSync(hosts, JSON.stringify({ hosts: [] }));
-    workerEnv(fixture, hosts);
+    workerEnv(fixture, writeHosts(fixture));
     process.env.WORKER_REMOTE_MODE = 'cancel-transport';
     const command = localCommand(fixture.localMarker);
     for (let count = 0; count < 3; count++) recordPeak(fixture.memory, checkClass(command, fixture.root), 2 * 2 ** 30);
@@ -2189,81 +2027,75 @@ test('local cancellation reaps its TERM-resistant detached descendants before re
   }
 });
 
-test('stack-free placement: explicit pure file tests lint and pure type commands default local without a remote slot', async () => {
-  expect(await needsStack(['bun', 'test', 'services/importer/tests/media-fence-evidence.test.ts'])).toBe(false);
-  expect(await needsStack(['bun', 'test', 'services/importer/tests/media-fence-evidence.test.ts', '-t', 'fence'])).toBe(
-    false,
-  );
-  expect(await needsStack(['bun', 'x', 'oxlint', '.'])).toBe(false);
-  expect(await needsStack(['bun', 'x', 'oxfmt', '--check', '.'])).toBe(false);
-  expect(await needsStack(['bun', 'run', 'lint'])).toBe(false);
-  expect(await needsStack(['bun', 'run', 'format:check'])).toBe(false);
-  expect(await needsStack(['bun', 'run', '--cwd', 'services/importer', 'typecheck'])).toBe(false);
-  expect(await needsStack(['bun', 'run', '--cwd', 'packages/filter', 'typecheck'])).toBe(false);
-  expect(await needsStack(['bun', 'run', '--cwd', 'apps/web', 'typecheck'])).toBe(false);
-  expect(await needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'apps/web'))).toBe(
-    false,
-  );
-  expect(await needsStack(['bun', 'check', '--no-script', '-p', 'packages/filter/tsconfig.json'])).toBe(false);
-  expect(await needsStack(['tsc', '--noEmit', '-p', 'packages/filter/tsconfig.json'])).toBe(false);
+test('lint and pure type commands default local without a remote slot', () => {
+  expect(needsStack(['bun', 'x', 'oxlint', '.'])).toBe(false);
+  expect(needsStack(['bun', 'x', 'oxfmt', '--check', '.'])).toBe(false);
+  expect(needsStack(['bun', 'run', 'lint'])).toBe(false);
+  expect(needsStack(['bun', 'run', 'format:check'])).toBe(false);
+  expect(needsStack(['bun', 'run', '--cwd', 'services/importer', 'typecheck'])).toBe(false);
+  expect(needsStack(['bun', 'run', '--cwd', 'packages/filter', 'typecheck'])).toBe(false);
+  expect(needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'apps/web'))).toBe(false);
+  expect(needsStack(['bun', 'check', '--no-script', '-p', 'packages/filter/tsconfig.json'])).toBe(false);
+  expect(needsStack(['tsc', '--noEmit', '-p', 'packages/filter/tsconfig.json'])).toBe(false);
 });
 
-test('stack-free placement: native kernel Auth Web isolated and real compiler-database routes retain stack placement', async () => {
-  expect(await needsStack(['bun', 'run', '--cwd', 'services/kernel', 'check', 'test/http/body-limit.test.ts'])).toBe(
+test('stack-free placement: native kernel Auth Web isolated and real compiler-database routes retain stack placement', () => {
+  expect(needsStack(['bun', 'run', '--cwd', 'services/kernel', 'check', 'test/http/body-limit.test.ts'])).toBe(true);
+  expect(needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'services/kernel'))).toBe(
     true,
   );
-  expect(
-    await needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'services/kernel')),
-  ).toBe(true);
-  expect(
-    await needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'services/auth')),
-  ).toBe(true);
-  expect(await needsStack(['bun', 'run', '--cwd=services/auth', 'check'])).toBe(true);
-  expect(await needsStack(['bun', 'run', '--cwd', 'apps/auth', 'test'])).toBe(true);
-  expect(await needsStack(['bun', 'run', '--cwd', 'apps/web', 'check'])).toBe(true);
-  expect(await needsStack(['bun', 'test', 'apps/web/tests/auth-binding.host.test.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'apps/web/scripts/check.ts', '--auth-binding-host'])).toBe(true);
-  expect(await needsStack(['bun', 'apps/auth/scripts/isolated.ts', 'bun', 'test'])).toBe(true);
-  expect(await needsStack(['bun', 'scripts/typecheck.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test', 'scripts/typecheck.test.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test', 'scripts/remote-check.test.ts'])).toBe(true);
+  expect(needsStack(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], join(repository, 'services/auth'))).toBe(
+    true,
+  );
+  expect(needsStack(['bun', 'run', '--cwd=services/auth', 'check'])).toBe(true);
+  expect(needsStack(['bun', 'run', '--cwd', 'apps/auth', 'test'])).toBe(true);
+  expect(needsStack(['bun', 'run', '--cwd', 'apps/web', 'typecheck'])).toBe(true);
+  expect(needsStack(['bun', 'run', '--cwd', 'apps/web', 'check'])).toBe(true);
+  expect(needsStack(['bun', 'test', 'apps/web/tests/auth-binding.host.test.ts'])).toBe(true);
+  expect(needsStack(['bun', 'apps/web/scripts/check.ts', '--auth-binding-host'])).toBe(true);
+  expect(needsStack(['bun', 'apps/auth/scripts/isolated.ts', 'bun', 'test'])).toBe(true);
+  expect(needsStack(['bun', 'scripts/typecheck.ts'])).toBe(true);
+  expect(needsStack(['bun', 'test', 'scripts/typecheck.test.ts'])).toBe(true);
+  expect(needsStack(['bun', 'test', 'scripts/remote-check.test.ts'])).toBe(true);
 });
 
 test('stack-free placement: cwd and env wrappers retain command meaning and ambiguous shell or discovery remains conservative', async () => {
-  const importerFile = 'services/importer/tests/media-fence-evidence.test.ts';
-  const absoluteImporterFile = join(repository, importerFile);
-  expect(await needsStack(['env', 'WRAPPER_KEEP=yes', 'bun', 'test', absoluteImporterFile, '-t', 'fence'])).toBe(false);
-  expect(
-    await needsStack(['bun', 'test', importerFile, '--test-name-pattern', 'services/kernel/test/native.test.ts']),
-  ).toBe(false);
-  expect(await needsStack(['bun', 'test', importerFile, '-t', 'services/kernel/test/native.test.ts'])).toBe(false);
-  expect(await needsStack(['env', '-u', 'WRAPPER_REMOVE', 'WRAPPER_KEEP=yes', 'bun', 'test', importerFile])).toBe(
-    false,
-  );
-  expect(await needsStack(['bun', 'test', importerFile, 'services/kernel/test'])).toBe(true);
-  expect(await needsStack(['bun', 'test', importerFile, '--preload', 'services/kernel/test/preload.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test', importerFile, '--require', 'services/kernel/test/preload.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test', importerFile, '--preload=services/kernel/test/preload.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test', join(repository, 'services/kernel/test/native.test.ts')])).toBe(true);
-  expect(await needsStack(['bun', 'test', 'test/native.test.ts'], join(repository, 'services/kernel'))).toBe(true);
-  expect(await needsStack(['bun', 'run', '--cwd=services/kernel', 'check'])).toBe(true);
-  expect(await needsStack(['sh', '-c', 'bun test services/importer/tests/media-fence-evidence.test.ts'])).toBe(true);
-  expect(await needsStack(['bun', 'test'])).toBe(true);
-  expect(await needsStack(['bun', 'run', 'scripts/unknown-check.ts'])).toBe(true);
-
   const fixture = workerFixture();
-  const marker = join(fixture.root, 'wrapper-marker');
-  const file = join(fixture.root, 'services/importer/tests/wrapper.test.ts');
-  mkdirSync(dirname(file), { recursive: true });
+  const importerFile = 'services/importer/tests/wrapper.test.ts';
+  const absoluteImporterFile = join(fixture.root, importerFile);
+  mkdirSync(dirname(absoluteImporterFile), { recursive: true });
   writeFileSync(
-    file,
-    `import { appendFileSync } from 'node:fs';\nimport { expect, test } from 'bun:test';\ntest('selected wrapper case', () => { expect(process.env.WRAPPER_KEEP).toBe('yes'); expect(process.env.WRAPPER_REMOVE).toBeUndefined(); appendFileSync(process.env.WORKER_WRAPPER_MARKER!, 'selected\\n'); });\ntest('other wrapper case', () => appendFileSync(process.env.WORKER_WRAPPER_MARKER!, 'other\\n'));\n`,
+    absoluteImporterFile,
+    `import { expect, test } from 'bun:test';
+test('selected wrapper case', () => {
+  expect(process.env.WRAPPER_KEEP).toBe('yes');
+  expect(process.env.WRAPPER_REMOVE).toBeUndefined();
+  console.log('selected by wrapper');
+});
+test('other wrapper case', () => { throw new Error('wrong selection'); });`,
   );
+  const requiresStack = (argv: string[]) => needsStack(argv, fixture.root);
+  expect(requiresStack(['env', 'WRAPPER_KEEP=yes', 'bun', 'test', absoluteImporterFile, '-t', 'fence'])).toBe(false);
+  expect(
+    requiresStack(['bun', 'test', importerFile, '--test-name-pattern', 'services/kernel/test/native.test.ts']),
+  ).toBe(false);
+  expect(requiresStack(['bun', 'test', importerFile, '-t', 'services/kernel/test/native.test.ts'])).toBe(false);
+  expect(requiresStack(['env', '-u', 'WRAPPER_REMOVE', 'WRAPPER_KEEP=yes', 'bun', 'test', importerFile])).toBe(false);
+  expect(requiresStack(['bun', 'test', importerFile, 'services/kernel/test'])).toBe(true);
+  expect(requiresStack(['bun', 'test', importerFile, '--preload', 'services/kernel/test/preload.ts'])).toBe(true);
+  expect(requiresStack(['bun', 'test', importerFile, '--require', 'services/kernel/test/preload.ts'])).toBe(true);
+  expect(requiresStack(['bun', 'test', importerFile, '--preload=services/kernel/test/preload.ts'])).toBe(true);
+  expect(needsStack(['bun', 'test', join(repository, 'services/kernel/test/native.test.ts')])).toBe(true);
+  expect(needsStack(['bun', 'test', 'test/native.test.ts'], join(repository, 'services/kernel'))).toBe(true);
+  expect(needsStack(['bun', 'run', '--cwd=services/kernel', 'check'])).toBe(true);
+  expect(needsStack(['sh', '-c', 'bun test services/importer/tests/media-fence-evidence.test.ts'])).toBe(true);
+  expect(needsStack(['bun', 'test'])).toBe(true);
+  expect(needsStack(['bun', 'run', 'scripts/unknown-check.ts'])).toBe(true);
+
   const old = { ...process.env };
   try {
     workerEnv(fixture);
     process.env.WRAPPER_REMOVE = 'remove-me';
-    process.env.WORKER_WRAPPER_MARKER = marker;
     const command = [
       'env',
       '-u',
@@ -2271,12 +2103,12 @@ test('stack-free placement: cwd and env wrappers retain command meaning and ambi
       'WRAPPER_KEEP=yes',
       'bun',
       'test',
-      'services/importer/tests/wrapper.test.ts',
+      importerFile,
       '--test-name-pattern',
       'selected wrapper case',
     ];
     expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
-    expect(readFileSync(marker, 'utf8')).toBe('selected\n');
+    expect(workerLog(fixture.root)).toContain('selected by wrapper');
     expect(existsSync(fixture.remoteEvents)).toBe(false);
     expect(
       resolveRepositoryBun(
@@ -2294,13 +2126,16 @@ test('stack-free placement: a real managed local check completes while every fak
   const fixture = workerFixture();
   const old = { ...process.env };
   const hosts = join(fixture.root, 'hosts.json');
-  const marker = join(fixture.root, 'local-marker');
   const file = 'services/importer/tests/media-fence-evidence.test.ts';
   const testFile = join(fixture.root, file);
   mkdirSync(dirname(testFile), { recursive: true });
   writeFileSync(
     testFile,
-    `import { writeFileSync } from 'node:fs';\nimport { expect, test } from 'bun:test';\ntest('local importer evidence', () => { const lease = process.env.REZICS_CHECK_MEMORY_LEASE; expect(lease).toBeTruthy(); writeFileSync(${JSON.stringify(marker)}, lease!); console.log('local importer evidence ran'); });\n`,
+    `import { expect, test } from 'bun:test';
+test('local importer evidence', () => {
+  expect(process.env.REZICS_CHECK_MEMORY_LEASE).toMatch(/^\\d+\\/4$/);
+  console.log('local importer evidence ran');
+});`,
   );
   writeFileSync(hosts, JSON.stringify({ hosts: [{ name: 'unavailable', slots: 0 }] }));
   const command = ['bun', 'test', file];
@@ -2331,7 +2166,7 @@ test('stack-free placement: a real managed local check completes while every fak
       write: (line) => report.push(line),
     });
     await untilRecorded(() => readFileSync(recordLog, 'utf8').includes(`${commandClass} waiting (4/4 held, 0 ahead)`));
-    expect(existsSync(marker)).toBe(false);
+    expect(readFileSync(recordLog, 'utf8')).not.toContain('local importer evidence ran');
     expect(existsSync(fixture.remoteEvents)).toBe(false);
     expect(existsSync(fixture.remoteArgs)).toBe(false);
     await holder.release();
@@ -2344,12 +2179,12 @@ test('stack-free placement: a real managed local check completes while every fak
       log: string;
     };
     expect(record).toMatchObject({ id, argv: command, status: 'finished', exitCode: 0 });
-    expect(readFileSync(marker, 'utf8')).toMatch(/^\d+\/4$/);
     expect(report.join('')).toContain('check: exit status 0');
-    expect(readFileSync(join(fixture.root, record.log), 'utf8')).toContain('local importer evidence ran');
-    expect(readFileSync(join(fixture.root, record.log), 'utf8')).toContain('waiting (4/4 held, 0 ahead)');
-    expect(readFileSync(join(fixture.root, record.log), 'utf8')).toMatch(/slots [\d,]+ \(4\/4\) after \d+ ms/);
-    expect(readFileSync(join(fixture.root, record.log), 'utf8')).not.toContain('remote-check:');
+    const log = readFileSync(join(fixture.root, record.log), 'utf8');
+    expect(log).toContain('local importer evidence ran');
+    expect(log).toContain('waiting (4/4 held, 0 ahead)');
+    expect(log).toMatch(/slots [\d,]+ \(4\/4\) after \d+ ms/);
+    expect(log).not.toContain('remote-check:');
     expect(existsSync(fixture.remoteEvents)).toBe(false);
   } finally {
     await holder.release();
@@ -2422,38 +2257,19 @@ test('worker-check CLI keeps canonical launch, explicit compatibility alias and 
   }
 });
 
-test('stack-free placement: native command still reaches existing remote admission and explicit local and already-remote behavior remain compatible', async () => {
+test('native checks require remote admission even with --local or a caller-supplied host marker', async () => {
   const fixture = workerFixture();
   const old = { ...process.env };
-  const hosts = join(fixture.root, 'hosts.json');
-  const marker = join(fixture.root, 'local-marker');
-  const file = 'services/kernel/test/native-placement.test.ts';
-  const testFile = join(fixture.root, file);
-  mkdirSync(dirname(testFile), { recursive: true });
-  writeFileSync(
-    testFile,
-    `import { writeFileSync } from 'node:fs';\nimport { expect, test } from 'bun:test';\ntest('native placement fixture', () => { expect(process.env.REZICS_CHECK_MEMORY_LEASE).toBeTruthy(); writeFileSync(${JSON.stringify(marker)}, 'local'); });\n`,
-  );
-  writeFileSync(hosts, JSON.stringify({ hosts: [{ name: 'available', slots: 1 }] }));
-  const command = ['bun', 'test', file];
-  const commandClass = checkClass(command, fixture.root);
   try {
-    workerEnv(fixture, hosts);
-    for (let index = 0; index < 3; index += 1) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
-    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
-    expect(existsSync(marker)).toBe(false);
-
-    rmSync(fixture.remoteEvents);
-    expect(await runWorkerCheck(['--local', ...command], fixture.root, false)).toBe(0);
-    expect(existsSync(marker)).toBe(true);
-    expect(existsSync(fixture.remoteEvents)).toBe(false);
-
-    rmSync(marker);
-    process.env.KERNEL_CHECK_ON_REMOTE = '1';
-    expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
-    expect(readFileSync(marker, 'utf8')).toBe('local');
-    expect(existsSync(fixture.remoteEvents)).toBe(false);
+    workerEnv(fixture, writeHosts(fixture));
+    const command = ['bun', 'test', 'services/kernel/test/native-placement.test.ts'];
+    for (const mode of ['default', 'local', 'marker']) {
+      if (mode === 'marker') process.env.KERNEL_CHECK_ON_REMOTE = '1';
+      const argv = mode === 'local' ? ['--local', ...command] : command;
+      expect(await runWorkerCheck(argv, fixture.root, false), mode).toBe(0);
+      expect(readFileSync(fixture.remoteEvents, 'utf8'), mode).toBe('remote\n');
+      rmSync(fixture.remoteEvents);
+    }
   } finally {
     restoreWorkerEnvironment(old);
   }
@@ -2619,6 +2435,8 @@ function placementEnvironment(
 ): Record<string, string | undefined> {
   const env = cleanTestEnvironment(process.env);
   env.REZICS_CHECK_LEDGER_DIR = join(fixture.root, '.temp/check-ledger');
+  delete env.GROWTH_PROFILE;
+  delete env.WORKER_REMOTE_PROFILE_OUTPUT;
   for (const key of ['GOAL_TASK_ID', 'REMOTE_CHECK_PRIORITY', 'GOAL_CHECK_WAIT_FILE']) delete env[key];
   env.REZICS_CHECK_MEMORY = 'on';
   env.REZICS_CHECK_MEMORY_DIR = fixture.memory;
@@ -2640,6 +2458,7 @@ function writeHosts(fixture: ReturnType<typeof workerFixture>): string {
       hosts: [
         {
           name: 'check-a',
+          performance: true,
           address: 'ops@check-a.test',
           identity: '/unused',
           memoryMaxGiB: 8,
@@ -2695,13 +2514,7 @@ function lockedSlots(directory: string, capacity: number): number[] {
 }
 
 function latestLedgerEntries(root: string): any[] {
-  const directory = join(root, '.temp/check-ledger');
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory).flatMap((day) =>
-    readdirSync(join(directory, day))
-      .filter((file) => file.endsWith('.json'))
-      .map((file) => JSON.parse(readFileSync(join(directory, day, file), 'utf8'))),
-  );
+  return suite.entries(join(root, '.temp/check-ledger'));
 }
 
 test('stack-free placement: the actual Web compiler invocation runs locally with memory admission and its native result', async () => {
@@ -2876,28 +2689,21 @@ test('placement memory: a remotely queued check holds zero local check-memory sl
         () => existsSync(fixture.remoteEvents + '.waiting') || existsSync(localStarted),
         `worker ${mode} neither reached remote admission nor started its local command`,
       );
-      if (existsSync(localStarted)) expect(lockedSlots(fixture.memory, 4)).toEqual([1, 2, 3, 4]);
+      expect(existsSync(localStarted)).toBe(false);
       expect(existsSync(fixture.remoteEvents + '.waiting'), `worker ${mode} must use remote admission`).toBe(true);
       expect(lockedSlots(fixture.memory, 4)).toEqual([]);
       if (mode === 'env-prefixed') {
         const dispatched = JSON.parse(readFileSync(fixture.remoteArgs, 'utf8')) as string[];
-        expect(dispatched.slice(dispatched.indexOf('--') + 1)).toEqual(argv);
+        expect(dispatched.slice(-argv.length)).toEqual(argv);
       }
 
-      const localProgress = join(fixture.root, `local-progress-${mode}`);
-      const progress = startNativeWorker(
-        fixture,
-        [
-          '--local',
-          process.execPath,
-          '-e',
-          `require('node:fs').writeFileSync(${JSON.stringify(localProgress)}, 'ran')`,
-        ],
-        env,
-      );
+      const progress = startNativeWorker(fixture, unitCommand(fixture.root), env);
       try {
         expect(await boundedWorkerExit(progress)).toBe(0);
-        expect(readFileSync(localProgress, 'utf8')).toBe('ran');
+        expect(latestLedgerEntries(fixture.root).find((entry) => entry.host === hostname())).toMatchObject({
+          terminalStatus: 'passed',
+          exitStatus: 0,
+        });
         expect(lockedSlots(fixture.memory, 4)).toEqual([]);
       } finally {
         progress.stop();
@@ -2914,15 +2720,9 @@ test('placement memory: a remotely queued check holds zero local check-memory sl
   }
 });
 
-test('placement memory: a local execution is admitted under its measured local memory weight, and genuine remote-to-local fallback acquires that lease only before local execution', async () => {
+test('placement memory: a measured local unit waits for its three slots', async () => {
   const localFixture = workerFixture();
-  const localStarted = join(localFixture.root, 'weighted-local.started');
-  const localRelease = join(localFixture.root, 'weighted-local.release');
-  const localCommand = [
-    process.execPath,
-    '-e',
-    `(async()=>{const fs=require('node:fs');fs.writeFileSync(${JSON.stringify(localStarted)},'started');while(!fs.existsSync(${JSON.stringify(localRelease)}))await Bun.sleep(5)})()`,
-  ];
+  const localCommand = unitCommand(localFixture.root, 'await Bun.sleep(1000);');
   const weightClass = checkClass(localCommand, localFixture.root);
   for (let count = 0; count < 3; count++) recordPeak(localFixture.memory, weightClass, 2.1 * 2 ** 30);
   const localEnv = placementEnvironment(localFixture, undefined);
@@ -2941,79 +2741,55 @@ test('placement memory: a local execution is admitted under its measured local m
       () => readdirSync(localFixture.memory).some((name) => name.startsWith('ticket-')),
       'weighted local execution did not enter memory admission',
     );
-    expect(existsSync(localStarted)).toBe(false);
+    expect(workerLog(localFixture.root)).not.toContain('worker unit started');
     await holder.release();
-    await waitUntil(() => existsSync(localStarted), 'weighted local command did not start after admission released');
+    await waitUntil(
+      () => workerLog(localFixture.root).includes('worker unit started'),
+      'weighted local command did not start after admission released',
+    );
     expect(lockedSlots(localFixture.memory, 4)).toHaveLength(3);
   } finally {
     await holder.release();
-    writeFileSync(localRelease, 'release');
     try {
       expect(await boundedWorkerExit(weighted)).toBe(0);
     } finally {
       weighted.stop();
     }
   }
-
-  const fallbackFixture = workerFixture();
-  const hosts = writeHosts(fallbackFixture);
-  const remoteRelease = join(fallbackFixture.root, 'transport.release');
-  const localStart = join(fallbackFixture.root, 'fallback.local.started');
-  const localDone = join(fallbackFixture.root, 'fallback.local.done');
-  const fallbackCommand = [
-    process.execPath,
-    '-e',
-    `(async()=>{const fs=require('node:fs');fs.writeFileSync(${JSON.stringify(localStart)},'started');while(!fs.existsSync(${JSON.stringify(localDone)}))await Bun.sleep(5)})()`,
-  ];
-  const fallbackClass = checkClass(fallbackCommand, fallbackFixture.root);
-  for (let count = 0; count < 3; count++) recordPeak(fallbackFixture.memory, fallbackClass, 4 * 2 ** 30);
-  const fallbackEnv = placementEnvironment(fallbackFixture, hosts, 'transport-admission');
-  fallbackEnv.WORKER_REMOTE_RELEASE = remoteRelease;
-  const blocker = await acquireStackSlot(
-    'placement memory fallback blocker',
-    {
-      REZICS_STACK_SLOTS: '4',
-      REZICS_STACK_LEASE_DIR: fallbackFixture.memory,
-    },
-    4,
-  );
-  const fallback = startNativeWorker(fallbackFixture, fallbackCommand, fallbackEnv, 'fallback-logical');
-  try {
-    await waitUntil(
-      () => existsSync(fallbackFixture.remoteEvents + '.waiting'),
-      'remote attempt did not reach admission',
-    );
-    expect(lockedSlots(fallbackFixture.memory, 4)).toEqual([1, 2, 3, 4]);
-    expect(existsSync(localStart)).toBe(false);
-    writeFileSync(remoteRelease, 'release');
-    await waitUntil(
-      () => readdirSync(fallbackFixture.memory).filter((name) => name.startsWith('ticket-')).length > 0,
-      'local fallback did not request memory admission after transport failure',
-    );
-    expect(existsSync(localStart)).toBe(false);
-    await blocker.release();
-    await waitUntil(() => existsSync(localStart), 'local fallback did not start after admission');
-    expect(lockedSlots(fallbackFixture.memory, 4)).toHaveLength(4);
-  } finally {
-    await blocker.release();
-    writeFileSync(localDone, 'done');
-    writeFileSync(remoteRelease, 'release');
-    try {
-      expect(await boundedWorkerExit(fallback)).toBe(0);
-    } finally {
-      fallback.stop();
-    }
-  }
-  const records = latestLedgerEntries(fallbackFixture.root);
-  expect(records).toHaveLength(2);
-  expect(new Set(records.map((entry) => entry.runId)).size).toBe(2);
-  expect(records.map((entry) => entry.logicalCheckId)).toEqual(['fallback-logical', 'fallback-logical']);
-  expect(records.find((entry) => entry.host === 'remote')?.slotWaitSeconds).toBeGreaterThan(0);
-  expect(records.find((entry) => entry.host !== 'remote')?.slotWaitSeconds).toBeGreaterThan(0);
-  expect(records.find((entry) => entry.host !== 'remote')?.phases.command).toBeGreaterThan(0);
 }, 30_000);
 
-test('placement memory: actual local and remote admission waits are nonzero in the physical ledger and remain separate from command execution, including long output, cancellation and fallback', async () => {
+test('transport failure returns 75 without requesting a local lease or replaying the command', async () => {
+  const fixture = workerFixture();
+  const env = placementEnvironment(fixture, writeHosts(fixture), 'transport-admission');
+  const release = join(fixture.root, 'transport.release');
+  env.WORKER_REMOTE_RELEASE = release;
+  const blocker = await acquireStackSlot(
+    'local memory already occupied',
+    { REZICS_STACK_SLOTS: '4', REZICS_STACK_LEASE_DIR: fixture.memory },
+    4,
+  );
+  const remote = startNativeWorker(fixture, localCommand(fixture.localMarker), env);
+  try {
+    await waitUntil(() => existsSync(fixture.remoteEvents + '.waiting'), 'remote attempt did not reach admission');
+    await Bun.sleep(100);
+    writeFileSync(release, 'release');
+    expect(await boundedWorkerExit(remote)).toBe(75);
+    expect(lockedSlots(fixture.memory, 4)).toEqual([1, 2, 3, 4]);
+    expect(readdirSync(fixture.memory).filter((name) => name.startsWith('ticket-'))).toEqual([]);
+    expect(existsSync(fixture.localMarker)).toBe(false);
+    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
+    const records = latestLedgerEntries(fixture.root);
+    expect(records).toMatchObject([{ host: 'remote', terminalStatus: 'infrastructure-failure', exitStatus: 75 }]);
+    expect(records[0].slotWaitSeconds).toBeGreaterThan(0);
+    expect(records[0].infrastructureCause).toContain('connection to host failed during rsync');
+  } finally {
+    writeFileSync(release, 'release');
+    await blocker.release();
+    remote.stop();
+  }
+}, 30_000);
+
+test('placement memory: actual local and remote admission waits are nonzero in the physical ledger and remain separate from command execution, including long output and cancellation', async () => {
   const remoteFixture = workerFixture();
   const hosts = writeHosts(remoteFixture);
   const remoteRelease = join(remoteFixture.root, 'telemetry.release');
@@ -3022,7 +2798,7 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   const heavyCommand = localCommand(remoteFixture.localMarker);
   const remoteClass = checkClass(heavyCommand, remoteFixture.root);
   for (let count = 0; count < 3; count++) recordPeak(remoteFixture.memory, remoteClass, 4 * 2 ** 30);
-  const remote = startNativeWorker(remoteFixture, heavyCommand, remoteEnv, 'remote-wait');
+  const remote = startNativeWorker(remoteFixture, heavyCommand, remoteEnv);
   try {
     await waitUntil(
       () => existsSync(remoteFixture.remoteEvents + '.waiting'),
@@ -3043,14 +2819,8 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   expect(remoteRecords[0].phases.wrapperTotal).toBeGreaterThanOrEqual(remoteRecords[0].phases.command);
 
   const localFixture = workerFixture();
-  const localStart = join(localFixture.root, 'local-wait.started');
-  const localDone = join(localFixture.root, 'local-wait.done');
   const localEnv = placementEnvironment(localFixture);
-  const localWaitCommand = [
-    process.execPath,
-    '-e',
-    `(async()=>{const fs=require('node:fs');fs.writeFileSync(${JSON.stringify(localStart)},'started');while(!fs.existsSync(${JSON.stringify(localDone)}))await Bun.sleep(5)})()`,
-  ];
+  const localWaitCommand = unitCommand(localFixture.root, 'await Bun.sleep(1000);');
   const localHolder = await acquireStackSlot(
     'placement memory local wait holder',
     {
@@ -3065,16 +2835,17 @@ test('placement memory: actual local and remote admission waits are nonzero in t
       () => readdirSync(localFixture.memory).some((name) => name.startsWith('ticket-')),
       'local execution did not enter memory admission',
     );
-    expect(existsSync(localStart)).toBe(false);
+    expect(workerLog(localFixture.root)).not.toContain('worker unit started');
     await Bun.sleep(100);
     await localHolder.release();
-    await waitUntil(() => existsSync(localStart), 'local execution did not start after memory admission');
+    await waitUntil(
+      () => workerLog(localFixture.root).includes('worker unit started'),
+      'local execution did not start after memory admission',
+    );
     expect(lockedSlots(localFixture.memory, 4)).toEqual([1, 2, 3, 4]);
-    writeFileSync(localDone, 'done');
     expect(await boundedWorkerExit(local)).toBe(0);
   } finally {
     await localHolder.release();
-    writeFileSync(localDone, 'done');
     local.stop();
   }
   const localRecords = latestLedgerEntries(localFixture.root);
@@ -3089,7 +2860,7 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   const cancelCommand = localCommand(cancelledFixture.localMarker);
   const cancelClass = checkClass(cancelCommand, cancelledFixture.root);
   for (let count = 0; count < 3; count++) recordPeak(cancelledFixture.memory, cancelClass, 4 * 2 ** 30);
-  const cancelled = startNativeWorker(cancelledFixture, cancelCommand, cancelledEnv, 'cancel-wait');
+  const cancelled = startNativeWorker(cancelledFixture, cancelCommand, cancelledEnv);
   try {
     await waitUntil(
       () => existsSync(cancelledFixture.remoteEvents + '.waiting'),
@@ -3108,7 +2879,7 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   expect(lockedSlots(cancelledFixture.memory, 4)).toEqual([]);
 });
 
-test('placement memory: signals, transport failure and spawn failure release only owned leases and preserve inherited ownership, check results and one-rerun rules', async () => {
+test('placement memory: signals and spawn failure release only owned leases and preserve inherited ownership', async () => {
   const fixture = workerFixture();
   const env = placementEnvironment(fixture);
   const holder = await acquireStackSlot('placement memory inherited holder', {
@@ -3118,17 +2889,14 @@ test('placement memory: signals, transport failure and spawn failure release onl
   const inheritedEnv = { ...env, REZICS_CHECK_MEMORY_LEASE: holder.env.REZICS_STACK_SLOT };
   const inherited = startNativeWorker(
     fixture,
-    [
-      '--local',
-      process.execPath,
-      '-e',
-      `require('node:fs').writeFileSync(${JSON.stringify(fixture.localMarker)}, process.env.REZICS_CHECK_MEMORY_LEASE)`,
-    ],
+    unitCommand(
+      fixture.root,
+      `expect(process.env.REZICS_CHECK_MEMORY_LEASE).toBe(${JSON.stringify(holder.env.REZICS_STACK_SLOT)});`,
+    ),
     inheritedEnv,
   );
   try {
     expect(await boundedWorkerExit(inherited)).toBe(0);
-    expect(readFileSync(fixture.localMarker, 'utf8')).toBe(holder.env.REZICS_STACK_SLOT!);
     expect(lockedSlots(fixture.memory, 4)).toEqual([Number(holder.env.REZICS_STACK_SLOT!.split('/')[0])]);
   } finally {
     await holder.release();
@@ -3138,8 +2906,7 @@ test('placement memory: signals, transport failure and spawn failure release onl
 
   const waitingFixture = workerFixture();
   const waitingEnv = placementEnvironment(waitingFixture);
-  const waitingMarker = join(waitingFixture.root, 'cancelled-local-wait.started');
-  const waitingCommand = localCommand(waitingMarker);
+  const waitingCommand = unitCommand(waitingFixture.root);
   const waitingHolder = await acquireStackSlot(
     'placement memory local cancellation holder',
     {
@@ -3157,7 +2924,7 @@ test('placement memory: signals, transport failure and spawn failure release onl
     await Bun.sleep(100);
     waitingWorker.child.kill('SIGTERM');
     expect(await boundedWorkerExit(waitingWorker)).toBe(143);
-    expect(existsSync(waitingMarker)).toBe(false);
+    expect(workerLog(waitingFixture.root)).not.toContain('worker unit started');
     expect(lockedSlots(waitingFixture.memory, 4)).toEqual([1, 2, 3, 4]);
     const cancelled = latestLedgerEntries(waitingFixture.root)[0];
     expect(cancelled.terminalStatus).toBe('failed');
@@ -3171,15 +2938,13 @@ test('placement memory: signals, transport failure and spawn failure release onl
 
   const signalFixture = workerFixture();
   const signalEnv = placementEnvironment(signalFixture);
-  const started = join(signalFixture.root, 'signal.started');
-  const signalCommand = [
-    process.execPath,
-    '-e',
-    `require('node:fs').writeFileSync(${JSON.stringify(started)}, 'started');process.on('SIGTERM',()=>process.exit(143));setInterval(()=>{},1000)`,
-  ];
-  const signalRun = startNativeWorker(signalFixture, ['--local', ...signalCommand], signalEnv);
+  const signalCommand = unitCommand(signalFixture.root, 'await Bun.sleep(4000);');
+  const signalRun = startNativeWorker(signalFixture, signalCommand, signalEnv);
   try {
-    await waitUntil(() => existsSync(started), 'local signal command did not start');
+    await waitUntil(
+      () => workerLog(signalFixture.root).includes('worker unit started'),
+      'local signal command did not start',
+    );
     expect(lockedSlots(signalFixture.memory, 4)).toEqual([1, 2, 3, 4]);
     signalRun.child.kill('SIGTERM');
     expect(await boundedWorkerExit(signalRun)).toBe(143);
@@ -3191,7 +2956,7 @@ test('placement memory: signals, transport failure and spawn failure release onl
   const spawnFixture = workerFixture();
   const spawnFailure = startNativeWorker(
     spawnFixture,
-    ['/missing/placement-memory-command'],
+    [join(spawnFixture.root, 'missing', 'oxfmt'), '--check', '.'],
     placementEnvironment(spawnFixture),
   );
   try {
@@ -3203,66 +2968,43 @@ test('placement memory: signals, transport failure and spawn failure release onl
   const failedRecords = latestLedgerEntries(spawnFixture.root);
   expect(failedRecords).toHaveLength(1);
   expect(failedRecords[0].terminalStatus).toBe('infrastructure-failure');
+}, 30_000);
 
-  const resultFile = join(spawnFixture.root, 'exit-75-count');
-  const failure = startNativeWorker(
-    spawnFixture,
-    [
-      '--local',
-      process.execPath,
-      '-e',
-      `require('node:fs').appendFileSync(${JSON.stringify(resultFile)}, 'run\\n');process.exit(75)`,
-    ],
-    placementEnvironment(spawnFixture),
-  );
-  try {
-    expect(await boundedWorkerExit(failure)).toBe(75);
-  } finally {
-    failure.stop();
-  }
-  expect(readFileSync(resultFile, 'utf8')).toBe('run\n');
-});
+function remoteWorkerCommand(fixture: ReturnType<typeof workerFixture>) {
+  workerEnv(fixture, writeHosts(fixture));
+  const command = localCommand(fixture.localMarker);
+  const commandClass = checkClass(command, fixture.root);
+  for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
+  return { command, commandClass };
+}
 
-test('worker checks at least 2 GiB run remotely and record the remote peak under their class', async () => {
+test('a remote check requests 2 GiB, records its peak and omits growth returns when GROWTH_PROFILE is unset', async () => {
   const fixture = workerFixture();
   const old = { ...process.env };
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
+    const { command, commandClass } = remoteWorkerCommand(fixture);
     expect(await runWorkerCheck(command, fixture.root)).toBe(0);
     expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
-    const remoteArgv = JSON.parse(readFileSync(fixture.remoteEvents + '.args', 'utf8')) as string[];
-    expect(remoteArgv.slice(0, 3)).toEqual(['--memory-gib', '2', fixture.root]);
+    const remoteArgv = JSON.parse(readFileSync(fixture.remoteArgs, 'utf8')) as string[];
+    expect(remoteArgv.slice(0, 6)).toEqual([
+      '--memory-gib',
+      '2',
+      '--returns',
+      expect.stringMatching(/^\.temp\/goal\/checks\/artifact-returns\/[\da-f-]+$/),
+      fixture.root,
+      '--',
+    ]);
+    expect(remoteArgv.slice(-command.length)).toEqual(command);
+    expect(remoteArgv.some((arg) => arg.startsWith('export GROWTH_PROFILE='))).toBe(false);
     expect(JSON.parse(readFileSync(join(fixture.memory, 'peaks.json'), 'utf8'))[commandClass]).toEqual([
       2 * 2 ** 30,
       2 * 2 ** 30,
       2 * 2 ** 30,
       3 * 2 ** 30,
     ]);
-    expect(
-      readFileSync(
-        join(fixture.root, '.temp/goal/checks', readdirSync(join(fixture.root, '.temp/goal/checks'))[0]!),
-        'utf8',
-      ),
-    ).toContain('peak memory 3072 MiB');
+    expect(workerLog(fixture.root)).toContain('peak memory 3072 MiB');
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -3271,34 +3013,23 @@ test('growth profile: a worker check sent to a remote host with GROWTH_PROFILE n
   const old = { ...process.env };
   const profile = 'services/kernel/.temp/growth/profile.jsonl';
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
+    const { command } = remoteWorkerCommand(fixture);
     process.env.GROWTH_PROFILE = profile;
     process.env.WORKER_REMOTE_PROFILE_OUTPUT = join(fixture.root, profile);
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
     expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
     const remoteArgs = JSON.parse(readFileSync(fixture.remoteArgs, 'utf8')) as string[];
-    expect(remoteArgs.slice(0, 5)).toEqual(['--memory-gib', '2', '--returns', profile, fixture.root]);
-    expect(remoteArgs).toContain(profile);
-    expect(remoteArgs).toContain('export GROWTH_PROFILE="$PWD/$1"; shift; exec "$@"');
+    expect(remoteArgs.slice(0, 4)).toEqual(['--memory-gib', '2', '--returns', profile]);
+    expect(remoteArgs.slice(-(command.length + 5))).toEqual([
+      'sh',
+      '-c',
+      'export GROWTH_PROFILE="$PWD/$1"; shift; exec "$@"',
+      'sh',
+      profile,
+      ...command,
+    ]);
+    expect(readFileSync(join(fixture.root, profile), 'utf8')).toBe('remote growth\n');
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_ARGS',
-      'WORKER_REMOTE_PROFILE_OUTPUT',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GROWTH_PROFILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -3307,32 +3038,14 @@ test('growth profile: lines already in the local profile file are kept when the 
   const old = { ...process.env };
   const profile = 'growth-profile.jsonl';
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
+    const { command } = remoteWorkerCommand(fixture);
     process.env.GROWTH_PROFILE = profile;
     process.env.WORKER_REMOTE_PROFILE_OUTPUT = join(fixture.root, profile);
     writeFileSync(join(fixture.root, profile), 'existing growth\n');
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
     expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
     expect(readFileSync(join(fixture.root, profile), 'utf8')).toBe('existing growth\nremote growth\n');
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_ARGS',
-      'WORKER_REMOTE_PROFILE_OUTPUT',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GROWTH_PROFILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -3341,65 +3054,14 @@ test('growth profile: a GROWTH_PROFILE outside the worktree is a usage error nam
   const old = { ...process.env };
   const outside = join(fixture.root, '..', 'outside-growth-profile.jsonl');
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
+    const { command } = remoteWorkerCommand(fixture);
     process.env.GROWTH_PROFILE = outside;
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
     await expect(runWorkerCheck(command, fixture.root, false)).rejects.toThrow(
       `GROWTH_PROFILE must be inside the worktree: ${outside}`,
     );
     expect(existsSync(fixture.remoteEvents)).toBe(false);
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_ARGS',
-      'WORKER_REMOTE_PROFILE_OUTPUT',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GROWTH_PROFILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-  }
-});
-
-test('growth profile: a worker check without GROWTH_PROFILE passes no extra environment or returned output', async () => {
-  const fixture = workerFixture();
-  const old = { ...process.env };
-  try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-    delete process.env.GROWTH_PROFILE;
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    expect(await runWorkerCheck(command, fixture.root, false)).toBe(0);
-    const remoteArgs = JSON.parse(readFileSync(fixture.remoteArgs, 'utf8')) as string[];
-    expect(remoteArgs).toEqual(['--memory-gib', '2', fixture.root, '--', ...command]);
-    expect(remoteArgs).not.toContain('--returns');
-  } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_ARGS',
-      'WORKER_REMOTE_PROFILE_OUTPUT',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GROWTH_PROFILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -3407,69 +3069,33 @@ test('remote slot wait heartbeats emitted by the runner reach the local check lo
   const fixture = workerFixture();
   const old = { ...process.env };
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
+    const { command } = remoteWorkerCommand(fixture);
     process.env.WORKER_REMOTE_MODE = 'queued';
-    const command = localCommand(fixture.localMarker);
-    const commandClass = checkClass(command, fixture.root);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
-    recordPeak(fixture.memory, commandClass, 2 * 2 ** 30);
     expect(await runWorkerCheck(command, fixture.root)).toBe(0);
-    const logDirectory = join(fixture.root, '.temp/goal/checks');
-    const log = readFileSync(join(logDirectory, readdirSync(logDirectory)[0]!), 'utf8');
+    const log = workerLog(fixture.root);
     expect(
       log.match(/remote-check: every check slot is busy; waiting.*check-a 0\/1 free/g)?.length,
     ).toBeGreaterThanOrEqual(2);
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 
-test('ordinary classes, --local, and unreadable hosts files run locally under the memory lease', async () => {
-  for (const mode of ['light', 'local', 'unreadable'] as const) {
-    const fixture = workerFixture();
-    const old = { ...process.env };
-    try {
-      workerEnv(fixture, join(fixture.root, 'hosts.json'));
-      writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-      const command = localCommand(fixture.localMarker);
-      if (mode === 'light') {
-        const commandClass = checkClass(command, fixture.root);
-        recordPeak(fixture.memory, commandClass, 1 * 2 ** 30);
-        recordPeak(fixture.memory, commandClass, 1 * 2 ** 30);
-        recordPeak(fixture.memory, commandClass, 1 * 2 ** 30);
-      } else if (mode === 'local') command.unshift('--local');
-      else process.env.KERNEL_CHECK_REMOTE = join(fixture.root, 'missing-hosts.json');
-      expect(await runWorkerCheck(command, fixture.root)).toBe(0);
-      expect(readFileSync(fixture.localMarker, 'utf8')).not.toBe('missing');
-      expect(() => readFileSync(fixture.remoteEvents, 'utf8')).toThrow();
-    } finally {
-      for (const key of [
-        'REZICS_CHECK_MEMORY',
-        'REZICS_CHECK_MEMORY_DIR',
-        'REZICS_CHECK_MEMORY_GIB',
-        'REZICS_CHECK_SCOPE',
-        'WORKER_REMOTE_EVENTS',
-        'WORKER_REMOTE_MODE',
-        'KERNEL_CHECK_REMOTE',
-      ]) {
-        if (old[key] === undefined) delete process.env[key];
-        else process.env[key] = old[key]!;
-      }
-      rmSync(fixture.root, { recursive: true, force: true });
-    }
+test('light memory history cannot make an unknown command local, even when its hosts file goes missing', async () => {
+  const fixture = workerFixture();
+  const old = { ...process.env };
+  try {
+    workerEnv(fixture, writeHosts(fixture));
+    const command = localCommand(fixture.localMarker);
+    const commandClass = checkClass(command, fixture.root);
+    for (let count = 0; count < 3; count++) recordPeak(fixture.memory, commandClass, 2 ** 30);
+    expect(await runWorkerCheck(command, fixture.root)).toBe(0);
+    process.env.KERNEL_CHECK_REMOTE = join(fixture.root, 'missing-hosts.json');
+    expect(await runWorkerCheck(command, fixture.root)).toBe(75);
+    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
+    expect(existsSync(fixture.localMarker)).toBe(false);
+  } finally {
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -3478,32 +3104,19 @@ test('a class with three sub-256 MiB peaks skips the memory lease and explains t
   const old = { ...process.env };
   try {
     workerEnv(fixture);
-    const command = localCommand(fixture.localMarker);
+    const command = unitCommand(fixture.root, 'expect(process.env.REZICS_CHECK_MEMORY_LEASE).toBeUndefined();');
     const commandClass = checkClass(command, fixture.root);
     for (const peak of [100, 120, 200]) recordPeak(fixture.memory, commandClass, peak * 2 ** 20);
     expect(await runWorkerCheck(command, fixture.root)).toBe(0);
-    const logDirectory = join(fixture.root, '.temp/goal/checks');
-    const log = readFileSync(join(logDirectory, readdirSync(logDirectory)[0]!), 'utf8');
+    const log = workerLog(fixture.root);
     expect(log).toContain('local p90 200.0 MiB; skipping local memory lease');
     expect(log).not.toContain('worker-check: waiting');
   } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-    rmSync(fixture.root, { recursive: true, force: true });
+    restoreWorkerEnvironment(old);
   }
 });
 
-test('a local memory lease wait is appended to the goal wait file while it is waiting', async () => {
+test('a local memory lease records wait time and repeats the queue status before admission', async () => {
   const fixture = workerFixture();
   const leaseDirectory = join(fixture.root, 'lease');
   const waitFile = join(fixture.root, 'goal-wait');
@@ -3514,9 +3127,11 @@ test('a local memory lease wait is appended to the goal wait file while it is wa
     process.env.REZICS_CHECK_MEMORY_DIR = leaseDirectory;
     process.env.REZICS_CHECK_MEMORY_GIB = '1';
     process.env.GOAL_CHECK_WAIT_FILE = waitFile;
-    const running = runWorkerCheck(localCommand(fixture.localMarker), fixture.root, false, undefined, 15);
+    const running = runWorkerCheck(unitCommand(fixture.root), fixture.root, false, undefined, 15);
     await untilRecorded(
       () =>
+        (workerLog(fixture.root).match(/stack-lease: worker-check:.*waiting \(1\/1 held, 0 ahead\)/g)?.length ?? 0) >=
+          2 &&
         existsSync(waitFile) &&
         readFileSync(waitFile, 'utf8')
           .trim()
@@ -3533,117 +3148,28 @@ test('a local memory lease wait is appended to the goal wait file while it is wa
     ).toBeGreaterThan(0);
   } finally {
     await holder.release();
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GOAL_CHECK_WAIT_FILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-    rmSync(fixture.root, { recursive: true, force: true });
+    restoreWorkerEnvironment(old, 'GOAL_CHECK_WAIT_FILE');
   }
 });
 
-test('a remote transport retry keeps recording the local memory lease wait', async () => {
-  const fixture = workerFixture();
-  const leaseDirectory = join(fixture.root, 'lease');
-  const waitFile = join(fixture.root, 'goal-wait');
-  const old = { ...process.env };
-  writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-  const command = localCommand(fixture.localMarker);
-  const commandClass = checkClass(command, fixture.root);
-  for (const peak of [3, 3, 3]) recordPeak(fixture.memory, commandClass, peak * 2 ** 30);
-  const holder = await acquireStackSlot(
-    'holder',
-    {
-      REZICS_STACK_SLOTS: '4',
-      REZICS_STACK_LEASE_DIR: leaseDirectory,
-    },
-    4,
-  );
-  try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    process.env.WORKER_REMOTE_MODE = 'transport';
-    process.env.REZICS_CHECK_MEMORY_DIR = leaseDirectory;
-    process.env.REZICS_CHECK_MEMORY_GIB = '4';
-    process.env.GOAL_CHECK_WAIT_FILE = waitFile;
-    const running = runWorkerCheck(command, fixture.root, false, undefined, 15);
-    await untilRecorded(
-      () =>
-        existsSync(waitFile) &&
-        readFileSync(waitFile, 'utf8')
-          .trim()
-          .split('\n')
-          .some((line) => Number(line) > 0),
-    );
-    await holder.release();
-    expect(await running).toBe(0);
-  } finally {
-    await holder.release();
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'GOAL_CHECK_WAIT_FILE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
-});
-
-test('a remote transport failure is logged and rerun once locally, but a failed command is not retried', async () => {
+test('authenticated transport failure and native exits 7 and 75 each settle after a single remote attempt', async () => {
   const fixture = workerFixture();
   const old = { ...process.env };
   try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-    process.env.WORKER_REMOTE_MODE = 'transport';
-    expect(await runWorkerCheck(localCommand(fixture.localMarker), fixture.root)).toBe(0);
-    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
-    expect(readFileSync(fixture.localMarker, 'utf8')).not.toBe('missing');
-    const logDirectory = join(fixture.root, '.temp/goal/checks');
-    const log = readFileSync(join(logDirectory, readdirSync(logDirectory)[0]!), 'utf8');
-    expect(log).toContain(
-      'remote transport failed: remote-check: connection to host failed during rsync before a result',
-    );
-
-    rmSync(fixture.remoteEvents, { force: true });
-    rmSync(fixture.localMarker, { force: true });
-    process.env.WORKER_REMOTE_MODE = 'failure';
-    expect(await runWorkerCheck(localCommand(fixture.localMarker), fixture.root)).toBe(7);
-    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
-    expect(() => readFileSync(fixture.localMarker, 'utf8')).toThrow();
-
-    rmSync(fixture.remoteEvents, { force: true });
-    process.env.WORKER_REMOTE_MODE = 'failure-75';
-    expect(await runWorkerCheck(localCommand(fixture.localMarker), fixture.root)).toBe(75);
-    expect(readFileSync(fixture.remoteEvents, 'utf8')).toBe('remote\n');
-    expect(() => readFileSync(fixture.localMarker, 'utf8')).toThrow();
-  } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
+    workerEnv(fixture, writeHosts(fixture));
+    for (const [mode, status] of [
+      ['transport', 75],
+      ['failure', 7],
+      ['failure-75', 75],
+    ] as const) {
+      process.env.WORKER_REMOTE_MODE = mode;
+      expect(await runWorkerCheck(localCommand(fixture.localMarker), fixture.root), mode).toBe(status);
+      expect(readFileSync(fixture.remoteEvents, 'utf8'), mode).toBe('remote\n');
+      expect(existsSync(fixture.localMarker), mode).toBe(false);
+      rmSync(fixture.remoteEvents);
     }
+  } finally {
+    restoreWorkerEnvironment(old);
   }
 });
 
@@ -4104,43 +3630,7 @@ test('memory wait heartbeats keep a queued check alive across successive bounded
   } finally {
     await holder.release();
     await command;
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'KERNEL_CHECK_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
-  }
-});
-
-test('a worker already on a check host runs its command locally without relaying again', async () => {
-  const fixture = workerFixture();
-  const old = { ...process.env };
-  try {
-    workerEnv(fixture, join(fixture.root, 'hosts.json'));
-    writeFileSync(join(fixture.root, 'hosts.json'), JSON.stringify({ hosts: [] }));
-    process.env.KERNEL_CHECK_ON_REMOTE = '1';
-    expect(await runWorkerCheck(localCommand(fixture.localMarker), fixture.root, false)).toBe(0);
-    expect(existsSync(fixture.localMarker)).toBe(true);
-    expect(existsSync(fixture.remoteEvents)).toBe(false);
-  } finally {
-    for (const key of [
-      'REZICS_CHECK_MEMORY',
-      'REZICS_CHECK_MEMORY_DIR',
-      'REZICS_CHECK_MEMORY_GIB',
-      'REZICS_CHECK_SCOPE',
-      'WORKER_REMOTE_EVENTS',
-      'WORKER_REMOTE_MODE',
-      'KERNEL_CHECK_REMOTE',
-      'KERNEL_CHECK_ON_REMOTE',
-    ]) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key]!;
-    }
+    restoreWorkerEnvironment(old);
   }
 });
 

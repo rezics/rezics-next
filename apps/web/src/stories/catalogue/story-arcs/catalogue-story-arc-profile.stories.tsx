@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { useMemo, useState } from 'react';

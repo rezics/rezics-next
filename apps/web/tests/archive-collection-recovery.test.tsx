@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
@@ -57,36 +58,17 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/recover-collections' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   PointerEvent: window.PointerEvent,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   InputEvent: window.InputEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => undefined,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const savedGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { ArchiveCollectionRecoveryPortContext } = await import('../src/library/archive-collection-recovery/port');
 const { PrivateArchiveCollectionRecoveryPage } = await import('../src/library/archive-collection-recovery/page');
@@ -1026,7 +1008,9 @@ test('an explicit current Type is sealed, retries its original confirmation afte
     expect(fake.calls.reviews[0]).toMatchObject({ body: { presentationKind: 'schema:Book' } });
     const sealed = view.host.querySelector('[data-recovery-presentation="sealed"]')!;
     expect(sealed.textContent).toContain('schema:Book');
-    expect(sealed.textContent).toContain(choice.releaseDigest);
+    const release = sealed.querySelector('details')!;
+    expect(release.open).toBe(false);
+    expect(release.textContent).toContain(choice.releaseDigest);
     expect(sealed.textContent).toContain(m.library_archive_recovery_presentation_source_alternative());
     await click(view.host.querySelector('input[type=checkbox]')!);
     await click(button(view.host, m.library_archive_recovery_apply_action()));
@@ -1272,10 +1256,7 @@ test('a cursor window retains eight predecessors and abandons a forward branch a
 
 afterAll(async () => {
   await setLocale(previousLocale, { reload: false });
-  for (const [key, descriptor] of savedGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.abort();
 });
 

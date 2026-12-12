@@ -1,6 +1,8 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ComponentProps } from 'react';
+import { chooseSelect } from './support/select';
 import * as start from '../.storybook/react-start';
 import { createKernelClient, type PersonalEntry } from '@rezics/client';
 import { annotationWrite, annotationIssues, renewAnnotationDraft } from '../src/library/rich-private-entry/contract';
@@ -42,25 +44,20 @@ async function reader() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/subjects/subject-1/book' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+    Event: window.Event,
+    KeyboardEvent: window.KeyboardEvent,
+    FocusEvent: window.FocusEvent,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
+    CSS: window.CSS,
+    matchMedia: window.matchMedia.bind(window),
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const exposure = await import('../src/kernel/exposure');
@@ -126,17 +123,13 @@ async function reader() {
     });
   const note = () => host.querySelector('textarea')!;
   const rank = () => host.querySelector('input[inputmode=numeric]')!;
-  const change = async (element: Element, value: string) => {
-    const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
-    const properties = (element as unknown as Record<string, { onChange: (event: unknown) => void }>)[key]!;
-    await act(async () => {
-      if (properties) properties.onChange({ currentTarget: { value } });
-      else {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')?.set?.call(element, value);
-        element.dispatchEvent(new window.Event('change', { bubbles: true }));
-      }
+  const change = (element: Element, value: string) =>
+    act(async () => {
+      const prototype =
+        element instanceof window.HTMLTextAreaElement ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
+      element.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-  };
   const reply = async (index: number, outcome: Outcome) =>
     act(async () => {
       writes[index]!.reply.resolve(outcome);
@@ -158,8 +151,7 @@ async function reader() {
     client.clear();
     allow.mockRestore();
     window.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   };
   return {
     host,
@@ -203,13 +195,14 @@ test('edit and review: exact values, native bounds, clear versus unchanged, corr
     const text = '  first line\n\n second line  \n';
     await r.change(r.note(), text);
     await r.click(m.library_annotation_review());
-    const review = r.host.querySelector('section section')!;
+    const { within } = await import('@testing-library/dom');
+    const review = within(r.host).getByRole('region', { name: m.library_annotation_review_title() });
     expect(review.textContent).toContain('Book');
-    expect(review.textContent).toContain(entry.note);
-    expect([...review.querySelectorAll('.whitespace-pre-wrap')].map((node) => node.textContent)).toEqual([
-      entry.note,
-      text,
-    ]);
+    expect(within(review).getByRole('heading', { name: m.library_rich_entry_note() })).toBeDefined();
+    const values = (label: string) =>
+      within(review).getAllByText(label, { selector: 'dt' }).map((term) => term.nextElementSibling?.textContent);
+    expect(values(m.library_annotation_received())).toContain(entry.note);
+    expect(values(m.library_annotation_proposed())).toContain(text);
     expect(review.textContent).toContain(m.library_annotation_unchanged());
     expect(r.writes).toHaveLength(0);
     await r.click(m.library_annotation_edit_note());
@@ -407,12 +400,16 @@ test('origin: diary decision and focus, independent source editing and retiremen
     expect(r.window.document.activeElement).toBe(r.diary());
     expect(r.note().value).toBe('unsent draft');
     await r.click(m.library_rich_entry_edit_source_facts());
-    const select = r.host.querySelector('select')!;
-    await r.change(select, 'clear');
+    const { within } = await import('@testing-library/dom');
+    const privacyOperation = () => {
+      const privacy = within(r.host).getByRole('group', { name: m.library_rich_entry_privacy() });
+      return within(privacy).getByRole('combobox', { name: m.library_rich_entry_field_action() });
+    };
+    await chooseSelect(privacyOperation(), m.library_rich_entry_clear_fact());
     await r.click(m.library_annotation_review());
     await r.click(m.library_annotation_discard());
     await r.click(m.library_annotation_confirm_discard());
-    expect(select.value).toBe('clear');
+    expect(privacyOperation().textContent).toContain(m.library_rich_entry_clear_fact());
     expect(r.sources).toHaveLength(0);
     await r.change(r.note(), 'another draft');
     await r.openDiary();

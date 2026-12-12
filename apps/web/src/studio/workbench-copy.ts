@@ -17,9 +17,7 @@ const en = {
   draftFilter: 'Filter draft titles on this page',
   noMatchingDrafts: 'No drafts on this page match.',
   publication: 'Prepare and publish',
-  workDetails: 'About this workspace',
   chapter: 'Chapter draft',
-  article: 'Article draft',
   column: 'Column',
 };
 export const workbenchCopy: Record<Locale, typeof en> = {
@@ -38,9 +36,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: '篩選此頁的草稿標題',
     noMatchingDrafts: '此頁沒有符合的草稿。',
     publication: '準備與發布',
-    workDetails: '關於此工作區',
     chapter: '章節草稿',
-    article: '文章草稿',
     column: '專欄',
   },
   'zh-Hans': {
@@ -57,9 +53,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: '筛选此页的草稿标题',
     noMatchingDrafts: '此页没有匹配的草稿。',
     publication: '准备与发布',
-    workDetails: '关于此工作区',
     chapter: '章节草稿',
-    article: '文章草稿',
     column: '专栏',
   },
   ja: {
@@ -77,9 +71,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: 'このページの下書きをタイトルで絞り込む',
     noMatchingDrafts: 'このページに一致する下書きはありません。',
     publication: '公開の準備',
-    workDetails: 'このワークスペースについて',
     chapter: '章の下書き',
-    article: '記事の下書き',
     column: '連載',
   },
   ko: {
@@ -98,9 +90,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: '이 페이지의 초안을 제목으로 필터링',
     noMatchingDrafts: '이 페이지에 일치하는 초안이 없습니다.',
     publication: '공개 준비 및 게시',
-    workDetails: '이 작업 공간 정보',
     chapter: '장 초안',
-    article: '글 초안',
     column: '연재',
   },
   de: {
@@ -119,9 +109,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: 'Entwurfstitel auf dieser Seite filtern',
     noMatchingDrafts: 'Auf dieser Seite gibt es keine passenden Entwürfe.',
     publication: 'Vorbereiten und veröffentlichen',
-    workDetails: 'Über diesen Arbeitsbereich',
     chapter: 'Kapitelentwurf',
-    article: 'Artikelentwurf',
     column: 'Kolumne',
   },
   fr: {
@@ -140,9 +128,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: 'Filtrer les titres des brouillons sur cette page',
     noMatchingDrafts: 'Aucun brouillon de cette page ne correspond.',
     publication: 'Préparer et publier',
-    workDetails: 'À propos de cet espace',
     chapter: 'Brouillon de chapitre',
-    article: 'Brouillon d’article',
     column: 'Chronique',
   },
   es: {
@@ -161,9 +147,7 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     draftFilter: 'Filtrar los títulos de los borradores de esta página',
     noMatchingDrafts: 'No hay borradores que coincidan en esta página.',
     publication: 'Preparar y publicar',
-    workDetails: 'Acerca de este espacio',
     chapter: 'Borrador del capítulo',
-    article: 'Borrador del artículo',
     column: 'Columna',
   },
 };

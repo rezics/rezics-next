@@ -31,9 +31,10 @@ test('account components plan nothing without a page account', () => {
   expect(planReads(platformRegistry, document, { subject: null, account: null })).toEqual({ reads: {}, nodes: {} });
 });
 
+const errors = (type: string, props: Record<string, unknown>) =>
+  validateComposition(platformRegistry, page(node(type, 'n', props)));
+
 test('a document cannot fix an account handle or a continuation cursor', () => {
-  const errors = (type: string, props: Record<string, unknown>) =>
-    validateComposition(platformRegistry, page(node(type, 'n', props)));
   expect(errors('AccountIdentity', { handle: 'agent_1' })).toEqual([
     { pointer: '/content/0/props/handle', code: 'invalid' },
   ]);
@@ -49,8 +50,6 @@ test('a document cannot fix an account handle or a continuation cursor', () => {
 });
 
 test('account page reads enforce each standalone page limit', () => {
-  const errors = (type: string, props: Record<string, unknown>) =>
-    validateComposition(platformRegistry, page(node(type, 'n', props)));
   expect(errors('AccountThreads', { threadKind: 'discussion', limit: 21 })).toEqual([
     { pointer: '/content/0/props/limit', code: 'limit' },
   ]);

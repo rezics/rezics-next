@@ -169,7 +169,7 @@ async function buildBrowserBundle() {
           ),
           cover ? React.createElement(CoverViewer, {
             subject, cover, src: coverSrc,
-            labels: { title: value.title || 'A cover title', via: 'via', close: 'Close cover' },
+            labels: { title: value.title || 'A cover title', via: 'via', close: 'Close cover', unavailable: 'Image unavailable' },
             open, onOpenChange: setOpen,
           }) : null,
         );
@@ -578,10 +578,19 @@ test('one mounted Cover, MediaImage and CoverViewer journey retires changed sour
     await failedViewer.waitFor();
     await viewerRequest;
     await failedViewer.locator('[data-slot="cover-viewer-image"]').waitFor({ state: 'detached' });
-    expect(await failedViewer.locator('[data-slot="cover-viewer-image"]').count()).toBe(0);
+    await failedViewer.getByText('Image unavailable').waitFor();
     expect(await failedViewer.getByText(/rights holder/i).count()).toBe(0);
     await failedViewer.getByRole('button', { name: 'Close cover' }).click();
     await failedViewer.waitFor({ state: 'detached' });
+
+    outcomes.delete('viewer-failure');
+    await page.getByRole('button', { name: 'Open cover' }).click();
+    const retried = failedViewer.getByRole('img', { name: 'Viewer failure' });
+    await retried.waitFor();
+    await retried.evaluate((image: HTMLImageElement) => image.decode());
+    await failedViewer.getByText('viewer-failure rights holder').waitFor();
+    expect(await failedViewer.getByText('Image unavailable').count()).toBe(0);
+    await failedViewer.getByRole('button', { name: 'Close cover' }).click();
 
     // No kernel or session read is part of the shared image and viewer lifecycle.
     expect(externalRequests.filter((url) => /\/v\d+\/|session/i.test(url))).toEqual([]);
@@ -589,7 +598,7 @@ test('one mounted Cover, MediaImage and CoverViewer journey retires changed sour
       await page.evaluate(
         () => (window as Window & { lifetimeStats: { activations: number } }).lifetimeStats.activations,
       ),
-    ).toBe(3);
+    ).toBe(4);
   } finally {
     await page.close();
   }

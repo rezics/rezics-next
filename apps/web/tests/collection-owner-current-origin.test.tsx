@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -50,8 +51,8 @@ mock.module('@tanstack/react-start', () => ({
       },
       handler<T extends (...args: never[]) => unknown>(handler: T): T {
         const delegate = original.handler(handler);
-        return ((input?: { data?: unknown; headers?: HeadersInit }) => {
-          if (validate?.name === 'expectedSubject') {
+        const callServer = (input?: { data?: unknown; headers?: HeadersInit }) => {
+          if (validate && Object.is(callServer, readViewerExposure)) {
             const call = {
               ...deferred<{ subject: string | null; admitted: string[] }>(),
               expected: validate(input?.data) as string,
@@ -59,12 +60,12 @@ mock.module('@tanstack/react-start', () => ({
             exposures.push(call);
             return call.promise;
           }
-          if (validate?.name === 'publicationAddress') {
+          if (validate && Object.is(callServer, readCollectionPublication)) {
             const call = { ...deferred<PublicationPage>(), address: validate(input?.data) as PublicationAddress };
             publicationReads.push(call);
             return call.promise;
           }
-          if (validate?.name === 'publicationInput') {
+          if (validate && Object.is(callServer, publishSelectedCollection)) {
             const call = {
               ...deferred<PublicationResult>(),
               input: validate(input?.data) as PublicationInput,
@@ -74,7 +75,8 @@ mock.module('@tanstack/react-start', () => ({
             return call.promise;
           }
           return delegate(input as never);
-        }) as T;
+        };
+        return callServer as T;
       },
     };
     return chain;
@@ -101,32 +103,24 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/collections/alpha/rule' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
+const restoreDomGlobals = installReactGlobals(window, {
   Document: window.Document,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { readViewerExposure, viewerExposureLifetime, viewerExposureQuery } =
+  await import('../src/kernel/viewer-exposure');
 const { CollectionRuleCurrent } = await import('../src/library/collection-rule-current');
 const { CollectionPublicationPage } = await import('../src/library/collection-publication-page');
 const { unavailableRuleChoices } = await import('../src/library/collection-rule-read');
-const { collectionPublicationQuery } = await import('../src/library/collection-publication');
+const { collectionPublicationQuery, readCollectionPublication, publishSelectedCollection } =
+  await import('../src/library/collection-publication');
 const { publicationExample } = await import('../src/kernel/fake/collection-publication');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -135,10 +129,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   setLocale(oldLocale, { reload: false });
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 const session = (subject = 'alice', csrfToken = 'csrf-one') => ({ state: 'signed-in', subject, csrfToken });
@@ -282,6 +273,11 @@ const settle = <T,>(call: ReturnType<typeof deferred<T>>, result: T) =>
     await tick();
   });
 
+function editText(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+  input.dispatchEvent(new window.Event('input', { bubbles: true }) as unknown as Event);
+}
+
 const dispatchSubmit = (form: HTMLFormElement) =>
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 const complete = (input: PublicationInput): PublicationResult => ({
@@ -399,6 +395,7 @@ describe('Complete saved rule and selected Publication owner authority preserves
   test('new rule hydration keeps ready native definitions through current viewer admission', async () => {
     const h = await mounted();
     const page = rule('alice', null);
+    if (page.state !== 'new') throw new Error('Expected new Collection rule');
     page.choices.release = { state: 'ready', digest: 'active-release', profiles: [] };
     try {
       await h.render(
@@ -409,7 +406,6 @@ describe('Complete saved rule and selected Publication owner authority preserves
       expect(h.host.querySelector('form')).not.toBeNull();
       expect(h.host.querySelector<HTMLInputElement>('input[required]')).not.toBeNull();
       expect(h.host.textContent).not.toContain(m.condition_metadata_unavailable());
-      expect(h.host.textContent).toContain('active-release');
       expect(ruleReads).toHaveLength(0);
     } finally {
       await h.close();
@@ -430,7 +426,7 @@ describe('Complete saved rule and selected Publication owner authority preserves
         await h.authorize();
         if (collectionId === null) {
           const input = h.host.querySelector<HTMLInputElement>('input[required]')!;
-          await h.perform(() => handler(input, 'onChange')({ currentTarget: { value: 'Exact private title' } }));
+          await h.perform(() => editText(input, 'Exact private title'));
         }
         await h.submit();
         const original = structuredClone(ruleWrites[0]!.input);
@@ -467,7 +463,14 @@ describe('Complete saved rule and selected Publication owner authority preserves
         expect(ruleWrites).toHaveLength(2);
         expect(ruleWrites[1]!.input).toEqual(original);
         expect(ruleWrites[1]!.csrf).toBe('csrf-one');
-        await settle(ruleWrites[1]!, { ok: true, id: 'alpha' });
+        await settle(ruleWrites[1]!, { ok: false, reason: 'conflict' });
+        await h.perform(() => h.button(m.library_collection_reload()).click());
+        await settle(ruleReads[1]!, rule('alice', collectionId, 22));
+        await h.submit();
+        expect(ruleWrites[2]!.input.idempotencyKey).not.toBe(original.idempotencyKey);
+        if (collectionId) expect(ruleWrites[2]!.input.revision).toBe(22);
+        else expect(ruleWrites[2]!.input.title).toBe('Exact private title');
+        await settle(ruleWrites[2]!, { ok: true, id: 'alpha' });
         expect(h.host.querySelector('a[href$="/alpha"]')).not.toBeNull();
       } finally {
         await h.close();
@@ -483,10 +486,10 @@ describe('Complete saved rule and selected Publication owner authority preserves
       );
       await h.authorize();
       const input = () => h.host.querySelector<HTMLInputElement>('input[maxlength="1000"]')!;
-      await h.perform(() => handler(input(), 'onChange')({ currentTarget: { value: 'old' } }));
+      await h.perform(() => editText(input(), 'old'));
       await h.perform(() => h.button(m.search_apply()).click());
       expect(choices[0]!.q).toBe('old');
-      await h.perform(() => handler(input(), 'onChange')({ currentTarget: { value: 'latest' } }));
+      await h.perform(() => editText(input(), 'latest'));
       const privateChoices = unavailableRuleChoices();
       privateChoices.labels = {
         state: 'ready',
@@ -510,7 +513,7 @@ describe('Complete saved rule and selected Publication owner authority preserves
       expect(h.host.textContent).toContain('Rejected old label');
       const more = handler(h.button(m.library_label_more()), 'onClick');
       await h.perform(() => {
-        handler(input(), 'onChange')({ currentTarget: { value: 'newest' } });
+        editText(input(), 'newest');
         more();
         expect(choices).toHaveLength(4);
       });
@@ -596,6 +599,31 @@ describe('Complete saved rule and selected Publication owner authority preserves
     }
   });
 
+  test('Changing publication address retires selection, pending reads and queued confirmation', async () => {
+    const h = await mounted();
+    const first = { id: 'alpha' };
+    const next = { id: 'beta', cursor: 'page-b' };
+    try {
+      await h.render(<CollectionPublicationPage address={first} />);
+      await h.authorize();
+      await h.render(<CollectionPublicationPage address={next} />);
+      await settle(publicationReads[1]!, publication('alice', next));
+      await select(h);
+      const publish = handler(h.button(m.library_publication_publish()), 'onClick');
+      await h.render(<CollectionPublicationPage address={first} />);
+      await h.perform(() => publish());
+      expect(publicationWrites).toHaveLength(0);
+      await settle(publicationReads[0]!, publication('alice', first, 'csrf-one', 90));
+      expect(checkboxes(h.host)).toHaveLength(0);
+      await settle(publicationReads[2]!, publication('alice', first, 'csrf-one', 22));
+      expect(checkboxes(h.host).length).toBeGreaterThan(0);
+      expect(checkboxes(h.host).every((box) => !box.checked)).toBe(true);
+      expect(publicationReads).toHaveLength(3);
+    } finally {
+      await h.close();
+    }
+  });
+
   test('B publication remains usable during unresolved A; pre-commit session error, sign-out and ABA permanently retire A callbacks and late results', async () => {
     const h = await mounted();
     try {
@@ -605,7 +633,7 @@ describe('Complete saved rule and selected Publication owner authority preserves
       await select(h);
       const oldPublish = handler(h.button(m.library_publication_publish()), 'onClick');
       const oldReload = handler(h.button(m.library_collection_reload()), 'onClick');
-      await h.perform(() => oldPublish());
+      await h.perform(() => h.button(m.library_publication_publish()).click());
       await h.perform(() => {
         const query = h.client.getQueryCache().find({ queryKey: sessionQuery.queryKey, exact: true })!;
         query.setState({ status: 'error', error: new Error('Session failed with old data retained') });

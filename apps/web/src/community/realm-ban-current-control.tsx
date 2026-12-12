@@ -172,7 +172,7 @@ export function RealmBanCurrentControl({
           </Button>
         ) : null}
       </div>
-      {selection ? (
+      {selection && result?.state !== 'current' && result?.state !== 'absent' ? (
         <p className="text-sm [overflow-wrap:anywhere]">
           <bdi>{selection.accountId}</bdi>
         </p>
@@ -213,8 +213,7 @@ export function RealmBanCurrentControl({
               <h4 id={`${id}-unban`} className="font-medium">
                 {m.realm_bans_unban_confirm()}
               </h4>
-              <bdi>{confirmation.input.accountId}</bdi>
-              <RealmBanCurrentObservationView observation={confirmation} />
+              <RealmBanEpisodeView ban={confirmation.ban} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -255,9 +254,7 @@ export function RealmBanCurrentObservationView({ observation }: { observation: R
   if (observation.state === 'absent')
     return (
       <div className="space-y-3">
-        {observation.account ? (
-          <RealmBanIdentity accountId={observation.input.accountId} identity={observation.account} />
-        ) : null}
+        <RealmBanIdentity accountId={observation.input.accountId} identity={observation.account} />
         <p>{m.realm_bans_inspect_absent()}</p>
       </div>
     );
@@ -270,7 +267,6 @@ export function RealmBanCurrentObservationView({ observation }: { observation: R
       <RealmBanEpisodeView ban={ban} includeAccount={false} />
       <RealmBanNativeAdvice ban={ban} realmId={observation.input.realmId} />
       <p>{m.realm_bans_active()}</p>
-      <p>{m.realm_bans_help()}</p>
     </div>
   );
 }

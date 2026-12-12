@@ -1,9 +1,17 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
-import { current, id, identity, later, ready, selected } from '../src/stories/exact-revision/fixture';
+import {
+  current,
+  id,
+  identity,
+  later,
+  ready,
+  selected,
+} from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import type { PageAuthor } from '../src/identity/read';
 
@@ -13,28 +21,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/thread' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const requests: Request[] = [];
 const pending: ((response: Response) => void)[] = [];
@@ -153,10 +144,7 @@ const entry = (number: number) => (
 
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 
@@ -235,11 +223,10 @@ describe('Complete accessible immutable historical reading controls', () => {
           ['ltr', identity.revisionId],
         ]);
         expect(reader.querySelector('a')?.getAttribute('href')).toBe(
-          `${threadLocation('en', ready.thread)}#post-${selected.id}`,
+          threadLocation('en', ready.thread, undefined, selected.id),
         );
         expect(reader.querySelector('h1')?.textContent).toBe(m.exact_revision_heading());
-        expect(reader.textContent).toContain(m.exact_revision_read_only());
-        const licence = reader.querySelector('[data-slot="collapsible"] > p')!;
+        const licence = [...reader.querySelectorAll('p')].find((line) => line.textContent?.includes(selected.licence))!;
         expect(licence.textContent).toContain(selected.licence);
         expect(licence.closest('[data-slot="collapsible-content"], details')).toBeNull();
       }

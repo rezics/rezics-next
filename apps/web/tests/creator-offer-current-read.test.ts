@@ -1,7 +1,13 @@
 import { beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 import type { EditionMetadata } from '../src/content-editions/edition-api';
-import { configuredPriceExample, creatorOfferFixture } from '../src/kernel/fake/creator-offers';
+import { subjectOfferFixture, subjectOffersStoryPage } from '../src/kernel/fake/subject-offers';
+import {
+  configuredPriceExample,
+  creatorOfferFixture,
+  creatorOffersStoryPage,
+  setCreatorOffersStory,
+} from '../src/kernel/fake/creator-offers';
 import * as sessionState from '../src/session/state';
 
 const edition: EditionMetadata = {
@@ -24,7 +30,12 @@ let preparations = 0;
 let identities = 0;
 let responseHeaders = new Headers();
 
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({
+    server: (handler: (...args: never[]) => unknown) => ({ client: () => handler }),
+  }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
@@ -61,6 +72,8 @@ mock.module('cloudflare:workers', () => ({
   },
 }));
 const { readCreatorOfferEditor, readCreatorOffers } = await import('../src/routes/-creator-offer-read');
+const { readSubjectOffers } = await import('../src/checkout/subject-offers');
+const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
 const { viewerCredential } = await import('../src/session/request');
 
 beforeEach(() => {
@@ -203,5 +216,50 @@ test('healthy default creator reads share one current credential and native priv
     expect(responseHeaders.get('x-robots-tag')).toBe('noindex, nofollow');
   } finally {
     transport.mockRestore();
+  }
+});
+
+test('private and public offer windows use the current account and keep their own limits when pricing rules are unavailable', async () => {
+  const subjectId = subjectOfferFixture.targetSubjectId;
+  const publicPage = subjectOffersStoryPage('long-title');
+  if (publicPage.kind !== 'ready') throw new Error('Expected visible offer');
+  const { offers, projectionState, next } = publicPage;
+  const calls: Request[] = [];
+  const recorded = createStoryRecordedKernelFetch();
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const call = new Request(input, init);
+    calls.push(call);
+    const path = new URL(call.url).pathname;
+    if (path === '/v1/platform/exposure') return Response.json({ admitted: ['selling', 'purchases'] });
+    if (path === `/v1/subjects/${subjectId}/offers`) return Response.json({ offers, projectionState, next });
+    return recorded(input, init);
+  });
+  setCreatorOffersStory('long-title');
+  try {
+    const data = await readCreatorOffers({ data: {} });
+    expect(data.page).toEqual(creatorOffersStoryPage('long-title'));
+    expect(data.schema).toBeNull();
+    expect(data.selling).toBe(true);
+    currentRequest = request();
+    preparation = 'active';
+    expect(await readSubjectOffers({ data: { subjectId, locale: 'en', credentialMode: 'session' } })).toEqual(
+      publicPage,
+    );
+    expect(
+      calls.map((call) => [
+        new URL(call.url).pathname,
+        new URL(call.url).searchParams.get('limit'),
+        call.headers.get('authorization'),
+      ]),
+    ).toEqual([
+      ['/v1/platform/exposure', null, 'Bearer current-seller-1'],
+      ['/v1/offers', '20', 'Bearer current-seller-1'],
+      ['/v1/commerceMoney', null, 'Bearer current-seller-1'],
+      [`/v1/subjects/${subjectId}/offers`, '10', 'Bearer current-seller-2'],
+    ]);
+    expect(calls.every((call) => call.method === 'GET' && call.cache === 'no-store')).toBe(true);
+  } finally {
+    transport.mockRestore();
+    setCreatorOffersStory();
   }
 });

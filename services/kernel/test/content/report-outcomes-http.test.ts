@@ -1,17 +1,15 @@
+import { moderationBearers, moderationRequests, moderationScopes } from './support/moderation-http.ts';
 import { eraseAccountNoticesPage, type NoticeErasureCursor } from '../../src/content/notices.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { normalizeDocument } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import resourceRoles from '../../src/access/resource-roles.json';
-import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { contentEffects } from '../../src/content/relays.ts';
@@ -22,64 +20,25 @@ import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.
 
 const routeKey = new Uint8Array(32).fill(17);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(18)]]) };
-const snapshot = (text: string) =>
-  normalizeDocument({
-    version: 'rezics-document-v1',
-    profile: 'text',
-    doc: {
-      type: 'doc',
-      content: [{ type: 'paragraph', attrs: { id: 'decision-paragraph' }, content: [{ type: 'text', text }] }],
-    },
-  });
 
 describe('report outcomes through HTTP and committed effects', () => {
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
-  let app: ReturnType<typeof createKernel>;
-  const credentials = new Map<string, string>();
+  let call: ReturnType<typeof moderationRequests>['call'];
+  let create: ReturnType<typeof moderationRequests>['create'];
+  let credentials: Map<string, string>;
   const placeId = GLOBAL_CONTEXT;
   let boardId: string;
   const reason = { reason: 'Policy violation' };
 
   beforeAll(async () => {
     db = await openGrowthDatabase();
-    fixture = await standingFixture([
-      'realm:read',
-      'realm:manage',
-      'realm:ban',
-      'realm:publish',
-      'realm:participate',
-      'realm:join',
-      'realm:create',
-      'account:read',
-      'account:update',
-      'moderation:read_reports',
-    ]);
-    const catalogue = resourceRoleCatalogue(fixture.access);
-    if (!catalogue) throw new Error('Fixture Access has no resource role catalogue');
-    const roles = catalogue.roles as Map<string, readonly string[]>;
-    for (const [role, actions] of Object.entries(resourceRoles.roles))
-      if (role.startsWith('community.realm.')) roles.set(role, actions);
-    (catalogue.types as Map<string, Readonly<{ owner?: string; standing: readonly string[] }>>).set(
-      'community.realm',
-      resourceRoles.types['community.realm'],
+    fixture = await standingFixture(
+      [...moderationScopes, 'realm:create', 'account:update', 'moderation:read_reports'],
+      db.pool,
     );
-    await fixture.reset();
-    const authenticate = fixture.access.authenticate;
-    let issued = '';
-    fixture.access.authenticate = (token, boundary) => {
-      issued = token;
-      return authenticate(token, { ...boundary, pool: db.pool });
-    };
-    try {
-      for (const id of [fixture.actor, fixture.principal, fixture.recipient]) {
-        await fixture.context(id);
-        credentials.set(id, issued);
-      }
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
-    app = createKernel({
+    credentials = await moderationBearers(fixture, 'realm');
+    const app = createKernel({
       pool: db.pool,
       routeKey,
       tokens,
@@ -91,56 +50,14 @@ describe('report outcomes through HTTP and committed effects', () => {
         "SELECT board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='discussion'",
       )
     ).rows[0]!.board_id;
+    ({ call, create } = moderationRequests(app, fixture.actor, credentials));
     await fixture.grant(fixture.actor, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
     await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
-    // Author erasure initiation requires the initiator's own account read as well as post:erase.
-    await fixture.grant(fixture.actor, 'account:read', {
-      route: routeOf(fixture.actor)!,
-      id: fixture.actor,
-    });
   });
   afterAll(async () => {
     await fixture?.close();
     await db?.close();
   });
-
-  async function call(
-    method: string,
-    path: string,
-    body?: unknown,
-    key: string = randomUUID(),
-    account: string | null = fixture.actor,
-  ) {
-    const response = await app.handle(
-      new Request(`http://kernel.test${path}`, {
-        method,
-        headers: {
-          ...(account === null ? {} : { authorization: `Bearer ${credentials.get(account)}` }),
-          ...(method === 'POST' ? { 'idempotency-key': JSON.stringify(key) } : {}),
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-    );
-    return { response, body: await response.json() };
-  }
-  async function create(text = 'Authored erasure sentinel', targetPlace: string = placeId, key?: string) {
-    const result = await call(
-      'POST',
-      '/v1/threads',
-      {
-        title: 'Erasure title sentinel',
-        body: snapshot(text),
-        licence: 'MIT',
-        subjectIds: [],
-        placeId: targetPlace,
-        visibility: 'published',
-      },
-      key,
-    );
-    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
-    return result.body.thread;
-  }
 
   async function report(target: { kind: 'thread' | 'post'; id: string }, account = fixture.actor) {
     await fixture.grant(account, 'report:create', { route: routeOf(target.id)!, id: target.id });
@@ -256,7 +173,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     await expect(
       db.admin.query("UPDATE content.report SET outcome='actioned' WHERE route=$1 AND report_id=$2", [routeOf(id), id]),
     ).rejects.toThrow();
-    const operation = openApiDocument(app).paths?.['/v1/reports/{id}:dismiss']?.post;
+    const operation = committedOpenApi().paths?.['/v1/reports/{id}:dismiss']?.post;
     expect(operation?.operationId).toBe('report.dismiss');
   });
   test('only the current reporter with write authority can withdraw their exact pending report', async () => {

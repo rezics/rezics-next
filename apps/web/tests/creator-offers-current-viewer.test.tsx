@@ -1,4 +1,5 @@
-import { chooseSelect } from './select-interaction';
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -131,26 +132,16 @@ async function mounted() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/creator/offers' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { CreatorOffersCurrent, CreatorOfferEditorCurrent } = await import('../src/checkout/creator-offers-current');
@@ -288,7 +279,10 @@ async function mounted() {
   };
   const oldSubmit = () => {
     const form = host.querySelector('form')!;
-    const key = Object.getOwnPropertyNames(form).find((name) => name.startsWith('__reactProps$'))!;
+    // Happy DOM proxies form keys. Retain this visit's handler for replay after the form is disconnected.
+    const key = Object.getOwnPropertyNames(form.querySelector('button')!).find((name) =>
+      name.startsWith('__reactProps$'),
+    )!;
     return (form as unknown as Record<string, { onSubmit(event: { preventDefault(): void }): void }>)[key]!.onSubmit;
   };
   return {
@@ -313,10 +307,7 @@ async function mounted() {
       spies.forEach((spy) => spy.mockRestore());
       host.remove();
       await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

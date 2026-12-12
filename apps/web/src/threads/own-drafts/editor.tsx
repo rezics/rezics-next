@@ -163,8 +163,6 @@ export function OwnDraftEditor({
           ].join(' · '),
           postId: entry.id,
           threadId: entry.threadId,
-          language: entry.language,
-          licence: entry.licence,
           subjectIds: entry.subjectIds,
         }}
         inspectionAdmission={{ authority, current }}
@@ -181,34 +179,32 @@ export function OwnDraftEditor({
           onAcknowledged(lastAction.current, submittedTitle);
         }}
       />
-      <div className="mt-3 min-w-0 space-y-3">
-        <p className="text-sm text-muted-foreground">{m.own_drafts_write_recovery_hint({}, { locale })}</p>
-        {uncertain ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
-              disabled={readback === 'reading'}
-              onClick={readCurrent}
-            >
-              {m.own_drafts_readback({}, { locale })}
-            </Button>
-            {readback === 'reading' ? (
-              <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p>
-            ) : readback && typeof readback.result === 'object' ? (
-              <OwnDraftCurrentPost
-                readback={readback.result}
-                visitKey={JSON.stringify([readVisit, readback.sequence, entry.id, readback.result.revision])}
-                locale={locale}
-                current={() => !uncertain.aborted && readSequence.current === readback.sequence && current()}
-              />
-            ) : readback ? (
-              <p role="status">{m.thread_edit_current_unavailable({}, { locale })}</p>
-            ) : null}
-          </>
-        ) : null}
-      </div>
+      {uncertain ? (
+        <div className="mt-3 min-w-0 space-y-3">
+          <p className="text-sm text-muted-foreground">{m.own_drafts_write_recovery_hint({}, { locale })}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+            disabled={readback === 'reading'}
+            onClick={readCurrent}
+          >
+            {m.own_drafts_readback({}, { locale })}
+          </Button>
+          {readback === 'reading' ? (
+            <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p>
+          ) : readback && typeof readback.result === 'object' ? (
+            <OwnDraftCurrentPost
+              readback={readback.result}
+              visitKey={JSON.stringify([readVisit, readback.sequence, entry.id, readback.result.revision])}
+              locale={locale}
+              current={() => !uncertain.aborted && readSequence.current === readback.sequence && current()}
+            />
+          ) : readback ? (
+            <p role="status">{m.thread_edit_current_unavailable({}, { locale })}</p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -3,8 +3,8 @@ import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../../.storybook/react-start';
-import { current, selected, later } from '../../src/stories/exact-revision/fixture';
-import { currentHistoryEnvelope } from '../../src/stories/post-history-current-fixture';
+import { current, selected, later } from '../../src/stories/community/publishing-and-revisions/exact-revision/fixture';
+import { currentHistoryEnvelope } from '../../src/stories/community/publishing-and-revisions/post-history-current-fixture';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))

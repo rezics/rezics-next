@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
@@ -11,6 +12,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
+import { m } from '../src/paraglide/messages.js';
 import { musicLocationExample } from '../src/features/catalogue/music-location-reader/examples';
 import type {
   MusicLocationAddress,
@@ -46,23 +48,13 @@ async function mount() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.example/en/subjects/location/harbour-hall' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
@@ -92,10 +84,7 @@ async function mount() {
       await act(async () => root.unmount());
       client.clear();
       host.remove();
-      for (const [key, value] of previous) {
-        if (value) Object.defineProperty(globalThis, key, value);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       await window.happyDOM.close();
     },
   };
@@ -119,23 +108,21 @@ test('ordinary overview separates a failed stream from accepted rows and retries
     );
     await ui.click('In area');
     expect(ui.host.querySelector('[data-slot="music-location-selected"]')?.textContent).toContain('In area');
-    expect(ui.host.querySelector('[data-slot="music-location-accepted"]')?.textContent).toContain(
-      'Last accepted reading',
-    );
+    expect(ui.host.textContent).toContain(m.music_location_retained_help());
     expect(ui.host.textContent).toContain('Harbour concert');
     expect(calls[0]).toEqual({ ...fixture.address, stream: 'out:schema:containedInPlace', session: 'session:first' });
     await ui.click('In area'); // Disabled while pending: no second dispatch.
     expect(calls).toHaveLength(1);
     await act(async () => finish({ ok: false, reason: 'unavailable' }));
-    expect(ui.host.textContent).not.toContain('No readable relationships');
-    expect(ui.button('Previous accepted address').disabled).toBe(true);
+    expect(ui.host.textContent).not.toContain(m.music_location_empty());
+    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
     expect(ui.host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('In area');
     expect([...ui.host.querySelectorAll('button')].some((node) => node.textContent === 'Next page')).toBe(false);
-    await ui.click('Retry this exact request');
+    await ui.click(m.music_location_retry());
     expect(calls[1]).toEqual(calls[0]);
     expect(ui.host.textContent).toContain('North Shore');
     expect(ui.host.textContent).not.toContain('Harbour concert');
-    expect(ui.host.textContent).not.toContain('Last accepted reading');
+    expect(ui.host.textContent).not.toContain(m.music_location_retained_help());
   } finally {
     await ui.close();
   }
@@ -158,26 +145,26 @@ test('More, Previous and Start read only chosen opaque addresses, including exac
     const failed = { ...fixture.address, stream: venue.stream!.key, cursor: venue.next!, session: 'session:seed' };
     expect(calls).toEqual([failed]);
     fail = false;
-    await ui.click('Retry this exact request');
+    await ui.click(m.music_location_retry());
     expect(calls[1]).toEqual(failed);
-    await ui.click('Previous accepted address');
+    await ui.click(m.music_location_previous());
     expect(calls[2]).toEqual({ ...fixture.address, stream: venue.stream!.key });
-    expect(ui.button('Previous accepted address').disabled).toBe(true);
+    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
     for (let index = 0; index < 10; index++) await ui.click('Next page');
     const retained = calls.slice(-8);
     for (let index = 6; index >= 0; index--) {
-      await ui.click('Previous accepted address');
+      await ui.click(m.music_location_previous());
       expect(calls.at(-1)).toEqual(retained[index]);
     }
-    expect(ui.button('Previous accepted address').disabled).toBe(true);
-    expect(ui.host.textContent).toContain('earliest retained address');
+    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
+    expect(ui.host.textContent).toContain(m.music_location_boundary());
     const count = calls.length;
-    await ui.click('Previous accepted address');
+    await ui.click(m.music_location_previous());
     expect(calls).toHaveLength(count);
-    await ui.click('Start of selected relationship');
+    await ui.click(m.music_location_start());
     expect(calls.at(-1)).toEqual({ ...fixture.address, stream: venue.stream!.key, session: `session:${count}` });
-    expect(ui.button('Previous accepted address').disabled).toBe(true);
-    expect(ui.host.textContent).not.toContain('earliest retained address');
+    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
+    expect(ui.host.textContent).not.toContain(m.music_location_boundary());
   } finally {
     await ui.close();
   }
@@ -219,10 +206,10 @@ test('stale current-Subject recovery reloads the route and preserves its full re
     await act(async () => router.load());
     await ui.render(<RouterProvider router={router} />);
     await ui.click('Venue for');
-    expect(ui.host.textContent).toContain('The Subject changed');
+    expect(ui.host.textContent).toContain(m.music_location_changed());
     expect(ui.host.querySelector('a')).toBeNull();
     expect([...ui.host.querySelectorAll('button')].some((node) => node.textContent?.includes('Retry'))).toBe(false);
-    await ui.click('Refresh current Subject');
+    await ui.click(m.music_location_refresh());
     expect(loads).toBe(2);
     expect(router.state.location.href).toBe(url);
     expect(calls.at(-1)?.revision).toBe(2);
@@ -248,12 +235,13 @@ test('a refreshed stream must be newly admitted; invalid addresses expose explic
       <MusicLocationReader {...props} initial={undefined} restoreStream="out:retired-property" transport={transport} />,
     );
     expect(calls).toHaveLength(1);
-    expect(ui.host.textContent).toContain('requested relationship is no longer available');
+    expect(ui.host.textContent).toContain(m.music_location_invalid());
     expect(ui.host.querySelector('a')).toBeNull();
-    await ui.click('Read current relationship choices');
+    await ui.click(m.music_location_choices());
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(fixture.address);
-    expect(ui.host.textContent).toContain('Accepted reading');
+    expect(ui.host.querySelector('[role="alert"]')).toBeNull();
+    expect(ui.host.querySelector('section[aria-label="' + m.music_location_accepted() + '"]')).toBeTruthy();
   } finally {
     await ui.close();
   }
@@ -354,7 +342,7 @@ test('A/B/A sources, locale and viewer retirement fence delayed success and fail
       old(venue);
       replaced({ ok: false, reason: 'withheld' });
     });
-    expect(ui.host.textContent).toContain('The Subject changed');
+    expect(ui.host.textContent).toContain(m.music_location_changed());
     expect(ui.host.querySelector('a')).toBeNull();
     await ui.render(<MusicLocationReader {...props} locale="ja" />);
     expect(ui.host.querySelector('a')).toBeNull();

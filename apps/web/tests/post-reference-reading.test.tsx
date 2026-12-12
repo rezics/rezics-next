@@ -6,7 +6,7 @@ import { parseDocument, withDocumentIds, type DocumentNode, type DocumentSnapsho
 import type { DocumentMentions } from '@rezics/editor/reader';
 import * as start from '../.storybook/react-start';
 import { receiveThreadPostMentions } from '../src/threads/thread-document-mentions';
-import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('@tanstack/react-start', () => start);

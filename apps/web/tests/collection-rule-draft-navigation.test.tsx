@@ -1,4 +1,6 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -13,13 +15,8 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/rule' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
     NodeFilter: window.NodeFilter,
     HTMLInputElement: window.HTMLInputElement,
@@ -27,20 +24,8 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     scrollTo: window.scrollTo.bind(window),
     HTMLAnchorElement: window.HTMLAnchorElement,
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { CollectionRuleEditor } = await import('../src/library/collection-rule-editor');
   const { ruleDraftSnapshot } = await import('../src/library/collection-rule-draft-navigation');
   const { m } = await import('../src/paraglide/messages.js');
@@ -150,12 +135,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     });
     await settle(() => !!alert());
   };
-  const selectLabel = async (id: string) => {
-    const select = [...host.querySelectorAll('[data-slot="select-trigger"]')].find(
-      (node) => selectValue(node) === 'a' || selectValue(node) === 'b',
-    )!;
-    await chooseSelect(select, id);
-  };
+  const labelChoice = () => within(host).getByRole('combobox', { name: m.library_rule_label() });
   try {
     await act(async () => {
       await router.load();
@@ -230,27 +210,25 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     };
     await act(async () => rerender());
     expect(unload()).toBe(false);
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     await click(m.library_rule_draft_navigation_stay());
-    expect([...host.querySelectorAll('[data-slot="select-trigger"]')].some((node) => selectValue(node) === 'b')).toBe(
-      true,
-    );
+    expect(selectValue(labelChoice())).toBe('b');
     await submit();
     await act(async () => finish({ ok: false, reason: 'conflict' }));
     expect(unload()).toBe(true);
     await click(m.library_rule_review_current_read());
     expect(unload()).toBe(true);
-    await selectLabel('a');
+    await chooseSelect(labelChoice(), 'First');
     expect(unload()).toBe(false);
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     await click(m.library_rule_draft_navigation_leave());
     await settle(() => router.state.location.pathname === '/away');
     await act(async () => {
       await router.navigate({ href: '/rule' });
     });
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     current = false;
     await act(async () => rerender());
@@ -259,10 +237,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     expect(unload()).toBe(false);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

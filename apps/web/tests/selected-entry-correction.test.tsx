@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -183,32 +184,13 @@ for (const width of [390, 1280])
       url: 'https://site.test/en/library?state=planned&orderBy=priority&cursor=original',
       width,
     });
-    const globals = {
-      window,
-      document: window.document,
-      navigator: window.navigator,
-      HTMLElement: window.HTMLElement,
+    const restoreDomGlobals = installLayoutGlobals(window, {
       HTMLButtonElement: window.HTMLButtonElement,
-      DocumentFragment: window.DocumentFragment,
       ShadowRoot: window.ShadowRoot,
-      Document: window.Document,
       NodeFilter: window.NodeFilter,
-      Element: window.Element,
-      Node: window.Node,
       HTMLInputElement: window.HTMLInputElement,
       HTMLTextAreaElement: window.HTMLTextAreaElement,
-      MutationObserver: window.MutationObserver,
-      ResizeObserver: window.ResizeObserver,
-      getComputedStyle: window.getComputedStyle.bind(window),
-      requestAnimationFrame: window.requestAnimationFrame.bind(window),
-      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-      IS_REACT_ACT_ENVIRONMENT: true,
-    };
-    const previous = new Map(
-      Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-    );
-    for (const [key, value] of Object.entries(globals))
-      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    });
     const { createRoot } = await import('react-dom/client');
     const { CorrectionVisit } = await import('../src/library/selected-entry-correction/view');
     const { AuthoringDepartureProvider } = await import('../src/threads/authoring-departure');
@@ -279,8 +261,6 @@ for (const width of [390, 1280])
     } finally {
       await act(async () => root.unmount());
       window.happyDOM.abort();
-      for (const [key, descriptor] of previous)
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      restoreDomGlobals();
     }
   });

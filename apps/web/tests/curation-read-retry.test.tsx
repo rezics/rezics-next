@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -35,19 +36,6 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function clickHandler(element: Element): ((event: { preventDefault(): void }) => void) | undefined {
-  const key = Object.keys(element).find((name) => name.startsWith('__reactProps$'));
-  if (!key) return;
-  return (element as unknown as Record<string, { onClick?: (event: { preventDefault(): void }) => void }>)[key]
-    ?.onClick;
-}
-
-function invoke(element: Element) {
-  return act(async () => {
-    clickHandler(element)?.({ preventDefault() {} });
-  });
-}
-
 test('rate-limited wait binds the current owner and withholds until a manual action', () => {
   const owner = { reader, generation: 1 };
   const wait = waitAfterCurationRead(null, owner, { reason: 'rate-limited', retryAfter: 2 }, 1_000);
@@ -65,19 +53,13 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
@@ -86,11 +68,7 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const clock = Date.now;
   let now = 1_700_000_000_000;
@@ -155,7 +133,7 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
     expect(host.textContent).toContain(m.curation_retry_after({ seconds: 1 }));
     expect(host.textContent).not.toContain(m.curation_heading());
     expect(button(m.curation_reload())!.disabled).toBe(true);
-    await invoke(button(m.curation_reload())!);
+    await act(async () => button(m.curation_reload())!.click());
     expect(reads).toHaveLength(1);
 
     now += 1_001;
@@ -192,16 +170,18 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
       key.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     expect(key.value).toBe('/waiting-edit');
-    await invoke(button(m.curation_reload())!);
+    await act(async () => button(m.curation_reload())!.click());
     expect(reads).toHaveLength(4);
 
     now += 1_001;
     await act(async () => root.render(tree()));
     expect(reads).toHaveLength(4);
-    const readyReload = clickHandler(button(m.curation_reload())!);
+    const readyReload = button(m.curation_reload())!;
+    expect(readyReload.disabled).toBe(false);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null });
-      readyReload?.({ preventDefault() {} });
+      expect(readyReload.isConnected).toBe(true);
+      readyReload.click();
     });
     now += 5_000;
     await act(async () => root.render(tree()));
@@ -232,9 +212,6 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
     Date.now = clock;
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

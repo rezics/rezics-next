@@ -1,3 +1,4 @@
+import type { WalkStackOrigins } from './walk-origins.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from 'playwright';
@@ -7,7 +8,6 @@ import {
   requireStatus,
   subjectHref,
   type KernelCall,
-  type WalkStackOrigins,
 } from './semantic-first-public-native.ts';
 import { mountedSubjectReadHeader, mountedSubjectReads } from '../src/subject/mounted-read-diagnostic.ts';
 

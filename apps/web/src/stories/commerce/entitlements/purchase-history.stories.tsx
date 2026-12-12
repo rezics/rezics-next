@@ -11,7 +11,7 @@ import {
 } from '../../../kernel/fake/entitlements';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { setMappedCheckoutStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { PageStory } from '../../page';
 import recordedReceipt from '../../../kernel/recorded/order-paid.json';
 
@@ -152,10 +152,10 @@ export const InspectAccessAndReturn: Story = {
   name: 'From a later access page to its receipt and back',
   tags: ['interaction'],
   beforeEach() {
-    setMappedCheckoutStory(true);
+    setMappedOrderStory(true);
     setReceiptMoneyStory(true);
     return () => {
-      setMappedCheckoutStory(false);
+      setMappedOrderStory(false);
       setReceiptMoneyStory(false);
       setEntitlementStoryMode('active');
     };

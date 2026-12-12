@@ -27,7 +27,6 @@ const definition = {
   approvedPosts: 1,
   adoptedCorrections: 0,
 };
-const boardTitle = 'First-post trial discussion';
 const openingTitle = 'An opening for the contribution trial';
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
@@ -54,39 +53,26 @@ async function kernelJson<T>(path: string, status: number, init?: RequestInit, p
 }
 
 async function publishOpening(authorization: string): Promise<string> {
-  const { subject } = await kernelJson<{ subject: { id: string } }>(
-    '/v1/subjects',
-    201,
-    command({ type: 'skos:Concept', labels: { en: boardTitle } }, authorization),
-  );
-  const { board } = await kernelJson<{ board: { id: string } }>(
-    '/v1/audiences',
-    201,
-    command(
-      { conceptId: subject.id, purpose: 'discussion', title: boardTitle, visibility: 'published' },
-      authorization,
-    ),
-  );
   const { thread } = await kernelJson<{ thread: { id: string; firstPost: { id: string; authorId: string } } }>(
     '/v1/threads',
     201,
     command(
       {
-        boardId: board.id,
+        placeId: PAGE_GLOBAL_CONTEXT,
         kind: 'discussion',
         title: openingTitle,
         body: fromPlainText('This opening was published in the native first-post trial.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [subject.id],
         visibility: 'published',
       },
       authorization,
     ),
   );
-  const published = await kernelJson<{ thread: { firstPost: { id: string; authorId: string } } }>(
+  const published = await kernelJson<{ thread: { placeId: string; firstPost: { id: string; authorId: string } } }>(
     `/v1/threads/${thread.id}`,
     200,
   );
+  expect(published.thread.placeId).toBe(PAGE_GLOBAL_CONTEXT);
   expect(published.thread.firstPost).toMatchObject({ id: thread.firstPost.id, authorId: aliceId });
   return thread.firstPost.id;
 }
@@ -95,7 +81,6 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
   await prepareNativeAuthMessages();
   stack = await startNativeWebStack({
     contributionProgressTrial: true,
-    localShowcaseBoardCreation: true,
     observePersonalAccess: true,
   });
   const [alice, bob] = await Promise.all([stack.authPersona(recipient), stack.authPersona('bob')]);
@@ -108,7 +93,7 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
     command({
       resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
       subject: { kind: 'account', id: aliceId },
-      actions: ['gate:contribution_progress', 'gate:achievements', 'gate:economy', 'subject:create', 'board:create'],
+      actions: ['gate:contribution_progress', 'gate:achievements', 'gate:economy'],
       valid: '(,)',
     }),
     'governor',
@@ -143,13 +128,7 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
       }),
     ).toMatchObject({ kind: 'ok' });
 
-    const creator = await stack.authPersona(recipient, [
-      'subject:create',
-      'board:create',
-      'thread:create',
-      'context:read',
-      'realm:read',
-    ]);
+    const creator = await stack.authPersona(recipient, ['thread:create', 'context:read', 'realm:read']);
     expect(creator.accountId).toBe(aliceId);
     const openingPostId = await publishOpening(creator.authorization);
     const done = { result: { status: 'succeeded', ownerReceiptId: browserExpect.any(String) } };

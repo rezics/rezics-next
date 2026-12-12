@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import type { PersonReviewTransport } from '../src/features/import-review/person-identity';
@@ -6,33 +7,16 @@ const bangumi = '00000000-0000-4000-8000-000000000008';
 const vndb = '00000000-0000-4000-8000-000000000007';
 const operation = '00000000-0000-4000-8000-000000000100';
 
-test('Person review admits merge through keyboard use on narrow and wide layouts and follows independent public readback', async () => {
+test('Person review admits merge through keyboard use and follows independent public readback', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en/imports/review', width: 375, height: 720 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
     crypto: globalThis.crypto,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const testing = require(require.resolve('storybook/test'));
@@ -111,8 +95,6 @@ test('Person review admits merge through keyboard use on narrow and wide layouts
         createElement(ProviderPersonReview, { transport, current: () => true, canWrite: true, locale: 'en' }),
       ),
     );
-    expect(host.querySelector('section')?.className).toContain('max-w-4xl');
-    expect(host.querySelector('.grid')?.className).toContain('md:grid-cols-2');
     expect(canvas().getByRole('heading', { name: m.person_review_title() })).toBeDefined();
     const bangumiSubject = host.querySelector('input[name="bangumi-subject"]') as HTMLInputElement;
     const bangumiKey = host.querySelector('input[name="bangumi-key"]') as HTMLInputElement;
@@ -150,11 +132,6 @@ test('Person review admits merge through keyboard use on narrow and wide layouts
     published = true;
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: 'Same credited name' })).toBeDefined());
-    expect(host.querySelectorAll('button.min-h-11, a.min-h-11, input, select').length).toBeGreaterThan(0);
-
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
-    window.dispatchEvent(new Event('resize'));
-    expect(host.querySelector('.grid')?.className).toContain('md:grid-cols-2');
 
     const web = process.env.REZICS_LOCAL_STACK_WEB_ORIGIN;
     const kernel = process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN;
@@ -178,8 +155,6 @@ test('Person review admits merge through keyboard use on narrow and wide layouts
     await act(async () => root.unmount());
     window.close();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

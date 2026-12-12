@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -26,29 +27,12 @@ test('reply parent controls keep independent associations, private failures and 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
@@ -101,7 +85,9 @@ test('reply parent controls keep independent associations, private failures and 
     expect(ready()).toBe(true);
   };
   const button = (scope: ParentNode, name: string) => {
-    const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === name);
+    const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent) === name,
+    );
     expect(found).toBeDefined();
     return found!;
   };
@@ -285,23 +271,22 @@ test('reply parent controls keep independent associations, private failures and 
         </QueryClientProvider>,
       ),
     );
-    const editor = () => host.querySelector<HTMLElement>(`.ProseMirror[aria-label="${m.thread_reply_label()}"]`);
-    await settle(() => !!editor());
+    const selector = `[role="textbox"][aria-label="${m.thread_reply_label()}"]`;
+    const editor = () => host.querySelector<HTMLElement>(selector);
+    await settle(() => editor()?.getAttribute('aria-readonly') === 'false');
     expect(personalReads).toBe(1);
     const node = editor()!;
     const region = node.closest('section')!;
     const form = region.querySelector('form');
     expect(form).not.toBeNull();
-    const view = () =>
-      (node as HTMLElement & { pmViewDesc: { view: unknown; node: { toJSON: () => unknown } } }).pmViewDesc;
-    const mountedEditor = view().view;
-    expect(mountedEditor).toBeDefined();
+    const instance = () => (node as HTMLElement & { editor: { getJSON(): unknown } }).editor;
+    const mountedEditor = instance();
     await act(async () => {
       await user.click(node);
       await user.keyboard('The exact draft survives selecting my own post and refreshing personal data.');
       await user.tab();
     });
-    const draft = view().node.toJSON();
+    const draft = instance().getJSON();
     const ownPost = host.querySelector<HTMLElement>(`#post-${first.id}`)!;
     const reply = button(ownPost, m.thread_reply_to_post());
     await act(async () => {
@@ -314,10 +299,10 @@ test('reply parent controls keep independent associations, private failures and 
       [...region.querySelectorAll('a')].find((link) => link.textContent === m.thread_reply_parent());
     const unchanged = () => {
       expect(editor()).toBe(node);
-      expect(view().view).toBe(mountedEditor);
+      expect(instance()).toBe(mountedEditor);
       expect(region.querySelector('form')).toBe(form);
-      expect(view().node.toJSON()).toEqual(draft);
-      expect(host.querySelectorAll(`.ProseMirror[aria-label="${m.thread_reply_label()}"]`)).toHaveLength(1);
+      expect(instance().getJSON()).toEqual(draft);
+      expect(host.querySelectorAll(selector)).toHaveLength(1);
     };
     expect(exactParent()!.getAttribute('href')).toBe(`#post-${first.id}`);
     unchanged();
@@ -360,9 +345,6 @@ test('reply parent controls keep independent associations, private failures and 
     mock.module('../src/threads/reads', () => originalReads);
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

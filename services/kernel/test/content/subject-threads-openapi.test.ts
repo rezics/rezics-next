@@ -1,19 +1,48 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-
-const contract = JSON.parse(readFileSync(new URL('../../../../contracts/openapi.json', import.meta.url), 'utf8'));
+import { committedOpenApi } from '../support/committed-openapi.ts';
 
 test('Subject thread OpenAPI exposes the closed contextual card envelope', () => {
-  const operation = contract.paths['/v1/subjects/{id}/threads'].get;
-  const response = operation.responses['200'].content['application/json'].schema;
-  const fields = response.properties;
-  const entry = fields.threads.items;
-  const context = fields.context;
-
-  expect(operation.operationId).toBe('subject_threads.list');
-  expect(response.additionalProperties).toBe(false);
-  expect(response.required).toEqual(['entry', 'threads', 'next', 'reactionsAsOf', 'context']);
-  expect(Object.keys(fields).sort()).toEqual([
+  const operation = committedOpenApi().paths['/v1/subjects/{id}/threads']?.get;
+  expect(operation).toMatchObject({ operationId: 'subject_threads.list', 'x-action': 'subject:read' });
+  for (const name of ['place', 'kind', 'q', 'ratingQuestionId', 'stars', 'reviewTotal']) {
+    expect(operation?.parameters).toContainEqual(
+      expect.objectContaining({ name, in: 'query', required: name === 'place' || name === 'kind' }),
+    );
+  }
+  const schema = operation?.responses?.[200]?.content?.['application/json']?.schema as {
+    required: string[];
+    properties: {
+      context: { required: string[] };
+      reviewTotal: { anyOf: { properties: { state: { const: string } }; required: string[] }[] };
+    };
+  };
+  expect(schema.required.toSorted()).toEqual(['context', 'entry', 'next', 'reactionsAsOf', 'threads']);
+  expect(schema.properties.context.required.toSorted()).toEqual(['kind', 'place', 'subject']);
+  const variants = schema.properties.reviewTotal.anyOf;
+  expect(variants).toHaveLength(2);
+  const exact = variants.find((variant) => variant.properties.state.const === 'exact');
+  const incomplete = variants.find((variant) => variant.properties.state.const === 'incomplete');
+  expect(exact?.required.toSorted()).toEqual(['state', 'value']);
+  expect(incomplete?.required).toEqual(['state']);
+  expect(schema).toMatchObject({
+    additionalProperties: false,
+    properties: {
+      reviewQuery: { properties: { stars: { type: 'integer', minimum: 1, maximum: 5 } } },
+      context: { additionalProperties: false },
+      threads: {
+        items: {
+          additionalProperties: false,
+          properties: {
+            card: expect.anything(),
+            reviewContext: expect.anything(),
+            reactions: expect.anything(),
+            viewerReaction: expect.anything(),
+          },
+        },
+      },
+    },
+  });
+  expect(Object.keys(schema.properties).sort()).toEqual([
     'context',
     'entry',
     'next',
@@ -22,19 +51,4 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
     'reviewTotal',
     'threads',
   ]);
-  expect(operation.parameters).toContainEqual(
-    expect.objectContaining({ name: 'reviewTotal', in: 'query', required: false }),
-  );
-  expect(operation.parameters).toContainEqual(expect.objectContaining({ name: 'stars', in: 'query', required: false }));
-  expect(fields.reviewQuery.properties.stars).toMatchObject({ type: 'integer', minimum: 1, maximum: 5 });
-  expect(fields.reviewTotal.anyOf).toHaveLength(2);
-  expect(fields.reviewTotal.anyOf[0].required).toEqual(['state', 'value']);
-  expect(fields.reviewTotal.anyOf[1].required).toEqual(['state']);
-  expect(context.additionalProperties).toBe(false);
-  expect(context.required).toEqual(['subject', 'place', 'kind']);
-  expect(entry.additionalProperties).toBe(false);
-  expect(entry.properties).toHaveProperty('card');
-  expect(entry.properties).toHaveProperty('reviewContext');
-  expect(entry.properties).toHaveProperty('reactions');
-  expect(entry.properties).toHaveProperty('viewerReaction');
 });

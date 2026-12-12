@@ -1,3 +1,4 @@
+import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
@@ -139,7 +140,7 @@ test('Literary removal preserves full rows and stable siblings through Cancel, r
     await render();
     await click(remove(rows[0]!));
     expect(rows).toEqual([]);
-    expect(window.document.activeElement).toBe(host.querySelector('select'));
+    expect(window.document.activeElement).toBe(selectTrigger(host));
     expect(button(host, m.candidate_cancel())).toBeUndefined();
   } finally {
     await act(async () => root.unmount());

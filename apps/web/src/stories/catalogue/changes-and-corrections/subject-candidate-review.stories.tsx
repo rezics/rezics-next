@@ -7,7 +7,7 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 import { candidateProperty } from '../../../kernel/fake/subject-candidates';
 import { pickText } from '@rezics/composition';
 import { pagePaths, PatternStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Subject Candidate Review',

@@ -10,6 +10,7 @@ import {
 } from '../../src/features/catalogue/authored-field';
 import type { StatementInput } from '../../src/features/catalogue/statement-editor';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { chooseBrowserSelect } from '../support/browser-select';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -124,7 +125,7 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
     await form.getByLabel(m.authored_language()).fill('en');
     await form.getByLabel(m.authored_licence()).fill('CC-BY-4.0');
     await form.getByLabel(m.authored_citation()).fill(citation);
-    await form.getByLabel(m.correction_add_part()).selectOption('schema:inLanguage');
+    await chooseBrowserSelect(form.getByLabel(m.correction_add_part(), { exact: true }), 'language');
     await form.getByRole('button', { name: m.correction_add() }).click();
     await form.getByLabel(m.correction_value()).last().fill('en');
     const original = form.getByRole('checkbox', { name: m.authored_original() });

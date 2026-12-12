@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { organizationHistoryVisitReturn } from '../../../features/pages/subject-visit-navigation';
 import { peopleReadingIds } from '../../../kernel/fake/people-reading';
 import { m } from '../../../paraglide/messages.js';
-import { PeopleReadingPage } from '../../people-reading-page';
+import { PeopleReadingPage } from '../people/people-reading-page';
 
 const meta = {
   title: 'Subjects/Organizations/Organization Complete Profile',

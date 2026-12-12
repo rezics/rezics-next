@@ -263,7 +263,7 @@ export function useConnectedApplicationReview({
     if (fresh.kind === 'expired') {
       finishReview();
       setPage(fresh);
-      setError(m.auth_inventory_expired());
+      setError('');
       return;
     }
     if (fresh.kind !== 'ready') {

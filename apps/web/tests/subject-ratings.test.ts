@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { m } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
@@ -361,18 +362,7 @@ test('missing comparison figure or mean stays unavailable while zero, threshold 
 test('five supplied comparisons mount initially and local reveal/collapse mounts only supplied remainder without reads', async () => {
   const { act } = await import('react');
   const window = await ratingDocument('');
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installReactGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -424,10 +414,7 @@ test('five supplied comparisons mount initially and local reveal/collapse mounts
       root.unmount();
     });
     globalThis.fetch = fetchBefore;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

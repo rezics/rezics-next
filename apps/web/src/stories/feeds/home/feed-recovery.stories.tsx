@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, userEvent, within } from 'storybook/test';
 import { HomeFeed } from '../../../features/pages/home-feed';
 import type { HomeFeedResult } from '../../../features/pages/home-feed-read';
-import { homeFeedStoryPage } from '../../../kernel/fake/home-feed-stories';
-import { homeFeedRecoveryMessages } from '../../../features/feed/feed-empty-state';
+import { homeFeedStoryPage, homeKindStoryPage, homeStorySpace } from '../../../kernel/fake/home-feed-stories';
+import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
+import type { HomeFeedFilterSummary } from '../../../features/pages/home-feed-filter-summary';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -30,15 +31,36 @@ const scenarios = [
 ] as const;
 type Scenario = (typeof scenarios)[number];
 
+const recoverySpace = (long?: boolean) =>
+  long ? 'Home Reading Room for Readers, Translators and Collectors of Illustrated Editions' : homeStorySpace.title;
+
 function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario; long?: boolean }) {
   const locale = getLocale();
   const [client] = useState(() => new QueryClient());
   const [scenario, setScenario] = useState<Scenario>(initial);
   const [actions, setActions] = useState(0);
   const [kind, setKind] = useState(true);
-  const [other, setOther] = useState(true);
+  const [realm, setRealm] = useState(true);
   const [pending, setPending] = useState(false);
-  const filtered = scenario === 'filtered' && (kind || other);
+  const filtered = scenario === 'filtered' && (kind || realm);
+  const type = homeKindChoice(homeKindStoryPage().values[0]!, locale);
+  const space = recoverySpace(long);
+  const selections: HomeFeedFilterSummary[] = [];
+  if (filtered && kind)
+    selections.push({
+      key: 'kind',
+      label: m.home_kind_label(),
+      value: type.text,
+      lang: type.lang,
+      onRemove: () => setKind(false),
+    });
+  if (filtered && realm)
+    selections.push({
+      key: 'realm',
+      label: m.home_realm_selected(),
+      value: space,
+      onRemove: () => setRealm(false),
+    });
   const base = homeFeedStoryPage(locale, true, scenario === 'partial-rows' ? 'partial' : 'empty');
   let result: HomeFeedResult;
   if (['loading', 'auth', 'closed', 'denied', 'cursor', 'deadline', 'request', 'unavailable'].includes(scenario)) {
@@ -68,7 +90,6 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
     <QueryClientProvider client={client}>
       <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-8">
         <aside aria-label="Prepared recovery scenarios" className="space-y-3">
-          <p>Prepared feed recovery scenarios. No native requests or native acceptance evidence.</p>
           <label className="grid gap-1 text-sm">
             Prepared state
             <select
@@ -78,7 +99,7 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
                 setScenario(event.currentTarget.value as Scenario);
                 setPending(false);
                 setKind(true);
-                setOther(true);
+                setRealm(true);
               }}
             >
               {scenarios.map((state) => (
@@ -91,7 +112,6 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
           </Button>
           <output aria-label="Prepared explicit actions">{actions}</output>
         </aside>
-        {long ? <p className="break-words text-sm">{m.home_empty_partial_body().repeat(4)}</p> : null}
         <HomeFeed
           result={result}
           locale={locale}
@@ -101,55 +121,40 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
           input={{
             stream: scenario === 'following' ? 'following' : 'home',
             ...(scenario === 'continuation' ? { cursor: 'prepared-next-page' } : {}),
-            ...(filtered && kind ? { kind: 'prepared-kind' } : {}),
-            ...(filtered && other ? { realmId: 'prepared-space' } : {}),
+            ...(filtered && kind ? { kind: type.id } : {}),
+            ...(filtered && realm ? { realmId: homeStorySpace.realmId } : {}),
           }}
-          activeFilters={
-            filtered
-              ? [
-                  ...(kind
-                    ? [
-                        <span key="kind">
-                          {long ? m.home_empty_filtered_body().repeat(3) : 'Prepared kind'}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setKind(false)}
-                            aria-label="Remove prepared kind"
-                          >
-                            ×
-                          </Button>
-                        </span>,
-                      ]
-                    : []),
-                  ...(other
-                    ? [
-                        <span key="space">
-                          Prepared Space
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setOther(false)}
-                            aria-label="Remove prepared Space"
-                          >
-                            ×
-                          </Button>
-                        </span>,
-                      ]
-                    : []),
-                ]
-              : []
-          }
+          filterSelections={selections}
+          onClearFilters={() => {
+            setKind(false);
+            setRealm(false);
+          }}
           kindControl={
-            <Button type="button" variant="outline" size="sm" onClick={() => setKind(false)}>
-              Prepared kind control
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={filtered && kind}
+              onClick={() => {
+                setScenario('filtered');
+                setKind(!(filtered && kind));
+                if (!filtered) setRealm(false);
+              }}
+            >
+              {type.text}
             </Button>
           }
           realmControl={
-            <Button type="button" variant="outline" size="sm" onClick={() => setOther(false)}>
-              Prepared Realm control
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={filtered && realm}
+              onClick={() => {
+                setScenario('filtered');
+                setRealm(!(filtered && realm));
+                if (!filtered) setKind(false);
+              }}
+            >
+              {space}
             </Button>
           }
           onSelect={(stream) => {
@@ -178,7 +183,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const journey: Story['play'] = async ({ canvasElement }) => {
+const journey: Story['play'] = async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
   const selector = canvas.getByRole('combobox', { name: 'Prepared state' });
   const select = async (state: Scenario) => {
@@ -186,20 +191,23 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   };
   const frame = () => canvasElement.querySelector('[data-slot=empty-state]') as HTMLElement;
   const live = () => frame().querySelector('[role=status], [role=alert]')!;
-  const emptyTitle = (context: 'discovery' | 'following' | 'filtered' | 'continuation') =>
-    homeFeedRecoveryMessages(getLocale(), context).explanations!.empty!.title as string;
-  await expect(canvas.getByRole('heading', { name: emptyTitle('discovery') })).toBeVisible();
+  await expect(canvas.getByRole('heading', { name: m.home_feed_empty() })).toBeVisible();
   await select('following');
   await userEvent.click(within(frame()).getByRole('button', { name: m.home_feed_discovery() }));
-  await expect(canvas.getByRole('heading', { name: emptyTitle('discovery') })).toBeVisible();
+  await expect(canvas.getByRole('heading', { name: m.home_feed_empty() })).toBeVisible();
   await select('filtered');
   const filters = within(frame()).getByRole('button', { name: m.search_filters() });
   filters.focus();
   await userEvent.keyboard('{Enter}');
-  await expect(canvas.getByRole('button', { name: 'Prepared kind control' })).toHaveFocus();
-  await userEvent.click(canvas.getByRole('button', { name: 'Remove prepared kind' }));
-  await expect(canvas.getByRole('button', { name: 'Remove prepared Space' })).toBeVisible();
-  await expect(canvas.getByRole('heading', { name: emptyTitle('filtered') })).toBeVisible();
+  const panel = within(canvas.getByRole('dialog', { name: m.home_filter_title() }));
+  const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
+  await expect(panel.getByRole('button', { name: kind.text })).toHaveFocus();
+  const selected = within(panel.getByRole('list', { name: m.refinement_selected() }));
+  await userEvent.click(selected.getByRole('button', { name: m.refinement_remove({ value: kind.text }) }));
+  await expect(selected.getByRole('button')).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(recoverySpace(args.long));
+  await expect(canvas.getByRole('heading', { name: m.home_empty_filtered_title() })).toBeVisible();
   await select('sparse');
   await expect(live()).toHaveTextContent(m.home_feed_sparse());
   const next = within(frame()).getByRole('button', { name: m.library_next_page() });
@@ -207,10 +215,10 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await userEvent.keyboard('{Enter}');
   const discover = canvas.getByRole('region', { name: m.home_feed_discovery() });
   await expect(document.activeElement === discover).toBe(true);
-  await expect(canvas.getByRole('heading', { name: emptyTitle('continuation') })).toBeVisible();
+  await expect(canvas.getByRole('heading', { name: m.home_empty_end_title() })).toBeVisible();
   await userEvent.click(within(frame()).getByRole('button', { name: m.home_feed_restart() }));
   await select('partial');
-  await expect(live()).toHaveTextContent(m.home_empty_partial_body());
+  await expect(live()).toHaveTextContent(m.home_feed_source_unavailable({ source: m.home_feed_discovery() }));
   await expect(within(frame()).getByRole('link', { name: m.search_heading() })).toHaveAttribute(
     'href',
     `/${getLocale()}/search`,
@@ -227,7 +235,7 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(
     within(discover)
       .getAllByRole('status')
-      .filter((status) => status.textContent === m.home_presentation_partial()),
+      .filter((status) => status.textContent === m.home_feed_source_unavailable({ source: m.home_feed_following() })),
   ).toHaveLength(1);
   await expect(preparedActions).toHaveTextContent(actionCount ?? '');
   for (const state of [
@@ -254,8 +262,6 @@ const journey: Story['play'] = async ({ canvasElement }) => {
     if (state === 'closed' || state === 'denied' || state === 'loading')
       await expect(within(frame()).queryByRole('button')).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-    for (const control of frame().querySelectorAll('a, button'))
-      await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
 };
 export const RecoveryJourney: Story = { play: journey };

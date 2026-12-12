@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, useState, type ComponentProps } from 'react';
@@ -15,32 +16,15 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLDivElement: window.HTMLDivElement,
   HTMLSelectElement: window.HTMLSelectElement,
   PointerEvent: window.PointerEvent,
   KeyboardEvent: window.KeyboardEvent,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => {},
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -311,10 +295,7 @@ afterAll(async () => {
   else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = previousKernelOrigin;
   globalThis.fetch = previousFetch;
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 function scopedKey() {
@@ -410,7 +391,6 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     expect(link()?.textContent).toBe('Tracked entries · Planned');
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
     const successfulLink = link()!;
-    expect(successfulLink.classList.contains('min-h-11')).toBe(true);
 
     if (replacement === 'uncertain save') {
       await confirm('Completed');
@@ -521,7 +501,6 @@ test('Two long Label identities keep their anchors while one exact assignment is
   expect(window.document.activeElement).toBe(review.querySelector('[data-subject-label-review-confirm]'));
   const reviewActions = [...review.querySelectorAll<HTMLButtonElement>('button')];
   expect(reviewActions).toHaveLength(2);
-  expect(reviewActions.every((action) => action.className.includes('whitespace-normal'))).toBe(true);
   await focusOnly(reviewActions);
   expect(fields(form)).toEqual({
     intent: 'unassign',

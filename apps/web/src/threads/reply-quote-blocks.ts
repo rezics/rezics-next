@@ -1,13 +1,26 @@
-import { fromPlainText, withDocumentIds, type DocumentNode } from '@rezics/document';
+import { boardInput, reuseBoard } from './subject-boards/model';
+import { isSubjectBoard, type SubjectBoard, fromPlainText, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { isExactRevisionCitation } from './exact-revision-href';
 
 export type ReplyQuotation = { text: string; href: string };
-export type ReplyQuoteReceiver = (quote: ReplyQuotation) => boolean;
+export type ReplyInsertion = ReplyQuotation | { href: string; board: SubjectBoard };
+export type ReplyQuoteReceiver = (quote: ReplyInsertion) => boolean;
 
 /** Only the exact citation gets a link mark. The last paragraph owns the reply caret. */
-export function replyQuoteBlocks({ text, href }: ReplyQuotation): readonly DocumentNode[] | null {
-  if (typeof text !== 'string' || text.length > 1024 || !text.trim() || text.includes('\0') || !text.isWellFormed())
-    return null;
+export function replyQuoteBlocks(quote: ReplyInsertion): readonly DocumentNode[] | null {
+  const { href } = quote;
+  let block: DocumentNode;
+  if ('board' in quote) {
+    if (!isSubjectBoard(quote.board)) return null;
+    const payload = reuseBoard(quote.board, false);
+    const { definition, version, fallback } = boardInput(payload);
+    block = { type: 'extensionBlock', attrs: { definition, version, payload, fallback } };
+  } else {
+    const { text } = quote;
+    if (typeof text !== 'string' || text.length > 1024 || !text.trim() || text.includes('\0') || !text.isWellFormed())
+      return null;
+    block = { type: 'blockquote', content: fromPlainText(text, 'blocks').doc.content! };
+  }
   if (
     typeof window === 'undefined' ||
     typeof href !== 'string' ||
@@ -19,7 +32,7 @@ export function replyQuoteBlocks({ text, href }: ReplyQuotation): readonly Docum
   return withDocumentIds({
     type: 'doc',
     content: [
-      { type: 'blockquote', content: fromPlainText(text, 'blocks').doc.content! },
+      block,
       { type: 'paragraph', content: [{ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }] },
       { type: 'paragraph' },
     ],

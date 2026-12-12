@@ -8,8 +8,8 @@ import {
   configuredStaticZoneHomeFake,
   staticZoneHomeFake,
 } from '../../../zones/static-fakes';
-import { SiltglassEncyclopedia } from '../../work-encyclopedia/siltglass-encyclopedia';
-import { archiveZone, readSiltglassPage } from '../../work-encyclopedia/siltglass-fixture';
+import { SiltglassEncyclopedia } from '../encyclopedia/the-siltglass-meridian/siltglass-encyclopedia';
+import { archiveZone, readSiltglassPage } from '../encyclopedia/the-siltglass-meridian/siltglass-fixture';
 import { installRoutedZoneFixture } from './routed-fixture';
 import { enableFixtureWriting, savedReaderJourney, settingsStory } from './routed-settings';
 
@@ -80,6 +80,10 @@ export const UnsavedPathReturn = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const canvas = within(canvasElement);
     const pages = within(await canvas.findByRole('region', { name: m.zone_editor_pages() }));
+    expect(pages.queryByRole('textbox', { name: m.zone_editor_route() })).toBeNull();
+    expect(pages.getByRole('textbox', { name: m.zone_editor_new_route() })).toHaveAccessibleDescription(
+      m.zone_editor_route_help(),
+    );
     await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
     const path = pages.getByRole('textbox', { name: m.zone_editor_route() });

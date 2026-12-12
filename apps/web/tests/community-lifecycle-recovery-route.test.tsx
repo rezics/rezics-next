@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { getByRole, queryByRole } from '@testing-library/dom';
@@ -13,27 +14,10 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(browser, {
   HTMLButtonElement: browser.HTMLButtonElement,
-  Element: browser.Element,
-  Node: browser.Node,
-  Document: browser.Document,
-  DocumentFragment: browser.DocumentFragment,
-  MutationObserver: browser.MutationObserver,
-  ResizeObserver: browser.ResizeObserver,
   scrollTo: browser.scrollTo.bind(browser),
-  getComputedStyle: browser.getComputedStyle.bind(browser),
-  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -140,10 +124,7 @@ afterAll(() => {
   restore.mockRestore();
   destination.mockRestore();
   browser.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('a signed-out visit returns to the exact localized recovery address after sign-in', async () => {

@@ -169,7 +169,7 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect((await directory.get(continuation)).data).toEqual(resumed.data);
     // Restore the raw first row so the observation races below select active definitions.
     await json(
-      await call('POST', `/v1/rating-questions/${rawFirst.id}/$restore`, fixture.member, {
+      await call('POST', `/v1/rating-questions/${rawFirst.id}:restore`, fixture.member, {
         expectedLifecycleRevision: 2,
       }),
     );
@@ -215,7 +215,7 @@ test('selected question pages requalify the caller and lifecycle after native so
 
     const retirementAccess = afterSecondPreparation(system.access, 'realm:read', async () => {
       await json(
-        await call('POST', `/v1/rating-questions/${question.id}/$retire`, fixture.member, {
+        await call('POST', `/v1/rating-questions/${question.id}:retire`, fixture.member, {
           expectedLifecycleRevision: rawFirst.id === question.id ? 3 : 1,
         }),
       );

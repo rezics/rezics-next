@@ -12,6 +12,11 @@ References inspected: legacy-final:apps/web/features/catalogue/work-row.tsx and 
 
 Presentation tests retain explicit unknown/empty/unavailable context states from the existing comparison reader while checking that absent or invalid facts never become values.
 
+The Collection reader uses the cover supplied for the current Collection, including an automatic choice outside
+the visible member window. Its image credit appears once in Sources at the end of the page and directly in the
+cover viewer. Collection cards and member rows leave image credits to their respective detail pages. The curator,
+copied-from link and work contributors stay with the identities they describe.
+
 ## Complete review visits
 
 Start with [Book collection](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) or
@@ -56,10 +61,14 @@ operands and retained options without becoming labels. A current cover absent fr
 selected with an unavailable local preview. Only the original selector's eligible embedded covers are offered.
 Native saved cover rendering is independent from draft cover selection, including automatic pending reading.
 
-Type frame examples describe actual released configuration. Loaded rows retain occurrence IDs, duplicate Subject
+Creation offers the Type selector and create review. Only an existing Collection has saved values to compare
+and a Save control to return to. The editor shows changes in its selectors and puts the full comparison in
+Review presentation. Type frame examples are available on demand. Loaded rows retain occurrence IDs, duplicate Subject
 associations, source order, unavailable members and each member's own configuration. Counts refer only to the
 captured page. This local review reads no extra members, facts, media or profiles and is not native list-preview.
-The Cover primitive retains attribution and withholding, with separate reveal scope for review and saved reading.
+The saved and draft comparisons each show the credit for their own disclosed image. A withheld or unavailable
+preview carries no credit. Each comparison has its own reveal state. Gallery choices and loaded member rows
+remain browse views.
 
 Corrections and independent resets change the existing metadata draft only. Closing review retains that draft;
 Cancel deliberately discards it through the existing editor. Dirty departure and pending or uncertain Save remain

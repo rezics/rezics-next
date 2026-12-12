@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { subjectSummary } from './factories/subjects';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -41,31 +42,14 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/library/ratings' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   FocusEvent: window.FocusEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => undefined,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const start = await import('../.storybook/react-start');
 mock.module('@tanstack/react-start', () => start);
@@ -328,10 +312,7 @@ async function editDraft(view: Awaited<ReturnType<typeof mounted>>, value = '2')
 afterAll(async () => {
   setLocale(oldLocale, { reload: false });
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 
@@ -356,18 +337,18 @@ test('an admitted current page returns once to the exact inspected original pair
     const call = await back(view);
     expect(call.cursor).toBeNull();
     expect(reads).toHaveLength(1);
-    expect(view.host.textContent).toContain('Refreshing this page');
+    expect(view.host.textContent).toContain(m.library_my_ratings_return_refreshing());
     expect(view.host.querySelector('[data-own-vote-return-status]')).toBeNull();
     ready(call);
     await act(async () => call.promise);
     await act(async () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve())));
-    expect(view.host.textContent).toContain('The same original question and Subject pair');
+    expect(view.host.textContent).toContain(m.library_my_ratings_return_found());
     expect(
       view.host.querySelector(
         '[data-own-vote-target="' + target + '"][data-own-vote-question="' + question + '"] button',
       ),
     ).toBe(window.document.activeElement);
-    expect(view.host.querySelector('button[aria-label*="Edit"]')).toBeNull();
+    expect(view.host.querySelector('[data-slot="own-vote-editor"]')).toBeNull();
   } finally {
     await view.close();
   }
@@ -385,16 +366,16 @@ test('account ABA and locale replacement retire a deferred return before status 
     await visitSubject(view);
     const old = await back(view);
     await view.expose('reader-b', 'csrf-b');
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
     await view.expose(account, 'csrf-a-returned');
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
     ready(old);
     const extraReads = reads.slice(1);
     for (const call of extraReads) ready(call);
     await act(async () => Promise.all(reads.map((call) => call.promise)));
     await act(async () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve())));
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
-    expect(view.host.textContent).not.toContain('The inspected pair is not on this page');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_missing());
 
     const nextInspect = [...view.host.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === m.library_my_ratings_inspect(),
@@ -409,7 +390,7 @@ test('account ABA and locale replacement retire a deferred return before status 
     ready(localeRead);
     for (const call of reads) ready(call);
     await act(async () => Promise.all(reads.map((call) => call.promise)));
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
     await setLocale('en', { reload: false });
     for (const call of reads.slice(1)) ready(call);
   } finally {
@@ -437,7 +418,7 @@ test('cursor and equal-response replacement reject the old refresh completion', 
     view.client.setQueryData(key!, nativeRead());
     ready(old);
     await act(async () => old.promise);
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
 
     const nextIndex = reads.length;
     await view.perform(() => view.router.navigate({ to: '/library/ratings', search: { cursor: 'next/+sealed=' } }));
@@ -446,7 +427,7 @@ test('cursor and equal-response replacement reject the old refresh completion', 
     for (const call of reads) if (call !== next) ready(call);
     ready(next);
     await act(async () => Promise.all(reads.map((call) => call.promise)));
-    expect(view.host.textContent).not.toContain('The same original question and Subject pair');
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_return_found());
   } finally {
     await view.close();
   }
@@ -471,13 +452,13 @@ test('bfcache refresh is reader-local and two mounted readers cannot consume one
     expect(second.host.textContent).toContain('Subject reader');
     ready(firstReturn);
     await act(async () => firstReturn.promise);
-    expect(first.host.textContent).toContain('The same original question and Subject pair');
+    expect(first.host.textContent).toContain(m.library_my_ratings_return_found());
 
     const secondReturn = await back(second);
     expect(reads).toHaveLength(2);
     ready(secondReturn);
     await act(async () => secondReturn.promise);
-    expect(second.host.textContent).toContain('The same original question and Subject pair');
+    expect(second.host.textContent).toContain(m.library_my_ratings_return_found());
 
     await second.close();
     secondClosed = true;
@@ -497,7 +478,7 @@ test('bfcache refresh is reader-local and two mounted readers cannot consume one
     expect(reads).toHaveLength(3);
     ready(bfcacheRead);
     await act(async () => bfcacheRead.promise);
-    const found = await waitForText(first.host, 'The same original question and Subject pair');
+    const found = await waitForText(first.host, m.library_my_ratings_return_found());
     expect(found).toBe(true);
   } finally {
     await first.close();

@@ -1,61 +1,24 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { DISAPPEARANCE_EVIDENCE_TABLES, RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
-
-const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
-
-function digest(seed: string): string {
-  return createHash('sha256').update(seed).digest('hex');
-}
-
-function staged(source: string, key: string) {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: digest(`${source}:${key}`),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: { sourceKind: 'wikidata' as const, normalizedRecord: { id: key } },
-  };
-}
-
-function complete(store: RunStore<SourceProjection>, run: Run, keys: string[]): void {
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  while (true) {
-    const result = store.finalize(run, 100);
-    if (result === 'complete') return;
-    if (result === 'incomplete') throw new Error('Generation could not finalize');
-  }
-}
+import { DISAPPEARANCE_EVIDENCE_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { digest, sealIgnored, stagedForReview, temporaryState } from './support/run-captures.ts';
 
 test('seal captures immutable missing identities and later staging cannot rewrite them', () => {
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'run-store-disappearance-'));
-  const path = join(directory, 'state.sqlite');
-  const store = new RunStore<SourceProjection>(path, { projectionMode: 'source-record' });
+  const { store, close } = temporaryState('run-store-disappearance-');
   try {
     const source = 'wikidata';
     const baseline = store.begin(source);
     if (baseline === 'busy') throw new Error('baseline');
-    for (const key of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']) store.stage(baseline, staged(source, key));
-    complete(store, baseline, ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
+    for (const key of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']) store.stage(baseline, stagedForReview(source, key));
+    sealIgnored(store, baseline, ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
 
     const stopped = store.begin(source);
     if (stopped === 'busy') throw new Error('stopped');
-    store.stage(stopped, staged(source, 'Q1'));
-    store.stage(stopped, staged(source, 'Q2'));
-    store.stage(stopped, staged(source, 'Q3'));
+    store.stage(stopped, stagedForReview(source, 'Q1'));
+    store.stage(stopped, stagedForReview(source, 'Q2'));
+    store.stage(stopped, stagedForReview(source, 'Q3'));
     expect(store.seal(stopped, { complete: true })).toMatchObject({
       status: 'mass-disappearance',
       prior: 5,
@@ -88,7 +51,7 @@ test('seal captures immutable missing identities and later staging cannot rewrit
 
     const later = store.begin(source);
     if (later === 'busy') throw new Error('later');
-    store.stage(later, staged(source, 'Q4'));
+    store.stage(later, stagedForReview(source, 'Q4'));
     expect(store.seal(later, { complete: false, reason: 'truncated' }).status).toBe('invalid-input');
     const after = store.database
       .query('SELECT record_key FROM run_disappearance_missing WHERE source=? AND run_id=? ORDER BY record_key')
@@ -99,8 +62,7 @@ test('seal captures immutable missing identities and later staging cannot rewrit
     if (empty === 'busy') throw new Error('empty');
     expect(store.seal(empty, { complete: true }).status).toBe('mass-disappearance');
   } finally {
-    store.close();
-    rmSync(directory, { recursive: true, force: true });
+    close();
   }
 });
 
@@ -116,8 +78,8 @@ test('evidence capture failure rolls the seal back and all-missing stays blocked
     const source = 'wikidata';
     const baseline = store.begin(source);
     if (baseline === 'busy') throw new Error('baseline');
-    store.stage(baseline, staged(source, 'Q1'));
-    complete(store, baseline, ['Q1']);
+    store.stage(baseline, stagedForReview(source, 'Q1'));
+    sealIgnored(store, baseline, ['Q1']);
     const stopped = store.begin(source, { disappearanceThreshold: 1 });
     if (stopped === 'busy') throw new Error('stopped');
     expect(() => store.seal(stopped, { complete: true })).toThrow('injected evidence failure');
@@ -134,24 +96,21 @@ test('evidence capture failure rolls the seal back and all-missing stays blocked
 });
 
 test('retention child deletion removes only one eligible generation and leaves other stop evidence', async () => {
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'run-store-disappearance-retention-'));
-  const path = join(directory, 'state.sqlite');
+  const { store, path, directory, close } = temporaryState('run-store-disappearance-retention-');
   const planPath = join(directory, 'plan.json');
-  const store = new RunStore<SourceProjection>(path, { projectionMode: 'source-record' });
   try {
     const source = 'wikidata';
     const superseded = store.begin(source);
     if (superseded === 'busy') throw new Error('superseded');
-    for (const key of ['Q1', 'Q2', 'Q3']) store.stage(superseded, staged(source, key));
-    complete(store, superseded, ['Q1', 'Q2', 'Q3']);
+    for (const key of ['Q1', 'Q2', 'Q3']) store.stage(superseded, stagedForReview(source, key));
+    sealIgnored(store, superseded, ['Q1', 'Q2', 'Q3']);
     const baseline = store.begin(source);
     if (baseline === 'busy') throw new Error('baseline');
-    for (const key of ['Q1', 'Q2', 'Q3', 'Q4']) store.stage(baseline, staged(source, key));
-    complete(store, baseline, ['Q1', 'Q2', 'Q3', 'Q4']);
+    for (const key of ['Q1', 'Q2', 'Q3', 'Q4']) store.stage(baseline, stagedForReview(source, key));
+    sealIgnored(store, baseline, ['Q1', 'Q2', 'Q3', 'Q4']);
     const stopped = store.begin(source);
     if (stopped === 'busy') throw new Error('stopped');
-    store.stage(stopped, staged(source, 'Q1'));
+    store.stage(stopped, stagedForReview(source, 'Q1'));
     expect(store.seal(stopped, { complete: true }).status).toBe('mass-disappearance');
     store.database
       .query(
@@ -233,11 +192,6 @@ test('retention child deletion removes only one eligible generation and leaves o
       after.close();
     }
   } finally {
-    try {
-      store.close();
-    } catch {
-      // Closed after planting evidence so retention can open the file.
-    }
-    rmSync(directory, { recursive: true, force: true });
+    close();
   }
 });

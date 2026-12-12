@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -22,31 +23,25 @@ test('ordinary artwork retains first preparation, gates exact media and retires 
   window.HTMLImageElement.prototype.dispatchEvent = function (event: Event) {
     return ['load', 'error'].includes(event.type) ? true : dispatch.call(this, event);
   };
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    Event: window.Event,
-    FocusEvent: window.FocusEvent,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      HTMLButtonElement: window.HTMLButtonElement,
+      HTMLInputElement: window.HTMLInputElement,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      Event: window.Event,
+      FocusEvent: window.FocusEvent,
+      MouseEvent: window.MouseEvent,
+      PointerEvent: window.PointerEvent,
+      KeyboardEvent: window.KeyboardEvent,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    },
+    { preserveWritability: true },
+  );
   const [{ createRoot }, { PageData, dataComponents }, { ArtworkReaderContext }] = await Promise.all([
     import('react-dom/client'),
     import('../src/features/pages/data'),
@@ -347,9 +342,6 @@ test('ordinary artwork retains first preparation, gates exact media and retires 
     expect(host.querySelector('img')).toBeNull();
     client.clear();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
@@ -77,19 +78,13 @@ test('replacing an injected Realm reader at the same locale/sort hides its windo
   expect(realmDiscoveryQueryOptions('en', 'popular', 'cursor', injected).queryKey[2]).toBe(injectedKey[2]);
 
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      HTMLButtonElement: window.HTMLButtonElement,
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -172,9 +167,6 @@ test('replacing an injected Realm reader at the same locale/sort hides its windo
     await window.happyDOM.abort();
     cancelQueries.mockRestore();
     client.clear();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

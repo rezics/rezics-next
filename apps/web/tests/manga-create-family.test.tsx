@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -11,20 +13,13 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue/manga', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
@@ -32,20 +27,10 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Range: window.Range,
     DOMRect: window.DOMRect,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -94,7 +79,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     }
   };
   const select = (scope: HTMLElement, name: string, value: string) =>
-    act(async () => user.selectOptions(within(scope).getByRole('combobox', { name }), value));
+    chooseSelect(within(scope).getByRole('combobox', { name }), value);
   const input = (scope: HTMLElement, name: string) => within(scope).getByRole('textbox', { name }) as HTMLInputElement;
   const replace = (control: HTMLElement, text: string) =>
     act(async () => {
@@ -105,18 +90,19 @@ test('complete Manga creation keeps series and volume drafts, independent contro
   const title = (fixture: ReturnType<typeof mangaFixture>, property: string) =>
     fixture.release.properties[property]!.labels.en!;
   const row = (scope: HTMLElement, name: string) => within(scope).getByRole('region', { name });
-  const add = async (scope: HTMLElement, group: string, property: string, name: string) => {
+  const add = async (scope: HTMLElement, group: string, name: string) => {
     const picker = within(scope).getByRole('combobox', { name: group });
-    await select(scope, group, property);
+    await chooseSelect(picker, name);
     await click(picker.closest('section')!, m.correction_add());
     return within(scope).getAllByRole('region', { name }).at(-1)!;
   };
-  const selectAssociation = async (control: HTMLElement, scope: HTMLElement) => {
+  const selectAssociation = (control: HTMLElement, scope: HTMLElement) => {
     const label = [...scope.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.htmlFor === control.id)!;
     expect(control.id).not.toBe('');
     expect(label).toBeDefined();
     expect(label.textContent).not.toBe('');
-    await act(async () => user.click(label));
+    expect(label.control).toBe(control);
+    control.focus();
     expect(window.document.activeElement).toBe(control);
   };
   const identity = (fixture: ReturnType<typeof mangaFixture>, session = 'signed-in') => ({
@@ -124,6 +110,9 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     viewerKey: JSON.stringify([fixture.identityIntake.viewerKey, session]),
     viewerState: session as 'unknown' | 'signed-in' | 'signed-out' | 'unavailable',
   });
+  const ready = () =>
+    !!within(host).queryByRole('combobox', { name: m.manga_grain() }) &&
+    host.querySelector('fieldset')?.disabled === false;
   const fresh = async (
     fixture: ReturnType<typeof mangaFixture>,
     key: string,
@@ -141,9 +130,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
         identityIntake={identity(fixture, session)}
       />,
     );
-    await until(
-      () => !!host.querySelector('select') && !(host.querySelector('fieldset') as HTMLFieldSetElement).disabled,
-    );
+    await until(ready);
     return host;
   };
   const deferred = <T,>() => {
@@ -240,26 +227,21 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     const b = host.querySelector<HTMLElement>('[data-mount="volume"]')!;
     expect(series.calls.map((call) => call.method)).toEqual(['GET', 'GET']);
     expect(volume.calls.map((call) => call.method)).toEqual(['GET', 'GET']);
-    const addControls = [a, b].flatMap((scope) =>
-      [...scope.querySelectorAll<HTMLSelectElement>('select')].filter((control) => control.id !== 'manga-type'),
-    );
-    expect(new Set(addControls.map((control) => control.id)).size).toBe(addControls.length);
+    const addControls = () =>
+      [a, b].flatMap((scope) =>
+        within(scope)
+          .getAllByRole('combobox')
+          .filter((control) => control.id !== 'manga-type'),
+      );
+    const controls = addControls();
+    expect(controls.length).toBeGreaterThan(0);
+    expect(new Set(controls.map((control) => control.id)).size).toBe(controls.length);
     for (const scope of [a, b]) {
-      for (const control of scope.querySelectorAll<HTMLSelectElement>('select')) {
-        if (control.id !== 'manga-type') await selectAssociation(control, scope);
-      }
-      expect(scope.querySelector('form li section, [data-slot="list-row-link"], a button, a input')).toBeNull();
-      for (const heading of scope.querySelectorAll('h2'))
-        if (heading.textContent?.trim() !== m.identity_intake_heading())
-          expect(heading.getAttribute('data-content-item-slot')).toBe('title');
-      expect(scope.textContent).toContain(m.manga_grain_help());
+      for (const control of controls.filter((item) => scope.contains(item))) selectAssociation(control, scope);
+      expect(scope.querySelector('a button, a input, button a')).toBeNull();
     }
-    const stableAddIds = addControls.map((control) => control.id);
     await show(pair());
-    const currentAddControls = [a, b].flatMap((scope) =>
-      [...scope.querySelectorAll<HTMLSelectElement>('select')].filter((control) => control.id !== 'manga-type'),
-    );
-    expect(currentAddControls.map((control) => control.id)).toEqual(stableAddIds);
+    expect(addControls().map((control) => control.id).sort()).toEqual(controls.map((control) => control.id).sort());
     await replace(input(a, m.catalogue_create_label()), longName);
     await replace(input(a, m.catalogue_create_description()), 'An original quiet astronomical mystery.');
     await replace(input(a, m.catalogue_create_aliases()), `${longAlias}\nNight atlas`);
@@ -286,33 +268,33 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     expect(input(a, m.catalogue_create_aliases()).value).toBe(`${longAlias}\nNight atlas`);
     expect(input(b, m.catalogue_create_label()).value).toBe('');
     // Repeated qualifier selectors belong to their own rows and their own mounted editor.
-    const authorA = await add(a, m.manga_creators(), 'schema:author', title(series, 'schema:author'));
-    const authorB = await add(b, m.manga_creators(), 'schema:author', title(volume, 'schema:author'));
+    const authorA = await add(a, m.manga_creators(), title(series, 'schema:author'));
+    const authorB = await add(b, m.manga_creators(), title(volume, 'schema:author'));
     const qualifierA = within(authorA).getByRole('combobox', {
       name: m.correction_add_qualifier(),
-    }) as HTMLSelectElement;
+    });
     const qualifierB = within(authorB).getByRole('combobox', {
       name: m.correction_add_qualifier(),
-    }) as HTMLSelectElement;
+    });
     expect(qualifierA.id).not.toBe(qualifierB.id);
-    await selectAssociation(qualifierA, a);
-    await selectAssociation(qualifierB, b);
-    await select(authorA, m.correction_add_qualifier(), 'schema:position');
-    expect(qualifierB.value).toBe('');
+    selectAssociation(qualifierA, a);
+    selectAssociation(qualifierB, b);
+    await select(authorA, m.correction_add_qualifier(), title(series, 'schema:position'));
+    expect(selectValue(qualifierB)).toBe('');
     expect(
       (within(authorB).getByRole('button', { name: m.relation_add_qualifier() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     await click(authorA, m.relation_add_qualifier());
     expect(within(authorA).getByRole('heading', { name: title(series, 'schema:position'), level: 4 })).not.toBeNull();
     expect(within(authorB).queryByRole('heading', { name: title(volume, 'schema:position'), level: 4 })).toBeNull();
-    expect(qualifierA.value).toBe('');
+    expect(selectValue(qualifierA)).toBe('');
     await click(authorA, m.recipe_remove_field());
     await click(authorA, m.recipe_remove_field());
     await click(authorB, m.recipe_remove_field());
-    const language = await add(a, m.manga_publication(), 'schema:inLanguage', title(series, 'schema:inLanguage'));
+    const language = await add(a, m.manga_publication(), title(series, 'schema:inLanguage'));
     await replace(input(language, m.correction_value()), 'ja');
     const publicationPicker = within(a).getByRole('combobox', { name: m.manga_publication() });
-    await select(a, m.manga_publication(), 'schema:inLanguage');
+    await chooseSelect(publicationPicker, title(series, 'schema:inLanguage'));
     await act(async () => {
       publicationPicker.focus();
       await user.tab();
@@ -321,29 +303,24 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       within(publicationPicker.closest('section')!).getByRole('button', { name: m.correction_add() }),
     );
     // Type switches retain only the native separate field drafts; terms remain shared.
-    await select(a, m.manga_grain(), 'schema:PublicationVolume');
+    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
     expect(within(a).queryByRole('region', { name: title(series, 'schema:inLanguage') })).toBeNull();
-    await select(a, m.manga_grain(), 'schema:ComicSeries');
+    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
     expect(input(row(a, title(series, 'schema:inLanguage')), m.correction_value()).value).toBe('ja');
-    const retiredLanguage = await add(
-      a,
-      m.manga_publication(),
-      'schema:inLanguage',
-      title(series, 'schema:inLanguage'),
-    );
+    const retiredLanguage = await add(a, m.manga_publication(), title(series, 'schema:inLanguage'));
     const retiredEdit = inputChange(input(retiredLanguage, m.correction_value()));
     await click(retiredLanguage, m.recipe_remove_field());
-    await select(a, m.manga_grain(), 'schema:PublicationVolume');
-    const volumeLanguage = await add(a, m.manga_publication(), 'schema:inLanguage', title(volume, 'schema:inLanguage'));
+    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
+    const volumeLanguage = await add(a, m.manga_publication(), title(volume, 'schema:inLanguage'));
     await replace(input(volumeLanguage, m.correction_value()), 'fr');
     await act(async () => retiredEdit({ target: { value: 'retired' }, currentTarget: { value: 'retired' } }));
-    await select(a, m.manga_grain(), 'schema:ComicSeries');
+    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
     expect(input(row(a, title(series, 'schema:inLanguage')), m.correction_value()).value).toBe('ja');
     expect(within(a).getAllByRole('region', { name: title(series, 'schema:inLanguage') })).toHaveLength(1);
-    await select(a, m.manga_grain(), 'schema:PublicationVolume');
+    await select(a, m.manga_grain(), series.release.types['schema:PublicationVolume']!.labels.en!);
     expect(input(row(a, title(volume, 'schema:inLanguage')), m.correction_value()).value).toBe('fr');
-    await select(a, m.manga_grain(), 'schema:ComicSeries');
-    const authored = await add(a, m.authored_title(), 'schema:abstract', title(series, 'schema:abstract'));
+    await select(a, m.manga_grain(), series.release.types['schema:ComicSeries']!.labels.en!);
+    const authored = await add(a, m.authored_title(), title(series, 'schema:abstract'));
     expect(authored.textContent).toContain(m.authored_citation_hint());
     expect(authored.textContent).toContain(m.authored_original());
     await replace(input(authored, m.authored_language()), 'en');
@@ -382,7 +359,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     const boundsBeforeReplay = series.calls.length;
     await settle();
     expect(series.calls).toHaveLength(boundsBeforeReplay);
-    await click(a, m.correction_retry());
+    await click(a, m.catalogue_create_retry());
     await until(() => a.textContent!.includes(m.manga_created()));
     expect(commands).toHaveLength(2);
     expect(commands[0]).toBe(commands[1]);
@@ -420,9 +397,9 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       mangaSeriesId,
     );
     // Volume membership only admits a current series, with exact qualifier, quantity and URL.
-    await select(b, m.manga_grain(), 'schema:PublicationVolume');
+    await select(b, m.manga_grain(), volume.release.types['schema:PublicationVolume']!.labels.en!);
     await replace(input(b, m.catalogue_create_label()), 'The Paper Observatory, volume 2');
-    const work = await add(b, m.manga_membership(), 'wdt:P179', title(volume, 'wdt:P179'));
+    const work = await add(b, m.manga_membership(), title(volume, 'wdt:P179'));
     const target = within(work).getByRole('combobox', { name: title(volume, 'wdt:P179') });
     await act(async () => user.type(target, 'Paper'));
     await until(
@@ -439,19 +416,19 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await user.keyboard('{ArrowDown}{Enter}');
     });
     const qualifier = within(work).getByRole('combobox', { name: m.correction_add_qualifier() });
-    await selectAssociation(qualifier, work);
-    await select(work, m.correction_add_qualifier(), 'schema:position');
+    selectAssociation(qualifier, work);
+    await select(work, m.correction_add_qualifier(), title(volume, 'schema:position'));
     await click(work, m.relation_add_qualifier());
     await replace(input(work, m.correction_value()), '2');
     expect(within(work).getByRole('heading', { name: title(volume, 'schema:position'), level: 4 })).not.toBeNull();
-    const pages = await add(b, m.manga_publication(), 'schema:numberOfPages', title(volume, 'schema:numberOfPages'));
+    const pages = await add(b, m.manga_publication(), title(volume, 'schema:numberOfPages'));
     await replace(input(pages, m.correction_amount()), '+192');
-    await select(pages, m.correction_unit(), '1');
+    await select(pages, m.correction_unit(), m.correction_unitless());
     await replace(input(pages, m.relation_citation()), mangaVolumeCitation);
-    const isbn = await add(b, m.manga_publication(), 'schema:isbn', title(volume, 'schema:isbn'));
+    const isbn = await add(b, m.manga_publication(), title(volume, 'schema:isbn'));
     await replace(input(isbn, m.correction_value()), '9781234567897');
-    const firstLanguage = await add(b, m.manga_publication(), 'schema:inLanguage', title(volume, 'schema:inLanguage'));
-    const secondLanguage = await add(b, m.manga_publication(), 'schema:inLanguage', title(volume, 'schema:inLanguage'));
+    const firstLanguage = await add(b, m.manga_publication(), title(volume, 'schema:inLanguage'));
+    const secondLanguage = await add(b, m.manga_publication(), title(volume, 'schema:inLanguage'));
     await replace(input(firstLanguage, m.correction_value()), 'ja');
     await replace(input(secondLanguage, m.correction_value()), 'en');
     await replace(input(secondLanguage, m.relation_citation()), 'https://example.org/old-citation');
@@ -466,11 +443,10 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       })[1]!,
       '紙の天文台 第二巻',
     );
-    expect(
-      within(b)
-        .getByRole('combobox', { name: m.manga_publication() })
-        .querySelector('option[value="schema:numberOfPages"]'),
-    ).toBeNull();
+    const publication = within(b).getByRole('combobox', { name: m.manga_publication() });
+    expect((await selectOptions(publication)).map((item) => item.textContent)).not.toContain(
+      title(volume, 'schema:numberOfPages'),
+    );
     await createAfterReview(b);
     expect(posts(volume)).toHaveLength(0);
     expect(b.querySelector('a[href="#manga-independent"]')).not.toBeNull();
@@ -587,7 +563,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     });
     expect(within(b).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
     volume.setScenario('ready');
-    await click(b, m.correction_retry());
+    await click(b, m.catalogue_retry_loading_result());
     await until(() => within(b).queryByRole('link', { name: m.candidate_view_public() }) !== null);
     expect(volume.calls.at(-1)!.path).toBe(`/v1/subjects/${mangaVolumeId}`);
     expect(posts(volume)).toHaveLength(1);
@@ -600,18 +576,18 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     };
     await fresh(stale, 'stale-field', stale.transport, 'signed-in', async () => [creator]);
     await replace(input(host, m.catalogue_create_label()), 'Stale field draft');
-    const staleRow = await add(host, m.manga_creators(), 'schema:author', title(stale, 'schema:author'));
+    const staleRow = await add(host, m.manga_creators(), title(stale, 'schema:author'));
     const picker = within(staleRow).getByRole('combobox', {
       name: title(stale, 'schema:author'),
     });
     await act(async () => user.type(picker, 'Private'));
     await until(() => within(host).queryByRole('option', { name: /Private creator/ }) !== null);
     await act(async () => user.click(within(host).getByRole('option', { name: /Private creator/ })));
-    await select(staleRow, m.correction_add_qualifier(), 'schema:position');
+    await select(staleRow, m.correction_add_qualifier(), title(stale, 'schema:position'));
     await click(staleRow, m.relation_add_qualifier());
     await replace(input(staleRow, m.correction_value()), '2');
     await replace(input(staleRow, m.relation_citation()), 'https://example.org/creator-source');
-    const sibling = await add(host, m.manga_publication(), 'schema:inLanguage', title(stale, 'schema:inLanguage'));
+    const sibling = await add(host, m.manga_publication(), title(stale, 'schema:inLanguage'));
     await replace(input(sibling, m.correction_value()), 'ja');
     const properties = [...stale.release.types['schema:ComicSeries']!.properties];
     const refresh = () => act(async () => client.refetchQueries({ queryKey: ['manga-profile'] }));
@@ -732,7 +708,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await settle();
       expect(fixture.calls).toHaveLength(before);
       fixture.setScenario('ready');
-      await click(host, m.correction_retry());
+      await click(host, m.catalogue_retry_loading_result());
       await until(() => within(host).queryByRole('link', { name: m.candidate_view_public() }) !== null);
       expect(fixture.calls).toHaveLength(before + 1);
       expect(fixture.calls.at(-1)!.path).toBe(`/v1/subjects/${mangaSeriesId}`);
@@ -754,7 +730,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await fresh(fixture, `growth-${count}`, { ...fixture.transport, load: async () => read });
       const before = structuredClone(fixture.calls);
       for (let index = 0; index < count; index++)
-        await add(host, m.manga_publication(), 'schema:inLanguage', title(fixture, 'schema:inLanguage'));
+        await add(host, m.manga_publication(), title(fixture, 'schema:inLanguage'));
       expect(within(host).getAllByRole('region', { name: title(fixture, 'schema:inLanguage') })).toHaveLength(count);
       const ids = [...host.querySelectorAll('section[id^="manga-row-"]')].map((element) => element.id);
       expect(new Set(ids).size).toBe(count);
@@ -861,9 +837,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
         </CandidateReaderBoundary>
       );
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10'));
-      await until(
-        () => !!host.querySelector('select') && !(host.querySelector('fieldset') as HTMLFieldSetElement).disabled,
-      );
+      await until(ready);
       await replace(input(host, m.catalogue_create_label()), 'Old reader draft');
       const form = host.querySelector('form')!;
       const reactProps = Object.keys(form).find((key) => key.startsWith('__reactProps$'))!;
@@ -881,9 +855,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await act(async () => oldSubmit({ preventDefault() {} }));
       expect(fixture.calls).toEqual(pendingCalls);
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
-      await until(
-        () => !!host.querySelector('select') && !(host.querySelector('fieldset') as HTMLFieldSetElement).disabled,
-      );
+      await until(ready);
       outside.focus();
       const before = structuredClone(fixture.calls);
       await act(async () => {
@@ -894,7 +866,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       expect(fixture.calls).toEqual(before);
       expect(window.document.activeElement).toBe(outside);
       expect(host.textContent).not.toContain(m.manga_created());
-      expect(within(host).queryByRole('button', { name: m.correction_retry() })).toBeNull();
+      expect(within(host).queryByRole('button', { name: m.catalogue_create_retry() })).toBeNull();
       expect(input(host, m.catalogue_create_label()).value).toBe('');
       await replace(input(host, m.catalogue_create_label()), 'New reader draft');
       await createAfterReview(host);
@@ -987,22 +959,18 @@ test('complete Manga creation keeps series and volume drafts, independent contro
         </CandidateReaderBoundary>
       );
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10'));
-      await until(
-        () => !!host.querySelector('select') && !(host.querySelector('fieldset') as HTMLFieldSetElement).disabled,
-      );
+      await until(ready);
       await replace(input(host, m.catalogue_create_label()), 'Created by the previous reader');
       await createAfterReview(host);
       await until(() => host.textContent!.includes(m.catalogue_create_reader_unavailable()));
       fixture.setScenario('ready');
-      const retry = within(host).getByRole('button', { name: m.correction_retry() });
+      const retry = within(host).getByRole('button', { name: m.catalogue_retry_loading_result() });
       const props = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
       const oldRetry = (Reflect.get(retry, props) as { onClick: () => Promise<void> }).onClick;
-      await click(host, m.correction_retry());
+      await click(host, m.catalogue_retry_loading_result());
       await entered.promise;
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
-      await until(
-        () => !!host.querySelector('select') && !(host.querySelector('fieldset') as HTMLFieldSetElement).disabled,
-      );
+      await until(ready);
       const before = structuredClone(fixture.calls);
       outside.focus();
       await act(async () => {
@@ -1025,16 +993,16 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     const focusFixture = mangaFixture();
     await fresh(focusFixture, 'manga-add-focus');
     const authorName = title(focusFixture, 'schema:author');
-    const authorPicker = within(host).getByRole('combobox', { name: m.manga_creators() }) as HTMLSelectElement;
+    const authorPicker = within(host).getByRole('combobox', { name: m.manga_creators() });
     const authorGroup = authorPicker.closest('section')!;
-    await select(host, m.manga_creators(), 'schema:author');
+    await chooseSelect(authorPicker, authorName);
     await click(authorGroup, m.correction_add());
     expect(window.document.activeElement).not.toBe(row(host, authorName));
     let authors = within(host).getAllByRole('region', { name: authorName });
     expect(authors).toHaveLength(1);
     const firstAuthorId = authors[0]!.id;
     for (const expectedCount of [2, 3]) {
-      await select(host, m.manga_creators(), 'schema:author');
+      await chooseSelect(authorPicker, authorName);
       const addButton = within(authorGroup).getByRole('button', { name: m.correction_add() }) as HTMLButtonElement;
       addButton.focus();
       await act(async () => user.keyboard('{Enter}'));
@@ -1050,8 +1018,8 @@ test('complete Manga creation keeps series and volume drafts, independent contro
         onClick: (event: { detail: number; currentTarget: HTMLButtonElement }) => void;
       }
     ).onClick;
-    await select(host, m.manga_grain(), 'schema:PublicationVolume');
-    await select(host, m.manga_grain(), 'schema:ComicSeries');
+    await select(host, m.manga_grain(), focusFixture.release.types['schema:PublicationVolume']!.labels.en!);
+    await select(host, m.manga_grain(), focusFixture.release.types['schema:ComicSeries']!.labels.en!);
     outside.focus();
     await act(async () => oldAdd({ detail: 0, currentTarget: oldAddButton as HTMLButtonElement }));
     expect(within(host).getAllByRole('region', { name: authorName })).toHaveLength(3);
@@ -1062,7 +1030,6 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     client.clear();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 60_000);

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -13,41 +14,21 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/library/progress/current', width: 1280, height: 900 });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/library/progress/current">';
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -422,11 +403,13 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
   const click = async (label: string) =>
     act(async () => {
       await user.click(body.getByRole('button', { name: label, exact: true }));
-      if (label === m.library_progress_record())
-        await user.click(body.getByRole('button', { name: m.library_progress_confirm_correction(), exact: true }));
     });
   const field = (label: string) => body.getByLabelText(label) as HTMLInputElement;
   const fill = async (label: string, value: string) => {
+    if (label === m.library_logs_publish_note()) {
+      const summary = body.getByText(m.library_logs_publish_heading(), { exact: true }).closest('summary')!;
+      if (!summary.closest('details')!.open) await act(async () => user.click(summary));
+    }
     await act(async () => user.clear(field(label)));
     for (const character of value) await act(async () => user.type(field(label), character));
   };
@@ -434,6 +417,7 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
     await click(m.library_progress_update());
     await fill(m.library_progress_amount(), value);
     await click(m.library_progress_record());
+    await click(m.library_progress_confirm_correction());
   };
   const publish = async (note: string) => {
     await fill(m.library_logs_publish_note(), note);
@@ -618,7 +602,7 @@ test('B detail, record and publication remain independently usable while A detai
     expect(h.field(m.library_progress_amount()).value).toBe('0');
     expect((h.host.querySelector('textarea') as HTMLTextAreaElement).value).toBe('B note');
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(4);
     await act(async () => {
       await userEvent.setup({ document }).keyboard('{Escape}');
@@ -654,7 +638,7 @@ test('late history failures and publication failures/finally cannot alter a newe
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
     expect(h.field(m.library_progress_amount()).value).toBe('9.25');
     expect(h.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(4);
     await h.show({ visible: false });
     await settle(() => currentPublish.work.resolve(Response.json({ publishedLog: { id: 'unmounted-public' } })));
@@ -671,11 +655,12 @@ test('a batched away/back viewer change retires retained callbacks and late fail
   try {
     await h.record('4.75');
     const old = writes[0]!;
-    const submit = retainedSubmit(h.field(m.library_progress_amount()).closest('form')!);
+    const form = h.field(m.library_progress_amount()).closest('form')!;
     await act(async () => {
       h.cache.setQueryData(['session'], viewer('B'));
       h.cache.setQueryData(['session'], viewer('A'));
-      submit();
+      expect(form.isConnected).toBe(true);
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(writes).toHaveLength(1);
     expect(h.host.textContent).not.toContain('Private A');
@@ -685,10 +670,61 @@ test('a batched away/back viewer change retires retained callbacks and late fail
     await settle(() => old.work.resolve(Response.json({ code: 'forbidden' }, { status: 403 })));
     expect(h.field(m.library_progress_amount()).value).toBe('6.25');
     expect(h.body.queryAllByRole('alert').map((alert) => alert.textContent)).toEqual([]);
-    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes).toHaveLength(2);
     expect(currentWrite.body).toEqual({ revision: 20, amount: '6.25' });
     await settle(() => currentWrite.work.reject(new Error('current unknown outcome')));
+  } finally {
+    await h.close();
+  }
+});
+
+test('a rejected profile update leaves the saved session readable and retires the correction without replay', async () => {
+  const initial = detail();
+  const session = initial.progress.session;
+  session.unit = 'folio-x';
+  session.unitLabel = 'Folios';
+  session.amount = '2';
+  session.total = '10';
+  session.inputRules = { min: '0.25', max: '98.5', step: '0.01', total: 'required' };
+  const h = await mount(initial);
+  try {
+    await h.click(m.library_progress_update());
+    const input = h.field(m.library_progress_amount());
+    expect([input.min, input.max, input.step]).toEqual(['0.25', '98.5', '0.01']);
+    await h.fill(m.library_progress_amount(), '3');
+    await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
+    expect(writes[0]!.body).toEqual({ revision: 7, amount: '3' });
+    await settle(() =>
+      writes[0]!.work.resolve(
+        Response.json({ code: 'unsupported_library_profile', retryable: false }, { status: 422 }),
+      ),
+    );
+    expect(h.body.getByRole('alert').textContent).toBe(m.library_progress_unsupported());
+    expect(h.host.textContent).toContain(m.library_progress_no_longer_offered());
+    expect(h.host.textContent).toContain('Private A');
+    expect(h.host.textContent).toContain('2 / 10 Folios');
+    expect(h.body.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(h.body.getByRole('heading', { name: m.library_progress_discovery_actions() }));
+    for (const name of [
+      m.library_progress_confirm_correction(),
+      m.library_progress_update(),
+      m.library_progress_record(),
+      m.library_progress_retry(),
+    ]) {
+      expect(h.body.queryByRole('button', { name, exact: true })).toBeNull();
+    }
+    expect(writes).toHaveLength(1);
+
+    await h.click(m.library_progress_clear());
+    await h.click(m.library_progress_confirm_clear());
+    expect(writes).toHaveLength(2);
+    expect(writes[1]!.body).toEqual({ revision: 7, clear: true });
+    const key = writes[1]!.request.headers.get('idempotency-key');
+    expect(key).toBeTruthy();
+    expect(key).not.toBe(writes[0]!.request.headers.get('idempotency-key'));
+    await settle(() => writes[1]!.work.resolve(Response.json({ code: 'conflict' }, { status: 409 })));
   } finally {
     await h.close();
   }
@@ -739,6 +775,7 @@ test('history provenance and latest-history fences reject wrong viewers and olde
     await settle(() => older.work.resolve(detail('B', address, 99)));
     expect(h.field(m.library_progress_amount()).value).toBe('6.5');
     await h.click(m.library_progress_record());
+    await h.click(m.library_progress_confirm_correction());
     expect(writes[0]!.body).toEqual({ revision: 15, amount: '6.5' });
     await settle(() => writes[0]!.work.resolve(recorded(detail('A', address, 15))));
     await h.resolveRead(detail('B', address, 99));
@@ -782,7 +819,15 @@ test('actual combined server export uses each reader preparation exactly once an
     state: 'ready',
     viewer: 'A',
     address,
-    progress: { signedIn: true },
+    progress: {
+      signedIn: true,
+      session: {
+        meaning: 'known',
+        unitLabel: 'pages',
+        recordingState: 'supported',
+        inputRules: { min: '0', max: '100', step: '0.01', total: 'optional' },
+      },
+    },
     logs: { signedIn: true },
   });
   expect(prepared).toBe(2);

@@ -317,7 +317,11 @@ const OutlineBranch = memo(function BookOutlineBranchView({
         <p
           tabIndex={-1}
           data-branch-result
-          className="px-2 py-2 text-xs text-muted-foreground focus-visible:outline-ring"
+          className={
+            branch.rows.length && !branch.page.address.cursor
+              ? 'sr-only focus:not-sr-only focus:outline-ring'
+              : 'px-2 py-2 text-xs text-muted-foreground focus-visible:outline-ring'
+          }
         >
           {branch.rows.length ? m.book_reader_level_end({}, options) : m.book_reader_empty({}, options)}
         </p>

@@ -217,13 +217,15 @@ Decision: the fewest Web tests pin those states plus TypeList raw-limit admissio
 
 ## Work tag reading
 
-Decision: show at most 12 source-order tag associations per local page, count only labelled tags disclosed in the retained Subject reading, open the original Concept target, and gate each over-threshold association as a whole.
+The [catalogue reader](../catalogue/work-tag-reading/README.md) owns projection and paging. The Subject slot
+passes its admitted read and matching release. A tag name opens the original Concept with the statement's
+property and supported spoiler qualifiers. The Concept visit owns source inspection and membership filters.
+Use the same slot in standalone examples and on the composed page.
 
-The Subject header reuses the released facet labels and `SourceTagWeight` for each admitted assertion. “Why this tag applies” opens the existing Concept filter with the exact property, that statement's spoiler qualifiers and the original work return; the Concept visit remains the owner of source evidence and `FactInspectionEntry`. Equal Concept targets remain separate assertions. Missing target labels stay unavailable and never fall back to identifiers.
-
-The page has no second Subject or Concept reader. Its next/previous controls only move through the already retained Subject response; native unavailable and refused reads remain owned by the page reader and are never shown as an empty tag set. Hidden associations do not contribute labels or counts until their own `SpoilerGate` opens.
-
-For the existing fact admission of at most 1 MiB UTF-8, 4,096 statements and 32 qualifiers, reference groups and parts per group, projection is O(B + T + Q), where B is admitted response bytes, T admitted tag statements and Q qualifier/reference parts. The view retains a single page of P = 12 rows; it builds Concept links and validates source weight only for that visible page, at O(P + Qₚ) additional work. No hidden history, per-tag read, or automatic load-all is introduced.
+A local return preserves the validated Subject address, including its locale, Realm, view, node and opaque cursor.
+The fragment names a statement, property and spoiler preference. Restore the tag link on the relevant page only
+if the current read still supplies that assertion at the same preference. A lost target restarts at the section
+heading. Replacing the read or changing preferences cannot replay an already consumed return.
 
 ## Manga reading
 
@@ -434,68 +436,6 @@ The attributed Ever17 Storybook recording preserves the 8, 10 and 16 visible cha
 three source preferences. Database metadata, locally written descriptions and placeholder portraits
 carry the separate provenance described in the fixture owner notes.
 
-## Work tag evidence and visits
-
-Decision: keep a 24-assertion overview preview, use Details for the rest of the supplied reading and the existing
-property-selected Relations reader for native continuation; never display a hidden or inferred total.
-
-The Work overview mounts the tag reader from the admitted Subject read and its exact released definitions. A
-missing release is unavailable, independently of an admitted page with no readable tags. Non-work types do not
-acquire a tag model. The reader performs no native calls, per-tag hydration, result crawling or writes.
-
-Tags retain the original classification property, assertion id and Concept Subject id. A redirect may inform the
-existing destination reader but never substitutes the assertion's original operand. Equal labels, repeated target
-Subjects and assertions under different properties remain separate rows in supplied order. When the native page
-has already selected current relation slots, the preview does not re-rank that bounded window. Otherwise it uses
-the existing preferred/normal selection rule.
-
-Spoiler admission runs before reading labels, weight evidence, selected rows or preview length. Every supplied
-spoiler qualifier must have the native dimensionless exact level; unknown or malformed evidence never
-becomes a level-zero assertion. The page shows only admitted assertions. Empty means no admitted assertions in
-this reading at the current preference, not an assertion that the complete work has no tags. No native relation
-count is used as a tag total, continuation indicator or hidden-evidence count.
-
-`rezics:sourceTagWeight` plus `rezics:sourceTagWeightMetric=vndbTagsRating` has the released VNDB `(0,3]`, unit `1`
-meaning from [Semantic](../../../../../services/kernel/src/semantic/README.md#released-source-weighted-classification-tags).
-The exact signed decimal token is preserved. No rounding, normalization, sort score, confidence or REZICS rating
-is derived. Absent weight, unsupported semantics and unreadable supplied evidence have separate presentations.
-The independently reachable evidence control uses the existing StatementSummary, value and qualifier readers,
-including the assertion's own references and released labels with their fallback language. The raw supported
-meaning comes from the immutable release; the preview does not publish or map provider evidence.
-Decision: tag evidence summaries consume `StatementSummary` through the catalogue-owned `StatementReadingPort`;
-Subject composition binds live `CandidateValue` and the summary does not import the statement editor view.
-
-Native `schema:genre` and `schema:keywords` associations do not imply a weight exists. VNDB dump votes and Bangumi
-public metadata are not converted to the Kana aggregate by this UI. The producer's live preparation retains its
-owner; a missing weight remains explicitly absent on the public page.
-
-Tag navigation uses the Concept host's existing `role`, `tagQualifiers` and `spoiler` fields. Only native supported
-spoiler equality qualifiers are carried; numeric weight evidence is not converted to a new filter language. The
-Concept reader continues to own scheme selection, result filters, current membership rechecks and page boundaries.
-The return address is a validated Subject visit address with its original locale, Realm, view, node and opaque
-cursor. Its bounded `#work-tags` locator names only an admitted assertion/property, focus target and preference;
-it is neither identity authority nor a disclosure grant. Unsupported or lost source addresses restart safely.
-Graph-only classification return validation remains unchanged.
-
-A return restores the browse or evidence control only when that assertion is still admitted at the same spoiler
-preference; otherwise the tag heading is the safe restart. It never opens stale evidence automatically. One
-return locator is consumed once per address visit; an unchanged URL cannot replay focus after a preference or
-equal-source replacement. Classification continuation uses released Concept-targeting facets, keeping credit
-and series membership readers with their existing owners. One
-explicit evidence disclosure is retained at a time. A successful source replacement, even an equal one, resets it.
-Preference, address, account and credential replacement retire it through the existing catalogue/browser lifetime;
-A/B/A cannot revive a previous callback. Source and evidence reads remain separate from command owners.
-
-### Cost and presentation
-
-The projection visits the supplied facet properties and their already bounded assertion arrays once. It retains
-at most 24 rendered cards and one opened evidence panel; it starts zero reads and retains zero result windows or
-command intents. Remaining evidence uses Details, and property continuation uses the mounted Relations reader's
-native page and opaque cursor without refilling sparse pages or implying completeness. The overview keeps exact
-values, weight-state text and spoiler evidence visible beside separate browse and inspect controls. Actions wrap
-and retain focus outlines in light and dark themes. All eight UI locales include these
-states; definition/Subject labels retain their native fallback language.
-
 ## Work relation region returns
 
 Decision: Subject return parsing, bounds and URL composition live in the non-rendering `subject-visit-return.ts`
@@ -655,13 +595,26 @@ projection of already admitted data, with no new read, hydration, observer, cach
 The original document still owns planning, admission and counts. Projected detailed populations remain reachable in
 canonical views. Reviews retain native order, authors, thread destinations, admission, lifetime and provenance;
 full reviews own reactions, reporting and continuation. Synopsis retains language, spoilers and exact return.
-Context, names, tags, editorial tools and Sources render once in Details after primary reading. Attribution and
-action-specific warnings remain with their owning component. No preference model is introduced.
+Context, names, tags and editorial tools stay in Details after primary reading. Sources remains visible below
+the tools. Collect the admitted image credit with the work's references there, preserving distinct licence
+scopes. The [image viewer](../../../../../docs/development/feature-design.md#image-credits) shows the same
+credit with the enlarged artwork. Standalone route templates, Zone pages and published previews that
+display the primary subject's cover append its sources once if the template omitted them. A list or a
+reference to another subject never supplies this footer. Keep action-specific warnings with their owning
+component.
 
-The [composition regression](../../../tests/subject-reading-composition.test.tsx) pins DOM reading order, one
-personal control, independent rating-source recovery and wrapping action rows; the [personal rating
-journey](../../../tests/subject-personal-reader-rating.test.tsx) pins private draft preservation and native retirement.
-Existing regressions retain nested projection, missing shelf labels and distinct domain capabilities.
+The synopsis picker names the language when the reader can switch languages. It numbers only competing
+versions in the same language. All displayed versions have already passed the same rank selection. Keep the
+selected citations and the exact source link bound to that document. A reader can still inspect the work's
+other sources separately. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
+switches between English and Japanese and follows the evidence address.
+
+The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
+control and independent rating recovery. The Book header shows an admitted public mean. Reviews owns the retry
+for a failed score or distribution. On Overview the personal form owns question recovery. A missing figure stays
+absent. The [personal rating journey](../../../tests/subject-personal-reader-rating.test.tsx) covers private
+draft preservation and retirement.
+
 Complete-page rich, sparse and section-failure stories are synthetic contract examples;
 retained literary mounted suites and browser/visual review run in the dev verifier. Canonical literary story ids
 remain unchanged. The Book showcase owns its comprehensive fixture family independently.

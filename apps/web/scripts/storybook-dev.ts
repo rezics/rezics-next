@@ -23,6 +23,7 @@ import {
 const webRoot = resolve(import.meta.dir, '..');
 const repoRoot = resolve(webRoot, '../..');
 const uiRoot = resolve(repoRoot, 'packages/ui');
+const launcherRoot = resolve(repoRoot, 'apps/launcher');
 const ownStartupChild = (child: Bun.Subprocess) =>
   ownBunProcess(child, { label: 'Web startup', termGraceMs: 1_000, settleTimeoutMs: 5_000 });
 
@@ -62,7 +63,7 @@ function storybookHosts(args: string[]): string[] {
 export function storybookLaunchPlan(
   args: string[],
   env: Record<string, string | undefined> = process.env,
-  roots: { web: string; ui: string } = { web: webRoot, ui: uiRoot },
+  roots = { web: webRoot, ui: uiRoot, launcher: launcherRoot },
 ): LaunchPlan {
   if (args[0] === '--app') {
     const forwarded = args.slice(1);
@@ -112,7 +113,9 @@ export function storybookLaunchPlan(
   }
 
   const ui = args.includes('--ui');
-  const forwarded = args.filter((arg) => arg !== '--ui');
+  const launcher = args.includes('--launcher');
+  if (ui && launcher) throw new Error('Choose one Storybook workspace.');
+  const forwarded = args.filter((arg) => arg !== '--ui' && arg !== '--launcher');
   const hosts = storybookHosts(forwarded);
   for (const host of hosts) {
     if (!isLoopbackHost(host)) {
@@ -124,7 +127,7 @@ export function storybookLaunchPlan(
   return {
     kind: 'storybook',
     command: 'storybook',
-    cwd: ui ? roots.ui : roots.web,
+    cwd: launcher ? roots.launcher : ui ? roots.ui : roots.web,
     args: ['dev', '--config-dir', '.storybook', ...forwarded],
   };
 }

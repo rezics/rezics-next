@@ -7,6 +7,7 @@ import type { Locale } from '../../../paraglide/runtime.js';
 import {
   knowledgeDocumentId,
   knowledgeLicence,
+  knowledgeLongTitle,
   knowledgePublicationId,
   knowledgeRevisionId,
   knowledgeSubjectId,
@@ -17,7 +18,6 @@ import {
 const visitHref = `/en/subjects/${knowledgeSubjectId}/selected-public-knowledge`;
 const secondDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 const secondRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
-const longTitle = 'A published analysis whose wrapped title must remain readable on a 390px phone and a 1280px desktop';
 
 function published(overrides: Partial<KnowledgeDiscoveryDocument> = {}): KnowledgeDiscoveryDocument {
   return {
@@ -49,18 +49,20 @@ const meta = {
   args: {
     locale: 'en' satisfies Locale,
     returnTo: visitHref,
+    onMore: () => undefined,
+    onContinue: () => undefined,
+    onRestart: () => undefined,
     snapshot: {
       state: 'ready' as const,
       cursor: null,
       busy: false,
       page: {
         documents: [
-          published({ title: longTitle }),
+          published({ title: knowledgeLongTitle }),
           published({
             documentId: secondDocumentId,
             revisionId: secondRevisionId,
             publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000023',
-            title: 'Second published contribution in supplied order',
             language: null,
           }),
         ],
@@ -82,7 +84,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: m.knowledge_discovery_heading() })).toBeVisible();
-    const first = canvas.getByRole('link', { name: longTitle });
+    const first = canvas.getByRole('link', { name: knowledgeLongTitle });
     await expect(first).toHaveAttribute(
       'href',
       knowledgeDiscoveryExactHref(
@@ -91,8 +93,9 @@ export const Populated: Story = {
         visitHref,
       ),
     );
-    await expect(canvas.getByRole('link', { name: 'Second published contribution in supplied order' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: knowledgeTitle })).toBeVisible();
     await expect(canvas.queryByText(/author|anonymous|notebook/i)).toBeNull();
+    await expect(canvas.queryByText(knowledgeLicence)).toBeNull();
     await tabTo(canvas.getByRole('button', { name: m.knowledge_discovery_more() }));
   },
 };

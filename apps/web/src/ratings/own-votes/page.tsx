@@ -575,12 +575,9 @@ export function OwnVotesWorkspace({
 
   return (
     <main ref={workspace} className="mx-auto min-w-0 w-full max-w-4xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
-      <header className="space-y-2">
-        <PageHeading ref={headingRef} tabIndex={-1}>
-          {m.library_my_ratings_heading()}
-        </PageHeading>
-        <p className="max-w-prose text-muted-foreground">{m.library_my_ratings_description()}</p>
-      </header>
+      <PageHeading ref={headingRef} tabIndex={-1}>
+        {m.library_my_ratings_heading()}
+      </PageHeading>
       {message ? (
         <section
           className="space-y-3"
@@ -674,7 +671,10 @@ export function OwnVotesWorkspace({
               {m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
-          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label={m.library_my_ratings_heading()}>
+          <nav
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden"
+            aria-label={m.library_my_ratings_heading()}
+          >
             {cursor !== null ? (
               <Link
                 className={windowLink}
@@ -709,7 +709,9 @@ export function OwnVotesWorkspace({
               </Link>
             ) : null}
           </nav>
-          <p className="text-xs text-muted-foreground">{m.library_my_ratings_page_order()}</p>
+          {visiblePage.votes.length && (cursor !== null || visiblePage.next) ? (
+            <p className="text-xs text-muted-foreground">{m.library_my_ratings_page_order()}</p>
+          ) : null}
         </>
       ) : null}
       <OwnVotesDeparture

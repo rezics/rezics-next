@@ -46,11 +46,7 @@ export function OrdersPage({
   const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const records =
     page.orders.length === 0 ? (
-      <EmptyState
-        density="compact"
-        title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()}
-        description={m.orders_empty_hint()}
-      />
+      <EmptyState density="compact" title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()} />
     ) : (
       <ul className="min-w-0 divide-y">
         {page.orders.map((order) => {
@@ -81,7 +77,7 @@ export function OrdersPage({
               metadata={
                 <dl className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-1.5 [&_dd]:text-foreground">
                   <div>
-                    <dt>{m.orders_status_label()}</dt>
+                    <dt className="sr-only">{m.orders_status_label()}</dt>
                     <dd className="min-w-0">
                       <Badge
                         variant={order.settlement === 'paid' ? 'secondary' : 'outline'}
@@ -92,11 +88,11 @@ export function OrdersPage({
                     </dd>
                   </div>
                   <div>
-                    <dt>{m.orders_entitlement_label()}</dt>
+                    <dt className="sr-only">{m.orders_entitlement_label()}</dt>
                     <dd className="min-w-0">{entitlementLabel(order)}</dd>
                   </div>
                   <div>
-                    <dt>{m.order_ordered_at()}</dt>
+                    <dt className="sr-only">{m.order_ordered_at()}</dt>
                     <dd className="min-w-0">
                       <time dateTime={order.createdAt}>{time}</time>
                     </dd>

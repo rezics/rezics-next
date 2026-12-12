@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState } from 'react';
@@ -7,6 +8,7 @@ import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../src/ratings/own
 import type { ClassificationIntent } from '../src/ratings/own-classifications/intent';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
 import { OwnClassificationsWorkspace } from '../src/ratings/own-classifications/page';
 import { classificationFrontier, indexOwnClassifications } from '../src/ratings/own-classifications/inventory';
 import { classificationRow, classificationsPage, frontier, subjectId } from './own-classification-assessments-fixture';
@@ -47,18 +49,21 @@ test('a promoted selection is the supplied occurrence in native order with techn
       }}
     />,
   );
-  const occurrences = [...html.matchAll(/<li\b[\s\S]*?<\/li>/g)].map(([item]) => item);
-  expect(occurrences).toHaveLength(21);
+  const document = renderedDocument(html);
+  const occurrences = document.querySelectorAll('ol > li');
+  expect(occurrences).toHaveLength(rows.length);
   rows.forEach((row, index) => {
-    if (row.state === 'available') expect(occurrences[index]).toContain(row.target.label!);
-    expect(occurrences[index]!.includes('<section')).toBe(index === 7);
+    const item = occurrences[index]!;
+    if (row.state === 'available') expect(item.querySelector('h2')?.textContent).toContain(row.target.label!);
+    const expanded = row === promoted;
+    expect(item.querySelector('button')?.getAttribute('aria-expanded')).toBe(String(expanded));
+    expect(!!item.querySelector('section')).toBe(expanded);
   });
-  expect(occurrences[7]).toContain('aria-expanded="true"');
-  expect(occurrences[7]).toContain(`<details>`);
-  expect(occurrences[7]).not.toContain('<details open');
+  const references = document.querySelector('section details') as HTMLDetailsElement;
+  expect(references.open).toBe(false);
   for (const value of [subjectId, promoted.associationId, 'ab'.repeat(32), 'cd'.repeat(32), 'ef'.repeat(32)])
-    expect(occurrences[7]).toContain(value);
-  expect(html.match(/<fieldset/g)).toHaveLength(1);
+    expect(references.textContent).toContain(value);
+  expect(document.querySelectorAll('fieldset')).toHaveLength(1);
 });
 
 test('native order, 20 raw slots plus one exact selected promotion, and concealed shape remain native', () => {
@@ -114,9 +119,11 @@ test('withheld rows disclose only own-state and never promise withdrawal before 
       onNext={() => {}}
     />,
   );
-  expect(html).toContain('Classification context withheld');
-  expect(html).toContain('You support this association.');
-  for (const concealed of ['Own-page subject', 'Own-page concept', subjectId, 'href=', '<button', 'supportCount'])
+  const item = renderedDocument(html).querySelector('li')!;
+  expect(item.querySelector('h2')?.textContent).toBe(m.own_classifications_withheld());
+  expect(item.textContent).toContain(m.subject_classification_assessment_own_support());
+  expect(item.querySelector('a, button')).toBeNull();
+  for (const concealed of ['Own-page subject', 'Own-page concept', subjectId, 'supportCount'])
     expect(html).not.toContain(concealed);
   expect(classificationFrontier({ selectedSubjectId: subjectId })).toBeNull();
   expect(classificationFrontier({ cursor: '' })).toBeNull();
@@ -248,28 +255,28 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => (callback(0), 0),
-    cancelAnimationFrame: () => {},
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      HTMLButtonElement: window.HTMLButtonElement,
+      HTMLSelectElement: window.HTMLSelectElement,
+      HTMLInputElement: window.HTMLInputElement,
+      Element: window.Element,
+      Node: window.Node,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      ResizeObserver: window.ResizeObserver,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      IS_REACT_ACT_ENVIRONMENT: true,
+      requestAnimationFrame: (callback: FrameRequestCallback) => (callback(0), 0),
+      cancelAnimationFrame: () => {},
+    },
+    { preserveWritability: true },
+  );
   const button = (scope: HTMLElement, label: string) => {
     const found = [...scope.querySelectorAll('button')].find((node) => node.textContent === label);
     if (!found) throw new Error(`Missing button: ${label}`);
@@ -342,8 +349,10 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
     const openers = [...host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')];
     await act(async () => openers[0]!.click());
     const title = host.querySelector('li h2')!;
-    expect(title.textContent).toBe('Own-page subject · Own-page concept');
-    expect(title.querySelector('a')?.nextSibling?.textContent).toBe(' · ');
+    expect([...title.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+      'Own-page subject',
+      'Own-page concept',
+    ]);
     expect(openers[0]!.getAttribute('aria-describedby')).toBe(title.id);
     expect(host.querySelector('li section')?.getAttribute('aria-labelledby')).toBe(title.id);
     const draft = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -399,8 +408,7 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, value] of previous)
-      value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

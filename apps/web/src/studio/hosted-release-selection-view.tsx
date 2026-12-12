@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
@@ -42,6 +43,12 @@ export function HostedReleaseSelectionView({
   const outline = selection?.outline;
   // Each page proves only the placements and pinned destinations disclosed in that page.
   const issue = outline?.kind === 'ready' ? firstDestinationIssue(outline.page.items) : null;
+  const parts = new Map<string, string>();
+  if (outline?.kind === 'ready' && issue?.kind !== 'duplicate') {
+    for (const item of outline.page.items) {
+      if (item.kind === 'part' && item.availability === 'available') parts.set(item.occurrenceId, item.title);
+    }
+  }
   const format = (count: string | number) => new Intl.NumberFormat(locale).format(BigInt(count));
   const open = progress.stage.state === 'collecting';
   return (
@@ -50,14 +57,10 @@ export function HostedReleaseSelectionView({
       <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{copy.inputCount}</dt>
         <dd className="break-all tabular-nums">{format(progress.stage.inputCount)}</dd>
-        <dt>{copy.inputVersion}</dt>
-        <dd className="break-all tabular-nums">{format(progress.stage.inputVersion)}</dd>
         <dt>{copy.inputState}</dt>
         <dd>{open ? copy.collecting : copy.frozen}</dd>
       </dl>
       <p className="max-w-prose">{copy.languageScope}</p>
-      <p className="max-w-prose">{copy.choices}</p>
-      <p className="max-w-prose">{copy.duplicates}</p>
       {pending?.kind === 'append' ? (
         <div className="space-y-2 border-t border-border pt-4">
           <p>{copy.pending}</p>
@@ -69,11 +72,9 @@ export function HostedReleaseSelectionView({
           </dl>
         </div>
       ) : null}
-      {open && !state.review ? <p className="max-w-prose">{copy.resumed}</p> : null}
       {outline ? (
         <section className="min-w-0 space-y-3" aria-label={copy.page} aria-busy={outline.kind === 'loading'}>
           <h3>{copy.page}</h3>
-          <p className="max-w-prose">{copy.help}</p>
           {outline.kind === 'loading' ? <p role="status">{copy.loading}</p> : null}
           {outline.kind === 'failed' ? (
             <div className="space-y-3">
@@ -90,6 +91,12 @@ export function HostedReleaseSelectionView({
           ) : null}
           {outline.kind === 'ready' ? (
             <>
+              <p className="max-w-prose">{copy.help}</p>
+              {progress.stage.inputCount !== '0' ? (
+                <p className="studio-help max-w-prose">
+                  {copy.choices} {copy.duplicates}
+                </p>
+              ) : null}
               {issue ? (
                 <div className="space-y-2 rounded-lg border p-3">
                   <p role="status">
@@ -140,41 +147,55 @@ export function HostedReleaseSelectionView({
                         <span className="block text-sm text-muted-foreground">
                           {item.kind === 'part' ? copy.part : copy.chapter}
                         </span>
-                        <span className={`block ${valueStyle}`}>{item.occurrenceId}</span>
-                        <span className="block break-all text-sm text-muted-foreground">
-                          {item.parentId ? `${copy.parent}: ${item.parentId}` : copy.root}
-                        </span>
+                        {item.parentId && item.availability === 'available' ? (
+                          <span className="block break-words text-sm text-muted-foreground">
+                            {copy.parent} · <bdi>{parts.get(item.parentId) ?? item.parentId}</bdi>
+                          </span>
+                        ) : null}
+                        {item.kind === 'chapter' && item.availability === 'available' ? (
+                          <span className="block text-sm text-muted-foreground">
+                            {copy.defaultLanguage} ·{' '}
+                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+                          </span>
+                        ) : null}
                       </span>
                     </label>
                     {item.kind === 'chapter' && item.availability === 'available' ? (
-                      <div className="ms-7 min-w-0 space-y-1 text-sm text-muted-foreground">
-                        <p className="break-all">
-                          {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
-                        </p>
-                        <dl className="flex flex-wrap gap-x-2">
-                          <dt>
-                            {'documentId' in item.target
-                              ? comparisonCopy[locale].documentId
-                              : m.studio_revision_post({}, { locale })}
-                          </dt>
-                          <dd className="break-all">
-                            <bdi>{hostedTargetId(item.target)}</bdi>
-                          </dd>
-                        </dl>
-                        <dl className="flex flex-wrap gap-x-2">
-                          <dt>{copy.defaultLanguage}</dt>
-                          <dd>
-                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
-                          </dd>
-                        </dl>
-                      </div>
+                      <p className="ms-7 break-all text-sm text-muted-foreground">
+                        {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
+                      </p>
                     ) : null}
+                    <details className="studio-technical ms-7">
+                      <NativeDisclosureSummary>
+                        {m.catalogue_technical_details({}, { locale })}
+                      </NativeDisclosureSummary>
+                      <dl>
+                        <dt>{m.studio_book_history_occurrence({}, { locale })}</dt>
+                        <dd>{item.occurrenceId}</dd>
+                        <dt>{copy.parent}</dt>
+                        <dd>{item.parentId ?? copy.root}</dd>
+                        {item.kind === 'chapter' && item.availability === 'available' ? (
+                          <>
+                            <dt>
+                              {'documentId' in item.target
+                                ? comparisonCopy[locale].documentId
+                                : m.studio_revision_post({}, { locale })}
+                            </dt>
+                            <dd>
+                              <bdi>{hostedTargetId(item.target)}</bdi>
+                            </dd>
+                          </>
+                        ) : null}
+                      </dl>
+                    </details>
                   </li>
                 ))}
               </ul>
-              <p className="tabular-nums">
-                {copy.unsent}: {format(choices.length)}
-              </p>
+              {choices.length && pending?.kind !== 'append' ? (
+                <p className="tabular-nums">
+                  {copy.unsent}: {format(choices.length)} · {copy.resolveChoices}
+                </p>
+              ) : null}
               <div className="flex flex-wrap items-start gap-3">
                 <Button
                   className={control}

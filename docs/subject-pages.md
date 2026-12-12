@@ -2386,7 +2386,7 @@ acceptance; native, browser, growth, physical and integration verification remai
 ## Classification assessment on pages
 
 Decision: the installed work-tag reader pages twelve disclosed assertions at a time and returns to the exact
-property/statement and browse or evidence link, including later windows. A changed reading consumes the old focus
+property and statement through its Concept link, including later windows. A changed reading consumes the old focus
 intent; missing or newly concealed selections focus the section. Unknown spoiler evidence contributes no row, count
 or unavailable-status hint. Source weights retain exact decimal range comparisons and their original citation groups.
 

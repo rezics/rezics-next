@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { fromPlainText } from '@rezics/document';
@@ -9,15 +10,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
-const globals = { window, document: window.document, navigator: window.navigator };
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(
+  { window, document: window.document, navigator: window.navigator },
+  { preserveWritability: true },
+);
 afterAll(() => {
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { renderToStaticMarkup: render } = await import('react-dom/server');
@@ -49,9 +47,7 @@ test('create and correction preserve property meaning, rank, fallback language a
   const props = fixture();
   const before = JSON.stringify(props.row.statement);
   const created = render(<RecipeCreateReview {...props} terms={{ labels: {} }} rows={[props.row]} />);
-  expect(created).toContain('<code class="break-all">schema:recipeIngredient</code>');
   expect(created).toContain('lang="ja">同一の項目');
-  expect(created).toContain('unknown:original-property</code>');
   expect(created).toContain(m.candidate_rank_preferred());
   expect(created).toContain(m.facts_reuse_empty());
   const identifiers = [...created.matchAll(/<code[^>]*>(.*?)<\/code>/g)].map((entry) => entry[1]);

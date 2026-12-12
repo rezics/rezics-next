@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { getByRole, getByText, queryByRole } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -49,29 +50,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/inbox' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => {},
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const {
@@ -123,10 +107,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 test('Back restores the row coordinate independently of its unread action', () => {
   const row = document.createElement('li');
@@ -706,7 +687,6 @@ test('ready zero and lower-bound summaries stay distinct from the selected page,
   const empty = await mount(async () => readyInboxPage([notice('visible')], null, 'alice'));
   try {
     expect(empty.host.textContent).toContain(m.inbox_unread_none());
-    expect(empty.host.textContent).toContain(m.inbox_unread_none_not_empty());
     expect(empty.host.textContent).not.toContain(m.inbox_empty());
     expect(empty.host.textContent).toContain('Private reply visible');
   } finally {
@@ -1080,6 +1060,8 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     const groupLabel = () => group()?.querySelector('summary')?.textContent;
     expect(groupLabel()).toContain(m.inbox_unread_count({ count: '2' }));
     expect(groupLabel()).toContain('New reading list');
+    expect(group()?.textContent?.split('Shared title')).toHaveLength(2);
+    expect(row('chosen')?.querySelector('a[href]')?.getAttribute('aria-label')).toContain('Shared title');
     expect(groupLabel()).not.toContain('Updated reading order');
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),

@@ -31,12 +31,15 @@ export type ProposalStatementOptions = {
   deadline: number;
   clock?: () => Date;
   routeKey?: Uint8Array;
+  /** Server-only native preview of this exact Subject at expectedRevision - 1. */
+  selectedArtwork?: ReadonlySet<string>;
   /** Server declaration only; allocation remains inside the native body. */
   expectedRevision?: number;
 };
 
 export type ProposalWriteOptions = Pick<ProposalStatementOptions, 'subject' | 'statement' | 'release'> & {
   expectedRevision?: number;
+  selectedArtwork?: ReadonlySet<string>;
   source?: Source | AgentSelfSource;
   routeKey?: Uint8Array;
   /** Sourced bulk summary and cover store content's reference instead of rejecting the datatype. */

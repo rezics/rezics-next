@@ -93,7 +93,7 @@ test('Realm management advice composes native immutable creation, caption CAS an
     });
     expect(selected.actions.lifecycle).toEqual({
       method: 'POST',
-      href: `/v1/rating-questions/${created.id}/$retire`,
+      href: `/v1/rating-questions/${created.id}:retire`,
       expectedLifecycleRevision: 1,
     });
     expect(
@@ -128,7 +128,7 @@ test('Realm management advice composes native immutable creation, caption CAS an
     expect(after.selected.actions.caption.expectedLabelRevision).toBe(2);
     expect(after.selected.actions.lifecycle).toEqual({
       method: 'POST',
-      href: `/v1/rating-questions/${created.id}/$restore`,
+      href: `/v1/rating-questions/${created.id}:restore`,
       expectedLifecycleRevision: 2,
     });
     const history = await json(await call('GET', after.selected.history, fixture.member));
@@ -138,9 +138,11 @@ test('Realm management advice composes native immutable creation, caption CAS an
       at: null,
       author: { id: fixture.member.id, state: 'active' },
     });
-    await json(
-      await call('POST', after.selected.actions.lifecycle.href, fixture.member, { expectedLifecycleRevision: 2 }),
+    const restore = after.selected.actions.lifecycle;
+    const restored = await json(
+      await call('POST', restore.href, fixture.member, { expectedLifecycleRevision: restore.expectedLifecycleRevision }),
     );
+    expect(restored).toEqual({ questionId: created.id, lifecycle: { state: 'active', revision: 3 } });
     expect((await call('POST', retire.href, fixture.member, lifecycleBody, lifecycleKey)).status).toBe(409);
     const { system } = communityFixtureRuntime();
     const actor = await system.access.authenticate(fixture.member.bearer, {
@@ -200,8 +202,8 @@ test('Realm management advice composes native immutable creation, caption CAS an
     // Creation/ownership and retained receipts cannot substitute for current authority.
     expect((await call('POST', create.href, fixture.member, definition, key)).status).toBe(403);
     expect((await call('PUT', caption.href, fixture.member, labelBody, labelKey)).status).toBe(403);
-    await driver.suspend(fixture.member);
-    expect((await call('GET', selectedPath, fixture.member)).status).toBe(403);
+    expect((await driver.suspend(fixture.member)).status).toBe(200);
+    expect((await call('GET', selectedPath, fixture.member)).status).toBe(401);
     expect((await call('GET', `${management}?selectedQuestionId=${STANDARD_QUESTION_ID}`, fixture.owner)).status).toBe(
       404,
     );

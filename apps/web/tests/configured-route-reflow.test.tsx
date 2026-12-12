@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -76,7 +77,7 @@ test('configured route and published preview retain native search, literal readi
   );
   const window = new Window({ url: 'https://rezics.test/fr/reading', width: 320, height: 800 });
   const requests: unknown[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -101,10 +102,7 @@ test('configured route and published preview retain native search, literal readi
       throw new Error('Unexpected configured page read');
     },
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { RoutePage } = await import('../src/features/pages/route');
@@ -283,9 +281,6 @@ test('configured route and published preview retain native search, literal readi
     setLocale(originalLocale, { reload: false });
     window.happyDOM.abort();
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -42,6 +42,10 @@ properties:
   wdt:P1365: remplace
   wdt:P1366: remplacé par
   schema:image: 'image'
+  rezics:imageRole: 'rôle de l’image'
+  rezics:imageFocusX: 'foyer horizontal'
+  rezics:imageFocusY: 'foyer vertical'
+  rezics:imageZoom: 'zoom de l’image'
   wdt:P648: 'identifiant Open Library'
   wdt:P5732: 'identifiant Bangumi'
   wdt:P6298: "identifiant bgm.tv d'une personne"
@@ -155,6 +159,10 @@ propertyDescriptions:
   wdt:P1365: 'L’organisation que ce producteur remplace. La valeur est le prédécesseur ; un remplacement dirigé, pas un voisin chronologique générique.'
   wdt:P1366: 'L’organisation qui remplace ce producteur. La valeur est le successeur, conservé comme direction indépendante de l’énoncé de prédécesseur.'
   schema:image: 'Un objet média téléversé représentant le sujet ; utiliser une valeur média plutôt qu’une URL d’image externe.'
+  rezics:imageRole: 'Créez une déclaration par rôle si une même image nécessite plusieurs recadrages.'
+  rezics:imageFocusX: 'Position horizontale du point focal en nombre entier de 0 (gauche) à 100 (droite).'
+  rezics:imageFocusY: 'Position verticale du point focal en nombre entier de 0 (haut) à 100 (bas).'
+  rezics:imageZoom: 'Grossissement autour du point focal de 100 % à 300 %.'
   wdt:P648: 'Un identifiant Open Library, comme OL45804W, OL7353617M ou OL23919A ; pas l’URL de la fiche.'
   wdt:P5732: 'L’identifiant numérique d’un titre Bangumi, par exemple 123 ; distinct des identifiants de personnes et de personnages.'
   wdt:P6298: 'L’identifiant numérique d’une personne sur Bangumi, distinct de ceux des titres et personnages.'

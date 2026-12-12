@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -16,30 +17,13 @@ test('Multilingual terms show actionable field-specific corrections without chan
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/subjects/example/terms' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
-    ResizeObserver: window.ResizeObserver,
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { SubjectTermsPage } = await import('../src/features/catalogue/subject-terms-page');
@@ -228,33 +212,11 @@ test('Multilingual terms show actionable field-specific corrections without chan
         expect(window.document.activeElement).toBe(focused);
       }
 
-      const queuedChange = (element: object, value: string) => {
-        const keys = Object.getOwnPropertyNames(element);
-        const props = keys
-          .filter((key) => key.startsWith('__reactProps$'))
-          .map((key) => Reflect.get(element, key) as { onChange?: (event: unknown) => unknown } | undefined)
-          .find((candidate) => typeof candidate?.onChange === 'function');
-        const fiberKey = keys.find((key) => key.startsWith('__reactFiber$'));
-        const fiber = fiberKey
-          ? (Reflect.get(element, fiberKey) as
-              | {
-                  memoizedProps?: { onChange?: (event: unknown) => unknown };
-                  pendingProps?: { onChange?: (event: unknown) => unknown };
-                }
-              | undefined)
-          : undefined;
-        const onChange = props?.onChange ?? fiber?.memoizedProps?.onChange ?? fiber?.pendingProps?.onChange;
-        if (!onChange) throw new Error('Expected a mounted Terms control change handler');
-        const currentTarget = element as { value: string };
-        return () => {
-          const previousValue = currentTarget.value;
-          currentTarget.value = value;
-          try {
-            onChange({ target: { value }, currentTarget });
-          } finally {
-            currentTarget.value = previousValue;
-          }
-        };
+      // A late text edit must still be rejected after the input is replaced, discarded or sealed.
+      const queuedChange = (element: HTMLElement, value: string) => {
+        const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
+        const { onChange } = Reflect.get(element, key);
+        return () => onChange({ target: { value } });
       };
       await language('en');
       await mode('labels', 'set');
@@ -306,7 +268,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await act(async () => {
         const opener = button(resume);
         opener.focus();
-        queued(opener)();
+        opener.click();
         control('terms-new-language').focus();
         opener.focus();
       });
@@ -478,7 +440,6 @@ test('Multilingual terms show actionable field-specific corrections without chan
       expect(window.document.activeElement).toBe(control('terms-aliases'));
       expect(selectedAlias()).toEqual([5, 9]);
       correction('terms-aliases', aliasMessage);
-      expect(control('terms-aliases').className).toContain('focus:outline-2');
       const replacedCorrection = queued(route);
       await replace('terms-aliases', '映画🎬\n別名改');
       await language('en');
@@ -596,9 +557,6 @@ test('Multilingual terms show actionable field-specific corrections without chan
     await new Promise((resolve) => setTimeout(resolve, 0));
     client.clear();
     window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 60_000);

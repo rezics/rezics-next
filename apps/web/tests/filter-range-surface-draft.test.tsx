@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import { dirname } from 'node:path';
@@ -122,11 +123,8 @@ test('range drafts survive Filters remounts and reset to the next committed rang
       setNumber(numbers()[0]!, '4');
       setNumber(numbers()[1]!, '');
     });
-    await act(async () => {
-      const unit = document.querySelector<HTMLSelectElement>('select[id$="-unit"]')!;
-      unit.value = 'lb';
-      unit.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const unit = () => document.querySelector('button[id$="-unit"]');
+    await chooseSelect(unit(), m.search_quantity_unit_label_unavailable({ unit: 'lb' }));
     await act(async () => {
       [...document.querySelectorAll<HTMLButtonElement>('dialog button')]
         .find((button) => button.textContent === m.search_quantity_unit_change_confirm({}, { locale: 'en' }))!
@@ -140,28 +138,32 @@ test('range drafts survive Filters remounts and reset to the next committed rang
     await resize(390);
     await settle();
     expect(numbers().map((input) => input.value)).toEqual(['4', '']);
-    expect(document.querySelector('select[id$="-unit"]')?.value).toBe('lb');
+    expect(selectValue(unit())).toBe('lb');
     await resize(1280);
-    const region = document.querySelector('[role="region"]')!;
-    const buttons = region.querySelectorAll('button');
-    await act(async () => buttons[0]!.click());
+    const closeFilters = () =>
+      act(async () => {
+        [...document.querySelectorAll<HTMLButtonElement>('#search-filters button')]
+          .find((button) => button.textContent === m.search_close_filters())!
+          .click();
+      });
+    await closeFilters();
     await act(async () => opener.click());
+    await act(async () => setNumber(numbers()[1]!, '3'));
     await act(async () => {
-      setNumber(numbers()[1]!, '3');
-      numbers()[0]!.closest('fieldset')!.querySelector('button[type="button"]')!.click();
+      document.querySelector<HTMLButtonElement>('#desktop-filter-form button[type="submit"]')!.click();
     });
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     expect(numbers().map((input) => input.value)).toEqual(['4', '3']);
     expect(router.state.location.href).toBe(originalHref);
     expect(opener.textContent).toBe(committedCount);
     expect(document.querySelector('input[name^="r."]')).toBeNull();
-    await act(async () => document.querySelector('[role="region"] button')!.click());
+    await closeFilters();
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-controls="search-filters"]')!.click());
     expect(numbers().map((input) => input.value)).toEqual(['4', '3']);
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
     await act(async () => changeCommitted());
     expect(numbers().map((input) => input.value)).toEqual(['20', '']);
-    expect(document.querySelector('select[id$="-unit"]')?.value).toBe('lb');
+    expect(selectValue(unit())).toBe('lb');
     expect(document.querySelector('[role="alert"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());

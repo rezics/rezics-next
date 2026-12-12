@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { createKernelClient, type KernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -233,9 +234,10 @@ describe('Sole document image adapter and native media in ordinary thread bodies
     const kernel = client((request) => {
       calls.push(request);
       const path = new URL(request.url).pathname;
-      if (path.endsWith('/reading-page')) {
+      if (path === `/v1/threads/${thread.thread.id}/reading-page`) {
         const page = authoredReadingPage({
           ...thread.thread,
+          placeId: PAGE_GLOBAL_CONTEXT,
           firstPost: bodyAvailable
             ? opening
             : {
@@ -268,8 +270,7 @@ describe('Sole document image adapter and native media in ordinary thread bodies
           : { state: 'unavailable', documents: [] };
         return Response.json(page);
       }
-      if (path.includes('/audiences/')) return new Response(null, { status: 404 });
-      return Response.json(thread);
+      throw new Error(`Unexpected thread read: ${path}`);
     });
     const read = async () => {
       const loaded = await loadThreadPage(
@@ -292,7 +293,8 @@ describe('Sole document image adapter and native media in ordinary thread bodies
     const html = await render(ready);
     expect(calls).toHaveLength(beforeRender);
     expect(calls.every((request) => request.headers.get('authorization') === 'Bearer current-reader')).toBe(true);
-    expect(calls.filter((request) => request.url.endsWith('/media/presentations'))).toHaveLength(0);
+    const readingPath = `/v1/threads/${thread.thread.id}/reading-page`;
+    expect(calls.map((request) => new URL(request.url).pathname)).toEqual([readingPath]);
     expect(html).toContain('data-slot="thread-reading"');
     expect(html).toContain('data-slot="document-body"');
     expect(html).toContain(`<picture><source type="image/avif"`);
@@ -312,13 +314,14 @@ describe('Sole document image adapter and native media in ordinary thread bodies
     expect(unavailable).not.toContain('<picture>');
     expect(unavailable).toContain(`Image ${image.id}`);
     expect(unavailable).toContain(`data-media-id="${image.id}"`);
-    const batches = calls.filter((request) => request.url.endsWith('/media/presentations')).length;
+    expect(unavailable).not.toContain(image.credit!.rightsHolder);
     bodyAvailable = false;
     mediaAvailable = true;
     const withheld = await render(await read());
     expect(withheld).not.toContain('The current document remains readable.');
     expect(withheld).not.toContain(image.id);
-    expect(calls.filter((request) => request.url.endsWith('/media/presentations'))).toHaveLength(batches);
+    expect(withheld).not.toContain(image.credit!.rightsHolder);
+    expect(calls.map((request) => new URL(request.url).pathname)).toEqual([readingPath, readingPath, readingPath]);
   });
 });
 

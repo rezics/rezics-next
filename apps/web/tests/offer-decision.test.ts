@@ -89,7 +89,7 @@ test('Offer places the actionable purchase decision with its price', async () =>
   const dialog = document.getElementById(trigger.getAttribute('aria-controls')!);
   expect(trigger.textContent).toBe(m.offer_full_titles());
   expect(dialog?.tagName).toBe('DIALOG');
-  expect(dialog?.querySelector('button')?.textContent).toBe(m.wide_document_inspector_close());
+  expect(dialog?.querySelector('button')?.textContent).toBe(m.library_destination_close());
   expect(dialog?.textContent).toContain(offer.subject.subject.title);
   expect(dialog?.textContent).toContain(offer.title);
 

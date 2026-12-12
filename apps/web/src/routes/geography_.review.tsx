@@ -1,3 +1,4 @@
+import { Button } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
@@ -42,12 +43,14 @@ function GeoReviewRoute() {
     },
     [isCurrent, navigate],
   );
-  const onDenied = useCallback(() => {
-    if (!isCurrent?.()) return;
+  const checkAccess = useCallback(() => {
     const snapshot = viewerExposureLifetime(client).getSnapshot();
     if (snapshot.state === 'signed-in')
       void client.invalidateQueries({ queryKey: viewerExposureQuery(snapshot.observation).queryKey, exact: true });
-  }, [client, isCurrent]);
+  }, [client]);
+  const onDenied = useCallback(() => {
+    if (isCurrent?.()) checkAccess();
+  }, [checkAccess, isCurrent]);
 
   return (
     <section
@@ -67,13 +70,21 @@ function GeoReviewRoute() {
           onDenied={onDenied}
         />
       ) : (
-        <p role="status">
-          {admission.state === 'denied'
-            ? m.geography_access_denied()
-            : admission.state === 'unavailable'
-              ? m.geography_access_unavailable()
-              : m.access_loading()}
-        </p>
+        <div className="space-y-2">
+          <p role="status">
+            {admission.state === 'denied'
+              ? m.geography_access_denied()
+              : admission.state === 'unavailable'
+                ? m.geography_access_unavailable()
+                : m.access_loading()}
+          </p>
+          {(admission.state === 'denied' || admission.state === 'unavailable') &&
+            viewerExposureLifetime(client).getSnapshot().state === 'signed-in' && (
+              <Button type="button" variant="outline" onClick={checkAccess}>
+                {m.geography_check_access()}
+              </Button>
+            )}
+        </div>
       )}
     </section>
   );

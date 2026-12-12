@@ -4,6 +4,7 @@ import { useSession } from '../../../session/query';
 import { browserObservation } from '../../../session';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { loadSubjectArtwork } from './actions';
+import { GallerySourceProvider } from './preview-source';
 import type { ArtworkTransport } from './read';
 
 export const ArtworkReaderContext = createContext<{
@@ -46,7 +47,7 @@ export function SubjectArtworkSession({ locale, children }: { locale: string; ch
         current: () => lifetime.active() && store.getSnapshot() === observation,
       }}
     >
-      {children}
+      <GallerySourceProvider>{children}</GallerySourceProvider>
     </ArtworkReaderContext.Provider>
   );
 }

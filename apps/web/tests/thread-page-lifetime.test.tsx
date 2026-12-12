@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -26,7 +27,7 @@ const canonicalLink = window.document.createElement('link');
 canonicalLink.rel = 'canonical';
 canonicalLink.href = 'https://site.test/en/threads/example/thread';
 window.document.head.append(canonicalLink);
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
@@ -47,10 +48,7 @@ const globals = {
   createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
   scrollTo: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 Object.defineProperty(window, 'scrollTo', { configurable: true, writable: true, value: () => {} });
 const elementScroll = window.HTMLElement.prototype as { scrollTo?: (x?: number, y?: number) => void };
 if (typeof elementScroll.scrollTo !== 'function') elementScroll.scrollTo = () => {};
@@ -508,10 +506,7 @@ afterAll(async () => {
   personalReader.mockRestore();
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 

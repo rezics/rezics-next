@@ -5,6 +5,10 @@ import { formatOfferPrice } from '../src/checkout/price.ts';
 import type { OfferPageData } from '../src/checkout/offer.ts';
 import type { OrderPageData } from '../src/checkout/order.ts';
 import type { BuyerOrderPage } from '../src/checkout/orders.ts';
+import recordedSubject from '../src/kernel/recorded/subject.json';
+import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
+import { recordedStripeUnit } from '../src/kernel/fake/creator-offers';
+import { m } from '../src/paraglide/messages.js';
 import { subjectCover } from '../src/checkout/subject-cover.tsx';
 
 const { OfferPage } = await import('../src/checkout/offer-page.tsx');
@@ -19,7 +23,10 @@ const subject = subjectCover('en', subjectId, 'Book edition', {
   id: subjectId,
   types: ['schema:Book'],
   label: { value: title, language: 'en' },
-  cover: null,
+  cover: {
+    ...recordedSubject.summary.cover,
+    variants: [{ format: 'webp', width: recordedSubject.summary.cover.width }],
+  },
 });
 const offer: OfferPageData = {
   id: offerId,
@@ -28,7 +35,10 @@ const offer: OfferPageData = {
   currency: 'usd',
   unitAmountMinor: 1299,
   state: 'active',
-  price: formatOfferPrice('en', 'usd', 1299),
+  moneyUnit: recordedStripeUnit,
+  taxBehavior: 'exclusive',
+  price: formatOfferPrice('en', 'usd', 1299, recordedStripeUnit),
+  benefit: { kind: 'mapped', terms: fixedEditionTerms },
   idempotencyKey: 'checkout-key',
   subject,
 };
@@ -54,11 +64,13 @@ test('an offer shows its subject cover and localized subject title, price, inclu
   const html = renderToString(createElement(OfferPage, { offer }));
   expect(html).toContain('data-slot="cover"');
   expect(text(html)).toContain(title);
-  expect(text(html)).toContain(formatOfferPrice('en', 'usd', 1299));
+  expect(text(html)).toContain('$12.99');
   expect(text(html)).toContain('You receive');
   expect(text(html)).toContain(offer.title);
+  expect(html.indexOf(recordedSubject.summary.cover.credit.rightsHolder)).toBeGreaterThan(html.indexOf('<button'));
   expect(html.match(/<h1\b/g)).toHaveLength(1);
   expect(html.match(/<button\b/g)).toHaveLength(1);
+  expect(text(html)).toContain(m.offer_buy());
 });
 
 test('the displayed title and subject link use the label selected for the page locale', () => {
@@ -72,7 +84,12 @@ test('the displayed title and subject link use the label selected for the page l
   expect(html).toContain('<h1');
   expect(text(html)).toContain('小王子');
   expect(html).toContain('/zh-Hans/subjects/');
-  expect(html).not.toMatch(/<h1[^>]*>[^<]*註解/);
+  expect(html).not.toContain(recordedSubject.summary.cover.credit.rightsHolder);
+
+  const withheld = { ...subject, cover: { ...subject.cover!, withheld: 'suitability' as const } };
+  const hidden = renderToString(createElement(OfferPage, { offer: { ...offer, subject: withheld } }));
+  expect(hidden).not.toContain(recordedSubject.summary.cover.credit.rightsHolder);
+  expect(hidden).toContain('data-state="withheld"');
 });
 
 test('a paid order shows a linked receipt and next steps without an ISO timestamp', () => {
@@ -81,8 +98,9 @@ test('a paid order shows a linked receipt and next steps without an ISO timestam
   expect(html).toContain(`/en/subjects/${subjectId}/the-little-prince`);
   expect(html).toContain(`/en/offers/${offerId}`);
   expect(html).toContain('/en/library');
-  expect(html).toContain('>Receipt</h2>');
-  expect(html).toContain('>Order placed</dt>');
+  expect(text(html)).toContain(m.order_receipt());
+  expect(html.indexOf(recordedSubject.summary.cover.credit.rightsHolder)).toBeGreaterThan(html.indexOf(orderId));
+  expect(text(html)).toContain(m.order_ordered_at());
   expect(text(html)).toContain(
     new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(paidOrder.createdAt)),
   );
@@ -145,13 +163,13 @@ test('buyer order history shows captured terms and current order state with boun
   expect(text(html)).toContain('Entitlement recorded');
 });
 
-test('page headings share the shell heading size and long CJK offer titles fit a narrow layout', () => {
-  const long = '小王子（全新註解・雙語對照・電子書典藏版）——附作者手繪水彩插圖、譯者導讀與版本考證';
-  const html = renderToString(createElement(OfferPage, { offer: { ...offer, title: long } }));
-  expect(html).toContain('text-4xl');
-  expect(html).toContain('text-balance');
-  expect(html).toContain('min-w-0');
-  expect(html).toContain('break-words');
+test('a long CJK title remains available through the full title dialog', () => {
+  const title = '小王子（全新註解・雙語對照・電子書典藏版）——附作者手繪水彩插圖、譯者導讀與版本考證';
+  const html = renderToString(createElement(OfferPage, { offer: { ...offer, title } }));
+  expect(html).toContain('aria-haspopup="dialog"');
+  expect(text(html)).toContain(m.offer_full_titles());
+  const dialog = html.match(/<dialog\b[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+  expect(text(dialog ?? '')).toContain(title);
 });
 
 test('selected order current access uses one associated point read and keeps failures distinct from null', async () => {

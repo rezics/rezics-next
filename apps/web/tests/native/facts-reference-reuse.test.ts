@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as ui } from 'playwright/test';
@@ -90,64 +92,56 @@ async function open(page: Page) {
 
 async function stage(page: Page, field: string) {
   const region = page.getByRole('region', { name: field, exact: true });
-  await region.getByRole('button', { name: 'Edit this field', exact: true }).click();
-  await region.getByText('Private proposal draft').waitFor({ state: 'visible' });
+  await region.getByRole('button', { name: m.facts_edit_field(), exact: true }).click();
+  await region.getByRole('heading', { name: m.facts_private() }).waitFor();
+  return region;
 }
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
+function citationLanguage(group: Locator) {
+  return group.getByRole('textbox', { name: m.correction_value(), exact: true });
 }
 
 test('production Edit facts copies a multi-part reference into two drafts and proposes the reviewed bodies', async () => {
   const page = await fixture.alice.context.newPage();
   page.setDefaultTimeout(60_000);
   await open(page);
-  await stage(page, 'publication date');
-  await page
-    .getByRole('region', { name: 'publication date', exact: true })
-    .getByLabel('Day', { exact: true })
-    .fill('8');
-  const dateRefs = page
-    .getByRole('region', { name: 'publication date', exact: true })
-    .getByRole('group', { name: /Citations 1/ });
-  await addPart(dateRefs, 'schema:inLanguage', /language/i, 'fr');
-  await stage(page, 'language');
-  await page.getByRole('region', { name: 'language', exact: true }).getByLabel('Value', { exact: true }).fill('ja');
-  await stage(page, 'URL');
-  await page
-    .getByRole('region', { name: 'URL', exact: true })
-    .getByLabel('URL', { exact: true })
-    .fill('https://example.org/catalogue-facts/reused');
+  const date = await stage(page, 'publication date');
+  await date.getByLabel(m.correction_day(), { exact: true }).fill('8');
+  const dateRefs = date.getByRole('group', { name: 'Citations 1', exact: true });
+  await chooseBrowserSelect(dateRefs.getByLabel(m.correction_add_part()), 'language');
+  await dateRefs.getByRole('button', { name: m.correction_add(), exact: true }).click();
+  await citationLanguage(dateRefs).fill('fr');
+  const languageField = await stage(page, 'language');
+  await languageField.getByRole('textbox', { name: m.correction_value(), exact: true }).fill('ja');
+  const urlField = await stage(page, 'URL');
+  const proposedUrl = 'https://example.org/catalogue-facts/reused';
+  await urlField
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: m.correction_replacement(), exact: true }) })
+    .getByRole('textbox', { name: m.correction_url(), exact: true })
+    .fill(proposedUrl);
 
   await dateRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
+  await ui(panel.getByRole('link', { name: fixture.citations.date, exact: true })).toBeVisible();
   await ui(panel.getByText('fr', { exact: true })).toBeVisible();
-  await panel.getByRole('checkbox', { name: 'language', exact: true }).click();
-  await panel.getByRole('checkbox', { name: 'URL', exact: true }).click();
-  await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-  await ui(panel.getByText('Copied onto 2 drafts.', { exact: true })).toBeVisible();
+  await panel.getByRole('checkbox', { name: /^language /i }).click();
+  await panel.getByRole('checkbox', { name: /^URL / }).click();
+  await panel.getByRole('button', { name: m.facts_reuse_apply(), exact: true }).click();
+  await ui(panel.getByText(m.facts_reuse_applied({ count: 2 }))).toBeVisible();
 
-  const languageRefs = page
-    .getByRole('region', { name: 'language', exact: true })
-    .getByRole('group', { name: /Citations 2/ });
-  await ui(languageRefs.getByText('fr', { exact: true })).toBeVisible();
-  const urlRefs = page.getByRole('region', { name: 'URL', exact: true }).getByRole('group', { name: /Citations 2/ });
-  await ui(urlRefs.getByText('fr', { exact: true })).toBeVisible();
-  await languageRefs
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: /language/i })
-    .getByRole('textbox')
-    .fill('nl');
-  await ui(dateRefs.getByText('fr', { exact: true })).toBeVisible();
-  await ui(urlRefs.getByText('fr', { exact: true })).toBeVisible();
+  const languageRefs = languageField.getByRole('group', { name: 'Citations 2', exact: true });
+  const urlRefs = urlField.getByRole('group', { name: 'Citations 2', exact: true });
+  await ui(citationLanguage(languageRefs)).toHaveValue('fr');
+  await ui(citationLanguage(urlRefs)).toHaveValue('fr');
+  await citationLanguage(languageRefs).fill('nl');
+  await ui(citationLanguage(dateRefs)).toHaveValue('fr');
+  await ui(citationLanguage(urlRefs)).toHaveValue('fr');
 
-  await page.getByRole('button', { name: 'Review included changes', exact: true }).click();
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
-  await ui(page.getByText('Proposed, awaiting review.', { exact: false })).toHaveCount(3);
+  await page.getByRole('button', { name: m.facts_review(), exact: true }).click();
+  await page.getByRole('button', { name: m.facts_submit(), exact: true }).click();
+  await ui(page.getByText(m.facts_results({ count: 3 }))).toBeVisible();
 
   const subject = new URL(fixture.path, fixture.stack.web).pathname.split('/')[3]!;
   const query = (property: string) =>
@@ -164,26 +158,24 @@ test('production Edit facts copies a multi-part reference into two drafts and pr
       'url candidates',
     ),
   ]);
-  expect(
-    language.candidates.some((candidate) =>
-      candidate.statement.references.some((reference) =>
-        reference.parts.some(
-          (part) =>
-            part.property.id === 'schema:inLanguage' &&
-            JSON.stringify(part.value) === JSON.stringify({ type: 'value', content: 'nl' }),
-        ),
-      ),
-    ),
-  ).toBe(true);
-  expect(
-    url.candidates.some((candidate) =>
-      candidate.statement.references.some((reference) =>
-        reference.parts.some(
-          (part) =>
-            part.property.id === 'schema:inLanguage' &&
-            JSON.stringify(part.value) === JSON.stringify({ type: 'value', content: 'fr' }),
-        ),
-      ),
-    ),
-  ).toBe(true);
+  for (const [result, value, languageCode] of [
+    [language, 'ja', 'nl'],
+    [url, proposedUrl, 'fr'],
+  ] as const) {
+    const proposal = result.candidates.find((candidate) => candidate.statement.value.content === value);
+    expect(proposal?.statement.references).toContainEqual(
+      expect.objectContaining({
+        parts: [
+          expect.objectContaining({
+            property: expect.objectContaining({ id: 'schema:url' }),
+            value: { type: 'value', content: fixture.citations.date },
+          }),
+          expect.objectContaining({
+            property: expect.objectContaining({ id: 'schema:inLanguage' }),
+            value: { type: 'value', content: languageCode },
+          }),
+        ],
+      }),
+    );
+  }
 });

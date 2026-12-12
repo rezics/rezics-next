@@ -61,13 +61,14 @@ export function inboxCatchUpEntries(
 
 export function renderInboxCatchUp(
   entries: readonly (ResolvedNotice | Conversation)[],
-  renderNotice: (notice: ResolvedNotice) => ReactNode,
+  renderNotice: (notice: ResolvedNotice, groupTitle?: string) => ReactNode,
 ): ReactNode[] {
   return entries.map((entry) => {
     if (!('notices' in entry)) return renderNotice(entry);
     const first = entry.notices[0]!;
     if (entry.notices.length === 1) return renderNotice(first);
-    const title = first.target?.threadTitle?.trim() || m.conversation_discussion();
+    const groupTitle = first.target?.threadTitle?.trim();
+    const title = groupTitle || m.conversation_discussion();
     const unread = entry.notices.filter((notice) => notice.unread);
     const preview = unread[0] ?? first;
     const summary = inboxNoticeSummary(preview) ?? preview.text;
@@ -100,7 +101,7 @@ export function renderInboxCatchUp(
             />
           </NativeDisclosureSummary>
           <ol aria-label={title} className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3">
-            {entry.notices.map(renderNotice)}
+            {entry.notices.map((notice) => renderNotice(notice, groupTitle))}
           </ol>
         </details>
       </li>

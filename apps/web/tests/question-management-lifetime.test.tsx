@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -52,25 +53,18 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/realms/questions' });
-const globals = {
+const restoreDomGlobals = installReactGlobals(
   window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  MutationObserver: window.MutationObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+  {
+    MutationObserver: window.MutationObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  },
+  { preserveWritability: true },
+);
 afterAll(() => {
-  for (const [key, value] of previous)
-    value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   window.happyDOM.abort();
   mock.restore();
 });
@@ -106,7 +100,7 @@ observedPage = {
     history: `/v1/rating-questions/${questionId}/labels`,
     actions: {
       caption: { method: 'PUT', href: labelHref, expectedLabelRevision: 1 },
-      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}/$retire`, expectedLifecycleRevision: 1 },
+      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}:retire`, expectedLifecycleRevision: 1 },
     },
   },
 };

@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { createRequire } from 'node:module';
@@ -12,7 +13,6 @@ async function mounted(
   run: (page: {
     host: HTMLElement;
     render: (node: ReactNode, retain?: boolean) => Promise<void>;
-    choose: (select: HTMLSelectElement, value: string) => Promise<void>;
     enter: (input: HTMLInputElement, value: string) => Promise<void>;
   }) => Promise<void>,
 ) {
@@ -25,7 +25,7 @@ async function mounted(
     'navigator',
     'HTMLElement',
     'HTMLInputElement',
-    'HTMLSelectElement',
+    'HTMLButtonElement',
     'Element',
     'Node',
     'DocumentFragment',
@@ -56,12 +56,6 @@ async function mounted(
       render: async (node, retain = false) => {
         if (!retain) generation++;
         await act(async () => root.render(h('div', { key: generation }, node)));
-      },
-      choose: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
       },
       enter: async (input, value) => {
         await act(async () => {
@@ -98,7 +92,7 @@ function include(region: Element) {
 }
 
 test('Complete Subject facts family: same-property mounted FactFields keep independent source, draft and discard decisions', async () => {
-  await mounted(async ({ host, render, choose, enter }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { FactField } = await import('../src/features/catalogue/subject-facts-view');
     const { stageFact } = await import('../src/features/catalogue/subject-facts');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -191,11 +185,11 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
     await render(<Pair />);
     const fields = [...host.querySelectorAll<HTMLElement>('section[aria-label="exact match"]')];
     expect(fields).toHaveLength(2);
-    const selects = fields.map((field) => field.querySelector<HTMLSelectElement>('select')!);
+    const selects = fields.map((field) => selectTrigger(field));
     expect(selects[0]!.id).not.toBe(selects[1]!.id);
     for (const [index, select] of selects.entries()) {
       expect(fields[index]!.querySelector(`label[for="${select.id}"]`)?.textContent).toBe(m.facts_choose_value());
-      expect([...select.options].map((option) => option.value)).toEqual(['', first.id, second.id]);
+      expect(selectValue(select)).toBe('');
       expect(button(fields[index]!, m.facts_edit_field()).disabled).toBe(true);
       const current = fields[index]!.querySelector('section')!;
       expect(current.querySelector('h4[data-content-item-slot="title"]')?.textContent).toBe(m.candidate_current());
@@ -213,17 +207,17 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
       expect(evidence[1]!.querySelector('ul [lang="ja"]')?.textContent).toBe('原本の書誌');
       expect(current.querySelector('a a, a button, [data-slot="list-row-link"]')).toBeNull();
     }
-    await choose(selects[1]!, second.id);
-    expect(selects[0]!.value).toBe('');
+    await chooseSelect(selects[1]!, m.facts_selected_value({ number: 2 }));
+    expect(selectValue(selects[0]!)).toBe('');
     expect(button(fields[0]!, m.facts_edit_field()).disabled).toBe(true);
     expect(stages).toEqual([[], []]);
-    await choose(selects[0]!, first.id);
+    await chooseSelect(selects[0]!, m.facts_selected_value({ number: 1 }));
     const opener = button(fields[0]!, m.facts_edit_field());
     opener.focus();
     await act(async () => user.keyboard('{Enter}'));
     const privateHeading = fields[0]!.querySelector('h4[tabindex="-1"]');
     expect(host.ownerDocument.activeElement).toBe(privateHeading);
-    expect(fields[1]!.querySelector('select')).toBe(selects[1]);
+    expect(selectTrigger(fields[1]!)).toBe(selects[1]);
     await act(async () => button(fields[1]!, m.facts_edit_field()).click());
     expect(host.ownerDocument.activeElement).toBe(privateHeading);
     expect(stages).toEqual([[first.id], [second.id]]);
@@ -235,8 +229,6 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
     for (const { control, label } of controls) {
       expect(label.textContent).toBe(m.facts_include());
       expect(control.getAttribute('aria-checked')).toBe('true');
-      expect(control.classList.contains('size-11')).toBe(true);
-      expect(label.classList.contains('min-h-11')).toBe(true);
     }
     await act(async () => controls[1]!.label.click());
     expect(include(fields[0]!).control.getAttribute('aria-checked')).toBe('true');
@@ -326,7 +318,7 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
 });
 
 test('Actual repeated SubjectFacts workspaces stage and include only their own field, without extra reads or proposals', async () => {
-  await mounted(async ({ host, render, choose }) => {
+  await mounted(async ({ host, render }) => {
     const { SubjectFacts } = await import('../src/features/catalogue/subject-facts-view');
     const { subjectFactsFixture } = await import('../src/kernel/fake/subject-facts');
     const { m } = await import('../src/paraglide/messages.js');
@@ -350,11 +342,10 @@ test('Actual repeated SubjectFacts workspaces stage and include only their own f
     const fields = workspaces.map((workspace) =>
       workspace.querySelector<HTMLElement>(`section[aria-label="${label}"]`)!,
     );
-    const selected = read.public.subject.statements['schema:inLanguage']!;
-    await choose(fields[1]!.querySelector('select')!, selected[1]!.id);
+    await chooseSelect(selectTrigger(fields[1]!), m.facts_selected_value({ number: 2 }));
     await act(async () => button(fields[1]!, m.facts_edit_field()).click());
     expect(fields[0]!.querySelector('[data-slot="checkbox"]')).toBeNull();
-    await choose(fields[0]!.querySelector('select')!, selected[0]!.id);
+    await chooseSelect(selectTrigger(fields[0]!), m.facts_selected_value({ number: 1 }));
     await act(async () => button(fields[0]!, m.facts_edit_field()).click());
     const first = include(fields[0]!);
     const second = include(fields[1]!);
@@ -606,7 +597,6 @@ test('Selected evidence keeps special assertions, ordered qualifiers and every r
 
 test('Mounted field outcomes preserve separate partial results and the exact original uncertain command and native request bounds', async () => {
   await mounted(async ({ host, render, enter }) => {
-    const { chooseSelect, selectValue } = await import('./support/select');
     const { SubjectFacts } = await import('../src/features/catalogue/subject-facts-view');
     const { subjectFactsFixture } = await import('../src/kernel/fake/subject-facts');
     const { m } = await import('../src/paraglide/messages.js');
@@ -642,6 +632,7 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
       await act(async () => button(language, m.facts_edit_field()).click());
       await enter(language.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!, 'de');
       expect(commands).toEqual([]);
+      await act(async () => button(host, m.facts_review()).click());
       await act(async () => button(host, m.facts_submit()).click());
       expect(commands).toHaveLength(2);
       expect(read.public).toEqual(before);
@@ -711,7 +702,7 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
 });
 
 test('A withdrawn fact source needs an explicit replacement, including after an empty refresh', async () => {
-  await mounted(async ({ host, render, choose }) => {
+  await mounted(async ({ host, render }) => {
     const { FactField } = await import('../src/features/catalogue/subject-facts-view');
     const { identifiersProfileFixture } = await import('../src/kernel/fake/catalogue-identifiers-profile');
     const { m } = await import('../src/paraglide/messages.js');
@@ -738,18 +729,16 @@ test('A withdrawn fact source needs an explicit replacement, including after an 
       });
     await render(field());
     const edit = () => button(host, m.facts_edit_field());
+    expect(host.querySelector('[role="combobox"]')).toBeNull();
+    expect(edit().disabled).toBe(false);
     read.public.subject.statements[property] = [];
     await render(field(), true);
     expect(edit().disabled).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.facts_source_unavailable());
     read.public.subject.statements[property] = [replacement];
     await render(field(), true);
-    expect([host.querySelector<HTMLSelectElement>('select')!.value, edit().disabled, staged.length]).toEqual([
-      '',
-      true,
-      0,
-    ]);
-    await choose(host.querySelector('select')!, replacement.id);
+    expect([selectValue(selectTrigger(host)), edit().disabled, staged.length]).toEqual(['', true, 0]);
+    await chooseSelect(selectTrigger(host), m.facts_selected_value({ number: 1 }));
     expect(host.querySelector('[role="status"]')).toBeNull();
     await act(async () => edit().click());
     expect(staged[0]?.source).toBe(replacement.id);

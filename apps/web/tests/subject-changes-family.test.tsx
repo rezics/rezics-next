@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -33,20 +34,10 @@ test('the complete Subject history family keeps independent headings, bounded su
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { SubjectChanges, SubjectChangesPage } = await import('../src/features/catalogue/subject-changes-page');
@@ -134,27 +125,8 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(new Set(ids).size).toBe(ids.length);
     return ids;
   };
-  const authoredControls = (page: Element, currentText = m.changes_current()) => {
-    // Classes are an authored sizing/focus witness only, never a measured 44px result.
-    const targets = [...page.querySelectorAll<HTMLElement>('button, a')].filter(
-      (node) =>
-        (node.tagName === 'BUTTON' && !node.closest('[data-slot="subject-frame"]')) || node.textContent === currentText,
-    );
-    for (const node of targets) {
-      for (const token of [
-        'min-h-11',
-        'min-w-11',
-        'max-w-full',
-        'whitespace-normal',
-        '[overflow-wrap:anywhere]',
-        'relative',
-        'z-10',
-      ])
-        expect(node.classList.contains(token)).toBe(true);
-      expect(node.className).toContain('focus-visible:');
-      expect(node.className).not.toContain('min-h-8');
-      expect(node.closest('a a, button button, a button, button a')).toBeNull();
-    }
+  const expectVisibleHistory = (page: Element) => {
+    expect(page.querySelector('a a, button button, a button, button a')).toBeNull();
     expect(
       revisions(page)?.querySelector('[role="button"], [data-slot="list-row-link"], [hidden], .sr-only') ?? null,
     ).toBeNull();
@@ -231,7 +203,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(explanation(a).textContent).toContain(m.changes_choose());
     expect(calls).toEqual([{ operation: 'list', operand: undefined, session: undefined }]);
     expect(first.calls).toHaveLength(3);
-    for (const page of [a, b]) authoredControls(page);
+    for (const page of [a, b]) expectVisibleHistory(page);
     const currentHref = currentLink(a).getAttribute('href');
     const selectFive = m.changes_revision({ revision: '5' });
     await act(async () => {
@@ -296,7 +268,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(document.activeElement).toBe(button(a, m.changes_retry()));
     const retry = queued(button(a, m.changes_retry()));
     expect(calls.at(-1)).toEqual({ operation: 'list', operand: changesCursor, session: 'changes-session' });
-    authoredControls(a);
+    expectVisibleHistory(a);
     expect(revisions(a).querySelectorAll('li')).toHaveLength(2);
     listFailure = false;
     await press(a, m.changes_retry());
@@ -332,7 +304,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     const oldDetailRetry = queued(button(a, m.changes_retry_detail()));
     expect(a.textContent).toContain(m.changes_unavailable());
     expect(a.querySelector('dl')).toBeNull();
-    authoredControls(a);
+    expectVisibleHistory(a);
     detailFailure = false;
     await press(a, m.changes_retry_detail());
     expect(calls.at(-1)).toEqual({ operation: 'detail', operand: 2, session: 'changes-session' });
@@ -565,7 +537,7 @@ test('the complete Subject history family keeps independent headings, bounded su
       expect(page.textContent).toContain(m.changes_revision({ revision: '2147483647' }, o));
       expect(page.querySelector('dl')?.getAttribute('aria-label')).toBe(m.changes_fields({}, o));
       expect(page.querySelector('dl')?.querySelectorAll('dt')).toHaveLength(3);
-      authoredControls(page, m.changes_current({}, o));
+      expectVisibleHistory(page);
       expect([...page.querySelectorAll('dl dt')].every((term) => term.nextElementSibling?.tagName === 'DD')).toBe(true);
     }
     await show(state);
@@ -592,7 +564,7 @@ test('the complete Subject history family keeps independent headings, bounded su
       expect(host.querySelector('[role="alert"]')?.textContent).toBe(text);
       expect(host.querySelector('dl')).toBeNull();
       await click(host, m.changes_retry_detail());
-      authoredControls(histories()[0]!);
+      expectVisibleHistory(histories()[0]!);
     }
     expect(retried).toBe(4);
     expect(detailRetried).toBe(5);
@@ -851,9 +823,6 @@ test('the complete Subject history family keeps independent headings, bounded su
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

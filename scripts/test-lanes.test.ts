@@ -742,26 +742,29 @@ test('a suite names the files whose tests failed and still drops their clones', 
   });
 });
 
-test('a file whose only failures are timeouts or deadline errors is rerun once alone and reported as load-sensitive when it passes', async () => {
+test('load retries run once per file and report recovered, persistent and mixed failures', async () => {
   await withDirectory(async (directory) => {
     const module = resolve(directory, 'module');
-    const attempts = resolve(directory, 'attempts.txt');
-    const attemptsLiteral = JSON.stringify(attempts);
-    writeTestFiles(module, {
-      'test/retry.test.ts': [
-        "import { test } from 'bun:test';",
-        "import { existsSync, readFileSync, writeFileSync } from 'node:fs';",
-        `const attempts = ${attemptsLiteral};`,
-        "test('a timeout passes alone', () => {",
-        "  const count = existsSync(attempts) ? Number(readFileSync(attempts, 'utf8')) : 0;",
-        '  writeFileSync(attempts, String(count + 1));',
-        "  if (count === 0) throw new Error('this test timed out after 60000ms');",
-        '});',
-        '',
-      ].join('\n'),
-    });
+    const cases = {
+      'test/recovered.test.ts': "test('a timeout passes alone', () => { if (first) timeout(); });",
+      'test/persistent.test.ts': "test('still timing out', timeout);",
+      'test/mixed.test.ts': "test('a timeout', timeout); test('an assertion failure', () => expect(1).toBe(2));",
+    };
+    const files = Object.keys(cases);
+    const attempts = (file: string) => resolve(module, file + '.attempts');
+    for (const [file, body] of Object.entries(cases)) {
+      writeTestFiles(module, {
+        [file]: `import { expect, test } from 'bun:test';
+import { appendFileSync, existsSync } from 'node:fs';
+const attempts = ${JSON.stringify(attempts(file))};
+const first = !existsSync(attempts);
+appendFileSync(attempts, 'x');
+function timeout() { throw new Error('this test timed out after 60000ms'); }
+${body}`,
+      });
+    }
     const env = laneEnvironment(directory, 1);
-    const originalWrite = process.stderr.write.bind(process.stderr);
+    const originalWrite = process.stderr.write;
     let printed = '';
     process.stderr.write = ((chunk: string | Uint8Array) => {
       printed += String(chunk);
@@ -771,17 +774,18 @@ test('a file whose only failures are timeouts or deadline errors is rerun once a
       const result = await runLaneSuite({
         service: 'fixture',
         directory: module,
-        files: ['test/retry.test.ts'],
+        files,
         partial: false,
         createDatabase: async () => undefined,
         dropDatabase: async () => undefined,
         environment: () => ({ ...env }),
         env,
       });
-      expect(result.failed).toEqual([]);
-      expect(readFileSync(attempts, 'utf8')).toBe('2');
+      expect(result.failed.sort()).toEqual(['test/mixed.test.ts', 'test/persistent.test.ts']);
+      for (const file of files) expect(readFileSync(attempts(file), 'utf8'), file).toBe('xx');
       expect(printed).toContain('Load-sensitive tests (passed alone): 1');
-      expect(printed).toContain('test/retry.test.ts :: a timeout passes alone');
+      expect(printed).toContain('test/recovered.test.ts :: a timeout passes alone');
+      expect(printed).toMatch(/Load reruns: 3 files, \d+(?:\.\d+)? s alone \(1 passed alone\)/);
     } finally {
       process.stderr.write = originalWrite;
     }
@@ -834,103 +838,6 @@ test.each([
   });
 });
 
-test('a load-induced failure that fails again alone fails the run', async () => {
-  await withDirectory(async (directory) => {
-    const module = resolve(directory, 'module');
-    const attempts = resolve(directory, 'attempts.txt');
-    const attemptsLiteral = JSON.stringify(attempts);
-    writeTestFiles(module, {
-      'test/retry.test.ts': [
-        "import { test } from 'bun:test';",
-        "import { existsSync, readFileSync, writeFileSync } from 'node:fs';",
-        `const attempts = ${attemptsLiteral};`,
-        "const count = existsSync(attempts) ? Number(readFileSync(attempts, 'utf8')) : 0;",
-        'writeFileSync(attempts, String(count + 1));',
-        "test('the timeout remains alone', () => { throw new Error('this test timed out after 60000ms'); });",
-        '',
-      ].join('\n'),
-    });
-    const env = laneEnvironment(directory, 1);
-    const originalWrite = process.stderr.write.bind(process.stderr);
-    process.stderr.write = (() => true) as typeof process.stderr.write;
-    try {
-      const result = await runLaneSuite({
-        service: 'fixture',
-        directory: module,
-        files: ['test/retry.test.ts'],
-        partial: false,
-        createDatabase: async () => undefined,
-        dropDatabase: async () => undefined,
-        environment: () => ({ ...env }),
-        env,
-      });
-      expect(result.failed).toEqual(['test/retry.test.ts']);
-      expect(readFileSync(attempts, 'utf8')).toBe('2');
-    } finally {
-      process.stderr.write = originalWrite;
-    }
-  });
-});
-
-test('another failure does not prevent a timeout file from being rerun alone', async () => {
-  await withDirectory(async (directory) => {
-    const module = resolve(directory, 'module');
-    const attempts = resolve(directory, 'attempts.txt');
-    const attemptsLiteral = JSON.stringify(attempts);
-    writeTestFiles(module, {
-      'test/retry.test.ts': [
-        "import { expect, test } from 'bun:test';",
-        "import { existsSync, readFileSync, writeFileSync } from 'node:fs';",
-        `const attempts = ${attemptsLiteral};`,
-        "const count = existsSync(attempts) ? Number(readFileSync(attempts, 'utf8')) : 0;",
-        'writeFileSync(attempts, String(count + 1));',
-        "test('a timeout failure', () => { throw new Error('this test timed out after 60000ms'); });",
-        "test('an assertion failure', () => expect(1).toBe(2));",
-        '',
-      ].join('\n'),
-    });
-    const env = laneEnvironment(directory, 1);
-    const originalWrite = process.stderr.write.bind(process.stderr);
-    process.stderr.write = (() => true) as typeof process.stderr.write;
-    try {
-      const result = await runLaneSuite({
-        service: 'fixture',
-        directory: module,
-        files: ['test/retry.test.ts'],
-        partial: false,
-        createDatabase: async () => undefined,
-        dropDatabase: async () => undefined,
-        environment: () => ({ ...env }),
-        env,
-      });
-      expect(result.failed).toEqual(['test/retry.test.ts']);
-      expect(readFileSync(attempts, 'utf8')).toBe('2');
-    } finally {
-      process.stderr.write = originalWrite;
-    }
-  });
-});
-
-test('the rerun summary reports attempted files, elapsed seconds and passes', async () => {
-  const outcomes = ['a', 'b', 'c'].map((file) => ({
-    file: `test/${file}.test.ts`,
-    database: `fixture_${file}`,
-    error: new Error('failed in the suite'),
-  }));
-  const printed: string[] = [];
-  const result = await rerunLoadFailures(
-    outcomes,
-    async (file) =>
-      file === 'test/b.test.ts'
-        ? { file, database: 'fixture_b_alone', error: new Error('still fails alone') }
-        : { file, database: `${file}_alone` },
-    () => [{ title: 'overloaded', message: 'Access unavailable: overloaded', kind: 'load' }],
-    (text) => void printed.push(text),
-  );
-  expect(result.failed).toEqual([outcomes[1]]);
-  expect(printed.join('')).toMatch(/Load reruns: 3 files, \d+(?:\.\d+)? s alone \(2 passed alone\)/);
-});
-
 test('the web check reruns load-induced browser failures alone', async () => {
   await withDirectory(async (directory) => {
     const module = resolve(directory, 'web');
@@ -939,7 +846,8 @@ test('the web check reruns load-induced browser failures alone', async () => {
     writeTestFiles(module, {
       'scripts/isolated.ts': [
         "import { spawnSync } from 'node:child_process';",
-        "const result = spawnSync(process.argv[2]!, process.argv.slice(3), { stdio: 'inherit' });",
+        "if (process.argv[2] !== '--check-file') throw new Error('expected a single Gate file');",
+        "const result = spawnSync(process.argv[3]!, process.argv.slice(4), { stdio: 'inherit' });",
         'process.exit(result.status ?? 1);',
         '',
       ].join('\n'),

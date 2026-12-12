@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { id } from '../src/stories/exact-revision/fixture';
+import { id } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import { mount, runtime, flush, selected, getLocale, setLocale } from './support/post-history-current';
 
 test('actual session/account/CSRF replacements retire disclosure and delayed responses including observed ABA', async () => {

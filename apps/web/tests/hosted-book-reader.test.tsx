@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
@@ -28,29 +29,12 @@ import type {
 } from '../src/books/reader/source';
 
 const window = new Window({ url: 'https://reader.test/en/', width: 390, height: 844 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const prior = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const actualStart = await import('@tanstack/react-start');
 const actualServer = await import('@tanstack/react-start/server');
@@ -79,10 +63,7 @@ afterAll(async () => {
   mock.module('@tanstack/react-start', () => actualStart);
   mock.module('@tanstack/react-start/server', () => actualServer);
   mock.restore();
-  for (const [key, descriptor] of prior) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -193,9 +174,7 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   const link = content?.querySelector<HTMLAnchorElement>('a[href="/en/selected-chapter"]');
   expect(link).not.toBeNull();
   await click(link!);
-  expect(
-    (await waitForChapter('The keeper opened the eastern shutters.')).classList.contains('book-reading-display'),
-  ).toBe(true);
+  await waitForChapter('The keeper opened the eastern shutters.');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
@@ -1996,7 +1975,6 @@ test('Subject discovery keeps sparse continuation and a current publication link
           `/${locale}/books/${item.catalogueId}/read?subject=${ids.post}&release=${ids.release}&catalogueReturn=1&catalogueCursor=${encodeURIComponent(illustrativeBookCursor)}`,
       ),
     );
-    expect(links.every((link) => link.classList.contains('min-h-11'))).toBe(true);
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('nav a:last-child')?.getAttribute('href')).toBe(
       hostedBookSubjectHref(ids.post, locale, illustrativeBookCursor),
@@ -2738,7 +2716,7 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
   const book = createIllustrativeHostedBook();
   const { api } = await book.ready;
   const cursors: (string | null)[] = [];
-  let failedCursor: string | undefined;
+  let failedCursor: string | null | undefined;
   let expired = false;
   let unavailableBook = false;
   let publicationReads = 0;
@@ -2922,6 +2900,16 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     expect(cursors.at(-1)).toBeNull();
     expect(find(m.book_reader_catalogues_previous())).toBeUndefined();
     expect(new URL(history.location.href, 'https://reader.test').searchParams.has('cursor')).toBe(false);
+    failedCursor = null;
+    await act(async () => {
+      await router.invalidate();
+    });
+    await settle();
+    expect(host.textContent).toContain(m.book_reader_unavailable());
+    expect(find(m.book_reader_catalogues_first())).toBeUndefined();
+    await click(button(m.book_reader_retry()));
+    expect(cursors.slice(-2)).toEqual([null, null]);
+    expect(link(m.book_reader_catalogues_more())).toBeDefined();
     navigation.retire();
     await act(async () => root!.unmount());
     root = undefined;

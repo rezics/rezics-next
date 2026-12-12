@@ -1,4 +1,3 @@
-import { CoverCredit } from '../shell/cover-credit';
 import type { ReactNode } from 'react';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
@@ -72,7 +71,9 @@ function ReviewRow({
     </div>
   );
   const authorName = summary.author?.displayName || (summary.author?.handle ? `@${summary.author.handle}` : undefined);
-  const authorHandle = summary.author?.displayName && summary.author.handle ? `@${summary.author.handle}` : undefined;
+  const authorHandle = summary.author?.handle ? `@${summary.author.handle}` : undefined;
+  const excerpt = !searchContext || searchContext.state === 'available' ? summary.excerpt : undefined;
+  const citation = searchContext?.state === 'available' && searchContext.citation.state === 'available';
 
   return (
     <ContentItem
@@ -102,35 +103,36 @@ function ReviewRow({
         authorName ? (
           <span>
             {authorName}
-            {authorHandle ? ` ${authorHandle}` : ''}
+            {authorHandle && authorHandle !== authorName ? ` ${authorHandle}` : ''}
           </span>
         ) : undefined
       }
       preview={
-        <div className="min-w-0 space-y-3">
-          {summary.excerpt && (!searchContext || searchContext.state === 'available') ? (
-            searchContext?.state === 'available' && searchContext.spoiler ? (
-              <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
-                <NativeDisclosureSummary
-                  moreLabel={m.subject_spoiler_show({}, options(locale))}
-                  lessLabel={m.subject_spoiler_hide({}, options(locale))}
-                />
-                <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
-                  {summary.excerpt}
+        excerpt || citation ? (
+          <div className="min-w-0 space-y-3">
+            {excerpt ? (
+              searchContext?.state === 'available' && searchContext.spoiler ? (
+                <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
+                  <NativeDisclosureSummary
+                    moreLabel={m.subject_spoiler_show({}, options(locale))}
+                    lessLabel={m.subject_spoiler_hide({}, options(locale))}
+                  />
+                  <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
+                    {excerpt}
+                  </p>
+                </details>
+              ) : (
+                <p
+                  lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}
+                  className="line-clamp-3 break-words"
+                >
+                  {excerpt}
                 </p>
-              </details>
-            ) : (
-              <p
-                lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}
-                className="line-clamp-3 break-words"
-              >
-                {summary.excerpt}
-              </p>
-            )
-          ) : null}
-          {searchContext ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
-          <CoverCredit cover={target?.cover} locale={locale} />
-        </div>
+              )
+            ) : null}
+            {citation ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
+          </div>
+        ) : undefined
       }
     />
   );
@@ -149,12 +151,13 @@ function RealmRow({
   kind: string;
   locale: string;
 }) {
+  const title = summary.presentation?.identity.name ?? summary.title;
   return (
     <ContentItem
       as="div"
       data-discovery-realm={id}
       data-discovery-personal-row={JSON.stringify(['community', 'realm', id])}
-      title={summary.presentation?.identity.name ?? summary.title}
+      title={title}
       visual={
         summary.presentation ? (
           <RealmEntryAvatar key={JSON.stringify(summary.presentation)} presentation={summary.presentation} />
@@ -163,7 +166,7 @@ function RealmRow({
       actions={actions}
       href={discoveryRealmHref(id, summary.address, locale)}
       context={<span>{kind}</span>}
-      metadata={summary.address && summary.address !== summary.title ? <bdi>{summary.address}</bdi> : undefined}
+      metadata={summary.address && summary.address !== title ? <bdi>{summary.address}</bdi> : undefined}
       preview={summary.summary ? <p className="line-clamp-2 break-words">{summary.summary}</p> : undefined}
     />
   );

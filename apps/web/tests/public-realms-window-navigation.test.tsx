@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -33,23 +34,13 @@ export async function setup(entry = '/en/@mira/realms?keep=a%20b&keep=%2f#readin
   canonical.rel = 'canonical';
   canonical.href = 'https://rezics.test/en/@mira/realms';
   window.document.head.append(canonical);
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     scrollTo: () => {},
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const [{ Route }, { createRoot }, { realmsVisit }] = await Promise.all([
     import('../src/routes/@{$handle}_.$view'),
     import('react-dom/client'),
@@ -157,10 +148,7 @@ export async function setup(entry = '/en/@mira/realms?keep=a%20b&keep=%2f#readin
     close: async () => {
       await act(async () => root.unmount());
       queryClient.clear();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       window.happyDOM.abort();
     },
   };

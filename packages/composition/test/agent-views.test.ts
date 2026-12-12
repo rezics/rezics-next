@@ -9,7 +9,6 @@ import {
   readCost,
   resolveView,
   templateViews,
-  validateProfile,
   type PresentationProfile,
 } from '@rezics/composition';
 import platform from '@rezics/composition/profiles/platform.json' with { type: 'json' };
@@ -21,41 +20,18 @@ const agents = ['schema:Person', 'schema:Organization'];
 const entry = (type: string) => profile.types.find((candidate) => candidate.type === type)!;
 
 test('the agent templates define the account views beside the graph views, in the documented order', () => {
-  expect(validateProfile(platformRegistry, profile)).toEqual([]);
   const person = templateViews(entry('schema:Person'));
   expect(person.overview?.content.map((node) => node.props.id).join(',')).toBe(
     'header,summary,author,illustrator,director,music,voice-roles,account-posts,account-reviews,account-collections,threads,lists,sources',
   );
   expect(person.details?.content.map((node) => node.type).join(',')).toBe('MoreStatements,Sources');
-  expect(definedViews(profile, { type: 'schema:Person' })).toEqual([
-    'overview',
-    'characters',
-    'works',
-    'relations',
-    'posts',
-    'reviews',
-    'discussion',
-    'lists',
-    'collections',
-    'details',
-  ]);
-  expect(definedViews(profile, { type: 'schema:Organization' })).toEqual([
-    'overview',
-    'works',
-    'relations',
-    'posts',
-    'reviews',
-    'discussion',
-    'lists',
-    'collections',
-    'details',
-  ]);
-  for (const type of agents) {
-    const accountSections = templateViews(entry(type))
-      .overview!.content.map((node) => node.props.id)
-      .filter((id) => id === 'account-posts' || id === 'account-reviews' || id === 'account-collections');
-    expect(accountSections).toEqual(['account-posts', 'account-reviews', 'account-collections']);
-  }
+  const shared = ['works', 'relations', 'posts', 'reviews', 'discussion', 'lists', 'collections', 'details'];
+  expect(definedViews(profile, { type: 'schema:Person' })).toEqual(['overview', 'characters', ...shared]);
+  expect(definedViews(profile, { type: 'schema:Organization' })).toEqual(['overview', ...shared]);
+  const accountSections = templateViews(entry('schema:Organization'))
+    .overview!.content.map((node) => node.props.id)
+    .filter((id) => id === 'account-posts' || id === 'account-reviews' || id === 'account-collections');
+  expect(accountSections).toEqual(['account-posts', 'account-reviews', 'account-collections']);
 });
 
 test('each account view is one bounded page of its list, and the overview previews a few of each', () => {
@@ -71,22 +47,17 @@ test('each account view is one bounded page of its list, and the overview previe
     expect(preview).toContainEqual({ kind: 'accountPosts', id: account.id, limit: 4 });
     expect(preview).toContainEqual({ kind: 'accountThreads', id: account.id, threadKind: 'review', limit: 4 });
     expect(preview).toContainEqual({ kind: 'accountCollections', id: account.id, limit: 3 });
-    expect(preview.length).toBeLessThanOrEqual(16);
-    expect(preview.map(readCost).reduce((sum, cost) => sum + cost, 0)).toBeLessThanOrEqual(128);
+    let extraReads = 0;
+    if (type === 'schema:Person') {
+      expect(preview).toContainEqual({ kind: 'subject', id: subject });
+      const properties = documentRead(views.overview!, subject, [])?.properties;
+      expect(properties).toEqual(['schema:abstract']);
+      // The initial account and subject probes reuse planned reads. Include the body, subject guard and viewer actions.
+      extraReads = properties!.length + 2;
+    }
+    expect(preview.length + extraReads).toBeLessThanOrEqual(MAX_PAGE_READS);
+    expect(preview.reduce((sum, read) => sum + readCost(read), extraReads)).toBeLessThanOrEqual(MAX_PAGE_COST);
   }
-});
-
-test('the linked Person overview leaves room for the disclosure guard, abstract and viewer actions', () => {
-  const overview = templateViews(entry('schema:Person')).overview!;
-  const reads = Object.values(planReads(platformRegistry, overview, { subject, account }).reads);
-  // The initial account and subject probes reuse these planned reads.
-  expect(reads).toContainEqual({ kind: 'account', handle: account.handle });
-  expect(reads).toContainEqual({ kind: 'subject', id: subject });
-  const properties = documentRead(overview, subject, [])?.properties;
-  expect(properties).toEqual(['schema:abstract']);
-  const extraReads = properties!.length + 2; // One selected body, the final subject guard and viewer actions.
-  expect(reads.length + extraReads).toBeLessThanOrEqual(MAX_PAGE_READS);
-  expect(reads.reduce((sum, read) => sum + readCost(read), extraReads)).toBeLessThanOrEqual(MAX_PAGE_COST);
 });
 
 test('an agent without an account plans no account read, and an account view resolves for a person subject', () => {

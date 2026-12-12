@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -23,21 +24,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
+const restoreDomGlobals = installReactGlobals(browser, {
   HTMLButtonElement: browser.HTMLButtonElement,
   HTMLTextAreaElement: browser.HTMLTextAreaElement,
-  Element: browser.Element,
-  Node: browser.Node,
   MutationObserver: browser.MutationObserver,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const sessionModule = await import('../src/session/query');
@@ -149,9 +140,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of saved)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
 test('same-input inspection retries recover keyboard focus and show a resolved selection outside a sparse pending page', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -29,21 +30,27 @@ function BodyPin({
         {body.title}
       </p>
       <p className="text-sm text-muted-foreground">{body.isDefault ? copy.default : copy.alternative}</p>
-      <dl className="grid min-w-0 gap-x-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-        <dt>{'documentId' in body.target ? copy.documentId : m.studio_revision_post({}, { locale })}</dt>
-        <dd className="break-all">
-          <bdi>{hostedTargetId(body.target)}</bdi>
-        </dd>
-        <dt>{m.studio_revision_id({}, { locale })}</dt>
-        <dd className="break-all">
-          <bdi>{body.target.revisionId}</bdi>
-        </dd>
-        <dt>{m.studio_revision_digest({}, { locale })}</dt>
-        <dd className="break-all">
-          <bdi>{body.target.sha256}</bdi>
-        </dd>
-      </dl>
     </div>
+  );
+}
+
+function PinReferences({ body, locale }: { body: ComparisonBody; locale: Locale }) {
+  const copy = comparisonCopy[locale];
+  return (
+    <dl className="grid min-w-0 gap-x-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+      <dt>{'documentId' in body.target ? copy.documentId : m.studio_revision_post({}, { locale })}</dt>
+      <dd className="break-all">
+        <bdi>{hostedTargetId(body.target)}</bdi>
+      </dd>
+      <dt>{m.studio_revision_id({}, { locale })}</dt>
+      <dd className="break-all">
+        <bdi>{body.target.revisionId}</bdi>
+      </dd>
+      <dt>{m.studio_revision_digest({}, { locale })}</dt>
+      <dd className="break-all">
+        <bdi>{body.target.sha256}</bdi>
+      </dd>
+    </dl>
   );
 }
 
@@ -57,15 +64,32 @@ function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; lo
         <span>{detailsOnly ? copy.details : copy[item.change]}</span>
         <bdi>{item.language ?? releaseSelectionCopy[locale].unlabelledLanguage}</bdi>
       </h4>
-      <p className="break-all text-sm text-muted-foreground">
-        <bdi>{item.occurrenceId}</bdi>
-      </p>
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         {item.before ? (
           <BodyPin label={copy.before} body={item.before} language={item.language} locale={locale} />
         ) : null}
         {item.after ? <BodyPin label={copy.after} body={item.after} language={item.language} locale={locale} /> : null}
       </div>
+      <details className="studio-technical">
+        <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+        <p className="break-all">
+          {m.studio_book_history_occurrence({}, { locale })} · <bdi>{item.occurrenceId}</bdi>
+        </p>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          {item.before ? (
+            <div className="min-w-0">
+              <strong>{copy.before}</strong>
+              <PinReferences body={item.before} locale={locale} />
+            </div>
+          ) : null}
+          {item.after ? (
+            <div className="min-w-0">
+              <strong>{copy.after}</strong>
+              <PinReferences body={item.after} locale={locale} />
+            </div>
+          ) : null}
+        </div>
+      </details>
     </>
   );
 }

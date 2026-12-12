@@ -20,7 +20,7 @@ import {
   type RealmCountStory,
 } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
 const countsPath = '/library/follow-counts';

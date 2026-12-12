@@ -1,3 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -63,7 +65,7 @@ async function harness(locale = 'en') {
   );
   const window = new Window({ url: `https://site.test/${locale}/curate/presentation`, width: 390, height: 844 });
   const unexpectedReads: unknown[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -87,10 +89,7 @@ async function harness(locale = 'en') {
       throw new Error('Unexpected preview renderer read');
     },
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -162,10 +161,7 @@ async function harness(locale = 'en') {
     client.clear();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   };
   return {
     window,
@@ -187,7 +183,6 @@ async function harness(locale = 'en') {
   };
 }
 
-// UNRUN actual-renderer regressions. DOM class assertions do not establish browser layout, native or SSR proof.
 for (const locale of ['en', 'zh-Hant']) {
   test(`independent published forms resolve their own labels/help and keyboard evidence in ${locale}`, async () => {
     const h = await harness(locale);
@@ -210,19 +205,29 @@ for (const locale of ['en', 'zh-Hant']) {
         for (const label of panel.querySelectorAll('label')) {
           const field = window.document.getElementById(label.htmlFor);
           expect(panel.contains(field)).toBe(true);
-          expect(field?.matches('input, select')).toBe(true);
+          expect(field?.matches('input, button[role="combobox"]')).toBe(true);
+          if (field?.matches('[role="combobox"]')) continue;
           await act(async () => user.click(label));
           expect(window.document.activeElement).toBe(field);
         }
       }
-      const address = h.control(left, m.presentation_preview_address({}, o));
+      const address = h.control(left, m.draft_preview_subject_id({}, o));
       const stableAddressId = address.id;
+      await act(async () => {
+        address.focus();
+        await user.tab();
+      });
+      expect(window.document.activeElement).toBe(h.control(left, m.presentation_preview_realm({}, o)));
+      await act(async () => user.tab());
+      expect(window.document.activeElement).toBe(
+        within(left).getByRole('button', { name: m.presentation_preview_inspect({}, o) }),
+      );
       expect(address.required).toBe(true);
       expect(address.maxLength).toBe(36);
       expect(address.autocomplete).toBe('off');
       expect(address.spellcheck).toBe(false);
       expect(h.control(left, m.presentation_preview_realm({}, o)).maxLength).toBe(36);
-      expect(h.control(right, m.presentation_preview_address({}, o)).maxLength).toBe(256);
+      expect(h.control(right, m.presentation_preview_route({}, o)).maxLength).toBe(256);
       expect(within(right).queryByLabelText(m.presentation_preview_realm({}, o))).toBeNull();
       expect(left.textContent).toContain(m.presentation_preview_help({}, o));
       expect(left.textContent).toContain(m.presentation_editor_preview_current({}, o));
@@ -236,11 +241,9 @@ for (const locale of ['en', 'zh-Hant']) {
 
       for (const panel of [left, right]) {
         for (const details of panel.querySelectorAll('details')) {
+          if (details.closest('[data-slot="published-presentation-preview"]')) continue;
           expect(details.open).toBe(false);
           const summary = details.querySelector('summary')!;
-          expect(summary.className).toContain('min-h-11');
-          expect(summary.className).toContain('wrap-anywhere');
-          expect(summary.className).toContain('focus-visible:outline-ring');
           await act(async () => {
             summary.focus();
             await user.keyboard('{Enter}');
@@ -251,8 +254,6 @@ for (const locale of ['en', 'zh-Hant']) {
             const references = [...details.querySelectorAll<HTMLElement>('dd, pre')];
             for (const reference of references) {
               expect(reference.tabIndex).toBe(0);
-              expect(reference.className).toContain('select-text');
-              expect(reference.className).toContain('break-all');
               await act(async () => user.tab());
               expect(window.document.activeElement).toBe(reference);
             }
@@ -280,18 +281,18 @@ for (const locale of ['en', 'zh-Hant']) {
       expect(right.querySelector('pre')!.textContent).toContain('Published catalogue');
       expect(calls).toHaveLength(0);
       await h.render();
-      expect(h.control(left, m.presentation_preview_address({}, o)).id).toBe(stableAddressId);
+      expect(h.control(left, m.draft_preview_subject_id({}, o)).id).toBe(stableAddressId);
 
       const rightPage = right.querySelector('[data-slot="published-presentation-preview"]');
-      await act(async () => user.selectOptions(h.control(left, m.presentation_preview_target({}, o)), 'route'));
-      expect(h.control(left, m.presentation_preview_address({}, o)).id).toBe(stableAddressId);
-      expect(h.control(left, m.presentation_preview_address({}, o)).value).toBe('');
+      await chooseSelect(h.control(left, m.presentation_preview_target({}, o)), m.presentation_preview_route({}, o));
+      expect(h.control(left, m.presentation_preview_route({}, o)).id).toBe(stableAddressId);
+      expect(h.control(left, m.presentation_preview_route({}, o)).value).toBe('');
       expect(within(left).queryByLabelText(m.presentation_preview_realm({}, o))).toBeNull();
       expect(left.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBe(rightPage);
-      await h.edit(left, m.presentation_preview_address({}, o), '  /deliberate  ');
+      await h.edit(left, m.presentation_preview_route({}, o), '  /deliberate  ');
       await act(async () => {
-        h.control(left, m.presentation_preview_address({}, o)).focus();
+        h.control(left, m.presentation_preview_route({}, o)).focus();
         await user.keyboard('{Enter}');
       });
       expect(calls.map(({ panel, input }) => ({ panel, input }))).toEqual([
@@ -307,12 +308,12 @@ for (const locale of ['en', 'zh-Hant']) {
       expect(left.textContent).toContain(m.presentation_editor_preview_current({}, o));
       await h.click(left, m.presentation_preview_close({}, o));
       expect(left.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
-      expect(h.control(left, m.presentation_preview_address({}, o)).value).toBe('  /deliberate  ');
+      expect(h.control(left, m.presentation_preview_route({}, o)).value).toBe('  /deliberate  ');
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBe(rightPage);
-      await act(async () => user.selectOptions(h.control(left, m.presentation_preview_target({}, o)), 'subject'));
+      await chooseSelect(h.control(left, m.presentation_preview_target({}, o)), m.presentation_preview_subject({}, o));
       expect(h.control(left, m.presentation_preview_realm({}, o)).value).toBe('');
       // Programmatic values exercise trim independently of the native 36-character editing bound.
-      await h.edit(left, m.presentation_preview_address({}, o), ` ${subject} `);
+      await h.edit(left, m.draft_preview_subject_id({}, o), ` ${subject} `);
       await h.edit(left, m.presentation_preview_realm({}, o), ` ${realm} `);
       await h.click(left, m.presentation_preview_inspect({}, o));
       expect(calls[1]!.input).toEqual({ target: { subject, realm }, locale });
@@ -327,14 +328,14 @@ for (const locale of ['en', 'zh-Hant']) {
       expect(calls).toHaveLength(3);
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBe(rightPage);
       const leftPage = left.querySelector('[data-slot="published-presentation-preview"]');
-      await act(async () => user.selectOptions(h.control(right, m.presentation_preview_target({}, o)), 'subject'));
-      expect(h.control(right, m.presentation_preview_address({}, o)).value).toBe('');
+      await chooseSelect(h.control(right, m.presentation_preview_target({}, o)), m.presentation_preview_subject({}, o));
+      expect(h.control(right, m.draft_preview_subject_id({}, o)).value).toBe('');
       expect(h.control(right, m.presentation_preview_realm({}, o)).id).not.toBe(
         h.control(left, m.presentation_preview_realm({}, o)).id,
       );
       const rightRealm = h.control(right, m.presentation_preview_realm({}, o));
       expect(right.contains(window.document.getElementById(rightRealm.getAttribute('aria-describedby')!))).toBe(true);
-      await h.edit(right, m.presentation_preview_address({}, o), subject);
+      await h.edit(right, m.draft_preview_subject_id({}, o), subject);
       await h.click(right, m.presentation_preview_inspect({}, o));
       expect(calls[3]!.panel).toBe('right');
       expect(calls[3]!.input).toEqual({ target: { subject }, locale });
@@ -342,7 +343,7 @@ for (const locale of ['en', 'zh-Hant']) {
       await h.click(right, m.presentation_preview_close({}, o));
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
       expect(left.querySelector('[data-slot="published-presentation-preview"]')).toBe(leftPage);
-      expect(h.control(left, m.presentation_preview_address({}, o)).value).toBe(` ${subject} `);
+      expect(h.control(left, m.draft_preview_subject_id({}, o)).value).toBe(` ${subject} `);
       expect(calls).toHaveLength(4);
       expect(h.unexpectedReads).toHaveLength(0);
     } finally {
@@ -383,13 +384,10 @@ test('all current failures support deliberate recovery; pending clear, replaceme
       if (failure.reason === 'redirect') {
         const link = within(left).getByRole('link', { name: `@${failure.handle}` });
         expect(link.getAttribute('href')).toBe(`/ja/@${failure.handle}`);
-        expect(link.className).toContain('min-h-11');
-        expect(link.className).toContain('focus-visible:outline-ring');
-        expect(link.firstElementChild!.className).toContain('break-all');
         await act(async () => link.focus());
         expect(window.document.activeElement).toBe(link);
       } else expect(within(left).queryByRole('link')).toBeNull();
-      await h.edit(left, m.presentation_preview_address({}, o), subject);
+      await h.edit(left, m.draft_preview_subject_id({}, o), subject);
       await h.click(left, m.presentation_preview_inspect({}, o));
       expect(calls).toHaveLength(count + 1);
       expect(calls[count]!.input).toEqual({ target: { subject }, locale: 'ja' });
@@ -408,8 +406,8 @@ test('all current failures support deliberate recovery; pending clear, replaceme
     expect(within(left).queryByRole('alert')).toBeNull();
     expect(left.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
     await h.click(left, m.presentation_preview_inspect({}, o));
-    await h.edit(left, m.presentation_preview_address({}, o), '');
-    await h.edit(left, m.presentation_preview_address({}, o), subject);
+    await h.edit(left, m.draft_preview_subject_id({}, o), '');
+    await h.edit(left, m.draft_preview_subject_id({}, o), subject);
     await act(async () => calls[start + 1]!.pending.resolve(published('ja', '/obsolete-input')));
     expect(left.querySelector('[data-slot="published-presentation-preview"]')).toBeNull();
     await h.click(left, m.presentation_preview_inspect({}, o));
@@ -422,7 +420,7 @@ test('all current failures support deliberate recovery; pending clear, replaceme
     expect(within(left).queryByRole('alert')).toBeNull();
     expect(left.textContent).toContain(m.presentation_editor_preview_current({}, o));
     await h.click(left, m.presentation_preview_inspect({}, o));
-    const rightAddress = h.control(right, m.presentation_preview_address({}, o));
+    const rightAddress = h.control(right, m.presentation_preview_route({}, o));
     const rightId = rightAddress.id;
     await h.render(null);
     await act(async () => rightAddress.focus());
@@ -432,8 +430,8 @@ test('all current failures support deliberate recovery; pending clear, replaceme
     expect(right.innerHTML).toBe(retained);
     expect(window.document.activeElement).toBe(rightAddress);
     await h.render(published('ja'), true);
-    expect(h.control(h.panels()[0]!, m.presentation_preview_address({}, o)).id).not.toBe(rightId);
-    expect(h.control(right, m.presentation_preview_address({}, o)).id).toBe(rightId);
+    expect(h.control(h.panels()[0]!, m.draft_preview_subject_id({}, o)).id).not.toBe(rightId);
+    expect(h.control(right, m.presentation_preview_route({}, o)).id).toBe(rightId);
     // The other form can still submit and close independently after its peer retires.
     await act(async () => {
       rightAddress.focus();

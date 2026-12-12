@@ -1,7 +1,7 @@
-import { createRequire } from 'node:module';
+import { chooseSelect, selectTrigger } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import type { Root } from 'react-dom/client';
 import type { FilterDocument } from '@rezics/filter';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { ConditionEditor } from '../src/search/condition-editor';
@@ -9,29 +9,11 @@ import { CONDITION_POINTER, conditionMetadata } from '../src/search/condition-ed
 import { m } from '../src/paraglide/messages.js';
 
 test('range drafts follow surviving occurrences, retire on removal, and reset on replacement', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  let root: Root | undefined;
+  const { host, root, window, close } = await mountDiscovery('/en/search');
   try {
-    const { createRoot } = await import('react-dom/client');
-    const host = window.document.createElement('form');
-    window.document.body.append(host);
-    root = createRoot(host as unknown as HTMLElement);
+    const form = document.createElement('form');
+    host.before(form);
+    form.append(host);
     const metadata = conditionMetadata(recording.release);
     metadata.properties['compatible'] = { ...metadata.properties['schema:wordCount']! };
     metadata.types = { test: { bases: [], facets: ['schema:wordCount', 'compatible', 'schema:datePublished'] } };
@@ -43,7 +25,7 @@ test('range drafts follow surviving occurrences, retire on removal, and reset on
     let committed: FilterDocument | undefined = initial;
     const replace = (value: FilterDocument | undefined) => {
       committed = value;
-      root!.render(
+      root.render(
         createElement(ConditionEditor, {
           value: committed,
           metadata,
@@ -58,18 +40,16 @@ test('range drafts follow surviving occurrences, retire on removal, and reset on
       host.querySelector<HTMLInputElement>(
         `[data-condition-field-pointer="${CONDITION_POINTER}${path}/statement/range/${bound}"] input`,
       )!;
-    const change = async (element: HTMLInputElement | HTMLSelectElement, value: string) =>
+    const change = async (element: HTMLInputElement, value: string) =>
       act(async () => {
-        const prototype =
-          element.tagName === 'INPUT' ? window.HTMLInputElement.prototype : window.HTMLSelectElement.prototype;
-        Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-        element.dispatchEvent(new window.Event(element.tagName === 'INPUT' ? 'input' : 'change', { bubbles: true }));
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+        element.dispatchEvent(new window.Event('input', { bubbles: true }));
       });
-    const operator = (path: string, value: string) => change(node(path).querySelector('select')!, value);
-    const property = (path: string, value: string) =>
-      change(
-        node(path).querySelector<HTMLSelectElement>('[data-condition-field-pointer$="/statement/property"] select')!,
-        value,
+    const operator = (path: string, label: string) => chooseSelect(selectTrigger(node(path)), label);
+    const property = (path: string, label: string) =>
+      chooseSelect(
+        selectTrigger(node(path).querySelector('[data-condition-field-pointer$="/statement/property"]')!),
+        label,
       );
     const remove = async (path: string) =>
       act(async () => {
@@ -84,30 +64,30 @@ test('range drafts follow surviving occurrences, retire on removal, and reset on
     await change(input('/and/1'), '1e+');
     await change(input('/and/2'), '-');
     expect(committed).toBe(initial);
-    expect(host.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
     await remove('/and/0');
     assertDraft('/and/0', '1e+');
     assertDraft('/and/1', '-');
     await remove('/and/0');
     assertDraft('/and/0', '-');
-    await operator('/and/0', 'not');
+    await operator('/and/0', m.condition_not());
     assertDraft('/and/0/not', '-');
-    await operator('/and/0', 'and'); // Wrap NOT, preserving its operand.
+    await operator('/and/0', m.condition_and()); // Wrap NOT, preserving its operand.
     assertDraft('/and/0/and/0/not', '-');
-    await operator('/and/0', 'or');
+    await operator('/and/0', m.condition_or());
     assertDraft('/and/0/or/0/not', '-');
-    await operator('/and/0/or/0', '');
+    await operator('/and/0/or/0', m.condition_unwrap());
     assertDraft('/and/0/or/0', '-');
-    await property('/and/0/or/0', 'compatible');
+    await property('/and/0/or/0', 'word count (compatible)');
     assertDraft('/and/0/or/0', '-');
     // A sibling field edit must not remount the unfinished lower bound.
     await change(input('/and/0/or/0', 'lte'), '25');
     assertDraft('/and/0/or/0', '-');
     expect(JSON.stringify(committed)).toContain('"lte":25');
     await change(input('/and/0/or/0'), '15');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     await change(input('/and/0/or/0'), '1e309');
-    await property('/and/0/or/0', 'schema:datePublished');
+    await property('/and/0/or/0', 'publication date');
     await act(async () =>
       Array.from(host.querySelectorAll('button'))
         .find((button) => button.textContent === m.condition_property_change_confirm())!
@@ -116,24 +96,19 @@ test('range drafts follow surviving occurrences, retire on removal, and reset on
     assertDraft('/and/0/or/0', '', false);
     await act(async () => replace(initial)); // Reuse the original document, not just a fresh clone.
     assertDraft('/and/0', '12', false);
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     await change(input('/and/0'), '-');
     await remove('/and/0');
     assertDraft('/and/0', '12', false);
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     await act(async () =>
       Array.from(node('').querySelectorAll('button'))
         .find((button) => button.textContent === m.condition_add_statement())!
         .click(),
     );
-    await property('/and/2', 'schema:wordCount');
+    await property('/and/2', 'word count (schema:wordCount)');
     assertDraft('/and/2', '', false);
   } finally {
-    if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await close();
   }
 });

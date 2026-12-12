@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -14,25 +16,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/game' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
@@ -51,6 +35,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
   const root = createRoot(host);
   let client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const canvas = () => within(host);
+  const fixture = gameProfileFixture();
   async function render(node: ReactNode, reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10', fresh = true) {
     if (fresh) {
       await act(async () => root.render(null));
@@ -71,10 +56,8 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     );
   }
   async function choose(type: string) {
-    await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+    const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
+    await chooseSelect(trigger, fixture.release.types[type]!.labels.en!);
   }
   async function confirm() {
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -85,16 +68,16 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await act(async () => user.click(canvas().getByRole('button', { name: m.identity_intake_authority_retry() })));
   }
   async function add(property: string) {
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.character_add_fact() }), property),
-    );
+    const trigger = canvas().getByRole('combobox', { name: m.character_add_fact() });
+    await chooseSelect(trigger, fixture.release.properties[property]!.labels.en!);
     await act(async () => user.click(canvas().getByRole('button', { name: m.correction_add() })));
     return [...host.querySelectorAll<HTMLElement>('[data-slot="game-initial-fact"]')].at(-1)!;
   }
   async function cite(row: HTMLElement, url: string) {
     await act(async () => user.click(within(row).getByRole('button', { name: m.correction_add_reference() })));
-    await act(async () =>
-      user.selectOptions(within(row).getByRole('combobox', { name: m.correction_add_part() }), 'schema:url'),
+    await chooseSelect(
+      within(row).getByRole('combobox', { name: m.correction_add_part() }),
+      fixture.release.properties['schema:url']!.labels.en!,
     );
     await act(async () => user.click(within(row).getByRole('button', { name: m.correction_add() })));
     await act(async () => {
@@ -104,7 +87,6 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     });
   }
   try {
-    const fixture = gameProfileFixture();
     let authority: CreateAuthority = { state: 'refused', reason: 'permission' };
     let authorityReads = 0;
     const guardedTransport = {
@@ -125,7 +107,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     );
     await waitFor(() => expect(host.textContent).toContain(m.identity_intake_authority_refused_permission()));
     await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    const typeChoice = canvas().getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLSelectElement;
+    const typeChoice = canvas().getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLButtonElement;
     expect(typeChoice.disabled).toBe(false);
     expect((canvas().getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -340,7 +322,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     expect(host.textContent).toContain(gameId);
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(reads).toBe(0);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(reads).toBe(1);
@@ -394,9 +376,6 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

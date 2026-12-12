@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, useState } from 'react';
@@ -133,28 +134,12 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { sessionQuery } = await import('../src/session/query');
+  const { LibraryApplicationBoundary } = await import('../src/session/library-application');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { ShelfTypes } = await import('../src/library/shelf-types');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
@@ -164,8 +149,21 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     subject,
     csrfToken: 'csrf',
   });
-  client.setQueryData(sessionQuery.queryKey, viewer(A));
-  client.setQueryData(exposureQuery.queryKey, ['personal_library']);
+  const lifetime = viewerExposureLifetime(client);
+  const release = lifetime.subscribe(() => {});
+  function admit(admitted: string[]) {
+    const current = lifetime.getSnapshot();
+    if (current.state === 'signed-in')
+      client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
+        subject: current.observation.subject,
+        admitted,
+      });
+  }
+  function observe(...args: Parameters<typeof viewer>) {
+    client.setQueryData(sessionQuery.queryKey, viewer(...args));
+    admit(['personal_library']);
+  }
+  observe(A);
   let view: ShelfSearch = {
     state: 'planned',
     orderBy: 'createdAt',
@@ -221,7 +219,9 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
       root.render(
         <StrictMode>
           <QueryClientProvider client={client}>
-            <RouterProvider router={router} />
+            <LibraryApplicationBoundary>
+              <RouterProvider router={router} />
+            </LibraryApplicationBoundary>
           </QueryClientProvider>
         </StrictMode>,
       ),
@@ -236,7 +236,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
   const retained = (node: object) => {
     const key = Object.getOwnPropertyNames(node).find((key) => key.startsWith('__reactProps$'))!;
     const callback = (node as Record<string, { onClick(event: unknown): void }>)[key]!.onClick;
-    return (_event?: unknown) =>
+    return () =>
       callback({
         nativeEvent: new window.MouseEvent('click', { bubbles: true }),
         currentTarget: node,
@@ -276,10 +276,10 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(window.document.body.textContent).toContain(m.library_type_unnamed_option({ position: 1 }));
     expect(window.document.body.textContent).toContain(m.library_type_name_unavailable());
     expect(window.document.body.textContent).not.toContain('804');
-    const firstNext = retained(button(m.library_types_next()));
+    const firstNext = button(m.library_types_next());
     await act(async () => {
-      firstNext({ preventDefault() {} });
-      firstNext({ preventDefault() {} });
+      firstNext.click();
+      firstNext.click();
     });
     expect(reads).toHaveLength(2);
     expect(new URL(reads[1]!.request.url).searchParams.get('cursor')).toBe('signed/types+next');
@@ -305,10 +305,10 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     await click(button(m.library_types_next()));
     await complete(3, ['schema:VideoGame']);
     expect(button(m.library_types_next())).toBeUndefined();
-    const previous = retained(button(m.library_collections_previous()));
+    const previous = button(m.library_collections_previous());
     await act(async () => {
-      previous();
-      previous();
+      previous.click();
+      previous.click();
     });
     expect(reads).toHaveLength(5);
     expect(new URL(reads[4]!.request.url).searchParams.get('cursor')).toBe('signed/types+next');
@@ -334,44 +334,44 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     await click(button(m.action_cancel()));
     await click(trigger());
     expect(reads).toHaveLength(10);
-    const oldNext = retained(button(m.library_types_next()));
+    const oldNext = button(m.library_types_next());
     await act(async () => {
-      client.setQueryData(exposureQuery.queryKey, []);
-      oldNext({ preventDefault() {} });
-      retry({ preventDefault() {} });
-      client.setQueryData(exposureQuery.queryKey, ['personal_library']);
-      oldNext({ preventDefault() {} });
+      admit([]);
+      oldNext.click();
+      retry();
+      admit(['personal_library']);
+      oldNext.click();
     });
     expect(reads).toHaveLength(10);
     expect(window.document.body.textContent).not.toContain('Book');
     await begin();
     await complete(10, ['schema:Book'], 'A-next');
-    const viewerNext = retained(button(m.library_types_next()));
+    const viewerNext = button(m.library_types_next());
     await act(async () => {
-      client.setQueryData(sessionQuery.queryKey, viewer(B));
-      client.setQueryData(sessionQuery.queryKey, viewer(A));
-      viewerNext({ preventDefault() {} });
+      observe(B);
+      observe(A);
+      viewerNext.click();
     });
     expect(reads).toHaveLength(11);
     expect(window.document.body.textContent).not.toContain('Book');
 
     // An actual prepared A cannot certify observed B, even when the native response is an empty success.
-    await act(async () => client.setQueryData(sessionQuery.queryKey, viewer(B)));
+    await act(async () => observe(B));
     await begin();
     await complete(11, []);
     expect(window.document.body.textContent).not.toContain(m.library_types_empty());
     expect(window.document.body.textContent).toContain(m.library_types_unavailable());
-    const mismatchRetry = retained(button(m.library_types_retry()));
+    const mismatchRetry = button(m.library_types_retry());
     await act(async () => {
-      client.setQueryData(sessionQuery.queryKey, viewer(null));
-      mismatchRetry({ preventDefault() {} });
-      client.setQueryData(sessionQuery.queryKey, viewer(A));
+      observe(null);
+      mismatchRetry.click();
+      observe(A);
     });
     expect(reads).toHaveLength(12);
     await begin(); // A remains unresolved while B starts and finishes its own read.
     const pendingA = 12;
     const aTrigger = retained(trigger());
-    await act(async () => client.setQueryData(sessionQuery.queryKey, viewer(B)));
+    await act(async () => observe(B));
     preparedSubject = B;
     await begin();
     expect(reads).toHaveLength(14);
@@ -384,15 +384,15 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(window.document.body.textContent).not.toContain('Book');
     await complete(14, ['schema:Movie'], 'B-next-again');
     const bNext = retained(button(m.library_types_next()));
-    await act(async () => aTrigger({ preventDefault() {} }));
+    await act(async () => aTrigger());
     expect(reads).toHaveLength(15);
 
     // Actual address ABA is observed by the router before the replacement page commit.
     await act(async () => {
       await router.navigate({ href: '/library?state=paused' });
-      bNext({ preventDefault() {} });
+      bNext();
       await router.navigate({ href: '/library' });
-      bNext({ preventDefault() {} });
+      bNext();
     });
     expect(reads).toHaveLength(15);
     expect(window.document.body.textContent).not.toContain('Film');
@@ -405,15 +405,15 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(window.document.body.textContent).toContain(m.library_types_empty());
     // Sign-out/unknown retire choices; unmount also fences a retained callback and late finally.
     await act(async () => {
-      client.setQueryData(sessionQuery.queryKey, viewer(null, 'signed-out'));
-      client.setQueryData(sessionQuery.queryKey, viewer(null, 'unknown'));
-      client.setQueryData(sessionQuery.queryKey, viewer(B));
+      observe(null, 'signed-out');
+      observe(null, 'unknown');
+      observe(B);
     });
     await begin();
     const beforeUnmount = retained(trigger());
     await act(async () => root.unmount());
     unmounted = true;
-    await act(async () => beforeUnmount({ preventDefault() {} }));
+    await act(async () => beforeUnmount());
     expect(reads).toHaveLength(17);
     await complete(16, ['schema:Book'], 'unmounted');
     expect(window.document.body.textContent).not.toContain('Book');
@@ -427,12 +427,10 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     ).toBe(true);
   } finally {
     if (!unmounted) await act(async () => root.unmount());
+    release();
     client.clear();
     transport.mockRestore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
