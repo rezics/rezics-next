@@ -65,7 +65,7 @@ async function fixture() {
     probes: [] as string[],
     deletes: [] as string[],
     same: true,
-    onProbe: () => {},
+    onProbe: (): void | Promise<void> => {},
     onDelete: async () => {},
   };
   const engine: OpenSearch = {
@@ -81,7 +81,7 @@ async function fixture() {
           throw new Error('Wrong physical identity or lease');
         const { pit_id } = body as { pit_id: string };
         native.probes.push(pit_id);
-        native.onProbe();
+        await native.onProbe();
         return ok(native.same ? { same: true, pit_id, live_uuid: consumer.incarnation } : { same: false });
       }
       if (method === 'DELETE' && path === '/_search/point_in_time') {
@@ -301,6 +301,54 @@ test('erasure fences a busy sibling, then removes its scheduled claim and Source
   await replay(a.q, first.execution, first.window);
   await f.retire(a.observation);
   expect(f.native.deletes).toEqual([a.pit]);
+}, 30_000);
+
+test('a probe admitted before erasure cannot enroll a new member after the donor is fenced', async () => {
+  const f = await fixture();
+  const donor = await f.open();
+  await firstWindow(donor.q, f.registration);
+  const erase = () =>
+    stepRetainedObservationErasure(
+      pool,
+      {
+        partition: 0,
+        registration: f.registration,
+        observation: donor.observation,
+        incarnation: donor.q.consumer.incarnation,
+      },
+      f.engine,
+      context(),
+    );
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  f.native.onProbe = async () => {
+    entered.resolve();
+    await resume.promise;
+  };
+  const joining = f.attempt();
+  try {
+    await Promise.race([
+      entered.promise,
+      joining.then(() => {
+        throw new Error('Expected a reserved native comparison');
+      }),
+    ]);
+    expect(await erase()).toMatchObject({ state: 'pending', reason: 'in-use' });
+    expect(await custody.acquire(donor.q, context())).toMatchObject({ reason: 'observation_lost' });
+    expect(f.native.deletes).toEqual([]);
+  } finally {
+    resume.resolve();
+  }
+  const { result, observation } = await joining;
+  expect(result).toMatchObject({ status: 'unready', reason: 'observation_lost' });
+  await expectRetired(observation, null);
+  expect(f.native).toMatchObject({ opens: 1, probes: [donor.pit], deletes: [] });
+
+  let step = await erase();
+  for (let i = 0; i < 8 && step.state === 'more'; i++) step = await erase();
+  expect(step.state).toBe('removed');
+  await expectRetired(donor.observation, null);
+  expect(f.native.deletes).toEqual([donor.pit]);
 }, 30_000);
 
 test('a changed reader opens separately and a lost last DELETE keeps admission fenced through retry', async () => {
