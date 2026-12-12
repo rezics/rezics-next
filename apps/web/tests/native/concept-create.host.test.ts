@@ -113,7 +113,7 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
   await stack.syncKernelRequests();
   expect(posts(recoveredLabel)).toHaveLength(1);
-  await outcome.getByRole('button', { name: /retry/i }).click();
+  await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${recoveredId}`));
   await stack.syncKernelRequests();
   expect(posts(recoveredLabel)).toHaveLength(1);
@@ -298,7 +298,7 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
   await page.getByText(createdId, { exact: true }).waitFor({ state: 'visible' });
   await stack.syncKernelRequests();
   expect(posts(label)).toHaveLength(1);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.getByText(m.concept_create_reader_disclosure(), { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(label, { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('skos:Concept', { exact: true }).waitFor({ state: 'visible' });

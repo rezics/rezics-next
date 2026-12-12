@@ -97,7 +97,8 @@ test('a created person returns to the exact work credit draft and is selected ex
   await page.locator('[data-people-create-review]').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Create subject', exact: true }).click();
   const createdOutcome = page.locator('section[role="status"]');
-  await createdOutcome.getByRole('button', { name: 'Retry', exact: true }).waitFor({ state: 'visible' });
+  const retryRead = createdOutcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true });
+  await playExpect(retryRead).toBeVisible();
   await fixture.stack.syncKernelRequests();
 
   const createPosts = browserPosts('/v1/subjects').filter((request) => request.url === '/v1/subjects');
@@ -112,7 +113,7 @@ test('a created person returns to the exact work credit draft and is selected ex
   expect(failedRead?.url).toMatch(/^\/v1\/subjects\/[0-9a-f-]{36}$/i);
   const createdId = failedRead!.url.slice('/v1/subjects/'.length);
 
-  await createdOutcome.getByRole('button', { name: 'Retry', exact: true }).click();
+  await retryRead.click();
   await page.getByRole('button', { name: m.people_profile_return_to_credit(), exact: true }).waitFor({ state: 'visible' });
   await fixture.stack.syncKernelRequests();
   expect(browserPosts('/v1/subjects').filter((request) => request.url === '/v1/subjects')).toHaveLength(1);
