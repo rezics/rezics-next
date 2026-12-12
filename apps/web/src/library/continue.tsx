@@ -95,19 +95,50 @@ export function ContinueRow({
       setCanScrollBack(row.scrollLeft > 1);
       setCanScrollForward(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
     };
+    // Keep the row's native scrolling and the menu's own keys. Only title links move between works.
+    const moveTitle = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+      )
+        return;
+      const titles = Array.from(row.querySelectorAll<HTMLAnchorElement>('a[data-slot="cover-card-title"]'));
+      const index = titles.findIndex((title) => title === event.target);
+      if (index < 0) return;
+      const forward = (event.key === 'ArrowRight') !== (getComputedStyle(row).direction === 'rtl');
+      const next = titles[index + (forward ? 1 : -1)];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    };
     update();
     row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('keydown', moveTitle);
     const observer = new ResizeObserver(update);
     observer.observe(row);
     return () => {
       row.removeEventListener('scroll', update);
+      row.removeEventListener('keydown', moveTitle);
       observer.disconnect();
     };
   }, [entries.length]);
   return (
     <>
       {heading ? <SectionHeading>{m.home_continue_heading()}</SectionHeading> : null}
-      <div ref={rowHost} className="min-w-0 space-y-2">
+      {/* Keep the card's extended interaction area and focus ring inside the snapping viewport. */}
+      <div
+        ref={rowHost}
+        className={cn(
+          'min-w-0 space-y-2',
+          '[&_[data-slot=cover-row]]:-mx-1.5 [&_[data-slot=cover-row]]:scroll-px-1.5 [&_[data-slot=cover-row]]:p-1.5',
+          '[&_[data-slot=cover-card]]:h-auto [&_[data-slot=cover-card]]:self-stretch',
+          'max-md:[&_[data-slot=cover-card-actions]_button]:size-11 pointer-coarse:[&_[data-slot=cover-card-actions]_button]:size-11',
+        )}
+      >
         <CoverRow ratio={ratio} label={m.home_continue_heading()} density={density}>
           {cards}
         </CoverRow>
