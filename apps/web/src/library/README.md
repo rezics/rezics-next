@@ -402,7 +402,7 @@ is `bun test apps/web/tests/collection-advanced-facets.test.tsx apps/web/tests/s
 covers retained off-page/off-window operands, preparing/empty/refused feedback and saved-review empty operands.
 Inspect both reader contexts at
 `phone390`/`desktop1280`, with locale and theme globals. The focused `collection-filter-route-story.test.ts`
-regression pins the routed composition; keyboard and original screenshots remain unmeasured until admitted.
+regression covers the combined concept and range link and the fixture reader outcomes.
 Native query semantics stay with Search.
 
 The launcher remains page-local. A future header filter region should open this same editor with the page's supplied

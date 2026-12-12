@@ -1001,7 +1001,7 @@ The search route keeps its schema in `search/search-params.ts`; its query key in
 - **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
 - **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
 - **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `apps/web/tests/search-rating-sort.test.ts` covers the rating request, the single stale-cursor restart, retained facet retry control, absent count display and result-row targets.
+- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
 
 **Collections**: `/collections/{id}` renders anonymously with the collection title, its locale description, the first member's cover (or the default card), and a `CollectionPage`/`ItemList` plus site-curator-collection breadcrumbs. Cursor pages are `noindex, follow`. The route validates `cursor` and declares it in `loaderDeps`. Curator state and controls come from a `personalRead` after hydration; a private collection stays 404 to anonymous readers and is retried with the browser session after a signed-in not-found.
 
@@ -1293,7 +1293,7 @@ Each server render and browser session has its own query cache. Public reads sta
 - **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
 - **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
 - **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `apps/web/tests/search-rating-sort.test.ts` covers the rating request, the single stale-cursor restart, retained facet retry control, absent count display and result-row targets.
+- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
 
 ### Suggestions (shell typeahead)
 
@@ -1447,7 +1447,7 @@ defines the publication contract.
 
 - **Touches:** One additional public `GET /v1/accounts?ids=` in the thread page's server read when a rendered post mentions someone; none otherwise. All posts share the resulting current-handle map, with a plain `@` for missing or deleted accounts
 - **Bound:** At most 100 distinct account ids, collected in document order in O(page document nodes); ids beyond that bound remain unresolved. This adds at most 1 K to the thread page bound above. The post composer's exact `GET /v1/accounts?handle=` lookup waits for a 200 ms typing pause and aborts stale requests, with at most one request in flight
-- **Growth check:** `tests/mentions.test.ts` loads pages mentioning 0, 1, 10, 100 and 120 distinct accounts; `packages/editor/tests/editor-mention.test.ts` covers one lookup for a quickly typed ten-character handle, cancellation, selection and accessibility
+- **Growth check:** `tests/mentions.test.ts` loads pages mentioning 0, 1, 10, 100 and 120 distinct accounts; `packages/editor/src/components/editor-mention.stories.tsx` covers one lookup for a quickly typed ten-character handle, cancellation, selection and accessibility
 
 ### Discussion context
 
@@ -1684,7 +1684,7 @@ lifecycle tests cover both fresh reads and uncertain command recovery.
   public Realm data already rendered by the page. A protected Realm marks the page `noindex, follow`.
 - **Bound:** 0 additional K, D, R or A; constant local work per page.
 - **Growth check:** `tests/community-seo.test.ts`: unique localized metadata, public visibility, one WebPage and
-  BreadcrumbList graph, and no server session reread.
+  BreadcrumbList graph.
 
 ### Realm leave recovery
 
@@ -3143,10 +3143,8 @@ Web's ordinary 390/1280 light/dark review inputs use these exact CSF sources and
 
 These reuse the existing page main and Pattern. Incomplete native ownership responses remain unavailable rather
 than being upgraded to owned/ready by the consumer. No screenshot, browser, native or visual approval is claimed.
-`tests/space-home-presentation.test.ts` retains its original cases and adds the orphan read/write separation
-acceptance, actual denial/removal/source-change and optional availability cases for integration. Verification for
-this slice is limited to the local Web type check: `bun run --cwd apps/web typecheck` completed with no type errors.
-Acceptance execution remains with integration.
+The Realm Home header and native visit cases exercise membership, known zero counts, orphaned authority,
+denial and source changes in `tests/realm-home-header-interface.test.tsx` and `tests/realm-home-native-visit.test.tsx`.
 
 Source reading for this connection: the original Content presentation reader/model, Community Realm routes,
 Board parser/shared presentation parts, native claim/lifecycle binders, and the adopted research's read-only Lemmy
