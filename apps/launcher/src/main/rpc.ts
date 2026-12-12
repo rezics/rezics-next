@@ -55,12 +55,12 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 }
 
 export function createDesktopRpc(
-  { core, overlay, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'importVisualNovels'>,
+  { core, overlay, tasks, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'tasks' | 'importVisualNovels'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: RezicsShelfOptions,
 ) {
   const selected = new Map<Picker, string>();
-  const packageInstalls = createPackageInstallations((attemptId, progress) => {
+  const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(packageInstallProgressChannel, attemptId, progress);
   });
@@ -164,13 +164,32 @@ export function createDesktopRpc(
     },
     openRezicsLibrary: () => core.openRezicsLibrary(),
     openGameInfo: (id) => core.openGameInfo(text(id)),
+    readTasks: async () => tasks.snapshot(),
+    cancelTask: async (id) => tasks.cancel(text(id, 36)),
+    dismissTask: async (id) => tasks.dismiss(text(id, 36)),
+    async retryTask(id) {
+      await tasks.retryRepair(text(id, 36), core.repairOpenSourceGame);
+      publishInstalled();
+    },
     listSnapshots: (id) => core.listSnapshots(text(id)),
     readSnapshotHistory: (id) => core.readSnapshotHistory(text(id)),
     lastBackupFailure: (id) => core.lastBackupFailure(text(id)),
     automaticBackupStatus: (id) => core.automaticBackupStatus(text(id)),
-    retryAutomaticBackup: (id) => core.retryAutomaticBackup(text(id)),
-    createSnapshot: (id, label, selection) =>
-      core.createSnapshot(text(id), optionalText(label, 160), saveSelection(selection)),
+    retryAutomaticBackup(id) {
+      const instanceId = text(id);
+      return tasks.run({ kind: 'backup', instanceId }, ({ commit }) => {
+        commit();
+        return core.retryAutomaticBackup(instanceId);
+      });
+    },
+    createSnapshot(id, label, selection) {
+      const instanceId = text(id);
+      const name = optionalText(label, 160);
+      const scope = saveSelection(selection);
+      return tasks.run({ kind: 'backup', instanceId }, ({ signal, commit }) =>
+        core.createSnapshot(instanceId, name, scope, signal, commit),
+      );
+    },
     setSnapshotPinned: (id, snapshot, pinned) => core.setSnapshotPinned(text(id), text(snapshot), pinnedBackup(pinned)),
     deleteSnapshot: (id, snapshot) => core.deleteSnapshot(text(id), text(snapshot)),
     async exportSnapshot(id, snapshot) {
@@ -186,13 +205,16 @@ export function createDesktopRpc(
     },
     previewRestore: (id, snapshot, choices) =>
       core.previewRestore(text(id), text(snapshot), visualNovelRestoreChoices(choices)),
-    restoreSnapshot: (id, snapshot, confirmation, review) =>
-      core.restoreSnapshot(
-        text(id),
-        text(snapshot),
-        minecraftRestoreConfirmation(confirmation),
-        saveRestoreReview(review),
-      ),
+    restoreSnapshot(id, snapshot, confirmation, review) {
+      const instanceId = text(id);
+      const snapshotId = text(snapshot);
+      const risk = minecraftRestoreConfirmation(confirmation);
+      const reviewed = saveRestoreReview(review);
+      return tasks.run({ kind: 'restore', instanceId }, ({ commit }) => {
+        commit();
+        return core.restoreSnapshot(instanceId, snapshotId, risk, reviewed);
+      });
+    },
     listPackages(kind, query, cursor) {
       return core.listPackages(catalogKind(kind), optionalText(query, 120), optionalText(cursor, 4096));
     },
@@ -229,17 +251,24 @@ export function createDesktopRpc(
       if (instance) publishInstalled();
       return instance;
     },
-    repairOpenSourceGame: (id) => core.repairOpenSourceGame(text(id)),
+    repairOpenSourceGame(id) {
+      const instanceId = text(id);
+      return tasks.run({ kind: 'game-repair', instanceId }, ({ signal, commit }) =>
+        core.repairOpenSourceGame(instanceId, signal, commit),
+      );
+    },
     listInstalled: (id) => core.listInstalled(optionalText(id)),
     previewCatalogInstall: (ref, id) => core.previewCatalogInstall(releaseReference(record(ref)), optionalText(id)),
-    installReviewedCatalogPackage: (ref, revision, attempt, id) =>
-      packageInstalls.run(text(attempt, 64), (control) =>
-        core.installReviewedCatalogPackage(
-          releaseReference(record(ref)),
-          { revision: reviewRevision(revision, 'package installation'), ...control },
-          optionalText(id),
-        ),
-      ),
+    installReviewedCatalogPackage(ref, revision, attempt, id) {
+      const instanceId = optionalText(id);
+      const target = releaseReference(record(ref));
+      const reviewed = reviewRevision(revision, 'package installation');
+      return packageInstalls.run(
+        text(attempt, 64),
+        (control) => core.installReviewedCatalogPackage(target, { revision: reviewed, ...control }, instanceId),
+        instanceId,
+      );
+    },
     cancelPackageInstall: async (attempt) => packageInstalls.cancel(text(attempt, 64)),
     listOverlayExtensions: () => core.listOverlayExtensions(),
     reorderOverlayExtensions: (ids, revision) =>

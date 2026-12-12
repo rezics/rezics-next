@@ -345,7 +345,7 @@ async function verify(output: string, sandbox: string) {
     await capture('marketplace');
     await click('Install extension');
     await byButton('Open Starlight collection').waitFor();
-    await click('Downloads');
+    await click('Task Hub');
     await page.getByText('Before going offline', { exact: true }).waitFor();
     // Simulated connectivity only. The desktop and renderer continue denying every HTTP request.
     await context.setOffline(false);
@@ -377,8 +377,8 @@ async function verify(output: string, sandbox: string) {
     await click('Extensions');
     await click('Disable');
     await byButton('Open Starlight collection').waitFor({ state: 'detached' });
-    await click('Downloads');
-    await page.getByText('No downloads or installations in progress.').waitFor();
+    await click('Task Hub');
+    await page.getByText('No tasks yet.').waitFor();
     assert.equal(await page.getByText('Before going offline').count(), 0);
     await click('Extensions');
     const provider = page.locator('[id="provider-example.starlight"]');

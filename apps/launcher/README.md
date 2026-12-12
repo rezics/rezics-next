@@ -9,7 +9,7 @@ Electron fetches its pinned runtime on first use. Closing the window leaves the 
 [Local library](../../docs/launcher/library.md) · [Visual novels](../../docs/launcher.md#visual-novels) ·
 [Minecraft Java](../../docs/launcher/minecraft.md) · [Command palette](../../docs/launcher/command-palette.md) ·
 [Workbench](../../docs/launcher/workbench.md#delivery-stages) · [Marketplace](../../docs/launcher/marketplace.md) ·
-[Author kit](../../docs/launcher/agent-sdk.md)
+[Author kit](../../docs/launcher/agent-sdk.md) · [Task Hub](../../docs/launcher/tasks.md)
 
 Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
 [native checks](../../docs/launcher/native-checks.md) use separate profiles.

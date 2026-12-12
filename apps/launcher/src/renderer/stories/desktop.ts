@@ -90,6 +90,7 @@ function desktop(profile: Profile) {
         metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
+    readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
     minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),

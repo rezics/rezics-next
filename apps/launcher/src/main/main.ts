@@ -38,6 +38,7 @@ import {
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
+  tasksChannel,
 } from '../shared/desktop';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
 import { createLauncherHost } from './host';
@@ -203,6 +204,20 @@ async function start() {
       launcher.webContents.send(minecraftPreparationChannel, value);
     }
   });
+  const stopTasks = host.tasks.subscribe((snapshot, finished) => {
+    if (launcher && !launcher.webContents.isDestroyed()) {
+      launcher.webContents.send(tasksChannel, snapshot, finished);
+      if (finished?.state === 'completed' && finished.kind === 'package') {
+        launcher.webContents.send(extensionsChangedChannel);
+      }
+      if (finished?.state === 'completed' && finished.instanceId) {
+        if (finished.kind === 'backup' || finished.kind === 'restore' || finished.kind === 'download') {
+          launcher.webContents.send(saveHistoryChangedChannel, finished.instanceId);
+        }
+        if (finished.kind === 'mod-install') launcher.webContents.send(modFolderChangedChannel, finished.instanceId);
+      }
+    }
+  });
   const stopBackup = core.subscribeAutomaticBackup((instanceId, value) => {
     if (launcher && !launcher.webContents.isDestroyed()) {
       launcher.webContents.send(automaticBackupChannel, instanceId, value);
@@ -274,6 +289,7 @@ async function start() {
     stopSignIn();
     stopPreparation();
     stopBackup();
+    stopTasks();
     stopLaunchReport();
     void packagesClosed
       .then(() => host.close())

@@ -534,3 +534,35 @@ test('REZICS shows the Fabric game requirement and verifies the review identity 
       'island',
     );
   }));
+
+test('opening Task Hub keeps the confirmed install bound to its original instance', () =>
+  withDesktop(async ({ root, click }) => {
+    const { InstallHandoff } = await import('./package-install-review');
+    const { MinecraftMods } = await import('./minecraft-mods');
+    const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
+    const handoff = { current: false };
+    const pending = Promise.withResolvers<boolean>();
+    const installMod = mock(
+      async (_id: string, _release: string, _revision: string, _attempt: string) => pending.promise,
+    );
+    const props = fixture({ installMod });
+    await act(async () =>
+      root.render(
+        <LoadingFeedbackProvider label="Loading">
+          <InstallHandoff.Provider value={handoff}>
+            <MinecraftMods api={props.api} instance={island} sessionActive={false} />
+          </InstallHandoff.Provider>
+        </LoadingFeedbackProvider>,
+      ),
+    );
+    await click('Find mods');
+    await click('Versions for Oak tools');
+    await click('Review release oak-2');
+    await click('Confirm install');
+    expect(installMod.mock.calls[0]?.[0]).toBe(island.id);
+    handoff.current = true;
+    await act(async () => root.render(<h1>Task Hub</h1>));
+    expect(props.calls.cancelPackageInstall).not.toHaveBeenCalled();
+    await act(async () => pending.resolve(true));
+    expect(installMod).toHaveBeenCalledTimes(1);
+  }));
