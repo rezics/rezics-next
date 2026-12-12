@@ -5,6 +5,21 @@ chapters live on the author's account route. The opening uses the Book's `catalo
 Creating a chapter leaves it unplaced. To show a chapter to readers, place its exact revision and digest
 and select it in a [hosted release](hosted-chapters.md#authoring-and-release).
 
+## Read a published opening
+
+`GET /v1/hostedCatalogues/{id}/opening` reads only the current opening of an original Book.
+It accepts no query parameters. An explicit decision to publish the opening is sufficient, even
+before the first chapter release. Public access uses `manuscript:read` and the live public eligibility
+of the Book. Selecting a draft, a prior revision, a chapter or a Post is impossible on this route.
+
+The response includes `catalogueId`, the same ID as `documentId`, `revisionId`, `sha256`, `title`,
+`body`, `licence` and the author's `subjectIds`. These references confer no access to a Subject.
+The reader verifies the canonical document bytes and closes the original access observation after
+reading them. A withdrawal, restriction, account closure or changed opening withholds the response.
+The result is private and cannot be cached. An admitted publication metadata request with
+`includeTitle=1` can advertise the current opening revision in `rezics-manuscript-opening`.
+The header is a navigation hint. Reading the opening always performs its own current access check.
+
 ## Author operations
 
 All paths below start with `/v1/manuscripts`. Each requires an account bearer token. Creating a Book requires

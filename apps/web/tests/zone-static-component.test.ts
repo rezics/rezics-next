@@ -191,6 +191,30 @@ test('missing and unavailable boundaries render no previous static page or false
     );
     expect(html).not.toContain('PREVIOUS-AUTHORIZED-CONTENT');
     expect(html).not.toContain('data-zone-shell');
+    expect(html).not.toContain('Reset filters and tabs');
     expect(html).not.toMatch(/empty results|complete results|Preparing this Zone page/i);
+  }
+});
+
+test('a failed configured selection can be cleared without naming the Zone or its withdrawn term', () => {
+  const id = staticZoneHomeFake.zone.id;
+  const request = {
+    id,
+    locale: 'en',
+    target: { route: 'guide' },
+    selection: { tabs: { group: 'retired-list' } },
+    cursor: 'previous-window',
+  };
+  for (const initial of [{ kind: 'missing' }, { kind: 'error' }, { kind: 'unavailable', retryAfter: '1' }] as const) {
+    const html = renderToStaticMarkup(
+      createElement(ZoneReadBoundary, {
+        initial,
+        request,
+        children: () => createElement('p', null, 'PREVIOUS-CONTENT'),
+      }),
+    );
+    expect(html.includes('href="?"')).toBe(initial.kind !== 'unavailable');
+    expect(html).not.toContain(id);
+    expect(html).not.toMatch(/retired-list|previous-window|PREVIOUS-CONTENT|data-zone-shell/);
   }
 });

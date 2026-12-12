@@ -307,12 +307,28 @@ A configured [Realm home](#realm-home-page) uses the same reader for its first w
 
 `createRealmHomePublicationReader` in `realm-home-publications.ts` composes one ordinary publication raw window
 with Semantic's actual `readSubjectSummaryObservation`. Each item keeps its exact `publication` alongside its
-current `summary`, including the native language choice and cover reference. It accepts `cursor` and optional
-`languages` (at most sixteen preferences), never a client-selected page size. It returns `{items,next}`;
-`next` is the unchanged publication cursor bound to this Realm, viewer, raw limit12 and native placement epoch.
-It also accepts ordinary publication cursors issued with that same limit. The publication cursor
-is independent of the discussion place and its thread list.
-Responses use `Cache-Control: private, no-store`; neither an account's cursor nor its disclosure can be shared.
+current `summary`, including the native language choice and cover reference. The optional query fields are
+`cursor`, `languages` (at most sixteen preferences) and `category`. The window size is fixed.
+
+Without a category the response is `{items,next}`. This form accepts ordinary publication cursors issued
+for the same Realm, viewer, limit of twelve and placement epoch. With a category the response is
+`{category: {id,key},items,next}`. The key selects a rule on the disclosed Semantic summary.
+
+- `characters` requires `type === 'wd:Q95074'`.
+- `works` requires `type === 'schema:CreativeWork'` or `types.includes('schema:CreativeWork')`.
+- `concepts` requires `type === 'skos:Concept'`.
+
+Only current adoptions by this Realm are eligible. The released type hierarchy includes Books and
+Story Arcs under Works. A Concept's scheme does not qualify as a Concept. References from a discussion,
+a shared Context or adoption by a different Realm cannot put a Subject on this shelf. Reading a shelf
+confers no right to follow, publish or manage. A client can show the three choices for a configured
+Realm without fetching the shelves. There are no category totals or additional reads for a menu.
+
+The reader applies the match within the selected window in publication order. An empty page can have a
+continuation. The encrypted category cursor advances past the last examined head, including a concealed
+Subject. It binds the exact key, Realm, viewer, limit and placement epoch. Changing the category or
+switching between ordinary and category pages requires a fresh start. Discussion lists use separate cursors.
+Responses use `Cache-Control: private, no-store`.
 
 Publication selects once and releases its connection before Semantic runs. `preparePublicationPage` retains the
 original Realm lifecycle/head binding and the exact selected publication heads. Its final `current()`
@@ -327,16 +343,17 @@ Concealed/missing Subjects are omitted with the raw frontier retained, without r
 Failed hydration propagates its native failure rather than a successful empty page. An absent active Semantic
 release fails preparation when summaries are needed. A window with no admitted Subjects skips Semantic
 entirely and still rechecks the original Realm binding. A readable Realm without a Context returns
-`{items: [], next: null}` for the ordinary list and shelf without seeking publication heads. An explicit
-Characters request requires a configured Realm and its stored category. An empty configured category
-retains its identity and followers.
-Shelf exhaustion never certifies the complete Realm population.
+`{items: [], next: null}` for the ordinary list and shelf without seeking publication heads. A recognized
+category requires a readable, configured Realm and its stored identity. A missing identity or inaccessible
+Realm returns 404. Unknown keys and cursors for a different selection return 400. A configured shelf keeps
+its identity and followers even when empty. Shelf exhaustion never certifies the complete Realm population.
 
 ### Cost
 
-- **Touches:** One publication raw seek of at most13 heads, up to12 initial exact head/disclosure reads, and one
-  released container observation; finalization prepares fresh native Realm/Subject Access checks, reads up to12
-  exact heads and rechecks the original container. Semantic deduplicates selected identities, groups each native
+- **Touches:** One publication raw seek of at most 13 heads, up to 12 initial exact head/disclosure reads, and one
+  released container observation; finalization prepares fresh native Realm/Subject Access checks, reads up to 12
+  exact heads and rechecks the original container. A category request reads its one routed identity at
+  selection and again at finalization. Semantic deduplicates selected identities, groups each native
   batch by home, and uses its existing maximum three representative-plan attempts. Each attempt resolves the active
   release, exact Subject/current labels, image/original-language slots, representative-edition selection, native
   media references and source fences. Preparation executes before snapshots. Final Semantic equality performs both metadata batches (`partitionReadClients` and `readPartitions`) for
@@ -418,7 +435,7 @@ authority after media work. Growth in unrelated Realms and historical revisions 
 requires `realm:create` at the platform root. The authenticated creator and idempotency key determine the
 route. The first revision, Access roles, discussion and review policies, and receipt commit together.
 Omit `contextId` to run the Realm without a catalogue. The Realm and settings return `contextId: null`.
-There is no editorial read, Context discovery dependency or Characters category to follow.
+There is no editorial read, Context discovery dependency or category to follow.
 
 `PATCH /v1/realms/{realmId}` requires `realm:manage`, writable governance and the exact head in `If-Match`.
 Omitting `contextId` preserves the previous choice, including null. An organizer can change the title or
@@ -428,9 +445,11 @@ On either command, a supplied `contextId` must be a routed UUID for a live, read
 an explicit selection of Global. The command checks the anchor and `context:read` on the same trusted
 attempt as its primary authorization, before Realm checkout and on every retry. The earlier evidence
 deadline bounds both checks. Null and malformed input are invalid. A missing or denied selection fails
-without a write. The first selection creates the stable Characters category in the transaction that installs
-the new head. Later selections retain the category and its followers. A configured Realm cannot clear its
-choice. Configuration alone grants no publication authority and adopts no Subject.
+without a write. The first selection creates all three [shelf identities](#realm-home-publication-shelf)
+in the transaction that installs the new head. Each ID uses the Realm's route, the Realm ID and
+`realm-category:<key>`, preserving the original Characters address. Renames and later Context selections
+retain the identities and their followers. A configured Realm cannot clear its choice. Configuration
+alone grants no publication authority and adopts no Subject.
 
 PostgreSQL binds the routed Realm, revision, visibility and choice in one deferred foreign key. Its generated
 array keys compare even when both choices are null. Realm identity and creation provenance are immutable.
@@ -1198,8 +1217,8 @@ input before retrying with a new key.
 | Apply Realm erasure continuity                               | Native constructor preparation on the released account root; one Realm/head lock including removed lifecycle, the Accounts-owned exact applied-result read and one conditional Realm update retaining the original episode.                                                                       | Constant Content rows and statements per Realm; no membership, grant, account-progress or history scan. Accounts owns its bounded candidate/frontier preparation.                                              | Original-root, native segment rollback and stable-orphan retry cases in `test/community/realm-orphan-continuity.test.ts`; `test/community/growth-realm-erasure-continuity.test.ts`: “Realm erasure continuity stays bounded at 256, 1024 and 4096 unrelated rows and retained revisions”; default membership producer integration remains deferred. |
 | Claim or change Realm address                                | One handle check, separate address-partition reservation, Realm revision compare-and-set, claim activation and prior-address reservation.                                                                                                                                                         | Constant exact keys per phase.                                                                                                                                                                                 | `test/community/growth-realm-address*.test.ts`                                                                                                                                                                                                                                                                                                      |
 | Resolve Realm address                                        | One active address claim and current Realm authorization and head read.                                                                                                                                                                                                                           | Constant exact keys; index seeks grow logarithmically.                                                                                                                                                         | `test/community/growth-realm-address.test.ts`                                                                                                                                                                                                                                                                                                       |
-| Create Realm                                                 | Global creation authority, then atomic Realm, revision, roles, receipt and policies. A supplied choice adds live Context authorization and one category.                                                                                                                                          | Constant writes and bounded Access.                                                                                                                                                                            | `test/community/growth-realm.test.ts`                                                                                                                                                                                                                                                                                                               |
-| Update Realm                                                 | Realm authorization, revision insert and exact head compare-and-set. An explicit choice adds Context evidence, anchor and Access verification. First selection adds one category.                                                                                                                 | Constant rows and statements; logarithmic blocks in the Realm partition, plus bounded Access checks.                                                                                                           | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
+| Create Realm                                                 | Global creation authority, then atomic Realm, revision, roles, receipt and policies. A supplied choice adds live Context authorization and three categories.                                                                                                                                      | Constant writes and bounded Access.                                                                                                                                                                            | `test/community/growth-realm.test.ts`                                                                                                                                                                                                                                                                                                               |
+| Update Realm                                                 | Realm authorization, revision insert and exact head compare-and-set. An explicit choice adds Context evidence, anchor and Access verification. First selection adds three categories.                                                                                                             | Constant rows and statements; logarithmic blocks in the Realm partition, plus bounded Access checks.                                                                                                           | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
 | Read Realm                                                   | Exact Realm head read during public eligibility; protected reads also evaluate the native `realm:read` grant.                                                                                                                                                                                     | Constant domain rows and statements; logarithmic blocks, plus bounded Access checks for protected reads.                                                                                                       | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
 | Publish, withdraw or reject a publication                    | Admission and Realm authorization; exact subject-slot and current-head reads; one append-only publication record and slot/head change in the Realm partition, with receipt.                                                                                                                       | Constant rows and statements per command; logarithmic blocks in Realm and subject indexes.                                                                                                                     | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |
 | Read or list publications                                    | Read one subject's current publication slot/history or keyset-page a fixed limit of Realm publications, with the corresponding exact Realm and subject reads.                                                                                                                                     | Constant rows for a point read; linear rows in page limit for a list; logarithmic blocks in the relevant indexes.                                                                                              | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |

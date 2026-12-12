@@ -1,6 +1,6 @@
-import { documentText, type DocumentSnapshot } from '@rezics/document';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
+import { publicPostText } from '../features/pages/document-excerpt';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -33,7 +33,8 @@ export type ThreadHeadPage = {
     createdAt: string;
     authorId: string;
     subjectIds: readonly string[];
-    firstPost: { id: string; body?: unknown };
+    availability: string;
+    firstPost: PostLike;
     replyCount?: number;
   };
   board?: { id: string; title?: string | null };
@@ -42,34 +43,6 @@ export type ThreadHeadPage = {
   authors: PageAuthors;
   subjects: ThreadSubject[];
 };
-
-;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function walkText(node: unknown): string {
-  if (!isRecord(node)) return '';
-  if (typeof node.text === 'string') return node.text;
-  if (!Array.isArray(node.content)) return '';
-  const joiner = node.type === 'doc' || node.type === 'paragraph' ? '' : '\n';
-  if (node.type === 'paragraph' || node.type === 'heading') return node.content.map(walkText).join('');
-  return node.content
-    .map(walkText)
-    .filter(Boolean)
-    .join(node.type === 'doc' ? '\n' : joiner);
-}
-
-/** Plain text of a post document. Invalid documents still yield their visible text. */
-function postText(body: unknown): string {
-  if (!isRecord(body) || !isRecord(body.doc)) return '';
-  try {
-    return documentText(body as unknown as DocumentSnapshot);
-  } catch {
-    return walkText(body.doc);
-  }
-}
 
 function person(author: PageAuthor | undefined, origin: string, locale: string) {
   const active = author?.state === 'deleted' ? undefined : author;
@@ -134,11 +107,12 @@ export function threadPageHead(page: ThreadHeadPage) {
   const path = threadHref({ id: page.thread.id, title: threadTitle(page.thread) });
   const context = contextFor(path);
   if (!context) return { meta: [{ title }] };
-  const opening = postText(page.thread.firstPost.body);
+  const available = page.thread.availability === 'available';
+  const opening = available ? publicPostText(page.thread.firstPost) : '';
   const author = page.authors?.[page.thread.authorId];
   const comments = page.posts.posts.flatMap((post) => {
-    if (post.id === page.thread.firstPost.id || !post.createdAt) return [];
-    const text = post.availability === 'erased' ? '' : postText(post.body);
+    if (!available || post.id === page.thread.firstPost.id || !post.createdAt) return [];
+    const text = publicPostText(post);
     if (!text) return [];
     const commentAuthor = post.authorId ? page.authors?.[post.authorId] : undefined;
     return [

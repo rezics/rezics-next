@@ -1,3 +1,4 @@
+import type { BookFilter } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
@@ -27,6 +28,7 @@ type Input = Base & {
   filter: FilterDocument;
   position: ZonePagePosition;
   languages?: readonly string[] | undefined;
+  filters?: readonly BookFilter[] | undefined;
 };
 
 export type BookClassificationEntry = BookClassificationSelection & { node: string; label: string };
@@ -63,24 +65,28 @@ const prepared = Type.Object({
   after: Type.Optional(Type.Object({ work: Type.Optional(key), scheme: Type.Optional(key) })),
 });
 
-function shortlist(rows: Support[]) {
+function groupKey({ property, concept, scheme }: BookClassificationSelection) {
+  return [property, concept, scheme].join('/');
+}
+
+function shortlist(rows: Support[], selected: ReadonlySet<string>) {
   const groups = new Map<string, Support>();
-  const compare = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
-  for (const row of rows) groups.set([row.property, row.concept, row.scheme].join('/'), row);
-  return (['schema:keywords', 'schema:genre'] as const).flatMap((name) =>
-    [...groups.values()]
-      .filter((row) => row.property === name)
-      .sort((a, b) => compare(a.concept, b.concept) || compare(a.scheme, b.scheme))
-      .slice(0, perProperty),
-  );
+  for (const row of rows) groups.set(groupKey(row), row);
+  return (['schema:keywords', 'schema:genre'] as const).flatMap((name) => {
+    const keys = [...groups.keys()].filter((key) => groups.get(key)!.property === name).sort();
+    // Reserve places only for witnessed selections. Keep native order stable when a shortcut is toggled.
+    const chosen = keys.filter((key) => selected.has(key)).slice(0, perProperty);
+    const rest = keys.filter((key) => !selected.has(key)).slice(0, perProperty - chosen.length);
+    return [...chosen, ...rest].sort().map((key) => groups.get(key)!);
+  });
 }
 
 /** The Union supplies its own settled ID frontier. The association and scheme frontiers remain
- * inside those rows until both are exhausted. Only the smallest distinct native keys can survive
- * the next merge, irrespective of how often a work or its statement occurs.
+ * inside those rows until both are exhausted. Retain the first distinct native keys among selected
+ * groups, then other groups, irrespective of how often a work or its statement occurs.
  */
 export async function advanceBookClassifications(
-  input: Pick<Input, 'node' | 'position' | 'languages'>,
+  input: Pick<Input, 'node' | 'position' | 'languages' | 'filters'>,
   membership: ZoneMembership,
   source: Pick<Source, 'generation' | 'page' | 'disclose' | 'windowSize'>,
   remaining: () => number,
@@ -88,7 +94,14 @@ export async function advanceBookClassifications(
   const { node, position } = input;
   const name = 'book-classification/' + node;
   const generation = await source.generation();
-  const basis = zoneDigest({ membership: membership.basis, node, generation, languages: input.languages ?? [] });
+  const selected = new Set(input.filters?.filter((filter) => filter.node === node).map(groupKey));
+  const basis = zoneDigest({
+    membership: membership.basis,
+    node,
+    generation,
+    languages: input.languages ?? [],
+    selected: [...selected].sort(),
+  });
   const saved = position.reads[name];
   const prior =
     saved && 'book' in saved && Value.Check(prepared, saved.book) && saved.book.basis === basis
@@ -125,7 +138,7 @@ export async function advanceBookClassifications(
       if (owner === undefined) return zoneUnavailable();
       return { ...support, source: owner };
     });
-    book.supports = shortlist([...book.supports, ...current]);
+    book.supports = shortlist([...book.supports, ...current], selected);
     if (page.next) {
       book.after = page.next;
       return progress();

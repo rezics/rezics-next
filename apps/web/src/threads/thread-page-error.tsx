@@ -3,20 +3,42 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadLocation } from './thread-href';
 
-export function ThreadPageError({ threadId, placeReturn }: { threadId: string; placeReturn?: string | undefined }) {
+const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function ThreadPageError({
+  threadId,
+  post,
+  placeReturn,
+}: {
+  threadId: string;
+  post?: string | undefined;
+  placeReturn?: string | undefined;
+}) {
+  const locale = getLocale();
+  const thread = { id: threadId };
+  // Resolve the post again under current access without replaying a cursor or history command.
+  const retry =
+    post && postIdPattern.test(post)
+      ? threadLocation(locale, thread, undefined, post, undefined, placeReturn)
+      : undefined;
+  const className = 'h-auto min-h-7 max-w-full whitespace-normal';
   return (
     <section className="min-w-0 space-y-4 p-4" role="alert">
       <h1>{m.error_heading()}</h1>
       <p>{m.thread_page_invalid_cursor()}</p>
-      <a
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'h-auto min-h-7 max-w-full whitespace-normal',
-        })}
-        href={threadLocation(getLocale(), { id: threadId }, undefined, undefined, undefined, placeReturn)}
-      >
-        {m.thread_page_restart()}
-      </a>
+      <div className="flex flex-wrap gap-2">
+        <a
+          className={buttonVariants({ variant: 'outline', className })}
+          href={threadLocation(locale, thread, undefined, undefined, undefined, placeReturn)}
+        >
+          {m.thread_page_restart()}
+        </a>
+        {retry ? (
+          <a className={buttonVariants({ variant: 'outline', className })} href={retry}>
+            {m.thread_write_retry()}
+          </a>
+        ) : null}
+      </div>
     </section>
   );
 }

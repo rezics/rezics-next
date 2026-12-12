@@ -754,7 +754,14 @@ const followResponse = t.Object({ follow: followSchema }, closed);
 const followDestinationSchema = t.Union([
   t.Object({ kind: t.Literal('realm'), realmId: id, address: nullable }, closed),
   t.Object({ kind: t.Literal('zone'), zoneId: id }, closed),
-  t.Object({ kind: t.Literal('realm_category'), realmId: id, category: t.Literal('characters') }, closed),
+  t.Object(
+    {
+      kind: t.Literal('realm_category'),
+      realmId: id,
+      category: t.Union([t.Literal('characters'), t.Literal('works'), t.Literal('concepts')]),
+    },
+    closed,
+  ),
   t.Object({ kind: t.Literal('unavailable') }, closed),
 ]);
 const followActionsSchema = t.Union([

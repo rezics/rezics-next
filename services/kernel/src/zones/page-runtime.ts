@@ -615,6 +615,7 @@ async function composeZonePage(
       ...base,
       node: catalogue.props.id,
       filter: typeListFilter(['schema:Book'], catalogue.props.filter),
+      filters: selection?.filters,
       position,
       ...(languages ? { languages } : {}),
     });

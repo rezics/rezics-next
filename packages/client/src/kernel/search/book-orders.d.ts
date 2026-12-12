@@ -9,6 +9,11 @@ export type BookOrderCandidate = {
     id: string;
     name?: string | null;
 };
+type SerialStart = {
+    startedAt: string;
+    startChapter?: HostedChapterRelease;
+    chapterCount?: number;
+};
 type Day = NonNullable<BookLifecycle['completionDay']>;
 type Lifecycle = Pick<BookLifecycle, 'work' | 'release' | 'context' | 'revision' | 'serialized' | 'status' | 'completionDay'>;
 export type BookOrderRatings = {
@@ -23,21 +28,16 @@ export type BookOrderSource = {
     listing?(id: string): Promise<Pick<FirstBookListing, 'work' | 'transactionId' | 'listedAt'> | null>;
     lifecycle?(id: string): Promise<Lifecycle | null>;
     /** Content alone can certify a first main-story occurrence and the disclosed count. */
-    starts?(ids: readonly string[]): Promise<ReadonlyMap<string, {
-        startedAt: string;
-        chapterCount?: number;
-    } | null>>;
+    starts?(ids: readonly string[]): Promise<ReadonlyMap<string, SerialStart | null>>;
     releases?(ids: readonly string[], order: 'updated' | 'latestChapters', cursor?: string): Promise<HostedChapterReleasePage>;
     ratings?(ids: readonly string[]): Promise<BookOrderRatings>;
 };
 export type BookOrderEntry = {
     id: string;
     listedAt: string;
-} | {
+} | ({
     id: string;
-    startedAt: string;
-    chapterCount?: number;
-} | {
+} & SerialStart) | {
     id: string;
     completionDay: Day;
 } | {

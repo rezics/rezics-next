@@ -28,10 +28,17 @@ test('Following delivers first-published discussions through current Subject and
   try {
     const staff = { bearer: world.governance.bearer, expectedStatus: 200 };
     await world.command('POST', '/v1/platform/exposure/personal_library:open', undefined, staff);
-    const { subject: character } = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
-      type: 'wd:Q95074',
-      labels: { en: 'Discussed Character' },
-    });
+    const createSubject = async (type: string, title: string) => {
+      const { subject } = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
+        type,
+        labels: { en: title },
+      });
+      return subject;
+    };
+    const character = await createSubject('wd:Q95074', 'Discussed Character');
+    const protagonist = await createSubject('wd:Q95074', 'The train conductor');
+    const book = await createSubject('schema:Book', 'The night train');
+    const film = await createSubject('schema:Movie', 'The night train adaptation');
     const concept = world.conceptId;
     const viewer = { bearer: world.other.bearer, expectedStatus: 200 };
     const pool = world.system.database.pool;
@@ -163,11 +170,20 @@ test('Following delivers first-published discussions through current Subject and
     const categoryId = category!.id;
     await follow('realm_category', categoryId);
     expect(await inventory('realm_category', categoryId)).toEqual([]);
-    const { publication: adoption } = await world.command<{ publication: { publicationId: string } }>(
-      'POST',
-      `/v1/realms/${realmId}/publications`,
-      { subjectId: character.id },
-    );
+    const adopt = async (subjectId: string, place = realmId) => {
+      const { publication } = await world.command<{ publication: { publicationId: string } }>(
+        'POST',
+        `/v1/realms/${place}/publications`,
+        { subjectId },
+      );
+      return publication.publicationId;
+    };
+    const withdraw = (subjectId: string, publicationId: string) =>
+      world.command('POST', `/v1/realms/${realmId}/publications/${subjectId}:withdraw`, undefined, {
+        headers: { 'if-match': JSON.stringify(publicationId) },
+        expectedStatus: 200,
+      });
+    const adoption = await adopt(character.id);
     const categoryThread = await open('Publication for the Characters category', 'published', [character.id]);
     const categoryPage = await until(following, ({ feedItems }) =>
       feedItems.some(({ key }) => key.id === categoryThread.id),
@@ -175,12 +191,79 @@ test('Following delivers first-published discussions through current Subject and
     expect(categoryPage.feedItems.map(({ key }) => key.id)).toEqual([categoryThread.id, direct.id]);
     expect((await inventory('realm_category', categoryId)).map(({ object }) => object.id)).toEqual([categoryThread.id]);
 
-    await world.command('POST', `/v1/realms/${realmId}/publications/${character.id}:withdraw`, undefined, {
-      headers: { 'if-match': JSON.stringify(adoption.publicationId) },
-      expectedStatus: 200,
-    });
+    await withdraw(character.id, adoption);
     expect((await following()).feedItems.map(({ key }) => key.id)).toEqual([direct.id]);
     expect(has(await inventory('realm_category', categoryId), categoryThread.id)).toBe(true);
+
+    // Isolate the category reasons from the viewer's last direct subscription.
+    await world.command('DELETE', `/v1/follows/${concept}`, undefined, viewer);
+    const works = await readRealmCategoryIdentity(pool, realmId, 'works', Date.now() + 5_000);
+    const concepts = await readRealmCategoryIdentity(pool, realmId, 'concepts', Date.now() + 5_000);
+    if (!works || !concepts) throw new Error('Configured Realm is missing its Works or Concepts category');
+    const categoryIds = [categoryId, works.id, concepts.id];
+    expect(new Set(categoryIds).size).toBe(3);
+    await follow('realm_category', works.id);
+    await follow('realm_category', concepts.id);
+    const otherRealm = await world.createRealmTarget('Other catalogue', 'public');
+    await adopt(concept, otherRealm.realmId);
+    await adopt(world.schemeId);
+    const bookHead = await adopt(book.id);
+    const filmHead = await adopt(film.id);
+    const adaptation = await open('From book to film', 'published', [
+      book.id,
+      film.id,
+      concept,
+      world.schemeId,
+      character.id,
+    ]);
+    // Subject inventory follows all category inserts for this event, so absence here is conclusive.
+    await until(
+      () => inventory('subject', book.id),
+      (activities) => has(activities, adaptation.id),
+    );
+    const categoryThreads = async (id: string) =>
+      (await inventory('realm_category', id)).map(({ object }) => object.id);
+    expect(await categoryThreads(works.id)).toEqual([adaptation.id]);
+    expect(await categoryThreads(concepts.id)).toEqual([]);
+    expect(await categoryThreads(categoryId)).toEqual([categoryThread.id]);
+
+    const conceptHead = await adopt(concept);
+    const characterHead = await adopt(protagonist.id);
+    const mixed = await open('The conductor across adaptations', 'published', [
+      protagonist.id,
+      book.id,
+      film.id,
+      concept,
+    ]);
+    const inbox = async () =>
+      (await store.pageFollowingActivity(world.other.accountId, {}, Date.now() + 5_000)).activities;
+    const reasons = (activities: readonly ActivityRef[], threadId: string) =>
+      activities
+        .filter(({ object, target }) => object.id === threadId && target.type === 'realm_category')
+        .map(({ target }) => target.id)
+        .sort();
+    const delivered = await until(
+      inbox,
+      (activities) => reasons(activities, mixed.id).length === 3 && has(activities, adaptation.id),
+    );
+    expect(reasons(delivered, adaptation.id)).toEqual([works.id]);
+    expect(reasons(delivered, mixed.id)).toEqual([...categoryIds].sort());
+    expect(await categoryThreads(works.id)).toEqual([mixed.id, adaptation.id]);
+    expect(await categoryThreads(concepts.id)).toEqual([mixed.id]);
+    expect(await categoryThreads(categoryId)).toEqual([mixed.id, categoryThread.id]);
+
+    const visible = async () => (await following()).feedItems.map(({ key }) => key.id);
+    expect(await visible()).toEqual([mixed.id, adaptation.id]);
+    await withdraw(book.id, bookHead);
+    expect(await visible()).toEqual([mixed.id, adaptation.id]);
+    // The Concept adopted after the first opening cannot substitute for a withdrawn Works reason.
+    await withdraw(film.id, filmHead);
+    expect(await visible()).toEqual([mixed.id]);
+    await withdraw(protagonist.id, characterHead);
+    expect(await visible()).toEqual([mixed.id]);
+    await withdraw(concept, conceptHead);
+    expect(await visible()).toEqual([]);
+    expect(reasons(await inbox(), mixed.id)).toEqual([...categoryIds].sort());
   } finally {
     try {
       await worker?.stop();

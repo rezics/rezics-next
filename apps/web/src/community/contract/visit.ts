@@ -10,7 +10,7 @@ import type { PublishedSubject, ShelfPage } from '../realm-page-model';
 /** Presentation never supplies native admission. These are the existing browser producer's states. */
 export type CommunitySession = BrowserSession;
 
-export type RealmPublicationCategory = 'characters';
+export type RealmPublicationCategory = 'characters' | 'works' | 'concepts';
 export type RealmCategoryIdentity = { id: string; key: RealmPublicationCategory };
 
 export type RealmShelfTransport = {

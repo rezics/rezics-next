@@ -4,6 +4,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import followsRecording from '../kernel/recorded/library-follows.json';
 import {
+  followingStoryCategories,
   followingStoryCollectionId,
   followingStoryCursor,
   followingStorySpaceId,
@@ -126,6 +127,49 @@ export const AccountAndSubject: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(inspect).toHaveFocus();
     await expect(within(article).queryByRole('dialog')).toBeNull();
+  },
+};
+
+export const RealmCategories: Story = {
+  render: () => FollowingStory('realm-categories'),
+  play: async ({ canvasElement }) => {
+    await libraryHeadingReady({ canvasElement }, m.library_following_heading);
+    const canvas = within(canvasElement);
+    const filter = { name: m.rwcatfollow_categories() };
+    await userEvent.click(await canvas.findByRole('link', filter));
+    await waitFor(() => expect(libraryFollowingStoryReads().at(-1)?.targetType).toBe('realm_category'));
+    await waitFor(() => expect(canvas.getByRole('link', filter)).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-follow-target-type]')).toHaveLength(4));
+    const names = {
+      characters: m.subject_characters(),
+      works: m.subject_works(),
+      concepts: m.rwcatfollow_concepts(),
+    };
+    for (const { targetId, category } of followingStoryCategories) {
+      const realm = followsRecording.follows[0]!.target.label;
+      const title = m.rwcatfollow_name({ realm, category: names[category] });
+      const href = `/${getLocale()}/realms/${followingStorySpaceId}?node=${category}#realm-${category}-heading`;
+      const row = canvasElement.querySelector<HTMLElement>(`[data-follow-target="${targetId}"]`)!;
+      await expect(within(row).getByText(names[category])).toBeVisible();
+      await expect(canvas.getByRole('link', { name: title })).toHaveAttribute('href', href);
+      await expect(canvas.getByRole('link', { name: m.following_reading_open({ title }) })).toHaveAttribute(
+        'href',
+        href,
+      );
+      await expect(canvas.getByRole('button', { name: m.library_follow_more_actions({ title }) })).toBeVisible();
+      const inspect = canvas.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
+      await userEvent.click(inspect);
+      const panel = await canvas.findByRole('dialog', { name: `${realm} ${names[category]}` });
+      await expect(within(panel).getByRole('heading', { name: realm })).toHaveFocus();
+      await expect(within(panel).getByRole('link')).toHaveAttribute('href', href);
+      await userEvent.click(within(panel).getByText(m.following_reading_details()));
+      await expect(within(panel).getByText(targetId)).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect(inspect).toHaveFocus();
+    }
+    const hidden = canvas.getByText(m.following_reading_identity_unavailable()).closest('li')!;
+    await expect(within(hidden).getByText(m.rwcatfollow_category())).toBeVisible();
+    await expect(within(hidden).queryByRole('link')).toBeNull();
   },
 };
 

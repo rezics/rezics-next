@@ -267,9 +267,18 @@ The [request contract](../services/kernel/src/zones/contract.ts) accepts a
 [selection](../packages/composition/src/book-selection.ts) with up to 16 group choices and
 16 filters. Each choice names a declared child by ID. Each filter names an active Book list,
 a keyword or genre property, a scheme and a Concept. Combine the filters with the list's
-fixed predicate. Keep order and source in the saved configuration. A valid selected term
-can outlive its place among the eight shortcuts per property. Allow removal without revealing
+fixed predicate. Keep order and source in the saved configuration. Each property has eight shortcuts.
+Reserve places for selected terms that still have an eligible Work in that list. Match the exact
+property, scheme and Concept. Use native Concept and scheme order within each priority and display
+the retained terms in that same native order. Bind this choice to the prepared read. A selection
+alone supplies neither a witness nor a label. If a term has no remaining witness or more than
+eight terms of one property are selected, allow removal of unlisted terms without revealing
 an old name, a count or an inferred label.
+
+When a well-formed selection can no longer open a configured route, keep the ordinary missing
+or error response. Let the reader explicitly clear the filters, tabs, continuation and focus
+from that same address. Never infer which term failed, confirm the route exists or silently
+substitute an unfiltered list. A temporary outage retains the scoped retry.
 
 The records below also describe proposed summaries and rankings. Their presence here does
 not grant a wire field or permission to publish.
@@ -300,7 +309,9 @@ not grant a wire field or permission to publish.
 5. **Navigation** preserves independent tabs, applied filters, locale, list position and focus.
    Switching one tab resets that list's continuation. Keep valid sibling intent, reauthorizing each
    read. A changed aggregate generation restarts its list. Back and reload re-read current results
-   before restoring focus. If the item vanished, focus its section and announce the change. A
+   before restoring focus. For a themed Collection match the editorial entry, Collection and
+   membership occurrence together, even if another entry displays the same Work. These references
+   can only locate a link in the fresh page. If the item vanished, focus its section and announce the change. A
    withdrawn destination loses its link, count, image and explanatory copy together. A persisted
    departure removes the rendered Books list and open sample before the document freezes. On
    restoration keep them hidden during the fresh read. If it stalls, Retry uses the same scoped

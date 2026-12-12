@@ -97,6 +97,20 @@ export declare function reject(deps: PublicationDependencies, actor: Actor, inpu
 /** Compose the Realm governance lock and exact original Subject read for publication commands. */
 export declare function publicationAuthorization(deps: PublicationDependencies, actor: Actor, input: PublicationInput, context: PublicationContext, realmRoute: number): import("../command/command.ts").CommandAuthorization;
 export declare function readPublication(deps: PublicationDependencies, realmId: string, subjectId: string, context: PublicationReadContext): Promise<PublicationHead | null>;
+/** Read the publication and its Realm title under the same native disclosure checks.
+ * An observed title cannot escape before the final Realm and publication fences.
+ */
+export declare function readAdoptedRealm(deps: PublicationDependencies, realmId: string, subjectId: string, context: PublicationReadContext): Promise<{
+    publication: Readonly<{
+        realmId: string;
+        subjectId: string;
+        publicationId: string;
+        verdict: 'adopt';
+        subjectRevisionId: null;
+        publishedAt: string;
+    }>;
+    title: string;
+} | null>;
 export declare function listPublications(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery): Promise<PublicationPage | null>;
 /** Release the origin connection before a consumer hydrates selected Subjects.
  * The consumer must call current() after hydration and withhold the entire

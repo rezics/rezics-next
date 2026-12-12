@@ -25,6 +25,7 @@ export type LibraryFollowingStoryMode =
   | 'return-readmission'
   | 'same-cursor-retry'
   | 'native-zone'
+  | 'realm-categories'
   | 'zone-unavailable';
 
 type ListAdmission = 'ready' | 'denied' | 'unavailable';
@@ -41,6 +42,11 @@ export const followingStorySpaceId = followsRecording.follows[0]!.targetId;
 export const followingStoryCollectionId = followsRecording.follows[1]!.targetId;
 export const followingStoryZoneId = '00000000-0000-4000-8000-000000000084';
 export const followingStoryZoneTitle = 'A quiet reading zone';
+export const followingStoryCategories = [
+  { targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000081', category: 'characters' },
+  { targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000082', category: 'works' },
+  { targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000083', category: 'concepts' },
+] as const;
 
 export function setLibraryFollowingStoryMode(next: LibraryFollowingStoryMode): void {
   mode = next;
@@ -97,6 +103,22 @@ function nativeRows(): FollowEdge[] {
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
   if (mode === 'native-zone') rows.unshift(zoneRow());
+  if (mode === 'realm-categories') {
+    const base = {
+      targetType: 'realm_category',
+      state: 'following',
+      reason: 'explicit',
+      updatedAt: rows[0]!.updatedAt,
+      ownerId: rows[0]!.ownerId,
+    } as const;
+    for (const { targetId } of followingStoryCategories)
+      rows.push({
+        ...base,
+        targetId,
+        target: { id: targetId, type: 'realm_category', label: followsRecording.follows[0]!.target.label },
+      });
+    rows.push({ ...base, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000084', target: null });
+  }
   if (mode === 'zone-unavailable') {
     const hidden = zoneRow('00000000-0000-4000-8000-000000000085');
     return [
@@ -124,10 +146,19 @@ function nativeRows(): FollowEdge[] {
   ];
 }
 
-function fullFollowingProjection(follow: FollowEdge): FollowEdge {
+function fullFollowingProjection(follow: FollowEdge) {
+  if (follow.targetType === 'realm_category') {
+    const shelf = followingStoryCategories.find(({ targetId }) => targetId === follow.targetId);
+    return {
+      ...follow,
+      destination: shelf
+        ? { kind: 'realm_category' as const, realmId: followingStorySpaceId, category: shelf.category }
+        : { kind: 'unavailable' as const },
+    };
+  }
   if (follow.targetType !== 'realm') return follow;
   if (mode === 'reading-no-destination')
-    return { ...follow, destination: { kind: 'unavailable' }, actions: { status: 'unavailable' } };
+    return { ...follow, destination: { kind: 'unavailable' }, actions: { status: 'unavailable' } } satisfies FollowEdge;
   return {
     ...follow,
     destination: { kind: 'realm', realmId: follow.targetId, address: realmRecording.realm.address },
@@ -137,7 +168,7 @@ function fullFollowingProjection(follow: FollowEdge): FollowEdge {
       resourceId: follow.targetId,
       viewerActions: [{ action: 'realm:join', operations: ['realm.join', 'realm.leave'] }],
     },
-  };
+  } satisfies FollowEdge;
 }
 
 function page(follows: FollowEdge[], next: string | null, targetType: string | null) {

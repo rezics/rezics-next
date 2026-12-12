@@ -41,7 +41,7 @@ async function retainOpening<T>(
   catalogueId: string,
   context: ReadContext,
   requireRevise: boolean,
-  select: (client: AccessClient, authorId: string) => Promise<T>,
+  select: (client: AccessClient, authorId: string, opening: Opening) => Promise<T>,
 ) {
   const route = routeOf(catalogueId);
   if (route === null || (requireRevise && context.actor.kind !== 'account')) throw new ContentNotFoundError();
@@ -77,7 +77,7 @@ async function retainOpening<T>(
   };
   const initial = await snapshot(deps, catalogueId, context, async (client) => {
     const row = await read(client);
-    return { row, selected: await select(client, row.authorId) };
+    return { row, selected: await select(client, row.authorId, row) };
   });
   const { securityRevision, ...value } = initial.value.row;
   const current = async (verify?: Verify) => {
@@ -113,6 +113,33 @@ export async function prepareManuscriptOpening(
     async () => undefined,
   );
   return { value, anchor, current };
+}
+
+/** Only the current, explicitly published opening can supply an introduction. */
+export async function readPublicManuscriptOpening(deps: Dependencies, catalogueId: string, context: ReadContext) {
+  const opening = await retainOpening(deps, catalogueId, context, false, async (client, _author, head) => {
+    const { rows } = await client.query<{ body: Buffer; subject_ids: string[] }>(
+      `SELECT body, subject_ids FROM content.manuscript_revision
+       WHERE route=$1 AND catalogue_id=$2 AND document_id=$2 AND revision_id=$3
+         AND availability='available' AND body_sha256=decode($4,'hex') AND octet_length(body)<=$5`,
+      [routeOf(catalogueId), catalogueId, head.revisionId, head.sha256, MAX_DOCUMENT_BYTES],
+    );
+    if (!rows[0]) throw new ContentNotFoundError();
+    return { body: verifiedManuscriptBody(rows[0].body, head.sha256), subjectIds: rows[0].subject_ids };
+  });
+  const { value, anchor } = await opening.current();
+  return {
+    anchor,
+    value: {
+      catalogueId,
+      documentId: catalogueId,
+      revisionId: value.revisionId,
+      sha256: value.sha256,
+      title: value.title,
+      licence: value.licence,
+      ...opening.selected,
+    },
+  };
 }
 
 type Member = Readonly<{ membership: RevisionDisclosureMembership; language: string | null }>;
@@ -194,11 +221,17 @@ async function chapterBytes(client: AccessClient, target: HostedDocumentTarget) 
       ],
     )
   ).rows[0]?.body;
-  if (!bytes || bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
+  if (!bytes) throw new ContentNotFoundError();
+  verifiedManuscriptBody(bytes, target.sha256);
+  return bytes.toString('base64');
+}
+
+export function verifiedManuscriptBody(bytes: Buffer, sha256: string) {
+  if (!bytes || bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== sha256)
     throw new ContentNotFoundError();
   try {
-    const canonical = serializeDocument(parseDocument(JSON.parse(bytes.toString('utf8'))));
-    if (bytes.equals(Buffer.from(canonical, 'utf8'))) return bytes.toString('base64');
+    const document = parseDocument(JSON.parse(bytes.toString('utf8')));
+    if (bytes.equals(Buffer.from(serializeDocument(document), 'utf8'))) return document;
   } catch {
     // Invalid serialized documents are unavailable even if their stored digest matches.
   }
