@@ -665,10 +665,13 @@ export type MembershipWorkReservation = {
 export type MembershipWorkResult =
   | { status: 'completed'; accountId: string; reservationId: string }
   | { status: 'membership_limit'; code: 'membership_limit' };
-/** Native Realm publication can carry a membership-derived follow cleanup obligation. */
+/** Access verifies this transaction against the exact reservation before removing its implied follow. */
 export type MembershipBanFollowRemoval = {
-  realmId: string;
   publicationTransactionId: string;
+};
+export type MembershipWorkPublication = {
+  value: unknown;
+  banFollowRemoval?: MembershipBanFollowRemoval;
 };
 export interface MembershipWorkflowPorts<Context> {
   authorize(reference: string, input: MembershipWorkInput): Promise<Context>;
@@ -679,7 +682,7 @@ export interface MembershipWorkflowPorts<Context> {
     input: MembershipWorkInput,
     reservation: MembershipWorkReservation,
     key: string,
-  ): Promise<unknown>;
+  ): Promise<MembershipWorkPublication>;
   /** Realm-only mechanical obligation ports. A Realm workflow fails closed when unavailable. */
   recover?(reservation: MembershipWorkReservation, key: string): Promise<boolean>;
   finalize?(reservation: MembershipWorkReservation, key: string): Promise<unknown>;

@@ -202,7 +202,7 @@ test('unavailable exact targets consume their raw slot without disclosing copied
         body: fromPlainText('Initial target revision'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.native.board.id,
+        placeId: fixture.native.realm.realmId,
         visibility: 'published',
       },
       { other: true },

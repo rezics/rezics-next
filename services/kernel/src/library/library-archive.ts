@@ -458,6 +458,7 @@ function supportedRecord(row: ObjectValue, section: MergeSection) {
 
 /** A saved address is private evidence, never current Content admission or a checkpoint command. */
 function hostedReadingRecord(row: ObjectValue) {
+  const source = Object.hasOwn(row, 'target_document_id') ? 'target_document_id' : 'target_post_id';
   if (
     !exactKeys(
       row,
@@ -468,7 +469,7 @@ function hostedReadingRecord(row: ObjectValue) {
         'catalogue_id',
         'publication_revision_id',
         'occurrence_id',
-        'target_post_id',
+        source,
         'target_revision_id',
         'target_sha256',
         'document_block_id',
@@ -481,7 +482,8 @@ function hostedReadingRecord(row: ObjectValue) {
     !uuid(row.catalogue_id) ||
     !uuid(row.publication_revision_id) ||
     !uuid(row.occurrence_id) ||
-    !uuid(row.target_post_id) ||
+    !uuid(row[source]) ||
+    row.target_document_id === row.catalogue_id ||
     !uuid(row.target_revision_id) ||
     typeof row.target_sha256 !== 'string' ||
     !/^[0-9a-f]{64}$/.test(row.target_sha256) ||

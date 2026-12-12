@@ -2,7 +2,8 @@ import type { Actor } from '../request/access.ts';
 import { type ContentReadDependencies, type NoticeBoardContext, type NoticePostContext } from './reads.ts';
 export declare function DecisionPageSchema(): import("typebox").TObject<{
     id: import("typebox").TString;
-    targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">]>;
+    targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"manuscript">]>;
+    revisionId: import("typebox").TOptional<import("typebox").TString>;
     targetId: import("typebox").TString;
     action: import("typebox").TLiteral<"takedown">;
     statement: import("typebox").TString;
@@ -75,8 +76,9 @@ export declare function readDecisionPage(deps: ContentReadDependencies, id: stri
 }): Promise<{
     value: {
         id: string;
-        targetKind: 'board' | 'thread' | 'post';
+        targetKind: 'board' | 'thread' | 'post' | 'manuscript';
         targetId: string;
+        revisionId?: string;
         action: 'takedown';
         statement: string;
         decidedAt: string;

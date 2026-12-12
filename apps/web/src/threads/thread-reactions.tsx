@@ -1,5 +1,6 @@
 import { websiteSignInHref } from '../session/return-target';
-import { Reactions, voteKinds, type ReactionKind } from '@rezics/ui/reactions';
+import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
+import { Reactions, type ReactionKind } from '@rezics/ui/reactions';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   useContext,
@@ -375,8 +376,7 @@ function ReactionCaller({
 
   async function onChange(kind: ReactionKind | null) {
     if (!canStart || !current() || discarded || generation !== epoch.current || unresolved.current) return;
-    if (kind !== null && (!voteKinds.some((vote) => vote === kind) || (allowedKinds && !allowedKinds.includes(kind))))
-      return;
+    if (kind !== null && (!isEnabledContentVote(kind) || (allowedKinds && !allowedKinds.includes(kind)))) return;
     const commandId = crypto.randomUUID();
     const focus = keyboardFocus.current;
     if (focus?.stage === 'selection') {
@@ -482,7 +482,7 @@ function ReactionCaller({
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
-        kinds={target.kind === 'subject' && !allowedKinds ? subjectReactionKinds : voteKinds}
+        kinds={target.kind === 'subject' && !allowedKinds ? subjectReactionKinds : ENABLED_CONTENT_VOTES}
         labels={labels}
         locale={displayLocale}
         presentation={target.kind === 'subject' && !allowedKinds ? 'chips' : 'vote'}
@@ -492,7 +492,7 @@ function ReactionCaller({
         value={selection}
         {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
-      {readOnly && selection && (target.kind === 'subject' || voteKinds.some((kind) => kind === selection)) ? (
+      {readOnly && selection && (target.kind === 'subject' || isEnabledContentVote(selection)) ? (
         <p className="text-sm text-muted-foreground">
           {m.subject_community_your_reaction({ reaction: labels[selection] }, options)}
         </p>

@@ -2,7 +2,9 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { CursorBinding } from '../tokens/cursor.ts';
-import { accessCheck } from './access-port.ts';
+import type { AccessClient } from '../request/access.ts';
+import { accessCheck, readAccount } from './access-port.ts';
+import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
 import { decodeAuthorItemKey, encodeAuthorItemKey } from './author-item-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import {
@@ -30,7 +32,17 @@ import {
 import { hostedLocatorCoverage } from './hosted-chapters-index.ts';
 import locatorPage from './hosted-owned-catalogue-page.sql';
 
-type Candidate = { item_id: string; thread_id: string; created_at: string };
+type Boundary = { item_id: string; created_at: string };
+type Locator = Boundary & { thread_id: string };
+type Candidate = Locator | (Boundary & { row: HostedOwnedCatalogueRow });
+
+// Both queries return canonical six-digit UTC strings and lowercase UUIDs.
+// Comparing these directly preserves PostgreSQL order down to the microsecond.
+function compareCandidates(a: Candidate, b: Candidate) {
+  if (a.created_at !== b.created_at) return a.created_at > b.created_at ? -1 : 1;
+  return a.item_id < b.item_id ? -1 : a.item_id > b.item_id ? 1 : 0;
+}
+
 type InventoryKind = NonNullable<HostedOwnerInventoryInput['scope']>;
 
 /** As with own drafts, the acting account selects itself, including an
@@ -49,7 +61,24 @@ async function ownerAdmission(deps: HostedDependencies, accountId: string, conte
   );
   let epoch: number | undefined;
   const verify = async () => {
-    const current = await snapshot(deps, accountId, context, (client) => check(client));
+    const current = await snapshot(deps, accountId, context, async (client) => {
+      if (!(await check(client))) return false;
+      const account = await readAccount(client, route, accountId);
+      if (
+        !Number.isSafeInteger(actor.authnEpoch) ||
+        actor.authnEpoch < 1 ||
+        !account ||
+        account.state !== 'active' ||
+        account.fenced ||
+        account.minimumAuthnEpoch > BigInt(actor.authnEpoch)
+      )
+        return false;
+      const fence = await client.query(
+        'SELECT 1 FROM content.erasure_fence WHERE route=$1 AND account_id=$2 AND closed_at IS NOT NULL',
+        [route, accountId],
+      );
+      return fence.rows.length === 0;
+    });
     if (!current.value || (epoch !== undefined && current.anchor.epoch !== epoch)) throw new ContentNotFoundError();
     epoch ??= current.anchor.epoch;
     return current.anchor;
@@ -92,18 +121,59 @@ async function prepareEntry(
   source: AnchoredPosition,
   anchors: AnchoredPosition[],
 ) {
+  const sameHome = (anchor: AnchoredPosition) =>
+    anchor.partition.partitionNo === source.partition.partitionNo && anchor.epoch === source.epoch;
+  const verifyCatalogue = async (client: AccessClient) => {
+    const current = await hostedOwnedCatalogue(client, row.route, accountId, row.catalogue_id);
+    if (
+      !current ||
+      current.thread_id !== row.thread_id ||
+      current.created_at !== row.created_at ||
+      current.head_revision_id !== row.head_revision_id ||
+      current.publication_id !== row.publication_id
+    )
+      throw new ContentNotFoundError();
+  };
+  const address = {
+    catalogueId: row.catalogue_id,
+    createdAt: row.created_at,
+    headRevisionId: row.head_revision_id,
+    publicationId: row.publication_id,
+  };
+  const threadId = row.thread_id;
+  if (threadId === null) {
+    if (row.route !== routeOf(accountId)) return null;
+    // A published opening still requires private revise authority for Studio.
+    const opening = await prepareManuscriptOpening(deps, row.catalogue_id, context, true);
+    anchors.push(opening.anchor);
+    if (opening.value.authorId !== accountId || !sameHome(opening.anchor)) return null;
+    return async (): Promise<HostedOwnerInventoryEntry | null> => {
+      const { value, anchor } = await opening.current(verifyCatalogue);
+      anchors.push(anchor);
+      if (
+        !sameHome(anchor) ||
+        value.authorId !== accountId ||
+        value.revisionId !== opening.value.revisionId ||
+        value.visibility !== opening.value.visibility ||
+        value.title !== opening.value.title
+      )
+        return null;
+      return {
+        ...address,
+        threadId: null,
+        documentRevisionId: value.revisionId,
+        visibility: value.visibility,
+        title: value.title,
+      };
+    };
+  }
+
   const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  const initial = await readPostMetadata(deps, row.thread_id, row.catalogue_id, context, undefined, (current) => {
+  const initial = await readPostMetadata(deps, threadId, row.catalogue_id, context, undefined, (current) => {
     observation.current = current;
   });
   anchors.push(initial.anchor);
-  if (
-    !initial.value ||
-    initial.value.authorId !== accountId ||
-    initial.anchor.partition.partitionNo !== source.partition.partitionNo ||
-    initial.anchor.epoch !== source.epoch ||
-    !observation.current
-  )
+  if (!initial.value || initial.value.authorId !== accountId || !sameHome(initial.anchor) || !observation.current)
     return null;
   const revise = await accessCheck(
     deps.access,
@@ -120,38 +190,26 @@ async function prepareEntry(
     const final = await retained(async (client) => {
       // Structure heads are private, even when a catalogue already has a release.
       if (!(await revise(client))) throw new ContentNotFoundError();
-      const current = await hostedOwnedCatalogue(client, row.route, accountId, row.catalogue_id);
-      if (
-        !current ||
-        current.thread_id !== row.thread_id ||
-        current.created_at !== row.created_at ||
-        current.head_revision_id !== row.head_revision_id ||
-        current.publication_id !== row.publication_id
-      )
-        throw new ContentNotFoundError();
+      await verifyCatalogue(client);
     });
     anchors.push(final.anchor);
     const post = final.value;
     if (
       !post ||
       post.authorId !== accountId ||
-      post.threadId !== row.thread_id ||
+      post.threadId !== threadId ||
       post.revisionId !== revisionId ||
-      final.anchor.partition.partitionNo !== source.partition.partitionNo ||
-      final.anchor.epoch !== source.epoch ||
+      !sameHome(final.anchor) ||
       post.visibility === 'taken_down'
     )
       return null;
     const value: HostedOwnerInventoryEntry = {
-      catalogueId: row.catalogue_id,
-      threadId: row.thread_id,
-      createdAt: row.created_at,
+      ...address,
+      threadId,
       postRevisionId: post.revisionId,
       postVisibility: post.visibility,
       // Only the final retained native observation may supply an owner label.
       ...(post.title === null ? {} : { title: post.title }),
-      headRevisionId: row.head_revision_id,
-      publicationId: row.publication_id,
     };
     return value;
   };
@@ -163,7 +221,7 @@ async function prepareEntry(
 async function prepareCandidate(
   deps: HostedDependencies,
   accountId: string,
-  candidate: Candidate,
+  candidate: Locator,
   context: ReadContext,
   anchors: AnchoredPosition[],
 ) {
@@ -176,7 +234,7 @@ async function prepareCandidate(
   return prepareEntry(deps, accountId, row, context, selected.anchor, anchors);
 }
 
-/** <=21 indexed raw candidates, <=20 native disclosures. Hidden or changed
+/** At most 21 keys per stream, 20 native disclosures. Hidden or changed
  * sources consume their slots. The raw encrypted boundary continues sparse pages. */
 export async function listOwnHostedCatalogues(
   deps: HostedDependencies,
@@ -203,18 +261,16 @@ export async function listOwnHostedCatalogues(
       }
       if (kind === 'same-home' && routeOf(after.itemId) !== admission.route) throw new InvalidHostedCursorError();
     }
-    if (kind === 'same-home') {
-      const rows = await hostedOwnedCataloguePage(client, admission.route, accountId, after, limit + 1);
-      return {
-        rows,
-        candidates: rows.map((row) => ({
-          item_id: row.catalogue_id,
-          thread_id: row.thread_id,
-          created_at: row.created_at,
-        })),
-        complete: false,
-      };
-    }
+    const rows = await hostedOwnedCataloguePage(client, admission.route, accountId, after, limit + 1);
+    const candidates: Candidate[] = rows.map((row) => ({
+      item_id: row.catalogue_id,
+      created_at: row.created_at,
+      row,
+    }));
+    if (kind === 'same-home') return { candidates, complete: false };
+
+    // Foreign locators and native openings are disjoint by route. Take each
+    // prefix at the same boundary, then consume only the merged page.
     const parameters = {
       route: admission.route,
       account_id: accountId,
@@ -222,20 +278,23 @@ export async function listOwnHostedCatalogues(
       after_id: after?.itemId ?? '00000000-0000-0000-0000-000000000000',
       limit: limit + 1,
     };
-    const candidates = await client.query<Candidate>(
+    const foreign = await client.query<Locator>(
       locatorPage.sql,
       locatorPage.params.map((name) => parameters[name as keyof typeof parameters]),
     );
-    return { rows: null, candidates: candidates.rows, complete: await hostedLocatorCoverage(client, accountId) };
+    candidates.push(...foreign.rows);
+    candidates.sort(compareCandidates);
+    return { candidates, complete: await hostedLocatorCoverage(client, accountId) };
   });
   const anchors: AnchoredPosition[] = [admission.anchor, selected.anchor];
   const prepared: Array<NonNullable<Awaited<ReturnType<typeof prepareEntry>>>> = [];
-  for (let index = 0; index < Math.min(limit, selected.value.candidates.length); index++) {
+  const page = selected.value.candidates.slice(0, limit);
+  for (const candidate of page) {
     try {
-      const row = selected.value.rows?.[index];
-      const entry = row
-        ? await prepareEntry(deps, accountId, row, context, selected.anchor, anchors)
-        : await prepareCandidate(deps, accountId, selected.value.candidates[index]!, context, anchors);
+      const entry =
+        'row' in candidate
+          ? await prepareEntry(deps, accountId, candidate.row, context, selected.anchor, anchors)
+          : await prepareCandidate(deps, accountId, candidate, context, anchors);
       if (entry) prepared.push(entry);
     } catch (error) {
       if (!(error instanceof ContentNotFoundError)) throw error;
@@ -259,7 +318,7 @@ export async function listOwnHostedCatalogues(
       if (!(error instanceof ContentNotFoundError)) throw error;
     }
   }
-  const last = selected.value.candidates.slice(0, limit).at(-1);
+  const last = page.at(-1);
   const value: HostedOwnerInventoryView = {
     scope: inventoryScope(admission.route, kind, complete),
     viewer: { accountId, authnEpoch: admission.actor.authnEpoch },

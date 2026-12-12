@@ -58,13 +58,14 @@ export async function readCommunityPresentations(
   deps: Dependencies,
   realmIds: readonly string[],
   context: ReadContext,
+  { includeJoin = true } = {},
 ): Promise<ReadonlyMap<string, CommunityPresentation>> {
   const ids = [...new Set(realmIds)];
   if (ids.length > 100 || ids.some((id) => routeOf(id) === null)) throw new RangeError('At most 100 routed Realms');
   if (!ids.length) return new Map();
   const decisions = await prepareReadDecisions(deps.access, {
     actor: context.actor,
-    actions: new Set(['realm:read', 'realm:join']),
+    actions: new Set(includeJoin ? ['realm:read', 'realm:join'] : ['realm:read']),
     context: { pool: deps.pool, deadline: context.deadline },
   });
   const round = () =>
@@ -107,8 +108,10 @@ export async function readCommunityPresentations(
               time,
             )
           : {};
+        // Home and My Realms own a separate exact viewer observation. Only
+        // callers returning join advice need this extra membership projection.
         const currentMemberships =
-          context.actor.kind === 'account'
+          includeJoin && context.actor.kind === 'account'
             ? await memberships.run(client, {
                 keys: keys(ids),
                 account_id: context.actor.accountId,
@@ -117,7 +120,7 @@ export async function readCommunityPresentations(
             : [];
         // The native join and leave commands both admit self operations with realm:join.
         const admission =
-          context.actor.kind === 'account' && realms.length
+          includeJoin && context.actor.kind === 'account' && realms.length
             ? await decisions.decide(
                 client,
                 {
@@ -146,10 +149,11 @@ export async function readCommunityPresentations(
             continue;
           const presentation = realmPresentation(realm.presentation);
           const member = currentMemberships.some((m) => m.realm_id === realm.realm_id);
-          const membership = context.actor.kind === 'account' ? (member ? 'member' : 'nonmember') : 'unknown';
+          const membership =
+            includeJoin && context.actor.kind === 'account' ? (member ? 'member' : 'nonmember') : 'unknown';
           const action =
             context.actor.kind === 'anonymous'
-              ? realm.visibility === 'public'
+              ? includeJoin && realm.visibility === 'public'
                 ? 'sign-in'
                 : null
               : admission[realm.realm_id]?.allowed && !isBanned(realm.realm_id)
@@ -169,12 +173,7 @@ export async function readCommunityPresentations(
             // An unavailable native source cannot supply a total, including zero.
           }
           result.set(realm.realm_id, {
-            signature: JSON.stringify([
-              realm,
-              partitions.map((p) => [p.partitionNo, p.epoch]),
-              membership,
-              action,
-            ]),
+            signature: JSON.stringify([realm, partitions.map((p) => [p.partitionNo, p.epoch]), membership, action]),
             reference: presentation.rules,
             presentation,
             value: {

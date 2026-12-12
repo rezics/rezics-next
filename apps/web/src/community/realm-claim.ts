@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isRealmContextId } from './realm-context';
 import { realmClaimStatusResponse, type RealmClaimStatus, type RealmClaimStatusRead } from './realm-claim-status';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
 
@@ -60,7 +61,7 @@ export function realmClaimSnapshot(realm: NativeRealm): RealmClaimSnapshot | nul
   if (
     realm.state !== 'active' ||
     !realm.realmId ||
-    !realm.contextId ||
+    (realm.contextId !== null && !isRealmContextId(realm.contextId)) ||
     !realm.headRevisionId ||
     (realm.ownershipState !== 'owned' && realm.ownershipState !== 'orphaned') ||
     realm.governanceReadOnly !== (realm.ownershipState === 'orphaned') ||

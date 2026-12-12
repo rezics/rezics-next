@@ -8,7 +8,7 @@ export type Row = {
     realm_id: string;
     address: string | null;
     visibility: "public" | "protected";
-    context_id: string;
+    context_id: string | null;
     state: "active" | "removed";
     head_revision_id: string;
     created_at: string;
@@ -64,7 +64,7 @@ declare const query: Query<{
     realm_id: string;
     address: string | null;
     visibility: "public" | "protected";
-    context_id: string;
+    context_id: string | null;
     state: "active" | "removed";
     head_revision_id: string;
     created_at: string;

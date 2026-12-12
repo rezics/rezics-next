@@ -123,14 +123,15 @@ hydration; this local boundary supplies neither native viewer currentness nor pr
 
 ## Selected shelf return
 
-Decision: Realm and carrying named Realm routes consume only `node=boards|publications` and that shelf's opaque `cursor`; a row fragment restores eligible focus, while the other shelf retains its own reader and focus owner.
+Both Realm addresses accept `node=characters` or `node=publications` with the supplying shelf’s opaque
+`cursor`. A row fragment can restore focus. An obsolete board coordinate alone leaves the reader on
+Home, whether or not the Realm has a catalogue.
 
-The selected return window is read once through the existing shelf reader, replacing that shelf window without
-refill or a scan of earlier pages. Row links quote the cursor that actually supplied their row, rather than the
-next frontier. Publications use the existing Subject `via` return; Board entry and thread creation use the
-existing `returnTo` validator. The existing Board reading history state carries that admitted return through a
-thread and back. Neither address supplies command authority. Original Subject-region Realm/node/cursor returns
-continue to use their existing consumer.
+The selected return window replaces the shelf in one read without scanning earlier pages. Row links
+carry the cursor that supplied the row. Management can use a continuation as its return address only
+after the current shelf has supplied it. After a membership refresh or view change, management uses
+the current public address until that shelf supplies another window. The original completion host
+keeps its focus handoff. No return address supplies command authority.
 
 Only supported public route locators are forwarded by outer follow, membership and claim call sites. Auth's
 existing server login return consumes these addresses; its short-lived recovery cookie remains query-free.
@@ -187,11 +188,18 @@ subscription stay in the header. Keep Report in the member's actions and authori
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 Other public destinations reserve no banner space.
 
-Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Categories,
-Tags and any admitted Polls beside Recent discussions. On a complete, empty public Home, place these
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
+current results. The Edition title also opens its overview, which is the reader's return destination even
+when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
+focus the schedule heading when present. A withheld Edition offers neither link.
+
+Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
+admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
+beside Recent discussions. On a complete, empty public Home, place these
 links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-characters).
-The reading area distinguishes the complete Catalogue from Publications. It may preview up to two
-published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
+For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
+It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
 Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
 the list when space permits and after it on a phone.
 
@@ -230,9 +238,11 @@ the public banner and reading links with a compact identity, View Realm and one 
 shell rail or phone menu. The default section is Overview. Each section has a bookmarkable `section` value.
 Unknown and unauthorized sections stay closed, including on a direct visit.
 
-- Native Home's current manage decision admits Community, Publishing and Settings with separate schedule,
-  appearance and lifecycle tasks. Roster, resource access, setup, publishing and lifecycle keep their own
-  operation checks. Setup starts only inside an admitted Settings visit. Opening a menu starts no editor.
+- Native Home's current manage decision admits Community and Settings with separate schedule,
+  appearance and lifecycle tasks. Publishing also requires a configured catalogue. A manager opening
+  Publishing before configuration gets a Settings link. Roster, resource access, setup, publishing and
+  lifecycle keep their own operation checks. Setup starts only inside an admitted Settings visit.
+  Opening a menu starts no editor.
 - The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The

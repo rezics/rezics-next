@@ -5,6 +5,7 @@ export type HostedBodyLanguageQuery = Readonly<{
     language?: string;
     preferredLanguages?: string;
     targetPostId?: string;
+    targetDocumentId?: string;
     targetRevisionId?: string;
     targetSha256?: string;
 }>;
@@ -48,6 +49,7 @@ export declare function listHostedChapterLanguages(deps: HostedDependencies, cat
 /** Direct calls count every raw alternative key in the existing request work budget.
  * Larger immutable selections continue through the prepared release path. */
 export type HostedLanguageSnapshotRow = Readonly<{
+    chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
     occurrenceId: string;
     language: string;
     firstVersion: string;

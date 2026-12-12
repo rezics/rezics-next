@@ -4110,11 +4110,8 @@ async function prepareEditionSourceAuthority(
   const realmAllowed = async () =>
     !realmId ||
     (
-      await snapshot(
-        dependencies,
-        realmId,
-        context,
-        async (client) => (await realmValid(client)) && (await realmCheck!(client, time)),
+      await snapshot(dependencies, realmId, context, async (client) =>
+        (await realmValid(client)) && (await realmCheck!(client, time)),
       )
     ).value;
   // Native pending erasure is checked at the creator's independently anchored home.

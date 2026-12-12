@@ -9,6 +9,7 @@ const states = new Set(['reserved', 'uploaded', 'available', 'rejected', 'erased
 const purposes = new Set([
   'post-image',
   'knowledge-image',
+  'manuscript-image',
   'avatar',
   'realm-icon',
   'realm-banner',

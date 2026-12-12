@@ -8,7 +8,8 @@ import { fullDateTime } from '../threads/byline-time';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { sameExact, type ExactDocument, type StudioPresentation, type StudioRevision } from './contract';
+import { bookDocumentCopy } from './book-document-copy';
+import { sameExact, type BookDocument, type StudioPresentation, type StudioRevision } from './contract';
 import type { StudioController, StudioState, WorkingDocument } from './controller';
 import { revisionConflictCopy } from './revision-conflict-copy';
 import { RevisionHunks } from './revision-hunks';
@@ -219,14 +220,25 @@ export function StudioRevisionConflict({
   );
 }
 
-export function ExactVersionDetails({ exact }: { exact: ExactDocument }) {
+export function ExactVersionDetails({ exact }: { exact: BookDocument }) {
   const options = { locale: getLocale() };
   return (
     <details className="studio-technical min-w-0">
       <NativeDisclosureSummary className={control}>{m.studio_revision_exact({}, options)}</NativeDisclosureSummary>
       <dl>
-        <dt>{m.studio_revision_post({}, options)}</dt>
-        <dd>{exact.postId}</dd>
+        {'documentId' in exact ? (
+          <>
+            <dt>{bookDocumentCopy[options.locale].book}</dt>
+            <dd>{exact.catalogueId}</dd>
+            <dt>{bookDocumentCopy[options.locale].document}</dt>
+            <dd>{exact.documentId}</dd>
+          </>
+        ) : (
+          <>
+            <dt>{m.studio_revision_post({}, options)}</dt>
+            <dd>{exact.postId}</dd>
+          </>
+        )}
         <dt>{m.studio_revision_id({}, options)}</dt>
         <dd>{exact.revisionId}</dd>
         <dt>{m.studio_revision_digest({}, options)}</dt>

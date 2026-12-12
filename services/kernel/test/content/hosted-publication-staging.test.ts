@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import { Value } from 'typebox/value';
 import type { PoolClient, QueryResultRow } from 'pg';
-import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedDependencies, HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import { HostedPublicationPreparationBatchSchema } from '../../src/content/hosted-publication-preparation-schemas.ts';
 import {
   advanceHostedPublicationStaging,
@@ -9,6 +10,7 @@ import {
   beginHostedPublicationStaging,
   cancelHostedPublicationStaging,
   freezeHostedPublicationSelection,
+  readHostedPublicationStagingActivationTargets,
   readHostedPublicationStagingCandidates,
   readHostedPublicationStagingProgress,
   readHostedPublicationStagingTargetObservations,
@@ -20,6 +22,9 @@ import {
   HostedPublicationStagingConflictError,
   type HostedPublicationStagingLocator,
 } from '../../src/content/hosted-publication-staging-model.ts';
+import { sameHostedTarget } from '../../src/content/hosted-target.ts';
+import { advanceHostedPublicationStagingCleanup } from '../../src/content/hosted-publication-staging-cleanup.ts';
+import { routeOf } from '../../src/route/route.ts';
 import readChain from '../../src/content/read-chain.sql';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { hostedRootAppendBase } from './support/hosted-root-append-setup.ts';
@@ -78,15 +83,10 @@ async function begin(
 }
 
 async function advance(locator: HostedPublicationStagingLocator, stepId = f.newOccurrenceId()) {
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   return transaction((client) =>
-    advanceHostedPublicationStaging(
-      dependencies(),
-      client,
-      f.native.author.actor,
-      locator,
-      stepId,
-      Date.now() + 120_000,
-    ),
+    advanceHostedPublicationStaging(dependencies(), client, actor, locator, stepId, deadline),
   );
 }
 
@@ -106,7 +106,8 @@ test('prepared whole and selection pages reject changed state before storing can
     threadId: f.threadId,
     placements: [{ occurrenceId, parentId: null, position: 0, title: 'Prepared target', kind: 'chapter', target }],
   });
-  const actor = f.native.author.actor;
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   const expiry = new Date(Date.now() + 60 * 60_000).toISOString();
   const preciseExpiry = `${expiry.slice(0, -1)}001Z`;
   const whole = await begin(created.revisionId as string, null, 'whole', preciseExpiry);
@@ -128,7 +129,7 @@ test('prepared whole and selection pages reject changed state before storing can
     actor,
     whole,
     wholeStepId,
-    Date.now() + 120_000,
+    deadline,
   );
   expect(wholePreparation).not.toBeNull();
   await f.native.pool.query(
@@ -144,7 +145,7 @@ test('prepared whole and selection pages reject changed state before storing can
         actor,
         whole,
         wholeStepId,
-        Date.now() + 120_000,
+        deadline,
         undefined,
         wholePreparation!,
       ),
@@ -166,7 +167,7 @@ test('prepared whole and selection pages reject changed state before storing can
     actor,
     selection,
     selectionStepId,
-    Date.now() + 120_000,
+    deadline,
   );
   expect(selectionPreparation).not.toBeNull();
   await f.native.pool.query(
@@ -182,7 +183,7 @@ test('prepared whole and selection pages reject changed state before storing can
         actor,
         selection,
         selectionStepId,
-        Date.now() + 120_000,
+        deadline,
         undefined,
         selectionPreparation!,
       ),
@@ -237,16 +238,11 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
     ).toMatchObject({ state: 'building', inputCount: '513', inputVersion: '2' });
 
     const crashReplayId = f.newOccurrenceId();
+    const deadline = Date.now() + 120_000;
+    const actor = await f.native.authenticate('author', deadline);
     await expect(
       transaction(async (client) => {
-        await advanceHostedPublicationStaging(
-          dependencies(),
-          client,
-          f.native.author.actor,
-          locator,
-          crashReplayId,
-          Date.now() + 120_000,
-        );
+        await advanceHostedPublicationStaging(dependencies(), client, actor, locator, crashReplayId, deadline);
         throw new Error('simulated worker crash before commit');
       }),
     ).rejects.toThrow('simulated worker crash');
@@ -292,9 +288,12 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
       ...placements.map((placement) => placement.occurrenceId),
       appendedId,
     ]);
-    expect(output.every((candidate) => candidate.kind === 'part' || candidate.target?.postId === target.postId)).toBe(
-      true,
-    );
+    expect(
+      output.every(
+        (candidate) =>
+          candidate.kind === 'part' || (candidate.target !== null && sameHostedTarget(candidate.target, target)),
+      ),
+    ).toBe(true);
     expect(output.at(-1)).toMatchObject({
       occurrenceId: appendedId,
       sourceOrder: '512',
@@ -392,7 +391,7 @@ test('whole-source staleness, missing ancestors, incomplete selection, empty sel
   expect((await advance(incomplete)).progress).toMatchObject({ state: 'failed', failure: 'missing_ancestor' });
   await expect(
     transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, incomplete)),
-  ).rejects.toThrow('not ready');
+  ).rejects.toThrow('Source coverage and selection closure are not complete');
 
   const empty = await begin(revised.revisionId, null, 'selection');
   await expect(
@@ -484,15 +483,17 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
 
     const erasedSource = await f.native.thread();
     const erasedTarget = f.target(erasedSource);
-    const erasedPlacement = book.placements[200]!;
+    const erasedPlacement = { occurrenceId: f.newOccurrenceId() };
     const erasedTitle = 'Secret title in the erased slot';
     const updatedErased = await f.native.command(
-      `${path}:updateDraftPoint`,
+      `${path}:insertDraftPoint`,
       {
         expectedRevisionId: ordered.revisionId,
         occurrenceId: erasedPlacement.occurrenceId,
+        parentId: null,
+        beforeOccurrenceId: null,
         title: erasedTitle,
-        target: erasedTarget,
+        placement: { kind: 'chapter', target: erasedTarget },
       },
       200,
     );
@@ -547,8 +548,10 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
     expect(erasedProgress).toMatchObject({ candidate_count: '0', target_observation_count: '0' });
 
     const staleEmpty = await begin(updatedErased.revisionId, book.published.revisionId, 'selection');
-    await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, staleEmpty));
-    expect((await advance(staleEmpty)).progress.state).toBe('closing');
+    const frozenEmpty = await transaction((client) =>
+      freezeHostedPublicationSelection(client, f.native.author.actor, staleEmpty),
+    );
+    expect(frozenEmpty.state).toBe('closing');
     expect((await advance(staleEmpty)).progress).toMatchObject({ state: 'ready', candidateCount: '0' });
     const changedAfterPin = await f.native.command(
       `${path}:updateDraftPoint`,
@@ -607,4 +610,202 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
   } finally {
     await observer.close();
   }
+});
+
+function manuscript(title: string) {
+  return { title, body: fromPlainText(title), licence: 'MIT', subjectIds: [] };
+}
+
+async function mixedDraft(count: number) {
+  const { catalogueId } = (await f.native.command(
+    '/v1/manuscripts',
+    manuscript('Private opening'),
+  )) as HostedDocumentTarget;
+  const documents = `/v1/manuscripts/${catalogueId}/documents`;
+  const chapter = (await f.native.command(documents, manuscript('First draft'))) as HostedDocumentTarget;
+  const path = `/v1/hostedCatalogues/${catalogueId}`;
+  const structure = await f.native.call('GET', `${path}?kind=structure`);
+  expect(structure.status).toBe(200);
+  const id = () => f.newOccurrenceIdFor(catalogueId);
+  const occurrenceIds = Array.from({ length: count }, id);
+  const draft = await f.native.command(
+    `${path}:revise`,
+    {
+      expectedRevisionId: structure.value.revisionId,
+      placements: occurrenceIds.map((occurrenceId, position) => ({
+        occurrenceId,
+        position,
+        parentId: null,
+        kind: 'chapter',
+        title: `Chapter ${position}`,
+        target: chapter,
+      })),
+    },
+    200,
+  );
+  const alternative = f.target(await f.native.thread('draft'));
+  const bind = `${path}/occurrences/${occurrenceIds[0]}:bindLanguage`;
+  const bound = await f.native.command(
+    bind,
+    {
+      expectedRevisionId: draft.revisionId,
+      language: 'fr',
+      title: 'French',
+      target: alternative,
+    },
+    200,
+  );
+  const start = async (mode: 'whole' | 'selection', expectedRevisionId: string) => {
+    const locator = { catalogueId, stageId: id() };
+    await f.native.command(
+      `${path}:prepareRelease`,
+      {
+        stageId: locator.stageId,
+        expectedRevisionId,
+        expectedPublicationId: null,
+        mode,
+      },
+      202,
+    );
+    const stage = `${path}/publicationPreparations/${locator.stageId}`;
+    const advance = (stepId = id()) => f.native.command(`${stage}:advance`, { stepId }, 200);
+    return { locator, stage, advance };
+  };
+  return { id, documents, path, chapter, alternative, occurrenceIds, bind, head: bound.revisionId, start };
+}
+
+test('selection keeps distinct Book and Post language sources after a private save and rejects foreign cursors', async () => {
+  const { id, documents, path, chapter, alternative, occurrenceIds, bind, head, start } = await mixedDraft(2);
+  const translation = (await f.native.command(documents, manuscript('Translation'))) as HostedDocumentTarget;
+  const bound = await f.native.command(
+    bind,
+    {
+      expectedRevisionId: head,
+      language: 'de',
+      title: 'German',
+      target: translation,
+    },
+    200,
+  );
+  const { locator, stage, advance } = await start('selection', bound.revisionId);
+  await f.native.command(
+    `${stage}:appendSelectionBatch`,
+    { batchId: id(), occurrenceIds: [...occurrenceIds].reverse() },
+    200,
+  );
+  await f.native.command(`${stage}:freezeSelection`, {}, 200);
+  const later = await f.native.command(
+    `${documents}/${chapter.documentId}`,
+    manuscript('Private correction'),
+    200,
+    'PUT',
+    chapter.revisionId,
+  );
+  expect(later.revisionId).not.toBe(chapter.revisionId);
+  const stepId = id();
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
+  const prepared = await prepareHostedPublicationStagingAdvance(
+    dependencies(),
+    actor,
+    locator,
+    stepId,
+    deadline,
+  );
+  expect(prepared?.observations.map(({ target }) => target)).toEqual([chapter]);
+  // A substituted observation with the same IDs and digest in the other
+  // namespace cannot settle this page or consume its step key.
+  const collision = {
+    threadId: chapter.catalogueId,
+    postId: chapter.documentId,
+    revisionId: chapter.revisionId,
+    sha256: chapter.sha256,
+  };
+  await expect(
+    transaction((tx) =>
+      advanceHostedPublicationStaging(dependencies(), tx, actor, locator, stepId, deadline, undefined, {
+        ...prepared!,
+        observations: [{ ...prepared!.observations[0]!, target: collision }],
+      }),
+    ),
+  ).rejects.toThrow('observations do not match');
+  const selected = await advance(stepId);
+  expect(selected.stage).toMatchObject({ state: 'closing', candidateCount: '2' });
+  expect((await advance()).stage.state).toBe('ready');
+  const languageStep = id();
+  const languages = await advance(languageStep);
+  expect(languages.stage.state).toBe('ready');
+  expect((await advance()).stage.state).toBe('sealed');
+  expect(await advance(stepId)).toEqual(selected);
+  expect(await advance(languageStep)).toEqual(languages);
+  const candidates = await transaction((tx) => readHostedPublicationStagingCandidates(tx, actor, locator, null));
+  expect(candidates.items.map((item) => item.target)).toEqual([chapter, chapter]);
+  expect(candidates.items.map((item) => item.occurrenceId)).toEqual(occurrenceIds);
+  const readPage = (cursor: HostedDocumentTarget | null) =>
+    transaction((tx) => readHostedPublicationStagingActivationTargets(tx, actor, locator, cursor, 1));
+  const originals = [chapter, translation].sort((a, b) => (a.documentId < b.documentId ? -1 : 1));
+  const first = await readPage(null);
+  expect(first.next).toEqual(originals[0]!);
+  const second = await readPage(originals[0]!);
+  expect(second.next).toEqual(originals[1]!);
+  const last = await readPage(originals[1]!);
+  expect(last.next).toBeNull();
+  expect(last.items).toMatchObject([{ target: alternative, occurrenceId: occurrenceIds[0] }]);
+  const observed = await transaction((tx) => readHostedPublicationStagingTargetObservations(tx, actor, locator, null));
+  expect(observed.items.map((row) => row.target)).toEqual([...originals, alternative]);
+  await expect(readPage({ ...chapter, catalogueId: id() })).rejects.toThrow('Invalid exact target cursor');
+  await expect(readPage({ ...chapter, documentId: chapter.catalogueId })).rejects.toThrow(
+    'Invalid exact target cursor',
+  );
+  expect((await f.native.call('GET', path, undefined, { anonymous: true })).status).toBe(404);
+});
+
+test('repinning blocks a fresh seal while cleanup and retry preserve the exact mixed target frontier', async () => {
+  // 95 placements plus one namespace, one snapshot, one membership and one
+  // language frontier leave one target slot on the first cleanup page.
+  const { id, documents, path, chapter, alternative, occurrenceIds, head, start } = await mixedDraft(95);
+  const { locator, stage, advance } = await start('whole', head);
+  for (let page = 0; page < 5; page++) await advance();
+  const stepId = id();
+  const languages = await advance(stepId);
+  expect(languages.stage).toMatchObject({ state: 'ready', candidateCount: '95' });
+  const changed = await f.native.command(
+    `${documents}/${chapter.documentId}`,
+    manuscript('Repin me'),
+    200,
+    'PUT',
+    chapter.revisionId,
+  );
+  await f.native.command(
+    `${path}:updateDraftPoint`,
+    {
+      expectedRevisionId: head,
+      occurrenceId: occurrenceIds[1],
+      title: 'Repinned',
+      target: changed,
+    },
+    200,
+  );
+  expect((await f.native.call('POST', `${stage}:advance`, { stepId: id() })).status).toBe(412);
+  expect(await advance(stepId)).toEqual(languages);
+  await f.native.command(`${stage}:cancel`, {}, 200);
+  const cleanup = (key: string) =>
+    transaction((tx) => advanceHostedPublicationStagingCleanup(tx, f.native.author.actor, locator, key));
+  const cleanupId = id();
+  const first = await cleanup(cleanupId);
+  expect(first).toMatchObject({
+    deletedRows: 100,
+    progress: { phase: 'target', targetFrontier: chapter, completed: false },
+  });
+  const last = await cleanup(id());
+  expect(last).toMatchObject({
+    deletedRows: 1,
+    progress: { phase: 'done', targetFrontier: alternative, completed: true },
+  });
+  expect(await cleanup(cleanupId)).toEqual({ ...first, replayed: true });
+  const retained = await f.native.pool.query(
+    `SELECT publication_id FROM content.hosted_catalogue WHERE route=$1 AND catalogue_id=$2`,
+    [routeOf(locator.catalogueId), locator.catalogueId],
+  );
+  expect(retained.rows).toEqual([{ publication_id: null }]);
 });

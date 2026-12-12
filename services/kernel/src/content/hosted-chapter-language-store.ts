@@ -1,5 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import type { HostedChapterTarget, HostedChapterLanguages } from './hosted-chapters-model.ts';
 import {
   readHostedLanguageNamespaceBinding,
@@ -32,6 +33,7 @@ export async function readHostedLanguageBinding(
       [routeOf(catalogueId), catalogueId, occurrenceId, language, version],
     )
   ).rows[0];
+  if (row && row.target !== null) validateHostedTarget(row.target, catalogueId);
   return row ? { language, firstVersion: '0', ...row } : null;
 }
 
@@ -48,7 +50,7 @@ export async function pageHostedLanguageBindings(
   if (typeof selection !== 'string' && selection.namespaceId !== undefined)
     return pageHostedLanguageNamespaceBindings(client, catalogueId, selection.namespaceId, occurrenceId, after, limit);
   const version = typeof selection === 'string' ? selection : selection.version;
-  return (
+  const rows = (
     await client.query<HostedLanguageBinding>(
       `WITH first_keys AS (
        SELECT language,first_version FROM content.hosted_chapter_language_key
@@ -82,6 +84,8 @@ export async function pageHostedLanguageBindings(
       ],
     )
   ).rows;
+  for (const row of rows) if (row.target !== null) validateHostedTarget(row.target, catalogueId);
+  return rows;
 }
 
 export async function writeHostedLanguageBinding(
@@ -92,6 +96,7 @@ export async function writeHostedLanguageBinding(
   title: string | null,
   target: HostedChapterTarget | null,
 ): Promise<string> {
+  if (target !== null) validateHostedTarget(target, catalogueId);
   const version = (
     await client.query<{ version: string }>(
       `SELECT nextval('content.hosted_chapter_language_version')::text AS version`,

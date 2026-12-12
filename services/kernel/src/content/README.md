@@ -45,18 +45,21 @@ hydration release their reads before opening the next owner phase.
 
 ## Hosted book profile of Studio
 
-Studio uses ordinary Post drafts, ownership, immutable body revisions, preview and publication. A hosted book
-adds one catalogue at an existing Post identity, in that Post's home; `post:revise` on that Post controls structure
-editing and release. Columns and individual articles need no catalogue. No Subject, edition benefit, separate
-editor, scheduler or global grant is created. Bibliographic associations remain with Semantic.
+An author starts an original Book by saving a [private manuscript](manuscript.md). The opening and empty
+outline are created together on the author's account route. A chapter save has its own revision history.
+It needs no community or posting permit. A writer who wants to collect existing Posts can instead start
+a catalogue at a Post they can revise. That source keeps its own author, visibility and container policy.
+An ordinary article or column needs no catalogue. Semantic owns bibliographic associations.
 
-`hosted-chapters` owns immutable structure revisions and release manifests. Ordered structures use bounded native
-operations; the 512-placement direct-request limit is not a total structure or release ceiling. Depth remains 16. Parts may be empty; a root-only list is a tree. Caller-supplied occurrence
-UUIDs identify placements permanently, including across moves and removals. Distinct occurrences may select the
-same Post. An occurrence cannot change kind or canonical default target Post; chapter revision/digest selections may change in a
-new structure revision. Sibling positions are dense zero-based integers; the stored preorder supplies navigation.
-Replacing the structure requires its exact head revision. Commands use native receipts and reauthorize retries;
-an attachment failure rolls back only the structure command, never the independently saved Post.
+[Hosted chapters](hosted-chapters.md) owns the shared outline and release operations. Parts can be empty.
+A list at the root is a tree. The maximum depth is 16. One direct request accepts up to 512 placements.
+Authors can build larger outlines with bounded edits. A permanent occurrence ID identifies each placement
+through moves and removals. Multiple occurrences may share a source. An occurrence keeps its kind and
+default source document or Post. A new structure revision may select a different revision of that source.
+Sibling positions are dense and zero-based. Stored preorder supplies navigation.
+
+Outline writes compare the current structure revision. Retrying a command rechecks authorization before
+returning its receipt. A failed placement leaves an independently saved manuscript or Post intact.
 
 Release selects an ancestor-closed subset of a specific current structure and compares the previous publication
 ID, atomically appending a frozen manifest and advancing its public pointer. Unselected placements are absent.
@@ -77,33 +80,20 @@ native eligibility and benefit decisions. Activation captures per-home authority
 pages at most 20 distinct targets, then locks only proved dependency homes for the final pointer CAS. It never
 rebuilds the candidate, reads target bodies or expands retained-root cleanup. Current reader checks remain separate.
 
-The mounted `/v1/hostedCatalogues` operations create and revise structures, append a root chapter, publish, read
-metadata, page children and resolve an occurrence at an explicit structure or publication revision.
-`GET /v1/subjects/{id}/hostedCatalogues`
-(`hosted_catalogue.for_subject`) lists current public publications for an existing Subject from indexed
-`subject_thread` candidates and same-route published catalogue-post subject references. Empty publications
-leave that page; historical exact reads stay on resolve and still obey current Access. Omitted read revision selects the current release;
-`kind=structure` selects the current draft head for Studio resume. An explicit `revisionId` pins either kind;
-an accompanying kind must match. Private structure revisions additionally require current `post:revise`. Every read retains and finally rechecks
-the ordinary catalogue Post disclosure. Chapter rows and bytes additionally retain the exact target Post read,
-including Board, Realm, ancestry, erasure and revision disclosure. Unavailable chapter slots expose occurrence,
-parent, order and kind only; their title, target, digest and attribution are withheld. Available resolution delivers
-canonical Document bytes, SHA-256, original Post author and licence. No bodies are copied into hosted storage.
+Use [the catalogue API](hosted-chapters.md#reading) to select the current release, read an older release
+or open the draft with current edit authority. A reader needs current access to the opening and the exact
+selected chapter. An unavailable chapter exposes only its occurrence, parent, order and kind. An available
+chapter resolves to canonical Document bytes, SHA-256, original author and licence. Placements store references.
 
-Decision: books and columns share ordinary Post ownership; the book profile adds immutable placements and release
-snapshots. A release never globally publishes a target Post; Book-scoped exact source consent is the hosted-chapters
-contract. Source-side persistence is the native `revision-disclosure` primitive mounted at
-`POST /v1/posts/{id}:issueRevisionDisclosure` and `POST /v1/posts/{id}:revokeRevisionDisclosure`: one exact private
-opening revision, indexed full-key lookup, bounded source erasure locator, and explicit revoke. Catalogue ownership
-and a path UUID alone do not admit. Public eligibility stays independent. Fewest tests: private draft issue/reuse/revoke,
-unauthorized and mismatch refusal, unchanged direct Post visibility, native HTTP author issue/replay, unauthorized
-source and mismatch refusal, exact Book point read after consent, revoke/replay and immediate Book read denial.
+[Subject discovery](hosted-catalogue-subject.md) lists Books with a visible opening and a nonempty current
+release. It uses the original opening's references for a manuscript and the Post and Thread associations for
+a Post catalogue. Content rechecks the exact release and current disclosure when Library resumes reading.
+A withdrawn listing never substitutes another edition or chapter for a saved address.
 
-Decision: `hosted_catalogue.for_subject` lists current public publications for an existing Subject from indexed
-`subject_thread` rows and same-route published catalogue-post subject references. Empty publications leave that
-page. Content's hosted-reading adapter validates exact publication selections for Library and rechecks current
-Access on resume. Historical exact reads stay on resolve. Fewest tests: current discovery SQL/page bounds,
-position bounds, withheld resume keeping the saved address.
+A source author can [allow or revoke reuse](hosted-chapters.md#private-to-public-boundary) of an exact
+private Post revision in one Book. The Book's author cannot grant this by placing a reference. Public Posts
+retain ordinary eligibility. A private manuscript chapter belongs to one Book and requires exact membership
+in a released outline for public reading.
 
 Children and directional chapter navigation inspect at most 20 raw occurrences per page. Continuations bind the
 catalogue, selected revision, parent/direction, original frontier and actor; sparse results never refill or lose
@@ -1726,6 +1716,9 @@ Responses are private/no-store and the history is not a public feed or search so
 
 ## Appeals
 
+For original Books, [manuscript protection](manuscript-protection.md) covers exact reports, Global review,
+restoration, title disposal and account erasure.
+
 Each thread or post takedown stores a decision with its target, action, moderator's statement (the takedown
 `reason`), internal decider identity and time. The takedown response exposes only `securityRevision`; the author's
 inbox supplies the decision link. Its author can read the decision even though the target is taken down, including
@@ -1884,6 +1877,19 @@ appellant's current public identity allowlist, a `targetContext` with an allowed
 exact `moderation_appeal.resolve` command path. Identity and destination context report `concealed` separately from
 `unavailable`; no decider identity, private account field or target body is returned. Resolving always repeats
 authorization at command time.
+
+Account erasure removes each [appeal party](account-erasure-moderation.ts) and their own statement together.
+Creation and resolution deliver separate [locators](party-locator.ts) through the registered effects frontier.
+Each event carries the appeal ID and the party's numeric home route. The home fence directs late work to an
+exact open obligation, recoverable by route and locator even after the source commit removes the party ID.
+The participant checks both roles before acknowledgement. Appeal text has no decision-statement retention period.
+
+Erasing the appellant ends pending review. The board projection stays closed on redelivery. Exact inspection
+of a minimized appellant is unavailable. If a public identity becomes deleted or unavailable while an exact
+outcome is being read, its account ID and submission text are empty strings. Removing the resolver preserves
+the outcome and timestamp for the surviving appellant. The decision returns a null resolution statement and
+exact moderator inspection returns an empty string. Notice delivery holds the recipient's erasure fence and exposes only the outcome and its decision link.
+[Erasure tests](../../test/content/account-erasure-appeals.test.ts) interrupt both ordinary and late cleanup.
 
 An optional `inspect=<appealId>` query adds `selectedAppeal` independently of the pending page and cursor. It admits
 one exact appeal only when the current queue scope, native decision link and target link still match. It can return
@@ -2868,10 +2874,14 @@ People have one reaction slot per thread, post or subject. The mounted product a
 threads, posts and Subjects. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
 historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
 
+[Content's enabled choices](contract/bounds.ts) supply the thread, post and Subject set checks and the choices
+in current feed advice. The client publishes this dependency-free module for Web. A choice in that list still
+requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
+have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
-The internal Subject operation requires an admitted actor with
-`reaction:set` on the Global Context (route 0),
-then require the subject to be readable at the same authorization time as a subject read. After semantic setup,
+A Subject reaction requires an admitted actor with `reaction:set` on the Global Context (route 0)
+and a readable Subject at the same authorization time. After semantic setup,
 `setupContent` installs this standing grant for every active account. Its independent `content.setup` installation
 runs once across restarts, including after platform governance revokes the grant. Suspension ends standing for that
 account. A grant on an individual subject does not authorize reactions. Unknown or unreadable subjects return not
@@ -3867,7 +3877,7 @@ check uses scales [256, 1024, 4096] with the series rule.
 ### Cost: notification inbox projection
 
 - Touches: One recipient index range of C = 4 × limit <= 200 raw notice rows, one seen-frontier lookup and up to C exact acknowledgement probes. Initial list selection uses the recipient prefix; resumed selection uses a direct `(created_at, notice_id)` tuple seek. Disclosure is dispatched for every fetched candidate before the output loop stops, including candidates beyond its cursor frontier. D distinct post/thread refs are grouped by native partition and chunks of 100; G is the board-ref count. Each chunk runs two fresh current-witness rounds. A round issues P post-depth reads (P <= 33), one thread-header read, Hb board-home reads, Hr Realm-home reads, one initial partition batch, E optional extra partition batches (E is 0 or 1), and two transaction controls. Author decisions run three snapshots per notice; reporter outcomes run two report-reference snapshots, two reporter account:read proofs and at most one post-to-thread locator per post report. Current actor labels use two Accounts identity passes grouped by H routes and up to two profile point reads per listed actor. The viewer's active account/session check runs before and after hydration.
-- Bound: With D post/thread refs, G board refs, M author decisions, R reporter outcomes and B = Σ ceil(D_partition / 100) + Σ ceil(G_partition / 100), the two rounds issue `2 × Σ_chunks(P + 1 + Hb + Hr + 1 + E + 2)` local source/header/partition statements. The +2 is the round's controls; with P <= 33 and up to 100 board and Realm homes, a coarse round has 236 data statements plus two controls. The `72D + 4G` target-header rows are a logical projection, not a physical-table bound: post-header reads join the head revision and optional current moderation decision, and plans must include joined rows, misses and rejected candidates. Stable author proofs cost 15 local SQL statements each before nested authority; a race can dispatch another moderator snapshot and Access preparation. Stable reporter proofs cost 16–20 local SQL statements each before two nested Access preparations. Duplicate notices still dispatch duplicate proofs. Each round freshly prepares board, Realm, ban, thread and post Access decisions, including eligibility callees; board-only context evaluates `board:read` twice. Actor work is at most `2H + 2U` queries and `4U` logical rows for U <= 50; that is up to 200 queries/rows at 50 actors, and profile source bytes include biography, links, avatar metadata and public views later dropped by the wrapper. Include both viewer points, failure branches, cursor/token work, serialization and retained copies, and every participating pool and runner. No full post-body read occurs; revision metadata is not zero. The current and resumed tuple plans still require controller acceptance.
+- Bound: With D post/thread refs, G board refs, M author decisions, R reporter outcomes and B = Σ ceil(D_partition / 100) + Σ ceil(G_partition / 100), the two rounds issue `2 × Σ_chunks(P + 1 + Hb + Hr + 1 + E + 2)` local source/header/partition statements. The +2 is the round's controls; with P <= 33 and up to 100 board and Realm homes, a coarse round has 236 data statements plus two controls. The `72D + 4G` target-header rows are a logical projection, not a physical-table bound: post-header reads join the head revision and optional current moderation decision, and plans must include joined rows, misses and rejected candidates. Stable author proofs cost 15 local SQL statements each before nested authority, plus up to two resolver account snapshots for a resolved appeal; a race can dispatch another moderator snapshot and Access preparation. Stable reporter proofs cost 16–20 local SQL statements each before two nested Access preparations. Duplicate notices still dispatch duplicate proofs. Each round freshly prepares board, Realm, ban, thread and post Access decisions, including eligibility callees; board-only context evaluates `board:read` twice. Actor work is at most `2H + 2U` queries and `4U` logical rows for U <= 50; that is up to 200 queries/rows at 50 actors, and profile source bytes include biography, links, avatar metadata and public views later dropped by the wrapper. Include both viewer points, failure branches, cursor/token work, serialization and retained copies, and every participating pool and runner. No full post-body read occurs; revision metadata is not zero. The current and resumed tuple plans still require controller acceptance.
 - Growth check: `test/content/growth-notice-inbox.test.ts` covers 256/1024/4096 unrelated Inbox rows, an independently routed post and summary truncation. `test/content/notice-inbox-unread-prefix.test.ts` grows same-recipient acknowledged and seen prefixes at a fixed visible result. `test/content/notice-inbox-http.test.ts` covers target withholding, retry continuity and current actor/context output. Strict initial/resumed prefix plans and full three-scale captures remain controller-deferred.
 
 ### Cost: current-visible unread summary
@@ -3913,7 +3923,7 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 #### Cost
 
 - Touches: The queue prepares Access `moderation:read_reports` once and evaluates it in initial/final Content snapshots. Its routed index seeks L + 1 raw candidates without refill. Each of at most L candidates gets an exact appeal/decision/target read; admitted rows get a second exact read and a fresh Access `moderation:takedown` preparation/evaluation on the actual target. Two Accounts public-identity batches and two Content target-location/disclosure rounds share the queue and optional selected keys. The final target round follows final identity, case and action observations. Ordinary board/thread disclosure includes Content source, Access account/grant/session/eligibility and Realm authority dependencies; every participating pool remains charged, including Auth for request admission. No foreign checkout spans these rounds. Reads dispatch no effect runner; registered appeal creation, resolution/notification and exact workflow replay have separate captures.
-- Bound: L <= 100; I <= 1 exact selection; N <= L + I original keys, deduplicated per round. Excluding nested Access/ordinary reads, successful Content snapshots number at most `3 + 2L + 2I + P + 2Hidentity + 2Htarget`, where the three are initial scope, raw page and final scope, and P <= L + I is the number of pending action checks. Each snapshot adds BEGIN, partition point, work and COMMIT (ROLLBACK on failure); Hidentity counts participating identity partitions and Htarget target routes. The raw query materializes at most L + 1 keys. Identity/target batches return at most N keys each per round, using exact routed keys, never a retained-history scan. Physical appeal/decision/target/parent join rows, missing probes and filtered candidates count in strict plans. Ordinary readers can materialize a 2 MiB opening body, 32 media references, 1,024-character title and 64 KiB rules per destination per round; dropped bodies and profile fields still count as raw/materialized bytes. Retained maps and serialized allowlisted identity, 2,000-character statements, commands, anchors and cursor remain O(N); escaping and overlapping reader copies are charged separately. No output cap proves the physical-work or byte bound. Nested authority preparation/evaluation, transaction controls, every pool and actual runner phases remain part of the owner Cost, with logarithmic indexed-history blocks rather than fitted ceilings.
+- Bound: L <= 100; I <= 1 exact selection; N <= L + I original keys, deduplicated per round. Excluding nested Access/ordinary reads, successful Content snapshots number at most `3 + 2L + 2I + P + 2Hidentity + 2Htarget + I`, where the three are initial scope, raw page and final scope, and P <= L + I is the number of pending action checks. The last I allows one resolver account snapshot for a resolved exact selection. Each snapshot adds BEGIN, partition point, work and COMMIT (ROLLBACK on failure); Hidentity counts participating identity partitions and Htarget target routes. The raw query materializes at most L + 1 keys. Identity/target batches return at most N keys each per round, using exact routed keys, never a retained-history scan. Physical appeal/decision/target/parent join rows, missing probes and filtered candidates count in strict plans. Ordinary readers can materialize a 2 MiB opening body, 32 media references, 1,024-character title and 64 KiB rules per destination per round; dropped bodies and profile fields still count as raw/materialized bytes. Retained maps and serialized allowlisted identity, 2,000-character statements, commands, anchors and cursor remain O(N); escaping and overlapping reader copies are charged separately. No output cap proves the physical-work or byte bound. Nested authority preparation/evaluation, transaction controls, every pool and actual runner phases remain part of the owner Cost, with logarithmic indexed-history blocks rather than fitted ceilings.
 - Growth check: `test/content/growth-appeal-boundaries.test.ts` independently grows pending/retained target and decision rows, routed identities and expired same-principal queue grants at 256/1024/4096 with fixed two-row budget, selected keys/homes and byte caps. All-pool request and registered creation/resolution/replay phase capture and strict physical-prefix plans remain controller acceptance. `test/content/appeal-review-page-currentness.test.ts` changes native disclosure after preparation and pins concealed/unavailable context without losing operational review or restoring earlier identity labels.
 
 ### Operation: Exact selected appeal inspection
@@ -4005,7 +4015,10 @@ are unchanged.
 Realm dependency failure fails disclosure, rather than manufacturing a Global board or another container.
 Board title/purpose remain separate from current Realm title/summary; `description` preserves even an empty summary.
 The current native Realm heads, lifecycle versions, active state, read authority and placement epochs are checked before
-and at final disclosure. The native `contextId` remains independent of Global identity and editorial grants.
+and at final disclosure. A community without a catalogue carries `contextId: null`. Its identity, read access,
+membership and discussions remain independent of Global identity and editorial grants. Home and My Realms
+pass `{ includeJoin: false }` because their own viewer observations supply current action advice. Standalone
+presentation still reads join advice. Both modes verify ordinary Realm read authority and protected bans.
 
 `readCommunityPresentations({pool, access, clock?}, realmIds, {actor, deadline})` accepts at most 100 distinct
 routed Realm identities and returns a map of currently readable verified presentations. It batches full keys by

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { WorkbenchCaseDetail } from '../../../moderation/workbench-case';
+import { workbenchCaseHref, workbenchCaseQueueHref } from '../../../moderation/workbench-case/read-model';
 import type { ReportQueueAction } from '../../../moderation/reports-view-action';
 import type { Report, ResolvedReportTarget } from '../../../moderation/reports-read';
 import { m } from '../../../paraglide/messages.js';
@@ -49,7 +50,8 @@ const currentDestination = {
   placeId,
   threadId: '0192f3a0-6c1e-7b2a-9d4e-000000000205',
 };
-const queueHref = `/moderation/workbench?queue=reports&place=${placeId}&cursor=old`;
+const caseSearch = { boardId: placeId, status: 'pending', targetKind: 'post', order: 'oldest', cursor: 'old' } as const;
+const queueHref = workbenchCaseQueueHref(caseSearch);
 
 const meta = {
   title: 'Moderation/Decisions/Case Inspection',
@@ -61,13 +63,14 @@ const meta = {
       context.parameters.routed ? (
         <Story />
       ) : (
-        <PatternStory visitor="Signed In" path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=old`}>
+        <PatternStory visitor="Signed In" path={workbenchCaseHref(report.id, caseSearch)}>
           <AppShell>
             <Story />
           </AppShell>
         </PatternStory>
       ),
   ],
+  render: (args) => <WorkbenchCaseDetail {...args} queueHref={localizeHref(args.queueHref)} />,
   args: {
     report,
     boardId: placeId,
@@ -88,8 +91,10 @@ type Story = StoryObj<typeof meta>;
 export const ReportedAndCurrent: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.moderation_admission_current())).toBeVisible();
+    const main = await within(canvasElement).findByRole('main');
+    const canvas = within(main);
+    await expect(await canvas.findByText(m.moderation_admission_current())).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(report.id);
     await expect(canvas.getByRole('heading', { name: m.moderation_reported_revision_label() })).toBeVisible();
     await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(canvas.getByText('I removed the shop link. Can we still meet by the station at six?')).toBeVisible();
@@ -101,12 +106,12 @@ export const ReportedAndCurrent: Story = {
     await expect(thread).toHaveAttribute('href', localizeHref(`/threads/${currentDestination.threadId}`));
     thread.focus();
     await expect(thread).toHaveFocus();
-    await expect(canvas.getByRole('link', { name: m.moderation_workbench_history_return() })).toHaveAttribute(
-      'href',
-      queueHref,
-    );
-    await userEvent.click(canvas.getByRole('button', { name: m.moderation_queue_review() }));
-    const review = within(canvas.getByRole('form', { name: m.moderation_queue_review() }));
+    const back = canvas.getByRole('link', { name: m.moderation_workbench_history_return() });
+    await expect(back).toHaveAttribute('href', localizeHref(queueHref));
+    const open = canvas.getByRole('button', { name: m.moderation_queue_review() });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const review = within(await canvas.findByRole('form', { name: m.moderation_queue_review() }));
     await expect(review.getByText(report.target.id, { exact: true })).toBeVisible();
     await expect(review.getByText(`${m.moderation_queue_details_report_id()}: ${report.id}`)).toBeVisible();
     await expect(review.getByRole('button', { name: m.moderation_take_down() })).toBeDisabled();

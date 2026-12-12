@@ -134,9 +134,15 @@ export const CurrentCorrectionVisit: Story = {
     const canvas = within(canvasElement);
     const enter = await canvas.findByRole('button', { name: m.album_current_global_choice() });
     await expect(canvas.queryByRole('navigation', { name: m.album_edit() })).toBeNull();
+    const back = canvas.getByRole<HTMLAnchorElement>('link', { name: m.album_current_return_original() });
+    await expect(back.hash).toBe('#connections');
     enter.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('link', { name: m.album_current_return_original() })).toHaveFocus();
     await expect(await canvas.findByRole('region', { name: m.album_identity() })).toBeVisible();
+    await expect(back).toHaveFocus();
+    await expect(back.hash).toMatch(/^#album-current-return=/);
+    await expect(canvas.getByRole('navigation', { name: m.album_edit() })).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

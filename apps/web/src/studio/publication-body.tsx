@@ -22,13 +22,13 @@ export type ArticlePublicationPresentation = Readonly<{
 /** This reader receives the submitted review, never the working editor or its media presentation. */
 export function ArticlePublicationBody({ review, isCurrent }: { review: PublicationReview; isCurrent: () => boolean }) {
   const snapshot = review.articleSnapshot;
-  if (!snapshot) return null;
+  if (!snapshot || review.target.kind !== 'article') return null;
   return (
     <PostReadingBody
       document={snapshot.body}
       readerIdentity={review}
       isReaderCurrent={isCurrent}
-      wideVisitKey={`studio-review:${review.entries[0]?.document.postId}:${review.entries[0]?.document.revisionId}`}
+      wideVisitKey={`studio-review:${review.target.document.postId}:${review.target.document.revisionId}`}
     />
   );
 }

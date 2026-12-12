@@ -9,10 +9,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -52,11 +56,21 @@ final class OfflineChapterStore {
         }
     }
 
-    record Chapter(String locale, String catalogue, String release, String occurrence, String post,
+    enum Source {
+        POST("bodyPost"), DOCUMENT("bodyDocument");
+
+        final String key;
+
+        Source(String key) {
+            this.key = key;
+        }
+    }
+
+    record Chapter(String locale, String catalogue, String release, String occurrence, Source source, String bodyId,
         String revision, String sha256, String language) {
         String href() {
             return "/" + locale + "/books/" + catalogue + "/read?view=chapter&release=" + release
-                + "&occurrence=" + occurrence + "&bodyPost=" + post + "&bodyRevision=" + revision
+                + "&occurrence=" + occurrence + "&" + source.key + "=" + bodyId + "&bodyRevision=" + revision
                 + "&bodySha256=" + sha256 + (language == null ? "" : "&bodyLanguage=" + language);
         }
     }
@@ -89,23 +103,59 @@ final class OfflineChapterStore {
         URI uri = MobileLinks.parse(href.startsWith("/") ? origin + href : href);
         if (uri == null || !origin.equals(uri.getScheme() + "://" + uri.getRawAuthority())
             || uri.getRawFragment() != null) return null;
-        Matcher path = PATH.matcher(uri.getRawPath());
-        if (!path.matches()) return null;
-
         Map<String, String> query = NativeSignIn.parseQuery(uri.getRawQuery());
         String view = query.get("view");
+        int expectedKeys = 5 + (view == null ? 0 : 1) + (query.containsKey("bodyLanguage") ? 1 : 0);
+        if (query.size() != expectedKeys || (view != null && !"chapter".equals(view))) return null;
+        return parsePin(uri, query);
+    }
+
+    // A Web visit can order its pin differently and carry return coordinates absent from the download key.
+    static Chapter readerChapter(String origin, String path) {
+        if (path == null || !path.startsWith("/")) return null;
+        URI uri = MobileLinks.parse(origin + path);
+        if (uri == null || uri.getRawFragment() != null) return null;
+        Map<String, String> query = NativeSignIn.parseQuery(uri.getRawQuery());
+        if (!"chapter".equals(query.getOrDefault("view", "chapter"))) return null;
+        return parsePin(uri, query);
+    }
+
+    // Online visits may have no pin or carry extra navigation context. Never restore a partial or mixed pin.
+    static boolean validReaderSelection(URI uri) {
+        String raw = uri.getRawQuery();
+        if (raw == null || raw.isEmpty()) return true;
+        Map<String, String> query = NativeSignIn.parseQuery(raw);
+        if (query.isEmpty()) return false;
+        if (!query.containsKey(Source.POST.key) && !query.containsKey(Source.DOCUMENT.key)
+            && !query.containsKey("bodyRevision") && !query.containsKey("bodySha256")
+            && !query.containsKey("bodyLanguage")) return true;
+        return parsePin(uri, query) != null;
+    }
+
+    private static Chapter parsePin(URI uri, Map<String, String> query) {
+        Matcher path = PATH.matcher(uri.getRawPath());
+        if (!path.matches()) return null;
         String release = query.get("release");
         String occurrence = query.get("occurrence");
-        String post = query.get("bodyPost");
+        boolean document = query.containsKey(Source.DOCUMENT.key);
+        if (document == query.containsKey(Source.POST.key)) return null;
+        Source source = document ? Source.DOCUMENT : Source.POST;
+        String bodyId = query.get(source.key);
         String revision = query.get("bodyRevision");
         String sha256 = query.get("bodySha256");
         String language = query.get("bodyLanguage");
-        int expectedKeys = 5 + (view == null ? 0 : 1) + (language == null ? 0 : 1);
-        if (query.size() != expectedKeys || (view != null && !"chapter".equals(view))
-            || !matches(ID, release) || !matches(ID, occurrence) || !matches(ID, post) || !matches(ID, revision)
-            || !matches(SHA256, sha256) || (language != null && (language.length() > 63
-            || !matches(BODY_LANGUAGE, language)))) return null;
-        return new Chapter(path.group(1), path.group(2), release, occurrence, post, revision, sha256, language);
+        if (!matches(ID, release) || !matches(ID, occurrence) || !matches(ID, bodyId) || !matches(ID, revision)
+            || !matches(SHA256, sha256)) return null;
+        if (language != null && (language.length() > 63 || !matches(BODY_LANGUAGE, language)
+            || !language.equals(Locale.forLanguageTag(language).toLanguageTag()))) return null;
+        String catalogue = path.group(2);
+        if (document) {
+            // Hosted UUID bytes 10 and 11 route each manuscript and its revisions to the catalogue's home.
+            String route = catalogue.substring(24, 28);
+            if (catalogue.equals(bodyId) || !bodyId.startsWith(route, 24) || !revision.startsWith(route, 24)
+                || !release.startsWith(route, 24) || !occurrence.startsWith(route, 24)) return null;
+        }
+        return new Chapter(path.group(1), catalogue, release, occurrence, source, bodyId, revision, sha256, language);
     }
 
     String readLastHref() {
@@ -263,9 +313,10 @@ final class OfflineChapterStore {
         try {
             JSONObject record = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             if (record.length() != 3 + (record.has("position") ? 1 : 0) || !origin.equals(text(record, "origin"))) return null;
-            Chapter chapter = parseHref(origin, text(record, "href"));
+            String href = text(record, "href");
+            Chapter chapter = parseHref(origin, href);
             JSONObject manifest = record.optJSONObject("manifest");
-            if (chapter == null || !matchesManifest(chapter, manifest)) return null;
+            if (chapter == null || !chapter.href().equals(href) || !matchesManifest(chapter, manifest)) return null;
             // Optional position metadata is independent of the valid downloaded chapter.
             return new Download(chapter, manifest, readScopedPosition(record.optJSONObject("position")));
         } catch (JSONException malformed) {
@@ -341,22 +392,41 @@ final class OfflineChapterStore {
             || !matchesLanguage(occurrence, chapter.language())) return false;
 
         JSONObject target = occurrence.optJSONObject("target");
-        if (target == null || target.length() != 4 || !matches(ID, text(target, "threadId"))
-            || !chapter.post().equals(text(target, "postId")) || !chapter.revision().equals(text(target, "revisionId"))
+        if (target == null || target.length() != 4 || !chapter.revision().equals(text(target, "revisionId"))
             || !chapter.sha256().equals(text(target, "sha256"))) return false;
+        if (chapter.source() == Source.DOCUMENT) {
+            if (!chapter.catalogue().equals(text(target, "catalogueId"))
+                || !chapter.bodyId().equals(text(target, "documentId"))) return false;
+        } else if (!matches(ID, text(target, "threadId")) || !chapter.bodyId().equals(text(target, "postId"))) {
+            return false;
+        }
 
         JSONObject document = resolution.optJSONObject("document");
-        // Web verifies the canonical bytes, digest and text model before rendering.
         return document != null && document.length() == 5 && "base64".equals(text(document, "encoding"))
             && "CC0-1.0".equals(text(document, "licence")) && chapter.sha256().equals(text(document, "sha256"))
-            && matches(ID, text(document, "authorId")) && boundedDocument(text(document, "canonicalBytes"));
+            && matches(ID, text(document, "authorId"))
+            && matchesDocument(text(document, "canonicalBytes"), chapter.sha256());
     }
 
-    private static boolean boundedDocument(String value) {
+    private static boolean matchesDocument(String value, String sha256) {
         if (value == null || value.length() < 4 || value.length() > MAX_ENCODED_DOCUMENT_BYTES
             || value.length() % 4 != 0 || !matches(BASE64, value)) return false;
         int padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
-        return value.length() / 4 * 3 - padding <= MAX_DOCUMENT_BYTES;
+        if (value.length() / 4 * 3 - padding > MAX_DOCUMENT_BYTES) return false;
+        try {
+            byte[] bytes = Base64.getDecoder().decode(value);
+            if (!Base64.getEncoder().encodeToString(bytes).equals(value)) return false;
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+            for (int i = 0; i < digest.length; i++) {
+                if (Character.forDigit((digest[i] & 0xff) >>> 4, 16) != sha256.charAt(2 * i)
+                    || Character.forDigit(digest[i] & 0xf, 16) != sha256.charAt(2 * i + 1)) return false;
+            }
+            return true;
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException(unavailable);
+        }
     }
 
     private static boolean validPosition(Object value) {

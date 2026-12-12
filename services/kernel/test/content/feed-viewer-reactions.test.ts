@@ -2,6 +2,14 @@ import { expect, test } from 'bun:test';
 import type { Actor } from '../../src/request/access.ts';
 import { ENABLED_CONTENT_VOTES } from '../../src/content/contract/bounds.ts';
 import { feedReactionAdviceFromOperations } from '../../src/content/feed-reaction-advice.ts';
+import { isReactionSetEnabled, REACTION_KINDS } from '../../src/content/reactions.ts';
+
+test('threads, posts and Subjects accept only the enabled votes', () => {
+  expect(ENABLED_CONTENT_VOTES).toEqual(['upvote', 'downvote']);
+  for (const target of ['thread', 'post', 'subject'] as const) {
+    expect(REACTION_KINDS.filter((kind) => isReactionSetEnabled(target, kind))).toEqual([...ENABLED_CONTENT_VOTES]);
+  }
+});
 
 test('native Content reaction advice distinguishes allowed, denied, sign-in and unavailable states', () => {
   const actor: Actor = {

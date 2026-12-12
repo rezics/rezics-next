@@ -2759,9 +2759,9 @@ pages use that standalone operation rather than the public composition read.
 
 ### Realm setup
 
-`/realms/new` uses the shared Realm setup form. One command creates a Realm from its title, summary, visibility
-and selected readable Context. The setup link on an existing Realm opens its editor. Admitted settings and address
-writes compare the current Realm head and keep their request key for retries.
+`/realms/new` creates a Realm from its title, summary and visibility. The optional encyclopedia catalogue
+can be configured now or later. The settings section of `/realms/$id/manage` checks access before linking to
+the editor. Settings and address writes compare the current Realm head and keep their request key for retries.
 The [setup lifetime](src/community/realm-setup-lifetime.md) owns the browser and session behavior. The Context region uses
 `community/setup-context-picker-field.tsx`, backed by the consumer-local `ContextChoiceSource` in
 `community/setup-context-picker.ts`. Its `search({ query, cursor?, signal? })` returns one page of
@@ -2786,12 +2786,9 @@ Missing, preparing, malformed and 500/503 responses remain unavailable with Retr
 Both directory labels and independently verified selection labels use the shared `pickText` locale fallback,
 ending with the exact ID when there is no label. A match in another language never replaces the canonical label.
 The page memoizes the source for its viewer and locale; a changed session disposes old searches and resolutions.
-Selection still uses the authenticated `resolveSpaceSetupChoice` point reader, never the directory's cached label
-or a cached permission verdict. New submissions require the same live selection generation; reference edits and
-current-Context rechecks invalidate queued submits, interrupted choices clear, and settled name-search choices remain
-explicit until replaced. Uncertain retries retain their original command. The shared EntityPicker was inspected: it requires subject
-types/covers, hides IDs and has no continuation, so this Context region reuses shared Field/Input/Button controls.
-Known-reference loading remains optional recovery alongside name search.
+An explicit choice uses the authenticated `resolveRealmSetupChoice` point reader. Reference edits and
+current Context rechecks invalidate queued submissions. The picker uses shared Field, Input and Button controls
+for name search and direct reference lookup. See the setup lifetime for draft and retry behavior.
 
 The scheme/topic regions use `community/setup-board-picker-control.tsx`, with shared Input, RadioGroup, Field and
 Button controls. `community/setup-board-picker.ts` owns the consumer-local `BoardChoiceSource` display interface:

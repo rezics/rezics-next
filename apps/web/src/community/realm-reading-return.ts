@@ -8,6 +8,16 @@ export const realmShelfHeading = {
 } as const;
 const realmShelfRow = { publications: 'publication', characters: 'character' } as const;
 export const realmReadingScheduleHeading = 'realm-reading-schedule';
+
+export function realmReadingMeetingAnchor(id: string) {
+  return `${realmReadingScheduleHeading}-${id}`;
+}
+
+export function isRealmReadingScheduleHash(hash: string) {
+  const prefix = `#${realmReadingScheduleHeading}`;
+  return hash === prefix || (hash.startsWith(`${prefix}-`) && uuid.test(hash.slice(prefix.length + 1)));
+}
+
 export type RealmReadingNode = keyof typeof realmShelfHeading;
 export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
 
@@ -54,7 +64,7 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
         : parts.length !== 5 || parts[3] !== 'by-address' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(identity)
     )
       return;
-    if (url.hash === `#${realmReadingScheduleHeading}`) return url.search ? undefined : `${url.pathname}${url.hash}`;
+    if (isRealmReadingScheduleHash(url.hash)) return url.search ? undefined : `${url.pathname}${url.hash}`;
     const keys = [...url.searchParams.keys()];
     if (keys.some((key) => key !== 'node' && key !== 'cursor') || new Set(keys).size !== keys.length) return;
     const input = Object.fromEntries(url.searchParams);

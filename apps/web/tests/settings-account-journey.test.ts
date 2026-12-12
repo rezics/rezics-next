@@ -1,6 +1,8 @@
 import { SignInPrompt } from '../src/threads/write-prompts';
 import { AccountsQueryProvider as QueryClientProvider } from './fixtures/accounts-composition';
 import { expect, mock, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -11,7 +13,7 @@ import { SectionsNavigation, selectedSettingsSection, settingsSections } from '.
 import { csrfTokenFromRequest, csrfTokenMatches, isAllowedSiteOrigin, newCsrfToken } from '../src/session/csrf';
 import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
-import { loadSettingsPage } from '../src/settings/preferences';
+import { loadSettingsPage, type NotificationWriteResult } from '../src/settings/preferences';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 import { performanceAmbientTree } from './performance-ambient';
 
@@ -167,8 +169,9 @@ test('signed-out entry uses the existing sign-in and return-to flow without expo
 test('the signed-out Settings account journey renders its real main content and sign-in continuation in the normal page composition, with no personal controls or fabricated session', async () => {
   // This reviews the fallback composition, not access to the guarded production route.
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  const [{ AppShell }, { SettingsPageView }, { settingsContent }, { m }] = await Promise.all([
+  const [{ AppShell }, { DefaultReaderProvider }, { SettingsPageView }, { settingsContent }, { m }] = await Promise.all([
     import('../src/shell/shell'),
+    import('../src/shell/default-reader'),
     import('../src/settings/settings-page'),
     import('../src/settings/adapters/presentation'),
     import('../src/paraglide/messages.js'),
@@ -192,7 +195,11 @@ test('the signed-out Settings account journey renders its real main content and 
     await router.load();
     const html = renderToStaticMarkup(
       performanceAmbientTree(
-        createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(DefaultReaderProvider, { children: createElement(RouterProvider, { router }) }),
+        ),
       ),
     );
     expect(html.match(/<main\b/g)).toHaveLength(1);
@@ -204,7 +211,20 @@ test('the signed-out Settings account journey renders its real main content and 
     expect(main).toMatch(new RegExp(`<h1\\b[^>]*>${m.settings_heading()}</h1>`));
     expect(main).toContain(m.settings_account_heading());
     expect(main).toContain(m.settings_account_sign_in_text());
-    expect(hrefs(main!)).toEqual(['/auth/sign-in?return_to=%2Fen%2Fsettings%23account']);
+    const markup = new Window();
+    try {
+      const root = markup.document.createElement('div');
+      root.innerHTML = main!;
+      const account = root.querySelector('h2#settings-account-heading')!.closest('section')!;
+      expect(hrefs(account.outerHTML)).toEqual(['/auth/sign-in?return_to=%2Fen%2Fsettings%23account']);
+      expect(root.querySelectorAll('a[href^="/auth/"]')).toHaveLength(1);
+      expect(root.querySelectorAll('#search [role="switch"]')).toHaveLength(1);
+      for (const control of root.querySelectorAll('[role="radio"], [role="radiogroup"], [role="switch"]')) {
+        expect(control.closest('#search, #display [data-slot="editor-preferences"]')).not.toBeNull();
+      }
+    } finally {
+      await markup.happyDOM.close();
+    }
     for (const privateSection of [
       'reading',
       'notifications',
@@ -215,7 +235,7 @@ test('the signed-out Settings account journey renders its real main content and 
     ]) {
       expect(main).not.toContain(`id="${privateSection}"`);
     }
-    expect(main).not.toMatch(/<nav\b|<form\b|role="(?:radio|switch)"/);
+    expect(main).not.toMatch(/<nav\b|<form\b|name="csrf_token"/);
     expect(html).not.toContain('/auth/sign-out');
     expect(html).not.toContain('/account/delete');
     expect(queryClient.getQueryData(['session'])).toBeUndefined();
@@ -342,11 +362,7 @@ test('account transitions fence late preference receipts, recovery reads and sav
     return mounted && session?.state === 'signed-in' && session.subject === 'alice' ? session.csrfToken : null;
   };
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'alice-current' });
-  const receipt = Promise.withResolvers<{
-    ok: true;
-    notifications: { reply: boolean; mention: boolean };
-    version: number;
-  }>();
+  const receipt = Promise.withResolvers<NotificationWriteResult>();
   const readback = Promise.withResolvers<import('../src/settings/preferences').SettingsPage>();
   const io = accountPreferenceIO('alice', credential, (version) => confirmed.push(version), {
     read: () => readback.promise,
@@ -361,15 +377,19 @@ test('account transitions fence late preference receipts, recovery reads and sav
   });
   try {
     const old = new NotificationEditor(
-      { notifications: { reply: true, mention: true }, version: 77 },
+      settingsPreferencePage({ reply: true, mention: true }, 77),
       io.notifications,
       settingsAmbient,
+      false,
+      () => 77,
+      () => mounted,
     );
     const saving = old.edit('reply', false, 77);
     const reloading = readReading(io.reading, 77, settingsAmbient.timer);
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'bob', csrfToken: 'bob-current' });
     mounted = false;
-    receipt.resolve({ ok: true, notifications: { reply: false, mention: true }, version: 78 });
+    const notifications = { reply: false, mention: true };
+    receipt.resolve({ ok: true, notifications, version: 78, page: settingsPreferencePage(notifications, 78) });
     // A read that finishes with another account's data cannot become Alice's recovery baseline.
     readback.resolve({
       signedIn: true,
@@ -378,6 +398,8 @@ test('account transitions fence late preference receipts, recovery reads and sav
       securityHref: null,
     });
     await saving;
+    expect(old.snapshot().draft).toEqual({});
+    expect(old.snapshot().currentAdvice).toBeNull();
     expect(await reloading).toEqual({ ok: false, reason: 'unavailable' });
     io.notifications.confirmed(999);
     expect(confirmed).toEqual([]);
@@ -418,6 +440,7 @@ test('same-account recovery uses the current token and rejects unowned prepared 
         accountId: owner,
         preferences: { spoilerLevel: 1, suitability: 'blur', version: 8 },
         notifications: { reply: true, mention: true },
+        page: settingsPreferencePage({ reply: true, mention: true }, 8),
         securityHref: null,
       }),
       saveReading: async () => ({ ok: false, reason: 'conflict' }),
@@ -428,7 +451,7 @@ test('same-account recovery uses the current token and rejects unowned prepared 
     },
   );
   const editor = new NotificationEditor(
-    { notifications: { reply: true, mention: true }, version: 7 },
+    settingsPreferencePage({ reply: true, mention: true }, 7),
     io.notifications,
     settingsAmbient,
   );

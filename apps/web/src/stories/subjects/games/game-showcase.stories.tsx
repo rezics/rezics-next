@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView } from '../open-view';
+import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
   game,
@@ -145,21 +145,19 @@ export const Main: Story = {
     const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
     const more = content.getByText(m.disclosure_show_more(), { exact: true });
     const toggle = more.closest('summary')!;
-    const ending = within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
+    const ending = () =>
+      within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
-    await expect(ending).not.toBeVisible();
-    toggle.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(toggle).toHaveFocus();
+    await expect(ending()).not.toBeVisible();
+    await toggleSubjectDisclosure(toggle, true);
     await expect(content.getByText(m.disclosure_show_less())).toBeVisible();
     await expect(preview).not.toBeVisible();
-    await expect(ending).toBeVisible();
-    await userEvent.keyboard('{Enter}');
-    await expect(toggle).toHaveFocus();
+    await expect(ending()).toBeVisible();
+    await toggleSubjectDisclosure(toggle, false);
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
-    await expect(ending).not.toBeVisible();
+    await expect(ending()).not.toBeVisible();
     await expect(about.querySelector('details')).not.toHaveAttribute('open');
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
@@ -172,6 +170,14 @@ export const Main: Story = {
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
     await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
+
+    // Leave this overview at the work itself after exercising a review further down the page.
+    const main = within(canvasElement).getByRole('main');
+    main.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const title = within(main).getByRole('heading', { level: 1 }).getBoundingClientRect();
+    await expect(title.bottom).toBeGreaterThan(0);
+    await expect(title.top).toBeLessThan(window.innerHeight);
   },
   parameters: {
     docs: {
@@ -184,7 +190,11 @@ export const Main: Story = {
 };
 export const SubjectTabJourney: Story = {
   parameters: {
-    docs: { description: { story: 'Use More to inspect artwork, requirements, credits and editions, then open Reviews and return.' } },
+    docs: {
+      description: {
+        story: 'Use More to inspect artwork, requirements, credits and editions, then open Reviews and return.',
+      },
+    },
   },
   play: async ({ canvasElement }) => {
     const tab = (view: string) =>

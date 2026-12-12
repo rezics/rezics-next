@@ -73,7 +73,7 @@ test('sealed activation growth separates target censuses from bounded authority 
 
       async function command<Value>(target: string, body: unknown, status = 200, head?: string) {
         await keepAuthorCurrent();
-        return post<Value>(target, body, status, { head });
+        return post<Value>(target, body, status, head === undefined ? {} : { head });
       }
 
       async function measured(
@@ -128,6 +128,11 @@ test('sealed activation growth separates target censuses from bounded authority 
 
       const originalBody = fromPlainText('Exact chapter body 000');
       const source = await native.thread('published', originalBody);
+      const policy = await native.pool.query<{ board_id: string }>(
+        'SELECT board_id FROM content.thread WHERE (route,thread_id)=($1,$2)',
+        [routeOf(source.id), source.id],
+      );
+      const policyId = policy.rows[0]!.board_id;
       let sourceHead = source.firstPost;
       const exactTargets: HostedChapterTarget[] = [f.target(source)];
       for (let index = 1; index < placementCount; index++) {
@@ -235,10 +240,10 @@ test('sealed activation growth separates target censuses from bounded authority 
           expectPage(progress, page, start.passId);
         }
 
-        // This actual Board authority trigger invalidates the retained vector while all targets remain readable.
+        // The publication policy trigger invalidates the retained vector while all targets remain readable.
         const invalidated = await native.pool.query(
-          'UPDATE content.board SET security_revision=security_revision+1 WHERE route=$1 AND board_id=$2',
-          [routeOf(native.board.id), native.board.id],
+          'UPDATE content.publication_policy SET security_revision=security_revision+1 WHERE route=$1 AND board_id=$2',
+          [routeOf(policyId), policyId],
         );
         expect(invalidated.rowCount).toBe(1);
         const stale = await command<HostedPublicationActivationProgress>(activate, {});

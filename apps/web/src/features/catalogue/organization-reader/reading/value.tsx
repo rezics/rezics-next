@@ -36,7 +36,7 @@ export function OrganizationValue({
     const id = part.value.content;
     const related = read.public.related;
     if (typeof id !== 'string' || !Object.hasOwn(related, id) || !related[id])
-      return <span>{m.people_biography_unreadable({}, o)}</span>;
+      return <span>{m.subject_relation_unavailable({}, o)}</span>;
     const target = pickText(related[id].labels, locale);
     return (
       <Link

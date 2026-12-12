@@ -98,11 +98,31 @@ export declare function CONTENT_EVENTS(): {
         mediaId: Type.TString;
         securityRevision: Type.TString;
     }>;
+    readonly 'com.rezics.content.manuscript.restricted.v1': Type.TObject<{
+        targetKind: Type.TLiteral<"manuscript">;
+        targetId: Type.TString;
+        securityRevision: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.restored.v1': Type.TObject<{
+        targetKind: Type.TLiteral<"manuscript">;
+        targetId: Type.TString;
+        securityRevision: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.erasure-requested.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        documentId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.erased.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        documentId: Type.TString;
+    }>;
     readonly 'com.rezics.content.moderation.appeal-created.v1': Type.TObject<{
         appealId: Type.TString;
+        partyRoute: Type.TInteger;
     }>;
     readonly 'com.rezics.content.moderation.appeal-resolved.v1': Type.TObject<{
         appealId: Type.TString;
+        partyRoute: Type.TInteger;
     }>;
     readonly 'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.TObject<{
         boardId: Type.TString;
@@ -168,13 +188,13 @@ export declare function CONTENT_EVENTS(): {
     }>;
     readonly 'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">, Type.TLiteral<"manuscript">]>;
         targetId: Type.TString;
         revisionId: Type.TOptional<Type.TString>;
     }>;
     readonly 'com.rezics.content.report-target.projected.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">, Type.TLiteral<"manuscript">]>;
         targetId: Type.TString;
     }>;
     readonly 'com.rezics.content.source_fence.taken_down.v1': Type.TObject<{

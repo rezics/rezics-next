@@ -2,6 +2,7 @@ import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { readAccount } from '../../src/access/account-data.ts';
+import { LifecycleDeniedError } from '../../src/access/contract/errors.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import {
   createAccountsWorkModule,
@@ -11,13 +12,16 @@ import {
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createInitiatorRestorer, DurableInitiatorUnavailableError } from '../../src/access/durable-initiator.ts';
 import type { LifecycleRequest } from '../../src/access/lifecycle.ts';
+import { IdempotencyConflictError } from '../../src/command/command.ts';
 import {
   createRealmMembership,
   readMembershipInitiator,
   RealmMembershipRoleError,
 } from '../../src/community/membership.ts';
 import { enqueueRealmJoin, enqueueRealmLeave, enqueueRealmRemoval } from '../../src/community/join.ts';
+import { banAccount, unbanAccount } from '../../src/community/ban.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
+import { createFollowCommands, removeMembershipFollow } from '../../src/library/follows.ts';
 import { accessCheck, type Access, type AccountActor } from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -110,6 +114,11 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
        VALUES ($1,$2,$3,NULL,'Realm','',$7,$4,$5,$6)`,
       [route, realmId, realmRevision, GLOBAL_CONTEXT, at, managerId, visibility],
     );
+    await connection.query(
+      `INSERT INTO access.resource_initialization (route, resource_id, resource_type, creator_id, initialized_at)
+       VALUES ($1, $2, 'community.realm', $3, $4)`,
+      [route, realmId, managerId, at],
+    );
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');
@@ -173,13 +182,16 @@ beforeAll(async () => {
     }),
   });
   roleReader = membership.roleReader;
-  runtime = await composeWork([createAccountsWorkModule({ realm: membership, access, authorize })], {
-    databaseUrl: url,
-    pool,
-    client,
-    env: { KERNEL_ROUTE_KEY: routeKey },
-    receiptKeys: testReceiptKeys(),
-  });
+  runtime = await composeWork(
+    [createAccountsWorkModule({ realm: membership, access, authorize, removeMembershipFollow })],
+    {
+      databaseUrl: url,
+      pool,
+      client,
+      env: { KERNEL_ROUTE_KEY: routeKey },
+      receiptKeys: testReceiptKeys(),
+    },
+  );
   await runtime.launch();
 }, 120_000);
 
@@ -555,6 +567,7 @@ test('leave commits a terminal slot so release completes, terminalize closes onl
     `wf:${leaveId}:publish`,
   );
   expect(leaveReplay.replayed).toBe(true);
+  expect(leaveReplay).not.toHaveProperty('banFollowRemoval');
   expect(leaveReplay.transactionId).toBe(interval[0]!.transaction_id);
   const releaseReplay = command(await ports().release({ ...held, key: `wf:${leaveId}:release` }));
   expect(releaseReplay.replayed).toBe(true);
@@ -667,10 +680,10 @@ function command(value: unknown): CommandResult {
   return value as CommandResult;
 }
 
-function ports() {
+function ports(removeFollow = removeMembershipFollow) {
   return createMembershipWorkPorts(
     { pool, env: { KERNEL_ROUTE_KEY: routeKey } },
-    { realm: membership, access, authorize },
+    { realm: membership, access, authorize, removeMembershipFollow: removeFollow },
   );
 }
 
@@ -977,6 +990,124 @@ test('a ban removal restores the moderator and needs their own realm:ban at the 
   }
   expect(await runSealed(installed, await removal())).toMatchObject({ status: 'completed' });
   expect(await memberRows(installed.realmId, installed.memberId)).toEqual([{ open: false }]);
+}, 120_000);
+
+test('a ban retries the exact published removal atomically and cannot clear a later join follow', async () => {
+  const installed = await install(0x2381, 'public');
+  const { realmId, memberId: accountId, managerId } = installed;
+  consent.set(accountId, scopes);
+  consent.set(managerId, scopes);
+  await admin.query(
+    `INSERT INTO access.resource_grant (route, resource_id, subject_id, action, valid, transaction_id)
+     VALUES ($1,$2,$3,'realm:ban','(,)',$3)`,
+    [installed.route, realmId, managerId],
+  );
+  const library = createFollowCommands({ pool, access });
+  const follow = (reservationId: string) =>
+    library.followForMembership({ accountId, realmId, stepKey: crypto.randomUUID() }, { realmId, reservationId });
+  const join = async () => {
+    const joined = await runSealed(installed, await accept(installed, accountId));
+    if (joined.status !== 'completed') throw new Error('Join did not complete');
+    expect((await follow(joined.reservationId))?.follow.reason).toBe('membership');
+    return joined.reservationId;
+  };
+  const state = async () =>
+    (
+      await admin.query(
+        `SELECT
+        (SELECT reservation_id FROM access.membership_inverse
+         WHERE account_id=$1 AND kind='realm' AND group_id=$2) AS reservation,
+        (SELECT reason FROM library.follow WHERE account_id=$1 AND target_id=$2) AS follow,
+        (SELECT count(*)::int FROM core.outbox WHERE type='com.rezics.library.follow.updated.v1'
+         AND subject=$1::text AND data->>'targetId'=$2::text) AS events`,
+        [accountId, realmId],
+      )
+    ).rows[0];
+
+  // Hold delivery after real ban acceptance, then lose the result of the native publication.
+  const reservationId = await join();
+  const principal = { kind: 'realm' as const, id: realmId };
+  const held = { accountId, principal, reservationId };
+  const pending = holdingClient();
+  const deps = (delivery: typeof client) => ({
+    pool,
+    access,
+    tokens,
+    clock: () => new Date(),
+    routeKey: Buffer.from(routeKey, 'base64url'),
+    workClient: async () => delivery,
+  });
+  const target = { realmId, accountId };
+  const manager = () => production.authenticate(pool, managerId, scopes);
+  const idempotencyKey = crypto.randomUUID();
+  const issueBan = async (delivery: typeof client) =>
+    banAccount(
+      deps(delivery),
+      await manager(),
+      { ...target, reason: 'Membership cleanup' },
+      { idempotencyKey, deadline: Date.now() + 30_000 },
+    );
+  const ban = await issueBan(pending.client);
+  const workflowId = ban.value.workflowId;
+  if (!workflowId) throw new Error('Missing removal workflow');
+  const { authorization } = accepted(pending, workflowId);
+  const input = {
+    kind: 'membership' as const,
+    principal,
+    memberAccountId: accountId,
+    role: null,
+    reservationId,
+    authorization,
+  };
+  const work = ports();
+  const published = await work.publish(
+    await work.authorize(authorization, input),
+    input,
+    held,
+    `wf:${workflowId}:publish`,
+  );
+  const terminal = await withConnection(pool, (connection) => membership.authority.readTerminal(connection, held));
+  if (!terminal) throw new Error('Missing terminal membership proof');
+  const removal = { publicationTransactionId: terminal.transactionId };
+  expect(published.banFollowRemoval).toEqual(removal);
+  expect(await memberRows(realmId, accountId)).toEqual([{ open: false }]);
+
+  // Neither a different transaction nor a failure after Library's DELETE can spend the reservation.
+  const release = { ...held, key: `wf:${workflowId}:release` };
+  await expect(work.release(release, { publicationTransactionId: ban.transactionId })).rejects.toBeInstanceOf(
+    LifecycleDeniedError,
+  );
+  const failing = ports(async (...args) => {
+    const event = await removeMembershipFollow(...args);
+    if (!event) throw new Error('Missing implied follow');
+    throw new Error('Interrupted after follow removal');
+  });
+  const redirected = { ...removal, realmId: newId(installed.route) };
+  await expect(failing.release(release, redirected)).rejects.toThrow('Interrupted after follow removal');
+  expect(await state()).toEqual({ reservation: reservationId, follow: 'membership', events: 1 });
+
+  // The registered worker replays publication and releases the inverse and implied follow together.
+  expect((await issueBan(client)).value.workflowId).toBe(workflowId);
+  const result = await client.retrieveWorkflow(workflowId).getResult();
+  expect(result).toEqual({ status: 'completed', accountId, reservationId });
+  expect(await state()).toEqual({ reservation: null, follow: null, events: 2 });
+  expect(await follow(reservationId)).toBeNull();
+  await expect(work.release(release, { publicationTransactionId: ban.transactionId })).rejects.toBeInstanceOf(
+    IdempotencyConflictError,
+  );
+
+  await unbanAccount(deps(client), await manager(), target, {
+    idempotencyKey: crypto.randomUUID(),
+    deadline: Date.now() + 30_000,
+  });
+  const successor = await join();
+  expect(successor).not.toBe(reservationId);
+  expect(command(await work.release(release, redirected)).replayed).toBe(true);
+  await expect(work.release({ ...release, key: crypto.randomUUID() }, removal)).rejects.toBeInstanceOf(
+    LifecycleDeniedError,
+  );
+  expect(await follow(reservationId)).toBeNull();
+  expect(await state()).toEqual({ reservation: successor, follow: 'membership', events: 3 });
 }, 120_000);
 
 test('a join accepted before a ban cannot publish membership when delivered later or repeated', async () => {

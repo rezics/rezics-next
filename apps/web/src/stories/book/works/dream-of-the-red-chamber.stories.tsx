@@ -8,6 +8,7 @@ import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
+import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
@@ -271,7 +272,8 @@ export const ReaderQuestions: Story = {
     const canvas = within(context.canvasElement);
     const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     const entry = within(community).getByRole('link', { name: m.subject_questions() });
-    const overviewHref = entry.getAttribute('href')!.replace(/\/questions$/, '');
+    const overviewHref = new URL(entry.getAttribute('href')!, document.baseURI);
+    overviewHref.pathname = overviewHref.pathname.replace(/\/questions$/, '');
     entry.focus();
     await userEvent.keyboard('{Enter}');
     const questions = await canvas.findByRole('region', { name: m.subject_questions() });
@@ -282,13 +284,14 @@ export const ReaderQuestions: Story = {
     const discussion = within(frame.querySelector('header')!).getByRole('link', { name: m.subject_discussion() });
     await expect(discussion).toBeVisible();
     await expect(title).toBeVisible();
-    await expect(title).toHaveAttribute('href', overviewHref);
-    await expect(discussion).toHaveAttribute('href', `${title.getAttribute('href')}/discussion`);
+    // Router links may expose Unicode, while plain anchors serialize the same URL with escaped path segments.
+    await expect(title).toHaveProperty('href', overviewHref.href);
+    await expect(discussion).toHaveProperty('href', `${overviewHref.href}/discussion`);
     await expect(frame.querySelector('[data-slot="view-tabs"]')).not.toBeVisible();
     await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
-    const toggle = frame.querySelector('summary')!;
-    toggle.focus();
-    await userEvent.keyboard('{Enter}');
+    const tools = frame.querySelector<HTMLDetailsElement>('details[data-slot="subject-tools"]')!;
+    const toggle = tools.querySelector('summary')!;
+    await toggleSubjectDisclosure(toggle, true);
     const views = within(frame).getByRole('navigation', { name: m.subject_views() });
     await expect(within(views).queryByRole('link', { current: 'page' })).toBeNull();
     await expect(views.querySelector('a[href$="/questions"]')).toBeNull();
@@ -302,14 +305,19 @@ export const ReaderQuestions: Story = {
     );
     const name = 'Which chapter introduces the Grand View Garden?';
     const opening = within(questions).getByRole('link', { name });
+    const rows = questions.querySelectorAll('[data-feed-kind="question"]');
+    await expect(rows).toHaveLength(3);
+    await expect(rows[1]).toContainElement(opening);
     const origin = new URL(opening.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
     await expect(origin).toMatch(/\/questions#subject-question-/);
     await userEvent.click(opening);
     const back = await canvas.findByRole('link', { name: m.subject_connections_return() });
-    await expect(back).toHaveAttribute('href', origin);
+    await expect(back).toHaveProperty('href', new URL(origin, document.baseURI).href);
     await userEvent.click(back);
     const returned = await canvas.findByRole('region', { name: m.subject_questions() });
-    await expect(within(returned).getByRole('link', { name })).toBeVisible();
+    const originalRow = within(returned).getByRole('link', { name });
+    await expect(originalRow).toBeVisible();
+    await waitFor(() => expect(originalRow).toHaveFocus());
   },
 };
 

@@ -4,20 +4,25 @@ import { registerRealmMembershipReconciliation } from './realm-membership-transi
 import { registerOrganizationCloseWork } from './organization-close-work.ts';
 import { registerOperatorFenceWork } from './operator-fence-work.ts';
 import { registerSessionRevocationWork, type CommittedSessionRevocationWorkflow } from './session-revocation-work.ts';
-import type { MembershipWorkInput, MembershipWorkResult, MembershipWorkflowPorts } from '@rezics/auth-contract';
+import type {
+  MembershipWorkInput,
+  MembershipWorkPublication,
+  MembershipWorkResult,
+  MembershipWorkflowPorts,
+} from '@rezics/auth-contract';
 import {
   MEMBERSHIP_WORKFLOW_NAME,
   isMembershipAuthorizationReference,
   registerMembershipWorkflows,
 } from '@rezics/auth/membership-workflows';
 import canonicalize from 'canonicalize';
-import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { accountsWorkModule as writeRateExpiryWorkModule } from './write-rate-expiry.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
 import {
   createMembershipInverseCommands,
+  type RemoveMembershipFollow,
   type RealmMembershipAuthority,
   type MembershipReservation,
 } from './membership-inverse.ts';
@@ -72,7 +77,7 @@ export type RealmMembershipCommands = {
     input: Extract<MembershipWorkInput, { kind: 'membership' }>,
     reservation: MembershipReservation,
     key: string,
-  ): Promise<unknown>;
+  ): Promise<MembershipWorkPublication>;
   terminalize(reservation: MembershipReservation, key: string): Promise<unknown>;
 };
 type MembershipWorkContext = Pick<WorkContext, 'pool' | 'env'>;
@@ -80,7 +85,7 @@ type Options = {
   authorize?: MembershipAuthorization;
   access?: Access;
   realm?: RealmMembershipCommands;
-  removeMembershipFollow?: (tx: CommandTransaction, accountId: string, realmId: string) => Promise<CommandEvent | null>;
+  removeMembershipFollow?: RemoveMembershipFollow;
   sessionRevocation?: CommittedSessionRevocationWorkflow;
 };
 
@@ -247,10 +252,7 @@ function membershipWorkPorts(
       if (!removal) return inverse.release(input);
       const removeFollow = options.removeMembershipFollow;
       if (!removeFollow) throw new RealmMembershipUnavailableError();
-      return inverse.release(input, {
-        ...removal,
-        removeFollow: (tx) => removeFollow(tx, input.accountId, removal.realmId),
-      });
+      return inverse.release(input, { publicationTransactionId: removal.publicationTransactionId, removeFollow });
     },
   };
 }

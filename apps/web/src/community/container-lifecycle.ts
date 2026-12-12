@@ -44,7 +44,7 @@ export type LifecycleDestination =
 export type ContainerLifecycleAdapter = Readonly<{
   read: (target: ContainerTarget, observedContextId?: string | null) => Promise<LifecycleRead>;
   change: (intent: LifecycleIntent) => Promise<LifecycleResult>;
-  /** Independently rechecks current container read and live Context read, including publication where needed. */
+  /** Independently rechecks the current Realm and, when configured, its selected Context. */
   destination: (
     target: ContainerTarget,
     contextId: string | null,

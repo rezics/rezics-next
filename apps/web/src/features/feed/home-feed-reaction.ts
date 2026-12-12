@@ -1,5 +1,5 @@
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
-import { voteKinds } from '@rezics/ui/reactions';
+import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
 import type { FeedReaction } from './vote-control';
 
 type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
@@ -8,7 +8,6 @@ type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
 type ReactionRow = Extract<FeedItem, { destination: { kind: 'thread' | 'post' } }>;
 export const homeNativeReactionAdviceInstalled: 'reactionAdvice' extends keyof ReactionRow['summary'] ? true : false =
   true;
-const isVoteKind = (value: unknown): value is (typeof voteKinds)[number] => voteKinds.some((kind) => kind === value);
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
@@ -44,12 +43,12 @@ export function homeFeedReaction(
       target: { kind: 'subject', id },
       counts: complete ? counts.values : {},
       completeCounts: complete,
-      value: member && isVoteKind(viewer.kind) ? viewer.kind : null,
+      value: member && isEnabledContentVote(viewer.kind) ? viewer.kind : null,
       ...(input.origin ? { reactionOrigin: input.origin } : {}),
       sourceWatermark: complete ? counts.asOf : null,
       personalReady: guest || (member && action === 'allowed'),
       signInAllowed: guest,
-      allowedKinds: action === 'denied' ? [] : [...voteKinds],
+      allowedKinds: action === 'denied' ? [] : ENABLED_CONTENT_VOTES,
       optimistic: false,
       settleWithRead: false,
       allowDiscard: true,
@@ -111,7 +110,7 @@ function nativeAdvice(
     return { personalReady: !input.signedIn, signInAllowed: !input.signedIn };
   if (advice.state !== 'current' || !input.signedIn || Object.keys(advice).length !== 3) return unavailable;
   const allowed = advice.allowed;
-  if (!Array.isArray(allowed) || !allowed.every(isVoteKind) || new Set(allowed).size !== allowed.length)
+  if (!Array.isArray(allowed) || !allowed.every(isEnabledContentVote) || new Set(allowed).size !== allowed.length)
     return unavailable;
   return {
     personalReady: allowed.length > 0,

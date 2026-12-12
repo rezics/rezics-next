@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView } from '../open-view';
+import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
 import { animeWorkRatingSources } from '../../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
@@ -161,10 +161,11 @@ export const Series: Story = {
       'href',
       subjectHref(animeCharacter, locale).href,
     );
-    const passage = slot('summary-disclosure') as HTMLElement;
+    const passage = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
     const synopsis = within(passage);
-    const preview = passage.querySelector('[data-disclosure-preview]');
-    const thirdParagraph = synopsis.getByText(/The first season follows a year of departures and reunions/);
+    const preview = () => passage.querySelector('[data-disclosure-preview]');
+    // The expanded document installs new block nodes. Always inspect the currently mounted paragraph.
+    const thirdParagraph = () => synopsis.getByText(/The first season follows a year of departures and reunions/);
     const more = synopsis.getByText(m.subject_summary_expand());
     const toggle = more.closest('summary')!;
     const evidence = () =>
@@ -176,24 +177,22 @@ export const Series: Story = {
     const { id: documentId, candidateId, digest } = animeSynopsisDocument();
     const selection = { documentId, candidateId, digest, locale, focus: 'evidence' };
     await expect(more).toBeVisible();
-    await expect(preview).toBeVisible();
-    await expect(thirdParagraph).not.toBeVisible();
+    await expect(preview()).toBeVisible();
+    await expect(thirdParagraph()).not.toBeVisible();
     await expect(evidence()).toBeVisible();
     await expect(returnSelection()).toMatchObject(selection);
     await expect(returnSelection()?.expanded).toBeUndefined();
-    await userEvent.click(toggle);
+    await toggleSubjectDisclosure(toggle, true);
     await waitFor(() => expect(returnSelection()).toMatchObject({ ...selection, expanded: true }));
-    await expect(toggle).toHaveFocus();
     await expect(synopsis.getByText(m.subject_summary_collapse())).toBeVisible();
-    await expect(preview).not.toBeVisible();
-    await expect(thirdParagraph).toBeVisible();
-    await userEvent.keyboard('{Enter}');
+    await expect(preview()).not.toBeVisible();
+    await waitFor(() => expect(thirdParagraph()).toBeVisible());
+    await toggleSubjectDisclosure(toggle, false);
     await waitFor(() => expect(returnSelection()?.expanded).toBeUndefined());
     await expect(returnSelection()).toMatchObject(selection);
-    await expect(toggle).toHaveFocus();
     await expect(more).toBeVisible();
-    await expect(preview).toBeVisible();
-    await expect(thirdParagraph).not.toBeVisible();
+    await expect(preview()).toBeVisible();
+    await expect(thirdParagraph()).not.toBeVisible();
 
     const episodes = canvasElement.querySelector('[data-screen-episode-list]')!;
     const metadata = slot('screen-metadata')!;
@@ -236,7 +235,9 @@ export const FilmInteractions: Story = {
     const coverViewer = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
       name: animeSpecial.label,
     });
-    await expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible();
+    await waitFor(() =>
+      expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible(),
+    );
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
     await waitFor(() => expect(showCover).toHaveFocus());
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;

@@ -79,6 +79,10 @@ export async function currentAcceptance(
   return row ?? null;
 }
 
+function readSlotHead(tx: CommandTransaction, subject: string, slot: string) {
+  return readSlotOperation.run(tx, { route: routeOf(subject)!, subject_id: subject, slot_id: slot });
+}
+
 export async function resolveSlot(
   tx: CommandTransaction,
   subject: string,
@@ -86,8 +90,7 @@ export async function resolveSlot(
   context = GLOBAL_CONTEXT,
   slot = slotId(subject, property),
 ) {
-  const route = routeOf(subject)!;
-  const last = await readSlotOperation.run(tx, { route, subject_id: subject, slot_id: slot });
+  const last = await readSlotHead(tx, subject, slot);
   return resolveSlotAtHead(tx, subject, property, context, slot, last);
 }
 
@@ -218,7 +221,9 @@ async function omitHidden(tx: CommandTransaction, subject: string, facts: FactRo
   return facts.filter((fact) => fact.statement_id === null || !gone.has(`${subject}\n${fact.statement_id}`));
 }
 
-async function readSlotView(
+type SlotView = { facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' };
+
+async function readContextSlot(
   tx: CommandTransaction,
   subject: string,
   property: string,
@@ -226,20 +231,19 @@ async function readSlotView(
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
   slot: string,
   head: SlotHead | null,
-): Promise<{ facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' }> {
-  if (context === GLOBAL_CONTEXT) return { facts: await globalSlotView(tx, subject, property, slot, head) };
-
+  purpose: 'display' | 'effective',
+): Promise<SlotView> {
   const state = await resolveSlotAtHead(tx, subject, property, context, slot, head);
-  if (!state.expanded) {
-    if (defaults[property] === 'suppress') return { facts: [], resolution: 'suppressed' };
-    return { facts: state.compact.map((candidate) => candidateFact(property, candidate)) };
-  }
-  if (state.adoption?.mode === 'suppress' || (!state.adoption && defaults[property] === 'suppress'))
-    return { facts: [], resolution: 'suppressed' };
+  if ((state.adoption?.mode ?? defaults[property]) === 'suppress') return { facts: [], resolution: 'suppressed' };
+  if (!state.expanded) return { facts: state.compact.map((candidate) => candidateFact(property, candidate)) };
   if (state.adoption?.mode === 'replace')
     return { facts: await selectionFacts(tx, subject, property, state.adoption.selection) };
 
-  const global = await globalSlotView(tx, subject, property, slot, head);
+  // Choose the input before local rejection. Display history can outlive the entire selection.
+  const global =
+    purpose === 'display'
+      ? await globalSlotView(tx, subject, property, slot, head)
+      : (await currentGlobalSelection(tx, subject, property, slot)).facts;
   if (!global.length) return { facts: global };
   const inherited: FactRow[] = [];
   for (const fact of global) {
@@ -257,8 +261,12 @@ async function disclosedSlotView(
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
   slot: string,
   head: SlotHead | null,
-): Promise<{ facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' }> {
-  const view = await readSlotView(tx, subject, property, context, defaults, slot, head);
+  purpose: 'display' | 'effective',
+): Promise<SlotView> {
+  const view =
+    context === GLOBAL_CONTEXT
+      ? { facts: await globalSlotView(tx, subject, property, slot, head) }
+      : await readContextSlot(tx, subject, property, context, defaults, slot, head, purpose);
   const facts = await omitHidden(tx, subject, view.facts);
   await collectSemanticRecordFacts(tx, subject, facts);
   return { ...view, facts };
@@ -272,11 +280,11 @@ export async function slotView(
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>> = {},
   slot = slotId(subject, property),
 ) {
-  const head = await readSlotOperation.run(tx, { route: routeOf(subject)!, subject_id: subject, slot_id: slot });
-  return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
+  const head = await readSlotHead(tx, subject, slot);
+  return disclosedSlotView(tx, subject, property, context, defaults, slot, head, 'display');
 }
 
-type PropertySlotViews = Map<string, Awaited<ReturnType<typeof slotView>>>;
+type PropertySlotViews = Map<string, SlotView>;
 
 /** All declared scalar slots share one indexed head read on the same subject snapshot. */
 export async function propertySlotViews(
@@ -302,7 +310,7 @@ export async function propertySlotViews(
   for (const { property, slot } of slots) {
     views.set(
       property,
-      await disclosedSlotView(tx, subject, property, context, defaults, slot, heads.get(slot) ?? null),
+      await disclosedSlotView(tx, subject, property, context, defaults, slot, heads.get(slot) ?? null, 'display'),
     );
   }
   return views;
@@ -635,44 +643,13 @@ export async function effectiveSlotFacts(
   context = GLOBAL_CONTEXT,
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>> = {},
   slot = slotId(subject, property),
-): Promise<{ facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' }> {
+): Promise<SlotView> {
   if (context === GLOBAL_CONTEXT) {
     const { facts } = await effectiveGlobalSlotFacts(tx, subject, property, slot);
     return { facts };
   }
-
-  const state = await resolveSlot(tx, subject, property, context, slot);
-  let facts: FactRow[];
-  let resolution: 'unresolved' | 'suppressed' | undefined;
-  if (!state.expanded) {
-    if (defaults[property] === 'suppress') {
-      facts = [];
-      resolution = 'suppressed';
-    } else {
-      facts = state.compact.map((candidate) => candidateFact(property, candidate));
-    }
-  } else if (state.adoption?.mode === 'suppress' || (!state.adoption && defaults[property] === 'suppress')) {
-    facts = [];
-    resolution = 'suppressed';
-  } else if (state.adoption?.mode === 'replace') {
-    facts = await selectionFacts(tx, subject, property, state.adoption.selection);
-  } else {
-    const global = (await currentGlobalSelection(tx, subject, property, slot)).facts;
-    if (!global.length) {
-      facts = global;
-    } else {
-      facts = [];
-      for (const fact of global) {
-        const decision = await currentAcceptance(tx, subject, fact.statement_id!, context);
-        if (decision?.verdict !== 'reject') facts.push(fact);
-      }
-      if (!facts.length) resolution = 'unresolved';
-    }
-  }
-
-  const visible = await omitHidden(tx, subject, facts);
-  await collectSemanticRecordFacts(tx, subject, visible);
-  return { facts: visible, ...(resolution === undefined ? {} : { resolution }) };
+  const head = await readSlotHead(tx, subject, slot);
+  return disclosedSlotView(tx, subject, property, context, defaults, slot, head, 'effective');
 }
 
 /** Insert-CAS: collision with an already written head never overwrites history. */

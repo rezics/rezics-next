@@ -1,11 +1,16 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import * as v from 'valibot';
 import { createKernelClient } from '@rezics/client';
 import type { HostedOutlineWindowNative, HostedOwnedBook } from '../src/studio/hosted-contract';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import { HostedReleasePreparationVisit, type ReleaseTransport } from '../src/studio/hosted-release-preparation';
 import { createReleaseCommand } from '../src/studio/hosted-release-preparation-native';
-import type { ReleaseProgress, ReleaseRequest } from '../src/studio/hosted-release-preparation-contract';
+import {
+  releaseRequest,
+  type ReleaseProgress,
+  type ReleaseRequest,
+} from '../src/studio/hosted-release-preparation-contract';
 import { releaseCopy } from '../src/studio/hosted-release-preparation-copy';
 import { releaseSelectionCopy } from '../src/studio/hosted-release-selection-copy';
 import { installPostReadingDom } from './post-reading-dom';
@@ -91,7 +96,22 @@ function progress(
     candidateReady: false,
   };
 }
-function pages(): HostedOutlineWindowNative {
+const original: HostedOwnedBook = {
+  viewer: owner.viewer,
+  scope: owner.scope,
+  item: {
+    catalogueId: id(1),
+    threadId: null,
+    documentRevisionId: id(3),
+    headRevisionId: id(4),
+    publicationId: id(5),
+    title: 'Field notes',
+    visibility: 'published',
+    createdAt: owner.item.createdAt,
+  },
+};
+
+function pages(book: HostedOwnedBook = owner): HostedOutlineWindowNative {
   return {
     readOutlineWindow: mock(async ({ revision, cursor }) => ({
       ok: true,
@@ -129,7 +149,10 @@ function pages(): HostedOutlineWindowNative {
                   position: 2,
                   availability: 'available',
                   title: 'The quiet bay',
-                  target: { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
+                  target:
+                    book.item.threadId === null
+                      ? { catalogueId: id(1), documentId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) }
+                      : { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
                 },
               ],
         nextCursor: cursor === null ? 'exact-page-two' : null,
@@ -145,7 +168,7 @@ test('author adds two exact pages, replays the identical lost batch and explicit
   let lost = false;
   const receipts = new Map<string, ReleaseProgress>();
   const native: ReleaseTransport = {
-    readOwn: mock(async () => ({ ok: true, value: owner })),
+    readOwn: mock(async () => ({ ok: true, value: original })),
     command: createReleaseCommand(
       createKernelClient('https://kernel.test', {
         fetch: (async (input, init) => {
@@ -184,9 +207,9 @@ test('author adds two exact pages, replays the identical lost batch and explicit
       }),
     ),
   };
-  const selectionNative = pages();
+  const selectionNative = pages(original);
   const visit = new HostedReleasePreparationVisit({
-    owner,
+    owner: original,
     source: session().source,
     csrfToken: 'csrf',
     locale: 'en',
@@ -258,9 +281,13 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     expect(getByText(chapter.closest('li')!, 'fr')).toBeDefined();
     expect(getByText(chapter.closest('li')!, `Pinned version: ${id(72)}`)).toBeDefined();
     expect(getByText(unlabelled.closest('li')!, copy.unlabelledLanguage)).toBeDefined();
+    expect(getByText(chapter.closest('li')!, 'Post ID')).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, 'Manuscript ID')).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, id(74))).toBeDefined();
     expect(unavailable.getAttribute('aria-disabled')).toBe('true');
     expect(unavailable.closest('li')!.textContent).not.toContain(copy.defaultLanguage);
     await act(async () => user.click(chapter));
+    await act(async () => user.click(unlabelled));
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(3);
     await act(async () => {
@@ -269,18 +296,18 @@ test('author adds two exact pages, replays the identical lost batch and explicit
         expect(visit.snapshot()).toMatchObject({
           phase: 'selecting',
           selection: { occurrenceIds: [] },
-          progress: { stage: { inputCount: '2' } },
+          progress: { stage: { inputCount: '3' } },
         }),
       );
     });
-    expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61)]);
+    expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61), id(63)]);
     await act(async () => getByRole(container, 'button', { name: copy.freeze }).click());
     expect(calls.at(-1)!.url).toEndWith(':freezeSelection');
     expect(calls.at(-1)!.body).toEqual({});
     expect(visit.snapshot()).toMatchObject({ phase: 'paused', selection: null });
     expect(queryByRole(container, 'checkbox')).toBeNull();
     expect(queryByRole(container, 'button', { name: /publish|activate/i })).toBeNull();
-    expect(owner.item.publicationId).toBe(id(5));
+    expect(original.item.publicationId).toBe(id(5));
     expect(selectionNative.readOutlineWindow).toHaveBeenCalledWith(
       {
         revision: { catalogueId: id(1), revisionId: id(4), kind: 'structure', sourceRevisionId: null },
@@ -408,7 +435,11 @@ test('reload resumes the same selected stage and adds another exact outline page
   firstVisit.choosePlacement(id(60));
   await firstVisit.appendSelection();
   expect(inputCount).toBe(1);
-  const retainedStageId = firstVisit.snapshot().kind === 'active' ? firstVisit.snapshot().stageId! : '';
+  const retained = firstVisit.snapshot();
+  if (retained.kind !== 'active' || !retained.stageId) throw new Error('Missing acknowledged selection stage');
+  expect(retained.phase).toBe('selecting');
+  const retainedStageId = retained.stageId;
+  expect(retainedStageId).toBe(stageId);
   firstVisit.dispose();
 
   const resumed = new HostedReleasePreparationVisit({
@@ -499,9 +530,10 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
     stageId,
     expectedViewer: owner.viewer,
     expectedMode: 'selection',
-    idempotencyKey: 'exact-batch',
+    idempotencyKey: crypto.randomUUID(),
     body: { batchId: id(50), occurrenceIds: [id(61)] },
   };
+  expect(v.is(releaseRequest, request)).toBe(true);
   const good = {
     ...progress(stageId, '1'),
     batch: { replayed: true, inputVersion: '1', firstInputPosition: '0', itemCount: 1 },
@@ -555,8 +587,8 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
     visit.dispose();
   }
   const identity = session();
-  let release!: (result: { ok: true; value: ReleaseProgress }) => void;
-  let signal!: AbortSignal;
+  const dispatched = Promise.withResolvers<{ signal: AbortSignal; stageId: string }>();
+  const response = Promise.withResolvers<{ ok: true; value: ReleaseProgress }>();
   const visit = new HostedReleasePreparationVisit({
     owner,
     source: identity.source,
@@ -567,10 +599,9 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
       readOwn: async () => ({ ok: true, value: owner }),
       command: async (input, requestSignal) => {
         if (input.kind === 'start') return { ok: true, value: progress(input.stageId) };
-        signal = requestSignal;
-        return new Promise((resolve) => {
-          release = resolve;
-        });
+        expect(input.kind).toBe('append');
+        dispatched.resolve({ signal: requestSignal, stageId: input.stageId });
+        return response.promise;
       },
     },
   });
@@ -578,11 +609,34 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
   await visit.start('selection');
   visit.choosePlacement(id(60));
   const appending = visit.appendSelection();
-  // The routed batch ID is prepared asynchronously before transport dispatch.
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const { signal, stageId: pendingStage } = await dispatched.promise;
+  expect(signal.aborted).toBe(false);
   identity.replace();
   expect(signal.aborted).toBe(true);
-  release({ ok: true, value: good });
+  response.resolve({ ok: true, value: { ...progress(pendingStage, '1'), batch: good.batch } });
   await appending;
   expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'session' });
+});
+
+test('resuming an original selection discards a replaced owner epoch before reading chapter names', async () => {
+  const selectionNative = pages(original);
+  const visit = new HostedReleasePreparationVisit({
+    owner: original,
+    source: session().source,
+    csrfToken: 'csrf',
+    locale: 'en',
+    stageId: id(40),
+    selectionNative,
+    native: {
+      readOwn: async () => ({ ok: true, value: { ...original, viewer: { ...original.viewer, authnEpoch: 3 } } }),
+      command: async () => ({ ok: true, value: progress(id(40)) }),
+    },
+  });
+  try {
+    await visit.readProgress();
+    expect(selectionNative.readOutlineWindow).not.toHaveBeenCalled();
+    expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'denied' });
+  } finally {
+    visit.dispose();
+  }
 });

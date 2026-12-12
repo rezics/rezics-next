@@ -5,6 +5,7 @@ import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
 import { isPublicationScopeId } from '../../threads/publication-scope';
+import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 
 const limit = 20;
@@ -14,6 +15,7 @@ export type RealmDiscussionPage =
       state: 'ready';
       realmId: string;
       realmTitle: string;
+      hasCatalogue: boolean;
       pinnedThreads: ReturnType<typeof project>[];
       threads: ReturnType<typeof project>[];
       next: PublicationThreadsResponse['next'];
@@ -122,6 +124,7 @@ export async function readRealmDiscussions(
       state: 'ready',
       realmId,
       realmTitle: realm.title,
+      hasCatalogue: isRealmContextId(realm.contextId),
       pinnedThreads,
       threads,
       next: page.next,

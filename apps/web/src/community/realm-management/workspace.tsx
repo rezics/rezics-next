@@ -22,6 +22,7 @@ import { m } from '../../paraglide/messages.js';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { CommunityQueueLinks, useCommunityModerationAdvice } from '../../moderation/community/entry';
+import { hasRealmCatalogue } from '../realm-context';
 import { CommunityAvatar } from '../community-presentation-parts';
 import { ContainerLifecyclePanel } from '../container-lifecycle-controls';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -110,9 +111,14 @@ export function RealmManagement({
   const discussions = active && advice.discussionRealmId === realm.id;
   const head = realm.nativeSource?.realm.headRevisionId;
   const schedule = realm.readingSchedule;
-  const allowed = permittedSections({ manage, bans, reports, discussions }, Boolean(head && schedule));
+  const allowed = permittedSections(
+    { manage, bans, reports, discussions },
+    Boolean(head && schedule),
+    hasRealmCatalogue(realm),
+  );
   const requested = search.section ?? 'overview';
   const selected = allowed.find((section) => section === requested);
+  const needsCatalogue = manage && requested === 'publishing' && realm.continuity?.contextId === null;
   const from = managementOrigin(search.from, realm, locale);
   const home = realmReturnPath(realm, locale);
   const navigate = useNavigate();
@@ -326,7 +332,13 @@ export function RealmManagement({
           </div>
         </ShellContextNavigation>
       )}
-      {!selected && !recovering && (
+      {needsCatalogue && (
+        <div className="space-y-3">
+          <p role="status">{m.realm_catalogue_not_configured()}</p>
+          {sectionLink('settings')}
+        </div>
+      )}
+      {!selected && !recovering && !needsCatalogue && (
         <div className="space-y-3">
           <p role="status">
             {restriction === 'removed'

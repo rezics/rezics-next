@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import type { DocumentSnapshot } from '@rezics/document';
+import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import type { CommunityPollInput } from '../../src/content/community-poll-store.ts';
 import type { NativePostRevisionPage } from '../../src/content/history-page.ts';
 import type { CommunityPresentation } from '../../src/content/community-presentation-model.ts';
 import type { CommandOutcome, CommandTransaction } from '../../src/command/command.ts';
@@ -30,13 +31,20 @@ import * as reportEffect from '../../src/content/report-effect.ts';
 import * as imageJob from '../../src/content/image-job.ts';
 import * as collectionJob from '../../src/content/collection-job.ts';
 import * as erasureJob from '../../src/content/erasure-job.ts';
+import type { ZoneImageAccess } from '../../src/content/zone-presentation-media.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
 import type { DownloadContext } from '../../src/content/media-download.ts';
 import type { TurnstileVerifier } from '../../src/content/turnstile.ts';
 import type * as model from '../../src/content/model.ts';
 import type { ImportedSource, Rights } from '../../src/content/imported-contract.ts';
 import type { Kernel } from '../../src/http/kernel.ts';
-import { MediaReservationInputSchema, RealmMediaReservationInputSchema } from '../../src/content/schemas.ts';
+import {
+  MediaReservationInputSchema,
+  RealmMediaReservationInputSchema,
+  ReportInputSchema,
+  ThreadInputSchema,
+  ZoneMediaReservationInputSchema,
+} from '../../src/content/schemas.ts';
 import { ProblemError, problemResponse, problemSchema, withAppliedCommandEffect } from '../../src/http/problem.ts';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -49,6 +57,11 @@ type Command<I, V, D = commands.ContentCommandDependencies, C = model.RequestCon
   context: C,
 ) => Promise<CommandOutcome<V>>;
 type Ids = Readonly<{ threadId: string; itemId: string; revisionId: string }>;
+type RealmRulesOpening = Readonly<{
+  rules: { realmId: string; expectedHead: string };
+  title: string;
+  body: unknown;
+}>;
 type ModerationValue = Readonly<{ targetId: string; securityRevision: string }>;
 type ReadItemFields = Omit<model.ItemView, 'availability' | 'body' | 'sha256'>;
 type AvailableReadPayload = Readonly<{ availability: 'available'; body: DocumentSnapshot; sha256: string }>;
@@ -75,7 +88,7 @@ function publishedSignatures(): void {
   same<
     Equal<
       typeof commands.createThread,
-      Command<(model.ThreadInput | model.RealmSubjectThreadInput) & Readonly<{ mediaIds?: readonly string[] }>, Ids>
+      Command<(model.ThreadInput & Readonly<{ mediaIds?: readonly string[] }>) | RealmRulesOpening, Ids>
     >
   >();
   same<Equal<typeof commands.createPost, Command<model.PostInput, Ids>>>();
@@ -97,7 +110,7 @@ function publishedSignatures(): void {
       (
         deps: reads.ContentReadDependencies,
         id: string,
-        context: model.ReadContext,
+        context: model.ReadContext & { authorRealmId?: string },
         retain?: reads.RetainContentRead<reads.ThreadView>,
       ) => Promise<model.Anchored<reads.ThreadView | null>>
     >
@@ -138,7 +151,7 @@ function publishedSignatures(): void {
         context: model.ReadContext,
         cursor?: string,
         limit?: number,
-        options?: { limitBodyBytes?: boolean },
+        options?: { limitBodyBytes?: boolean | undefined },
       ) => Promise<NativePostRevisionPage>
     >
   >();
@@ -255,6 +268,7 @@ function publishedSignatures(): void {
         deps: reports.ReportDependencies,
         id: string,
         context: model.ReadContext,
+        ownOnly?: boolean,
       ) => Promise<model.Anchored<reports.ReportView | null>>
     >
   >();
@@ -366,6 +380,7 @@ function publishedModels(): void {
         pool: Pool;
         access: Access;
         realmParticipation?: RealmParticipationCheck;
+        zoneImages?: ZoneImageAccess;
         clock: () => Date;
         deadlineNow?: () => number;
         downloadContext?: DownloadContext;
@@ -397,14 +412,18 @@ function publishedModels(): void {
     Equal<
       model.ThreadInput,
       Readonly<{
+        placeId: string;
+        kind?: 'discussion' | 'review';
+        question?: true;
+        subjectId?: string;
+        subjectIds?: readonly string[];
         title: string;
         body: unknown;
         licence: string;
-        subjectIds: readonly string[];
-        boardId: string;
         visibility: 'published' | 'draft' | 'protected';
-        kind?: 'discussion' | 'review';
         voteCitation?: model.ReviewVoteCitation;
+        voteCitations?: model.ReviewVoteCitation[];
+        poll?: CommunityPollInput;
       }>
     >
   >();
@@ -438,6 +457,7 @@ function publishedModels(): void {
         mediaIds?: readonly string[];
         expectedRevisionId?: string | null;
         voteCitation?: model.ReviewVoteCitation;
+        voteCitations?: model.ReviewVoteCitation[];
       }>
     >
   >();
@@ -467,6 +487,7 @@ function publishedModels(): void {
         sha256: string;
         mediaIds: readonly string[];
         voteCitation: model.ReviewVoteCitation | null;
+        voteCitations?: model.ReviewVoteCitation[];
       }>
     >
   >();
@@ -487,6 +508,7 @@ function publishedModels(): void {
         sha256: string;
         mediaIds: readonly string[];
         voteCitation: model.ReviewVoteCitation | null;
+        voteCitations?: model.ReviewVoteCitation[];
       }>
     >
   >();
@@ -498,10 +520,13 @@ function publishedModels(): void {
         route: number;
         authorId: string;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly string[];
         boardId: string;
+        placeId: string;
         visibility: model.Visibility;
         securityRevision: string;
         availability: model.Availability;
@@ -556,7 +581,7 @@ function publishedModels(): void {
     >
   >();
   same<Equal<reads.ThreadView, Omit<model.ThreadView, 'firstPost'> & Readonly<{ firstPost: reads.PostEntry }>>>();
-  same<Equal<media.NewThreadMediaTarget, Readonly<{ thread: Resource; boardId: string }>>>();
+  same<Equal<media.NewThreadMediaTarget, Resource>>();
   same<Equal<moderation.ModerationValue, ModerationValue>>();
   same<Equal<keyof model.ItemView, keyof model.ItemMetadata | 'revisionId' | 'body'>>();
   same<
@@ -570,7 +595,15 @@ function publishedModels(): void {
   same<
     Equal<
       board.BoardCandidate,
-      Readonly<{ id: string; boardId: string; createdAt: string; epoch: number; position: bigint }>
+      Readonly<{
+        id: string;
+        boardId: string;
+        createdAt: string;
+        epoch: number;
+        position: bigint;
+        publishedAt?: string;
+        question?: true;
+      }>
     >
   >();
   same<
@@ -618,11 +651,21 @@ function publishedModels(): void {
     | Readonly<{ body: null; availability: 'erased' }>;
   same<Equal<Body<model.ItemView>, AuthoredBody>>();
   same<Equal<Body<model.RevisionView>, AuthoredBody>>();
+  type BrowserImagePurpose =
+    | 'post-image'
+    | 'knowledge-image'
+    | 'manuscript-image'
+    | 'avatar'
+    | 'realm-icon'
+    | 'realm-banner'
+    | 'zone-avatar'
+    | 'zone-header-artwork';
+  same<Equal<media.MediaPurpose, BrowserImagePurpose | 'cover'>>();
   same<
     Equal<
       media.MediaReservationInput,
       Readonly<{
-        purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+        purpose: BrowserImagePurpose;
         mediaType: string;
         byteCount: number;
         sha256?: string;
@@ -631,13 +674,13 @@ function publishedModels(): void {
           | Readonly<{ containerId: string; newThread?: never }>
           | Readonly<{
               purpose: 'post-image';
-              newThread: Readonly<{ boardId: string; idempotencyKey: string }>;
+              newThread: Readonly<{ placeId: string; subjectId?: string; idempotencyKey: string }>;
               containerId?: never;
             }>
         )
     >
   >();
-  // Native reservation serves both routes; the generic HTTP input keeps its narrower purposes.
+  // The generic HTTP input excludes route-owned Realm and Zone purposes and imported covers.
   type ImageMediaType = 'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp';
   type GenericReservation = Kernel['~Routes']['v1']['media']['post'];
   type RealmReservation = Kernel['~Routes']['v1']['realms'][':realmId']['media']['post'];
@@ -646,13 +689,13 @@ function publishedModels(): void {
       GenericReservation['body'],
       | {
           containerId: string;
-          purpose: 'post-image' | 'knowledge-image' | 'avatar';
+          purpose: 'post-image' | 'knowledge-image' | 'manuscript-image' | 'avatar';
           mediaType: ImageMediaType;
           byteCount: number;
           sha256?: string;
         }
       | {
-          newThread: { boardId: string; idempotencyKey: string };
+          newThread: { placeId: string; subjectId?: string; idempotencyKey: string };
           purpose: 'post-image';
           mediaType: ImageMediaType;
           byteCount: number;
@@ -676,7 +719,12 @@ function publishedModels(): void {
   same<
     Equal<
       media.ClaimMediaInput,
-      Readonly<{ mediaIds: readonly string[]; containerId: string; author: Actor; boardId?: string }> &
+      Readonly<{
+        mediaIds: readonly string[];
+        containerId: string;
+        author: Actor;
+        publication?: Readonly<{ placeId: string; subjectId?: string }>;
+      }> &
         (
           | Readonly<{ itemId: string; revisionId: string; reference?: never }>
           | Readonly<{
@@ -746,7 +794,7 @@ function publishedModels(): void {
       media.MediaMetadata,
       | (MediaMetadataBase &
           Readonly<{
-            purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+            purpose: BrowserImagePurpose;
             mediaType: string;
             byteCount: number;
           }>)
@@ -772,13 +820,28 @@ function publishedModels(): void {
       | Readonly<{ kind: 'thread'; id: string }>
       | Readonly<{ kind: 'post'; id: string }>
       | Readonly<{ kind: 'subject'; id: string }>
+      | Readonly<{ kind: 'account'; id: string }>
+      | Readonly<{ kind: 'manuscript'; id: string }>
       | Readonly<{ kind: 'realm'; id: string }>
     >
   >();
   same<
     Equal<
       reports.ReportInput,
-      Readonly<{ target: reports.ReportTarget; revisionId?: string; reason: string; evidence?: string }>
+      Readonly<{
+        target: reports.ReportTarget;
+        revisionId?: string;
+        profileVersion?: string;
+        manuscript?: Readonly<{
+          catalogueId: string;
+          sha256: string;
+          publicationId?: string;
+          occurrenceId?: string;
+          language?: string;
+        }>;
+        reason: string;
+        evidence?: string;
+      }>
     >
   >();
   same<
@@ -792,7 +855,7 @@ function publishedModels(): void {
         reason: string;
         evidence: string | null;
         createdAt: string;
-        outcome: 'actioned' | 'dismissed' | null;
+        outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
         resolvedAt: string | null;
         transactionId: string;
         reporterId: string | null;
@@ -826,7 +889,12 @@ function publishedModels(): void {
       | Readonly<{ kind: 'post'; id: string }>
     >
   >();
-  same<Equal<moderation.TakedownInput, Readonly<{ target: moderation.TakedownTarget; reason: string }>>>();
+  same<
+    Equal<
+      moderation.TakedownInput,
+      Readonly<{ target: moderation.TakedownTarget; reason: string; expectedRevisionId?: string }>
+    >
+  >();
   same<Equal<AuthorErasureInput, Readonly<{ threadId: string; authorId: string }>>>();
   same<
     Equal<
@@ -880,26 +948,95 @@ test('committed response failures preserve disclosure and dependency problems wh
   });
 });
 
-test('Realm media reservation keeps its own strict purpose and route-owned parent input', () => {
+test('public thread creation requires a place and excludes internal Realm rules and board fields', () => {
+  const placeId = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  const fields = {
+    title: 'Reading group',
+    body: fromPlainText('Which chapter?'),
+    licence: 'CC0-1.0',
+    visibility: 'published',
+  };
+  const schema = ThreadInputSchema();
+  expect(Value.Check(schema, { ...fields, placeId })).toBe(true);
+  expect(Value.Check(schema, { ...fields, boardId: placeId })).toBe(false);
+  expect(Value.Check(schema, { ...fields, placeId, boardId: placeId })).toBe(false);
+  expect(Value.Check(schema, { ...fields, placeId, rules: { realmId: placeId, expectedHead: placeId } })).toBe(false);
+});
+
+test('report creation binds account and manuscript evidence to their own targets', () => {
+  const id = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  const revisionId = '019a1b2c-3d4e-7f00-8a00-5b0000000062';
+  const report = (kind: string) => ({ target: { kind, id }, reason: 'spam' });
+  const profileVersion = 'a'.repeat(64);
+  const manuscript = { catalogueId: id, sha256: 'b'.repeat(64) };
+  const account = { ...report('account'), profileVersion };
+  const opening = { ...report('manuscript'), revisionId, manuscript };
+  expect(Value.Check(ReportInputSchema, account)).toBe(true);
+  expect(Value.Check(ReportInputSchema, opening)).toBe(true);
+  expect(Value.Check(ReportInputSchema, report('thread'))).toBe(true);
+  for (const invalid of [
+    report('account'),
+    { ...account, revisionId },
+    { ...report('manuscript'), revisionId },
+    { ...report('manuscript'), manuscript },
+    { ...opening, manuscript: { ...manuscript, body: 'private' } },
+    { ...report('thread'), profileVersion },
+    { ...report('post'), manuscript },
+    report('board'),
+  ])
+    expect(Value.Check(ReportInputSchema, invalid)).toBe(false);
+});
+
+test('generic post images bind either a container or a new thread publication', () => {
+  const placeId = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  const input = { purpose: 'post-image', mediaType: 'image/png', byteCount: 10 };
+  const newThread = { placeId, idempotencyKey: 'thread' };
+  expect(Value.Check(MediaReservationInputSchema, { ...input, containerId: placeId })).toBe(true);
+  expect(Value.Check(MediaReservationInputSchema, { ...input, newThread })).toBe(true);
+  expect(Value.Check(MediaReservationInputSchema, { ...input, newThread: { ...newThread, subjectId: placeId } })).toBe(
+    true,
+  );
+  expect(Value.Check(MediaReservationInputSchema, { ...input, newThread, containerId: placeId })).toBe(false);
+  expect(Value.Check(MediaReservationInputSchema, { ...input, newThread: { ...newThread, boardId: placeId } })).toBe(
+    false,
+  );
+});
+
+test('Realm and Zone media reservations keep their own strict purposes and route-owned parents', () => {
   const fields = { mediaType: 'image/png', byteCount: 10 };
   const containerId = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
-  for (const purpose of ['realm-icon', 'realm-banner']) {
-    const input = { purpose, ...fields };
-    expect(Value.Check(RealmMediaReservationInputSchema, input)).toBe(true);
-    expect(Value.Check(RealmMediaReservationInputSchema, { ...input, sha256: 'a'.repeat(64) })).toBe(true);
-    expect(Value.Check(MediaReservationInputSchema, { ...input, containerId })).toBe(false);
-    for (const extra of [
-      { containerId },
-      { newThread: { boardId: containerId, idempotencyKey: 'thread' } },
-      { unexpected: true },
-    ]) {
-      expect(Value.Check(RealmMediaReservationInputSchema, { ...input, ...extra })).toBe(false);
+  expect(Value.Check(MediaReservationInputSchema, { purpose: 'manuscript-image', containerId, ...fields })).toBe(true);
+  expect(
+    Value.Check(MediaReservationInputSchema, {
+      purpose: 'manuscript-image',
+      newThread: { placeId: containerId, idempotencyKey: 'thread' },
+      ...fields,
+    }),
+  ).toBe(false);
+  for (const [schema, other, purposes] of [
+    [RealmMediaReservationInputSchema, ZoneMediaReservationInputSchema, ['realm-icon', 'realm-banner']],
+    [ZoneMediaReservationInputSchema, RealmMediaReservationInputSchema, ['zone-avatar', 'zone-header-artwork']],
+  ] as const) {
+    for (const purpose of purposes) {
+      const input = { purpose, ...fields };
+      expect(Value.Check(schema, input)).toBe(true);
+      expect(Value.Check(other, input)).toBe(false);
+      expect(Value.Check(schema, { ...input, sha256: 'a'.repeat(64) })).toBe(true);
+      expect(Value.Check(MediaReservationInputSchema, { ...input, containerId })).toBe(false);
+      for (const extra of [
+        { containerId },
+        { newThread: { boardId: containerId, idempotencyKey: 'thread' } },
+        { newThread: { placeId: containerId, idempotencyKey: 'thread' } },
+        { unexpected: true },
+      ]) {
+        expect(Value.Check(schema, { ...input, ...extra })).toBe(false);
+      }
+      expect(Value.Check(schema, { purpose, byteCount: 10 })).toBe(false);
+      expect(Value.Check(schema, { purpose, mediaType: 'image/png' })).toBe(false);
     }
-    expect(Value.Check(RealmMediaReservationInputSchema, { purpose, byteCount: 10 })).toBe(false);
-    expect(Value.Check(RealmMediaReservationInputSchema, { purpose, mediaType: 'image/png' })).toBe(false);
-  }
-  for (const purpose of ['post-image', 'avatar', 'cover', 'bad-purpose']) {
-    expect(Value.Check(RealmMediaReservationInputSchema, { purpose, ...fields })).toBe(false);
+    for (const purpose of ['post-image', 'knowledge-image', 'manuscript-image', 'avatar', 'cover', 'bad-purpose']) {
+      expect(Value.Check(schema, { purpose, ...fields })).toBe(false);
+    }
   }
 });
 

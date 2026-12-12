@@ -19,9 +19,11 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
-Session recovery places Retry and any requested return to Accounts before browser preferences. Signed-out
-visitors see the sign-in action first. Display, editor and Search controls stay local. A current reader without
-a write credential sees the confirmed Reading choices disabled with read-only guidance.
+Session recovery places Retry and any requested return to Accounts before browser preferences. If the same
+account signs back in immediately, the return link and local controls remain available. Private drafts and
+commands from the retired session never pass to the new session. Signed-out visitors see the sign-in action
+first. Display, editor and Search controls stay local. A current reader without a write credential sees the
+confirmed Reading choices disabled with read-only guidance.
 
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and

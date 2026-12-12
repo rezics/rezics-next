@@ -14,10 +14,11 @@ export async function readRealmHomePresentation(
   deps: Readonly<{ pool: Pool; access: Access; clock: () => Date; deadlineNow: () => number }>,
   realmId: string,
   context: ReadContext,
+  options?: { includeJoin: boolean },
 ): Promise<CommunityPresentation | null> {
   if (routeOf(realmId) === null) return null;
   try {
-    return (await readCommunityPresentations(deps, [realmId], context)).get(realmId) ?? null;
+    return (await readCommunityPresentations(deps, [realmId], context, options)).get(realmId) ?? null;
   } catch (error) {
     if (error instanceof ProblemError) {
       if (error.code === 'not_found') return null;

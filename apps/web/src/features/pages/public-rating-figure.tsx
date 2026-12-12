@@ -1,6 +1,6 @@
-import { MetaLine } from '@rezics/ui/meta-line';
 import { m } from '../../paraglide/messages.js';
-import { hasPublicMean, PUBLIC_RATING_SCALE, type PublicFigure } from './subject-ratings';
+import { PublicRatingLine } from './public-rating-line';
+import { hasPublicMean, type PublicFigure } from './subject-ratings';
 
 /** A published opinion measurement has no shadcn equivalent. Shared by subject pages and Search rows. */
 export function PublicRatingFigure({
@@ -20,21 +20,11 @@ export function PublicRatingFigure({
     <div data-slot="public-rating-figure" data-state={figure.state} className="space-y-1 text-sm">
       {figure.count > 0 && (
         <p>
-          <MetaLine
-            items={[
-              published ? (
-                <strong className="tabular-nums">
-                  {m.rating_public_mean(
-                    {
-                      mean: number.format(figure.mean),
-                      maximum: number.format(PUBLIC_RATING_SCALE.max),
-                    },
-                    options,
-                  )}
-                </strong>
-              ) : null,
-              m.rating_public_count({ count: number.format(figure.count) }, options),
-            ]}
+          <PublicRatingLine
+            mean={published ? figure.mean : null}
+            count={figure.count}
+            number={number}
+            locale={options.locale}
           />
         </p>
       )}

@@ -1,4 +1,5 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
+import { sameHostedChapter, matchesHostedReadingTarget } from '../../library/contract/hosted-reading.ts';
 import type {
   HostedReadingDocumentPosition,
   HostedReadingMetadata,
@@ -45,18 +46,10 @@ function coversPassage(
   const position = address.documentPosition;
   return (
     subjectId === through.subjectId &&
-    address.catalogueId === through.catalogueId &&
-    address.publicationRevisionId === through.publicationRevisionId &&
-    address.occurrenceId === through.occurrenceId &&
-    address.bodyLanguage === through.bodyLanguage &&
-    address.targetPostId === through.targetPostId &&
-    address.targetRevisionId === through.targetRevisionId &&
-    address.targetSha256 === through.targetSha256 &&
+    sameHostedChapter(through, address) &&
     metadata.occurrenceId === through.occurrenceId &&
     metadata.bodyLanguage === through.bodyLanguage &&
-    metadata.target.postId === through.targetPostId &&
-    metadata.target.revisionId === through.targetRevisionId &&
-    metadata.target.sha256 === through.targetSha256 &&
+    matchesHostedReadingTarget(through, metadata.target) &&
     position !== null &&
     position.blockId === end.blockId &&
     hostedReadingPositionIsBounded(position) &&

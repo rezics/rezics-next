@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, viewerCredential } from '../session/request';
+import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import type { ReportDraft, ReportResult } from './draft';
 
 export type { ReportDraft, ReportResult } from './draft';
@@ -15,6 +15,13 @@ export async function submitReport(
 ): Promise<ReportResult> {
   await prepareSession(request, env);
   const authorization = viewerCredential(request);
+  // A signed-in chapter command must not become an anonymous report if its cookie disappears.
+  if (
+    data.target.kind === 'manuscript' &&
+    (Boolean(request.headers.get('x-csrf-token')) !== Boolean(authorization) ||
+      (authorization && !sessionSubject(request)))
+  )
+    return { ok: false, reason: 'forbidden' };
   const { idempotencyKey, ...body } = data;
   try {
     const result = await client.reports.post(body, {

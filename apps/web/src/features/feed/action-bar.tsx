@@ -307,7 +307,10 @@ function ActionVisit({
     ...feedFeedbackEntries(locale, signedIn, href ?? `/${locale}/`),
   ];
   const actions = (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3" data-slot="feed-secondary-actions">
+    <div
+      className={engagement ? 'contents' : 'flex min-w-0 max-w-full flex-wrap items-center gap-3'}
+      data-slot="feed-secondary-actions"
+    >
       {!signedIn && reply && !replyUnavailable && !publicReply ? (
         <a
           href={reply && 'href' in reply ? websiteSignInHref(reply.href) : signIn}

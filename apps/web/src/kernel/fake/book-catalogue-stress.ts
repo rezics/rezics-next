@@ -120,7 +120,10 @@ function cataloguePlacements(catalogue: Catalogue): CataloguePlacements {
 }
 
 type ChapterBody = {
-  target: Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>['target'];
+  target: Extract<
+    Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>['target'],
+    { postId: string }
+  >;
   document: NonNullable<HostedResolution['document']>;
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
@@ -214,8 +217,27 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   const occurrenceId = match?.[3];
   const operation = match?.[4];
   const query = new URL(request.url).searchParams;
+  if (operation === 'partPath') {
+    if (query.size !== 1 || !query.has('revisionId')) return { status: 400, code: 'invalid_query' };
+    if (!occurrenceId || query.get('revisionId') !== catalogue.revision.revisionId)
+      return { status: 404, code: 'not_found' };
+
+    const { byId } = cataloguePlacements(catalogue);
+    const parts: { occurrenceId: string; parentId: string | null; title: string }[] = [];
+    let id: string | null = occurrenceId;
+    while (id !== null) {
+      const placement: Placement | undefined = byId.get(id);
+      if (!placement) return { status: 404, code: 'not_found' };
+      if (placement.kind !== 'part' || parts.length >= 16 || parts.some((part) => part.occurrenceId === id))
+        return { status: 200, ...publication(catalogue), state: 'unavailable' };
+      parts.push({ occurrenceId: placement.id, parentId: placement.parent, title: placement.title });
+      id = placement.parent;
+    }
+    return { status: 200, ...publication(catalogue), state: 'available', parts: parts.reverse() };
+  }
   if (
     query.get('kind') !== 'publication' ||
+    query.has('targetDocumentId') ||
     (query.has('revisionId') && query.get('revisionId') !== catalogue.revision.revisionId)
   )
     return { status: 404, code: 'not_found' };
@@ -299,7 +321,7 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const catalogue = catalogueBySubject.get(subjectId)!;
   const chapter = cataloguePlacements(catalogue).chapters[stressCheckpointChapter - 1]!;
   const metadata = await occurrence(catalogue, chapter);
-  if (metadata.kind !== 'chapter' || metadata.availability !== 'available') return;
+  if (metadata.kind !== 'chapter' || metadata.availability !== 'available' || !('postId' in metadata.target)) return;
 
   return {
     status: 200,
@@ -327,7 +349,7 @@ export const routes: FakeRoute[] = [
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/hostedCatalogues$/, story: discovery },
   {
     method: 'GET',
-    path: /^\/v1\/hostedCatalogues\/([^/]+)(\/children|\/outline|\/occurrences\/([^/]+)(?:\/(metadata|navigation|body|languages))?)?$/,
+    path: /^\/v1\/hostedCatalogues\/([^/]+)(\/children|\/outline|\/occurrences\/([^/]+)(?:\/(metadata|navigation|body|languages|partPath))?)?$/,
     story: readPublication,
   },
 ];

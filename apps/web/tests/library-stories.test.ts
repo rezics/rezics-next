@@ -368,6 +368,87 @@ test(
 );
 
 test(
+  'empty Collections opens the localized creation form and Back restores the same first action',
+  async () => {
+    for (const [locale, width] of [
+      ['zh-Hant', 390],
+      ['en', 1366],
+    ] as const) {
+      const own = await readMessages(locale);
+      const { page, context } = await openNamedStory(
+        'library/collections/library-collections.stories.tsx',
+        'NoCollections',
+        locale,
+        width,
+      );
+      try {
+        const main = page.getByRole('main');
+        const create = main.getByRole('link', { name: own.library_collection_new!, exact: true });
+        await create.waitFor();
+        expect(await create.getAttribute('href')).toBe(`/${locale}/collections/new`);
+        await create.press('Enter');
+        const title = main.getByRole('textbox', { name: own.library_collection_title! });
+        await title.waitFor();
+        expect(await title.inputValue()).toBe('');
+        await page.evaluate(() => history.back());
+        await create.waitFor();
+        await main.getByRole('heading', { name: own.library_collections_empty!, exact: true }).waitFor();
+        expect(await create.count()).toBe(1);
+        expect(await main.locator('[data-slot="layout-select"]').count()).toBe(0);
+      } finally {
+        await context.close();
+      }
+    }
+  },
+  timeout,
+);
+
+test(
+  'native Enter opens and closes the Game review and Anime synopsis with focus on the same summary',
+  async () => {
+    for (const [file, story, selector, text] of [
+      [
+        'subjects/games/game-showcase.stories.tsx',
+        'Main',
+        '[data-slot="native-text-disclosure"]',
+        'The route clues are occasionally too easy to miss',
+      ],
+      [
+        'subjects/screen-works/anime-showcase.stories.tsx',
+        'Series',
+        '[data-slot="summary-disclosure"]',
+        'The first season follows a year of departures and reunions',
+      ],
+    ] as const) {
+      for (const [locale, width] of [
+        ['zh-Hant', 390],
+        ['en', 1366],
+      ] as const) {
+        const { page, context } = await openNamedStory(file, story, locale, width);
+        try {
+          const disclosure = page.getByRole('main').locator(selector).filter({ hasText: text });
+          const toggle = disclosure.locator('details > summary');
+          const passage = disclosure.locator('details').getByText(text, { exact: false });
+          await toggle.waitFor();
+          expect(await passage.count()).toBe(1);
+          expect(await passage.isVisible()).toBe(false);
+          await toggle.focus();
+          for (const expanded of [true, false]) {
+            await page.keyboard.press('Enter');
+            await passage.waitFor({ state: expanded ? 'visible' : 'hidden' });
+            expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+            expect(await disclosure.locator('details[open]').count()).toBe(expanded ? 1 : 0);
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  },
+  timeout,
+);
+
+test(
   'Library and All Collections navigation with pins do not scroll horizontally on a phone',
   async () => {
     for (const [file, exportName] of [

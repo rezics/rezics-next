@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
   authoritativeTimeValue,
@@ -13,7 +14,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, hostedPostAuthorization, type ContentCommandDependencies } from './commands.ts';
+import { ContentNotFoundError, type ContentCommandDependencies } from './commands.ts';
 import { snapshot } from './reads.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedCommandContext, HostedDependencies } from './hosted-chapters-model.ts';
@@ -122,7 +123,7 @@ function preparationResult(value: HostedPublicationPreparationProgress, changed:
 }
 
 /** Every preparation operation is an ordinary catalogue-home command. `runCommand` performs
- * current Post/container/revise authorization before it reads the retained
+ * current catalogue authorization before it reads the retained
  * receipt, so exact retries keep their original response after later progress. */
 function preparationCommand(
   deps: HostedPublicationPreparationDependencies,
@@ -148,7 +149,7 @@ function preparationCommand(
       key: context.idempotencyKey,
       digest: requestDigest(kind, actor, { catalogueId, input: intent }),
     };
-    const baseAuthorization = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+    const baseAuthorization = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
     const stageBoundAuthorization: CommandAuthorization = {
       ...baseAuthorization,
       async prepare(attempt) {
@@ -282,17 +283,19 @@ export function appendHostedPublicationPreparationBatch(
   input: Readonly<{ batchId: string; occurrenceIds: readonly string[] }>,
   context: HostedCommandContext,
 ) {
+  // The receipt and every write attempt must use the selection supplied before the first catalogue read.
+  const intent = { stageId, batchId: input.batchId, occurrenceIds: structuredClone(input.occurrenceIds) };
   return preparationCommand(
     deps,
     actor,
     catalogueId,
     'batch',
-    { stageId, ...input },
+    intent,
     context,
     async (tx) => {
       const batch = await appendHostedPublicationSelectionBatch(tx as AccessClient, actor, {
-        ...locator(catalogueId, stageId),
-        ...input,
+        catalogueId,
+        ...intent,
       });
       const stageRead = await readHostedPublicationStagingProgressWithExpiry(
         tx as AccessClient,

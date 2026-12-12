@@ -675,8 +675,11 @@ locators, the opening coordinates and the opaque successor in that same budget.
 
 If the retained window no longer matches current source or membership evidence, the replay returns readiness
 without a document or continuation. Older, evicted or otherwise unusable valid-shaped POST cursors start a
-fresh authorized page under the configured restart policy. Count a list as restored only after it returns the
-same admitted window. GET Subject-list replay has its [own contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
+fresh authorized page under the configured restart policy. When the Kernel rejects an opening cursor,
+drop it from subsequent return links. Preserve the configured route, locale, selection and focus.
+Keep replacement preparation cursors internal, including across a manual retry. Count a list as restored
+only after it returns the same admitted window. GET Subject-list replay has its
+[own contract](zone-membership.md#adopted-subject-get-continuation-and-preparation).
 
 To verify exact return, use one admitted `Members` slot with page size one and three distinct native Subjects.
 Read the second page, reopen its delivered locator after visiting a member, compare the exact member ID, and

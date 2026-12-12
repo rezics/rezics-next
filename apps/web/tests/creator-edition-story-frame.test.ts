@@ -76,6 +76,7 @@ function BoundEditor({ data, retired = false }: { data: CreatorEditorPageData; r
 }
 
 async function frameHtml(path: string, data: CreatorEditorPageData, extra?: ReactNode, retired = false) {
+  const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
   const { AppShell } = await import('../src/shell/shell');
   const { performanceAmbientTree } = await import('./performance-ambient');
   start.setStoryRequestContext({ visitor: 'Signed In', url: path });
@@ -91,7 +92,11 @@ async function frameHtml(path: string, data: CreatorEditorPageData, extra?: Reac
   await router.load();
   return renderToStaticMarkup(
     performanceAmbientTree(
-      createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RecentSearchBinding, null, createElement(RouterProvider, { router })),
+      ),
     ),
   );
 }
@@ -112,6 +117,8 @@ test('selected-edition editor stays inside the shared frame and cannot create af
     expect(normal).toContain('CC-BY-4.0');
     expect(normal).toContain(editionId);
     expect(normal).toContain(m.creator_create());
+    expect(normal).toContain('role="combobox"');
+    expect(normal).toContain(m.creator_edition_details_summary());
     expect(normal).toMatch(/disabled/);
     expect(normal).not.toContain('max-w-xs');
 
@@ -154,6 +161,15 @@ test('selected-edition editor stays inside the shared frame and cannot create af
     const globals = {
       window,
       document: window.document,
+      Element: window.Element,
+      Node: window.Node,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      ResizeObserver: window.ResizeObserver,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
       HTMLElement: window.HTMLElement,
       HTMLInputElement: window.HTMLInputElement,
       HTMLButtonElement: window.HTMLButtonElement,

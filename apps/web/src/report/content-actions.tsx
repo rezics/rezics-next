@@ -23,7 +23,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
-import type { ReportTarget } from './draft';
+import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
 import type { OperationLease } from '../reader/lease';
@@ -114,6 +114,7 @@ type RetainedReport = {
   target: ReportTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   reason: ReportSubmission['reason'];
   details: string;
   token: string;
@@ -130,6 +131,7 @@ function retainedReportData(attempt: RetainedReport) {
     target: attempt.target,
     ...(attempt.revisionId !== undefined ? { revisionId: attempt.revisionId } : {}),
     ...(attempt.profileVersion !== undefined ? { profileVersion: attempt.profileVersion } : {}),
+    ...(attempt.manuscript ? { manuscript: { ...attempt.manuscript } } : {}),
     reason: attempt.reason,
     ...(attempt.details ? { evidence: attempt.details } : {}),
     botToken: attempt.token,
@@ -239,6 +241,7 @@ export function ResourceMoreActions({
   target,
   revisionId,
   profileVersion,
+  manuscript: selection,
   verification: reportVerification,
   extraEntries,
   reportEntry,
@@ -255,6 +258,7 @@ export function ResourceMoreActions({
   target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   verification?: VerificationConfig | undefined;
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
@@ -273,8 +277,11 @@ export function ResourceMoreActions({
   /** Current native advice gates new reports while an admitted uncertain report keeps its owner. */
   canStartReport?: boolean;
 }) {
+  // Parse a detached selection before capturing the form, proof and any uncertain retry.
+  const manuscript = target.kind === 'manuscript' ? parseManuscriptSelection(target.id, revisionId, selection) : null;
   const verification =
     reportVerification?.sitekey &&
+    (target.kind === 'manuscript' ? manuscript && profileVersion === undefined : selection === undefined) &&
     target.kind !== 'zone' &&
     target.kind !== 'collection' &&
     (target.kind !== 'account' || profileVersion)
@@ -292,6 +299,7 @@ export function ResourceMoreActions({
     target.id,
     revisionId ?? null,
     profileVersion ?? null,
+    manuscript,
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
     shareTitle ?? null,
@@ -326,6 +334,7 @@ export function ResourceMoreActions({
       target={target}
       {...(revisionId !== undefined ? { revisionId } : {})}
       {...(profileVersion !== undefined ? { profileVersion } : {})}
+      {...(manuscript ? { manuscript } : {})}
       verification={verification}
       showCopyLink={showCopyLink}
       shareTitle={shareTitle}
@@ -350,6 +359,7 @@ function ReportActionsVisit({
   target,
   revisionId,
   profileVersion,
+  manuscript,
   verification,
   canStartReport,
   extraEntries,
@@ -370,6 +380,7 @@ function ReportActionsVisit({
   target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   verification: VerificationConfig | undefined;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
@@ -685,6 +696,7 @@ function ReportActionsVisit({
         target: admittedTarget,
         ...(admittedRevision !== undefined ? { revisionId: admittedRevision } : {}),
         ...(profileVersion !== undefined ? { profileVersion } : {}),
+        ...(manuscript ? { manuscript } : {}),
         reason,
         details: evidence,
         token: submittedToken,
@@ -733,6 +745,7 @@ function ReportActionsVisit({
       reportKind,
       reportTargetId,
       profileVersion,
+      manuscript,
       renderIncarnation,
       revisionId,
       sessionRevision,

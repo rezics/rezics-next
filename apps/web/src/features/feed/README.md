@@ -158,9 +158,15 @@ A complete sparse count map treats omitted kinds as zero. A partial map requires
 An unknown score displays a dash and exposes a localized unavailable label. Exact operands and the signed score
 remain available to screen readers. A compact accessible label also includes its exact locale-formatted value.
 
-Only upvote and downvote are offered for new Content reactions. Historical Subject reaction counts and current
-own selections remain readable on Subject and Zone headers. Home uses the same voting controls for every Subject, including books. The title opens the Subject for reading. Library's Liked inventory and Rating retain their
-own read and write contracts.
+Home and thread controls use [Content's enabled choices](../../../../../services/kernel/src/content/README.md#reactions)
+from `@rezics/client`. Home requires current advice for the exact target and a known viewer slot for a signed-in
+reader. A duplicate or unsupported kind makes the whole offer unavailable, even when the client recognizes
+another choice. An empty list means denial. The shared control displays the choices and restricts changes to
+the advised subset. Only upvote and downvote use arrows. Other choices would keep the picker even at zero.
+
+Subject and Zone headers still show historical Subject reaction counts and the reader's own selection.
+Home offers the same upvote and downvote controls on every Subject, including books. Open the book to read.
+Library's Liked inventory and Rating retain their own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
 read. The next queued vote starts from that readback and the controls keep their focus. A detail owner can supply

@@ -341,6 +341,11 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
     await act(async () => root.render(<RouterProvider router={router} />));
     const openers = [...host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')];
     await act(async () => openers[0]!.click());
+    const title = host.querySelector('li h2')!;
+    expect(title.textContent).toBe('Own-page subject · Own-page concept');
+    expect(title.querySelector('a')?.nextSibling?.textContent).toBe(' · ');
+    expect(openers[0]!.getAttribute('aria-describedby')).toBe(title.id);
+    expect(host.querySelector('li section')?.getAttribute('aria-labelledby')).toBe(title.id);
     const draft = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => draft.click());
     const close = button(host, m.own_classifications_close());

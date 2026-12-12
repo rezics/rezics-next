@@ -24,6 +24,8 @@ import { authorizedRealmMedia, realmMediaVariants } from './realm-media-read.ts'
 import { AccessWorkUnavailableError, type AccessWorkAccounting } from '../access/work.ts';
 import { coverPreparedAccessWork } from './cover-prepared-access-work.ts';
 import { COVER_MEDIA_WORK_DEPENDENCY, mediaEligibilityCallbacks } from './media-eligibility-access-work.ts';
+import { authorizeManuscriptImage } from './manuscript-media-read.ts';
+import type { ManuscriptMediaSelection } from './manuscript-media-selection.ts';
 import { prepareKnowledgeMediaRead, type KnowledgeMediaSelection } from './knowledge-media.ts';
 
 type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
@@ -31,6 +33,7 @@ type RealmHeadRow = NonNullable<Awaited<ReturnType<typeof realmHead.run>>>;
 export type DownloadContext = Readonly<{
   deadline: number;
   knowledge?: KnowledgeMediaSelection;
+  manuscript?: ManuscriptMediaSelection;
   routeKey?: Uint8Array;
   /** Trusted caller forwarding only; never reconstructed from an HTTP timestamp. */
   time?: AuthoritativeTime;
@@ -184,6 +187,7 @@ async function authorizeDownload(
       !usable(initial) ||
       routeOf(initial.container_id) !== r ||
       (context.knowledge !== undefined && initial.purpose !== 'knowledge-image') ||
+      (context.manuscript !== undefined && initial.purpose !== 'manuscript-image') ||
       (expected !== undefined && signature(initial) !== signature(expected))
     )
       return null;
@@ -271,6 +275,21 @@ async function authorizeDownload(
       ((initial.purpose === 'post-image' || initial.purpose === 'knowledge-image') && initial.claimed_at === null)
     )
       return null;
+
+    if (initial.purpose === 'manuscript-image') {
+      const publiclyVisible = await authorizeManuscriptImage(
+        dependencies,
+        { actor, deadline: context.deadline },
+        initial,
+        context.manuscript,
+        original,
+        async (client) => {
+          const row = await point(client, mediaId, slot);
+          if (!row || !usable(row) || signature(row) !== signature(initial)) throw new GrantDeniedError();
+        },
+      );
+      return authorizedDecision(initial, mediaId, variant, publiclyVisible, context.deadline);
+    }
 
     if (initial.purpose === 'knowledge-image') {
       const source = await prepareKnowledgeMediaRead(

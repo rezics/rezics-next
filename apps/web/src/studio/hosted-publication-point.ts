@@ -1,13 +1,13 @@
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import type { Locale } from '../paraglide/runtime.js';
-import { sameExact, type StudioFailure, type StudioResult, type StudioRevision } from './contract';
+import { readPointVersion, type PointVersion, type PointVersionReader } from './hosted-draft-point-version';
+import { sameHostedSource } from './hosted-contract';
+import { sameBookDocument, type StudioFailure, type StudioResult, type StudioRevision } from './contract';
 import type {
   HostedCommandReceipt,
-  HostedOwnedBook,
   HostedOwnerBook,
   HostedPublicationPointNative,
   HostedPublicationPointRequest,
-  HostedTarget,
+  HostedPostTarget,
   HostedOutlineWindowPage,
 } from './hosted-contract';
 import type { DraftCommandIntent, DraftCommandTransport } from './hosted-draft-point-lifecycle';
@@ -46,7 +46,7 @@ export type PublicationPointState =
       parent: PublicationPointAnchor | null;
       before: PublicationPointAnchor | null;
       destination: string | null;
-      version: StudioRevision | null;
+      version: PointVersion | null;
       versionObservation: number | null;
       draft: HostedOutlineWindow | null;
       publication: HostedOutlineWindow | null;
@@ -58,13 +58,11 @@ export type PublicationPointState =
   | Readonly<{ kind: 'ended' }>;
 type Active = Extract<PublicationPointState, { kind: 'active' }>;
 export type PublicationPointTransport = HostedPublicationPointNative & DraftCommandTransport;
-export type PublicationPointOptions = {
-  owner: HostedOwnedBook;
+export type PublicationPointOptions = PointVersionReader & {
   source: HistoricalReaderSource;
-  locale: Locale;
   csrfToken: string;
   native: PublicationPointTransport;
-  readVersion(target: HostedTarget, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
+  readVersion(target: HostedPostTarget, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
   admit: HostedReleaseReaderAdmission;
   consent?: SourceConsentTransport;
 };
@@ -96,7 +94,7 @@ export function publicationPointReady(state: Active): boolean {
     chapter?.item.kind !== 'chapter' ||
     !version ||
     state.versionObservation !== state.observation ||
-    !sameExact(version.exact, chapter.item.target)
+    !sameBookDocument(version.exact, chapter.item.target)
   )
     return false;
   if (state.operation === 'replace')
@@ -104,8 +102,7 @@ export function publicationPointReady(state: Active): boolean {
       currentAnchor(state, state.replacement, true) &&
       state.replacement?.item.kind === 'chapter' &&
       state.replacement.item.occurrenceId === chapter.item.occurrenceId &&
-      state.replacement.item.target.postId === chapter.item.target.postId &&
-      state.replacement.item.target.threadId === chapter.item.target.threadId
+      sameHostedSource(state.replacement.item.target, chapter.item.target)
     );
   if (state.parent && !currentAnchor(state, state.parent, state.parent.revisionId === state.owner.publicationId))
     return false;
@@ -222,10 +219,11 @@ export class HostedPublicationPointVisit {
     this.sourceConsent?.select(
       state.kind === 'active' &&
         state.chapter?.item.kind === 'chapter' &&
+        'postId' in state.chapter.item.target &&
         currentAnchor(state, state.chapter) &&
         state.version &&
         state.versionObservation === state.observation &&
-        sameExact(state.version.exact, state.chapter.item.target)
+        sameBookDocument(state.version.exact, state.chapter.item.target)
         ? { catalogueId: state.owner.catalogueId, target: state.chapter.item.target }
         : null,
     );
@@ -343,6 +341,7 @@ export class HostedPublicationPointVisit {
     this.isCurrent() &&
     this.state.kind === 'active' &&
     this.state.chapter?.item.kind === 'chapter' &&
+    'postId' in this.state.chapter.item.target &&
     this.state.chapter.item.target.postId === postId;
 
   readVersion = async () => {
@@ -350,7 +349,8 @@ export class HostedPublicationPointVisit {
       !this.current() ||
       !this.canEdit() ||
       this.state.kind !== 'active' ||
-      this.state.chapter?.item.kind !== 'chapter'
+      this.state.chapter?.item.kind !== 'chapter' ||
+      !currentAnchor(this.state, this.state.chapter)
     )
       return;
     const state = this.state;
@@ -359,7 +359,7 @@ export class HostedPublicationPointVisit {
     this.request = request;
     this.update({ ...state, phase: 'selecting', intent: null, version: null, versionObservation: null, error: null });
     try {
-      const result = await this.options.readVersion(target, request.signal);
+      const result = await readPointVersion(this.options, target, this.options.readVersion, request.signal);
       if (!this.current(request)) return;
       this.update(
         result.ok
@@ -400,6 +400,7 @@ export class HostedPublicationPointVisit {
       draft: null,
       publication: null,
       intent: null,
+      version: null,
       versionObservation: null,
       error: null,
     });

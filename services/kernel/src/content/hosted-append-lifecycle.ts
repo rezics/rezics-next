@@ -93,7 +93,7 @@ export function executeHostedLifecyclePage<T>(
   // Freeze the exact request before asynchronous admission/receipt lookup.
   const selected = structuredClone({ anchor, request });
   const route = routeOf(selected.anchor.catalogueId)!;
-  let threadId: string;
+  let threadId: string | null;
   const denied = () => new Error('Hosted title disposition requires terminal native authority');
   return runCommand<T>(
     pool,
@@ -117,7 +117,7 @@ export function executeHostedLifecyclePage<T>(
             author_account_id: selected.anchor.authorAccountId,
           };
           const row = (
-            await tx.query<{ thread_id: string }>(
+            await tx.query<{ thread_id: string | null }>(
               authority.sql,
               authority.params.map((name) => parameters[name as keyof typeof parameters]),
             )
@@ -133,12 +133,17 @@ export function executeHostedLifecyclePage<T>(
       return result.changed
         ? {
             value: result.value,
-            // Existing mechanical cleanup event; no title, target or new wire.
             events: [
-              {
-                type: 'com.rezics.content.moderation.erasure.v1',
-                data: { threadId, postIds: [], mediaIds: [] },
-              },
+              threadId === null
+                ? {
+                    type: 'com.rezics.content.manuscript.erased.v1',
+                    subject: selected.anchor.catalogueId,
+                    data: { catalogueId: selected.anchor.catalogueId, documentId: selected.anchor.catalogueId },
+                  }
+                : {
+                    type: 'com.rezics.content.moderation.erasure.v1',
+                    data: { threadId, postIds: [], mediaIds: [] },
+                  },
             ],
           }
         : noEffect(result.value);

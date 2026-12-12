@@ -26,6 +26,7 @@ test('bigint offsets preserve exact addresses and reverse frontiers through the 
     title: 'Exact boundary',
     thread_id: newId(9),
     post_id: newId(9),
+    document_id: null,
     target_revision_id: newId(9),
     sha256: 'a'.repeat(64),
   };
@@ -42,6 +43,7 @@ test('bigint offsets preserve exact addresses and reverse frontiers through the 
     occurrenceId,
     ordinal: Number.MAX_SAFE_INTEGER - 2,
     position: Number.MAX_SAFE_INTEGER - 3,
+    target: { threadId: row.thread_id, postId: row.post_id, revisionId: row.target_revision_id, sha256: row.sha256 },
   });
   expect(calls).toHaveLength(2);
   expect(calls[0]!.sql).toContain('p.ordinal<$4::bigint');
@@ -59,4 +61,34 @@ test('bigint offsets preserve exact addresses and reverse frontiers through the 
   );
   const state = { revisionId, after: exact!.ordinal, origin: query.after, issuedAt: 1_000_000, epoch: 1 };
   expect(readHostedCursor(deps, binding, id, writeHostedCursor(deps, binding, state))).toEqual(state);
+});
+
+test('a retained original append uses the enclosing Book and exact document pin', async () => {
+  const catalogueId = newId(7);
+  const occurrenceId = newId(7);
+  const target = { catalogueId, documentId: newId(7), revisionId: newId(7), sha256: 'b'.repeat(64) };
+  const descriptor: HostedAppendDescriptor = {
+    revisionId: newId(7),
+    baseRevisionId: newId(7),
+    basePlacementCount: 0n,
+    baseRootCount: 0n,
+    highWater: 0n,
+  };
+  const row = {
+    append_offset: '0',
+    occurrence_id: occurrenceId,
+    title: 'Original',
+    thread_id: null,
+    post_id: null,
+    document_id: target.documentId,
+    target_revision_id: target.revisionId,
+    sha256: target.sha256,
+  };
+  const client: AccessClient = {
+    query: (async (sql: string) => ({ rows: sql === appendPrevious.sql ? [row] : [] })) as AccessClient['query'],
+  };
+  const query = { mode: 'previous' as const, parentId: null, after: 1, limit: 1 };
+  expect(await hostedReadPlacementPage(client, catalogueId, descriptor.revisionId, query, descriptor)).toEqual([
+    { kind: 'chapter', occurrenceId, parentId: null, position: 0, ordinal: 0, title: row.title, target },
+  ]);
 });

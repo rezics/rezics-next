@@ -81,8 +81,8 @@ const english = { locale: 'en' };
 const scope = ({ canvasElement }: { canvasElement: HTMLElement }) => within(canvasElement);
 const slot = ({ canvasElement }: { canvasElement: HTMLElement }, name: string) =>
   canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
-const subjectTabs = (context: { canvasElement: HTMLElement }) =>
-  within(scope(context).getByRole('navigation', { name: m.subject_views() }));
+const subjectTabs = async (context: { canvasElement: HTMLElement }) =>
+  within(await scope(context).findByRole('navigation', { name: m.subject_views() }));
 
 const secondaryLink = (context: { canvasElement: HTMLElement }, view: 'gallery' | 'releases' | 'details') =>
   slot(context, 'view-tabs').querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
@@ -125,10 +125,8 @@ export const Rich: Story = {
     await expect(within(linkRegion).getAllByRole('link')).toHaveLength(5);
     await expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible();
     await expect(about.querySelector('details')).toBeNull();
-    await expect(subjectTabs(context).getByRole('link', { name: m.subject_overview() })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const tabs = await subjectTabs(context);
+    await expect(tabs.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
   },
 };
@@ -225,6 +223,7 @@ export const ReleaseHistory: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
+    await subjectTabs(context);
     await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
     await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
     const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
@@ -280,8 +279,8 @@ export const CanonicalDetailsTab: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    const tabs = () => subjectTabs(context);
-    const overview = await tabs().findByRole('link', { name: m.subject_overview() });
+    const tabs = await subjectTabs(context);
+    const overview = tabs.getByRole('link', { name: m.subject_overview() });
     await expect(overview).toHaveAttribute('aria-current', 'page');
     const overviewHref = overview.getAttribute('href')!;
     const details = await revealSubjectView(secondaryLink(context, 'details'));
@@ -293,9 +292,8 @@ export const CanonicalDetailsTab: Story = {
     const back = slot(context, 'subject-header').querySelector<HTMLAnchorElement>('#subject-heading a')!;
     await expect(back).toHaveAttribute('href', overviewHref);
     await userEvent.click(back);
-    await waitFor(() =>
-      expect(tabs().getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page'),
-    );
+    const returned = await subjectTabs(context);
+    await expect(returned.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
   },
 };
 

@@ -126,9 +126,14 @@ replacing the reader, authorization, locale or route visit cancels the pending h
 
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
-Catalogue, publication revision and occurrence; no latest-publication or latest-chapter fallback is allowed. The
-mounted reader independently rechecks access. External response decoding checks the complete native metadata shape
-and rejects mismatched occurrence or target revision/digest associations before showing titles.
+Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
+A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
+or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot
+serve as a chapter. Before showing a title, Continue matches the disclosed metadata to the saved source kind,
+document or Post ID, occurrence, revision and digest. For an original it also checks the Catalogue ID.
+A mismatched or incomplete address never falls back to the latest release, another source or another language.
+The checkpoint carries the paragraph position. Progress omits it. Passage notebooks use the same chapter
+address with a required block ID and a zero offset.
 
 The native owner is [hosted-reading](../../../../services/kernel/src/library/contract/hosted-reading.ts).
 Decision: saved Books use the installed generated `client.libraryHostedReading.checkpoints.get(options)` operation
@@ -168,8 +173,9 @@ The curated reader uses its existing actions submenu and the dynamic reader uses
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
 An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
-Layout sits beside the directory actions unless the first page proves the directory is empty. A sparse
-continuation keeps layout and movement controls. Search remains in the shell.
+An empty first page puts the single admitted New collection action beside its guidance. A populated page
+or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
+and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
 also name the required action and carry the return address. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
@@ -570,6 +576,8 @@ focus keeps its current target. The session's explicit return uses its existing 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
+Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
+moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.
 Transfer tools are a labelled disclosure; the captured source/destination, revisions, exact anchor and every selected
 occurrence stay visible in review. Cancel opens the tools before returning focus to the destination heading, even if
 the tools were collapsed during review. Recovery keeps independent source and destination observations and immutable

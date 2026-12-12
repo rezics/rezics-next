@@ -3,12 +3,15 @@ import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type {
   HostedPublicationStagingLocator,
+  HostedPublicationTargetCursor,
   HostedPublicationStagingState,
 } from './hosted-publication-staging-model.ts';
 import {
   HostedPublicationStagingConflictError,
   HostedPublicationStagingNotFoundError,
 } from './hosted-publication-staging-model.ts';
+import { readStagedTarget } from './hosted-publication-staging-target.ts';
+import { hostedDocumentId, hostedSourceKey } from './hosted-target.ts';
 import deleteCandidates from './hosted-publication-staging-cleanup-candidates.sql';
 import deleteInputs from './hosted-publication-staging-cleanup-inputs.sql';
 import deleteTargets from './hosted-publication-staging-cleanup-targets.sql';
@@ -29,20 +32,14 @@ type StageRow = QueryResultRow & {
   is_expired: boolean;
   sealed_at: string | null;
 };
-type TargetCursor = Readonly<{
-  threadId: string;
-  postId: string;
-  revisionId: string;
-  sha256: string;
-}>;
 type CleanupRow = QueryResultRow & {
   owner_epoch: string;
   terminal_status: TerminalState;
   phase: Phase;
   candidate_frontier: string;
   input_frontier: string;
-  target_thread_id: string | null;
-  target_post_id: string | null;
+  target_source_key: string | null;
+  target_document_id: string | null;
   target_revision_id: string | null;
   target_sha256: string | null;
   deleted_row_count: string;
@@ -52,8 +49,8 @@ type CleanupReceiptRow = CleanupRow & { deleted_rows: number };
 type CandidateDeleteRow = QueryResultRow & { source_order: string };
 type InputDeleteRow = QueryResultRow & { input_position: string };
 type TargetDeleteRow = QueryResultRow & {
-  thread_id: string;
-  post_id: string;
+  source_key: string;
+  document_id: string;
   target_revision_id: string;
   body_sha256: string;
 };
@@ -65,7 +62,7 @@ export type HostedPublicationStagingCleanupProgress = Readonly<{
   phase: Phase;
   candidateFrontier: string;
   inputFrontier: string;
-  targetFrontier: TargetCursor | null;
+  targetFrontier: HostedPublicationTargetCursor | null;
   deletedRowCount: string;
   completed: boolean;
 }>;
@@ -85,14 +82,14 @@ const STAGE_LOCK = `
 
 const CLEANUP_SELECT = `
   SELECT owner_epoch::text,terminal_status,phase,candidate_frontier::text,input_frontier::text,
-         target_thread_id,target_post_id,target_revision_id,encode(target_sha256,'hex') AS target_sha256,
+         target_source_key,target_document_id,target_revision_id,encode(target_sha256,'hex') AS target_sha256,
          deleted_row_count::text,(completed_at IS NOT NULL) AS completed
   FROM content.hosted_publication_staging_cleanup
   WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`;
 
 const RECEIPT_FIELDS = `
   receipt.phase,receipt.candidate_frontier::text,receipt.input_frontier::text,
-  receipt.target_thread_id,receipt.target_post_id,receipt.target_revision_id,
+  receipt.target_source_key,receipt.target_document_id,receipt.target_revision_id,
   encode(receipt.target_sha256,'hex') AS target_sha256,receipt.deleted_row_count::text,
   receipt.deleted_rows,receipt.completed`;
 
@@ -134,15 +131,16 @@ function isTerminal(state: HostedPublicationStagingState): state is TerminalStat
 }
 
 function targetCursor(
-  row: Pick<CleanupRow, 'target_thread_id' | 'target_post_id' | 'target_revision_id' | 'target_sha256'>,
-): TargetCursor | null {
-  if (row.target_thread_id === null) return null;
-  return {
-    threadId: row.target_thread_id,
-    postId: row.target_post_id!,
-    revisionId: row.target_revision_id!,
+  catalogueId: string,
+  row: Pick<CleanupRow, 'target_source_key' | 'target_document_id' | 'target_revision_id' | 'target_sha256'>,
+): HostedPublicationTargetCursor | null {
+  if (row.target_source_key === null) return null;
+  return readStagedTarget(catalogueId, {
+    source_key: row.target_source_key,
+    document_id: row.target_document_id!,
+    target_revision_id: row.target_revision_id!,
     sha256: row.target_sha256!,
-  };
+  });
 }
 
 function progress(locator: HostedPublicationStagingLocator, row: CleanupRow): HostedPublicationStagingCleanupProgress {
@@ -153,7 +151,7 @@ function progress(locator: HostedPublicationStagingLocator, row: CleanupRow): Ho
     phase: row.phase,
     candidateFrontier: row.candidate_frontier,
     inputFrontier: row.input_frontier,
-    targetFrontier: targetCursor(row),
+    targetFrontier: targetCursor(locator.catalogueId, row),
     deletedRowCount: row.deleted_row_count,
     completed: row.completed,
   };
@@ -164,8 +162,8 @@ function maxDecimal(values: readonly string[]): string {
 }
 
 function compareTarget(left: TargetDeleteRow, right: TargetDeleteRow): number {
-  const a = [left.thread_id, left.post_id, left.target_revision_id, left.body_sha256];
-  const b = [right.thread_id, right.post_id, right.target_revision_id, right.body_sha256];
+  const a = [left.source_key, left.document_id, left.target_revision_id, left.body_sha256];
+  const b = [right.source_key, right.document_id, right.target_revision_id, right.body_sha256];
   for (let i = 0; i < a.length; i++) {
     if (a[i]! < b[i]!) return -1;
     if (a[i]! > b[i]!) return 1;
@@ -179,6 +177,8 @@ function advancePhase(phase: Exclude<Phase, 'done'>): Phase {
   return 'done';
 }
 
+// The stage fence excludes competing writers. Each delete uses physical row
+// addresses only inside one statement and persists the returned logical keys.
 async function queryDelete<T extends QueryResultRow>(
   client: AccessClient,
   statement: { sql: string; params: readonly string[] },
@@ -305,15 +305,15 @@ async function deleteInputPage(
 async function deleteTargetPage(
   client: AccessClient,
   stage: StageRow,
-  after: TargetCursor | null,
+  after: HostedPublicationTargetCursor | null,
   limit: number,
 ): Promise<TargetDeleteRow[]> {
   return queryDelete<TargetDeleteRow>(client, deleteTargets, {
     route: stage.route,
     catalogue_id: stage.catalogue_id,
     stage_id: stage.stage_id,
-    after_thread_id: after?.threadId ?? null,
-    after_post_id: after?.postId ?? null,
+    after_source_key: after ? hostedSourceKey(after) : null,
+    after_document_id: after ? hostedDocumentId(after) : null,
     after_revision_id: after?.revisionId ?? null,
     after_sha256: after?.sha256 ?? null,
     row_limit: limit,
@@ -328,13 +328,12 @@ async function recordReceipt(
   row: CleanupRow,
   deletedRows: number,
 ): Promise<void> {
-  const cursor = targetCursor(row);
   await client.query(
     `INSERT INTO content.hosted_publication_staging_cleanup_step
        (route,catalogue_id,stage_id,step_id,phase,candidate_frontier,input_frontier,
-        target_thread_id,target_post_id,target_revision_id,target_sha256,
+        target_source_key,target_document_id,target_revision_id,target_sha256,
         deleted_row_count,deleted_rows,completed)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid,$9::uuid,$10::uuid,$11::bytea,$12,$13,$14)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text,$9::uuid,$10::uuid,$11::bytea,$12,$13,$14)
      ON CONFLICT (route,catalogue_id,stage_id,step_id) DO NOTHING`,
     [
       route,
@@ -344,10 +343,10 @@ async function recordReceipt(
       row.phase,
       row.candidate_frontier,
       row.input_frontier,
-      cursor?.threadId ?? null,
-      cursor?.postId ?? null,
-      cursor?.revisionId ?? null,
-      cursor ? Buffer.from(cursor.sha256, 'hex') : null,
+      row.target_source_key,
+      row.target_document_id,
+      row.target_revision_id,
+      row.target_sha256 ? Buffer.from(row.target_sha256, 'hex') : null,
       row.deleted_row_count,
       deletedRows,
       row.completed,
@@ -395,7 +394,7 @@ async function advanceCleanup(
   let phase = initial.phase;
   let candidateFrontier = initial.candidate_frontier;
   let inputFrontier = initial.input_frontier;
-  let targetFrontier = targetCursor(initial);
+  let targetFrontier = targetCursor(locator.catalogueId, initial);
   let deletedRows = 0;
   let row = initial;
 
@@ -439,12 +438,7 @@ async function advanceCleanup(
       const rows = await deleteTargetPage(client, stage, targetFrontier, remaining);
       if (rows.length) {
         const last = rows.reduce((max, row) => (compareTarget(row, max) > 0 ? row : max));
-        targetFrontier = {
-          threadId: last.thread_id,
-          postId: last.post_id,
-          revisionId: last.target_revision_id,
-          sha256: last.body_sha256,
-        };
+        targetFrontier = readStagedTarget(locator.catalogueId, { ...last, sha256: last.body_sha256 });
         deletedRows += rows.length;
       }
       if (rows.length < remaining) phase = advancePhase(phase);
@@ -452,13 +446,13 @@ async function advanceCleanup(
     const updated = await client.query<CleanupRow>(
       `UPDATE content.hosted_publication_staging_cleanup
        SET phase=$4,candidate_frontier=$5,input_frontier=$6,
-           target_thread_id=$7::uuid,target_post_id=$8::uuid,target_revision_id=$9::uuid,
+           target_source_key=$7::text,target_document_id=$8::uuid,target_revision_id=$9::uuid,
            target_sha256=$10::bytea,deleted_row_count=deleted_row_count+$11,
            cleanup_active=false,
            completed_at=CASE WHEN $4='done' THEN COALESCE(completed_at,clock_timestamp()) ELSE NULL END
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 AND cleanup_active=true
        RETURNING owner_epoch::text,terminal_status,phase,candidate_frontier::text,input_frontier::text,
-         target_thread_id,target_post_id,target_revision_id,encode(target_sha256,'hex') AS target_sha256,
+         target_source_key,target_document_id,target_revision_id,encode(target_sha256,'hex') AS target_sha256,
          deleted_row_count::text,(completed_at IS NOT NULL) AS completed`,
       [
         route,
@@ -467,8 +461,8 @@ async function advanceCleanup(
         phase,
         candidateFrontier,
         inputFrontier,
-        targetFrontier?.threadId ?? null,
-        targetFrontier?.postId ?? null,
+        targetFrontier ? hostedSourceKey(targetFrontier) : null,
+        targetFrontier ? hostedDocumentId(targetFrontier) : null,
         targetFrontier?.revisionId ?? null,
         targetFrontier ? Buffer.from(targetFrontier.sha256, 'hex') : null,
         deletedRows,

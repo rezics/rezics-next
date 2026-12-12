@@ -32,7 +32,7 @@ FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
 
 CREATE INDEX hosted_publication_staging_candidate_target
   ON content.hosted_publication_staging_candidate
-    (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256,occurrence_id)
+    (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,occurrence_id)
   WHERE kind='chapter';
 
 -- The retained pass binds one exact candidate and its complete captured vector.
@@ -53,13 +53,13 @@ CREATE TABLE content.hosted_publication_activation (
   candidate_chapter_root_id uuid,
   candidate_placement_count bigint NOT NULL CHECK (candidate_placement_count >= 0),
   candidate_chapter_count bigint NOT NULL CHECK (candidate_chapter_count BETWEEN 0 AND candidate_placement_count),
-  target_after_thread_id uuid,
-  target_after_post_id uuid,
+  target_after_source_key text COLLATE "C",
+  target_after_document_id uuid,
   target_after_revision_id uuid,
   target_after_sha256 bytea,
   target_checked_count bigint NOT NULL DEFAULT 0 CHECK (target_checked_count >= 0),
   target_total_count bigint NOT NULL CHECK (target_total_count >= 1),
-  opening_thread_id uuid,
+  opening_source_key text COLLATE "C",
   opening_revision_id uuid,
   opening_sha256 bytea,
   opening_checked boolean NOT NULL DEFAULT false,
@@ -95,11 +95,18 @@ CREATE TABLE content.hosted_publication_activation (
     route=get_byte(uuid_send(candidate_preorder_root_id),10)*256+get_byte(uuid_send(candidate_preorder_root_id),11)),
   CHECK (candidate_chapter_root_id IS NULL OR
     route=get_byte(uuid_send(candidate_chapter_root_id),10)*256+get_byte(uuid_send(candidate_chapter_root_id),11)),
-  CHECK ((target_after_thread_id IS NULL AND target_after_post_id IS NULL AND target_after_revision_id IS NULL
+  CHECK ((target_after_source_key IS NULL AND target_after_document_id IS NULL AND target_after_revision_id IS NULL
       AND target_after_sha256 IS NULL) OR
-    (target_after_thread_id IS NOT NULL AND target_after_post_id IS NOT NULL AND target_after_revision_id IS NOT NULL
-      AND octet_length(target_after_sha256)=32)),
-  CHECK (opening_sha256 IS NULL OR octet_length(opening_sha256)=32),
+    (target_after_source_key IS NOT NULL AND target_after_document_id IS NOT NULL AND target_after_revision_id IS NOT NULL
+      AND target_after_sha256 IS NOT NULL AND octet_length(target_after_sha256)=32
+      AND content.valid_hosted_stage_target(
+        catalogue_id,target_after_source_key,target_after_document_id,target_after_revision_id))),
+  CHECK ((NOT opening_checked AND opening_source_key IS NULL AND opening_revision_id IS NULL AND opening_sha256 IS NULL)
+    OR (opening_checked AND opening_source_key IS NOT NULL AND opening_revision_id IS NOT NULL
+      AND opening_sha256 IS NOT NULL AND octet_length(opening_sha256)=32
+      AND route=get_byte(uuid_send(opening_revision_id),10)*256+get_byte(uuid_send(opening_revision_id),11)
+      AND (opening_source_key='book/'||catalogue_id::text
+        OR content.valid_hosted_stage_target(catalogue_id,opening_source_key,catalogue_id,opening_revision_id)))),
   CHECK (publication_id IS NULL OR
     route=get_byte(uuid_send(publication_id),10)*256+get_byte(uuid_send(publication_id),11)),
   CHECK ((state='activated')=(publication_id IS NOT NULL AND completed_at IS NOT NULL))

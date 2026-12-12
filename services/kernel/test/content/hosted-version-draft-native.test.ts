@@ -26,7 +26,7 @@ import { createHostedVersionDraftMoveNativeAdapter } from '../../src/content/hos
 import { RevisionPreconditionError } from '../../src/content/commands.ts';
 import type { HostedVersionDraftMoveStoredValue } from '../../src/content/hosted-version-draft-native-model.ts';
 import type { CommandTransaction } from '../../src/command/command.ts';
-import type { HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import { hostedSourceColumns } from '../../src/content/hosted-version-target.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql, type SqlObserver } from './support/sql-observer.ts';
 import readNode from '../../src/content/hosted-version-read-node.sql';
@@ -39,7 +39,6 @@ setDefaultTimeout(180_000);
 type StoredValue = HostedVersionDraftMoveStoredValue &
   Readonly<{
     title: string;
-    target: HostedChapterTarget | null;
   }>;
 
 type OccurrenceFact = Readonly<{
@@ -229,9 +228,9 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
   descendants.forEach((id, index) => add(id, source, 'chapter', 1n, 0, 1n, `Moved chapter ${index}`));
 
   await native.pool.query(
-    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id)
-     SELECT $1,$2,x.occurrence_id,x.kind,x.thread_id,x.post_id
-     FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid)`,
+    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id,document_id)
+     SELECT $1,$2,x.occurrence_id,x.kind,x.thread_id,x.post_id,x.document_id
+     FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid)`,
     [
       route,
       catalogueId,
@@ -239,8 +238,7 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
         [...facts.values()].map(({ occurrenceId, value }) => ({
           occurrence_id: occurrenceId,
           kind: value.kind,
-          thread_id: value.target?.threadId ?? null,
-          post_id: value.target?.postId ?? null,
+          ...hostedSourceColumns(value.target),
         })),
       ),
     ],

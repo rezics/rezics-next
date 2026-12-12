@@ -1,6 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
-import type { NativeRealmHomePage } from '../../community/realm-home-native';
+import type { NativeRealmHomePage, NativeRealmPublicationPage } from '../../community/realm-home-native';
 import type { FeedItem } from '../../features/pages/home-feed-read';
 import type { MyRealmsNativePage } from '../../community/my-realms-current/contract';
 import { parseSearchResourceScope, removeSearchResourceScope } from '../../search/advanced-scope';
@@ -10,6 +10,7 @@ import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
+import { classicFixtureId, classicSummary } from '../fixtures/classic-books';
 import { communityCharacter } from './subject-community';
 
 // Deliberately synthetic installed-contract responses for the actual route stories.
@@ -264,6 +265,46 @@ function workSummary(languages: readonly string[]) {
     interfaceWork.labels.en,
   ];
   return { ...interfaceWork.summary, label: { language, value } };
+}
+
+// Stable Subject identities from the literary fixtures. Order is the Realm's publication order.
+const characterIds = [
+  communityCharacter.id,
+  '0193d100-0000-7000-8000-000000000111', // Lin Daiyu
+  '0193d100-0000-7000-8000-000000000310', // Jean Valjean
+  '0193d100-0000-7000-8000-000000000218', // Prince Nikolai Bolkonsky
+  '0193d100-0000-7000-8000-000000000414', // Stephen Dedalus
+];
+
+export function interfaceCharacters(locale = 'en') {
+  return {
+    next: null,
+    category: { id: id(74), key: 'characters' },
+    items: characterIds.map(
+      (subjectId) =>
+        ({
+          publication: {
+            realmId: interfaceRealmId,
+            subjectId,
+            publicationId: subjectId === communityCharacter.id ? id(75) : classicFixtureId(subjectId, 800),
+            verdict: 'adopt',
+            subjectRevisionId: null,
+            publishedAt: createdAt,
+          },
+          summary:
+            subjectId === communityCharacter.id
+              ? {
+                  id: subjectId,
+                  type: 'wd:Q95074',
+                  types: ['wd:Q95074', 'schema:Thing'],
+                  label: { language: 'en', value: communityCharacter.label },
+                  creativeWork: false,
+                  cover: null,
+                }
+              : classicSummary(subjectId, locale),
+        }) satisfies NativeRealmPublicationPage['items'][number],
+    ),
+  } satisfies NativeRealmPublicationPage;
 }
 
 export function interfaceRealmHome(signedIn: boolean, languages: readonly string[] = ['en']): NativeRealmHomePage {
@@ -547,27 +588,12 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicationShelf`,
     story: ({ request }) => {
-      const shelf = interfaceRealmHome(false, requestLanguages(request)).publications;
-      if (new URL(request.url).searchParams.get('category') !== 'characters') return { status: 200, ...shelf };
-      const { publication, summary } = shelf.items[0]!;
-      return {
-        status: 200,
-        next: null,
-        category: { id: id(74), key: 'characters' },
-        items: [
-          {
-            publication: { ...publication, subjectId: communityCharacter.id, publicationId: id(75) },
-            summary: {
-              ...summary,
-              id: communityCharacter.id,
-              type: 'wd:Q95074',
-              types: ['wd:Q95074'],
-              label: { language: 'en', value: communityCharacter.label },
-              cover: null,
-            },
-          },
-        ],
-      };
+      const languages = requestLanguages(request);
+      const shelf =
+        new URL(request.url).searchParams.get('category') === 'characters'
+          ? interfaceCharacters(languages[0])
+          : interfaceRealmHome(false, languages).publications;
+      return { status: 200, ...shelf };
     },
   },
   {

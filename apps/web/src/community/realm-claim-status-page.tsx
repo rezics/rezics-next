@@ -111,7 +111,7 @@ export function RealmClaimStatusView({
           className="space-y-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           {receipt ? (
-            <ContentItemFrame as="article" aria-labelledby={`${id}-case`} className="min-w-0 space-y-2">
+            <ContentItemFrame as="article" aria-labelledby={`${id}-case`} className="min-w-0 space-y-2 before:inset-0">
               <ContentItemHeading
                 level={2}
                 id={`${id}-case`}

@@ -140,7 +140,8 @@ test('a stale continuation restarts under current authority without the expired 
 
   const outcome = await readZonePage(client as never, zoneId, { target: { route: '' } }, { cursor: 'expired-token' });
   expect(sent).toEqual([`/v1/zones/${zoneId}:readPage?cursor=expired-token`, `/v1/zones/${zoneId}:readPage`]);
-  expect(outcome).toEqual({ kind: 'page', page });
+  expect(outcome).toEqual({ kind: 'page', page, cursorRestarted: true });
+  expect(await readZonePage(client, zoneId, { target: { route: '' } })).toEqual({ kind: 'page', page });
 });
 
 test('Zone member pages retain the exact recorded subject and related facts across both views', async () => {
@@ -178,6 +179,7 @@ test('Book selection travels in the route body on preparation and restart and ca
   expect(validateZonePageInput(input)).toEqual(input);
   for (const invalid of [
     { target: { subject: subjectId } },
+    { cursorRestarted: true },
     { selection: { ...selection, viewer: subjectId } },
     { selection: { filters: [{ ...selection.filters[0], source: zoneId }] } },
     { selection: { tabs: { shelf: '../fiction' } } },
@@ -201,5 +203,16 @@ test('Book selection travels in the route body on preparation and restart and ca
     ['expired', body],
     [null, body],
     ['preparation-2', body],
+  ]);
+  sent.length = 0;
+  expect(await readZonePageForRoute(client, input, { followContinuations: false })).toEqual({
+    kind: 'preparing',
+    cursor: 'preparation-2',
+    retryAfter: '1',
+    cursorRestarted: true,
+  });
+  expect(sent).toEqual([
+    ['expired', body],
+    [null, body],
   ]);
 });

@@ -1,6 +1,7 @@
 import { MAX_BOOK_FILTERS, platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../media/cover-src';
@@ -12,9 +13,10 @@ import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
-import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
+import { BookChapterTarget, BookReviewTarget, chapterSource, type BookChapterDestination } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
+import { bookFeedCaption } from './book-feed-caption';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
@@ -36,7 +38,8 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
   )
     return;
   const nodes = new Map<string, CompositionNode>();
-  let enabled = !!page.classifications?.length || !!visit.selection || !!visit.focus;
+  // A classification read with no eligible terms is still a scoped Books page.
+  let enabled = page.classifications !== undefined || !!visit.selection || !!visit.focus;
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
     if (
@@ -85,16 +88,27 @@ export function BookPage({ context, children }: { context: BookContext; children
   const root = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
+  const [withdrawn, setWithdrawn] = useState(false);
+  useLayoutEffect(() => {
+    setWithdrawn(false);
+    const transition = (event: PageTransitionEvent) => {
+      if (!event.isTrusted || !event.persisted) return;
+      // Drop links, excerpts and open sample portals before freezing, even if reload later stalls.
+      flushSync(() => setWithdrawn(true));
+      if (event.type === 'pageshow') window.location.reload();
+    };
+    window.addEventListener('pagehide', transition);
+    window.addEventListener('pageshow', transition);
+    return () => {
+      window.removeEventListener('pagehide', transition);
+      window.removeEventListener('pageshow', transition);
+    };
+  }, [page]);
   useEffect(() => {
     const current = root.current;
-    if (!current) return;
-    setMissing(restoreBookFocus(current, visit));
-    const refresh = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener('pageshow', refresh);
-    return () => window.removeEventListener('pageshow', refresh);
-  }, [page, visit.focus]);
+    if (current) setMissing(restoreBookFocus(current, visit));
+  }, [page, visit.focus, withdrawn]);
+  if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
       <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-24">
@@ -129,7 +143,12 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
     <div data-zone-filters className="@container min-w-0 border-y border-border py-2">
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
-        if (!group.length) return null;
+        // A valid saved selection can fall outside the current shortcut window.
+        // Let the reader undo it without inventing a name or reusing an old label.
+        const unlisted = selected.filter(
+          (filter) => filter.property === property && !group.some((term) => matchesBookFilter(filter, term)),
+        );
+        if (!group.length && !unlisted.length) return null;
         const label =
           property === 'schema:keywords'
             ? m.subject_tags({}, options)
@@ -143,6 +162,18 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
           >
             <span className="py-1 text-sm font-medium wrap-anywhere text-muted-foreground">{label}</span>
             <div className="flex min-w-0 flex-wrap gap-1">
+              {unlisted.map((filter, index) => (
+                <a
+                  key={filter.scheme + filter.concept}
+                  href={bookFilterHref(visit, node, filter)}
+                  className={choiceClass(true)}
+                >
+                  <X className="size-4 shrink-0" aria-hidden="true" />
+                  {property === 'schema:keywords'
+                    ? m.book_filter_remove_tag({ position: index + 1 }, options)
+                    : m.book_filter_remove_genre({ position: index + 1 }, options)}
+                </a>
+              ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
                 if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
@@ -403,6 +434,8 @@ function BookEditorial(props: Record<string, unknown>) {
 
 function chapterDestination(input: unknown): BookChapterDestination | undefined {
   if (!isRecord(input)) return;
+  const source = chapterSource(input);
+  if (!source) return;
   const {
     workId,
     title,
@@ -411,7 +444,6 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
     targetRevisionId,
     targetSha256,
   } = input;
@@ -424,7 +456,6 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     typeof releaseRevisionId !== 'string' ||
     typeof occurrenceId !== 'string' ||
     (language !== null && typeof language !== 'string') ||
-    typeof targetPostId !== 'string' ||
     typeof targetRevisionId !== 'string' ||
     typeof targetSha256 !== 'string'
   )
@@ -437,7 +468,7 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
+    ...source,
     targetRevisionId,
     targetSha256,
   };
@@ -465,7 +496,11 @@ function BookFeed(props: Record<string, unknown>) {
   const { entries } = slot.body;
   const { read } = slot;
   if (read.kind !== 'bookFeed' || read.order !== props.order || !Array.isArray(entries) || entries.length > read.limit)
-    return null;
+    return <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />;
+  const caption =
+    read.order === 'recentReviews' || read.order === 'updated' || read.order === 'latestChapters'
+      ? undefined
+      : bookFeedCaption(read.order, locale);
   const rows = entries
     .map((row) => {
       if (!isRecord(row)) return null;
@@ -517,9 +552,12 @@ function BookFeed(props: Record<string, unknown>) {
           </li>
         );
       }
+      const evidence = caption?.(row);
+      if (!evidence) return null;
       return (
         <li key={work.workId} className="min-w-0">
           <CoverCard
+            secondary={evidence}
             href={workHref(context, node, work.workId)}
             title={work.title}
             titleLang={work.lang}
@@ -545,7 +583,9 @@ function BookFeed(props: Record<string, unknown>) {
       <SectionHeading id={node + '-title'} lang={title.lang}>
         {title.text}
       </SectionHeading>
-      {rows.length ? (
+      {rows.length !== entries.length ? (
+        <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
+      ) : rows.length ? (
         <ol
           className={cn(
             'grid min-w-0 gap-4 wrap-anywhere',
@@ -556,8 +596,6 @@ function BookFeed(props: Record<string, unknown>) {
         >
           {rows}
         </ol>
-      ) : entries.length ? (
-        <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
       ) : (
         <p>{m.public_read_empty({}, { locale })}</p>
       )}

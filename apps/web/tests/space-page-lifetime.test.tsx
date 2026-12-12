@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode, useState, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
@@ -112,6 +113,7 @@ function realmHome(credentialMode: 'anonymous' | 'session' = 'anonymous'): Realm
   return {
     id: realmId,
     title: 'Lifetime Realm',
+    continuity: realmContinuity(realmId, catalogueContext),
     summary: 'Lifetime test Realm',
     visibility: 'public',
     boards: [board()],

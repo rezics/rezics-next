@@ -4,6 +4,9 @@ Apply the maintainer's current instruction first, then this file, repository own
 [discussion decisions](https://github.com/rezics/rezics-next-discussion) on topics still owned there.
 Keep one authority per topic. When adopting a topic here, replace its discussion page with a pointer in the same change.
 
+- Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Managers
+  merge manually. Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation.
+  Keep local debugging and Storybook out of BrowserOS.
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
   or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
   decisions in owner documents.
@@ -21,6 +24,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - When designing, building or reviewing UI, look for the whole interaction across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls
   and follow the [interactive browser setup](docs/development/README.md#interactive-browser) for hands-on review.
+- Delegated workers send questions, decisions, approval requests and blockers to their dispatching manager.
+  Never prompt the user directly from a worker chat. Only the top-level manager asks the user when needed.
+  Include the [manager contact and return path](docs/development/delivery.md#worker-questions) in every brief.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
   [development workflow](docs/development/README.md) for repository procedures. Use
   [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.

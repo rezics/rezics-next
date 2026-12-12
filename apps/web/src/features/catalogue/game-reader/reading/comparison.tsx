@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerGate } from '../../../pages/values';
 import type { SubjectRead } from '@rezics/client';
@@ -61,11 +62,17 @@ export function WorkReleaseComparison({
   return (
     <div className="min-w-0 space-y-2">
       {!!preview.length && (
-        <dl data-slot="game-release-attributes" className="grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+        <dl
+          data-slot="game-release-attributes"
+          className="grid min-w-0 gap-x-5 gap-y-1 text-sm @lg/edition:grid-cols-3"
+        >
           {preview.map(({ id, label, statements }) => (
-            <div key={id} className="min-w-0 [overflow-wrap:anywhere]">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-3 font-medium [&_a]:p-0">
+            <div
+              key={id}
+              className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 wrap-anywhere @lg/edition:block"
+            >
+              <dt className="min-w-0 text-muted-foreground">{label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-3 font-medium [&>*]:min-w-0 [&>*]:max-w-full [&_a]:px-0">
                 {statements.map((statement) => (
                   <GameFactValue
                     key={statement.id}
@@ -82,11 +89,12 @@ export function WorkReleaseComparison({
           ))}
         </dl>
       )}
-      <details className="min-w-0 space-y-3" data-slot="work-release-comparison">
-        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-1 text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+      <details className="group/comparison min-w-0" data-slot="work-release-comparison">
+        <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-medium text-primary wrap-anywhere md:pointer-fine:min-h-8">
           {m.game_reader_compare_title({}, o)}
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/comparison:rotate-180" />
         </NativeDisclosureSummary>
-        <FactRows>
+        <FactRows className="border-y border-border [&_a]:px-0">
           {groups.map((group) => {
             const fields = group.properties.map((property) => card.fields[property]);
             const available = fields.filter((field) => field.state === 'available');
@@ -115,6 +123,7 @@ export function WorkReleaseComparison({
                         date={statement.property.id === 'schema:datePublished'}
                         link={link}
                         compact={compact}
+                        evidenceFor={group.label}
                       />
                     );
                     return spoilerLevel(statement) > spoiler ? (

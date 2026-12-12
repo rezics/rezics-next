@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -122,11 +123,12 @@ const router = createRouter({
 await router.load();
 const cache = new QueryClient();
 let root: ReturnType<typeof createRoot> | undefined;
-function read(manage: boolean) {
+function read(manage: boolean, contextId: string | null = catalogueContext) {
   cache.setQueryData(sessionQuery.queryKey, session);
   const page: RealmPageData = {
     realm: {
       id: realmId,
+      continuity: realmContinuity(realmId, contextId),
       title: 'Reading circle',
       address: 'reading',
       visibility: 'public',
@@ -241,6 +243,19 @@ test('direct member and narrower visits never mount setup or appearance, includi
   await show(source, 'appearance');
   expect(setupReads).toBe(0);
   expect(appearanceVisits).toBe(0);
+});
+
+test('only a manager can reach settings from an unconfigured publishing address', async () => {
+  await show(read(true, null), 'publishing');
+  expect(host.textContent).toContain(m.realm_catalogue_not_configured());
+  expect(host.querySelector('a[href*="section=settings"]')).not.toBeNull();
+  expect(host.querySelector('a[href*="view=publications"], a[href*="section=publishing"]')).toBeNull();
+  expect(setupReads).toBe(0);
+  await show(read(false, null), 'publishing');
+  expect(host.textContent).toContain(m.access_denied());
+  expect(host.querySelector('a[href*="section=settings"]')).toBeNull();
+  await show(read(true), 'publishing');
+  expect(host.querySelector('a[href*="view=publications"]')).not.toBeNull();
 });
 
 test('a manager keeps a draft across sections but loses it on an equal session replacement', async () => {

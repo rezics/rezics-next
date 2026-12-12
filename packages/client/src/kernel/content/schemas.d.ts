@@ -151,11 +151,18 @@ export type WatchManagementItem = Static<typeof WatchManagementItemSchema>;
 export type WatchManagementPage = Static<typeof WatchManagementPageSchema>;
 export declare const ReportInputSchema: import("typebox").TObject<{
     revisionId: import("typebox").TOptional<import("typebox").TString>;
+    manuscript: import("typebox").TOptional<import("typebox").TObject<{
+        catalogueId: import("typebox").TString;
+        sha256: import("typebox").TString;
+        publicationId: import("typebox").TOptional<import("typebox").TString>;
+        occurrenceId: import("typebox").TOptional<import("typebox").TString>;
+        language: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
     profileVersion: import("typebox").TOptional<import("typebox").TString>;
     botToken: import("typebox").TOptional<import("typebox").TString>;
     target: import("typebox").TObject<{
         id: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">, import("typebox").TLiteral<"manuscript">]>;
     }>;
     reason: import("typebox").TUnion<[import("typebox").TLiteral<"off_topic">, import("typebox").TLiteral<"inappropriate">, import("typebox").TLiteral<"spam">, import("typebox").TLiteral<"illegal">, import("typebox").TLiteral<"other">]>;
     evidence: import("typebox").TOptional<import("typebox").TString>;
@@ -2928,6 +2935,20 @@ export declare const DocumentMediaInputSchema: import("typebox").TObject<{
         sourceSha256: import("typebox").TString;
         publicationId: import("typebox").TString;
     }>]>>;
+    manuscript: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+        catalogueId: import("typebox").TString;
+        documentId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        sha256: import("typebox").TString;
+    }>, import("typebox").TObject<{
+        catalogueId: import("typebox").TString;
+        documentId: import("typebox").TString;
+        revisionId: import("typebox").TString;
+        sha256: import("typebox").TString;
+        publicationId: import("typebox").TString;
+        occurrenceId: import("typebox").TString;
+        language: import("typebox").TOptional<import("typebox").TString>;
+    }>]>>;
     ids: import("typebox").TArray<import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>;
 }>;
 export declare function DocumentImagePresentationSchema(): import("typebox").TUnsafe<Readonly<{
@@ -2959,7 +2980,7 @@ export declare const MediaReservationInputSchema: import("typebox").TUnion<[impo
     byteCount: import("typebox").TInteger;
     sha256: import("typebox").TOptional<import("typebox").TString>;
     containerId: import("typebox").TString;
-    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">]>;
+    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"manuscript-image">, import("typebox").TLiteral<"avatar">]>;
 }>, import("typebox").TObject<{
     mediaType: import("typebox").TUnion<[import("typebox").TLiteral<"image/avif">, import("typebox").TLiteral<"image/gif">, import("typebox").TLiteral<"image/jpeg">, import("typebox").TLiteral<"image/png">, import("typebox").TLiteral<"image/webp">]>;
     byteCount: import("typebox").TInteger;
@@ -3010,7 +3031,7 @@ export declare const MediaReservationResponseSchema: import("typebox").TObject<{
         uploaderId: import("typebox").TString;
         key: import("typebox").TString;
         reservationRequestId: import("typebox").TString;
-        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">]>;
+        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"manuscript-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">]>;
     }>]>;
 }>;
 export declare const MediaCompletionResponseSchema: import("typebox").TObject<{
@@ -3026,6 +3047,13 @@ export declare const MediaDownloadQuerySchema: import("typebox").TObject<{
     knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
     knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
     knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+    manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
 }>;
 export declare const MediaDownloadResponseSchema: import("typebox").TObject<{
     allowed: import("typebox").TLiteral<true>;
@@ -3058,7 +3086,7 @@ export declare const OwnMediaInventoryQuerySchema: import("typebox").TObject<{
 }>;
 export declare const OwnMediaInventoryEntrySchema: import("typebox").TObject<{
     id: import("typebox").TString;
-    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
+    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"manuscript-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
     state: import("typebox").TUnion<[import("typebox").TLiteral<"reserved">, import("typebox").TLiteral<"uploaded">, import("typebox").TLiteral<"available">, import("typebox").TLiteral<"rejected">, import("typebox").TLiteral<"erased">]>;
     declaredMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     actualMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
@@ -3096,7 +3124,7 @@ export declare const OwnMediaInventoryPageSchema: import("typebox").TObject<{
     availability: import("typebox").TLiteral<"available">;
     entries: import("typebox").TArray<import("typebox").TObject<{
         id: import("typebox").TString;
-        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
+        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"manuscript-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
         state: import("typebox").TUnion<[import("typebox").TLiteral<"reserved">, import("typebox").TLiteral<"uploaded">, import("typebox").TLiteral<"available">, import("typebox").TLiteral<"rejected">, import("typebox").TLiteral<"erased">]>;
         declaredMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         actualMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
@@ -3161,7 +3189,7 @@ export declare const CatalogueReportPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
-    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>>;
+    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">, import("typebox").TLiteral<"manuscript">]>>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
 export declare const CatalogueReportPageResponseSchema: import("typebox").TObject<{

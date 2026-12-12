@@ -6,7 +6,7 @@ import { useRealmPageLifetime } from '../realm-page-lifetime';
 import type { RealmHome } from '../realm-page-model';
 import { managementOrigin, type RealmPermissions } from './address';
 
-type Opener = { key: string; entry: 'overview' | 'bans' | 'moderation' };
+type Opener = { key: string; entry: 'overview' | 'settings' | 'bans' | 'moderation' };
 const openers = new WeakMap<AnyRouter, Opener>();
 
 /** Keep the authorized entry separate from reader destinations, even for a full owner. */
@@ -15,11 +15,13 @@ export function RealmManagementEntry({
   href,
   locale,
   permissions,
+  showSettings = false,
 }: {
   realm: RealmHome;
   href: string;
   locale: string;
   permissions: RealmPermissions;
+  showSettings?: boolean;
 }) {
   const router = useRouter();
   const lifetime = useRealmPageLifetime();
@@ -49,11 +51,18 @@ export function RealmManagementEntry({
     openers.delete(router);
     const active = document.activeElement;
     if (active === document.body || active?.id === 'main-content') target.focus({ preventScroll: true });
-  }, [router, key, lifetime, manage, bans, reports, discussions]);
+  }, [router, key, lifetime, manage, bans, reports, discussions, showSettings]);
 
   function link(entry: Opener['entry']) {
-    const Icon = { overview: Settings2Icon, bans: ShieldBanIcon, moderation: ShieldAlertIcon }[entry];
-    const label = { overview: m.rw_realm_manage, bans: m.realm_bans_heading, moderation: m.rw_realm_moderation }[entry];
+    const Icon = { overview: Settings2Icon, settings: Settings2Icon, bans: ShieldBanIcon, moderation: ShieldAlertIcon }[
+      entry
+    ];
+    const label = {
+      overview: m.rw_realm_manage,
+      settings: m.realm_view_settings,
+      bans: m.realm_bans_heading,
+      moderation: m.rw_realm_moderation,
+    }[entry];
     return (
       <Link
         data-entry={entry}
@@ -88,7 +97,7 @@ export function RealmManagementEntry({
   if (!manage && !reports && !bans && !discussions) return null;
   return (
     <div ref={controls} data-slot="community-management-entry" className="flex min-w-0 flex-wrap items-center gap-x-4">
-      {manage && link('overview')}
+      {manage && link(showSettings ? 'settings' : 'overview')}
       {(reports || discussions) && link('moderation')}
       {bans && !manage && link('bans')}
     </div>

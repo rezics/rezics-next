@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectFrame, SubjectViewPage, subjectFrame } from '../features/pages/subject-frame';
 import { SubjectLibraryLeaf } from '../features/pages/subject-library-leaf';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
@@ -13,6 +13,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { WriteReviewAction } from '../subject/write-review';
+import { expectSubjectPointerTarget } from './subject-pointer-target';
+import { toggleSubjectDisclosure } from './subjects/open-view';
 import { PatternStory } from './page';
 
 const title = 'Donaudampfschifffahrtsgesellschaftskapitän'.repeat(5) + ' — 翻訳された長い題名 / 긴 번역 제목';
@@ -150,6 +152,7 @@ const meta = {
     await expect(toggle).toHaveAccessibleName(m.rw_subject_nav_tools());
     await expect(tools).not.toHaveAttribute('open');
     await expect(library).not.toBeVisible();
+    await main.ownerDocument.fonts.ready;
     const collapsed = titleLink.getBoundingClientRect().height;
     const lineHeight = parseFloat(getComputedStyle(titleLink).lineHeight);
     const minimumHeight = parseFloat(getComputedStyle(titleLink).minHeight);
@@ -163,7 +166,8 @@ const meta = {
     const nativeNext = `${base}/credits?node=cast&cursor=cast-next${args.realm ? `&realm=${qualifiedRealm}` : ''}`;
     const frameBase = subjectHref({ id: qualifiedSubject.id, label: args.missing ? '' : title }, locale).href;
     await expect(titleLink).toHaveTextContent(args.missing ? m.subject_value_unlabelled() : title);
-    await expect(titleLink).toHaveAttribute('href', contextHref(frameBase, selectedRealm));
+    // The router serializes Unicode slugs while a plain anchor can retain the original characters.
+    await expect(titleLink.href).toBe(new URL(contextHref(frameBase, selectedRealm), titleLink.baseURI).href);
     await expect(header.querySelector('[data-slot="cover"]')).toHaveAttribute('data-size', 'xs');
     const cover = header.querySelector<HTMLElement>('[data-slot="cover"]')!;
     await expect(cover.getBoundingClientRect().width).toBe(48);
@@ -171,7 +175,7 @@ const meta = {
     await expect(cover).toHaveAttribute('data-state', 'placeholder');
     await expect(tabs.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(tabs.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    await expect(active).toHaveAttribute('href', contextHref(`${frameBase}/credits`, selectedRealm));
+    await expect(active.href).toBe(new URL(contextHref(`${frameBase}/credits`, selectedRealm), active.baseURI).href);
     await expect(tabs.querySelector('[role="tab"]')).toBeNull();
     await expect(tools.querySelector('[data-slot="subject-contribute"]') !== null).toBe(!args.realm);
     const fallback = main.querySelector<HTMLAnchorElement>('[data-slot="next-page"]');
@@ -216,30 +220,39 @@ const meta = {
     await expect(titleLink.scrollWidth).toBeLessThanOrEqual(titleLink.clientWidth + 1);
     const focusTarget = async (target: HTMLElement) => {
       await expect(target).toBeVisible();
-      await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      const box = target.getBoundingClientRect();
+      if (box.width < 44 || box.height < 44) await expectSubjectPointerTarget(target);
+      else {
+        await expect(box.width).toBeGreaterThanOrEqual(44);
+        await expect(box.height).toBeGreaterThanOrEqual(44);
+      }
       for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) {
         const before = target.ownerDocument.activeElement;
         await userEvent.tab();
-        // Simulated Tab can try a link in closed native details. Traverse it by keyboard if focus stalls.
-        if (before === target.ownerDocument.activeElement && before?.matches('details:not([open]) > summary')) {
-          await userEvent.keyboard('{Enter}');
+        // userEvent's focus search includes links behind closed native disclosures.
+        if (
+          before instanceof HTMLElement &&
+          before === target.ownerDocument.activeElement &&
+          before.matches('details:not([open]) > summary')
+        ) {
+          await toggleSubjectDisclosure(before, true);
         }
       }
       await expect(target).toHaveFocus();
-      const style = getComputedStyle(target);
-      await expect(
-        (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
-      ).toBe(true);
+      await waitFor(() => {
+        const style = getComputedStyle(target);
+        expect(
+          (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
+        ).toBe(true);
+      });
     };
     await focusTarget(titleLink);
     await focusTarget(toggle);
-    await userEvent.keyboard('{Enter}');
-    await expect(tools).toHaveAttribute('open');
+    await toggleSubjectDisclosure(toggle, true);
     await expect(active).toBeVisible();
     if (!args.missing) {
       await expect(titleLink).toHaveAttribute('lang', 'de');
-      await expect(titleLink.getBoundingClientRect().height).toBeGreaterThan(collapsed);
+      await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeGreaterThan(collapsed));
       const originalTitle = tools.querySelector<HTMLElement>(args.rtl ? '[lang="ar"]' : '[lang="ja"]')!;
       await expect(originalTitle).toBeVisible();
       await expect(originalTitle.textContent).toBe(args.rtl ? rtlOriginal : original);
@@ -258,9 +271,10 @@ const meta = {
     await userEvent.keyboard('{Escape}');
     await expect(toggle).toHaveFocus();
     await expect(tools).not.toHaveAttribute('open');
-    await expect(titleLink.getBoundingClientRect().height).toBeCloseTo(collapsed);
+    await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeCloseTo(collapsed));
     if (action) await focusTarget(action);
     for (const target of fallback ? [fallback] : groupLinks) await focusTarget(target);
+    if (tools.open) await toggleSubjectDisclosure(toggle, false);
   },
 } satisfies Meta<typeof CompanionPage>;
 export default meta;

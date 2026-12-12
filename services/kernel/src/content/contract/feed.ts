@@ -464,7 +464,11 @@ export type FeedCursorPort = Readonly<{
 
 export type FeedRealmPort = Readonly<{
   open(actor: FeedActor, realmId: string, deadline: number): Promise<FeedRealmSession>;
-  openPopulation(actor: FeedActor, realm: FeedRealmSession, deadline: number): Promise<FeedRealmSession | undefined>;
+  openPopulation(
+    actor: FeedActor,
+    realm: FeedRealmSession,
+    deadline: number,
+  ): Promise<FeedRealmSession | undefined>;
 }>;
 
 export type FeedQuestionPort = Readonly<{

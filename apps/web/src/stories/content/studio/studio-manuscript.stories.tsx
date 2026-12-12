@@ -1,0 +1,221 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
+import { PageStory } from '../../page';
+import { author, bookPath, chapter, opening, prepareManuscript } from './studio-manuscript-fixture';
+
+const fixtures = {
+  empty: prepareManuscript('empty'),
+  saved: prepareManuscript('saved'),
+  published: prepareManuscript('published'),
+  changed: prepareManuscript('changed-outline'),
+};
+
+function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtures }) {
+  return (
+    <PageStory
+      path={scenario === 'empty' ? '/studio?books=1' : bookPath}
+      visitor="Signed In"
+      accountId={author.accountId}
+      credentialMode="session"
+      prepareFixture={fixtures[scenario]}
+    />
+  );
+}
+
+const meta = {
+  title: 'Content/Studio/Manuscript',
+  id: 'pages-studio-manuscript',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The signed-in Studio route with one synthetic author. Write a private book, place a saved chapter in its outline or change the opening’s visibility. A visit holds one book and up to 20 chapters in memory. Media uploads and release preparation require a native visit.',
+      },
+    },
+  },
+  tags: ['interaction'],
+  render: () => <ManuscriptPage />,
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const copy = () => manuscriptCopy[getLocale()];
+
+async function manuscript(canvasElement: HTMLElement) {
+  const region = await within(canvasElement).findByRole('region', { name: copy().manuscript }, { timeout: 5000 });
+  return within(region);
+}
+
+type Workspace = Awaited<ReturnType<typeof manuscript>>;
+
+async function click(workspace: Workspace, name: string) {
+  const button = await workspace.findByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  await userEvent.click(button);
+}
+
+async function startBook(canvasElement: HTMLElement) {
+  const workspace = await manuscript(canvasElement);
+  await click(workspace, copy().newBook);
+  const form = within(await workspace.findByRole('form', { name: copy().newBook }));
+  await expect(form.getByRole('textbox', { name: copy().title })).toHaveValue('');
+  await expect(await form.findByRole('textbox', { name: m.studio_account_body() }, { timeout: 5000 })).toBeVisible();
+  await expect(form.getByRole('button', { name: copy().create })).toBeDisabled();
+  return workspace;
+}
+
+async function compose(workspace: Workspace, kind: 'book' | 'chapter') {
+  const book = kind === 'book';
+  const draft = book ? opening : chapter;
+  const title = book ? copy().title : m.studio_workspace_title();
+  const body = book ? m.studio_account_body() : copy().chapterText;
+  const form = within(await workspace.findByRole('form', { name: book ? copy().newBook : copy().newChapter }));
+  await userEvent.type(form.getByRole('textbox', { name: title }), draft.title);
+  const editor = await form.findByRole('textbox', { name: body }, { timeout: 5000 });
+  await userEvent.click(editor);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', draft.text);
+  clipboardData.setData('text/html', `<p>${draft.text}</p>`);
+  editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+  await click(form, book ? copy().create : m.studio_workspace_save());
+}
+
+async function openChapter(canvasElement: HTMLElement) {
+  const workspace = await manuscript(canvasElement);
+  await click(workspace, copy().chapters);
+  await click(workspace, m.studio_book_edit_chapter({ title: chapter.title }));
+  await expect(await workspace.findByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
+  const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
+  await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
+  await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+  await expect(workspace.getByRole('button', { name: m.studio_root_append_review() })).toBeEnabled();
+  return workspace;
+}
+
+async function reviewAppend(workspace: Workspace) {
+  await click(workspace, m.studio_root_append_review());
+  const review = within(await workspace.findByRole('region', { name: m.studio_root_append_review() }));
+  await expect(review.getByText(copy().pinHelp)).toBeVisible();
+  await expect(review.getByRole('heading', { name: chapter.title })).toBeVisible();
+  await expect(review.getByRole('article')).toHaveTextContent(chapter.text);
+  await expect(review.getByText(/^[a-f0-9]{64}$/)).toBeVisible();
+  await expect(review.getByRole('button', { name: m.studio_root_append_submit() })).toBeEnabled();
+  return review;
+}
+
+async function reviewVisibility(workspace: Workspace, action: 'publish' | 'withdraw') {
+  await click(workspace, copy().visibility);
+  const review = within(await workspace.findByRole('region', { name: copy().visibility }));
+  await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
+  await expect(review.getByRole('article')).toHaveTextContent(opening.text);
+  await expect(review.getByText(action === 'publish' ? copy().publishHelp : copy().withdrawHelp)).toBeVisible();
+  await expect(review.getByRole('button', { name: copy()[action] })).toBeEnabled();
+  return review;
+}
+
+export const EmptyAuthor: Story = {
+  name: 'Author with no books',
+  render: () => <ManuscriptPage scenario="empty" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await expect(within(canvasElement).getByText(m.studio_books_empty())).toBeVisible();
+    await expect(workspace.getByRole('button', { name: copy().newBook })).toBeEnabled();
+    await expect(workspace.queryByRole('form')).toBeNull();
+  },
+};
+
+export const NewBook: Story = {
+  ...EmptyAuthor,
+  name: 'New book',
+  play: async ({ canvasElement }) => {
+    await startBook(canvasElement);
+  },
+};
+
+export const SavedChapter: Story = {
+  name: 'Saved chapter outside the outline',
+  play: async ({ canvasElement }) => {
+    await openChapter(canvasElement);
+  },
+};
+
+export const AppendReview: Story = {
+  name: 'Review a saved chapter for placement',
+  play: async ({ canvasElement }) => {
+    await reviewAppend(await openChapter(canvasElement));
+  },
+};
+
+export const ChangedOutline: Story = {
+  name: 'Outline changed during review',
+  render: () => <ManuscriptPage scenario="changed" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await openChapter(canvasElement);
+    const review = await reviewAppend(workspace);
+    await click(review, m.studio_root_append_submit());
+    await expect(await workspace.findByRole('alert')).toHaveTextContent(copy().stale);
+    await expect(workspace.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
+    await expect(workspace.queryByRole('button', { name: m.studio_root_append_review() })).toBeNull();
+    await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();
+  },
+};
+
+export const PublishOpening: Story = {
+  name: 'Confirm publishing the opening',
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().opening);
+    await reviewVisibility(workspace, 'publish');
+  },
+};
+
+export const WithdrawOpening: Story = {
+  name: 'Confirm withdrawing the opening',
+  render: () => <ManuscriptPage scenario="published" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().opening);
+    await expect(await workspace.findByText(copy().published)).toBeVisible();
+    await reviewVisibility(workspace, 'withdraw');
+  },
+};
+
+export const CreateAndPlaceChapter: Story = {
+  ...EmptyAuthor,
+  name: 'Create a book and place its first chapter',
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const books = await startBook(canvasElement);
+    await compose(books, 'book');
+    const link = await books.findByRole('link', { name: copy().openBook });
+    await expect(link).toHaveAttribute('href', expect.stringContaining(bookPath));
+    await userEvent.click(link);
+    await within(canvasElement).findByRole('button', { name: copy().newChapter }, { timeout: 5000 });
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().newChapter);
+    await compose(workspace, 'chapter');
+    await expect(await workspace.findByText(m.studio_workspace_saved())).toBeVisible();
+    await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();
+    await click(await reviewAppend(workspace), m.studio_root_append_submit());
+    await expect(await workspace.findByText(m.studio_workspace_organized())).toBeVisible();
+    await expect(workspace.getByRole('link', { name: copy().openBook })).toBeVisible();
+  },
+};
+
+export const OpeningVisibilityRoundTrip: Story = {
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().opening);
+    await click(await reviewVisibility(workspace, 'publish'), copy().publish);
+    await expect(await workspace.findByText(copy().published)).toBeVisible();
+    await expect(workspace.queryByRole('form')).toBeNull();
+    await click(await reviewVisibility(workspace, 'withdraw'), copy().withdraw);
+    await expect(await workspace.findByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
+    await expect(workspace.queryByText(copy().published)).toBeNull();
+  },
+};

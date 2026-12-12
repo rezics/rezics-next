@@ -12,7 +12,10 @@ import type {
   Subject,
 } from '../../../../specs/community-driver.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import fence from '../../src/command/fence.sql';
+import noEffectFence from '../../src/command/no-effect-fence.sql';
 import readReceipt from '../../src/command/read-receipt.sql';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
 import type { QueryResultRow } from 'pg';
@@ -20,7 +23,9 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
+import type { WorkClient } from '../../src/work/client.ts';
+import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
+import { communityFollowCountsReady, prepareCommunityFollowCounts } from './support/follow-count-readiness.ts';
 import {
   contentGovernanceCredential,
   createContentSystemWithOrdinaryScopes,
@@ -57,7 +62,10 @@ function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): 
 }
 
 const workerIdentities = new WeakMap<ContentSystem, string>();
-async function startWorker(system: ContentSystem): Promise<{
+async function startWorker(
+  system: ContentSystem,
+  phase: 'initial' | 'restart',
+): Promise<{
   child: Bun.Subprocess;
   failure(): string | undefined;
   output(): string;
@@ -118,20 +126,21 @@ async function startWorker(system: ContentSystem): Promise<{
   };
   const diagnostics = Promise.all([pump(workerStream(child.stdout)), pump(workerStream(child.stderr))]);
   const deadline = Date.now() + 90_000;
-  while (!output.includes('Worker ready')) {
-    if (child.exitCode !== null) {
-      await diagnostics;
-      await consent.close();
-      throw new Error(`Kernel worker exited ${child.exitCode}: ${output}`);
+  try {
+    for (;;) {
+      if (child.exitCode !== null) throw new Error(`Kernel worker exited ${child.exitCode}`);
+      const ready = output.includes('Worker ready');
+      if (Date.now() >= deadline)
+        throw new Error(ready ? 'Private follow counts did not become ready' : 'Kernel worker did not become ready');
+      if (ready && (phase === 'restart' || (await communityFollowCountsReady(system.database.pool, deadline)))) break;
+      await Bun.sleep(20);
     }
-    if (Date.now() >= deadline) {
-      child.kill();
-      await child.exited;
-      await diagnostics;
-      await consent.close();
-      throw new Error(`Kernel worker did not become ready: ${output}`);
-    }
-    await Bun.sleep(20);
+  } catch (error) {
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+    await diagnostics;
+    await consent.close();
+    throw new Error(`Community worker startup failed: ${output}`, { cause: error });
   }
   let stopping: Promise<void> | undefined;
   let stopped = false;
@@ -236,7 +245,7 @@ export const worker = {
 export async function restartWorker(): Promise<void> {
   if (!shared) throw new Error('Community driver is not open');
   if (!shared.worker.stopped()) throw new Error('Community worker is still running');
-  Object.assign(shared.worker, await startWorker(shared.system));
+  Object.assign(shared.worker, await startWorker(shared.system, 'restart'));
 }
 
 async function buildShared(
@@ -255,6 +264,8 @@ async function buildShared(
       'realm:create',
       'subject:create',
       'account:suspend',
+      'account:manage',
+      'viewer_actions:read',
       ...[...productionActions().keys()].filter((action) =>
         /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
           action,
@@ -270,9 +281,7 @@ async function buildShared(
   let work: WorkClient | undefined;
   let observer: SqlObserver | undefined;
   try {
-    const isolatedUrl = system.database.pool.options.connectionString;
-    if (!isolatedUrl) throw new Error('Content fixture database URL is missing');
-    work = await createWorkClient(isolatedUrl);
+    work = await createNativeLibraryWorkClient(system.database.pool);
     const kernel = createKernel({
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
       pool: system.database.pool,
@@ -296,7 +305,8 @@ async function buildShared(
       }),
       ratePeer: () => '127.0.0.1',
     });
-    worker = await startWorker(system);
+    await prepareCommunityFollowCounts({ pool: system.database.pool, client: work });
+    worker = await startWorker(system, 'initial');
     observer = observeSql(system.database.pool);
     return {
       system,
@@ -452,10 +462,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
     const deadline = Date.now() + settleTimeoutMs;
     for (;;) {
       if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
-      const workflows = (await work.listWorkflows({ limit: 10_000 })).filter(
-        (row) => row.status !== 'SUCCESS' && row.status !== 'DELAYED',
-      );
-      for (const workflow of workflows) await result(workflow.workflowID);
+      // Check relay progress first so a just-enqueued effect is visible to the workflow scan.
       const behind = await system.database.pool.query(`
         SELECT partition.partition_no, partition.position, consumers.name, checkpoint.position AS checkpoint
           FROM core.partition AS partition
@@ -464,6 +471,14 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
             ON checkpoint.partition_no = partition.partition_no AND checkpoint.consumer = consumers.name
          WHERE partition.position > COALESCE(checkpoint.position, 0)
          LIMIT 1`);
+      // Periodic maintenance can enqueue its next sweep before the previous one finishes.
+      // Its direct sweep children have no queue. Keep terminal failures and all requested operations visible.
+      const workflows = (await work.listWorkflows({ limit: 10_000 })).filter((row) => {
+        if (row.status === 'SUCCESS' || row.status === 'DELAYED') return false;
+        const maintenance = row.queueName === 'maintenance' || row.workflowName === 'library.followCountSweepBatch';
+        return !maintenance || (row.status !== 'PENDING' && row.status !== 'ENQUEUED');
+      });
+      for (const workflow of workflows) await result(workflow.workflowID);
       if (!behind.rowCount && workflows.length === 0) return;
       if (Date.now() >= deadline)
         throw new Error(
@@ -669,7 +684,8 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         path: `/v1/realms/${realmId}`,
       });
       if (realmRead.status !== 200) return realmRead;
-      const contextId = ((await realmRead.json()) as { realm: { contextId: string } }).realm.contextId;
+      const contextId = ((await realmRead.json()) as { realm: { contextId: string | null } }).realm.contextId;
+      if (contextId === null) return realmGrant;
       const contextRoute = routeOf(contextId);
       if (contextRoute === null) throw new TypeError('Realm Context id is not routed');
       // The Context is shared by every Realm of the fixture; an identical active role grant is refused as a duplicate.
@@ -702,7 +718,16 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       while ((await refreshBoardRankBatch(system.database.pool, at)) > 0) {}
     },
     async commandEvidence(actor, commandKey) {
-      const storedKey = parsedKey(scopedKey(commandKey));
+      // The driver accepts any command. Discover its possible kinds from this account's
+      // committed receipts, independently of whether the last attempt reached receipt lookup.
+      const rawKey = parsedKey(scopedKey(commandKey));
+      const kinds = await system.database.pool.query<{ command_kind: string }>(
+        `SELECT DISTINCT command_kind FROM core.receipt WHERE principal_kind='account' AND principal_id=$1`,
+        [actor.id],
+      );
+      const storedKeys = kinds.rows.flatMap(({ command_kind }) =>
+        nativeReceiptKeyCandidates(system.database.pool, command_kind, actor.id, rawKey),
+      );
       const receipts = await system.database.pool.query<{
         key: string;
         response: unknown;
@@ -710,9 +735,9 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       }>(
         `SELECT idempotency_key AS key, response, transaction_id::text AS "transactionId"
            FROM core.receipt
-          WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2
+          WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=ANY($2::text[])
           ORDER BY partition_no, command_kind`,
-        [actor.id, storedKey],
+        [actor.id, storedKeys],
       );
       const transactions = receipts.rows.map((row) => row.transactionId);
       const posts =
@@ -726,9 +751,10 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                 [transactions],
               )
             ).rows.map((row) => row.id);
-      const receiptRead = trace.some((record) => record.statement === readReceipt.sql);
+      const receiptRead = trace.some((record) => record.statement === readReceipt['~standard'].query.text);
       const committed = trace.some(
-        (record) => record.statement.startsWith('WITH input AS') && record.statement.includes('receipt_write'),
+        ({ statement }) =>
+          statement === fence['~standard'].query.text || statement === noEffectFence['~standard'].query.text,
       );
       return {
         posts,

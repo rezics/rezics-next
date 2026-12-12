@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../.storybook/react-start';
 import { useEffect, useState } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { ArchiveEntryRecoveryJourney } from '../library/archive-entry-recovery/controller';
@@ -26,12 +27,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const UploadReady: Story = {
-  render: () => <PageStory visitor="Signed In" path="/library/recover-archive" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/library/recover-archive"
+      prepareSessionOnEntry
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.library_archive_title() })).toBeVisible();
     const main = within(canvas.getByRole('main'));
-    await expect(await main.findByLabelText(m.library_archive_choose_file())).toBeEnabled();
+    // The field exists during sender capture. Re-query after each render until this visit can upload.
+    const file = () => main.getByLabelText(m.library_archive_choose_file());
+    await waitFor(() => expect(file()).toBeEnabled());
+    await expect(file()).toHaveAttribute('accept', 'application/json,.json');
     await expect(main.getByText(m.library_archive_entry_upload_help())).toBeVisible();
     await expect(main.getByRole('link', { name: m.library_archive_return() })).toBeVisible();
     await expect(await main.findByRole('link', { name: m.library_export_title() })).toBeVisible();
@@ -42,8 +53,14 @@ export const UploadReady: Story = {
     const scope = main.getByText(m.library_archive_scope_title());
     await userEvent.click(scope);
     await expect(main.getByText(m.library_archive_deliberate())).toBeVisible();
+    await expect(scope).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    await expect(scope).toHaveFocus();
     await userEvent.click(scope);
-    await expect(main.getByLabelText(m.library_archive_choose_file())).toBeVisible();
+    await expect(scope.closest('details')).not.toHaveAttribute('open');
+    await expect(file()).toBeVisible();
+    await expect(file()).toBeEnabled();
   },
 };
 

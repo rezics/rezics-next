@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../media/cover-src';
+import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
 import { DocumentImageInspector } from './document-image-inspector';
@@ -78,9 +78,7 @@ function DocumentImageDisclosure({
       ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
       : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
   const srcSet = (values: typeof variants) =>
-    image
-      ? values.map((variant) => `${coverSrc(image.id, variant.format, variant.width)} ${variant.width}w`).join(', ')
-      : '';
+    image ? values.map((variant) => `${documentImageSrc(image, variant)} ${variant.width}w`).join(', ') : '';
   // A failed derivative may reflect a newer disclosure decision than the page summary. Do not keep
   // source metadata visible once the image itself is unavailable.
   const credit = available ? (image?.credit ?? null) : null;
@@ -115,7 +113,7 @@ function DocumentImageDisclosure({
         {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
         <img
           ref={track}
-          src={coverSrc(image.id, fallback.format, fallback.width)}
+          src={documentImageSrc(image, fallback)}
           srcSet={srcSet(webp.length ? webp : avif)}
           sizes={sizes}
           width={occurrence?.width ?? fallback.width}

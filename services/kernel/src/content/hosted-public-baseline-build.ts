@@ -1,8 +1,11 @@
 import type { CommandTransaction } from '../command/command.ts';
+import insertPoints from './hosted-version-builder-points.sql';
 import type { QueryResultRow } from 'pg';
 import { newId, routeOf } from '../route/route.ts';
 import {
   applyHostedVersionBuilderSequencePage,
+  hostedBuilderPointRows,
+  hostedBuilderPageDigest,
   HostedVersionBuilderError,
   type HostedVersionBuilderIndexes,
   type HostedVersionBuilderSequenceItem,
@@ -354,23 +357,6 @@ function sequenceChanges(indexes: HostedVersionBuilderIndexes): readonly Readonl
   return changes;
 }
 
-function pointFactRows(
-  application: HostedPublicBaselineBuildApplication,
-): readonly Readonly<Record<string, unknown>>[] {
-  return application.pointFacts.map((fact) => ({
-    source_ordinal: String(fact.sourceOrdinal),
-    occurrence_id: fact.occurrenceId,
-    parent_id: fact.parentId,
-    position: String(fact.position),
-    kind: fact.kind,
-    title: fact.title,
-    target_thread_id: fact.target?.threadId ?? null,
-    target_post_id: fact.target?.postId ?? null,
-    target_revision_id: fact.target?.revisionId ?? null,
-    target_sha256: fact.target?.sha256 ?? null,
-  }));
-}
-
 async function persistPage(
   tx: CommandTransaction,
   work: SqlWork,
@@ -381,23 +367,21 @@ async function persistPage(
   const route = routeFor(page.result.source, page.buildId);
   const catalogueId = page.result.source.catalogueId;
   if (application.pointFacts.length > 0) {
-    await trackedQuery(
-      tx,
-      work,
-      'write',
-      `INSERT INTO content.hosted_version_builder_point
-         (route,catalogue_id,input_id,source_ordinal,address_segment,source_revision_id,source_stream_id,
-          source_offset,source_address_ordinal,occurrence_id,parent_id,position,kind,title,target_thread_id,
-          target_post_id,target_revision_id,target_sha256)
-       SELECT $1,$2,$3,x.source_ordinal::bigint,'base',$4,NULL,NULL,x.source_ordinal::bigint,
-              x.occurrence_id,x.parent_id,x.position::bigint,x.kind,x.title,x.target_thread_id,
-              x.target_post_id,x.target_revision_id,
-              CASE WHEN x.target_sha256 IS NULL THEN NULL ELSE decode(x.target_sha256,'hex') END
-       FROM jsonb_to_recordset($5::jsonb) AS x(
-         source_ordinal text,occurrence_id uuid,parent_id uuid,position text,kind text,title text,
-         target_thread_id uuid,target_post_id uuid,target_revision_id uuid,target_sha256 text)`,
-      [route, catalogueId, page.buildId, page.result.source.publicationId, JSON.stringify(pointFactRows(application))],
-    );
+    const facts = application.pointFacts.map((fact) => ({
+      ...fact,
+      address: { segment: 'base' as const, revisionId: fact.address.publicationId, ordinal: fact.address.ordinal },
+    }));
+    const written = await trackedQuery(tx, work, 'write', insertPoints.sql, [
+      route,
+      catalogueId,
+      page.buildId,
+      JSON.stringify(hostedBuilderPointRows(catalogueId, facts)),
+    ]);
+    if (written.rowCount !== application.pointFacts.length)
+      throw new HostedVersionBuilderError(
+        'source-mismatch',
+        'Hosted public baseline points changed the captured source',
+      );
   }
 
   if (application.siblingRootChanges.length > 0) {
@@ -479,8 +463,8 @@ async function persistPage(
     'write',
     `INSERT INTO content.hosted_version_builder_page
        (route,catalogue_id,input_id,from_segment,from_after_ordinal,from_after_offset,to_segment,
-        to_after_ordinal,to_after_offset,processed,source_current,coverage_complete,created_at)
-     VALUES ($1,$2,$3,'base',$4::bigint,-1,$5,$6::bigint,-1,$7,true,$8,transaction_timestamp())`,
+        to_after_ordinal,to_after_offset,processed,source_current,coverage_complete,page_sha256,created_at)
+     VALUES ($1,$2,$3,'base',$4::bigint,-1,$5,$6::bigint,-1,$7,true,$8,decode($9,'hex'),transaction_timestamp())`,
     [
       route,
       catalogueId,
@@ -490,6 +474,7 @@ async function persistPage(
       String(toOrdinal),
       page.result.items.length,
       page.result.coverage.complete,
+      hostedBuilderPageDigest(page),
     ],
   );
 }
@@ -511,12 +496,13 @@ export async function applyHostedPublicBaselineBuildPage(
       to_segment: 'base' | 'complete';
       to_after_ordinal: string;
       processed: number;
+      page_sha256: string;
       coverage_complete: boolean;
     }>(
       tx,
       work,
       'read',
-      `SELECT to_segment,to_after_ordinal::text,processed,coverage_complete
+      `SELECT to_segment,to_after_ordinal::text,processed,coverage_complete,encode(page_sha256,'hex') AS page_sha256
        FROM content.hosted_version_builder_page
        WHERE route=$1 AND catalogue_id=$2 AND input_id=$3
          AND from_segment='base' AND from_after_ordinal=$4::bigint AND from_after_offset=-1`,
@@ -529,7 +515,8 @@ export async function applyHostedPublicBaselineBuildPage(
       receipt.to_segment !== expectedSegment ||
       receipt.to_after_ordinal !== String(page.result.frontier.afterOrdinal) ||
       receipt.processed !== page.result.items.length ||
-      receipt.coverage_complete !== page.result.coverage.complete
+      receipt.coverage_complete !== page.result.coverage.complete ||
+      receipt.page_sha256 !== hostedBuilderPageDigest(page)
     ) {
       throw new HostedVersionBuilderError(
         'stale-frontier',
@@ -646,7 +633,7 @@ export async function sealHostedPublicBaselineBuild(
 
   const route = routeFor(state.source, state.buildId);
   const current = (
-    await trackedQuery<{ publication_id: string | null; thread_id: string }>(
+    await trackedQuery<{ publication_id: string | null; thread_id: string | null }>(
       tx,
       work,
       'read',

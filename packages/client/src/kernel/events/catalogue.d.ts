@@ -1055,11 +1055,31 @@ export declare function EVENT_TYPES(): Readonly<{
         mediaId: Type.TString;
         securityRevision: Type.TString;
     }>;
+    readonly 'com.rezics.content.manuscript.restricted.v1': Type.TObject<{
+        targetKind: Type.TLiteral<"manuscript">;
+        targetId: Type.TString;
+        securityRevision: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.restored.v1': Type.TObject<{
+        targetKind: Type.TLiteral<"manuscript">;
+        targetId: Type.TString;
+        securityRevision: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.erasure-requested.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        documentId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.erased.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        documentId: Type.TString;
+    }>;
     readonly 'com.rezics.content.moderation.appeal-created.v1': Type.TObject<{
         appealId: Type.TString;
+        partyRoute: Type.TInteger;
     }>;
     readonly 'com.rezics.content.moderation.appeal-resolved.v1': Type.TObject<{
         appealId: Type.TString;
+        partyRoute: Type.TInteger;
     }>;
     readonly 'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.TObject<{
         boardId: Type.TString;
@@ -1125,13 +1145,13 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">, Type.TLiteral<"manuscript">]>;
         targetId: Type.TString;
         revisionId: Type.TOptional<Type.TString>;
     }>;
     readonly 'com.rezics.content.report-target.projected.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">, Type.TLiteral<"manuscript">]>;
         targetId: Type.TString;
     }>;
     readonly 'com.rezics.content.source_fence.taken_down.v1': Type.TObject<{
@@ -1317,6 +1337,22 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.content.subject-thread.projected.v1': Type.TObject<{
         subjectId: Type.TString;
         threadId: Type.TString;
+        sourceEpoch: Type.TInteger;
+        sourcePosition: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.changed.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        documentId: Type.TString;
+        revisionId: Type.TString;
+    }>;
+    readonly 'com.rezics.content.manuscript.visibility.v1': Type.TObject<{
+        catalogueId: Type.TString;
+        revisionId: Type.TString;
+        visibility: Type.TUnion<[Type.TLiteral<"draft">, Type.TLiteral<"published">]>;
+    }>;
+    readonly 'com.rezics.content.hosted-catalogue-subject.projected.v1': Type.TObject<{
+        subjectId: Type.TString;
+        catalogueId: Type.TString;
         sourceEpoch: Type.TInteger;
         sourcePosition: Type.TString;
     }>;

@@ -3,7 +3,6 @@ types:
   wd:Q2620972: '故事篇章'
   schema:Person: '人物'
   schema:Organization: '组织'
-  schema:SoftwareApplication: '软件应用程序'
   schema:ProductModel: 设备型号
   rezics:ReleaseGroup: '发布组'
   schema:Place: '地点'
@@ -121,7 +120,6 @@ typeDescriptions:
   wd:Q2620972: '作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。'
   schema:Person: '目录中可识别的真实人物，如作者；与虚构角色分开记录。'
   schema:Organization: '出版社、工作室等组织，或署名的团体。'
-  schema:SoftwareApplication: '可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。'
   rezics:ReleaseGroup: '由 AniDB 标识并与其发布的文件关联的来源组。其身份与每个文件及出版发行版分别保留。'
   schema:Place: '可具体识别的地理地点或建成场所，与在那里举行的活动分别建档。'
   schema:AdministrativeArea: '以地点表示的具名行政区域，与其中的活动场所分别识别。'

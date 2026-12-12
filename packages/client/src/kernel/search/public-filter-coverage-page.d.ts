@@ -32,7 +32,7 @@ export type BookRankWait = (delayMs: number) => Promise<void>;
 export type PublicFilterCoveragePage = Readonly<{
     capture(plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared'): Promise<PublicFilterConsumerCapture>;
     /** This mounted caller has selected an original first window and will query it on this page. */
-    captureBookFirstWindow?(plan: PublicCanonicalCaptureInput, waitForRank?: BookRankWait, members?: readonly import('./stock-book-rank-window.ts').StockBookRankMember[]): Promise<PublicFilterConsumerCapture>;
+    captureBookFirstWindow?(plan: PublicCanonicalCaptureInput, waitForRank?: BookRankWait, members?: readonly import('./stock-book-rank-window.ts').StockBookRankMember[], sealStockRank?: () => Promise<readonly import('./stock-book-rank-window.ts').StockBookRankMember[]>): Promise<PublicFilterConsumerCapture>;
     captureWitness?(): PublicFilterCaptureWitness | undefined;
     query(queried: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill): Promise<PublicFilterConsumerQuery>;
     queryDiscovery(queried: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill): Promise<DiscoveryConsumerQuery>;

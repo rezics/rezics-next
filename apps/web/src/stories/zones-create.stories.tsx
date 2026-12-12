@@ -60,7 +60,12 @@ export const ChooseStarter: Story = {
 
     const shell = within(canvasElement.ownerDocument.body);
     const phone = canvas.queryByRole('navigation', { name: m.shell_phone_tabs() });
-    const controls = within(phone ?? canvas.getByRole('banner'));
+    // Role queries also match the article's local header. Only the shell owns these menus.
+    const headers = canvasElement.querySelectorAll<HTMLElement>('[data-shell-header]');
+    await expect(headers).toHaveLength(1);
+    const header = headers.item(0);
+    await expect(header).toHaveRole('banner');
+    const controls = within(phone ?? header);
     const create = await controls.findByRole('button', { name: m.shell_create() });
     create.focus();
     await userEvent.keyboard('{Enter}');
@@ -73,7 +78,7 @@ export const ChooseStarter: Story = {
     }
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(menu).not.toBeInTheDocument());
-    await expect(create).toHaveFocus();
+    await waitFor(() => expect(create).toHaveFocus());
 
     const accountName = phone ? m.shell_you() : m.account_menu();
     const account = await controls.findByRole('button', { name: accountName });

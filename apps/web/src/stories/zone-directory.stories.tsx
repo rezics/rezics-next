@@ -7,7 +7,7 @@ import {
   prepareZoneDirectoryStory,
   sparseZoneDirectoryPath,
 } from '../kernel/fake/zone-directory';
-import { editions, staticEditionSections } from '../kernel/fake/zone-static-editions';
+import { editions, largeDirectoryEditions, staticEditionSections } from '../kernel/fake/zone-static-editions';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from './page';
@@ -34,13 +34,35 @@ export const LongName: Story = {
   globals: { locale: 'en' },
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
   play: async ({ canvasElement }) => {
-    const name = 'Second Playthrough — An Archive of Branching Stories and Alternate Endings';
+    const edition = largeDirectoryEditions.find(
+      (entry) => entry.name.en === 'Second Playthrough — An Archive of Branching Stories and Alternate Endings',
+    );
+    if (!edition) throw new Error('Missing the long Zone name in the directory fixture.');
+    const name = edition.name.en;
     const article = await within(canvasElement).findByRole('article', { name });
     const card = within(article);
-    await expect(card.getByRole('heading', { name })).toBeVisible();
-    await expect(card.getByRole('link', { name: `${m.zone_directory_open()} ${name}` })).toBeVisible();
-    await expect(card.getByRole('list', { name: m.zone_directory_sections() })).toBeVisible();
+    const title = card.getByRole('heading', { name });
+    const open = card.getByRole('link', { name: `${m.zone_directory_open()} ${name}` });
+    const sections = card.getByRole('list', { name: m.zone_directory_sections() });
+    await expect(title).toBeVisible();
+    await expect(open).toBeVisible();
+    await expect(sections).toBeVisible();
+    expect(open).toHaveAttribute('href', `/en/zones/${edition.id}`);
+    open.focus();
+    await expect(open).toHaveFocus();
     expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+    expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight + 1);
+    const heading = title.getBoundingClientRect();
+    const action = open.getBoundingClientRect();
+    expect(heading.bottom <= action.top || heading.right <= action.left).toBe(true);
+
+    await userEvent.tab();
+    await expect(card.getByRole('button', { name: m.report_more() })).toHaveFocus();
+    await userEvent.tab();
+    const guide = within(sections).getByRole('link', { name: edition.guide.en });
+    await expect(guide).toHaveFocus();
+    expect(guide).toHaveAttribute('href', `/en/zones/${edition.id}/guide`);
   },
 };
 

@@ -3,6 +3,22 @@
 Start from the tracked Goal, current owner contracts and existing source and evidence. The resident owns scope and
 allocation. Execution units own implementation. [Brief schema](../../tools/goal/README.md#briefs-and-routing)
 
+## Maximum efficiency mode
+
+This is the default for development on `dev`. It takes precedence over routine development checklists.
+
+- Work in parallel on disjoint changes. Workers send commits, conflicts and [questions](#worker-questions) to their
+  manager. The manager resolves routine decisions and manually integrates ready commits without waiting for the
+  rest of the batch. Managers sharing files agree on one integration owner.
+- If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
+  browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
+  check. Retire redundant pending requests you own before they start.
+- Run a diagnostic only when an observed failure blocks work, such as an application that cannot start,
+  a Storybook compilation failure or a blocked publication. Use existing errors first. One owner reproduces
+  only what is missing, fixes the cause and confirms the failing operation. Stop there.
+- Record the revision and mark untested work as untested. Keep release qualification and publication authority
+  separate from source integration.
+
 ## Visible dispatch and continuity
 
 Start a fresh, maintainer-visible native Codex chat for each new lane. Reuse it during that assignment. Record the
@@ -13,6 +29,29 @@ writers from current source and check evidence. Use private consultation to supp
 Before releasing a worker with unfinished work, [hand off the next step](ownership.md#continuation-after-a-checkpoint).
 Close the lane on verified acceptance or a maintainer scope change.
 
+## Worker questions
+
+The top-level manager owns communication with the maintainer. Apply this rule to native chats, subagents,
+research, review and verification, including follow-ups and handoffs. Visibility gives the maintainer a way
+to follow work. Route decisions back through the manager who dispatched each worker.
+
+Include this paragraph in every worker brief. Fill in both fields with the actual local contact and fallback.
+
+> You are a delegated worker. Send questions, approval requests and blockers to **{dispatching manager}**.
+> Do not ask the user directly in chat, in a final reply or with a user-input, notification or takeover tool.
+> Decide routine details within scope. If the manager is unreachable, record the open decision in
+> **{return path}** and continue independent work. Wait for required approval before the affected action.
+
+For a native chat, provide the manager's host and thread for `send_message_to_thread`. For a subagent,
+use the parent channel. A worker result, manager inbox or agreed private handoff file can serve as the
+return path. Keep live identifiers out of tracked files. Include the task, impact, evidence and a recommended
+decision. A worker may coordinate technical facts with peers. Forward decisions that exceed its authority.
+
+The manager checks both channels, resolves routine questions, groups duplicates and sends the answer to all
+affected workers. A delegated manager escalates to its own parent. Only the top-level manager asks for a
+decision or approval that still requires the maintainer. Passing a request up the chain grants no permission.
+If the maintainer contacts a worker directly, answer that request and return subsequent decisions to the manager.
+
 ## Release progress
 
 When asked for release status, report outstanding backend and frontend outcomes with their owners and smallest
@@ -21,28 +60,23 @@ remaining](release.md#candidate-and-time-budget) separately from source progress
 
 ## Direct source integration
 
-Each execution unit manually integrates coherent committed increments as soon as they are ready. Preserve target
+The manager reviews the combined diff under [maximum efficiency mode](#maximum-efficiency-mode). Preserve target
 history, source identity and both sides' required behavior. Resolve conflicts in the owner module. An unresolved
 merge stops only dependent ref publication. Product, urgent, stabilize, specification and verification-source work
 can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
 [checkout discipline](#checkout-and-landing-discipline).
 
-Source admission has no premerge verification. Schedule tests, typechecks, transpilation, generators, architecture,
-schema and Kernel-import checks after integration. Preserve existing tests and report deferred acceptance. Implement
-product contracts, authorization, money invariants and production input validation. A unit may use a focused local
-probe to write or debug a change. Prioritize repairs that restore Storybook or unblock source work.
-
-The [dev verifier](verification.md#continuous-development-checks) picks up affected checks after integration.
-Red checks get owner repairs while unrelated landings continue. The publisher qualifies and advances the pinned
-release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
+Preserve existing tests, product contracts, authorization, money invariants and production input validation.
+Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
+the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
 [Public exposure](../scope.md) follows its own scope rules.
 
 ## Implementation and acceptance
 
-Before allocating an increment, name its observable source outcome, acceptance owner and required checks. Prepare
-acceptance alongside implementation so integration can trigger it. Record feature and interface requirements in the
-[capability evidence](verification.md#capability-evidence). A source assignment ends after integration and a handoff
-of outstanding evidence to its owner. A worker waiting on a remote check takes ready independent work or returns the
+Before allocating an increment, name its observable source outcome and acceptance owner.
+Record feature and interface requirements in the [capability evidence](verification.md#capability-evidence).
+A source assignment ends after integration and a handoff of outstanding evidence to its owner.
+A worker waiting on a remote check takes ready independent work or returns the
 slot. A Goal stays open until its adopted outcomes meet [release qualification](release.md).
 
 Verification reports reached assertions, unavailable evidence and the first actionable failure on an identified

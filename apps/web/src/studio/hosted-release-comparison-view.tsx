@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { sameExact } from './contract';
+import { hostedTargetId, sameHostedTarget } from './hosted-contract';
 import type { ActivationComparison, HostedReleaseActivationVisit } from './hosted-release-activation';
 import type { ComparisonBody, ComparisonPage } from './hosted-release-activation-contract';
 import { comparisonCopy } from './hosted-release-comparison-copy';
@@ -30,9 +30,9 @@ function BodyPin({
       </p>
       <p className="text-sm text-muted-foreground">{body.isDefault ? copy.default : copy.alternative}</p>
       <dl className="grid min-w-0 gap-x-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-        <dt>{m.studio_revision_post({}, { locale })}</dt>
+        <dt>{'documentId' in body.target ? copy.documentId : m.studio_revision_post({}, { locale })}</dt>
         <dd className="break-all">
-          <bdi>{body.target.postId}</bdi>
+          <bdi>{hostedTargetId(body.target)}</bdi>
         </dd>
         <dt>{m.studio_revision_id({}, { locale })}</dt>
         <dd className="break-all">
@@ -50,10 +50,7 @@ function BodyPin({
 function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; locale: Locale }) {
   const copy = comparisonCopy[locale];
   if (item.change === 'unavailable') return <p>{copy.unavailable}</p>;
-  const detailsOnly =
-    item.change === 'replaced' &&
-    item.before.target.threadId === item.after.target.threadId &&
-    sameExact(item.before.target, item.after.target);
+  const detailsOnly = item.change === 'replaced' && sameHostedTarget(item.before.target, item.after.target);
   return (
     <>
       <h4 className="flex flex-wrap gap-x-3 font-medium">

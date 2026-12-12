@@ -1,3 +1,5 @@
+import { hostedReadingId, hostedReadingDigest } from './hosted-reading-schema.ts';
+import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -222,25 +224,25 @@ const anilistEvidenceRecord = t.Object(
   { section: t.Literal('anilistEvidence'), upload_id: text, ordinal: t.Integer({ minimum: 0 }), evidence: t.Unknown() },
   closed,
 );
-const hostedReadingRecord = t.Object(
-  {
-    section: t.Literal('hostedReading'),
-    subject_id: text,
-    subject_id_reference: t.Object({ id: text, href: text }, closed),
-    catalogue_id: text,
-    publication_revision_id: text,
-    occurrence_id: text,
-    target_post_id: text,
-    target_revision_id: text,
-    target_sha256: text,
-    bodyLanguage: t.Optional(nullable),
-    document_block_id: nullable,
-    document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
-    revision: text,
-    changed_at: text,
-  },
-  closed,
-);
+const hostedReadingFields = {
+  section: t.Literal('hostedReading'),
+  subject_id: text,
+  subject_id_reference: t.Object({ id: text, href: text }, closed),
+  catalogue_id: text,
+  publication_revision_id: text,
+  occurrence_id: text,
+  target_revision_id: hostedReadingId,
+  target_sha256: hostedReadingDigest,
+  bodyLanguage: t.Optional(nullable),
+  document_block_id: nullable,
+  document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
+  revision: text,
+  changed_at: text,
+};
+const hostedReadingRecord = t.Union([
+  t.Object({ ...hostedReadingFields, target_post_id: hostedReadingId }, closed),
+  t.Object({ ...hostedReadingFields, target_document_id: hostedReadingId }, closed),
+]);
 const exportRecord = t.Union([
   nativeRecord,
   hostedReadingRecord,
@@ -381,7 +383,7 @@ export function libraryExportRoutes(
       {
         params,
         query: t.Object({ cursor: t.String({ minLength: 1, maxLength: 4096 }) }, closed),
-        response: { 200: pageSchema(), ...failures() },
+        response: { 200: strict(pageSchema()), ...failures() },
         detail: detail('library_export.page'),
       },
       async ({ request, actor, params, query, admission, job, set }) => {

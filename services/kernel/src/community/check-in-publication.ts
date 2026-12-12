@@ -3,7 +3,7 @@ import { partitionOf } from '../route/route.ts';
 
 /** Read the selected active Realm and its current content Context. */
 export async function readCheckInRealm(client: AccessClient, realm: Resource, lock = false) {
-  const { rows } = await client.query<{ realmId: string; contextId: string }>(
+  const { rows } = await client.query<{ realmId: string; contextId: string | null }>(
     `SELECT realm_id::text AS "realmId", context_id::text AS "contextId"
      FROM community.realm WHERE route = $1 AND realm_id = $2 AND state = 'active'${lock ? ' FOR SHARE NOWAIT' : ''}`,
     [realm.route, realm.id],
