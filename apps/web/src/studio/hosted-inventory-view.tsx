@@ -1,4 +1,4 @@
-import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,7 +15,7 @@ import {
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { type HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
+import { type HostedInventoryVisit, hostedBookAnchor, hostedOwnerBookHref } from './hosted-inventory';
 
 const bookActionClass =
   'inline-flex min-h-10 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring';
@@ -30,6 +30,7 @@ type InventoryProps = {
 
 function BookRow({
   book,
+  cursor,
   page,
   visit,
   section,
@@ -37,10 +38,34 @@ function BookRow({
   historyNative,
 }: InventoryProps & {
   book: HostedOwnerBook;
+  cursor: string | null;
   page: HostedOwnerInventory;
 }) {
   const options = { locale };
   const href = hostedOwnerBookHref(book, page.viewer);
+  const anchor = hostedBookAnchor(book.catalogueId);
+  const continuation = section === 'works' && cursor ? `&${new URLSearchParams({ cursor })}` : '';
+  const editorHref = localizeHref(href + continuation, options);
+  function preserveReturn(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      section !== 'works' ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !visit.isCurrent()
+    )
+      return;
+    // Back and the editor's Works link return to the same native page, even after a full navigation.
+    const address = new URL(window.location.href);
+    if (address.searchParams.get('books') !== '1') return;
+    if (cursor) address.searchParams.set('cursor', cursor);
+    else address.searchParams.delete('cursor');
+    address.hash = anchor;
+    window.history.replaceState(window.history.state, '', address);
+  }
   const title = useRef<HTMLAnchorElement>(null);
   const label = book.title?.trim() ? book.title : m.studio_books_open({ id: book.catalogueId }, options);
   const history = useMemo(
@@ -67,8 +92,10 @@ function BookRow({
     <li className="grid min-w-0 gap-2 py-4 wrap-anywhere">
       <a
         ref={title}
+        id={anchor}
+        onClick={preserveReturn}
         className="w-fit max-w-full scroll-mt-24 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        href={localizeHref(href, options)}
+        href={editorHref}
       >
         {label}
       </a>
@@ -85,7 +112,7 @@ function BookRow({
       {section === 'works' ? (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
           {book.threadId === null ? (
-            <a className={bookActionClass} href={localizeHref(href, options)}>
+            <a className={bookActionClass} href={editorHref} onClick={preserveReturn}>
               {manuscriptCopy[locale].openBook}
             </a>
           ) : null}
@@ -151,6 +178,39 @@ export function HostedBookInventory(props: InventoryProps) {
   useLoadingFeedback(state.kind === 'loading', initial ? 'cover' : 'activity');
   const options = { locale };
   const overview = section === 'overview';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returning = useRef(true);
+  useLayoutEffect(() => {
+    if (section !== 'works') return;
+    returning.current = true;
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted || visit.snapshot().kind !== 'ready' || !visit.isCurrent()) return;
+      returning.current = true;
+      void visit.load();
+    };
+    const cancel = () => {
+      returning.current = false;
+    };
+    window.addEventListener('pageshow', restore);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    return () => {
+      window.removeEventListener('pageshow', restore);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+    };
+  }, [section, visit]);
+  useLayoutEffect(() => {
+    if (section !== 'works' || !returning.current || state.kind === 'loading' || !visit.isCurrent()) return;
+    returning.current = false;
+    const hash = window.location.hash;
+    if (!hash.startsWith('#studio-book-')) return;
+    const book =
+      state.kind === 'ready' && state.page.items.find((item) => '#' + hostedBookAnchor(item.catalogueId) === hash);
+    const target = book ? document.getElementById(hostedBookAnchor(book.catalogueId)) : heading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'start' });
+  }, [section, state, visit]);
   const viewer = section === 'works' ? visit.authorViewer() : undefined;
   const restart = visit.canRestart();
   const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
@@ -163,7 +223,7 @@ export function HostedBookInventory(props: InventoryProps) {
   return (
     <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
       <div className="studio-section-heading">
-        <h2 className="text-lg font-semibold" id="studio-books-heading">
+        <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
           {m.studio_books_heading({}, options)}
         </h2>
         {overview ? (
@@ -192,7 +252,14 @@ export function HostedBookInventory(props: InventoryProps) {
                 : state.error.message}
           </p>
           {restart || state.error.kind === 'unavailable' ? (
-            <Button type="button" variant="outline" onClick={() => void visit.load()}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                returning.current = true;
+                void visit.load();
+              }}
+            >
               {restart ? m.arc_entry_books_restart({}, options) : m.studio_books_retry({}, options)}
             </Button>
           ) : null}
@@ -210,9 +277,16 @@ export function HostedBookInventory(props: InventoryProps) {
           {page.items.length ? (
             <>
               {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
-              <ol className="min-w-0 divide-y border-t">
+              <ol className="min-w-0 divide-y border-t" inert={section === 'works' && state.kind === 'loading'}>
                 {(overview ? page.items.slice(0, 3) : page.items).map((book) => (
-                  <BookRow key={book.catalogueId} {...props} section={section} book={book} page={page} />
+                  <BookRow
+                    key={book.catalogueId}
+                    {...props}
+                    section={section}
+                    cursor={state.kind === 'ready' ? state.cursor : null}
+                    book={book}
+                    page={page}
+                  />
                 ))}
               </ol>
             </>
