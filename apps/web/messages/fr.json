@@ -12116,6 +12116,8 @@
   "rwcriteria_back_to_definition": "Revenir à la définition",
   "rwdecisionpath_context": "Cette révision concerne un Context précis. Ces liens ouvrent les sources globales actuelles et la discussion générale sur cette entrée.",
   "rwdecisionpath_current": "Les sources et la discussion de cette entrée ont pu évoluer depuis cette révision. Consultez les informations disponibles aujourd’hui.",
+  "rwdiaryspot_back": "Retour au {date} (UTC)",
+  "rwdiaryspot_choose": "Choisir une entrée sur cette page",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",
   "rwdraftfind_label": "Titre ou destination",
   "rwdraftfind_no_match": "Aucun brouillon ne correspond sur cette page. Essayez un autre titre ou une autre destination.",

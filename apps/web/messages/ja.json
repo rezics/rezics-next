@@ -12116,6 +12116,8 @@
   "rwcriteria_back_to_definition": "定義に戻る",
   "rwdecisionpath_context": "この版は特定の Context に関するものです。リンク先では、現在のグローバルな出典と項目全体のディスカッションを確認できます。",
   "rwdecisionpath_current": "この版の記録後に、項目の出典やディスカッションが変わっている場合があります。現在の内容を確認できます。",
+  "rwdiaryspot_back": "{date}（UTC）に戻る",
+  "rwdiaryspot_choose": "このページの記録を選ぶ",
   "rwdraftfind_clear": "下書きの検索をクリア",
   "rwdraftfind_label": "タイトルまたは投稿先",
   "rwdraftfind_no_match": "このページに一致する下書きはありません。別のタイトルや投稿先をお試しください。",

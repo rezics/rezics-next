@@ -12116,6 +12116,8 @@
   "rwcriteria_back_to_definition": "Back to definition",
   "rwdecisionpath_context": "This revision concerns one Context. These links open the current global sources and the wider discussion of this entry.",
   "rwdecisionpath_current": "The entry’s sources and discussion may have changed since this revision. See what’s available now.",
+  "rwdiaryspot_back": "Back to {date} (UTC)",
+  "rwdiaryspot_choose": "Choose an entry on this page",
   "rwdraftfind_clear": "Clear draft search",
   "rwdraftfind_label": "Title or destination",
   "rwdraftfind_no_match": "No drafts on this page match. Try another title or destination.",

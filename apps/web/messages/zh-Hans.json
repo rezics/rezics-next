@@ -12116,6 +12116,8 @@
   "rwcriteria_back_to_definition": "返回问题定义",
   "rwdecisionpath_context": "这次修订涉及特定的 Context。以下链接指向当前的全局来源和整个条目的讨论。",
   "rwdecisionpath_current": "自这次修订以来，条目的来源和讨论可能已有变化。可在下方查看当前内容。",
+  "rwdiaryspot_back": "返回 {date}（UTC）",
+  "rwdiaryspot_choose": "选择本页记录",
   "rwdraftfind_clear": "清除草稿搜索",
   "rwdraftfind_label": "标题或发布位置",
   "rwdraftfind_no_match": "本页没有匹配的草稿。请尝试其他标题或发布位置。",

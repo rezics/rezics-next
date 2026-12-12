@@ -12116,6 +12116,8 @@
   "rwcriteria_back_to_definition": "Volver a la definición",
   "rwdecisionpath_context": "Esta revisión corresponde a un Context específico. Los enlaces llevan a las fuentes globales actuales y al debate general sobre esta entrada.",
   "rwdecisionpath_current": "Las fuentes y el debate de la entrada pueden haber cambiado desde esta revisión. Consulta lo que hay disponible ahora.",
+  "rwdiaryspot_back": "Volver al {date} (UTC)",
+  "rwdiaryspot_choose": "Elegir una entrada de esta página",
   "rwdraftfind_clear": "Borrar búsqueda de borradores",
   "rwdraftfind_label": "Título o destino",
   "rwdraftfind_no_match": "Ningún borrador de esta página coincide. Prueba con otro título o destino.",
