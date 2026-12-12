@@ -1,0 +1,12 @@
+action,planned,reached,all,catalogue,title,metadata,exactBody,previous,next,path,privateRead,languages,openingHead,closingHead,openingPinned,closingPinned,original_call_ceiling
+next,20,20,220,100,20,20,20,20,20,20,20,0,,,,,40
+previous,20,20,220,100,20,20,20,20,20,20,20,0,,,,,40
+keyboard,1,1,11,5,1,1,1,1,1,1,1,0,,,,,2
+back,1,1,11,5,1,1,1,1,1,1,1,0,,,,,2
+forward,1,1,11,5,1,1,1,1,1,1,1,0,,,,,2
+language,2,2,30,14,2,4,2,2,2,2,2,2,,,,,4
+saved-previous,1,1,11,5,1,1,1,1,1,1,1,0,,,,,2
+old-next,1,1,13,6,1,2,1,1,1,1,1,0,,,,,0
+old-previous,1,1,13,6,1,2,1,1,1,1,1,0,,,,,0
+denied,1,1,3,2,1,1,0,0,0,0,0,0,,,,,0
+current-next,1,1,12,6,1,1,1,1,1,1,1,0,,,,,2

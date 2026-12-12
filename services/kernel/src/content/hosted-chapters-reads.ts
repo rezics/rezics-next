@@ -78,6 +78,7 @@ async function prepareCatalogue(
   selection: HostedReadSelection,
   context: ReadContext,
   purpose: 'read' | 'revise' | 'description' | { occurrenceId: string },
+  requireCurrentPublication = false,
 ) {
   const route = identity(catalogueId, selection.revisionId);
   if (selection.kind !== undefined && selection.kind !== 'structure' && selection.kind !== 'publication')
@@ -130,13 +131,20 @@ async function prepareCatalogue(
         )
       : null;
   const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
+    let publicationChanged = false;
     const result = await opening.current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
       const row = await hostedCatalogue(client, catalogueId);
       if (!row || row.thread_id !== catalogue.thread_id) throw new ContentNotFoundError();
+      if (requireCurrentPublication && row.publication_id !== revisionId) {
+        if (!row.publication_id) throw new ContentNotFoundError();
+        publicationChanged = true;
+      }
       await verify?.(client);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
+    // Report a changed public head only after the retained opening still admits this viewer.
+    if (publicationChanged) throw new RevisionPreconditionError();
     return { anchor: result.anchor, opening: result.value };
   };
   const consents: HostedPostConsents = new Map();
@@ -252,6 +260,7 @@ export async function readHostedCatalogue(
     selection,
     context,
     selection.kind === 'publication' && releaseAuthor === undefined ? 'description' : 'read',
+    selection.revisionId === undefined && selection.kind !== 'structure',
   );
   const stampRequested =
     context.actor.kind === 'anonymous' &&

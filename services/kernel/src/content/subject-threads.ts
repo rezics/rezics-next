@@ -11,11 +11,12 @@ import { ProblemError } from '../http/problem-error.ts';
 import { revisionCitations } from './review-citations.ts';
 import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
 import { accessCheck } from './access-port.ts';
-import type { AccessCheck, AccessClient, Actor } from '../request/access.ts';
+import type { AccessCheck, Actor } from '../request/access.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -27,7 +28,13 @@ import {
   withSubjectThreadPopulation,
   type ThreadView,
 } from './reads.ts';
-import page from './page-subject-threads.sql';
+import {
+  PAGE_LIMIT,
+  SCAN_FACTOR,
+  readCandidateRange,
+  type EmptyDiscussionRange,
+  type SubjectThreadKey,
+} from './subject-thread-range.ts';
 import { prepareSubjectThreadContext, type SubjectThreadContext } from './subject-threads-context.ts';
 import {
   projectSubjectThreadCards,
@@ -67,12 +74,13 @@ export type SubjectThreadDependencies = SubjectThreadCardDependencies &
     cursorNow: () => number;
   };
 
-type SubjectThreadKey = { lastActivityAt: string; threadId: string };
 type Candidate = SubjectThreadKey;
-type CandidatePage = { candidates: readonly Candidate[]; anchor: AnchoredPosition };
+type CandidatePage = {
+  candidates: readonly Candidate[];
+  anchor: AnchoredPosition;
+  emptyDiscussion?: EmptyDiscussionRange;
+};
 
-const PAGE_LIMIT = 20;
-const SCAN_FACTOR = 4;
 const REVIEW_TOTAL_LIMIT = 200;
 const REVIEW_TOTAL_BATCH = 16;
 const REVIEW_TOTAL_MS = 600;
@@ -184,35 +192,19 @@ async function pageCandidates(
           );
     return { partition, candidates: await readCandidateRange(client, route, subjectId, input, after, limit) };
   });
-  return {
-    candidates: snapshot.candidates,
-    anchor: { partition: snapshot.partition, epoch: snapshot.partition.epoch, position: snapshot.partition.position },
-  };
-}
-
-async function readCandidateRange(
-  client: AccessClient,
-  route: number,
-  subjectId: string,
-  input: Pick<SubjectThreadPageInput, 'place' | 'kind'>,
-  after: SubjectThreadKey | null,
-  limit: number,
-): Promise<Candidate[]> {
-  const parameters = {
-    route,
-    subject_id: subjectId,
-    place_id: input.place,
-    kind: input.kind,
-    has_after: after !== null,
-    after_at: after?.lastActivityAt ?? '-infinity',
-    after_thread_id: after?.threadId ?? '00000000-0000-0000-0000-000000000000',
-    limit,
-  };
-  const result = await client.query<(typeof page)['~reylo']['element']>(
-    page.sql,
-    page.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
-  return result.rows.map((row) => ({ threadId: row.thread_id, lastActivityAt: row.last_activity_at! }));
+  const { partition, candidates } = snapshot;
+  const anchor = { partition, epoch: partition.epoch, position: partition.position };
+  // Only a raw empty first range qualifies. Concealed keys cannot produce this witness.
+  if (
+    candidates.length === 0 &&
+    input.kind === 'discussion' &&
+    input.place === GLOBAL_CONTEXT &&
+    input.cursor === undefined &&
+    input.reviewQuery === undefined &&
+    input.includeReviewTotal === undefined
+  )
+    return { candidates, anchor, emptyDiscussion: { anchor, subjectId, rawLimit: limit } };
+  return { candidates, anchor };
 }
 
 function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
@@ -362,18 +354,20 @@ export async function listSubjectThreads(
   const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
   const question =
     questionId === undefined ? undefined : await resolveRatingQuestionSelection(dependencies, questionId, context);
+  const rawLimit = limit * SCAN_FACTOR;
   const candidates = await pageCandidates(
     dependencies,
     subjectId,
     request,
     context,
-    limit * SCAN_FACTOR,
+    rawLimit,
     scope,
     now,
     question?.question.revision,
   );
   const entries: ThreadView[] = [];
-  const anchors: AnchoredPosition[] = [candidates.anchor];
+  let pageAnchor = candidates.anchor;
+  const anchors: AnchoredPosition[] = [pageAnchor];
   let scanned = 0;
   let lastScanned: Candidate | null = null;
   while (scanned < candidates.candidates.length && entries.length < limit) {
@@ -395,7 +389,7 @@ export async function listSubjectThreads(
     }
   }
 
-  const hasMore = scanned < candidates.candidates.length || candidates.candidates.length === limit * SCAN_FACTOR;
+  const hasMore = scanned < candidates.candidates.length || candidates.candidates.length === rawLimit;
   const reviewTotal = input.includeReviewTotal
     ? await currentReviewTotal(dependencies, subjectId, subjectRoute, request, context, candidates, entries)
     : undefined;
@@ -420,7 +414,34 @@ export async function listSubjectThreads(
       finalEntry = entry.entry;
       anchors.push(...entry.anchors);
       if (question) await assertCurrentRatingQuestionSelection(dependencies, question, context);
-      finalContext = await pageContext.finish();
+      if (
+        candidates.emptyDiscussion &&
+        Object.keys(input.reviewQuery ?? {}).length === 0 &&
+        entryPage.initial.state === 'current' &&
+        entry.entry.state === 'current' &&
+        entry.entry.actions.createThread !== 'unavailable'
+      ) {
+        const result = await pageContext.finishEmptyDiscussion(candidates.emptyDiscussion);
+        finalContext = result.context;
+        if (result.confirmed) {
+          pageAnchor = result.confirmed;
+          // An advance on a shared authority home must not carry advice from an older cut.
+          if (
+            entry.anchors.some(
+              (a) =>
+                a.partition.partitionNo === pageAnchor.partition.partitionNo &&
+                (a.epoch !== pageAnchor.epoch || a.position !== pageAnchor.position),
+            )
+          )
+            throw new ProblemError('dependency_unavailable');
+          anchors.push(pageAnchor);
+          // Only the Subject observation was renewed. Keep both original policy and Access witnesses.
+          finalEntry = {
+            ...entry.entry,
+            observations: { ...entry.entry.observations, subject: result.context.subject.source },
+          };
+        }
+      } else finalContext = await pageContext.finish();
     },
   );
   anchors.push(...composed.anchors);
@@ -433,7 +454,7 @@ export async function listSubjectThreads(
     entry: finalEntry!,
     entries: composed.entries,
     reactionsAsOf: composed.reactionsAsOf,
-    anchor: candidates.anchor,
+    anchor: pageAnchor,
     anchors,
     nextCursor:
       hasMore && lastScanned

@@ -1117,8 +1117,10 @@ artifacts directory to `home_pages.py` and both run directories to `publisher_bo
 
 ### Can a reader find a Book as soon as the catalogue appears?
 
-The [publisher records](models/publisher_boot.csv) for the four Role and six
-command arms start at publisher boot on A. Each fresh clone has the same
+The [publisher records](models/publisher_boot.csv) start at publisher boot on A.
+The table uses the first two logs, four Role and six command arms. The third log
+holds the [layout comparison](unified-capacity.md#wider-spacing-does-not-reliably-improve-visits)
+separately. Each fresh clone has the same
 24 seed Books within its comparison. These are cold observations before the
 scored 20-second offers. Neither clock measures the lag of a subsequent birth.
 

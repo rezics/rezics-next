@@ -55,6 +55,17 @@ def waits(rows):
             ('return', numbers([r for r in back if r and r['ok']], 'ms')),
         ):
             yield dict(member=member, action=name, planned=len(windows), **timings(values, len(windows)))
+        for label, offers in (('next', windows), ('back', back)):
+            if not any(r and 'textMs' in r for r in offers):
+                continue
+            timed = [r for r in offers if r and r['ok'] and r.get('textMs', -1) >= 0
+                     and r.get('controlsAfterTextMs', -1) >= 0
+                     and r['textMs'] + r['controlsAfterTextMs'] + r.get('memberWaitBeforeNext', 0) <= r['ms'] + .01]
+            for step, key in (('text', 'textMs'), ('after-text', 'controlsAfterTextMs')):
+                if step == 'after-text' and not member:
+                    continue
+                yield dict(member=member, action=label + '-' + step, planned=len(offers),
+                           **timings(numbers(timed, key), len(offers)))
 
 
 def settled(path):
@@ -87,6 +98,47 @@ def settled(path):
         yield dict(journey=journey, planned=len(windows), observed=len(observed),
                    **{k: sum(w[k] for w in observed) for k in counts})
     yield dict(journey='outside', calls=outside['outside'], failed=outside['failed'], open=outside['open'])
+
+
+def feed(path):
+    """Retain late personal Home failures on the step which started the request."""
+    totals = list(settled(path))
+    windows = {r['interval']: key for key, r in recorded(path)
+               if r and key[0] in (*LINKS, 'W1-context', 'R')}
+    windows[-1] = ('outside', None, None, None, None)
+    observed, census = {}, None
+    for line in path.read_text(errors='replace').splitlines():
+        if line.startswith('linked-reading-feed-total '):
+            if census is not None:
+                raise ValueError('Repeated feed census')
+            census = json.loads(line.partition(' ')[2])
+        if not line.startswith('linked-reading-feed '):
+            continue
+        item = json.loads(line.partition(' ')[2])
+        index, count, status = item['window'], item['count'], item['status']
+        member, more, late = item['member'], item['continuation'], item['pendingAtSample']
+        key = (index, item['stream'], member, more, status, late)
+        if (type(index) is not int or index not in windows or key in observed
+                or type(count) is not int or count < 1 or type(member) is not bool or type(more) is not bool
+                or (late is not None if index == -1 else type(late) is not bool)
+                or item['stream'] not in ('default', 'home', 'following', 'other')
+                or status is not None and (type(status) is not int or not 100 <= status < 600)):
+            raise ValueError('Invalid final feed group')
+        observed[key] = count
+    if not observed or census != dict(groups=len(observed), calls=sum(observed.values())):
+        raise ValueError('Cannot reconcile the final feed requests')
+    for total in totals:
+        calls = [(k, count) for k, count in observed.items() if windows[k[0]][0] == total['journey']]
+        if (sum(n for _, n in calls) > total['calls']
+                or sum(n for k, n in calls if k[4] is None) > total['open']
+                or sum(n for k, n in calls if (k[4] or 0) >= 400) > total['failed']
+                or sum(n for k, n in calls if k[5] and (k[4] or 0) >= 400) > total.get('lateFailures', 0)):
+            raise ValueError('Feed exceeds observed response totals')
+    for (index, stream, member, more, status, late), count in observed.items():
+        journey, step, device, _, visit = windows[index][:5]
+        yield dict(interval=index, journey=journey, step=step, device=device, visit=visit,
+                   stream=stream, member=member, continuation=more, status=status,
+                   pending_at_sample=late, calls=count)
 
 
 def outcomes(rows):
@@ -241,7 +293,7 @@ def graph(path):
 if __name__ == '__main__':
     tables = dict(actions=outcomes, discussion=movement, graph=graph, discovery=discovery,
                   linked=lambda rows: (r for r in outcomes(rows) if r['journey'] in (*LINKS, 'W1-context', 'R', 'R1')),
-                  settled=settled, waits=waits)
+                  settled=settled, waits=waits, feed=feed)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('control', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
@@ -252,7 +304,7 @@ if __name__ == '__main__':
     results = list(pair(args.control, args.candidate)) if pair else []
     for name, path in [('control', args.control), ('candidate', args.candidate)]:
         if path and not pair:
-            data = path if args.table in ('graph', 'discovery', 'settled') else list(recorded(path))
+            data = path if args.table in ('graph', 'discovery', 'settled', 'feed') else list(recorded(path))
             results.extend(dict(arm=name, **record) for record in tables[args.table](data))
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')
     writer.writeheader()

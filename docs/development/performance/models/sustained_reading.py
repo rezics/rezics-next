@@ -37,6 +37,47 @@ def counted(records, field, key):
     return sum(r[field][key] for r in records)
 
 
+def descriptions(turns):
+    """Ceiling at two redundant descriptions per eligible visit in the original five-read path."""
+    keys = ('all', 'catalogue', 'title', 'metadata', 'exactBody', 'previous', 'next', 'path', 'privateRead',
+            'languages', 'openingHead', 'closingHead', 'openingPinned', 'closingPinned')
+    for action, planned in ACTIONS.items():
+        issued = [r for r in turns if r['action'] == action]
+        total = {k: counted(issued, 'cost', k) if issued and all(k in r['cost'] for r in issued) else None
+                 for k in keys}
+        gross = 2 * sum(r['valid'] and r['activation'] and action not in ('old-next', 'old-previous', 'denied')
+                        and 'openingHead' not in r['cost'] and r['cost']['title'] == r['cost']['exactBody'] == 1
+                        and r['cost']['catalogue'] >= 5 for r in issued)
+        yield dict(action=action, planned=planned, reached=len(issued), **total, original_call_ceiling=gross)
+
+
+def components(turns):
+    """Subtract exposed time within each paired sample, never a marginal percentile."""
+    for action in ('next', 'previous'):
+        measured = {name: [] for name in ('admission', 'gap', 'body', 'render', 'first', 'fixed')}
+        model = {change: [] for change in (0, 10, 25, 50, 75, 100, 125, 150)}
+        for row in turns:
+            if row['action'] != action or not row['valid'] or not row['activation']:
+                continue
+            frame = row['frames']
+            t = frame['transport']
+            if t['visits'] != 1 or t['bodies'] != 1:
+                continue
+            a, b, c = (t[k] for k in ('admissionEndMs', 'bodyStartMs', 'bodyEndMs'))
+            first = frame['firstUsefulMs']
+            if not 0 <= a <= b <= c <= first:
+                continue
+            for key, value in zip(measured, (a, b-a, c-b, first-c, first, a+first-c), strict=True):
+                measured[key].append(value)
+            for change, values in model.items():
+                values.append(first - (b-a) - min(c-b, 2*change))
+        for sample, label, elapsed in ((measured, 'observed', True), (model, 'no_gap', False)):
+            for key, values in sample.items():
+                yield dict(action=action, kind=label, metric=key if elapsed else 'first',
+                           exposed_ms_per_pair=None if elapsed else key, planned=ACTIONS[action],
+                           within_500=sum(ms <= 500 for ms in values), **timings(values, ACTIONS[action]))
+
+
 def measurements(turns):
     for key, n in ACTIONS.items():
         observed = [x for x in turns if x['action'] == key]
@@ -101,6 +142,8 @@ if __name__ == '__main__':
     data, passed = receipt(args.log)
     args.out.mkdir(parents=True, exist_ok=True)
     save(args.out / 'reading_turns.csv', list(measurements(data.get('turn', []))))
+    save(args.out / 'reading_calls.csv', list(descriptions(data.get('turn', []))))
+    save(args.out / 'reading_components.csv', list(components(data.get('turn', []))))
     save(args.out / 'reading_session.csv', [session(data, passed)])
     metrics = ('cycle', 'nodes', 'bodies', 'blocks', 'usedHeap', 'allNodes', 'listeners', 'documents')
     save(args.out / 'reading_memory.csv', [{k: r.get(k) for k in metrics} for r in data.get('memory', [])])

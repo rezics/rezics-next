@@ -19,7 +19,7 @@ export const ValueExplanationSession = candidateSession(function ValueExplanatio
   id: string;
   address: Omit<ValueAddress, 'id'>;
   locale: string;
-  episode: ValueRead;
+  episode: ValueRead | { kind: 'realm-visit' };
   embedded?: boolean;
   link?: PageLink | undefined;
   onRead?: (result: ValueRead) => void;
@@ -40,7 +40,7 @@ export const ValueExplanationSession = candidateSession(function ValueExplanatio
       received.current?.(result);
       return result;
     };
-  }, [id, address.property, address.statement, address.context, locale, work, observed.csrfToken]);
+  }, [id, address.property, address.statement, address.context, address.realm, locale, work, observed.csrfToken]);
   if (observed.state === 'unknown') return <ValueExplanationPage locale={locale} embedded={embedded} link={link} />;
   if (observed.state === 'unavailable')
     return (

@@ -299,6 +299,28 @@ separately from closing the catalogue description. Run
 `python3 sustained_reading.py CHECK_LOG --out DIRECTORY` from [models](models/sustained_reading.py)
 for each arm. Retain invalid, absent and late offers.
 
+#### Releasing the loading state on admission
+
+A `bfb2379cc5ba9` [finished all 50 moves](models/private/bfb2379/reading_turns.csv),
+including exact previous releases and denial. Next first text p50/p95/p99 moved from
+927 / 1,036 / 1,075 to 831 / 1,022 / 1,111 ms. Stable text moved from
+992 / 1,074 / 1,107 to 862 / 1,061 / 1,141 ms. No Next met 500 ms. Previous
+first text moved from 960 / 1,033 / 1,049 to 838 / 1,032 / 1,063 ms.
+
+The [Next gap](models/private/bfb2379/reading_components.csv) dropped from
+290 / 333 / 349 to 15 / 19 / 23 ms. Admission median rose from 246 to 299 ms
+and body from 373 to 489 ms. These are separate samples on a shared machine.
+The shorter exposed gap survived completely, but the customer recovered only
+95 ms at the median and lost 36 ms at p99. Removing every remaining gap would
+still leave a first-text p95 of 1,006 ms on this offer.
+
+The [session](models/private/bfb2379/reading_session.csv) still cost 585 Kernel
+requests plus ten fixture calls, one save and two failed Web requests outside turns.
+Keep 20 ordinary Next and 20 Previous turns at [220 calls each](models/private/bfb2379/reading_calls.csv)
+as the starting point for separately reducing repeated catalogue work.
+[Heap samples](models/private/bfb2379/reading_memory.csv) ranged from 15.8 to
+35.8 MB at one mounted chapter, 28 blocks and 554 document nodes.
+
 #### Before the chapter heading
 
 A current chapter reads the title-bearing description in
@@ -318,6 +340,24 @@ that predicts only 50–75 ms. Keep the independent body authorization and
 [withdrawal during descriptor selection](../../../services/kernel/test/content/hosted-occurrence-metadata.test.ts).
 Price this separately from the indicator, using the same first paragraph,
 release, locale and browser start.
+
+For the current release, one fresh description at each boundary can prove both
+the exact selected publication and the live head. The Web reader requires
+the same catalogue, release and source structure at that boundary. It repeats
+the observation after resolving the body, navigation and media. A historical
+selection still has two independent admissions at each boundary. A changed
+or rejected head can add a sequential lookup so the retained selection keeps
+its failure precedence. There is no reuse across boundaries or visits.
+
+This predicts [at most 94 fewer calls](models/private/32d9264/reading_calls.csv)
+in 50 turns, with 11 → 9 on each ordinary Next. Parallel work may hide the
+entire saving. Even removing the whole wait between admission and body in
+[each observed Next](models/private/32d9264/reading_components.csv) leaves
+0/20 first paragraphs within 500 ms and a p95 of 758 ms. A further 50 ms of
+exposed savings per pair predicts 6/20 and a p95 of 658 ms. These are
+sensitivities. Measure the two cuts around one exact body, historical
+denials, all visits, the enclosing session and first paragraph separately.
+Reject any loss of withdrawal, selection or visible content.
 
 ## J5 and J6 · Author and guest observations
 
@@ -368,6 +408,43 @@ protected revocation checks. No Inbox latency was observed in this arm.
 Run `python3 private_returns.py CHECK_LOG --out DIRECTORY` from [models](models/private_returns.py)
 to reproduce both schedules. Count callback, first window, Next, exact reply and Back,
 with and without concurrent discovery.
+
+### Returning to the exact Inbox row
+
+Run the same reducer with `--inbox-only` for A `bfb2379cc5ba9`. The fixture
+created 32 replies. [Delivery](models/private/bfb2379/private_clocks.csv) took
+1,311 ms after the final reply. The first exact Search took 70,038 ms and
+123 setup probes. These clocks precede the four visits across device and
+load. All [12 competing searches](models/private/bfb2379/private_pressure.csv)
+were correct, p50/p95/p99 167 / 379 / 379 ms. Both independent controls
+[passed](models/private/bfb2379/private_controls.csv). The explicit mark took
+477 ms to local confirmation and 681 ms through readback. Back after withdrawal
+took 541 ms and the saved notice no longer resolved.
+
+Every [Inbox visit](models/private/bfb2379/private_inbox.csv) fetched the correct
+second window twice, left unread state intact and restored focus to a visible
+action. Each paid three page reads and one count. All four **failed** the
+one-pixel position requirement. Desktop returned 41 px higher at scroll +77
+and phone 95 px higher at scroll +131, with and without discovery. In both
+cases the page coordinate moved down 36 px. Move the status from above the
+list to the recovered row after the action. Restore the current row from
+the [same-tab receipt](../../../apps/web/src/inbox/README.md) after re-admission.
+Reject any lost focus, scroll theft after intervening input, stale viewer
+or unintended acknowledgement.
+
+[Segment times](models/private/bfb2379/private_segments.csv) include 27.05–28.86 s
+for fresh sign-in with fixture startup. Starting the Auth app consumed 84.172
+of 111.992 s **before browser page creation**. From opening sign-in to a
+confirmed Web session took 6.16–7.41 s, including 4.86–5.92 s waiting
+for the form to hydrate before filling it. Actual fill took 43–207 ms.
+No competing Search overlapped app setup. Only one [window](models/private/bfb2379/private_inbox.csv)
+overlapped Auth hydration, for 180 ms. Keep app preparation, cold startup and
+retirement charged separately from visitor time. Reusing generated test messages
+can only qualify as a fixture optimization.
+
+After sign-in the Inbox took 285–393 ms. Next took
+257–288 ms and opening the exact reply took 1,939–2,182 ms. The four failed
+Back samples took 356–427 ms. Do not rank those as successful visits.
 
 ## W1 · One Character across communities
 
@@ -522,6 +599,40 @@ Run [browser_receipts.py](models/browser_receipts.py) with the earlier and later
 and `--table linked`, `discussion` or `matched`. For `settled` and `waits` supply the later
 log alone. Only it carries final response windows and the pre-click interval.
 
+### Text and actions after connection
+
+On A, `bfb2379cc5ba9` repeated the phone and desktop
+[linked visits](models/private/bfb2379/linked.csv) from `32d9264e1e410`. Both finished all
+96 discussion steps. Across [all matches](models/private/bfb2379/matched.csv) median
+discussion time rose from 1,058 to 1,122 ms, p95 from 5,540 to 5,682 and p99 from 5,987 to
+6,246. The [eight member Next and Back pairs](models/private/bfb2379/discussion.csv)
+fell from 6,222/7,706/7,706 ms to 5,089/5,902/5,902 at p50/p95/p99. Requests rose from
+184 to 186 with the same 24 reading pages and 16 locations. The eight guest pairs rose from
+1,227/1,592/1,592 to 1,391/1,841/1,841 with 32 calls in each offer. Keep both regressions
+in the comparison. This multi-change offer does not identify the cause of the member gain.
+
+Members [waited](models/private/bfb2379/waits.csv) 1,877 ms at median for controls on the
+original page before Next. After the click, text took 1,137 ms on Next and 1,589 on Back.
+The action after text added 56 and 76 ms at median and 89 and 331 at p95. Compare
+repeated page decisions first. A stale public score cannot remove the read and render
+interval. Keep the original wait in the end-to-end clock and do not add separate medians.
+
+Character entry stayed at 73/73 and adoption and withdrawal at 20/20. Their requests fell
+from 950 to 927 and 293 to 288. Median time rose from 1,474 to 1,496 and 1,599 to
+1,691 ms. Following finished 28/28 at 532/3,536/5,263 ms. Six votes reached painted
+feedback in 15/27/27 ms, acknowledgement in 84/165/165 and separate personal readback
+in 272/464/464. These are small samples with no public convergence clock.
+
+Of [1,831 calls inside steps](models/private/bfb2379/settled.csv), 63 settled after their
+step sample. All 15 late discussion calls succeeded. Failures include 11 on Character entry,
+15 on Context, three sampled Feed refusals and a late Following failure with no recorded
+route or status. Nine of another 103 calls outside steps failed. No calls remained open.
+For `waits` and `settled`, `control` denotes this single supplied log. Other tables use
+both logs. The full fixture also ran Inbox and correction cases that failed their independent
+[return](#returning-to-the-exact-inbox-row) and
+[withdrawal](character-journeys.md#keeping-the-local-explanation-through-withdrawal)
+assertions. Its shared CPU and memory cannot be charged to discussion alone.
+
 ## Cost model and next decisions
 
 Use a separate stopwatch for each outcome. For Search, each action satisfies
@@ -622,3 +733,22 @@ revision changes, spoilers, link focus, role changes and stale-cursor failures. 
 visit through the current member action. Reject any disclosure or navigation difference. The
 [A production comparison](#same-discussion-and-votes-on-a) includes schema and import changes
 together. The focused regressions were not run separately.
+
+### Waiting to open Save and Watch
+
+A signed Following page with 20 eligible thread cards used to mount two closed dialogs per
+row. [The card controls](../../../apps/web/src/features/feed/thread-card-menu.tsx) now
+mount each on its first authorized activation. With N eligible rows, S distinct Save
+actions and W distinct Watch actions during that mount, this avoids 2N − S − W dialog roots.
+A reader who uses neither avoids 40. That would have to avoid 2.5 ms per root on the
+critical path to explain 100 ms. It does not remove server reads or the vote controls on
+individual replies. A guest still sees the sign-in links. After activation the dialog
+survives closing to restore focus and allow a second activation. Keep the exact page
+origin, account and target checks, and measure the first open as well as the page.
+
+In the [linked visit](../../../apps/web/tests/native/linked-reading.host.test.ts), record
+the final response against the window in which the request began. Separate a personal
+Home request from a Following read, including default stream, continuation and late
+responses. A refused Home can finish while the visitor is already paging Following.
+A closed reading-progress capability can prevent Home even when Following is available.
+Keep a closed case and price an admitted Home separately on the disposable fixture.

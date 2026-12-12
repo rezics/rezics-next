@@ -21,6 +21,8 @@ ROOT_ARMS = ('named', 'rows', 'combined')
 ROOT_ORDERS = list(itertools.permutations(ROOT_ARMS))
 DIRECT_ARMS = ('named', 'direct', 'buyer', 'both')
 DIRECT_ORDERS = [tuple(DIRECT_ARMS[(i + j) % 4] for j in (0, 1, 3, 2)) for i in range(4)] * 2
+FORUM_ARMS = ('base', 'pair', 'watch', 'both')
+FORUM_ORDERS = [tuple(FORUM_ARMS[(i + j) % 4] for j in (0, 1, 3, 2)) for i in range(4)] * 2
 SHAPES = ('point', 'member', 'guest', 'locate', 'return')
 TIMED = ('member', 'guest', 'return')
 SLOTS = ('member',) * 4 + ('guest',)
@@ -124,6 +126,31 @@ def decode(path, arms, orders):
                 raise ValueError('Unproved sibling buyer selections')
             if shape == 'member' and not direct['directReads']:
                 raise ValueError('No direct permission checks on the member page')
+    if arms == FORUM_ARMS:
+        if tuple(raw[0].get(k) for k in ('treatment', 'base', 'source', 'watch')) != (
+            'forum-interval', '783e7f6b722d2', '6ef27c04333ac', '51db94626def9'
+        ):
+            raise ValueError('Unexpected forum source')
+        for shape in SHAPES:
+            base, pair, watch, both = (calls['sql', shape, arm, 0] for arm in arms)
+            for key in ('bytes', 'watchReads', 'choices', 'totals'):
+                if not base[key] == pair[key] == watch[key] == both[key]:
+                    raise ValueError(f'Changed {key} at {shape}')
+            for a, b in ((base, pair), (watch, both)):
+                if a['openingReads'] != b['openingReads'] or a['exactBodyReads'] != b['exactBodyReads']:
+                    raise ValueError('The interval cannot remove standalone Thread evidence')
+                if shape == 'member' and (a['buyerReads'], b['buyerReads'], a['buyerPlans'], b['buyerPlans']) != (
+                    84, 42, 84, 42
+                ):
+                    raise ValueError('Expected two complete sets of member probes in the paired interval')
+                if shape == 'guest' and any(r['buyerReads'] or r['buyerPlans'] or r['watchReads'] for r in (a, b)):
+                    raise ValueError('Private traffic on a guest request')
+            for before, after in ((base, watch), (pair, both)):
+                if shape in ('member', 'return'):
+                    if before['watchReads'] != 2 or before['openingReads'] - after['openingReads'] != 2:
+                        raise ValueError('Expected two current watch points and two fewer Thread disclosures')
+                elif any(before[k] != after[k] for k in ('openingReads', 'exactBodyReads', 'plans')):
+                    raise ValueError('Watch affected an unrelated read')
     return calls
 
 
@@ -169,15 +196,17 @@ def sequential(calls, arms):
 
         for arm in arms:
             trace = calls['sql', shape, arm, 0]
-            if shape in ('guest', 'member') and trace['buyerReads'] != (84 if shape == 'member' else 0):
+            probes = 42 if arms == FORUM_ARMS and arm in ('pair', 'both') else 84
+            if shape in ('guest', 'member') and trace['buyerReads'] != (probes if shape == 'member' else 0):
                 raise ValueError('Buyer proof count changed')
             yield {
                 'shape': shape, 'arm': arm, 'trace_correct': 1, 'bytes': trace['bytes'],
                 **{k: trace[k] for k in ('statements', 'buyerReads', 'openingReads', 'exactBodyReads')},
                 **({'inverseClocks': trace['sampled']} if arms == CLOCK_ARMS else {}),
                 **(dict(named=sum(trace['plans'].values()), names=len(trace['plans']))
-                   if arms in (PLAN_ARMS, ROOT_ARMS, DIRECT_ARMS) else {}),
-                **(dict(direct=trace['directReads'], buyerPlans=trace['buyerPlans']) if arms == DIRECT_ARMS else {}),
+                   if arms in (PLAN_ARMS, ROOT_ARMS, DIRECT_ARMS, FORUM_ARMS) else {}),
+                **(dict(direct=trace['directReads'], buyerPlans=trace['buyerPlans']) if arms in (DIRECT_ARMS, FORUM_ARMS) else {}),
+                **({k: trace[k] for k in ('watchReads', 'choices', 'totals')} if arms == FORUM_ARMS else {}),
                 **(dict(confirmations=trace['plans'].get('confirm_root_v1', 0)) if arms == ROOT_ARMS else {}),
                 **outcomes(times(arm), times(arms[0]), times('setup') if 'setup' in arms else None,
                            times('window') if arms == CLOCK_ARMS else None),
@@ -213,6 +242,7 @@ def main():
     mode.add_argument('--plans', action='store_true', help='named versus unnamed page statements')
     mode.add_argument('--roots', action='store_true', help='current metadata and joined opening observations')
     mode.add_argument('--direct', action='store_true', help='two-key discussion point decisions')
+    mode.add_argument('--forum', action='store_true', help='two outer disclosures and mounted watch')
     mode.add_argument('--clock', action='store_true', help='solo listing and inverse clock matrix')
     parser.add_argument('--table', choices=['visits', 'simultaneous', 'resources'], default='visits')
     args = parser.parse_args()
@@ -223,6 +253,8 @@ def main():
         arms, orders = ROOT_ARMS, ROOT_ORDERS
     if args.direct:
         arms, orders = DIRECT_ARMS, DIRECT_ORDERS
+    if args.forum:
+        arms, orders = FORUM_ARMS, FORUM_ORDERS
     calls = decode(args.ledger, arms, orders)
     rows = list(sequential(calls, arms) if args.table == 'visits'
                 else concurrent(calls, args.table == 'resources', arms, orders))

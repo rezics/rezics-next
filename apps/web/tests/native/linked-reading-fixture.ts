@@ -261,10 +261,11 @@ export async function seedReplyWindow(stack: NativeWebStack, thread: Thread, pre
   for (let index = 0; index < previous; index++) await reply(stack, thread.id, `Earlier tide report ${index}`);
   const target = await reply(stack, thread.id, targetText, parent.id);
   const expected = [target.id];
+  const forecast = (hour: number) => `Forecast after route ${previous}, hour ${hour}`;
   for (let index = 0; index < 20; index++) {
-    const post = await reply(stack, thread.id, `Forecast after route ${previous}, hour ${index + 1}`);
+    const post = await reply(stack, thread.id, forecast(index + 1));
     expected.push(post.id);
   }
   const path = threadLocation('en', thread, undefined, target.id);
-  return { parent, parentText, target, targetText, expected, path };
+  return { parent, parentText, target, targetText, nextText: forecast(20), expected, path };
 }
