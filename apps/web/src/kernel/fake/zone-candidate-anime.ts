@@ -2,9 +2,11 @@ import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
+  isView,
   planReads,
   platformRegistry,
   profileDigest,
+  resolveCatalogueSubjectView,
   resolveView,
   type CompositionDocument,
   type PageRead,
@@ -20,6 +22,8 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { KernelRecording } from '../fake';
 import definitions from '../recorded/definitions-release.json';
 import type { FakeRoute } from '../fake-modules';
+import { animeShowcasePage } from './anime-showcase';
+import { animeRelease, animeSubjectMap, animeSummary, isAnimeShowcase } from '../fixtures/anime-showcase';
 import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
 import {
   animeCandidateIds,
@@ -106,7 +110,7 @@ function subjectRead(
     resolution: {},
     relationCounts: {},
     labels: item.labels,
-    descriptions: {},
+    descriptions: { en: item.description },
     aliases: {},
     statements: {},
     sourceRecords: [],
@@ -119,12 +123,23 @@ function subjectRead(
   };
 }
 
-function searchHit(item: AnimeCandidateSubject) {
-  const hit = { id: item.id, type: item.type, labels: item.labels, summary: subjectSummary(item) };
+function broadcastDate(iso: string) {
+  const date = new Date(iso);
+  return { kind: 'time' as const, year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+function searchHit(item: AnimeCandidateSubject, languages: string[]) {
+  const shared = animeSubjectMap.get(item.id);
+  const hit = {
+    id: item.id,
+    type: item.type,
+    labels: shared?.labels ?? item.labels,
+    summary: shared ? animeSummary(item.id, languages[0]) : subjectSummary(item, languages),
+  };
   if (item.type === 'rezics:AnimeRelease') return hit;
 
-  const observation = 'anime-candidate-preview';
-  const source = { label: { en: 'Preview' }, observation };
+  const observation = fixtureTime;
+  const source = { label: { en: item.type === 'schema:Movie' ? 'Programme' : 'Schedule' }, observation };
   const facts: Extract<CatalogueContext, { state: 'ready' }>['facts'] = [];
   if (item.type === 'schema:Movie') {
     facts.push({
@@ -133,7 +148,14 @@ function searchHit(item: AnimeCandidateSubject) {
       value: { kind: 'quantity', amount: String(item.minutes), unit: 'min' },
       source,
     });
-  } else if (item.state !== 'upcoming') {
+  } else if (item.state === 'upcoming') {
+    facts.push({
+      property: 'schema:startDate',
+      label: { en: 'Premiere' },
+      value: broadcastDate(item.premiere),
+      source,
+    });
+  } else {
     facts.push({
       property: 'schema:numberOfEpisodes',
       label: { en: item.state === 'airing' ? 'Aired' : 'Episodes' },
@@ -164,7 +186,7 @@ function searchHit(item: AnimeCandidateSubject) {
   return { ...hit, catalogueContext };
 }
 
-function routeReads(zoneId: string, route: string, plan: PageReadPlan) {
+function routeReads(zoneId: string, route: string, plan: PageReadPlan, languages: string[]) {
   const reads: Record<string, unknown> = {};
   for (const [node, key] of Object.entries(plan.nodes)) {
     const descriptor = plan.reads[key];
@@ -174,7 +196,7 @@ function routeReads(zoneId: string, route: string, plan: PageReadPlan) {
       body: {
         subjects: animeCandidateRows(zoneId, route, node)
           .toSorted((left, right) => left.labels.en.localeCompare(right.labels.en, 'en'))
-          .map(searchHit),
+          .map((item) => searchHit(item, languages)),
         next: null,
         as_of: fixtureTime,
       },
@@ -222,8 +244,8 @@ function subjectPageData(item: AnimeCandidateSubject, view: View = 'overview', l
   const target = { type: item.type, bases: type.bases };
   const resolved = resolveView(profile, target, view);
   if (!resolved) return;
-  const views = definedViews(profile, target);
-  if (!views.includes(view)) return;
+  const views = definedViews(profile, target).filter((name) => name === 'overview' || name === 'details');
+  if (!views.some((name) => name === view)) return;
   const plan = planReads(platformRegistry, resolved.document, {
     subject: item.id,
     context: globalContext,
@@ -253,10 +275,14 @@ function subjectPageData(item: AnimeCandidateSubject, view: View = 'overview', l
 function zoneSubjectPage(
   zoneId: string,
   item: AnimeCandidateSubject,
-  view?: View,
-  languages: string[] = [],
+  view: View,
+  languages: string[],
 ): ZonePageResponse | undefined {
-  const page = subjectPageData(item, view, languages);
+  const shared = isAnimeShowcase(item.id);
+  if (shared && !resolveCatalogueSubjectView(profile, animeRelease, item.type, view)) return;
+  const page = shared
+    ? animeShowcasePage(item.id, view, { locale: languages[0] ?? 'en' })
+    : subjectPageData(item, view, languages);
   if (!page) return;
   return {
     profile: page.profile,
@@ -265,7 +291,7 @@ function zoneSubjectPage(
     reads: page.reads,
     zone: animeCandidateZone(zoneId),
     subject: item.id,
-    views: page.views,
+    ...(page.views ? { views: page.views } : {}),
   };
 }
 
@@ -301,7 +327,7 @@ async function zoneReadPage(request: Request, match: RegExpExecArray | null): Pr
     const item = animeCandidateSubject(target.subject);
     if (!item || !isDisplayedSubject(id, item.id)) return problem(404, 'not_found');
     const view = target.view ?? 'overview';
-    if (view !== 'overview' && view !== 'details') return problem(404, 'not_found');
+    if (!isView(view)) return problem(404, 'not_found');
     const page = zoneSubjectPage(id, item, view, input.languages ?? []);
     return page ? { status: 200, ...page } : problem(404, 'not_found');
   }
@@ -315,7 +341,7 @@ async function zoneReadPage(request: Request, match: RegExpExecArray | null): Pr
     const denied = problemForState(id);
     if (denied) return denied;
   }
-  return { status: 200, ...page, reads: routeReads(id, route, plan) };
+  return { status: 200, ...page, reads: routeReads(id, route, plan, input.languages ?? []) };
 }
 
 type PageInput = {
@@ -331,11 +357,11 @@ async function readSubjectPage(request: Request): Promise<KernelRecording | unde
     return;
   }
   const id = input.target?.subject;
-  if (typeof id !== 'string') return;
+  if (typeof id !== 'string' || isAnimeShowcase(id)) return;
   const item = animeCandidateSubject(id);
   if (!item) return;
   const view = input.target?.view ?? 'overview';
-  if (view !== 'overview' && view !== 'details') return;
+  if (!isView(view)) return;
   const page = subjectPageData(item, view, input.languages ?? []);
   return page ? { status: 200, ...page } : undefined;
 }
@@ -345,7 +371,7 @@ async function readCandidateSubject(
   match: RegExpExecArray | null,
 ): Promise<KernelRecording | undefined> {
   const id = match?.[1];
-  if (!id) return;
+  if (!id || isAnimeShowcase(id)) return;
   const item = animeCandidateSubject(id);
   const requestedLanguage = request.headers.get('accept-language')?.split(',', 1)[0]?.split('-', 1)[0];
   return item
