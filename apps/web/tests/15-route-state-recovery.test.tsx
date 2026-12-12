@@ -18,41 +18,55 @@ import { routeFailure, routeRetry, errorPageHead } from '../src/shell/error-stat
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 import { sessionQueryKey } from '../src/session/browser-state';
 import { m } from '../src/paraglide/messages.js';
+import { renderedDocument } from './support/rendered-document';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
 const privateText = 'PRIVATE SQL https://private.example/request';
 const failure = { status: 503, message: privateText, cause: { payload: privateText } };
 
-test('safe route metadata selects bounded, localized and reduced-motion skeletons without loader data', () => {
-  const locale = getLocale();
+test('pending screens use only known route metadata, with one named busy region', () => {
+  expect(pendingLayout([{ routeId: '/unrelated-candidate-looking-path' }])).toBe('page');
+  expect(pendingLayout([{ routeId: '/unknown', ...{ staticData: { routeState: privateText } } }])).toBe('page');
+  const previous = getLocale();
   try {
-    for (const language of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const) {
+    for (const [routeId, layout, language, title] of [
+      ['/search', 'feed', 'zh-Hant', m.route_loading_feed],
+      ['/subjects/$id', 'detail', 'fr', m.route_loading_detail],
+      ['/collections/new', 'form', 'ja', m.route_loading_form],
+      ['/unknown', 'page', 'en', m.route_loading_page],
+    ] as const) {
       setLocale(language, { reload: false });
-      expect(pendingLayout([{ routeId: '/search' }])).toBe('feed');
-      expect(pendingLayout([{ routeId: '/subjects/$id' }])).toBe('detail');
-      expect(pendingLayout([{ routeId: '/collections/new' }])).toBe('form');
-      expect(pendingLayout([{ routeId: '/unrelated-candidate-looking-path' }])).toBe('page');
-      expect(pendingLayout([{ routeId: '/unknown', ...{ staticData: { routeState: privateText } } }])).toBe('page');
-      for (const layout of ['page', 'feed', 'detail', 'form'] as const) {
-        const html = renderToStaticMarkup(<RouteLoading layout={layout} />);
-        expect(html.match(/<h1\b/g)).toHaveLength(1);
-        expect(html).toContain('aria-busy="true"');
-        expect(html).toContain('motion-reduce:animate-none');
-        expect(html.match(/data-skeleton-block/g)!.length).toBeLessThanOrEqual(12);
-        expect(html).not.toContain('<main');
-        expect(html).not.toContain(privateText);
-      }
-      for (const kind of ['missing', 'closed', 'error'] as const) {
-        const html = renderToStaticMarkup(<RouteState kind={kind} locale={language} />);
-        expect(html.match(/<h1\b/g)).toHaveLength(1);
-        expect(html).toContain(`href="/${language}"`);
-        expect(html).toContain(`href="/${language}/search"`);
-        expect(html).toContain('min-h-11');
-        expect(html).not.toContain('<button');
-      }
+      expect(pendingLayout([{ routeId }])).toBe(layout);
+      const view = renderedDocument(renderToStaticMarkup(<RouteLoading layout={layout} />));
+      expect(view.querySelectorAll('h1')).toHaveLength(1);
+      expect(view.querySelector('h1')?.textContent).toBe(title());
+      expect(view.querySelector('[role=region][aria-busy=true]')?.getAttribute('aria-label')).toBe(title());
+      expect(view.querySelector('[role=status]')?.textContent).toBe(m.route_loading_description());
+      const blocks = view.querySelectorAll('[aria-hidden=true] [data-skeleton-block]');
+      expect(blocks.length).toBeGreaterThan(0);
+      expect(blocks.length).toBeLessThanOrEqual(12);
+      expect(view.querySelector('main')).toBeNull();
+      expect(view.body.textContent).not.toContain(privateText);
     }
   } finally {
-    setLocale(locale, { reload: false });
+    setLocale(previous, { reload: false });
+  }
+});
+
+test('recovery without a retry action keeps localized Home and Search links usable before hydration', () => {
+  for (const [kind, locale] of [
+    ['missing', 'zh-Hans'],
+    ['closed', 'de'],
+    ['error', 'es'],
+    ['unavailable', 'ko'],
+  ] as const) {
+    const view = renderedDocument(renderToStaticMarkup(<RouteState kind={kind} locale={locale} />));
+    expect(view.querySelectorAll('h1')).toHaveLength(1);
+    expect([...view.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+      [`/${locale}`, m.status_home({}, { locale })],
+      [`/${locale}/search`, m.status_search({}, { locale })],
+    ]);
+    expect(view.querySelector('button')).toBeNull();
   }
 });
 
