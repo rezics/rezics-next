@@ -86,7 +86,20 @@ Keep the current page visible during movement, suspend selection until admission
 denial. A valid resume action opens
 the private comparison. Only an admitted discussion opening offers a native Studio link. Its localized address
 carries the Post ID and current page cursor. Studio rechecks the current head against the account selection.
-A browser copy cannot supply this link or replace the server selection. Escape closes the writing preview
+A browser copy cannot supply this link or replace the server selection.
+
+For a writable discussion opening on `/drafts`, the selected Post and strong revision also gate one authenticated
+Thread read. The inventory truncates titles and groups questions with discussions. Title editing requires an
+available, non-question draft Thread whose author, opening Post, parentless position, current revision and full
+title match the selection. Only the title crosses back from that additional read. Studio and read-only visits
+request no extra Thread. Failed title admission leaves the original body controls intact.
+
+The shared editor accepts title changes with a Blocks body. Choosing browser writing supplies only the body.
+Save sends a changed title with the body and the same revision precondition, retaining draft visibility and the
+stored licence. Only explicit Publish requests publication. Unchanged titles are omitted, and retry retains the
+submitted title and original key even if the editor has changed.
+
+Escape closes the writing preview
 and restores the editor before an edit can be discarded. On phones a shortcut
 moves focus past a long server body to the independent browser source. Read-only visits can inspect both.
 The explicit source choice focuses the selected source, Cancel returns to its chooser and leaving returns to
