@@ -40,6 +40,9 @@ async function mounted(character = false, overview = false) {
   const window = new Window({ url: 'https://site.test/en/profile' });
   const keys = [
     'window',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'scrollTo',
     'document',
     'navigator',
     'HTMLElement',
@@ -59,7 +62,14 @@ async function mounted(character = false, overview = false) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
       writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
+      value:
+        key === 'window'
+          ? window
+          : key === 'IS_REACT_ACT_ENVIRONMENT'
+            ? true
+            : ['scrollTo', 'requestAnimationFrame', 'cancelAnimationFrame'].includes(key)
+              ? window[key].bind(window)
+              : window[key],
     });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
