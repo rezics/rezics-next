@@ -634,6 +634,8 @@
   "board_directory_subject": "Contribuir sobre {title}",
   "board_directory_unavailable": "No se pudieron cargar los foros. Tu selección se conserva. Inténtalo de nuevo.",
   "board_discussion_all": "Todos los debates",
+  "board_discussion_any_status": "Todos los estados",
+  "board_discussion_questions_only": "Solo preguntas",
   "board_discussion_reset": "Quitar filtros",
   "board_discussion_search_empty": "No se encontraron debates que coincidan con la búsqueda.",
   "board_discussion_search_end": "No hay más debates que coincidan con la búsqueda.",

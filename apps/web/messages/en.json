@@ -634,6 +634,8 @@
   "board_directory_subject": "Contribute about {title}",
   "board_directory_unavailable": "Boards could not be loaded. Your selection is preserved. Try again.",
   "board_discussion_all": "All discussions",
+  "board_discussion_any_status": "Any status",
+  "board_discussion_questions_only": "Questions only",
   "board_discussion_reset": "Clear filters",
   "board_discussion_search_empty": "No matching discussions were found.",
   "board_discussion_search_end": "No more matching discussions.",

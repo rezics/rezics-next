@@ -13,6 +13,7 @@ export type BoardPageInput = {
     limit?: number;
     sort?: BoardCursorSort;
     query?: string;
+    questionsOnly?: 'yes';
     questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;

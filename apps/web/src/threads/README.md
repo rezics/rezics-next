@@ -149,7 +149,9 @@ ID itself never becomes the follow target.
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the answer badge and filter.
+observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
+to explicit questions at any place, with or without text or an answer status. The native reader applies
+this before paging. Selecting an answer status alone retains all qualifying discussions.
 
 Previous follows up to eight known cursor steps for the same locale, place, filters, order and reader.
 The router keeps only coordinates for nine history entries. Direct visits do not guess a predecessor. Previous

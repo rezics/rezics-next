@@ -634,6 +634,8 @@
   "board_directory_subject": "关于《{title}》的投稿",
   "board_directory_unavailable": "无法加载版块。已保留你的选择，请重试。",
   "board_discussion_all": "所有讨论",
+  "board_discussion_any_status": "不限状态",
+  "board_discussion_questions_only": "只看问题",
   "board_discussion_reset": "清除筛选",
   "board_discussion_search_empty": "找不到符合的讨论。",
   "board_discussion_search_end": "没有更多符合的讨论。",
