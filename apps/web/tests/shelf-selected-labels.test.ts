@@ -1,10 +1,10 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useReducer } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { PersonalLibraryEntry } from '../src/library/entries-read';
 import type { Release } from '../src/subject/definitions';
-import { performanceAmbientTree } from './performance-ambient';
 
 // Constructed native-shaped HTTP inputs exercise the default composition; they are not native proof.
 test('selected loaded entries use ordinary paged label search and serialized assignment, retain exact unknown recovery and stop at a changed page or owner', async () => {
@@ -230,9 +230,10 @@ test('selected loaded entries use ordinary paged label search and serialized ass
   }) as typeof fetch;
   const { readPersonalLibrary } = await import('../src/library/entries-actions');
   const { ShelfEntries } = await import('../src/library/shelf-view');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { shelfApplication } = await import('./helpers/shelf-application');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
@@ -240,7 +241,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: owner, csrfToken });
-  client.setQueryData(exposureQuery.queryKey, admitted);
+  const application = shelfApplication(client, admitted);
   let entries: PersonalLibraryEntry[] = [];
   let refreshView: (() => void) | undefined;
   const route = createRootRoute({
@@ -258,7 +259,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
         createElement(
           StrictMode,
           null,
-          createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+          application.render(createElement(RouterProvider, { router })),
         ),
       );
     });
@@ -305,12 +306,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     expect(calls).toHaveLength(0);
     await click(button(m.library_selection_page()));
     expect(host.textContent).toContain(m.library_selection_count({ count: 3 }));
-    await act(async () => {
-      const select = host.querySelector<HTMLSelectElement>('select')!;
-      select.value = options[1]!.id;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
-    });
-    expect(button(m.library_selection_apply()).disabled).toBe(false);
+    expect(button(m.library_selection_review()).disabled).toBe(false);
     await open();
     expect(document.querySelectorAll('[role="dialog"] li')).toHaveLength(20);
     await click(document.querySelector<HTMLElement>('[role="dialog"] [role="checkbox"]')!);
@@ -338,9 +334,12 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     });
     expect(calls).toHaveLength(1);
     expect(active).toBe(1);
-    expect(button(m.library_selection_applying()).disabled).toBe(true);
     expect(button(m.library_selected_labels_open()).disabled).toBe(true);
-    await click(button(m.library_selection_applying()));
+    await click(button(m.library_selection_review()));
+    expect(selectTrigger(document.querySelector('[role="dialog"]')!).disabled).toBe(true);
+    expect(button(m.library_bulk_status_review()).disabled).toBe(true);
+    await click(button(m.library_selection_review_close()));
+    expect(bulkCalls).toHaveLength(0);
     expect(calls).toHaveLength(1);
     expect(stateCalls).toHaveLength(0);
     await act(async () => {
@@ -364,10 +363,12 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     expect(outcome('assigned')).toHaveLength(2);
     expect(outcome('unknown')).toHaveLength(0);
     expect(outcome('not-attempted')).toHaveLength(1);
-    // A later state command still carries the pre-assignment identity and key; unsent label targets stay unsent.
+    // The status preview uses the remaining selection and never replays unsent label targets.
     expect(calls.some((call) => (call.body as { subjectId: string }).subjectId === id(3))).toBe(false);
-    await click(host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][aria-pressed]')!);
-    await click(host.querySelector<HTMLButtonElement>('[aria-label="Work 3"][aria-pressed]')!);
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Work 2"][role="checkbox"]')!);
+    await click(host.querySelector<HTMLButtonElement>('[aria-label="Work 3"][role="checkbox"]')!);
+    await click(button(m.library_selection_review()));
+    await chooseSelect(selectTrigger(document.querySelector('[role="dialog"]')!), options[1]!.label.text);
     await click(button(m.library_bulk_status_review()));
     expect(bulkCalls).toHaveLength(1);
     expect(bulkCalls[0]!.body).toEqual({
@@ -387,7 +388,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     expect(calls).toHaveLength(4);
     entries = [{ ...initial[0]!, subjectId: id(9), incarnationId: id(909), subject: raw(9).subject }];
     await render();
-    expect(button(m.library_selection_page()).disabled).toBe(true);
+    expect(button(m.library_selection_review())).toBeUndefined();
     expect(host.querySelectorAll('[data-label-outcome]')).toHaveLength(0);
     mode = 'success';
     await act(async () => {
@@ -422,6 +423,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     releaseWrite?.();
     releaseSearch?.();
     await act(async () => root.unmount());
+    application.release();
     client.clear();
     globalThis.fetch = originalFetch;
     mock.restore();

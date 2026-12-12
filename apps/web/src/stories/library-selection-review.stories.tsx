@@ -7,7 +7,10 @@ import { setLibraryEntriesStoryMode } from '../kernel/fake/library-entries-story
 const meta = {
   title: 'Library/Entries/Selection Review',
   id: 'pages-library-selection-review',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+  },
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
 } satisfies Meta;
 export default meta;
@@ -34,11 +37,13 @@ async function selectedReview(context: { canvasElement: HTMLElement }, unavailab
   }
   const state = within(dialog).getByRole('combobox', { name: m.library_selection_state() });
   await expect(state).toBeEnabled();
-  const chosen = state.querySelector<HTMLOptionElement>('option[value]:not([value=""])');
-  if (!chosen) throw new Error('The selected rows have no common status choice.');
-  await userEvent.selectOptions(state, chosen.value);
+  await userEvent.click(state);
+  const choices = await within(document.body).findAllByRole('option');
+  const chosen = choices.find((choice) => choice.textContent !== m.library_selection_choose());
+  if (!chosen?.textContent) throw new Error('The selected rows have no common status choice.');
+  await userEvent.click(chosen);
   await expect(dialog).toHaveTextContent(
-    m.library_bulk_status_review_summary({ count: 5, status: chosen.textContent ?? chosen.value }),
+    m.library_bulk_status_review_summary({ count: 5, status: chosen.textContent }),
   );
   await expect(within(dialog).getByRole('button', { name: m.library_bulk_status_review() })).toBeEnabled();
   await userEvent.click(within(dialog).getByRole('button', { name: m.library_selection_review_close() }));

@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { performanceAmbientTree } from './performance-ambient';
 
 // One source outcome using the existing default page/adapter DOM harness. Native and browser proof are separate.
 test('a reader chooses an indexed Type absent from loaded entries, retains the native predicate and display, and recovers no matches and picker failure', async () => {
@@ -75,6 +74,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     activeProgressSession: null,
     subject: { id: id(n), type, types: [type], label: { value: `Work ${n}`, language: 'en' }, cover: null },
   });
+  const admitted = ['personal_library', 'reading_progress', 'library_label.list', 'library_label.assign'];
   globalThis.fetch = (async (input, init) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -94,8 +94,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     }
     if (url.pathname === '/v1/definitions/active') return Response.json({ digest: definitions.digest });
     if (url.pathname.startsWith('/v1/definitions/releases/')) return Response.json(definitions);
-    if (url.pathname === '/v1/platform/exposure')
-      return Response.json({ admitted: ['personal_library', 'reading_progress'] });
+    if (url.pathname === '/v1/platform/exposure') return Response.json({ admitted });
     if (url.pathname === '/openapi.json') return Response.json({ paths: {} });
     if (url.pathname === '/v1/collections') return Response.json({ collections: [], next: null });
     if (url.pathname === '/v1/libraryContinue') return Response.json({ subjects: [], next: null });
@@ -119,7 +118,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
           : { types: [{ type: 'schema:Book', count: 604 }], next: 'types-second' },
       );
     }
-    expect(url.searchParams.get('limit')).toBe('100');
+    expect(url.searchParams.get('limit')).toBe('20');
     expect(url.searchParams.get('view')).toBe('FULL');
     expect(url.searchParams.get('cursor')).not.toBe('types-second');
     if (stale && url.searchParams.has('cursor')) {
@@ -133,10 +132,11 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
       next: url.searchParams.has('cursor') ? null : 'entry-movies',
     });
   }) as typeof fetch;
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { shelfApplication } = await import('./helpers/shelf-application');
   const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { sessionQuery } = await import('../src/session/query');
   const { Route: libraryRoute } = await import('../src/routes/library/index');
   const { readPersonalLibrary } = await import('../src/library/entries-actions');
   const { readShelfTypes } = await import('../src/library/shelf-types-read');
@@ -145,7 +145,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
   const { createRoot } = await import('react-dom/client');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: id(700), csrfToken: 'a'.repeat(22) });
-  client.setQueryData(exposureQuery.queryKey, ['personal_library', 'reading_progress']);
+  const application = shelfApplication(client, admitted);
   const base = createRootRouteWithContext<{ queryClient: typeof client }>()({ component: Outlet });
   libraryRoute.update({ id: '/library/', path: '/library/', getParentRoute: () => base } as never);
   const router = createRouter({
@@ -182,7 +182,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
         createElement(
           StrictMode,
           null,
-          createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+          application.render(createElement(RouterProvider, { router })),
         ),
       ),
     );
@@ -204,7 +204,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
       state: 'planned',
       orderBy: 'createdAt',
       direction: 'desc',
-      limit: '100',
+      limit: '20',
       view: 'FULL',
     });
     expect(counts()).toEqual([2, 2]);
@@ -254,11 +254,12 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(latest().cursor).toBeUndefined();
     // Changing the exact state composes with Type and resets selection captured on the old predicate.
     await click(m.library_selection_page());
+    expect(host.textContent).toContain(m.library_selection_review());
     await go('/en/library?type=schema%3AMovie&state=paused&orderBy=finishedAt&direction=asc&layout=grid&size=s');
     expect(counts()).toEqual([8, 2]);
     expect(host.textContent).toContain(m.library_type_empty_title({ type: 'Film' }));
     expect(host.textContent).not.toContain(m.library_empty_title());
-    expect(host.querySelector('[data-selection-outcome]')).toBeNull();
+    expect(host.textContent).not.toContain(m.library_selection_review());
     // A failed picker preserves this no-match predicate/display and has a genuine bounded retry.
     typesFailure = true;
     await click(m.library_type_action({ type: 'Film' }));
@@ -274,7 +275,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(window.document.querySelector('[role="dialog"]')!.textContent).toContain('Book');
     await go(link(m.library_types_all()).getAttribute('href')!);
     expect(counts()).toEqual([9, 5]);
-    expect(latest()).toEqual({ state: 'paused', orderBy: 'finishedAt', direction: 'asc', limit: '100', view: 'FULL' });
+    expect(latest()).toEqual({ state: 'paused', orderBy: 'finishedAt', direction: 'asc', limit: '20', view: 'FULL' });
     expect(
       shelfDisplay(validateShelfSearch(Object.fromEntries(new URL(address, 'https://site.test').searchParams))),
     ).toEqual({ layout: 'grid', size: 's', layoutExplicit: true, sizeExplicit: true, columnsExplicit: false });
@@ -327,6 +328,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(counts()).toEqual(beforeInvalidCursor);
   } finally {
     await act(async () => root.unmount());
+    application.release();
     client.clear();
     globalThis.fetch = originalFetch;
     mock.restore();

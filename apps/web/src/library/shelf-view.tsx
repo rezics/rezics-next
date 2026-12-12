@@ -1,4 +1,4 @@
-import { SelectedEntryCorrection } from './selected-entry-correction/view';
+import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
 import { ShelfWorkContextView } from './shelf-work-context/view';
@@ -61,7 +61,8 @@ import { selectableEntry, shelfSelectionLimit, type ShelfRemovalIdentity } from 
 import type { LibrarySubject } from './reads';
 import type { LabelShelfEntry } from './label-shelf-read';
 import { SelectionReviewView, SelectionReviewList, type SelectionReviewItem } from './selection-review-view';
-import { selectionReviewSignature, selectionResultState } from './selection-review';
+import { OperationDetailsLink } from './bulk-operation-presentation';
+import { hasOutstandingTargets, selectionReviewSignature, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
 import { useReceivedEntryReading } from './received-entry-reading/use-reading';
 import { LibraryOwnScore, type LibraryScoreQuestion, type LibraryViewerFacts } from './score';
@@ -122,6 +123,7 @@ function coverOf(entry: PersonalLibraryEntry) {
 type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
+  correctionAvailable: boolean;
   sort?: ShelfSort;
   filterSort?: ShelfSort;
   type?: string;
@@ -164,14 +166,19 @@ function EntryMenu({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
-  const admitted = useOperation('library_entry.put');
   const deleteAdmitted = useOperation('library_entry.delete');
   const progressAdmitted = useOperation('progress_session.list');
   const { entry } = row;
   const title = titleOf(entry, controls.locale).text;
   const subjectId = entry.subject?.id;
   const entries: ItemMenuEntry[] = [];
-  if (admitted && entry.stateOptions?.length && !row.unknownIntent && !row.unknownLabelIntent && !row.unknownRemove) {
+  if (
+    controls.writeAdmitted &&
+    entry.stateOptions?.length &&
+    !row.unknownIntent &&
+    !row.unknownLabelIntent &&
+    !row.unknownRemove
+  ) {
     entries.push({
       type: 'submenu',
       label: m.library_menu_status(),
@@ -186,7 +193,7 @@ function EntryMenu({
       ],
     });
   }
-  if (admitted && row.unknownIntent) {
+  if (controls.canRetryState(entry.subjectId)) {
     entries.push({
       type: 'item',
       label: m.library_selection_retry(),
@@ -258,13 +265,17 @@ function EntryMenu({
 function Updated({ entry, locale }: { entry: PersonalLibraryEntry; locale: string }) {
   return <RelativeTime value={entry.lastActivityAt ?? entry.updatedAt} locale={locale} timeZone="UTC" />;
 }
+function canSelect(controls: Controls) {
+  return (
+    controls.correctionAvailable ||
+    controls.bulkStatusWriteAdmitted ||
+    controls.labelWriteAdmitted ||
+    controls.labelRemoveAdmitted
+  );
+}
+
 function selectionControl(entry: PersonalLibraryEntry, controls: Controls): ShelfSelectionProps | undefined {
-  if (
-    (!controls.writeAdmitted && !controls.labelWriteAdmitted && !controls.labelRemoveAdmitted) ||
-    !controls.hydrated ||
-    !controls.selectable(entry)
-  )
-    return undefined;
+  if (!canSelect(controls) || !controls.hydrated || !controls.selectable(entry)) return undefined;
   if (!controls.labelTargets.length) return { onSelect: () => controls.select(entry.subjectId, true) };
   return {
     selectable: true,
@@ -319,8 +330,15 @@ function ShelfSelectionBar({
     closeReview();
     void controls.previewSelectedState(selectedState);
   };
-  if (!controls.bulkStatusWriteAdmitted && !controls.labelWriteAdmitted && !controls.labelRemoveAdmitted) return null;
+  if (!canSelect(controls)) return null;
   const eligible = controls.rows.some((row) => controls.selectable(row.entry));
+  const secondaryActions = pageOnly
+    ? bulkRemoval.showAction ||
+      bulkRemoval.changed ||
+      bulkRemoval.error ||
+      controls.labelWriteAdmitted ||
+      controls.labelRemoveAdmitted
+    : controls.labelWriteAdmitted && controls.labelRemoveAdmitted;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2" data-shelf-selection-launcher>
@@ -347,10 +365,12 @@ function ShelfSelectionBar({
           primaryAction={
             pageOnly ? (
               <Button
-                ref={launcher}
                 variant="outline"
                 disabled={controls.selectionPending || !controls.isCurrent()}
-                onClick={openReview}
+                onClick={(event) => {
+                  launcher.current = event.currentTarget;
+                  openReview();
+                }}
               >
                 {m.library_selection_review()}
               </Button>
@@ -359,17 +379,19 @@ function ShelfSelectionBar({
             )
           }
           actions={
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {pageOnly ? (
-                <>
-                  <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
-                  <ShelfLabelAction controls={controls} />
-                </>
-              ) : null}
-              {pageOnly || controls.labelWriteAdmitted ? (
-                <ShelfLabelAction controls={controls} kind="unassign" />
-              ) : null}
-            </div>
+            secondaryActions ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {pageOnly ? (
+                  <>
+                    <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
+                    <ShelfLabelAction controls={controls} />
+                  </>
+                ) : null}
+                {pageOnly || controls.labelWriteAdmitted ? (
+                  <ShelfLabelAction controls={controls} kind="unassign" />
+                ) : null}
+              </div>
+            ) : null
           }
           onCancel={controls.clearSelection}
           cancelLabel={m.library_selection_clear()}
@@ -412,7 +434,6 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
   const review = controls.bulkStatusReview;
   if (!review) return null;
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
-  const targets = review.targets.map((target) => ({ ...target }));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
     subjectId: outcome.subjectId,
@@ -427,13 +448,20 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       className="space-y-2 text-sm"
       data-bulk-status-phase={review.phase}
     >
-      {review.operationId ? <p>{m.library_bulk_status_operation_id({ id: review.operationId })}</p> : null}
+      {review.operationId && review.phase === 'complete' && controls.bulkStatusReadAdmitted && !controls.pending ? (
+        <OperationDetailsLink id={review.operationId} />
+      ) : review.operationId && review.phase !== 'ready' ? (
+        <p className="break-all text-muted-foreground">
+          {m.library_bulk_status_operation_id({ id: review.operationId })}
+        </p>
+      ) : null}
       {review.phase === 'ready' ? (
         <p>{m.library_bulk_status_review_summary({ count: review.targets.length, status: review.stateLabel })}</p>
       ) : null}
-      {review.targets.length ? (
-        <SelectionReviewList items={targets} labelledBy={m.library_selection_heading()} />
+      {hasOutstandingTargets(review.targets, review.outcomes) ? (
+        <SelectionReviewList items={review.targets} labelledBy={m.library_selection_heading()} />
       ) : null}
+      {review.phase === 'previewing' ? <p role="status">{m.library_bulk_status_previewing()}</p> : null}
       {review.phase === 'preview-uncertain' ? (
         <Button
           variant="outline"
@@ -870,8 +898,10 @@ function ShelfEntriesPage({
     progressAdmitted: shelfRows.progressAdmitted,
   });
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
+  const correctionAccess = useSelectedEntryCorrectionAccess();
   const controls: Controls = {
     ...shelfRows,
+    correctionAvailable: !!refreshEntries && correctionAccess && shelfRows.writeAdmitted,
     locale,
     hydrated,
     select: (subjectId, value) => {
@@ -916,7 +946,6 @@ function ShelfEntriesPage({
     !shelfRows.rows.length &&
     !shelfRows.labelTargets.length &&
     !shelfRows.restoreMessage &&
-    !shelfRows.outcomes.length &&
     !shelfRows.labelOutcomes.length &&
     !shelfRows.bulkStatusReview &&
     !bulkRemoval.review
@@ -934,7 +963,7 @@ function ShelfEntriesPage({
           {m.library_bulk_status_preview_error()}
         </p>
       ) : null}
-      {refreshEntries && shelfRows.selected.length === shelfRows.labelTargets.length ? (
+      {refreshEntries && correctionAccess && shelfRows.selected.length === shelfRows.labelTargets.length ? (
         <SelectedEntryCorrection
           entries={shelfRows.rows.map((row) => row.entry)}
           selected={shelfRows.selected}

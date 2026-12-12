@@ -322,13 +322,13 @@ async function mount(initial?: PersonalLibraryCurrentRead) {
   };
 }
 
-test('Whole personal Shelf reads, sequential commands and Undo retire on actual cache/address ABA before commit; B owns its lease while A is unresolved', async () => {
+test('A viewer or address change retires shelf reads, entry changes and Undo before commit', async () => {
   const ui = await mount();
   try {
     await ui.run(() => ui.controls.selectPage());
     const old = ui.controls;
     await ui.run(() => {
-      void old.changeSelectedState('completed');
+      void old.changeState(id(1), 'completed');
     });
     expect(ui.writes).toHaveLength(1);
     let staleContinue!: ReturnType<typeof ui.continueRead>;
@@ -352,7 +352,7 @@ test('Whole personal Shelf reads, sequential commands and Undo retire on actual 
     expect(ui.controls.pending).toBe(true);
     await ui.settle(ui.reads[0]!, response('A')); // First A request cannot revive its retired seed.
     await ui.settle(ui.writes[0]!.work, saved(1));
-    expect(ui.writes).toHaveLength(2); // Unsent selected targets were fenced.
+    expect(ui.writes).toHaveLength(2);
     expect(ui.controls.pending).toBe(true);
     await ui.settle(ui.continues[0]!, {
       sessionSubject: 'A',
@@ -512,11 +512,15 @@ test('Per-operation retirement keeps healthy reads, exact uncertain keys and par
     await ui.settle(ui.reads[0]!, response('A'));
     await ui.run(() => ui.controls.selectPage());
     await ui.run(() => {
-      void ui.controls.changeSelectedState('completed');
+      void ui.controls.changeState(id(1), 'completed');
     });
     await ui.settle(ui.writes[0]!.work, saved(1));
+    expect(ui.controls.selected).toEqual([id(2), id(3)]);
+    await ui.run(() => {
+      void ui.controls.changeState(id(2), 'completed');
+    });
     await ui.settle(ui.writes[1]!.work, { ok: false, reason: 'unavailable' });
-    expect(ui.controls.outcomes.map((outcome) => outcome.status)).toEqual(['changed', 'unknown', 'unchanged']);
+    expect(ui.controls.rows[1]!.unknownIntent).toEqual(ui.writes[1]!.input.data);
     const exact = ui.writes[1]!.input.data;
     await ui.run(() => ui.session('A', 'rotated'));
     await ui.refresh();

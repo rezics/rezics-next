@@ -3,6 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 import { shelfDisplay, validateShelfSearch } from '../../../library/shelf-params';
 import { AppShell } from '../../../shell/shell';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import type { BulkStatusOperation } from '../../../library/bulk-status';
 import type { PersonalLibraryEntry, PersonalLibraryView } from '../../../library/entries-read';
 import { PersonalLibraryPage } from '../../../library/entries-page';
 import { continueProgress } from '../../../library/continue-read';
@@ -290,7 +291,7 @@ function selectionEntries(): PersonalLibraryEntry[] {
       type: 'schema:Book',
       types: ['schema:Book'],
       label: {
-        value: ['A new reading state', 'A concurrent change', 'A lost response', 'Already in this state'][n - 1]!,
+        value: ['A new reading state', 'A concurrent change', 'A restricted entry', 'Already in this state'][n - 1]!,
         language: 'en',
       },
       cover: null,
@@ -301,6 +302,17 @@ function selectionEntries(): PersonalLibraryEntry[] {
 }
 function selectionExample(incompatible = false): Story {
   return {
+    parameters: {
+      admitted: [
+        'personal_library',
+        'reading_progress',
+        'collections',
+        'library_operation.preview',
+        'library_operation.confirm',
+        'library_operation.get',
+        'library_operation.outcomes',
+      ],
+    },
     render: () => {
       const entries = selectionEntries();
       if (incompatible)
@@ -324,104 +336,139 @@ function selectionExample(incompatible = false): Story {
     },
   };
 }
-function partialResponses(stopOnSecond = false) {
+function statusResponses(loseConfirmation = false) {
   const original = globalThis.fetch;
-  const entries = selectionEntries();
-  let unknown = true;
+  const id = selectionId(500);
+  const path = `/v1/libraryOperations/${id}`;
+  const outcomes = [
+    ['applied', null],
+    ['conflict', 'revision_mismatch'],
+    ['denied', 'target_denied'],
+    ['no_effect', null],
+  ].map(([state, reason], index) => ({
+    ordinal: String(index),
+    subjectId: selectionId(index + 1),
+    memberId: null,
+    resultingMemberId: null,
+    state,
+    reason,
+    deletion: null,
+    memberDeletion: null,
+  }));
+  let state = '';
+  const operation = (phase: BulkStatusOperation['phase']): BulkStatusOperation => {
+    const landed = phase === 'completed' ? 1 : 0;
+    return {
+      id,
+      route: 1,
+      action: 'set_status',
+      selectionKind: 'explicit',
+      selectionSource: null,
+      state,
+      collectionId: null,
+      phase,
+      selectionComplete: true,
+      occurrencesComplete: true,
+      cancelRequested: false,
+      counts: {
+        scannedCandidates: 4,
+        selectedSubjects: 4,
+        scannedOccurrences: 0,
+        capturedOccurrences: 0,
+        targets: 4,
+        pending: landed ? 0 : 4,
+        reconciling: 0,
+        applied: landed,
+        no_effect: landed,
+        conflict: landed,
+        denied: landed,
+        failed: 0,
+        cancelled: 0,
+      },
+      summary: null,
+      admittedAt: '2026-11-03T01:00:00.000Z',
+      targetBoundAt: null,
+      expiresAt: '2026-11-04T01:00:00.000Z',
+      resultsExpireAt: '2026-11-05T01:00:00.000Z',
+      finishedAt: landed ? '2026-11-03T02:00:00.000Z' : null,
+      reason: null,
+    };
+  };
   globalThis.fetch = (async (input, init) => {
     const request = new Request(input, init);
-    const url = new URL(request.url);
-    const entry = entries.find((row) => url.pathname === `/v1/libraryEntries/${row.subjectId}`);
-    if (!entry) return original(input, init);
-    if (request.method === 'GET')
-      return Response.json({ libraryEntry: { ...entry, state: entry.stateOptions![2]!.id, revision: 9 } });
-    if (request.method !== 'PUT') return original(input, init);
-    if (entry.subjectId === selectionId(2))
-      return stopOnSecond
-        ? Response.json({ code: 'platform_closed' }, { status: 403 })
-        : Response.json({ code: 'conflict' }, { status: 409 });
-    if (entry.subjectId === selectionId(3) && unknown) {
-      unknown = false;
-      throw new TypeError('Constructed lost response');
+    const { pathname } = new URL(request.url);
+    if (request.method === 'POST' && pathname === '/v1/libraryOperations') {
+      state = ((await request.json()) as { state: string }).state;
+      return Response.json({ operation: operation('preview') }, { status: 201 });
     }
-    const data = (await request.json()) as { state: string; revision: number; incarnationId: string };
-    return Response.json({
-      libraryEntry: {
-        subjectId: entry.subjectId,
-        ...data,
-        revision: data.revision + 1,
-        updatedAt: '2026-02-01T00:00:00.000Z',
-      },
-    });
+    if (request.method === 'POST' && pathname === `${path}:confirm`) {
+      if (loseConfirmation) {
+        loseConfirmation = false;
+        throw new TypeError('Confirmation response lost');
+      }
+      return Response.json({ operation: operation('queued') });
+    }
+    if (request.method === 'GET' && pathname === path) return Response.json({ operation: operation('completed') });
+    if (request.method === 'GET' && pathname === `${path}/outcomes`) return Response.json({ outcomes, next: null });
+    return original(input, init);
   }) as typeof fetch;
   return () => {
     globalThis.fetch = original;
   };
 }
-async function applySelection({ canvasElement }: { canvasElement: HTMLElement }) {
+
+async function reviewSelection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
   await waitFor(() => expect(select).toBeEnabled());
   await userEvent.click(select);
-  const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
-  await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.library_selection_state() }), options[1]!.id);
-  await userEvent.click(canvas.getByRole('button', { name: m.library_selection_apply() }));
-  await waitFor(() => expect(canvasElement.querySelectorAll('[data-selection-outcome="unknown"]')).toHaveLength(1));
-  await expect(canvasElement.querySelectorAll('[data-selection-outcome="changed"]')).toHaveLength(1);
-  await expect(canvasElement.querySelectorAll('[data-selection-outcome="conflicted"]')).toHaveLength(1);
-  await expect(canvasElement.querySelectorAll('[data-selection-outcome="unchanged"]')).toHaveLength(1);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_review() }));
+  return within(await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() }));
 }
+
+async function confirmStatus(canvasElement: HTMLElement) {
+  const review = await reviewSelection(canvasElement);
+  const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
+  await userEvent.click(review.getByRole('combobox', { name: m.library_selection_state() }));
+  await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));
+  await userEvent.click(review.getByRole('button', { name: m.library_bulk_status_review() }));
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_bulk_status_confirm() }));
+}
+
 export const SelectedPartialOutcomes: Story = {
   ...selectionExample(),
   name: 'Selected entries, partial outcomes',
-  beforeEach: () => partialResponses(),
-  play: applySelection,
-};
-export const SelectedUnknownRecovered: Story = {
-  ...selectionExample(),
-  name: 'Selected entries, unknown change recovered',
-  beforeEach: () => partialResponses(),
-  play: async (context) => {
-    await applySelection(context);
-    const canvas = within(context.canvasElement);
-    const retry = await canvas.findByRole('button', {
-      name: m.library_selection_retry_title({ title: 'A lost response' }),
-    });
-    await userEvent.click(retry);
-    await waitFor(() =>
-      expect(context.canvasElement.querySelectorAll('[data-selection-outcome="unknown"]')).toHaveLength(0),
-    );
-    await expect(context.canvasElement.querySelectorAll('[data-selection-outcome="changed"]')).toHaveLength(2);
+  beforeEach: () => statusResponses(),
+  play: async ({ canvasElement }) => {
+    await confirmStatus(canvasElement);
+    await within(canvasElement).findByRole('heading', { name: m.library_selection_results() });
+    for (const state of ['applied', 'conflict', 'denied', 'no_effect']) {
+      await expect(canvasElement.querySelectorAll(`[data-bulk-status-outcome="${state}"]`)).toHaveLength(1);
+    }
   },
 };
+
+export const SelectedUnknownRecovered: Story = {
+  ...selectionExample(),
+  name: 'Selected entries, lost confirmation recovered',
+  beforeEach: () => statusResponses(true),
+  play: async ({ canvasElement }) => {
+    await confirmStatus(canvasElement);
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.library_bulk_status_confirmation_uncertain());
+    await userEvent.click(canvas.getByRole('button', { name: m.library_bulk_status_retry_confirmation() }));
+    await expect(await canvas.findByRole('heading', { name: m.library_selection_results() })).toBeVisible();
+  },
+};
+
 export const SelectedNoCommonState: Story = {
   ...selectionExample(true),
   name: 'Selected entries, no common state',
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const select = await canvas.findByRole('button', { name: m.library_selection_page() });
-    await waitFor(() => expect(select).toBeEnabled());
-    await userEvent.click(select);
-    await expect(await canvas.findByText(m.library_selection_no_common())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.library_selection_apply() })).toBeNull();
-  },
-};
-
-export const SelectedAuthorityLost: Story = {
-  ...selectionExample(),
-  name: 'Selected entries, stopped after access closes',
-  beforeEach: () => partialResponses(true),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const select = await canvas.findByRole('button', { name: m.library_selection_page() });
-    await waitFor(() => expect(select).toBeEnabled());
-    await userEvent.click(select);
-    const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.library_selection_state() }), options[1]!.id);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_selection_apply() }));
-    await waitFor(() => expect(canvasElement.querySelectorAll('[data-selection-outcome="failed"]')).toHaveLength(1));
-    await expect(canvasElement.querySelectorAll('[data-selection-outcome="changed"]')).toHaveLength(1);
-    await expect(canvasElement.querySelectorAll('[data-selection-outcome="not-attempted"]')).toHaveLength(2);
+    const review = await reviewSelection(canvasElement);
+    await expect(review.getByText(m.library_selection_no_common())).toBeVisible();
+    await expect(review.getByRole('button', { name: m.library_bulk_status_review() })).toBeDisabled();
   },
 };
 
@@ -479,8 +526,11 @@ async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElemen
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
   await waitFor(() => expect(select).toBeEnabled());
   await userEvent.click(select);
-  await userEvent.click(canvas.getByRole('button', { name: m.library_selected_labels_open() }));
-  const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_selected_labels_open() }));
+  const more = canvas.queryByRole('button', { name: m.library_selection_more() });
+  if (more) await userEvent.click(more);
+  const page = within(document.body);
+  await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
+  const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
   await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
   await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
   await expect(dialog.getByText(m.library_selected_labels_confirm({ name: 'Reading list', count: 4 }))).toBeVisible();

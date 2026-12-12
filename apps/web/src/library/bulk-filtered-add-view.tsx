@@ -1,8 +1,8 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { OperationDetailsLink } from './bulk-operation-presentation';
 import { CollectionMoveChooser } from './collection-move-chooser';
 import type { CollectionDestination } from './collection-read';
 import { useCollectionOwnerCurrent } from './collection-owner-current';
@@ -333,12 +333,7 @@ function FilteredAddLifetime({
                 {phaseLabel(operation.phase)} · {m.library_filtered_add_deadline({ deadline: operation.expiresAt })}
               </p>
               {operation.reason ? <p role="status">{reasonLabel(operation.reason)}</p> : null}
-              <a
-                className={buttonVariants({ variant: 'link', size: 'sm' })}
-                href={`/${getLocale()}/library/operations/${encodeURIComponent(operation.id)}`}
-              >
-                {m.library_filtered_add_recovery()}
-              </a>
+              <OperationDetailsLink id={operation.id} />
             </>
           ) : null}
           {state?.phase === 'previewed' ? (
