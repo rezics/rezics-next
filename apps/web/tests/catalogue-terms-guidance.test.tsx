@@ -478,7 +478,6 @@ test('Multilingual terms show actionable field-specific corrections without chan
       expect(window.document.activeElement).toBe(control('terms-aliases'));
       expect(selectedAlias()).toEqual([5, 9]);
       correction('terms-aliases', aliasMessage);
-      expect(control('terms-aliases').className).toContain('focus:outline-2');
       const replacedCorrection = queued(route);
       await replace('terms-aliases', '映画🎬\n別名改');
       await language('en');

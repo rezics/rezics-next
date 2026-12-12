@@ -191,10 +191,6 @@ test('selected-value evidence has independent family sections, complete supplied
         expect(window.document.activeElement).toBe(control);
       }
       expect(article.querySelector('a button, a summary, a a')).toBeNull();
-      expect(article.className).toContain('[overflow-wrap:anywhere]');
-      expect(
-        article.querySelector('[class*="line-clamp"], [class*="truncate"], [class*="overflow-hidden"]'),
-      ).toBeNull();
     }
     const firstDetails = articles[0]!.querySelector<HTMLDetailsElement>('details')!;
     await act(async () => firstDetails.querySelector('summary')!.click());

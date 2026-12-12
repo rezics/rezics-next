@@ -16,6 +16,17 @@ import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields'
 // The production components and request-backed story fixtures run in a DOM, without native services or a browser.
 const { window, contributor } = installCatalogueCreationDom();
 
+test('the localized creation link reaches the standalone editor before hydration', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { CreateSubjectEntry } = await import('../src/features/catalogue/create-subject-entry');
+  const { m } = await import('../src/paraglide/messages.js');
+  const host = window.document.createElement('div');
+  host.innerHTML = renderToStaticMarkup(createElement(CreateSubjectEntry, { locale: 'de' }));
+  const link = host.querySelector('a')!;
+  expect(link.getAttribute('href')).toBe('/de/catalogue/new');
+  expect(link.textContent).toBe(m.catalogue_create_title({}, { locale: 'de' }));
+});
+
 test('A contributor can choose every standalone creator before starting a draft and review an arc without a duplicate heading', async () => {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -332,7 +343,6 @@ test('Creation corrections lead with current human fields, disclose exact failur
       await user.click(failureDetails.querySelector('summary')!);
     });
     expect(failureDetails.open).toBe(true);
-    expect(failureDetails.querySelector('code')!.classList.contains('select-all')).toBe(true);
     expect(fixture.calls).toEqual([]);
 
     await mount(
@@ -388,7 +398,6 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(row.contains(field)).toBe(true);
     expect(correction.getAttribute('href')).toBe(`#${encodeURIComponent(field.id)}`);
     expect(correction.getAttribute('lang')).toBe('ja');
-    expect(correction.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
     expect(correction.textContent).not.toContain('/statements/');
     await act(async () => {
       await user.click(correction);

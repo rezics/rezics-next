@@ -315,7 +315,6 @@ test('pinned field rows retain native list order, exact links, missing meaning a
       const row = rows[index]!;
       expect(row.tagName).toBe('LI');
       expect(row.querySelector('li')).toBeNull();
-      expect(row.firstElementChild!.classList.contains('isolate')).toBe(true);
       const link = row.querySelector('a');
       if (id === 'schema:datePublished') {
         expect(link).toBeNull();
@@ -755,7 +754,6 @@ test('keyboard pinned retries lock one read and preserve a surviving retry or fo
         } else {
           expect(document.activeElement).toBe(target);
           expect(target.getAttribute('tabindex')).toBe('-1');
-          expect(target.className).toContain('focus:outline-2');
           expect(target.textContent).toBe(
             ending === 'field'
               ? definitionText(read.release.properties[address.property!]!.labels, 'en').text

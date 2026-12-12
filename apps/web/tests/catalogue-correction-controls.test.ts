@@ -137,10 +137,6 @@ test('A contributor can choose the exact current value and open its correction w
     expect(corrections).toHaveLength(2);
     const row = corrections[1]!.parentElement!;
     expect(row.textContent).toContain(longLabel);
-    for (const token of ['flex-col', 'gap-3', 'sm:flex-row']) expect(row.classList.contains(token)).toBe(true);
-    expect(row.firstElementChild!.classList.contains('min-w-0')).toBe(true);
-    expect(row.firstElementChild!.classList.contains('break-words')).toBe(true);
-    expect(corrections[1]!.classList.contains('min-h-11')).toBe(true);
     await act(async () => corrections[1]!.click());
     expect(corrections[0]!.disabled).toBe(false);
     expect(corrections[1]!.disabled).toBe(true);

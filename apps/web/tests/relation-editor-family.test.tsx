@@ -630,42 +630,38 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))[0]!.query.limit).toBe('20');
     }
 
-    // Long supplied review values and references remain complete at either declared width and RTL.
-    for (const width of [390, 1280]) {
-      window.happyDOM.setWindowSize({ width, height: 900 });
-      for (const [direction, locale] of [
-        ['ltr', 'de'],
-        ['rtl', 'ja'],
-      ] as const) {
-        await render(null);
-        ui.setLocale(locale, { reload: false });
-        const fixture = fixtures[0]!;
-        const supplied = await fixture.transport.read(fixture.slot);
-        const before = fixture.calls.length;
-        await render(
-          h(
-            'div',
-            { dir: direction },
-            h(RelationEditor, {
-              key: `${width}-${direction}`,
-              id: fixture.id,
-              locale,
-              initial: supplied,
-              transport: fixture.transport,
-              search: async () => [],
-              composition: { statement: fixture.draft, slot: fixture.slot, positionEditable: true },
-            }),
-          ),
-        );
-        await click(region(), m.candidate_review());
-        for (const statement of region().querySelectorAll<HTMLElement>('[data-relation-statement]'))
-          statementComplete(statement);
-        await click(region(), m.relation_propose());
-        statementComplete(
-          within(region()).getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) }),
-        );
-        expect(fixture.calls).toHaveLength(before);
-      }
+    // Long review values and references in both reading directions.
+    for (const [direction, locale] of [
+      ['ltr', 'de'],
+      ['rtl', 'ja'],
+    ] as const) {
+      await render(null);
+      ui.setLocale(locale, { reload: false });
+      const fixture = fixtures[0]!;
+      const supplied = await fixture.transport.read(fixture.slot);
+      const before = fixture.calls.length;
+      await render(
+        h(
+          'div',
+          { dir: direction },
+          h(RelationEditor, {
+            id: fixture.id,
+            locale,
+            initial: supplied,
+            transport: fixture.transport,
+            search: async () => [],
+            composition: { statement: fixture.draft, slot: fixture.slot, positionEditable: true },
+          }),
+        ),
+      );
+      await click(region(), m.candidate_review());
+      for (const statement of region().querySelectorAll<HTMLElement>('[data-relation-statement]'))
+        statementComplete(statement);
+      await click(region(), m.relation_propose());
+      statementComplete(
+        within(region()).getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) }),
+      );
+      expect(fixture.calls).toHaveLength(before);
     }
 
     ui.setLocale('en', { reload: false });

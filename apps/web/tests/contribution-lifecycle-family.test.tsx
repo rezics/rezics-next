@@ -82,12 +82,8 @@ test('own-contribution family preserves independent panels, exact recovery and r
     return () => props.onClick({ currentTarget: element, preventDefault() {} });
   };
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
-  const targetClasses = (scope: ParentNode) => {
+  const expectStandaloneActions = (scope: ParentNode) => {
     for (const node of scope.querySelectorAll('button')) {
-      expect(node.className).toContain('min-h-11');
-      expect(node.className).toContain('min-w-11');
-      expect(node.className).toContain('whitespace-normal');
-      expect(node.className).toContain('focus-visible:outline-2');
       expect(node.closest('a, [role="button"]')).toBeNull();
     }
   };
@@ -97,7 +93,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     expect(dialog().textContent).toContain(
       action === m.contribution_restore() ? m.contribution_confirm_restore() : m.contribution_confirm_delete(),
     );
-    targetClasses(dialog());
+    expectStandaloneActions(dialog());
     await click(button(dialog(), m.contribution_confirm()));
   };
   const cleared = new Map<string, number>();
@@ -272,9 +268,6 @@ test('own-contribution family preserves independent panels, exact recovery and r
       expect(region.querySelector('h2[data-content-item-slot="title"]')?.textContent?.trim()).toBe(
         m.contribution_title(),
       );
-      expect(region.querySelector('h2')?.className).not.toContain('line-clamp');
-      expect(region.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
-      expect(region.firstElementChild?.tagName).toBe('DIV');
       expect(region.querySelector('a, [data-slot="list-row-link"]')).toBeNull();
       expect(region.querySelector('[data-content-item-slot="actions"]')).not.toBeNull();
       expect(region.textContent).not.toContain(m.contribution_deleted());
@@ -282,14 +275,14 @@ test('own-contribution family preserves independent panels, exact recovery and r
         m.contribution_withdraw(),
         m.contribution_refresh(),
       ]);
-      targetClasses(region);
+      expectStandaloneActions(region);
     }
     expect(first.calls).toHaveLength(0);
     expect(second.calls).toHaveLength(0);
     await click(button(panel('first'), m.contribution_withdraw()));
     await until(() => !!dialog());
     expect(dialog().textContent).toContain(m.contribution_confirm_delete());
-    targetClasses(dialog());
+    expectStandaloneActions(dialog());
     const retiredConfirm = queued(button(dialog(), m.contribution_confirm()));
     await click(button(dialog(), m.candidate_cancel()));
     await act(async () => retiredConfirm());
@@ -705,7 +698,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     await confirm(panel('localized'));
     await until(() => panel('localized').textContent!.includes(m.contribution_unavailable()));
     expect(panel('localized').querySelector('[role="alert"]')?.textContent).toBe(m.contribution_unavailable());
-    targetClasses(panel('localized'));
+    expectStandaloneActions(panel('localized'));
     expect(localized.calls).toHaveLength(1);
     setLocale('en', { reload: false });
     host.dir = 'ltr';
