@@ -471,7 +471,7 @@ for (const { name, withCards, scales } of [
           statements,
         })),
         outcomes: Object.fromEntries(
-          Object.entries(report.verdicts).map(([metric, verdict]) => [metric, verdict.outcome]),
+          (['rows', 'blocks', 'statements'] as const).map((metric) => [metric, report.verdicts[metric].outcome]),
         ),
       }),
     );
