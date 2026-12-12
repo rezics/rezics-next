@@ -1,20 +1,13 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { beforeNativeKernelTests } from './support/native-kernel.ts';
-import { Pool } from 'pg';
+import { expect, test } from 'bun:test';
+import { beforeNativeTransport, type AccountBindings, type AccountFixture } from './support/native-kernel.ts';
 import { managementOperationProfile, type SessionProof } from '@rezics/auth-contract';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
 import { routeOf } from '../../kernel/src/route/route.ts';
 import { operatorSessionTransport } from '../src/operator-session-transport.ts';
 
-beforeNativeKernelTests();
-
 // Reuse the real native Auth/Access composition; no replacement opening/session
 // writer, approval engine, permission fixture or token signer.
-let database: ReturnType<typeof testDatabase>;
-let pool: Pool;
-let fixture: typeof import('../../kernel/test/access/native-account-bindings-fixture.ts');
-let f: Awaited<ReturnType<typeof fixture.nativeFixture>>;
+let fixture: AccountBindings;
+let f: AccountFixture;
 let human: Awaited<ReturnType<typeof f.person>>;
 let foreign: typeof human;
 let subject: { accountId: string };
@@ -51,28 +44,16 @@ async function sessions() {
   return (await f.authPool.query('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', [subject.accountId]))
     .rows[0].count;
 }
-beforeAll(async () => {
-  database = testDatabase();
-  migrateKernel(database.url);
-  pool = new Pool({ connectionString: database.url });
-  process.env.DATABASE_URL = database.url;
-  fixture = await import('../../kernel/test/access/native-account-bindings-fixture.ts');
-  f = await fixture.nativeFixture(pool);
+beforeNativeTransport(async (bindings, native) => {
+  fixture = bindings;
+  f = native;
   human = await f.person('opening-human');
   foreign = await f.person('opening-foreign');
   subject = await f.automated('opening-subject', human);
   otherSubject = await f.automated('opening-other-subject', human);
   humanCookie = await signin('opening-human');
   foreignCookie = await signin('opening-foreign');
-}, 180000);
-afterAll(async () => {
-  try {
-    await f?.close();
-  } finally {
-    await pool?.end();
-    database?.close();
-  }
-}, 60000);
+});
 
 test('Actual operator opening issues only the native bound automated session after same-human explicit approval and native current operator authority, never automatic second issuance or copied operator grants', async () => {
   expect(await sessions()).toBe(0);
@@ -96,7 +77,7 @@ test('Actual operator opening issues only the native bound automated session aft
   expect((await send('/operator-sessions/open', body, foreignCookie)).status).toBe(403);
   expect((await send('/account-operations/execute', body)).status).toBe(400);
   expect(await sessions()).toBe(0);
-  const grants = (await pool.query('SELECT count(*)::int AS count FROM access.resource_grant')).rows;
+  const grants = (await f.pool.query('SELECT count(*)::int AS count FROM access.resource_grant')).rows;
   const opened = await send('/operator-sessions/open', body);
   expect(opened.status).toBe(200);
   expect(opened.headers.get('cache-control')).toBe('no-store');
@@ -110,7 +91,7 @@ test('Actual operator opening issues only the native bound automated session aft
     amr: ['operator'],
   });
   expect(proof.scope).not.toContain('access:grant');
-  expect((await pool.query('SELECT count(*)::int AS count FROM access.resource_grant')).rows).toEqual(grants);
+  expect((await f.pool.query('SELECT count(*)::int AS count FROM access.resource_grant')).rows).toEqual(grants);
   expect(await sessions()).toBe(1);
   const cookie = fixture.cookies(opened);
   expect(await (await f.request('/session', undefined, cookie)).json()).toEqual(proof);
@@ -184,7 +165,7 @@ test('a current native grant, floor or consent revocation after opening approval
     expect(approved.status).toBe(200);
     const { reference } = (await approved.json()) as { reference: string };
     if (change === 'grant') {
-      const context = { pool, deadline: Date.now() + 10000 };
+      const context = { pool: f.pool, deadline: Date.now() + 10000 };
       const actor = await f.access.authenticate(owner.bearer, context);
       await f.bindings.grants.revoke(
         { ...context, actor },

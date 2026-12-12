@@ -1,10 +1,10 @@
 import { trustedAccessPorts } from './support/trusted-access.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createRequire } from 'node:module';
 import { createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import { beforeNativeDatabase } from './support/native-kernel.ts';
+import { withKernelUrl } from './support/native-database.ts';
 import { newId, routeOf } from '../../kernel/src/route/route.ts';
 import { createAuthService, type AuthService, type EffectAuthorization, type SessionProof } from '../src/index.ts';
 
@@ -17,7 +17,6 @@ const audience = 'https://proof.api.test';
 const humanId = newId(0x9200);
 const robotId = newId(0x9210);
 const password = 'correct horse battery staple';
-let fixture: ReturnType<typeof testDatabase>;
 let pool: Pool;
 let service: AuthService;
 let foreign: AuthService;
@@ -45,11 +44,8 @@ async function opening() {
   });
 }
 
-beforeAll(async () => {
-  fixture = testDatabase();
-  // Real installed Access authentication reads its own migrated account authority.
-  migrateKernel(fixture.url);
-  pool = new Pool({ connectionString: fixture.url });
+async function setup(url: string) {
+  pool = new Pool({ connectionString: url });
   pool.on('connect', (client) => {
     const query = client.query.bind(client);
     client.query = ((...args: Parameters<typeof query>) => {
@@ -59,9 +55,7 @@ beforeAll(async () => {
       return paused ? paused.then(() => query(...args)) : query(...args);
     }) as typeof client.query;
   });
-  const previousUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = fixture.url;
-  try {
+  await withKernelUrl(url, async () => {
     ({ readAccount } = await import('../../kernel/src/access/account-data.ts'));
     const { createAccess } = await import('../../kernel/src/access/index.ts');
     access = createAccess({
@@ -73,10 +67,7 @@ beforeAll(async () => {
         fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
       },
     });
-  } finally {
-    if (previousUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousUrl;
-  }
+  });
 
   for (const [id, operator] of [
     [humanId, null],
@@ -153,11 +144,8 @@ beforeAll(async () => {
       .join('; '),
   });
   session = (await pool.query('SELECT * FROM session WHERE "userId"=$1', [humanId])).rows[0];
-}, 60000);
-afterAll(async () => {
-  await pool?.end();
-  fixture?.close();
-});
+}
+beforeNativeDatabase(setup, { setupTimeout: 60000, close: [() => pool?.end()] });
 
 test('only a live native human callback supplies the ordinary JWT to installed Access', async () => {
   const publicProof = (await (await request('/session', undefined, headers.get('cookie')!)).json()) as SessionProof;

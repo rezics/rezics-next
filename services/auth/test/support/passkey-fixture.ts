@@ -5,7 +5,8 @@ import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { exportJWK, generateKeyPair } from 'jose';
-import { kernelTestDatabase, migrate } from '../../scripts/database.ts';
+import { authKernelDatabase as passkeyDatabase, withKernelUrl } from './native-database.ts';
+import { closeDatabaseResources } from '../../../kernel/test/support/drop-test-database.ts';
 import { newId, routeOf } from '../../../kernel/src/route/route.ts';
 import { createAuthService, type AuthService, type CredentialAuthorizationInput } from '../../src/index.ts';
 import { credentialEffectTransport } from '../../src/host.ts';
@@ -18,34 +19,19 @@ export const cookies = (response: Response) =>
     .map((s) => s.split(';')[0])
     .join('; ');
 
-export function passkeyDatabase() {
-  // Passkey operations span Auth and Access in the same database. Use a private
-  // copy of the check's migrated Kernel template and add Auth to that copy.
-  const db = kernelTestDatabase();
-  try {
-    migrate(db.url);
-    return db;
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-}
+export { passkeyDatabase };
 
 type PasskeyStore = { pool: Pool; kernelPool: Pool; url: string };
 
 export async function passkeyFixture(supplied?: PasskeyStore) {
   if (supplied) return preparePasskeys(supplied, async () => {});
   const database = passkeyDatabase();
-  const pool = new Pool({ connectionString: database.url });
-  const kernelPool = new Pool({ connectionString: database.url });
-  async function close() {
-    try {
-      await Promise.all([pool.end(), kernelPool.end()]);
-    } finally {
-      database.close();
-    }
-  }
+  let pool: Pool | undefined;
+  let kernelPool: Pool | undefined;
+  const close = () => closeDatabaseResources(() => pool?.end(), () => kernelPool?.end(), database.close);
   try {
+    pool = new Pool({ connectionString: database.url });
+    kernelPool = new Pool({ connectionString: database.url });
     return await preparePasskeys({ pool, kernelPool, url: database.url }, close);
   } catch (error) {
     await close();
@@ -55,21 +41,13 @@ export async function passkeyFixture(supplied?: PasskeyStore) {
 
 async function preparePasskeys({ pool, kernelPool, url }: PasskeyStore, close: () => Promise<void>) {
   configureTestReceiptKeys(kernelPool);
-  const previousUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = url;
-  let native;
-  try {
-    native = {
-      ...(await import('../../../kernel/src/access/index.ts')),
-      ...(await import('../../../kernel/src/access/auth-credential-capability.ts')),
-      ...(await import('../../../kernel/src/access/workflow-approvals.ts')),
-      ...(await import('../../../kernel/src/access/operator.ts')),
-      ...(await import('../../../kernel/src/access/auth-bindings.ts')),
-    };
-  } finally {
-    if (previousUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousUrl;
-  }
+  const native = await withKernelUrl(url, async () => ({
+    ...(await import('../../../kernel/src/access/index.ts')),
+    ...(await import('../../../kernel/src/access/auth-credential-capability.ts')),
+    ...(await import('../../../kernel/src/access/workflow-approvals.ts')),
+    ...(await import('../../../kernel/src/access/operator.ts')),
+    ...(await import('../../../kernel/src/access/auth-bindings.ts')),
+  }));
   const {
     createAccess,
     createCredentialCapability,

@@ -1,16 +1,13 @@
-import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { expect, test } from 'bun:test';
 import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import { openGrowthFixture } from './support/native-database.ts';
 import { newId, routeOf } from '../../kernel/src/route/route.ts';
 import { createAuthService, type AccessAccount, type AuthService, type SessionProof } from '../src/index.ts';
 import { capture, checkGrowth } from '../../kernel/test/support/growth.ts';
 
 test('checkGrowth live proof signing uses constant native evidence at 1x/8x/64x; copies reject before I/O', async () => {
-  const fixture = testDatabase();
-  const db = await openAuthGrowthDatabase(fixture.url);
+  const { db, close } = await openGrowthFixture('auth-and-kernel');
   const issuer = 'https://growth-proof.auth.test';
   const humanId = newId(0x92a0);
   const robotId = newId(0x92b0);
@@ -18,7 +15,6 @@ test('checkGrowth live proof signing uses constant native evidence at 1x/8x/64x;
   let operation: (proof: SessionProof) => Promise<void>;
   const completed = new Error('structural callback complete');
   try {
-    migrateKernel(fixture.url);
     for (const [id, operator] of [
       [humanId, null],
       [robotId, humanId],
@@ -148,7 +144,6 @@ test('checkGrowth live proof signing uses constant native evidence at 1x/8x/64x;
       service.internal.openAutomatedSession({ authorization: 'structural', subjectAccountId: robotId, headers }),
     ).rejects.toBe(completed);
   } finally {
-    await db.close();
-    fixture.close();
+    await close();
   }
 }, 120000);

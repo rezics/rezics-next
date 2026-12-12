@@ -1,19 +1,12 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { beforeNativeKernelTests } from './support/native-kernel.ts';
-import { Pool } from 'pg';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import { expect, test } from 'bun:test';
+import { beforeNativeTransport, type AccountBindings, type AccountFixture } from './support/native-kernel.ts';
 import { automatedAccountOperationRequestByteBudgets } from '@rezics/auth-contract';
 import { automatedManagementProfile, automatedNativeResult } from '../src/automated-account-transport.ts';
 
-beforeNativeKernelTests();
-
 // Reuse the existing real native Auth/Access fixture, including its approval
 // source binding. No alternate registration writer, permission or custody world.
-let database: ReturnType<typeof testDatabase>;
-let pool: Pool;
-let f: Awaited<ReturnType<typeof import('../../kernel/test/access/native-account-bindings-fixture.ts').nativeFixture>>;
-let fixture: typeof import('../../kernel/test/access/native-account-bindings-fixture.ts');
+let fixture: AccountBindings;
+let f: AccountFixture;
 let human: { accountId: string; headers: Headers; bearer: string };
 let foreign: typeof human;
 let humanCookie: string;
@@ -52,18 +45,14 @@ async function signIn(name: string): Promise<string> {
 }
 async function counts() {
   return {
-    kernel: (await pool.query('SELECT count(*)::int AS accounts FROM access.account')).rows,
+    kernel: (await f.pool.query('SELECT count(*)::int AS accounts FROM access.account')).rows,
     stages: (await f.authPool.query('SELECT count(*)::int AS stages FROM auth_registration_stage')).rows,
     users: (await f.authPool.query('SELECT count(*)::int AS users FROM "user"')).rows,
   };
 }
-beforeAll(async () => {
-  database = testDatabase();
-  migrateKernel(database.url);
-  pool = new Pool({ connectionString: database.url });
-  process.env.DATABASE_URL = database.url;
-  fixture = await import('../../kernel/test/access/native-account-bindings-fixture.ts');
-  f = await fixture.nativeFixture(pool);
+beforeNativeTransport(async (bindings, native) => {
+  fixture = bindings;
+  f = native;
   human = await f.person('automated-transport-human');
   foreign = await f.person('automated-transport-foreign');
   humanCookie = await signIn('automated-transport-human');
@@ -75,15 +64,7 @@ beforeAll(async () => {
     operatorAccountId: human.accountId,
     handle: 'transport_operated_actor',
   };
-}, 180000);
-afterAll(async () => {
-  try {
-    await f?.close();
-  } finally {
-    await pool?.end();
-    database?.close();
-  }
-}, 60000);
+});
 
 test('creating an operated actor uses existing native approved createAutomated workflow exact operator and original key with no owner impersonation or second registration writer', async () => {
   const approvalResponse = await approve();
@@ -103,7 +84,7 @@ test('creating an operated actor uses existing native approved createAutomated w
   expect(result.accountId).not.toBe(human.accountId);
   expect(
     (
-      await pool.query('SELECT kind,state,handle,operator_account_id::text FROM access.account WHERE account_id=$1', [
+      await f.pool.query('SELECT kind,state,handle,operator_account_id::text FROM access.account WHERE account_id=$1', [
         result.accountId,
       ])
     ).rows,
