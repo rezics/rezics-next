@@ -140,3 +140,25 @@ appeal-ID-bound final source anchor for each returned pending row and exact sele
 - **Growth:** pending adaptation retains the native page in O(rows + admitted bytes), with no deduplicated enrichment
   graph. Provenance validation is O(rows) with constant-size source comparisons. Inspection and same-input retry do not advance or refill the queue. Keyboard recovery adds constant work. Command retries retain the same sender, CSRF headers,
   frozen body, key and operands; they do not reread or recover request identity.
+
+## Manuscript appeals from a catalogue report
+
+An exact manuscript report on the catalogue page can open the pending appeals for its document. The reviewer
+stays on that report. Each open, page, inspection, refresh or return makes one independently authorized Global
+read of `GET /v1/manuscript-documents/{documentId}/appeals`. The queue covers the document across decisions.
+There is no platform-wide list, discussion alias or manuscript body read. A sparse page retains its continuation.
+An expired cursor offers a restart from the first page.
+
+The list exposes appeal and decision IDs and submission time. Inspection sends the selected appeal ID as
+`inspect` alongside the captured cursor. The selected result must match that appeal, decision and document,
+independently of the pending rows. The prepared reader, native session, source observations and exact resolution
+operation must agree. Unavailable or changed evidence clears the detail. Only the current appellant presentation,
+permitted statement, decision, unavailable target and any retained resolution appear. A reversal cannot restore
+an erased manuscript.
+
+An unresolved exact inspection with explicit `canResolve` and current browser command admission uses the existing
+`AppealResolution` form and `POST /v1/moderation-appeals/{appealId}:resolve`. Drafts and pending or uncertain
+commands prevent replacing the report or appeal. The shared departure prompt protects route changes. An uncertain
+result retains the original statement, sender, opaque native session and idempotency key for explicit retry.
+Return reads the same queue cursor again. Replacing the report or browser session retires the selection and fences
+late responses.
