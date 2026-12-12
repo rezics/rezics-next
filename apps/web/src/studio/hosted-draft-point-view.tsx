@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { DocumentBody } from '../document-body';
+import { HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HostedDraftPickerView } from './hosted-draft-picker-view';
@@ -238,6 +238,7 @@ export function HostedDraftPointView({
   const editable = visit.canEdit();
   const locked = !editable || phase === 'review';
   const { choice, selection, intent } = state;
+  const manuscript = choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target;
   const body = intent?.request.body;
   const catalogueId = state.outlineAddress.catalogueId;
   const existingEditor = `/studio?catalogueId=${catalogueId}`;
@@ -332,7 +333,13 @@ export function HostedDraftPointView({
               {choice.kind === 'update' ? (
                 <>
                   <Anchor anchor={choice.update} fallback={m.studio_point_choose_update({}, options)} locale={locale} />
-                  <p>{m.studio_point_update_help({}, options)}</p>
+                  <p>
+                    {manuscript
+                      ? m.studio_point_manuscript_update({}, options)
+                      : choice.update?.item.kind === 'chapter'
+                        ? m.studio_point_update_help({}, options)
+                        : m.studio_draft_point_review_help({}, options)}
+                  </p>
                 </>
               ) : (
                 <>
@@ -410,34 +417,28 @@ export function HostedDraftPointView({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={locked}
+                  disabled={locked || !choice.update?.confirmed}
                   onClick={() => void visit.readUpdateVersion()}
                 >
                   {m.studio_draft_point_reread({}, options)}
                 </Button>
               </div>
             ) : null}
-            <HostedDraftPickerView
-              picker={visit.picker}
-              disabled={locked}
-              onSelect={(postId) => void visit.select(postId)}
-            />
-            {selection ? (
+            {manuscript ? (
+              choice.manuscript ? (
+                <HostedPointVersion current={visit.isCurrent} version={choice.manuscript} locale={locale} />
+              ) : null
+            ) : (
+              <HostedDraftPickerView
+                picker={visit.picker}
+                disabled={locked}
+                onSelect={(postId) => void visit.select(postId)}
+              />
+            )}
+            {!manuscript && selection ? (
               <>
                 <h3>{selection.revision.title}</h3>
-                <time dateTime={selection.revision.savedAt}>{selection.revision.savedAt}</time>
-                <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-                  <dt>{m.studio_root_append_post({}, options)}</dt>
-                  <dd>{selection.revision.exact.postId}</dd>
-                  <dt>{m.studio_root_append_revision({}, options)}</dt>
-                  <dd>{selection.revision.exact.revisionId}</dd>
-                  <dt>{m.studio_root_append_digest({}, options)}</dt>
-                  <dd>{selection.revision.exact.sha256}</dd>
-                </dl>
-                <DocumentBody
-                  document={selection.revision.body}
-                  visitKey={JSON.stringify([selection.revision.exact, locale])}
-                />
+                <HostedPointVersion current={visit.isCurrent} version={selection.revision} locale={locale} />
                 {choice.versionHead !== state.head ? (
                   <div className="studio-stack">
                     <p>{m.studio_draft_point_version_stale({}, options)}</p>
