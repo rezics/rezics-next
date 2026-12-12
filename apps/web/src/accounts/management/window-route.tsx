@@ -1,9 +1,10 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent, type RefObject } from 'react';
 import { browserObservation } from '../../session';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { Cursors, Detail, Inventory, Page } from './data';
+import { directoryOrigin, followManagementLink, restoreDirectoryRow, type DirectoryRow } from './directory-return';
 import { ManagementWindow, type Feed, type Movement } from './window';
 
 export type WindowRead<T> = { page: Page<T>; reader: number | null; scope: string };
@@ -34,6 +35,8 @@ export async function readManagementWindow<T>(
 }
 
 export type WindowNavigation = {
+  directory?: RefObject<HTMLDivElement | null>;
+  follow?: (event: MouseEvent<HTMLElement>, row?: DirectoryRow) => void;
   previous: (field: Feed) => { cursor: string | undefined } | undefined;
   move: (event: MouseEvent<HTMLAnchorElement>, field: Feed, cursor: string | undefined, movement: Movement) => void;
 };
@@ -60,6 +63,7 @@ export function useManagementWindow<T extends Inventory | Detail>({
   const scope = `${getLocale()}:${target}`;
   const key = `${scope}:${pathname}:${reader}`;
   const [, render] = useReducer((value: number) => value + 1, 0);
+  const directory = useRef<HTMLDivElement>(null);
   const bootstrap = useRef(new WeakSet<object>(read.reader === null ? [read] : []));
   const owner = useRef<{
     key: string;
@@ -67,6 +71,7 @@ export function useManagementWindow<T extends Inventory | Detail>({
     seen: WeakSet<object>;
     blocked: WeakSet<object>;
     history: ManagementWindow;
+    origin: ReturnType<typeof directoryOrigin>;
     initial: WeakSet<object>;
     hydrated: boolean;
     attached: boolean;
@@ -94,6 +99,7 @@ export function useManagementWindow<T extends Inventory | Detail>({
       seen: new WeakSet(),
       blocked: new WeakSet(staleAddress ? [read] : []),
       history: new ManagementWindow(cursors),
+      origin: directoryOrigin(router, snapshot),
       initial: new WeakSet([read]),
       hydrated,
       attached: false,
@@ -140,6 +146,11 @@ export function useManagementWindow<T extends Inventory | Detail>({
       retire();
       render();
     }
+    if (accepted && target === 'inventory' && visit.origin) {
+      const inventory = page.state === 'ready' && 'viewer' in page.value ? page.value : null;
+      restoreDirectoryRow(snapshot, visit.origin, inventory, directory.current);
+      visit.origin = undefined;
+    }
     if (accepted && page.state === 'ready') {
       visit.history.admit(cursors, admitted);
       const focus = visit.handoff;
@@ -178,6 +189,14 @@ export function useManagementWindow<T extends Inventory | Detail>({
     };
   }, [visit]);
   const navigation: WindowNavigation = {
+    directory,
+    follow: (event, row) => {
+      if (!visit.attached || !current()) {
+        event.preventDefault();
+        return;
+      }
+      followManagementLink(router, snapshot, event, visit.origin, row);
+    },
     previous: (field) => visit.history.previous(field),
     move: (event, field, cursor, movement) => {
       if (!visit.attached || !current()) {
