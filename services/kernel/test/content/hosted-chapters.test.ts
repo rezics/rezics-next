@@ -468,12 +468,16 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
     kind: 'chapter',
     target,
   };
-  const created = await write('POST', '/v1/hostedCatalogues', {
+  // The empty draft has no attachment to disclose. Both revisions below
+  // must probe the selected target without reading its body.
+  const start = observer.records.length;
+  const created = await f.native.call('POST', '/v1/hostedCatalogues', {
     postId: catalogue.firstPost.id,
     threadId: catalogue.id,
     placements: [],
   });
-  expect(created.status).toBe(201);
+  expect(created.status, JSON.stringify(created.value)).toBe(201);
+  expect(readChainProbes(observer.records.slice(start))).toEqual([]);
 
   const route = routeOf(catalogue.firstPost.id)!;
   const authorId = f.native.author.actor.accountId;

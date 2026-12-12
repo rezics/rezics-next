@@ -606,16 +606,13 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     );
     expect(fourthPage.status).toBe(200);
     expect(fourthPage.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
-    const pages = [firstPage, secondPage, thirdPage, fourthPage];
-    expect(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).toEqual([
-      subjectFour,
-      subjectThree,
-      subjectTwo,
-      subjectOne,
-    ]);
-    expect(
-      new Set(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).size,
-    ).toBe(subjects.length);
+    const listed = [firstPage, secondPage, thirdPage, fourthPage].flatMap((page) =>
+      page.value.items.map((item: { subjectId: string }) => item.subjectId),
+    );
+    const retained = subjects.filter((subject) => subject !== subjectFive);
+    expect(listed).toEqual(retained.toReversed());
+    expect(new Set(listed).size).toBe(retained.length);
+    expect(listed).not.toContain(subjectFive);
     expect(fourthPage.value.nextCursor).toBeNull();
     const laterPageSubjectId = fourthPage.value.items[0].subjectId;
     const laterPageAddress = fourthPage.value.items[0].address;
