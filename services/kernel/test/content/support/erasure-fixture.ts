@@ -7,11 +7,11 @@ import sharp from 'sharp';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { readErasureStatus } from '../../../src/access/erasure.ts';
-import { readPublicationPolicy } from '../../../src/content/publication-policy.ts';
 import { routeOf } from '../../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, drainEffects } from '../../support/account-deletion.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 import type { NativeContentSystem } from './native-system.ts';
 
 export type Person = { accountId: string; bearer: string; websiteBearer?: string };
@@ -135,19 +135,15 @@ export async function erasureFixture(
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  const { realm } = await call<{ realm: { realmId: string } }>(staff(), 'POST', '/v1/realms', {
-    title: `${label} erasure realm`,
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  const placeId = realm.realmId;
-  const policy = await readPublicationPolicy(
+  const { realmId: placeId, policyId } = await provisionNativeDiscussionPlace(
+    system.kernel,
     system.database.pool,
-    { placeId, kind: 'discussion' },
-    Date.now() + 10_000,
+    staff(),
+    {
+      label: `${label} erasure`,
+    },
   );
-  if (!policy) throw new Error('Missing discussion policy for the erasure realm');
-  const policyId = policy;
+  const membershipStart = new Date().toISOString();
   const fake = await fakeObjectServer(options.beforeDelete);
 
   async function createPerson(): Promise<Person> {
@@ -156,6 +152,7 @@ export async function erasureFixture(
 
   async function createThread(person: Person, title: string, visibility: 'published' | 'draft' = 'published') {
     if (person.accountId !== staff().accountId) {
+      await installRealmMember(system.database.pool, placeId, person.accountId, membershipStart);
       await grant(person, placeId, ['thread:create']);
       await grant(person, policyId, ['board:read']);
     }
