@@ -4,7 +4,7 @@ INSERT INTO content.hosted_version_builder_point
   (route,catalogue_id,input_id,source_ordinal,address_segment,source_revision_id,source_stream_id,
    source_offset,source_address_ordinal,occurrence_id,parent_id,position,kind,title,target_thread_id,
    target_post_id,target_document_id,target_revision_id,target_sha256)
-SELECT $1,$2,$3,x.source_ordinal,x.address_segment,x.source_revision_id,x.source_stream_id,
+SELECT o.route,o.catalogue_id,$3,x.source_ordinal,x.address_segment,x.source_revision_id,x.source_stream_id,
        x.source_offset,x.source_address_ordinal,x.occurrence_id,x.parent_id,x.position,x.kind,x.title,
        x.target_thread_id,x.target_post_id,x.target_document_id,x.target_revision_id,decode(x.target_sha256,'hex')
 FROM jsonb_to_recordset($4::jsonb) AS x(
