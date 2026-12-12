@@ -81,6 +81,11 @@ export function ManuscriptRecovery({
       <p className="studio-help">
         {snapshot === 'invalid' ? m.thread_portable_raw_warning({}, options) : m.arc_author_recover_help({}, options)}
       </p>
+      {snapshot === 'ready' ? (
+        <p className="studio-help">
+          {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
+        </p>
+      ) : null}
       <div className="studio-action-row">
         {snapshot !== 'invalid' ? (
           <Button
