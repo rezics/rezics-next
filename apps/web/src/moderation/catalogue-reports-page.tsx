@@ -52,6 +52,7 @@ export type CatalogueReportsViewProps = {
   readerOrigin?: CatalogueReportsRead['readerOrigin'];
   queue?: WorkbenchSearch;
   exact?: boolean;
+  hasCursor?: boolean;
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;
   onReason: (reason: string) => void;
@@ -152,6 +153,7 @@ function CatalogueReview({
   readerOrigin,
   queue,
   exact,
+  hasCursor,
   onSelect,
   onReason,
   onAct,
@@ -160,6 +162,7 @@ function CatalogueReview({
   onRefresh,
   refreshButton,
   onNext,
+  onRestart,
   targetKind = 'subject',
   onSelectKind,
 }: CatalogueReportsViewProps & { page: Loaded; refreshButton: RefObject<HTMLButtonElement | null> }) {
@@ -242,16 +245,31 @@ function CatalogueReview({
     </Button>
   );
   const continuation = page.next;
-  const nextControl = continuation ? (
-    <Button
-      type="button"
-      className={control}
-      variant="outline"
-      disabled={unsettled || appealUnresolved}
-      onClick={() => onNext(continuation)}
-    >
-      {m.threads_next_page()}
-    </Button>
+  const pagination = !exact && (hasCursor || continuation) ? (
+    <div className="flex flex-wrap gap-2">
+      {hasCursor ? (
+        <Button
+          type="button"
+          className={control}
+          variant="outline"
+          disabled={unsettled || appealUnresolved}
+          onClick={onRestart}
+        >
+          {m.moderation_workbench_first()}
+        </Button>
+      ) : null}
+      {continuation ? (
+        <Button
+          type="button"
+          className={control}
+          variant="outline"
+          disabled={unsettled || appealUnresolved}
+          onClick={() => onNext(continuation)}
+        >
+          {m.threads_next_page()}
+        </Button>
+      ) : null}
+    </div>
   ) : null;
 
   return (
@@ -316,7 +334,7 @@ function CatalogueReview({
           <p role="status" className="text-muted-foreground">
             {continuation ? m.moderation_queue_empty_next() : m.moderation_reports_empty()}
           </p>
-          {nextControl}
+          {pagination}
         </div>
       ) : (
         <div
@@ -361,7 +379,7 @@ function CatalogueReview({
                   );
                 })}
               </ol>
-              {nextControl}
+              {pagination}
             </nav>
           ) : null}
           {selected ? (
@@ -779,6 +797,7 @@ export function CatalogueReportsCurrent({
       page={page}
       readerOrigin={initial.readerOrigin}
       exact={initial.reportId != null}
+      hasCursor={initial.cursor != null}
       {...(queue ? { queue } : {})}
       onSelect={(id) => void journey.select(id)}
       onReason={journey.changeReason}

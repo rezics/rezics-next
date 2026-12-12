@@ -82,6 +82,12 @@ acknowledged command receipt can supply the same display immediately. A later pr
 to the selected publication. Each public link checks current public access when opened. Native authorization and
 all command contracts remain with their existing owners.
 
+An owner editing a revision reference can choose a saved source from the same notebook. The picker
+reads one outline window at a time, excludes the current document and requires confirmation of the
+exact revision and digest. Confirmation fills the target and clears any previous target block. The author
+keeps the existing label and source block and decides when to apply the reference. No notebook title or
+private document title is inserted into the writing. A change of reader retires the selection.
+
 ## Public citation identity and disclosed bytes
 
 Public documents require both digests: `sourceSha256` identifies the immutable raw revision for exact citations;
@@ -94,7 +100,9 @@ public metadata. Missing or malformed public source identity is not inferred fro
 
 An exact public reader can explicitly compare with the current publication before citing. One live public read
 and, for a different selection, one recheck of the pinned public revision supply the pair. Loss of admission or
-a changed pinned projection retires the displayed source. No history enumeration or private read is involved.
+a change to the pinned body, references or source attribution retires the displayed source. Withdrawal
+of a copied source can remove its attribution even when the visible body digest stays the same. No history
+enumeration or private read is involved.
 The comparison uses the history block identity and order algorithm on visible text runs only, excluding spoilers,
 footnotes, media and formatting. One difference is shown at a time, starting at the cited top-level block if
 changed. Both links pin their own publication and source digest. The original citation remains selected.

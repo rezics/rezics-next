@@ -67,7 +67,10 @@ export function PublicComparison({
         exact.publicationId !== selected.publicationId ||
         exact.revisionId !== selected.revisionId ||
         exact.sourceSha256 !== selected.sourceSha256 ||
-        exact.sha256 !== selected.sha256
+        exact.sha256 !== selected.sha256 ||
+        // A copied source can be withdrawn independently of this document's canonical bytes.
+        JSON.stringify(exact.provenance ?? null) !== JSON.stringify(selected.provenance ?? null) ||
+        JSON.stringify(exact.references ?? []) !== JSON.stringify(selected.references ?? [])
       )
         return onSourceLost();
       const comparison = compare(exact, live.document);
