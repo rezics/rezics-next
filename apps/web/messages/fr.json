@@ -617,6 +617,8 @@
   "board_directory_subject": "Contribuer à propos de {title}",
   "board_directory_unavailable": "Impossible de charger les forums. Votre sélection est conservée. Réessayez.",
   "board_discussion_all": "Toutes les discussions",
+  "board_discussion_any_status": "Tous les statuts",
+  "board_discussion_questions_only": "Questions uniquement",
   "board_discussion_reset": "Effacer les filtres",
   "board_discussion_search_empty": "Aucune discussion ne correspond à la recherche.",
   "board_discussion_search_end": "Il n’y a plus de discussions correspondantes.",

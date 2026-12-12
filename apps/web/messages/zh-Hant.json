@@ -617,6 +617,8 @@
   "board_directory_subject": "關於《{title}》的投稿",
   "board_directory_unavailable": "無法載入看板。已保留你的選擇，請重試。",
   "board_discussion_all": "所有討論",
+  "board_discussion_any_status": "不限狀態",
+  "board_discussion_questions_only": "只看問題",
   "board_discussion_reset": "清除篩選",
   "board_discussion_search_empty": "找不到符合的討論。",
   "board_discussion_search_end": "沒有更多符合的討論。",
