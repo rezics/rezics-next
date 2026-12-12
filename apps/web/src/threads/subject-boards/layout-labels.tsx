@@ -19,7 +19,7 @@ function fallback(key: LabelKind, index: number) {
       : m.board_layout_slot({ number });
 }
 
-function label(board: SubjectBoard, key: LabelKind, index: number) {
+export function label(board: SubjectBoard, key: LabelKind, index: number) {
   return board[key][index]?.trim() || fallback(key, index);
 }
 
@@ -32,7 +32,7 @@ export function destinationName(board: SubjectBoard, cell: number) {
   return [label(board, 'rows', row), label(board, 'columns', cell % board.columns.length)].join(' · ');
 }
 
-function labelStyle(hex: string) {
+export function labelStyle(hex: string) {
   // Choose a readable foreground even when the author picks a dark tier colour.
   const linear = (offset: number) => {
     const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;

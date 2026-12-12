@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { BoardLabel, destinationName, Dimensions } from './layout-labels';
 import { groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
 import { PlacementTools, TextCandidate } from './layout-tools';
+import { boardNames } from './model';
 
 export { resetBoard } from './layout-model';
 
@@ -61,20 +62,8 @@ type LayoutProps = {
   selected?: readonly string[];
   onSelect?: (keys: string[]) => void;
   onAdd?: (cell: number) => void;
+  onImage?: ((item: BoardItem, file: File) => void) | undefined;
 };
-
-function kindName(kind: BoardLayoutKind) {
-  switch (kind) {
-    case 'tier':
-      return m.board_layout_tiers();
-    case 'ranking':
-      return m.board_layout_ranked();
-    case 'matrix':
-      return m.board_layout_matrix();
-    case 'grid':
-      return m.board_layout_grid();
-  }
-}
 
 /** A cell drop appends. An item drop inserts before or after the indicated occurrence. */
 function dropTarget(event: DragEvent, cell: number, vertical: boolean): Destination {
@@ -86,7 +75,16 @@ function dropTarget(event: DragEvent, cell: number, vertical: boolean): Destinat
   return { cell, anchor, after };
 }
 
-export function BoardLayout({ board, onChange, selected, onSelect, onAdd, renderItem, itemName }: LayoutProps) {
+export function BoardLayout({
+  board,
+  onChange,
+  selected,
+  onSelect,
+  onAdd,
+  onImage,
+  renderItem,
+  itemName,
+}: LayoutProps) {
   const [local, setLocal] = useState<string[]>([]);
   const selection = new Set(onChange ? (selected ?? local) : []);
   const select = onSelect ?? setLocal;
@@ -100,7 +98,7 @@ export function BoardLayout({ board, onChange, selected, onSelect, onAdd, render
   const matrix = board.kind === 'matrix';
   const grid = board.kind === 'grid';
   const span = board.columns.length;
-  const name = board.title.trim() || kindName(board.kind);
+  const name = board.title.trim() || boardNames()[board.kind];
   const full = board.items.length >= boardItemLimit;
 
   function move(target: Destination, keys: ReadonlySet<string> = selection) {
@@ -142,7 +140,6 @@ export function BoardLayout({ board, onChange, selected, onSelect, onAdd, render
       <div
         key={item.key}
         data-board-key={onChange ? item.key : undefined}
-        data-board-item={index}
         className={`relative flex min-w-0 max-w-full ${onChange ? 'min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11' : ''} items-center gap-2 border-primary ${marker} ${ranking ? 'w-full py-1' : ''}`}
       >
         {ranking ? <span className="min-w-8 text-center text-lg font-bold tabular-nums">{index + 1}</span> : null}
@@ -173,6 +170,26 @@ export function BoardLayout({ board, onChange, selected, onSelect, onAdd, render
               event.dataTransfer.setDragImage(event.currentTarget.parentElement!, 12, 12);
             }}
             onDragEnd={finishDrag}
+            onDragOver={(event) => {
+              if (!onImage || !event.dataTransfer.types.includes('Files')) return;
+              event.stopPropagation();
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+            }}
+            onDrop={(event) => {
+              const file = event.dataTransfer.files[0];
+              if (!file || !onImage) return;
+              event.stopPropagation();
+              event.preventDefault();
+              onImage(item, file);
+            }}
+            onPaste={(event) => {
+              const file = event.clipboardData.files[0];
+              if (!file || !onImage) return;
+              event.stopPropagation();
+              event.preventDefault();
+              onImage(item, file);
+            }}
             onClick={(event) => toggle(item.key, event.shiftKey)}
             onKeyDown={(event) => {
               if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
