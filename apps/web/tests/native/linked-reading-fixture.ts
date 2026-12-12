@@ -98,14 +98,20 @@ export async function createCharacterAndCredit(stack: NativeWebStack) {
   return { character, work, cast, current, original };
 }
 
-export async function prepareLinkedReading(
+const publicationScopes = [...questionRealmOwnerScopes, 'realm:publish'] as const;
+type Publication = { publicationId: string; subjectId: string; realmId: string; verdict: string };
+
+/** The second community selects its own editorial Context and inherits the shared facts. */
+export async function adoptCharacter(
   stack: NativeWebStack,
   catalogue: Awaited<ReturnType<typeof createCharacterAndCredit>>,
+  title: string,
+  separateContext = false,
 ) {
   const editor = await stack.authPersona('editor');
   await grantOrdinaryOwnerActions({
     accountId: editor.accountId,
-    actions: ['realm:create'],
+    actions: separateContext ? ['context:create'] : ['realm:create'],
     async post({ path, body, idempotencyKey }) {
       const response = await stack.kernel(
         path,
@@ -120,7 +126,10 @@ export async function prepareLinkedReading(
       return { status: response.status, text: '' };
     },
   });
-  const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes, 'realm:publish']);
+  const creator = await stack.authPersona(
+    'editor',
+    separateContext ? [...publicationScopes, 'context:create'] : publicationScopes,
+  );
   expect(creator.accountId).toBe(editor.accountId);
   const ownerWrite = <T>(path: string, body: object) =>
     checked<T>(
@@ -132,23 +141,65 @@ export async function prepareLinkedReading(
       path,
       201,
     );
+  const contextId = separateContext
+    ? (await ownerWrite<{ context: { id: string } }>('/v1/contexts', { labels: { en: title } })).context.id
+    : context;
   const { realm } = await ownerWrite<{ realm: { realmId: string } }>('/v1/realms', {
-    title: 'Tide archive readers',
+    title,
     visibility: 'public',
-    contextId: context,
+    contextId,
   });
   const { realmId } = realm;
-  const { publication } = await ownerWrite<{ publication: { subjectId: string; realmId: string; verdict: string } }>(
-    `/v1/realms/${realmId}/publications`,
-    { subjectId: catalogue.character.id },
-  );
+  const start = performance.now();
+  const { publication } = await ownerWrite<{ publication: Publication }>(`/v1/realms/${realmId}/publications`, {
+    subjectId: catalogue.character.id,
+  });
   expect(publication).toMatchObject({ subjectId: catalogue.character.id, realmId, verdict: 'adopt' });
+  console.info(
+    'linked-reading-adoption',
+    JSON.stringify({ subjectId: catalogue.character.id, realmId, contextId, commandMs: performance.now() - start }),
+  );
   const after = await catalogue.current();
   expect(after.statements).toEqual(catalogue.original.statements);
+  return { title, realmId, contextId, publication };
+}
+
+export async function withdrawCharacter(stack: NativeWebStack, previous: Publication) {
+  const { subjectId, realmId, publicationId } = previous;
+  const { authorization } = await stack.authPersona('editor', publicationScopes);
+  const start = performance.now();
+  const { publication } = await checked<{ publication: Publication }>(
+    stack.kernel(`/v1/realms/${realmId}/publications/${subjectId}:withdraw`, {
+      method: 'POST',
+      headers: { ...headers(), authorization, 'if-match': JSON.stringify(publicationId) },
+      body: JSON.stringify({}),
+    }),
+    'withdraw Character from one Realm',
+    200,
+  );
+  expect(publication).toMatchObject({ subjectId, realmId, verdict: 'withdraw' });
+  console.info(
+    'linked-reading-withdrawal',
+    JSON.stringify({ subjectId, realmId, commandMs: performance.now() - start }),
+  );
+}
+
+export async function prepareLinkedReading(
+  stack: NativeWebStack,
+  catalogue: Awaited<ReturnType<typeof createCharacterAndCredit>>,
+) {
+  const adoption = await adoptCharacter(stack, catalogue, 'Tide archive readers');
+  const { realmId } = adoption;
   await trustAccount(stack, (await stack.authPersona('alice')).accountId);
   const title = 'The navigator in the final chapter';
   const thread = await publishCharacterThread(stack, realmId, catalogue.character.id, title);
-  return { ...catalogue, realmId, thread, discussionPath: `${catalogue.character.path}/discussion?realm=${realmId}` };
+  return {
+    ...catalogue,
+    adoption,
+    realmId,
+    thread,
+    discussionPath: `${catalogue.character.path}/discussion?realm=${realmId}`,
+  };
 }
 
 export async function publishCharacterThread(

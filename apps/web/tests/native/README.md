@@ -32,7 +32,10 @@ reader and browser network profile for each comparison. These two suites own sep
   discussion. It checks an exact reply, earlier parent, adjacent page and Back, then a member's set, change
   and clear operations on a fresh post. Following uses an actual Realm subscription and worker delivery.
   It checks two distinct windows before opening a thread, voting, returning to the refreshed card and
-  verifying selection, viewport and keyboard focus. `NATIVE_WEB_CONTENT_MATRIX=1` crosses desktop and
+  verifying selection, viewport and keyboard focus. A second Realm then adopts the same Character
+  with an independent Context. Visitors and members open both selections, re-open the first after
+  withdrawal, verify the labelled Global fallback and check the remaining Realm and Global URL.
+  `NATIVE_WEB_CONTENT_MATRIX=1` crosses desktop and
   phone with guest and member, adds repeat visits and compares equal windows with zero or 60 intervening posts between parent and reply.
 
 Count each planned step, including failed visits and the steps they prevented. A typed draft, submitted

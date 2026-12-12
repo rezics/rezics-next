@@ -6,10 +6,12 @@ import { prepareFollowing, followAndReturn } from './linked-reading-following.ts
 import { voteOnReply } from './linked-reading-reaction.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 import {
+  adoptCharacter,
   citation,
   createCharacterAndCredit,
   prepareLinkedReading,
   seedReplyWindow,
+  withdrawCharacter,
   type ReadingFixture,
   type ReplyWindow,
 } from './linked-reading-fixture.ts';
@@ -180,6 +182,7 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
       visits: matrix ? 2 : 1,
       windows: matrix ? 2 : 1,
       following: true,
+      secondRealm: true,
     }),
   );
   await prepareNativeAuthMessages();
@@ -204,7 +207,12 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
 nativeAfterAll(lifecycle, 180_000);
 
 async function openView(page: Page, id: string, name: string) {
-  const link = page.locator(`a[href*="/subjects/${id}/"][href*="/${name}"]`);
+  // The supplied-names disclosure also links to Sources, with a different return address.
+  // Use the Character's own sources action and the ordinary Subject tabs for related views.
+  const link =
+    name === 'sources'
+      ? page.getByRole('link', { name: 'Explain selected facts and sources', exact: true, includeHidden: true })
+      : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
   const shown = link.filter({ visible: true }).first();
   if (!(await shown.isVisible())) {
     const overflow = page.locator('details:not([open])').filter({ has: link, visible: true });
@@ -281,6 +289,33 @@ async function readCharacter(page: Page, view: View, visit: number) {
     await page.waitForURL(section);
     await visible(workLink);
   });
+}
+
+async function selectedCharacter(
+  page: Page,
+  view: View,
+  status: 'active' | 'withdrawn' | 'global',
+  selection?: ReadingFixture['adoption'],
+) {
+  const { character } = fixture;
+  const path = selection ? `${character.path}?realm=${selection.realmId}` : character.path;
+  await open(page, path);
+  await visible(page.getByText(character.label, { exact: true }));
+  await ready(page, view.member);
+  expect(new URL(page.url()).pathname).toBe(character.path);
+  const nav = page.locator('[data-slot="page-context"]');
+  if (!selection) {
+    expect(await nav.count()).toBe(0);
+    return;
+  }
+  const selected = status === 'active';
+  await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));
+  const realmLink = nav.locator(`a[href="/en/realms/${selection.realmId}"]`);
+  expect(await realmLink.count()).toBe(selected ? 1 : 0);
+  if (!selected) {
+    await visible(nav.getByText('This selection shows the current Global reading.', { exact: true }));
+    expect(await nav.getByText(selection.title, { exact: false }).count()).toBe(0);
+  }
 }
 
 async function readDiscussion(page: Page, view: View, visit: number) {
@@ -420,6 +455,31 @@ nativeTest(
           });
           await followAndReturn(stack, page, published, view.device, visit, step);
         });
+      }
+    });
+    // Keep changes to the selected Realm out of the matched thread and feed timings.
+    await attempt('W1 two Realms', async () => {
+      for (const actor of ['governor', 'editor']) await stack.authPersona(actor, 'renew');
+      const second = await adoptCharacter(stack, fixture, 'Tide archive notes', true);
+      expect(second.contextId).not.toBe(fixture.adoption.contextId);
+      for (const withdrawn of [false, true]) {
+        if (withdrawn) {
+          await stack.authPersona('editor', 'renew');
+          await withdrawCharacter(stack, fixture.adoption.publication);
+          expect((await fixture.current()).statements).toEqual(fixture.original.statements);
+        }
+        for (const view of views) {
+          const name = 'W1 contexts ' + view.device + (view.member ? ' member' : ' guest');
+          await withPages(view, name, async (page) => {
+            const trial = { ...view, journey: 'W1-context', visit: withdrawn ? 2 : 1 };
+            const check = (action: string, run: () => Promise<void>) =>
+              attempt(name + ' ' + action, () => timed(page, trial, action, run));
+            await check(withdrawn ? 'fallback' : 'original', () =>
+              selectedCharacter(page, view, withdrawn ? 'withdrawn' : 'active', fixture.adoption));
+            await check(withdrawn ? 'retained' : 'second', () => selectedCharacter(page, view, 'active', second));
+            if (withdrawn) await check('global', () => selectedCharacter(page, view, 'global'));
+          }, 1);
+        }
       }
     });
     expect(failures).toEqual([]);
