@@ -112,9 +112,8 @@ function sourceAuthorization(
   actor: Actor,
   source: RevisionDisclosureSource,
   context: RevisionDisclosureCommandContext,
-  receipt: { kind: string; key: string; digest: Uint8Array },
 ): CommandAuthorization {
-  return hostedPostAuthorization(deps, actor, source.threadId, source.postId, context, receipt);
+  return hostedPostAuthorization(deps, actor, source.threadId, source.postId, context);
 }
 
 /** Issue or reuse exact Book-scoped consent for one private opening revision. */
@@ -133,14 +132,7 @@ export async function issueRevisionDisclosure(
   const digest = requestDigest(kind, issuer, selected);
   const digestHex = revisionDisclosureHex(digest);
   const receipt = { kind, key: context.idempotencyKey, digest };
-  const base = hostedPostAuthorization(
-    deps,
-    issuer,
-    selected.target.threadId,
-    selected.target.postId,
-    context,
-    receipt,
-  );
+  const base = hostedPostAuthorization(deps, issuer, selected.target.threadId, selected.target.postId, context);
   const prepared = new WeakMap<AuthoritativeTime, IssueState>();
   const authorization: CommandAuthorization = {
     ...base,
@@ -296,7 +288,7 @@ export async function revokeRevisionDisclosure(
   const kind = REVISION_DISCLOSURE_REVOKE;
   const digest = requestDigest(kind, revoker, selected);
   const receipt = { kind, key: context.idempotencyKey, digest };
-  const base = sourceAuthorization(deps, revoker, source, context, receipt);
+  const base = sourceAuthorization(deps, revoker, source, context);
   const prepared = new WeakMap<AuthoritativeTime, RevisionDisclosureSource>();
   const authorization: CommandAuthorization = {
     ...base,
