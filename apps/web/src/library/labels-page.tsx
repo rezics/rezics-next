@@ -925,7 +925,7 @@ export function LabelsPageView({
                 },
               });
             return (
-              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 sm:px-2 sm:py-4">
+              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 before:inset-0 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
                     className="mt-1 flex size-5 shrink-0 items-center justify-center text-muted-foreground"

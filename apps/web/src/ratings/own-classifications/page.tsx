@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -221,9 +221,10 @@ export function OwnClassificationsWorkspace({
                     <h2 id={titleId} className="text-base leading-snug font-semibold sm:text-lg">
                       {row.state === 'available'
                         ? [row.subject, row.target].map((summary, index) => (
-                            <span key={index}>
+                            <Fragment key={index}>
                               {index ? ' · ' : null}
                               <a
+                                dir="auto"
                                 className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                                 href={subjectHref({ id: summary.id, label: '' }, locale).href}
                                 onClick={(event) => {
@@ -232,7 +233,7 @@ export function OwnClassificationsWorkspace({
                               >
                                 {summary.label ?? m.subject_value_unlabelled({}, options)}
                               </a>
-                            </span>
+                            </Fragment>
                           ))
                         : m.own_classifications_withheld({}, options)}
                     </h2>

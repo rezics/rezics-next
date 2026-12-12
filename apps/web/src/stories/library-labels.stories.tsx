@@ -63,8 +63,16 @@ export const SignedIn: Story = {
       `/${getLocale()}/library`,
     );
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
-    await expect(link.closest('li')!.querySelector('input')).toBeNull();
-    await expect(view.getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) })).toBeVisible();
+    const row = link.closest('li')!;
+    await expect(row.querySelector('input')).toBeNull();
+    await expect(link).toHaveAttribute('lang', getLocale());
+    const actions = within(row).getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) });
+    await expect(actions).toBeVisible();
+    link.focus();
+    await userEvent.tab();
+    await expect(actions).toHaveFocus();
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="catalogue" />,
 };
