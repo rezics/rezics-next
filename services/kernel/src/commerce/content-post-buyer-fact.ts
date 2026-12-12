@@ -6,13 +6,11 @@ import {
   type ContentPostBuyerFactReader,
 } from '../access/authenticated-benefit.ts';
 import { deadlineClient } from '../access/authenticate.ts';
-import { readAccount } from '../access/account-data.ts';
 import { requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem.ts';
-import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCapturedContentPost } from './benefit.ts';
 import lookup from './content-post-buyer-fact.sql';
@@ -38,42 +36,37 @@ export function createContentPostBuyerFactReader(config: {
         try {
           await bounded.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
           await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
-          const partition = await readPartition(bounded, partitionOf(route));
-          if (!partition || partition.writeState !== 'active') throw new ProblemError('partition_unavailable');
-          const account = await readAccount(bounded, route, buyerAccountId);
-          if (
-            !account ||
-            account.accountId !== buyerAccountId ||
-            account.route !== route ||
-            account.state !== 'active' ||
-            account.fenced ||
-            account.minimumAuthnEpoch < 1n ||
-            account.createdAt === null ||
-            !Number.isFinite(account.createdAt) ||
-            account.createdAt > Date.parse(at)
-          )
-            throw new ProblemError('dependency_unavailable');
           const rows = await lookup.run(bounded, {
+            partition_no: partitionOf(route),
             route,
             account_id: buyerAccountId,
+            at_ms: Date.parse(at),
             benefit: JSON.stringify(benefit),
             post_route: String(benefit.resource.route),
             post_id: benefit.resource.id,
           });
-          if (rows.length > 1) throw new ProblemError('dependency_unavailable');
           const row = rows[0];
-          if (row) {
+          if (!row || row.homeState !== 'active') throw new ProblemError('partition_unavailable');
+          if (rows.length !== 1 || row.buyerId !== buyerAccountId || row.buyerRoute !== route)
+            throw new ProblemError('dependency_unavailable');
+          // Only a missing entitlement on an admitted home and account proves no purchase.
+          let current: { id: string; revision: number } | null = null;
+          if (row.id !== null) {
             const capture = decodeCapturedContentPost(row.contentPost);
             if (
               row.accountId !== buyerAccountId ||
               row.route !== route ||
               routeOf(row.id) !== route ||
+              row.orderId === null ||
               routeOf(row.orderId) !== route ||
+              row.offerId === null ||
               routeOf(row.offerId) === null ||
+              row.revision === null ||
               !Number.isSafeInteger(row.revision) ||
               row.revision < 1 ||
               row.revokedAt !== null ||
               row.revokeReason !== null ||
+              row.grantedAt === null ||
               !Number.isFinite(Date.parse(row.grantedAt)) ||
               Date.parse(row.grantedAt) > Date.parse(at) ||
               !capture ||
@@ -81,11 +74,12 @@ export function createContentPostBuyerFactReader(config: {
               contentPostBenefitBinding(capture.benefit) !== contentPostBenefitBinding(benefit)
             )
               throw new ProblemError('dependency_unavailable');
+            current = { id: row.id, revision: row.revision };
           }
           authoritativeTimeValue(time);
           requireAccessDeadline(deadline);
           await bounded.query('COMMIT');
-          return row ?? null;
+          return current;
         } catch (error) {
           await client.query('ROLLBACK').catch((failure: Error) => discardConnection(client, failure));
           throw error;

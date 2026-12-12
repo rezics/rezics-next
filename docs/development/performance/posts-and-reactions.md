@@ -59,13 +59,10 @@ Replace the budgets with the actual available quota on each host. No permit hold
   At 5,000/s the same shapes would also ask for 3.14 million pool statements/s and 362 MB/s
   of response bodies. This illustrative mix has no standing as the Book acceptance workload.
 
-The first structural candidate is an exact bounded batch of buyer facts on a selected home at each
-required observation. For 20 replies the current four observations of 21 keys require 84 calls.
-With one home, four calls would save 80 of 1,421 statements, only 5.6%. Reject any loss of current
-buyer entitlement, withdrawal, author or off-page ancestry evidence. To approach the CPU envelope,
-price a whole-page disclosure design that shares preparation within each observation and retains
-an independent final confirmation. Measure CPU and allocation cost per stage before assuming that
-removing calls removes proportional work.
+Each buyer check costs a separate transaction. [The current decision](#f2--reopening-twenty-visible-replies)
+keeps all 84 observations. Price a whole-page disclosure design only when it can preserve every
+intervening entitlement change, withdrawal, author and off-page ancestry decision. Measure CPU
+and allocation cost per stage before assuming that removing calls removes proportional work.
 
 ### Allocation and database traffic
 
@@ -282,6 +279,22 @@ median gap by itself. Charge a bounded row map per pass and one additional weak 
 deadline wrapper. [Post decisions](../../../services/kernel/test/content/post-page-batch.test.ts)
 and [wrapper lifetime](../../../services/kernel/test/access/access-deadlines.test.ts)
 have regression cases. This increment has no measured latency or CPU result.
+
+The [buyer lookup](../../../services/kernel/src/commerce/content-post-buyer-fact.sql) takes its
+partition, eligible account and up to two active entitlements in the first statement of the
+same repeatable-read snapshot. The reader distinguishes an unavailable account from no
+purchase. Each Post keeps its own deadline, authority clock and transaction. A refund
+between two checks must affect the later check. Combining the entire pass into one
+transaction would move that observation and could miss the refund. Likewise a fresh pair
+of equal membership lists cannot rule out an intervening group denial.
+
+The original 84 checks required six pool commands each (504). With four per check the model
+charges 336, saving 168 on the isolated page. Together with the metadata change this predicts
+1,169 commands, a 17.7% reduction. It assumes identical branches and no extra catalogue work.
+The [purchase and refund case](../../../services/kernel/test/commerce/post-benefit.test.ts)
+also distinguishes the future-account and no-purchase rows. No new timing or execution
+plan has been measured. Reject an unbounded seek, changed decision or deadline, and price
+any additional pool traffic against the saved commands before claiming a benefit.
 
 ### R1 · Cost of confirming a choice
 

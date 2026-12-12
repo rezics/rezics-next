@@ -8,10 +8,11 @@ import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { checkout } from '../../src/commerce/checkout.ts';
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
+import buyerSnapshot from '../../src/commerce/content-post-buyer-fact.sql';
 import type { CapturedContentPost } from '../../src/commerce/model.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   HIGH_RATE_OVERRIDES,
@@ -221,6 +222,21 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(JSON.stringify(postOffer.contentPost)).not.toContain(authored.revisionId);
   expect((await readPost(buyer.bearer, authored.postId, authored.revisionId)).status).toBe(404);
 
+  const buyerRoute = routeOf(buyer.actor.accountId)!;
+  const currentBuyer = (at: number) =>
+    buyerSnapshot.run(native.database.pool, {
+      route: buyerRoute,
+      partition_no: partitionOf(buyerRoute),
+      account_id: buyer.actor.accountId,
+      at_ms: at,
+      benefit: JSON.stringify(postOffer.contentPost.benefit),
+      post_route: String(routeOf(authored.postId)!),
+      post_id: authored.postId,
+    });
+  // The left join must distinguish a future buyer from an eligible buyer with no purchase.
+  expect(await currentBuyer(0)).toMatchObject([{ homeState: 'active', buyerId: null, id: null }]);
+  expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
+
   const postOrderKey = randomUUID();
   const postOrder = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
   const replay = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
@@ -229,6 +245,7 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(replay.contentEdition).toBeNull();
   fake.pay(postOrder.checkoutSessionId!);
   await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+  expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, orderId: postOrder.id }]);
 
   const fixedOfferResult = await json<{
     offer: {
@@ -331,6 +348,7 @@ test('one Post purchase covers eligible history and future revisions while fixed
 
   fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
   await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+  expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
   for (const revisionId of [authored.revisionId, v2.post.revisionId, v3.post.revisionId]) {
     expect((await readPost(buyer.bearer, authored.postId, revisionId)).status).toBe(404);
   }
