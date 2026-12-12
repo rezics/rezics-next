@@ -1,2 +1,2 @@
-arm,plan_ok,setup_failed_before_seed,seed_replies_plan,ready_ok,setup_probes,ack_ok,withdrawal_ok,controls_planned,controls_correct,controls_invalid,controls_unknown,controls_unissued,host_pass,host_fail,host_skip,malformed,duplicate_receipts,unique_host_pass
-1,1,0,32,1,123,1,1,2,2,0,0,0,0,1,0,0,0,0
+arm,plan_ok,setup_failed_before_seed,seed_replies_plan,ready_ok,fixture_receipts,prepared,prepare_ms,startup_ms,total_ms,setup_probes,ack_ok,withdrawal_ok,controls_planned,controls_correct,controls_invalid,controls_unknown,controls_unissued,host_pass,host_fail,host_skip,malformed,duplicate_receipts,unique_host_pass
+1,1,0,32,1,0,,,,,123,1,1,2,2,0,0,0,0,1,0,0,0,0

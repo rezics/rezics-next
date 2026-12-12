@@ -433,8 +433,16 @@ Reject any lost focus, scroll theft after intervening input, stale viewer
 or unintended acknowledgement.
 
 [Segment times](models/private/bfb2379/private_segments.csv) include 27.05–28.86 s
-for fresh sign-in with fixture startup. The form and visitor do not account for
-all of that interval. After sign-in the Inbox took 285–393 ms. Next took
+for fresh sign-in with fixture startup. Starting the Auth app consumed 84.172
+of 111.992 s **before browser page creation**. From opening sign-in to a
+confirmed Web session took 6.16–7.41 s, including 4.86–5.92 s waiting
+for the form to hydrate before filling it. Actual fill took 43–207 ms.
+No competing Search overlapped app setup. Only one [window](models/private/bfb2379/private_inbox.csv)
+overlapped Auth hydration, for 180 ms. Keep app preparation, cold startup and
+retirement charged separately from visitor time. Reusing generated test messages
+can only qualify as a fixture optimization.
+
+After sign-in the Inbox took 285–393 ms. Next took
 257–288 ms and opening the exact reply took 1,939–2,182 ms. The four failed
 Back samples took 356–427 ms. Do not rank those as successful visits.
 
