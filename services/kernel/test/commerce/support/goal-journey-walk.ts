@@ -222,17 +222,12 @@ export type WalkIdentities = {
   offer?: Awaited<ReturnType<typeof createEditionOffer>>;
   orderId?: string;
   entitlementId?: string;
-  labelId?: string;
-  labelRevision?: number;
   sessionId?: string;
-  sessionRevision?: number;
   copyId?: string;
-  copyRevision?: number;
-  loanId?: string;
   ownedCollectionId?: string;
+  ownedCollectionTitle?: string;
   ownedCollectionRevision?: number;
   publishedLogId?: string;
-  pinCollectionId?: string;
 };
 
 export type WalkCallOptions = {
@@ -810,61 +805,39 @@ const financialLifecycle: Runner = async (ctx) => {
 
 const entryFacts: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  const written = await rec.expect('record state', 'PUT', `/v1/libraryEntries/${ctx.identities.workId}`, [200, 201], {
-    body: { state: 'reading' },
-  });
-  const entry = asRecord(written.value.libraryEntry);
-  const revision = entry.revision;
-  const personal = await rec.expect(
-    'personal facts',
-    'GET',
-    `/v1/libraryEntries/${ctx.identities.workId}/personal`,
-    [200],
-  );
-  const personalRevision = asRecord(personal.value.personalEntry).revision;
-  await rec.expect('set note and priority', 'PUT', `/v1/libraryEntries/${ctx.identities.workId}/annotations`, [200], {
+  const path = `/v1/libraryEntries/${ctx.identities.workId}`;
+  const state = 'in_progress';
+  const written = await rec.expect('record state', 'PUT', path, [201], { body: { state } });
+  const personal = await rec.expect('personal facts', 'GET', `${path}/personal`, [200]);
+  await rec.expect('set note and priority', 'PUT', `${path}/annotations`, [200], {
     body: {
-      revision: personalRevision,
+      revision: nested(personal.value, 'personalEntry.annotationRevision'),
       note: { op: 'set', value: 'Walk note' },
       priority: { op: 'set', value: 2 },
     },
   });
-  const afterNote = await rec.expect('read note', 'GET', `/v1/libraryEntries/${ctx.identities.workId}/personal`, [200]);
-  await rec.expect('clear note', 'PUT', `/v1/libraryEntries/${ctx.identities.workId}/annotations`, [200], {
+  const afterNote = await rec.expect('read note', 'GET', `${path}/personal`, [200]);
+  const annotation = asRecord(afterNote.value.personalEntry);
+  rec.check(afterNote, annotation.note === 'Walk note' && annotation.priority === 2, 'private note and priority');
+  const cleared = await rec.expect('clear note', 'PUT', `${path}/annotations`, [200], {
     body: {
-      revision: asRecord(afterNote.value.personalEntry).revision,
+      revision: annotation.annotationRevision,
       note: { op: 'clear' },
       priority: { op: 'unchanged' },
     },
   });
-  const remaining = await rec.expect(
-    'independent remaining facts',
-    'GET',
-    `/v1/libraryEntries/${ctx.identities.workId}`,
-    [200],
+  const remaining = asRecord(cleared.value.personalEntry);
+  rec.check(cleared, remaining.note === null && remaining.priority === 2, 'only note was cleared');
+  const entry = await rec.expect('independent remaining facts', 'GET', path, [200]);
+  rec.check(
+    entry,
+    nested(entry.value, 'libraryEntry.state') === state &&
+      nested(entry.value, 'libraryEntry.revision') === nested(written.value, 'libraryEntry.revision'),
+    'unchanged entry after note clear',
   );
-  if (
-    asRecord(remaining.value.libraryEntry).state !== 'reading' &&
-    asRecord(remaining.value.libraryEntry).state !== entry.state
-  )
-    throw new JourneyFailure(
-      `GET /v1/libraryEntries/${ctx.identities.workId}`,
-      'state remains after note clear',
-      JSON.stringify(publicFields(remaining.value)),
-    );
   await rec.expect('library list', 'GET', '/v1/libraryEntries', [200]);
   await rec.expect('anonymous private library', 'GET', '/v1/libraryEntries', [401, 403], { bearer: undefined });
-  if (ctx.other.bearer)
-    await rec.expect(
-      'other cannot read owner entry',
-      'GET',
-      `/v1/libraryEntries/${ctx.identities.workId}`,
-      [403, 404],
-      {
-        bearer: ctx.other.bearer,
-      },
-    );
-  void revision;
+  await rec.expect('other cannot read owner entry', 'GET', path, [403, 404], { bearer: ctx.other.bearer });
   return { persona: 'owner', steps: rec.steps, pages: [`/subjects/${ctx.identities.workId}`, '/library'] };
 };
 
@@ -881,36 +854,39 @@ const labels: Runner = async (ctx) => {
   const created = await rec.id('create label', 'POST', '/v1/libraryLabels', [201], 'label.id', {
     body: { name: `Walk ${crypto.randomUUID().slice(0, 8)}` },
   });
-  const revision = asRecord(created.call.value.label).revision;
-  ctx.identities.labelId = created.id;
-  ctx.identities.labelRevision = typeof revision === 'number' ? revision : 1;
-  const renamed = await rec.expect('rename label', 'PATCH', `/v1/libraryLabels/${created.id}`, [200], {
-    body: { name: `Walk renamed ${crypto.randomUUID().slice(0, 8)}`, revision: ctx.identities.labelRevision },
+  const name = `Walk renamed ${crypto.randomUUID().slice(0, 8)}`;
+  await rec.expect('rename label', 'PATCH', `/v1/libraryLabels/${created.id}`, [200], {
+    body: { name, revision: nested(created.call.value, 'label.revision') },
   });
-  ctx.identities.labelRevision = asRecord(renamed.value.label).revision as number;
   await rec.expect('assign label', 'POST', `/v1/libraryLabels/${created.id}:assign`, [200], {
     body: { subjectId: ctx.identities.workId },
   });
-  await rec.expect('list labels', 'GET', '/v1/libraryLabels', [200]);
-  if (ctx.other.bearer)
-    await rec.expect('other labels', 'GET', '/v1/libraryLabels', [200], { bearer: ctx.other.bearer });
+  const own = await rec.expect('list labels', 'GET', '/v1/libraryLabels', [200]);
+  const labels = own.value.labels;
+  rec.check(
+    own,
+    Array.isArray(labels) && labels.some((row) => row.id === created.id && row.name === name),
+    'renamed label',
+  );
+  const other = await rec.expect('other labels', 'GET', '/v1/libraryLabels', [200], { bearer: ctx.other.bearer });
+  rec.check(other, !JSON.stringify(other.value).includes(created.id), 'label private to its owner');
   return { persona: 'owner', steps: rec.steps, pages: ['/library/labels', '/library'] };
 };
 
 const progress: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   const started = await rec.expect('start session', 'POST', '/v1/progressSessions', [201], {
-    body: { subjectId: ctx.identities.workId, mode: 'scalar_amount', unit: 'minute' },
+    body: { subjectId: ctx.identities.workId, mode: 'scalar_amount', unit: 'percent' },
   });
   const session = asRecord(started.value.progressSession);
   const sessionId = requireId(session.id, 'progress session');
   ctx.identities.sessionId = sessionId;
-  ctx.identities.sessionRevision = session.revision as number;
-  const recorded = await rec.expect('record amount', 'POST', `/v1/progressSessions/${sessionId}:record`, [200], {
-    body: { revision: ctx.identities.sessionRevision, amount: '5' },
+  await rec.expect('record amount', 'POST', `/v1/progressSessions/${sessionId}:record`, [200], {
+    body: { revision: session.revision, amount: '5' },
   });
-  ctx.identities.sessionRevision = asRecord(recorded.value.progressSession).revision as number;
-  await rec.expect('read session', 'GET', `/v1/progressSessions/${sessionId}`, [200]);
+  const read = await rec.expect('read session', 'GET', `/v1/progressSessions/${sessionId}`, [200]);
+  const progress = asRecord(read.value.progressSession);
+  rec.check(read, progress.amount === '5' && progress.unit === 'percent', 'saved Visual Novel progress');
   return {
     persona: 'owner',
     steps: rec.steps,
@@ -935,7 +911,7 @@ const sessions: Runner = async (ctx) => {
     [200],
     { body: { revision, amount: '8' } },
   );
-  ctx.identities.sessionRevision = asRecord(recorded.value.progressSession).revision as number;
+  rec.check(recorded, nested(recorded.value, 'progressSession.amount') === '8', 'updated progress');
   await rec.expect('history', 'GET', '/v1/progressSessions', [200]);
   return {
     persona: 'owner',
@@ -947,16 +923,15 @@ const sessions: Runner = async (ctx) => {
 const copiesAndLoans: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   const created = await rec.expect('create copy', 'POST', '/v1/copies', [201], {
-    body: { subjectId: ctx.identities.workId, status: 'owned' },
+    body: { subjectId: ctx.identities.workId, kind: 'physical', status: 'owned' },
   });
   const copy = asRecord(created.value.copy);
   const copyId = requireId(copy.id, 'copy');
   ctx.identities.copyId = copyId;
-  ctx.identities.copyRevision = copy.revision as number;
   const loan = await rec.expect('lend copy', 'POST', '/v1/copy-loans', [201], {
     body: {
       copyId,
-      copyRevision: ctx.identities.copyRevision,
+      copyRevision: copy.revision,
       direction: 'lent',
       counterparty: { kind: 'name', name: 'Walk borrower' },
       startedOn: '2026-11-07',
@@ -964,14 +939,19 @@ const copiesAndLoans: Runner = async (ctx) => {
     },
   });
   const loanId = requireId(nested(loan.value, 'loan.id'), 'loan');
-  ctx.identities.loanId = loanId;
   const loanRevision = nested(loan.value, 'loan.revision');
-  await rec.expect('return copy', 'POST', `/v1/copy-loans/${loanId}/return`, [200], {
+  const returned = await rec.expect('return copy', 'POST', `/v1/copy-loans/${loanId}/return`, [200], {
     body: { revision: loanRevision, returnedOn: '2026-11-08' },
   });
-  await rec.expect('copy remains', 'GET', `/v1/copies/${copyId}`, [200]);
+  rec.check(returned, nested(returned.value, 'loan.state') === 'returned', 'loan closed');
+  const held = await rec.expect('copy remains', 'GET', `/v1/copies/${copyId}`, [200]);
+  rec.check(held, nested(held.value, 'copy.status') === 'owned', 'copy still owned');
   await rec.expect('entry remains', 'GET', `/v1/libraryEntries/${ctx.identities.workId}`, [200]);
-  return { persona: 'owner', steps: rec.steps, pages: ['/library/copies'] };
+  return {
+    persona: 'owner',
+    steps: rec.steps,
+    pages: ['/library/copies', `/library/copies/${copyId}`, `/library/loans/${loanId}`],
+  };
 };
 
 const everythingAndFilters: Runner = async (ctx) => {
@@ -984,25 +964,12 @@ const everythingAndFilters: Runner = async (ctx) => {
 
 const likedAndScore: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  await rec.expect(
-    'rate',
-    'PUT',
-    `/v1/subjects/${ctx.identities.workId}/ratings/${STANDARD_QUESTION}/vote`,
-    [200, 201],
-    { body: { units: 14 } },
-  );
-  await rec.expect(
-    'read score',
-    'GET',
-    `/v1/subjects/${ctx.identities.workId}/ratings/${STANDARD_QUESTION}/vote`,
-    [200, 404],
-  );
-  await rec.expect(
-    'clear score',
-    'DELETE',
-    `/v1/subjects/${ctx.identities.workId}/ratings/${STANDARD_QUESTION}/vote`,
-    [200, 204, 404],
-  );
+  const path = `/v1/subjects/${ctx.identities.workId}/ratings/${STANDARD_QUESTION}/vote`;
+  await rec.expect('rate', 'PUT', path, [200], { body: { units: 14 } });
+  const own = await rec.expect('read score', 'GET', path, [200]);
+  rec.check(own, own.value.units === 14, 'saved score');
+  await rec.expect('clear score', 'DELETE', path, [204]);
+  await rec.expect('score cleared', 'GET', path, [404]);
   return { persona: 'owner', steps: rec.steps, pages: ['/library', '/library/ratings'] };
 };
 
@@ -1015,11 +982,12 @@ const continueJourney: Runner = async (ctx) => {
 
 const curatedCollections: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
+  const title = `Walk collection ${crypto.randomUUID().slice(0, 8)}`;
   const created = await rec.id('create collection', 'POST', '/v1/collections', [201], 'collection.id', {
-    body: { title: `Walk collection ${crypto.randomUUID().slice(0, 8)}`, visibility: 'private' },
+    body: { title, visibility: 'private' },
   });
   ctx.identities.ownedCollectionId = created.id;
-  ctx.identities.ownedCollectionRevision = asRecord(created.call.value.collection).revision as number;
+  ctx.identities.ownedCollectionTitle = title;
   await rec.expect('add member', 'POST', `/v1/collections/${created.id}/members`, [201], {
     body: { subjectId: ctx.identities.workId, note: 'First occurrence' },
   });
@@ -1028,7 +996,16 @@ const curatedCollections: Runner = async (ctx) => {
   });
   const current = await rec.expect('reopen collection', 'GET', `/v1/collections/${created.id}`, [200]);
   ctx.identities.ownedCollectionRevision = asRecord(current.value.collection).revision as number;
-  await rec.expect('members', 'GET', `/v1/collections/${created.id}/members`, [200]);
+  const listed = await rec.expect('members', 'GET', `/v1/collections/${created.id}/members`, [200]);
+  const members = listed.value.members;
+  rec.check(
+    listed,
+    Array.isArray(members) &&
+      members.length === 2 &&
+      members.every((member) => member.subjectId === ctx.identities.workId) &&
+      members[0].id !== members[1].id,
+    'two distinct occurrences of the same work',
+  );
   return {
     persona: 'owner',
     steps: rec.steps,
@@ -1046,10 +1023,9 @@ const collectionReading: Runner = async (ctx) => {
   await rec.expect('anonymous collection', 'GET', `/v1/collections/${id}`, publicSeed ? [200] : [401, 403, 404], {
     bearer: undefined,
   });
-  if (ctx.other.bearer)
-    await rec.expect('other collection', 'GET', `/v1/collections/${id}`, publicSeed ? [200] : [403, 404], {
-      bearer: ctx.other.bearer,
-    });
+  await rec.expect('other collection', 'GET', `/v1/collections/${id}`, publicSeed ? [200] : [403, 404], {
+    bearer: ctx.other.bearer,
+  });
   return { persona: 'owner', steps: rec.steps, pages: [`/collections/${id}`] };
 };
 
@@ -1063,13 +1039,13 @@ const collectionPublication: Runner = async (ctx) => {
   });
   ctx.identities.ownedCollectionRevision = asRecord(published.value.collection).revision as number;
   await rec.expect('anonymous public read', 'GET', `/v1/collections/${id}`, [200], { bearer: undefined });
-  if (ctx.other.bearer)
-    await rec.expect('other public read', 'GET', `/v1/collections/${id}`, [200], { bearer: ctx.other.bearer });
+  await rec.expect('other public read', 'GET', `/v1/collections/${id}`, [200], { bearer: ctx.other.bearer });
   const retracted = await rec.expect('retract collection', 'PATCH', `/v1/collections/${id}`, [200], {
     body: { revision: ctx.identities.ownedCollectionRevision, visibility: 'private' },
   });
-  ctx.identities.ownedCollectionRevision = asRecord(retracted.value.collection).revision as number;
+  rec.check(retracted, nested(retracted.value, 'collection.visibility') === 'private', 'collection private again');
   await rec.expect('anonymous retracted', 'GET', `/v1/collections/${id}`, [401, 403, 404], { bearer: undefined });
+  await rec.expect('other retracted', 'GET', `/v1/collections/${id}`, [403, 404], { bearer: ctx.other.bearer });
   return { persona: 'owner', steps: rec.steps, pages: [`/collections/${id}`] };
 };
 
@@ -1077,9 +1053,13 @@ const pinsAndReturn: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   const id = ctx.identities.ownedCollectionId ?? ctx.identities.collectionId;
   if (!id) throw new JourneyFailure('PUT /v1/libraryPins/:id', 'collection identity', 'missing');
-  await rec.expect('pin collection', 'PUT', `/v1/libraryPins/${id}`, [200], { body: { revision: 0 } });
-  ctx.identities.pinCollectionId = id;
-  await rec.expect('list pins', 'GET', '/v1/libraryPins', [200]);
+  const before = await rec.expect('current pins', 'GET', '/v1/libraryPins', [200]);
+  await rec.expect('pin collection', 'PUT', `/v1/libraryPins/${id}`, [200], {
+    body: { revision: before.value.revision, after: null },
+  });
+  const after = await rec.expect('list pins', 'GET', '/v1/libraryPins', [200]);
+  const pins = after.value.pins;
+  rec.check(after, Array.isArray(pins) && pins.some((pin) => pin.collectionId === id), 'restored pin destination');
   return { persona: 'owner', steps: rec.steps, pages: ['/library', `/collections/${id}`] };
 };
 
@@ -1088,17 +1068,19 @@ const undoAndArchive: Runner = async (ctx) => {
   const current = await rec.expect('current entry', 'GET', `/v1/libraryEntries/${ctx.identities.workId}`, [200]);
   const entry = asRecord(current.value.libraryEntry);
   const deleted = await rec.expect('clear entry', 'DELETE', `/v1/libraryEntries/${ctx.identities.workId}`, [204], {
-    query: { revision: String(entry.revision) },
+    query: { revision: String(entry.revision), incarnationId: requireId(entry.incarnationId, 'entry incarnation') },
   });
-  const deletionId = deleted.headers['library-entry-deletion-id'];
+  const deletionId = requireId(deleted.headers['library-entry-deletion-id'], 'entry deletion');
   const deletionRevision = deleted.headers['library-entry-deletion-revision'];
+  await rec.expect('entry cleared', 'GET', `/v1/libraryEntries/${ctx.identities.workId}`, [404]);
   await rec.expect('restore entry', 'POST', `/v1/libraryEntries/${ctx.identities.workId}:restore`, [200], {
     body: {
       deletionId,
-      revision: deletionRevision === undefined ? entry.revision : Number(deletionRevision),
+      revision: Number(deletionRevision),
     },
   });
-  await rec.expect('entry after undo', 'GET', `/v1/libraryEntries/${ctx.identities.workId}`, [200]);
+  const restored = await rec.expect('entry after undo', 'GET', `/v1/libraryEntries/${ctx.identities.workId}`, [200]);
+  rec.check(restored, nested(restored.value, 'libraryEntry.state') === entry.state, 'entry state restored');
   return { persona: 'owner', steps: rec.steps, pages: ['/library'] };
 };
 
@@ -1120,9 +1102,14 @@ const publishedLogs: Runner = async (ctx) => {
   const log = asRecord(made.value.publishedLog);
   const logId = requireId(log.id, 'published log');
   ctx.identities.publishedLogId = logId;
-  await rec.expect('anonymous log', 'GET', `/v1/publishedLogs/${logId}`, [200], { bearer: undefined });
-  if (ctx.other.bearer)
-    await rec.expect('other log', 'GET', `/v1/publishedLogs/${logId}`, [200], { bearer: ctx.other.bearer });
+  rec.check(made, log.accountId === ctx.owner.accountId && log.subjectId === ctx.identities.workId, 'owned log');
+  for (const [viewer, bearer] of [
+    ['anonymous', undefined],
+    ['other', ctx.other.bearer],
+  ] as const) {
+    const publicLog = await rec.expect(`${viewer} log`, 'GET', `/v1/publishedLogs/${logId}`, [200], { bearer });
+    rec.check(publicLog, isDeepStrictEqual(publicLog.value.publishedLog, log), 'same disclosed log');
+  }
   return { persona: 'owner', steps: rec.steps, pages: [`/logs/${logId}`, '/library/logs'] };
 };
 
@@ -1137,14 +1124,16 @@ const libraryLifecycle: Runner = async (ctx) => {
 const followEdges: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   const key = JSON.stringify(crypto.randomUUID());
-  await rec.expect('follow', 'PUT', `/v1/follows/${ctx.identities.workId}`, [200], {
+  const first = await rec.expect('follow', 'PUT', `/v1/follows/${ctx.identities.workId}`, [200], {
     headers: { 'idempotency-key': key },
   });
-  await rec.expect('exact retry', 'PUT', `/v1/follows/${ctx.identities.workId}`, [200], {
+  const replay = await rec.expect('exact retry', 'PUT', `/v1/follows/${ctx.identities.workId}`, [200], {
     headers: { 'idempotency-key': key },
   });
+  rec.check(replay, isDeepStrictEqual(replay.value, first.value), 'same follow result on exact retry');
   await rec.expect('read follow', 'GET', `/v1/follows/${ctx.identities.workId}`, [200]);
-  await rec.expect('unfollow', 'DELETE', `/v1/follows/${ctx.identities.workId}`, [200, 204]);
+  const removed = await rec.expect('unfollow', 'DELETE', `/v1/follows/${ctx.identities.workId}`, [200]);
+  rec.check(removed, nested(removed.value, 'follow.state') === 'unfollowed', 'explicit unfollow');
   await rec.expect('follow again', 'PUT', `/v1/follows/${ctx.identities.workId}`, [200]);
   return { persona: 'owner', steps: rec.steps, pages: ['/library/following'] };
 };
@@ -1153,17 +1142,20 @@ const following: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   await rec.expect('following list', 'GET', '/v1/follows', [200]);
   await rec.expect('anonymous following', 'GET', '/v1/follows', [401, 403], { bearer: undefined });
-  if (ctx.other.bearer) await rec.expect('other following', 'GET', '/v1/follows', [200], { bearer: ctx.other.bearer });
+  await rec.expect('other following', 'GET', '/v1/follows', [200], { bearer: ctx.other.bearer });
   return { persona: 'owner', steps: rec.steps, pages: ['/library/following'] };
 };
 
 const followerCounts: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  await rec.expect('outgoing counts', 'GET', '/v1/followCounts/outgoing', [200]);
+  const counts = await rec.expect('outgoing counts', 'GET', '/v1/followCounts/outgoing', [200]);
+  rec.check(counts, counts.value.followingCount === 1, 'one explicitly followed Subject after retry and refollow');
   await rec.expect('subject counts', 'GET', `/v1/followCounts/subject/${ctx.identities.workId}`, [200, 403, 404]);
   await rec.expect('anonymous counts', 'GET', '/v1/followCounts/outgoing', [401, 403], { bearer: undefined });
-  if (ctx.other.bearer)
-    await rec.expect('other outgoing counts', 'GET', '/v1/followCounts/outgoing', [200], { bearer: ctx.other.bearer });
+  const other = await rec.expect('other outgoing counts', 'GET', '/v1/followCounts/outgoing', [200], {
+    bearer: ctx.other.bearer,
+  });
+  rec.check(other, other.value.followingCount === 0, 'other reader has no follows');
   return { persona: 'owner', steps: rec.steps, pages: ['/library/follow-counts'] };
 };
 
