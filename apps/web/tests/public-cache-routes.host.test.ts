@@ -12,27 +12,33 @@ const timeout = 300_000;
 afterAll(closePublicRenderFixture);
 
 test(
-  'every publicCache route renders the same recorded HTML for anonymous and signed-in readers',
+  'each public route preserves its response for anonymous and signed-in readers',
   async () => {
     const origin = await publicRenderSite();
     const cookie = await signedInCookie(origin);
-    for (const path of Object.values(publicCacheSamples)) {
+    for (const [route, path] of Object.entries(publicCacheSamples)) {
       const html: string[] = [];
       publicRenderState.sessionReads = 0;
       publicRenderState.credentialReads = 0;
-      publicRenderState.sessionQueries = 0;
+      publicRenderState.identityReads = 0;
       publicRenderState.authRequests = 0;
 
       for (const signedIn of [false, true]) {
         const response = await fetch(`${origin}${path}`, {
+          redirect: route === '/search' ? 'manual' : 'follow',
           headers: signedIn
             ? { cookie: `${cookie.name}=${cookie.value}; rezics_theme=dark; rezics_nav=collapsed` }
             : {},
         });
-        expect(
-          response.status,
-          `${signedIn ? 'signed-in' : 'anonymous'} ${path}: ${await response.clone().text()}`,
-        ).toBe(200);
+        if (route === '/search') {
+          expect(response.status).toBe(307);
+          const location = response.headers.get('location');
+          if (!location) throw new Error('Expected an address for the Search overlay');
+          expect(new URL(location, origin).href).toBe(`${origin}/en#search?q=The`);
+          await response.body?.cancel();
+          continue;
+        }
+        expect(response.status, path).toBe(200);
         const nonce = /'nonce-([^']+)'/.exec(response.headers.get('content-security-policy')!)![1]!;
         const body = (await response.text()).replaceAll(nonce, 'NONCE');
         expect(body).not.toContain('name="csrf-token"');
@@ -41,9 +47,12 @@ test(
 
       expect(publicRenderState.sessionReads, `${path} must not read session state`).toBe(0);
       expect(publicRenderState.credentialReads, `${path} must not read credentials`).toBe(0);
-      expect(publicRenderState.sessionQueries, `${path} must not query session identity`).toBe(0);
+      expect(publicRenderState.identityReads, `${path} must not query session identity`).toBe(0);
       expect(publicRenderState.authRequests, `${path} must not contact Auth`).toBe(0);
-      expect(html[1]).toBe(html[0]);
+      if (route !== '/search') {
+        expect(html).toHaveLength(2);
+        expect(html[1]).toBe(html[0]);
+      }
     }
   },
   timeout,
