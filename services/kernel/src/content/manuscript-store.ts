@@ -96,7 +96,7 @@ export async function saveManuscript(
     ],
   );
   if (expectedRevisionId !== null) await advanceHead(tx, write, recording.recordedAt);
-  return { sha256: snapshot.sha256, mediaIds: snapshot.mediaIds };
+  return { sha256: snapshot.sha256, mediaIds: snapshot.mediaIds, projectVisibility: false };
 }
 
 /** Copy only the observed opening. This gives even a publish/withdraw/publish
@@ -122,18 +122,21 @@ export async function copyManuscriptOpening(tx: CommandTransaction, write: Manus
   );
   const copy = result.rows[0];
   if (!copy) throw new RevisionPreconditionError();
-  await advanceHead(tx, write, recording.recordedAt);
-  return { sha256: copy.sha256, mediaIds: copy.media_ids };
+  const projectVisibility = await advanceHead(tx, write, recording.recordedAt);
+  return { sha256: copy.sha256, mediaIds: copy.media_ids, projectVisibility };
 }
 
-async function advanceHead(tx: CommandTransaction, write: ManuscriptWrite, recordedAt: string): Promise<void> {
-  const result = await tx.query(
+async function advanceHead(tx: CommandTransaction, write: ManuscriptWrite, recordedAt: string): Promise<boolean> {
+  // A withdrawal must supersede delayed publication events. Later private copies
+  // can retain withdrawn_revision_id for moderation without needing another notice.
+  const result = await tx.query<{ project_visibility: boolean }>(
     `UPDATE content.manuscript
         SET head_revision_id=$5,security_revision=security_revision+1,updated_at=$6,
             visibility=coalesce($7::text,visibility)
       WHERE route=$1 AND catalogue_id=$2 AND document_id=$3 AND head_revision_id=$4
         AND author_account_id=$8 AND availability='available' AND NOT author_erased
-        AND (visibility='draft' OR (visibility='published' AND $7::text IS NOT NULL))`,
+        AND (visibility='draft' OR (visibility='published' AND $7::text IS NOT NULL))
+     RETURNING 'published' IN (old.visibility,new.visibility) AS project_visibility`,
     [
       write.route,
       write.catalogueId,
@@ -145,5 +148,7 @@ async function advanceHead(tx: CommandTransaction, write: ManuscriptWrite, recor
       write.authorId,
     ],
   );
-  if (result.rowCount !== 1) throw new RevisionPreconditionError();
+  const head = result.rows[0];
+  if (!head) throw new RevisionPreconditionError();
+  return head.project_visibility;
 }
