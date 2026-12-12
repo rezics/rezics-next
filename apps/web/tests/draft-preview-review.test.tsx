@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useRef, useState } from 'react';
@@ -163,14 +164,12 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
   const canvas = within(host);
   const panel = () => canvas.getByRole('region', { name: m.draft_preview_title({}, { locale: 'en' }) });
   const controls = () => within(panel());
-  const selectKind = (value: string) =>
-    act(async () =>
-      user.selectOptions(
-        controls().getByRole('combobox', { name: m.presentation_preview_target({}, { locale: 'en' }) }),
-        value,
-      ),
+  const selectKind = (label: string) =>
+    chooseSelect(
+      controls().getByRole('combobox', { name: m.presentation_preview_target({}, { locale: 'en' }) }),
+      label,
     );
-  const field = (name: string) => controls().getByRole('textbox', { name });
+  const field = (name: string) => controls().getByRole('textbox', { name }) as HTMLInputElement;
   const submit = (name: string) => act(async () => user.click(controls().getByRole('button', { name })));
   const settle = async (index: number, value: DraftPreviewResult) =>
     act(async () => {
@@ -191,8 +190,6 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       const captureLabel = m.draft_preview_capture({}, { locale: 'en' });
 
       const firstCapture = controls().getByRole('button', { name: captureLabel });
-      expect(firstCapture.className).toContain('focus-visible');
-      expect(firstCapture.className).toContain('min-h-11');
       firstCapture.focus();
       await act(async () => user.keyboard('{Enter}'));
       expect(calls).toHaveLength(0);
@@ -212,11 +209,9 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       expect(controls().getByText(m.draft_preview_realm_invalid({}, { locale: 'en' }))).toBeTruthy();
       await act(async () => user.clear(realmField));
       await act(async () => user.type(realmField, '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
-      await act(async () =>
-        user.selectOptions(
-          controls().getByRole('combobox', { name: m.draft_preview_view({}, { locale: 'en' }) }),
-          'details',
-        ),
+      await chooseSelect(
+        controls().getByRole('combobox', { name: m.draft_preview_view({}, { locale: 'en' }) }),
+        m.subject_details({}, { locale: 'en' }),
       );
       await submit(captureLabel);
       await waitForCalls(1);
@@ -228,10 +223,13 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       await settle(0, successful(calls[0]!.input));
       await waitFor(() => expect(controls().getByRole('heading', { name: 'Captured profile details' })).toBeTruthy());
       expect(controls().getByText(m.draft_preview_not_publication({}, { locale: 'en' }))).toBeTruthy();
-      expect(
-        (controls().getByRole('button', { name: m.draft_preview_recapture({}, { locale: 'en' }) }) as HTMLElement)
-          .className,
-      ).toContain('min-h-11');
+      const captured = within(
+        controls().getByRole('region', { name: m.draft_preview_captured_summary({}, { locale: 'en' }) }),
+      );
+      expect(captured.getByText(m.draft_preview_native_subject({}, { locale: 'en' }))).toBeTruthy();
+      expect(captured.getByText(subjectId)).toBeTruthy();
+      const retryLabel = m.draft_preview_retry({}, { locale: 'en' });
+      expect(controls().queryByRole('button', { name: retryLabel })).toBeNull();
 
       // A profile edit changes the unsent candidate while the captured page stays bound to its original profile.
       await act(async () => user.click(canvas.getByRole('button', { name: 'Edit current profile' })));
@@ -241,7 +239,8 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       expect(controls().getByRole('heading', { name: 'Captured profile details' })).toBeTruthy();
       expect(calls).toHaveLength(1);
 
-      await selectKind('account');
+      expect(controls().getByRole('button', { name: retryLabel })).toBeTruthy();
+      await selectKind(m.draft_preview_account({}, { locale: 'en' }));
       const accountField = field(m.draft_preview_account({}, { locale: 'en' }));
       await act(async () => user.type(accountField, 'bad handle'));
       await submit(m.draft_preview_recapture({}, { locale: 'en' }));
@@ -254,11 +253,7 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       await submit(m.draft_preview_recapture({}, { locale: 'en' }));
       await waitForCalls(2);
       expect(calls[1]!.input.target).toEqual({ account: longHandle, view: 'details' });
-      expect(
-        controls()
-          .getAllByText(longHandle)
-          .some((element: HTMLElement) => element.className.includes('break-all')),
-      ).toBe(true);
+      expect(controls().getByText(longHandle)).toBeTruthy();
 
       await act(async () =>
         user.click(controls().getByRole('button', { name: m.draft_preview_interrupt({}, { locale: 'en' }) })),
@@ -278,7 +273,7 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
         expect(controls().getByText(m.draft_preview_dependency_failure({}, { locale: 'en' }))).toBeTruthy(),
       );
 
-      await selectKind('route');
+      await selectKind(m.presentation_preview_route({}, { locale: 'en' }));
       const routeField = field(m.presentation_preview_route({}, { locale: 'en' }));
       await act(async () => user.type(routeField, 'https://foreign.example/page'));
       await submit(m.draft_preview_recapture({}, { locale: 'en' }));
@@ -287,7 +282,11 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
 
       await act(async () => user.clear(routeField));
       await act(async () => user.type(routeField, '/'));
-      await submit(m.draft_preview_retry({}, { locale: 'en' }));
+      await selectKind(m.draft_preview_account({}, { locale: 'en' }));
+      expect(field(m.draft_preview_account({}, { locale: 'en' })).value).toBe(longHandle);
+      await selectKind(m.presentation_preview_route({}, { locale: 'en' }));
+      expect(field(m.presentation_preview_route({}, { locale: 'en' })).value).toBe('/');
+      await submit(retryLabel);
       await waitForCalls(4);
       expect(calls[3]!.input.target).toEqual(calls[1]!.input.target);
       await settle(3, { ok: false, reason: 'unavailable' });

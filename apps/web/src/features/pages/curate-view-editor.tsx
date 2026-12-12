@@ -1337,7 +1337,7 @@ function AdmittedPresentationViewEditor({
             if (!active) return;
             const reviewed = { ...active };
             setOwned(setCurrent, reviewed);
-            setOwned(setAdviceFailure, null);
+            setOwned(setAdviceFailure, (value) => (value?.reason === 'stale' ? null : value));
             setOwned(setDraft, (value) => value && reviewPresentationDraft(value, reviewed, choice));
             if (choice === 'discard') setOwned(setGeneration, (value) => value + 1);
             setOwned(setFailure, null);

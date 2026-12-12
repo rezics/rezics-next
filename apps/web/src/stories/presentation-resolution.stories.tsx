@@ -142,6 +142,7 @@ function ConnectedCuration({
     reader: subject,
     profile: independent ? comparisonProfile : published,
     digest: independent ? comparisonDigest : digest,
+    advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' } as const,
     head,
   };
   const transport: PublicationTransport = {
@@ -229,7 +230,7 @@ export const DeliberateRecovery: Story = {
   play: async ({ canvasElement }) => {
     const preview = within(within(canvasElement).getByRole('region', { name: m.presentation_preview_title() }));
     await expect(preview.getByRole('alert')).toHaveTextContent(m.presentation_preview_unavailable());
-    await userEvent.type(preview.getByLabelText(m.presentation_preview_address()), subject);
+    await userEvent.type(preview.getByLabelText(m.draft_preview_subject_id()), subject);
     await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_inspect() }));
     await expect(await preview.findByRole('heading', { name: m.presentation_editor_preview_current() })).toBeVisible();
     await expect(preview.queryByRole('alert')).toBeNull();
@@ -244,7 +245,7 @@ export const IndependentForms: Story = {
     const second = within(routePanel!);
     await expect(first.getByLabelText(m.presentation_preview_realm())).not.toHaveValue('');
     await expect(second.queryByLabelText(m.presentation_preview_realm())).toBeNull();
-    const secondAddress = second.getByLabelText(m.presentation_preview_address());
+    const secondAddress = second.getByLabelText(m.presentation_preview_route());
     const retainedAddress = (secondAddress as HTMLInputElement).value;
     const realmDetails = first.getByText(m.presentation_editor_preview_details());
     realmDetails.focus();
@@ -261,7 +262,7 @@ export const IndependentForms: Story = {
     const context = first.getByText(/Published Realm with a long readable title/);
     await expect(context.scrollWidth).toBeLessThanOrEqual(context.clientWidth + 1);
     await selectSharedOption(first.getByLabelText(m.presentation_preview_target()), m.presentation_preview_route());
-    await userEvent.type(first.getByLabelText(m.presentation_preview_address()), '/');
+    await userEvent.type(first.getByLabelText(m.presentation_preview_route()), '/');
     await userEvent.click(first.getByRole('button', { name: m.presentation_preview_inspect() }));
     await first.findByRole('heading', { name: m.presentation_editor_preview_current() });
     await userEvent.click(first.getByRole('button', { name: m.presentation_preview_close() }));

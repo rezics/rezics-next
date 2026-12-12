@@ -223,16 +223,10 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
         <p id={helpId} className="text-sm text-muted-foreground wrap-anywhere">
           {m.presentation_preview_help({}, o)}
         </p>
-        <details className="min-w-0 text-sm">
-          <DisclosureSummary className={`${summaryClassName} text-muted-foreground`}>
-            {m.presentation_editor_resolver_details({}, o)}
-          </DisclosureSummary>
-          <p className="mt-2 text-muted-foreground wrap-anywhere">{m.presentation_preview_precedence({}, o)}</p>
-        </details>
       </header>
       <form onSubmit={inspect} className="space-y-3" aria-busy={busy}>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field className="w-full sm:w-44">
+        <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <Field className="min-w-0">
             <FieldLabel htmlFor={kindId}>{m.presentation_preview_target({}, o)}</FieldLabel>
             <SharedSelect.Select
               value={kind}
@@ -261,8 +255,10 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               </SharedSelect.SelectContent>
             </SharedSelect.Select>
           </Field>
-          <Field className="min-w-0 flex-1 basis-full sm:basis-0">
-            <FieldLabel htmlFor={addressId}>{m.presentation_preview_address({}, o)}</FieldLabel>
+          <Field className="min-w-0">
+            <FieldLabel htmlFor={addressId}>
+              {kind === 'subject' ? m.draft_preview_subject_id({}, o) : m.presentation_preview_route({}, o)}
+            </FieldLabel>
             <Input
               id={addressId}
               value={address}
@@ -276,24 +272,11 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
                 setAddress(event.target.value);
               }}
             />
+            <p id={addressHelpId} className="text-sm text-muted-foreground wrap-anywhere">
+              {kind === 'subject' ? m.draft_preview_subject_help({}, o) : m.draft_preview_route_help({}, o)}
+            </p>
           </Field>
-          <Button type="submit" className={previewControlClass} disabled={busy} ref={closeFocus.inspectRef}>
-            {busy ? m.presentation_preview_loading({}, o) : m.presentation_preview_inspect({}, o)}
-          </Button>
-          {busy && (
-            <Button
-              type="button"
-              variant="outline"
-              className={previewControlClass}
-              onClick={(event) => closePreview(event.currentTarget)}
-            >
-              {m.presentation_preview_close({}, o)}
-            </Button>
-          )}
         </div>
-        <p id={addressHelpId} className="text-sm text-muted-foreground wrap-anywhere">
-          {m.presentation_preview_address_help({}, o)}
-        </p>
         {kind === 'subject' && (
           <Field>
             <FieldLabel htmlFor={realmId}>{m.presentation_preview_realm({}, o)}</FieldLabel>
@@ -314,6 +297,21 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
             </p>
           </Field>
         )}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" className={previewControlClass} disabled={busy} ref={closeFocus.inspectRef}>
+            {busy ? m.presentation_preview_loading({}, o) : m.presentation_preview_inspect({}, o)}
+          </Button>
+          {busy && (
+            <Button
+              type="button"
+              variant="outline"
+              className={previewControlClass}
+              onClick={(event) => closePreview(event.currentTarget)}
+            >
+              {m.presentation_preview_close({}, o)}
+            </Button>
+          )}
+        </div>
       </form>
       {result && !result.ok && <PreviewFailure result={result} locale={locale} />}
       {result?.ok && (
@@ -383,6 +381,9 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
                 </>
               )}
             </dl>
+            <p className="mt-3 text-sm text-muted-foreground wrap-anywhere">
+              {m.presentation_preview_precedence({}, o)}
+            </p>
             <p id={headHelpId} className="mt-3 text-sm text-muted-foreground wrap-anywhere">
               {m.presentation_preview_head_help({}, o)}
             </p>
