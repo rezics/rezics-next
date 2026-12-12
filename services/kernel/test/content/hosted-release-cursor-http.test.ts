@@ -223,6 +223,6 @@ test('Updated hides the last revoked occurrence in an empty release window witho
   expect(envelope).not.toContain(ids[1]!);
   expect(envelope).not.toContain(subject.id);
   const last = await page(first.nextCursor!);
-  expect(last.items.map((item) => item.occurrenceId)).toEqual([ids[0]]);
+  expect(last.items.map((item) => item.occurrenceId)).toEqual([ids[0]!]);
   expect(last.nextCursor).toBeNull();
 });

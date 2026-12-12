@@ -73,7 +73,7 @@ test('sealed activation growth separates target censuses from bounded authority 
 
       async function command<Value>(target: string, body: unknown, status = 200, head?: string) {
         await keepAuthorCurrent();
-        return post<Value>(target, body, status, { head });
+        return post<Value>(target, body, status, head === undefined ? {} : { head });
       }
 
       async function measured(

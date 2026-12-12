@@ -828,12 +828,11 @@ selected release is still the current nonempty publication. The timestamp comes 
 Web rechecks the same anonymous author window before emitting titles and exact reader links. Release IDs
 remain stable across fetches, and the response uses no-store.
 
-`hosted_catalogue.for_subject` lists current public publications associated with an
-existing Subject. Candidates come from indexed `subject_thread` rows and same-route
-published catalogue-post subject references. Each page inspects at most 21 raw
-catalogues, discloses at most 20, and never refills concealed slots. Empty
-publications are absent. Historical exact occurrence reads use `hosted_catalogue.resolve` or
-`hosted_catalogue.resolve_metadata` and still obey current catalogue and target Access.
+[Subject discovery](hosted-catalogue-subject.md) lists current public Books with a nonempty release.
+The opening determines the association. An original Book returns `threadId: null` and a Post catalogue
+returns its actual Thread ID. A sparse page may have a continuation even when it contains no items.
+Historical occurrence reads use `hosted_catalogue.resolve` or `hosted_catalogue.resolve_metadata` and
+still require current catalogue and target Access.
 
 Every read retains native catalogue disclosure and repeats it before returning. For manuscripts, the closing
 snapshot rechecks the original Access decision, live release membership, opening and chapter heads, security
@@ -1006,10 +1005,10 @@ keys before the declared default. Contents/navigation compose that bounded work 
 chapter languages or target bodies. Namespace ingestion and target proof each retain the existing 20-item step
 bound. Publication copies selected title/target metadata only, with no canonical body copies. Published namespaces
 are sealed before the single pointer transaction; private fact and abandoned-candidate cleanup page owned rows.
-Subject discovery examines at most 21 indexed `subject_thread`/same-route catalogue-Post candidates and discloses
-at most 20, with initial/final target disclosure and catalogue disclosure repeated at completion.
+[Subject discovery](hosted-catalogue-subject.md#finding-candidates) bounds each index seek to 21 keys
+and visits at most 20 sources and 20 catalogues, with disclosure checked again at completion.
 
-A change to an existing Book anchor's Subject references uses the ordinary Post revision with exact `If-Match`.
+A change to a Post catalogue's Subject references uses the ordinary Post revision with exact `If-Match`.
 The anchor must be the Thread opening, the Post and Thread must both be drafts, the write must stay a draft,
 and the catalogue publication pointer must be null under the same transaction. The revision insert takes the
 authority-home lock before locking the catalogue pointer. A publication, including an empty withdrawal, closes
