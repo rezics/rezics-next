@@ -56,6 +56,33 @@ test('the selected period opens only its exact discussions and retains the valid
   expect(show(page, filters, true)).toContain(row.title);
 });
 
+test('only statuses observed on this page in the selected period appear in the local selector', () => {
+  const other = '01934567-80ac-7e78-9161-000000000113';
+  const observation: Observation = {
+    ...page,
+    next: 'earlier',
+    discussions: [row, { ...row, id: other, publishedAt: '2026-12-01T10:00:00Z' }],
+    questions: [
+      { threadId: row.id, status: 'answered' },
+      { threadId: other, status: 'unaccepted' },
+    ],
+  };
+  const current = show(observation);
+  expect(current).toContain(m.rwactivityq_filter());
+  expect(current).toContain('value="answered"');
+  expect(current).not.toContain('value="unaccepted"');
+  expect(current).toContain('questionStatus=unaccepted');
+  expect(current).toContain(m.rw_activity_partial());
+  const previous = show(observation, { ...filters, window: 'previous' });
+  expect(previous).toContain('value="unaccepted"');
+  expect(previous).not.toContain('value="answered"');
+  expect(show(page)).not.toContain(m.rwactivityq_filter());
+  expect(show({ ...page, questions: [] })).not.toContain(m.rwactivityq_filter());
+  expect(show({ ...observation, discussions: [row] }, { ...filters, window: 'previous' })).not.toContain(
+    m.rwactivityq_filter(),
+  );
+});
+
 test('comparison bars share one scale and never imply a total for missing dates or partial pages', () => {
   const second = { ...row, id: '01934567-80ac-7e78-9161-000000000113', pinned: false };
   const earlier = { ...second, id: '01934567-80ac-7e78-9161-000000000114', publishedAt: '2026-12-01T10:00:00Z' };

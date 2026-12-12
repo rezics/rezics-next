@@ -12184,6 +12184,7 @@
   "rwaccountstop_pending": "대기 중",
   "rwaccountstop_request": "원래 요청",
   "rwaccountstop_suspended": "이용 정지",
+  "rwactivityq_filter": "이 페이지의 현재 질문 상태",
   "rwaliasentry_blank": "빈칸",
   "rwaliasentry_line": "별칭 {line}",
   "rwaliasentry_removal": "삭제 예정",

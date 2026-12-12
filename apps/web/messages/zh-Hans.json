@@ -12184,6 +12184,7 @@
   "rwaccountstop_pending": "待处理",
   "rwaccountstop_request": "原始请求",
   "rwaccountstop_suspended": "已停用",
+  "rwactivityq_filter": "当前问题状态（仅限本页）",
   "rwaliasentry_blank": "空白",
   "rwaliasentry_line": "别名 {line}",
   "rwaliasentry_removal": "待移除",
