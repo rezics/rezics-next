@@ -38,7 +38,7 @@ import { recoverySelectionLimit } from './selection';
 import { TransferPreview } from './transfer-preview';
 import type { RecoveryBinding } from './visit';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] sm:min-h-9';
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 type RecoveryArea = 'records' | 'review' | 'results';
 type FocusIntent = {
@@ -144,7 +144,7 @@ export function ArchiveEntryRecoveryView({
   const busy = snapshot?.busy ?? false;
   useLoadingFeedback(busy);
   const previewBusy = busy || phase === 'cancelling';
-  const uploadLocked = busy || locked || snapshot?.uploadUncertain;
+  const uploadReady = snapshot?.canUpload === true;
   const hasUpload = !!state?.upload;
   const selectedCount = snapshot?.selectedCount ?? 0;
   const inspectionOnly = snapshot?.inspectionOnly ?? [];
@@ -351,17 +351,18 @@ export function ArchiveEntryRecoveryView({
       <LibraryDisclosureSummary className={control + ' cursor-pointer font-medium'}>
         {hasUpload || state?.results ? m.library_archive_entry_replace() : m.library_archive_upload_step()}
       </LibraryDisclosureSummary>
-      <section aria-labelledby="archive-upload" className="space-y-3 pt-3">
+      <section aria-labelledby="archive-upload" aria-busy={!journey || busy} className="space-y-3 pt-3">
         <h2 id="archive-upload" className="sr-only">
           {m.library_archive_upload_step()}
         </h2>
         {hasUpload || state?.results ? <p>{m.library_archive_entry_replace_help()}</p> : null}
         <ArchiveIntake
           source={hasUpload ? null : snapshot?.hasOriginalArchive ? 'original' : completed ? 'completed' : null}
-          disabled={!live || !!uploadLocked}
+          disabled={!uploadReady}
           onReuse={() => {
-            if (snapshot?.hasOriginalArchive) act(journey!.adoptOriginal());
-            else if (completed) act(journey!.upload(archiveFileFromCustody(completed)));
+            if (!journey || !uploadReady) return;
+            if (snapshot?.hasOriginalArchive) act(journey.adoptOriginal());
+            else if (completed) act(journey.upload(archiveFileFromCustody(completed)));
           }}
         >
           <ImportFileField
@@ -372,21 +373,21 @@ export function ArchiveEntryRecoveryView({
             label={m.library_archive_choose_file()}
             guidance={m.library_archive_entry_upload_help()}
             accept="application/json,.json"
-            disabled={!live || uploadLocked}
+            disabled={!uploadReady}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = '';
-              if (file) act(journey!.upload(file));
+              if (file && journey && uploadReady) act(journey.upload(file));
             }}
           />
         </ArchiveIntake>
-        {snapshot?.uploadUncertain && (
+        {journey && snapshot?.uploadUncertain && (
           <Button
             type="button"
             variant="outline"
             className={control}
             disabled={busy}
-            onClick={() => act(journey!.retryUpload())}
+            onClick={() => act(journey.retryUpload())}
           >
             {m.library_archive_recovery_retry_original()}
           </Button>
