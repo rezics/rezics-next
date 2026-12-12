@@ -54,7 +54,7 @@ function VerificationDemo(args: ReportDialogProps) {
       verification={
         <div aria-label="Human verification" className="flex flex-col gap-2" role="group">
           <p>Complete this host supplied challenge.</p>
-          <Button onClick={() => setVerified(true)} size="sm" variant="outline">
+          <Button onClick={() => setVerified(true)} size="sm" className="ui-control-sm" variant="outline">
             Complete verification
           </Button>
         </div>

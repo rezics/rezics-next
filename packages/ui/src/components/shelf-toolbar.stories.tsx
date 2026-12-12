@@ -50,6 +50,7 @@ function ToolbarExample(args: ToolbarProps) {
       filters={
         <Button
           variant="outline"
+          className="ui-control"
           aria-pressed={active.some((filter) => filter.key === reading.key)}
           onClick={() =>
             setActive((current) =>
@@ -126,6 +127,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Configurable: Story = {};
+
+export const LongLabels: Story = {
+  args: {
+    labels: { ...labels, view: 'Sort, filter and change the shelf layout', select: 'Select multiple shelf entries' },
+    active: [{ key: 'series', label: 'TheUnabridgedChroniclesOfTheCityBeyondTheNorthernMountains' }],
+  },
+  decorators: [(Story) => <div className="max-w-72"><Story /></div>],
+};
 
 export const MenuOpen: Story = {
   name: 'Sort controls open',

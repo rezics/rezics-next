@@ -180,7 +180,7 @@ function YouTubePlayer({
         )}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button ref={action} type="button" variant="outline" onClick={toggle}>
+        <Button ref={action} type="button" variant="outline" className="ui-control" onClick={toggle}>
           {active ? messages.closeVideo : state === 'failed' ? messages.retry : messages.loadVideo}
         </Button>
         <WatchLink url={addresses.watch} label={messages.watchOnYouTube} />

@@ -163,7 +163,7 @@ export function CoverCard({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="hitbox-0.75"
+                className="ui-touch-target md:pointer-fine:hitbox-0.75"
                 aria-label={menuLabel ?? `More actions for ${title}`}
               >
                 <EllipsisIcon aria-hidden />
@@ -277,6 +277,7 @@ export function CoverCard({
                 data-slot="cover-card-status"
                 className={cn(
                   'relative z-20 h-auto max-w-full overflow-visible whitespace-normal text-muted-foreground wrap-anywhere',
+                  status.href !== undefined && 'ui-touch-target',
                   status.href === undefined ? 'min-h-5' : small ? 'min-h-6' : 'min-h-7',
                 )}
                 {...(status.href !== undefined ? { render: <a href={status.href} /> } : {})}

@@ -97,7 +97,7 @@ export function FileDropzone({
               setDropError(null);
               onChange?.(event);
             }}
-            className="h-auto min-h-9 w-full max-w-full cursor-pointer rounded-none border-0 bg-transparent p-0 text-sm focus-visible:ring-0 file:me-2 file:h-8 file:cursor-pointer file:items-center file:rounded-md file:bg-background file:px-2.5 file:text-sm file:ring-1 file:ring-input file:ring-inset"
+            className="ui-touch-target h-auto min-h-9 w-full max-w-full cursor-pointer rounded-none border-0 bg-transparent p-0 text-sm focus-visible:ring-0 file:me-2 file:h-8 file:cursor-pointer file:items-center file:rounded-md file:bg-background file:px-2.5 file:text-sm file:ring-1 file:ring-input file:ring-inset"
           />
         </div>
       </div>
