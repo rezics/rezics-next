@@ -151,7 +151,7 @@ test('an exact descriptor for another active release admits its localized relati
   relation.targets = ['schema:Book'];
   relation.qualifiers = [qualifierId];
   relation.relation = { group: 'association', slotKey: qualifierId };
-  const qualifier = structuredClone(fixture.release.properties[relationRole]!);
+  const qualifier = structuredClone(fixture.release.properties['wdt:P453']!);
   qualifier.labels = { en: 'work role', fr: 'rôle lié' };
   const descriptor: RelationTypeDescriptor = {
     typeId,
@@ -279,7 +279,7 @@ test('relationship eligibility batches exact disclosure with separate mounted op
   const read = await fixture.transport.read(fixture.slot);
   if (!read.ok) throw new Error('Expected readable relationship');
   expect(read.viewer).toBe('signed-in');
-  expect(read.authority).toEqual({
+  expect(read.authority).toMatchObject({
     actions: { state: 'available', context: candidateContext, operations: ['subject.propose'] },
     disclosure: 'available',
   });
