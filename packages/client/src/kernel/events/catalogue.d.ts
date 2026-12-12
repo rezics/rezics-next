@@ -1180,6 +1180,8 @@ export declare function EVENT_TYPES(): Readonly<{
         watchId: Type.TString;
     }>;
     readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.content.thread.read-frontier.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.content.discussion-list.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
@@ -1397,6 +1399,7 @@ export declare function EVENT_TYPES(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reply-lock.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.thread.accepted-answer.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.footprint.changed.v1': Type.TObject<{
         id: Type.TString;

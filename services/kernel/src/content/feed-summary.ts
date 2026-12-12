@@ -1,4 +1,4 @@
-import { documentText } from '@rezics/document';
+import { documentText, documentTextWithoutSpoilers, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { PostEntry } from './reads.ts';
 import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { FeedAuthor } from './feed-contract.ts';
@@ -6,10 +6,8 @@ import type { FeedAuthor } from './feed-contract.ts';
 export const FEED_EXCERPT_LIMIT = 160;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-/** Only native disclosed bytes enter the projection. Mentions use the native text fallback. */
-export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): string | undefined {
-  if (entry.availability !== 'available' || !entry.body) return;
-  const text = documentText(entry.body).replace(/\s+/gu, ' ').trim();
+function boundedText(source: string): string | undefined {
+  const text = source.replace(/\s+/gu, ' ').trim();
   let excerpt = '';
   let length = 0;
   for (const { segment } of graphemes.segment(text)) {
@@ -19,6 +17,32 @@ export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): st
     length += width;
   }
   return excerpt || undefined;
+}
+
+/** Ordinary feed text has no disclosure control. Keep marked writing and concealed image descriptions out. */
+export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): string | undefined {
+  if (entry.availability !== 'available' || !entry.body) return;
+  return boundedText(documentTextWithoutSpoilers(entry.body));
+}
+
+/** A card's language and disclosure apply to the whole native document, even beyond the excerpt. */
+export function feedPresentation(body: DocumentSnapshot) {
+  const pending: DocumentNode[] = [body.doc];
+  let language: string | null = null;
+  let spoiler = false;
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (!language && typeof node.attrs?.lang === 'string') language = node.attrs.lang;
+    if (node.attrs?.conceal === true || node.marks?.some((mark) => mark.type === 'spoiler')) spoiler = true;
+    const children = node.content;
+    if (children) for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
+  }
+  return { language, spoiler };
+}
+
+/** Only the immediate parent carries an explicitly revealable excerpt alongside its disclosure flag. */
+export function feedParentPresentation(body: DocumentSnapshot) {
+  return { ...feedPresentation(body), excerpt: boundedText(documentText(body)) ?? null };
 }
 
 /** Account IDs and absent owner summaries never become identity labels. */

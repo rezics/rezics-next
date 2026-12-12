@@ -191,13 +191,17 @@ export function parseDocument(value: unknown): DocumentSnapshot {
   return value;
 }
 
+function concealedForPreview(node: DocumentNode): boolean {
+  return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
+}
+
 /** First occurrence of each image in document order, including only visible branches unless spoilers are revealed. */
 export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): Map<string, string> {
   const photos = new Map<string, string>();
   const pending = [doc];
   while (pending.length) {
     const node = pending.pop()!;
-    if (!revealSpoilers && node.marks?.some((mark) => mark.type === 'spoiler')) continue;
+    if (!revealSpoilers && concealedForPreview(node)) continue;
     const id = node.attrs?.src;
     if (node.type === 'image' && typeof id === 'string' && !photos.has(id)) {
       photos.set(id, typeof node.attrs?.alt === 'string' ? node.attrs.alt.slice(0, 4096) : '');
@@ -288,7 +292,7 @@ export function fromPlainText(text: string, profile: DocumentProfile = 'text'): 
 
 /** Base text excludes ruby annotations; hard breaks and opaque fallbacks remain visible. */
 function inlineText(node: DocumentNode, mentionText?: (accountId: string) => string, revealSpoilers = true): string {
-  if (!revealSpoilers && node.marks?.some((mark) => mark.type === 'spoiler')) return ' ';
+  if (!revealSpoilers && concealedForPreview(node)) return ' ';
   if (node.type === 'text') return node.text ?? '';
   if (node.type === 'hardBreak') return '\n';
   if (node.type === 'mention') {
@@ -315,7 +319,7 @@ function paragraphsOf(
   if (cached) return cached;
   const units: DocumentParagraph[] = [];
   const visit = (node: DocumentNode): void => {
-    if (!revealSpoilers && node.marks?.some((mark) => mark.type === 'spoiler')) return;
+    if (!revealSpoilers && concealedForPreview(node)) return;
     if (['paragraph', 'heading', 'codeBlock', 'image', 'media', 'extensionBlock'].includes(node.type)) {
       units.push({ id: String(node.attrs?.id), text: inlineText(node, mentionText, revealSpoilers) });
       return;

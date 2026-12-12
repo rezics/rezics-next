@@ -6,6 +6,7 @@ import canonicalize from 'canonicalize';
 import { documentPhotoAlts, parseStoredDocument } from '@rezics/document';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/index.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import {
   commandAccessContext,
   createResourceCreationManifest,
@@ -1121,6 +1122,19 @@ export async function createThread(
   }
 }
 
+/** Lock admission is an effect check. An otherwise authorized replay has already returned.
+ * Existing public replies can still be edited. Publishing a stored draft for the first time
+ * takes the same shared row lock as a fresh reply, including replies to another reply.
+ */
+async function requireOpenReplies(tx: CommandTransaction, route: number, threadId: string) {
+  const { rows } = await tx.query<{ locked: boolean }>(
+    'SELECT reply_lock_reason IS NOT NULL AS locked FROM content.thread WHERE route=$1 AND thread_id=$2 FOR SHARE',
+    [route, threadId],
+  );
+  if (!rows[0]) throw new ContentNotFoundError();
+  if (rows[0].locked) throw new ProblemError('thread_locked');
+}
+
 export async function createPost(
   dependencies: ContentCommandDependencies,
   actor: Actor,
@@ -1176,6 +1190,7 @@ export async function createPost(
         throw new InvalidDocumentError();
       const visibility = body.visibility ?? 'published';
       const root = container.current.thread;
+      await requireOpenReplies(tx, r, body.threadId);
       if (body.boardId !== undefined && body.boardId !== root.board_id)
         throw new InvalidDocumentError('Board mismatch');
       const firstPost = await post(tx, root.first_post_id!, body.threadId);
@@ -1363,6 +1378,7 @@ async function writePostRevision(
         throw new InvalidDocumentError('Board mismatch');
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
+      if (firstPublication && !isFirstPost) await requireOpenReplies(tx, r, value.threadId);
       const previousSubjectIds = storedSubjectIds(previous.subject_ids);
       if (revision.title !== undefined) {
         if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');

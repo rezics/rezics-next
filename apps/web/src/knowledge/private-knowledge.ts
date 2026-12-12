@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { admitReferenceManifest, type KnowledgeReference } from './reference-model';
+import { admitKnowledgePublicProvenance, type KnowledgePublicProvenance } from './public-read';
 import { parseDocument, type DocumentSnapshot } from '@rezics/document';
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -33,6 +34,8 @@ export type KnowledgePrivateHead = Readonly<{
   subjectIds: readonly string[];
   body: DocumentSnapshot;
   references?: readonly KnowledgeReference[];
+  /** A historical public source can be checked separately. It supplies no public reading permission. */
+  publicOrigin?: KnowledgePublicProvenance;
   placement?: KnowledgePrivatePlacement;
 }>;
 export type KnowledgePrivateRead =
@@ -213,6 +216,7 @@ export async function admitKnowledgePrivateHead(
     const parsed = parseDocument(JSON.parse(source));
     const references = admitReferenceManifest(parsed, member(document, 'references'));
     if (!references) return { state: 'unavailable', status: 502 };
+    const publicOrigin = admitKnowledgePublicProvenance(member(document, 'provenance'));
     return {
       state: 'ready',
       head: {
@@ -227,6 +231,7 @@ export async function admitKnowledgePrivateHead(
         subjectIds,
         body: parsed,
         references,
+        ...(publicOrigin ? { publicOrigin } : {}),
         source,
         sha256: digest,
         ...(placement === undefined ? {} : { placement }),

@@ -7,6 +7,7 @@ import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { LocalReferenceSource } from './reference-local';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
+import { PrivateSourceComparison } from './public-comparison';
 import { KnowledgeReferenceBody } from './reference-view';
 import { admitReferenceManifest, referenceIssues, type KnowledgeReference } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
@@ -2331,6 +2332,9 @@ function PrivateKnowledgeEditor({
               </div>
             )}
           </div>
+          {head.publicOrigin && !access.collaborationRole && !requiresHeadReview && !readBusy ? (
+            <PrivateSourceComparison key={head.revisionId} source={head.publicOrigin} locale={locale} />
+          ) : null}
           {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
           {requiresHeadReview ? (
             <p role="status" className="border-t border-border pt-3 text-sm leading-relaxed">

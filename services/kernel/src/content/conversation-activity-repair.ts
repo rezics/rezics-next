@@ -78,6 +78,7 @@ type RepairPostRow = Readonly<{
   author_erased: boolean;
   security_revision: string;
   head_availability: string | null;
+  head_public: boolean;
   thread_visibility: string;
   thread_availability: string;
   thread_security_revision: string;
@@ -477,6 +478,7 @@ async function repairThreadPage(
       ['published', 'protected'].includes(post.post_visibility);
     const publicEligible =
       nativeEligible &&
+      post.head_public &&
       post.post_visibility === 'published' &&
       post.thread_visibility === 'published' &&
       post.thread_availability === 'available' &&

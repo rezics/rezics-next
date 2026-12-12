@@ -6,7 +6,7 @@ import { problemCode } from '../../kernel/problem-code';
 import { receiveBoardQuestions } from '../../threads/board-question-status';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { inPeriod, periods } from '../activity';
-import type { Discussion, Failure, Result, Selection } from './contract';
+import type { Discussion, Failure, PublicReply, Result, Selection } from './contract';
 
 const limit = 20;
 const denied = { kind: 'denied' } as const;
@@ -25,6 +25,29 @@ function failure(status: number, problem: unknown, continuing = false): Failure 
 }
 
 type Thread = PublicationThreadsResponse['threads'][number];
+
+// Missing, repeated or foreign evidence cannot establish absence. Keep the opening comparison available.
+function receivePublicReplies(value: unknown, ids: ReadonlySet<string>) {
+  const statuses = new Map<string, PublicReply['status']>();
+  if (!Array.isArray(value) || value.length > ids.size) return statuses;
+  for (const row of value as unknown[]) {
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      !('threadId' in row) ||
+      typeof row.threadId !== 'string' ||
+      !ids.has(row.threadId) ||
+      statuses.has(row.threadId) ||
+      !('status' in row) ||
+      (row.status !== 'none' && row.status !== 'present' && row.status !== 'unavailable')
+    ) {
+      statuses.clear();
+      break;
+    }
+    statuses.set(row.threadId, row.status);
+  }
+  return statuses;
+}
 
 // The native reader can return tombstones or an author's draft. Neither is a published discussion.
 function opening(row: Thread, realmId: string, pinned: boolean) {
@@ -74,12 +97,20 @@ function project(page: PublicationThreadsResponse, selection: Selection, observe
   const span = { from: previous.from, until: current.until };
   const discussions: Discussion[] = [];
   const seen = new Map<string, ReturnType<typeof opening>>();
+  const restricted = new Set<string>();
   let missingDates = false;
   let board: string | undefined;
   // Keep the native order. Created-key pagination does not establish first-publication order.
   for (const items of [page.pinnedThreads, page.threads]) {
     for (const row of items) {
       const item = opening(row, realmId, items === page.pinnedThreads);
+      if (
+        !item ||
+        row.visibility !== 'published' ||
+        row.firstPost.availability !== 'available' ||
+        row.firstPost.visibility !== 'published'
+      )
+        restricted.add(row.id);
       board ??= row.boardId;
       if (row.boardId !== board) throw new Error('Mixed discussion policies');
       if (seen.has(row.id)) {
@@ -95,10 +126,21 @@ function project(page: PublicationThreadsResponse, selection: Selection, observe
     }
   }
   // An empty native projection still enables question filters. Keep out-of-period IDs private.
-  const questions = receiveBoardQuestions(page.questions, new Set(seen.keys()));
+  const ids = new Set(seen.keys());
+  const questions = receiveBoardQuestions(page.questions, ids);
+  const replies = receivePublicReplies(page.publicReplies, ids);
+  const publicReplies = discussions.map(({ id }): PublicReply => {
+    const status = replies.get(id);
+    const question = questions?.find((item) => item.threadId === id);
+    // The question reader can observe a newer public reply than the activity projection.
+    const conflict =
+      question && status !== 'unavailable' && (question.status === 'no-public-replies') !== (status === 'none');
+    return { threadId: id, status: !status || restricted.has(id) || conflict ? 'unavailable' : status };
+  });
   const projected = new Set(discussions.map((row) => row.id));
   return {
     discussions,
+    publicReplies,
     missingDates,
     next: page.next,
     ...(questions !== undefined ? { questions: questions.filter((row) => projected.has(row.threadId)) } : {}),
@@ -146,7 +188,7 @@ export async function readParticipation(
     const initial = await manager();
     if (initial.kind !== 'manager') return initial;
     const page = await client['publication-places']({ placeId: realmId }).threads.get({
-      query: { kind: 'discussion', sort: 'newest', limit, ...(cursor ? { cursor } : {}) },
+      query: { kind: 'discussion', sort: 'newest', limit, includePublicReplies: '1', ...(cursor ? { cursor } : {}) },
       fetch,
     });
     signal.throwIfAborted();

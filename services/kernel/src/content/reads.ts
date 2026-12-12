@@ -1639,9 +1639,39 @@ async function discloseSelectedThreads(
   };
 }
 
+/** Only previously disclosed IDs enter this bounded projection. A missing row cannot
+ * grant a fresh reply. No moderator identity, reason or version goes to feed cards. */
+async function closedReplies(client: AccessClient, ids: readonly string[]) {
+  if (ids.length > 100) throw new RangeError('Reply advice requires a bounded thread window');
+  if (!ids.length) return new Set<string>();
+  const { rows } = await client.query<{ thread_id: string }>(
+    `SELECT chosen.thread_id
+       FROM unnest($1::int[], $2::uuid[]) AS chosen(route,thread_id)
+       LEFT JOIN content.thread t USING (route,thread_id)
+      WHERE t.thread_id IS NULL OR t.reply_lock_reason IS NOT NULL`,
+    [ids.map((id) => route(id)), ids],
+  );
+  return new Set(rows.map((row) => row.thread_id));
+}
+
+export async function readReplyClosures(
+  deps: Pick<ContentReadDependencies, 'pool'>,
+  ids: readonly string[],
+  deadline: number,
+) {
+  if (!ids.length) return { closed: new Set<string>(), anchors: [] };
+  const { value, anchors } = await batchSnapshot(deps, ids, { deadline }, (client) => closedReplies(client, ids));
+  return {
+    closed: value,
+    anchors: [...anchors.values()].map((partition) => ({
+      partition, epoch: partition.epoch, position: partition.position,
+    })),
+  };
+}
+
 export type BoardPageActionEvidence = Readonly<{
   createThread: boolean;
-  threads: ReadonlyMap<string, Readonly<{ reply: boolean; react: boolean }>>;
+  threads: ReadonlyMap<string, Readonly<{ reply: boolean; react: boolean; locked?: boolean }>>;
   anchors: readonly AnchoredPosition[];
 }>;
 
@@ -1740,10 +1770,15 @@ async function readBoardActions(
           eligibility: selectedEligibility,
         })
       : {};
+    const closed = await closedReplies(client, threadIds);
     return {
       createThread: boardCreate[boardIds[0]!]?.allowed === true,
       threads: new Map(
-        threadIds.map((id) => [id, { reply: reply[id]?.allowed === true, react: react[id]?.allowed === true }]),
+        threadIds.map((id) => [id, {
+          reply: !closed.has(id) && reply[id]?.allowed === true,
+          react: react[id]?.allowed === true,
+          ...(closed.has(id) ? { locked: true } : {}),
+        }]),
       ),
     };
   });
@@ -4186,16 +4221,33 @@ export async function readThreadPositionTargets(
     references,
     context,
     'position',
-    (value, thread, partition) => ({
+    (value, thread, partition, protectedHead) => ({
+      protectedHead,
       title: value.threadTitle,
       kind: thread.thread_kind!,
       anchor: { partition, epoch: partition.epoch, position: partition.position },
     }),
   );
+  // Page decisions cannot carry a buyer benefit. Resolve only the exact protected target
+  // with the ordinary point reader, after both snapshots admitted its opening and ancestors.
+  const confirmed = new Set<string>();
+  for (const [key, candidate] of targets) {
+    if (candidate.protectedHead === null) {
+      confirmed.add(key);
+      continue;
+    }
+    const { threadId, postId, revisionId } = candidate.protectedHead;
+    const post = await readPostMetadata(dependencies, threadId, postId, context);
+    if (post.anchor.epoch !== candidate.anchor.epoch) throw new ProblemError('partition_unavailable');
+    if (!post.value) continue;
+    if (post.value.id !== postId || post.value.threadId !== threadId || post.value.revisionId !== revisionId)
+      throw new ProblemError('dependency_unavailable');
+    confirmed.add(key);
+  }
   return positions.flatMap(({ threadId, postId }) => {
     const thread = targets.get(`${threadId}/`);
     if (!thread) return [];
-    const position = targets.has(`${threadId}/${postId}`)
+    const position = confirmed.has(`${threadId}/${postId}`)
       ? { state: 'saved' as const, postId }
       : { state: 'restart' as const };
     return [{ item: { threadId, title: thread.title, kind: thread.kind, position }, anchor: thread.anchor }];
@@ -4207,7 +4259,12 @@ async function readPostReferenceContexts<T>(
   references: readonly NoticePostReference[],
   context: ReadContext,
   purpose: 'notice' | 'position',
-  project: (value: NoticePostContext, thread: Row, partition: Partition) => T,
+  project: (
+    value: NoticePostContext,
+    thread: Row,
+    partition: Partition,
+    protectedHead: { threadId: string; postId: string; revisionId: string } | null,
+  ) => T,
 ): Promise<ReadonlyMap<string, T>> {
   if (references.length > 200) throw new RangeError('At most 200 post references');
   const unique = [
@@ -4314,6 +4371,18 @@ async function readPostReferenceContexts<T>(
               (!opening || opening.thread_id !== thread.id || opening.parent_id !== null || !permitted.has(opening))
             )
               continue;
+            // This exception selects a candidate for a separate exact read. It gives no
+            // authority to the opening, any ancestor, another target or a notification.
+            const protectedHead =
+              requireOpening &&
+              context.actor.kind === 'account' &&
+              post?.visibility === 'protected' &&
+              post.availability === 'available' &&
+              post.revision_restriction !== 'hard' &&
+              post.head_id &&
+              !permitted.has(post)
+                ? { threadId: thread.id, postId: post.id, revisionId: post.head_id }
+                : null;
             const chain: Row[] = [];
             const seen = new Set<string>();
             if (post) {
@@ -4321,7 +4390,11 @@ async function readPostReferenceContexts<T>(
               let current: Row | undefined = post;
               let complete = false;
               while (current && chain.length < 33 && !seen.has(current.id)) {
-                if (current.thread_id !== thread.id || !permitted.has(current)) break;
+                if (
+                  current.thread_id !== thread.id ||
+                  (!permitted.has(current) && !(protectedHead && current === post))
+                )
+                  break;
                 seen.add(current.id);
                 chain.push(current);
                 // Ordinary post ancestry ends at a top-level post, which may be the opener.
@@ -4345,12 +4418,13 @@ async function readPostReferenceContexts<T>(
               signature(thread),
               opening && signature(opening),
               ...chain.map(signature),
+              protectedHead,
               realm,
               epochs,
             ]);
             const partition = anchors.get(partitionOf(route(thread.id)))!;
             contexts.set(`${reference.threadId}/${reference.postId ?? ''}`, {
-              value: project(value, thread, partition),
+              value: project(value, thread, partition, protectedHead),
               witness,
             });
           }
@@ -4364,6 +4438,9 @@ async function readPostReferenceContexts<T>(
         const key = `${reference.threadId}/${reference.postId ?? ''}`;
         const before = initial.value.get(key);
         const after = final.value.get(key);
+        // Skipping a changing but readable post could move first unread past it.
+        if (requireOpening && after && before?.witness !== after.witness)
+          throw new ProblemError('dependency_unavailable');
         if (before && after && before.witness === after.witness) output.set(key, after.value);
       }
     }

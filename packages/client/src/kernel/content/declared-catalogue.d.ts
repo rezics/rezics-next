@@ -222,6 +222,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         watchId: Type.TString;
     }>;
     'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.thread.read-frontier.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.discussion-list.changed.v1': Type.TObject<{}>;
     'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
@@ -439,5 +441,6 @@ export declare function contentDeclaredEvents(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    'com.rezics.content.thread.reply-lock.changed.v1': Type.TObject<{}>;
     'com.rezics.content.thread.accepted-answer.changed.v1': Type.TObject<{}>;
 }>;

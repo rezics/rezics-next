@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type Mouse
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
@@ -32,10 +32,12 @@ export function ReadingScheduleView({
   schedule,
   locale,
   currentHref,
+  discussion,
 }: {
   schedule: ReadingSchedule;
   locale: string;
   currentHref: string;
+  discussion?: { realmId: string; current: () => boolean } | null;
 }) {
   const router = useRouter({ warn: false });
   const lifetime = useRealmPageLifetime();
@@ -60,6 +62,12 @@ export function ReadingScheduleView({
 
   function guard(event: MouseEvent<HTMLAnchorElement>) {
     if (lifetime && !lifetime.current()) event.preventDefault();
+  }
+
+  function guardDiscussion(event: MouseEvent<HTMLAnchorElement>) {
+    if (discussion?.current() && lifetime?.current() && lifetime.admission.realmId === discussion.realmId) return;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
@@ -171,6 +179,23 @@ export function ReadingScheduleView({
                     <span className="text-sm text-muted-foreground">{title}</span>
                   )}
                   {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
+                  {meetingHref && discussion && lifetime?.admission.realmId === discussion.realmId && (
+                    <Link
+                      to="/discussions/new/$placeId"
+                      params={{ placeId: discussion.realmId }}
+                      search={{ meeting: id }}
+                      preload={false}
+                      className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                      onClick={guardDiscussion}
+                      onAuxClick={guardDiscussion}
+                      onContextMenu={guardDiscussion}
+                    >
+                      {m.gapmeeting_discuss()}
+                      <span className="sr-only">
+                        {' '}{day} · {title}
+                      </span>
+                    </Link>
+                  )}
                   {edition && editionHref ? (
                     <HostedBookSubjectReaderLink
                       subjectId={edition.id}

@@ -197,6 +197,17 @@ current results. The Edition title also opens its overview, which is the reader'
 when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
 focus the schedule heading when present. A withheld Edition offers neither link.
 
+On About, a reader who can see the schedule and start a discussion can choose a meeting. Open the
+ordinary composer for that Realm with only the meeting ID as extra input. Its existing signed-in Home
+read must still admit participation and disclose that meeting. If either changes, offer the link back
+to the same meeting on About without opening an editor elsewhere.
+
+Preview the date, any disclosed Edition title, assigned reading and a direct meeting link. The
+discussion can reach readers outside the club. Let the writer copy the preview and decide what to
+paste. Keep the preview out of draft recovery, title suggestions and publication commands. Returning
+to the meeting or switching to another one uses the editor's unsaved work prompt. A refresh of the
+same meeting replaces the preview while preserving the writer's draft and submission key.
+
 Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
 admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
 beside Recent discussions. On a complete, empty public Home, place these

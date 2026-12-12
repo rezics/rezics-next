@@ -66,6 +66,7 @@ import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
 import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
+import { ThreadUnread } from './thread-unread';
 import { threadPageOperation, threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
@@ -213,6 +214,11 @@ export function ThreadReadingHeader({
           {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
             <FavoriteButton />
           ) : null}
+          {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
+            <ThreadUnread
+              target={{ thread: { id: page.thread.id, title }, placeReturn: origin, pollReturn: directoryReturn, subjectReturn }}
+            />
+          ) : null}
           <DiscussionPositionEntry
             thread={{ id: page.thread.id, title }}
             placeReturn={origin}
@@ -220,7 +226,11 @@ export function ThreadReadingHeader({
             subjectReturn={subjectReturn}
           />
           {publicationReturnCurrent ? (
-            <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
+            <SavedDiscussions
+              returnFor={(id) =>
+                id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
+              }
+            />
           ) : null}
         </div>
       </div>
@@ -847,6 +857,7 @@ export function ThreadReadingPost({
   replyCount,
   firstReplyAnchor,
   replyPending,
+  replyUnavailable = false,
   onReply,
   acceptedAnswerAction,
   acceptedAnswerFeedback,
@@ -888,6 +899,7 @@ export function ThreadReadingPost({
   replyCount?: ConversationReplyCount | undefined;
   firstReplyAnchor?: string | undefined;
   replyPending: boolean;
+  replyUnavailable?: boolean;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
@@ -1425,6 +1437,7 @@ export function ThreadReadingPost({
               : undefined
           }
           replyCount={replyCount}
+          replyUnavailable={replyUnavailable}
           reply={
             target.kind === 'thread'
               ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
@@ -1479,6 +1492,7 @@ export function ThreadReadingPost({
           {editing ? null : acceptedAnswerAction}
           {editing ? null : <FavoriteButton postId={post.id} />}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}
+          {editing || post.availability !== 'available' ? null : <ThreadUnread postId={post.id} />}
           {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
         </FeedActionBar>
       }

@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { admitKnowledgePrivateHead, isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
+import type { KnowledgePublicProvenance } from './public-read';
 
 export const KNOWLEDGE_HISTORY_LIMIT = 20;
 export type KnowledgeHistoryRow = Readonly<{
@@ -27,13 +28,9 @@ export type KnowledgeHistoryReference = Readonly<{
     | { kind: 'document'; documentId: string }
     | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string };
 }>;
-export type KnowledgeHistoryProvenance = Readonly<{
-  documentId: string;
-  revisionId: string;
-  representation: 'authoring' | 'public';
-  sha256: string;
-  publicationId?: string;
-}>;
+export type KnowledgeHistoryProvenance =
+  | Readonly<{ documentId: string; revisionId: string; representation: 'authoring'; sha256: string }>
+  | (KnowledgePublicProvenance & Readonly<{ representation: 'public'; sha256: string }>);
 export type KnowledgeHistoryRevision = Readonly<{
   documentId: string;
   revisionId: string;
@@ -171,9 +168,9 @@ function provenance(value: unknown): value is KnowledgeHistoryProvenance | null 
     (record(value) &&
       isKnowledgeId(value.documentId) &&
       isKnowledgeId(value.revisionId) &&
-      (value.representation === 'authoring' || value.representation === 'public') &&
       digest(value.sha256) &&
-      (value.publicationId === undefined || isKnowledgeId(value.publicationId)))
+      (value.representation === 'authoring' ||
+        (value.representation === 'public' && isKnowledgeId(value.publicationId) && digest(value.sourceSha256))))
   );
 }
 
@@ -201,15 +198,18 @@ function admittedReference(value: KnowledgeHistoryReference): KnowledgeHistoryRe
 }
 
 function admittedProvenance(value: KnowledgeHistoryProvenance | null): KnowledgeHistoryProvenance | null {
-  return value === null
-    ? null
-    : {
-        documentId: value.documentId,
-        revisionId: value.revisionId,
-        representation: value.representation,
-        sha256: value.sha256,
-        ...(value.publicationId === undefined ? {} : { publicationId: value.publicationId }),
-      };
+  if (!value) return null;
+  const { documentId, revisionId, sha256 } = value;
+  return value.representation === 'public'
+    ? {
+        documentId,
+        revisionId,
+        sha256,
+        representation: 'public',
+        publicationId: value.publicationId,
+        sourceSha256: value.sourceSha256,
+      }
+    : { documentId, revisionId, sha256, representation: 'authoring' };
 }
 
 async function admitRevision(

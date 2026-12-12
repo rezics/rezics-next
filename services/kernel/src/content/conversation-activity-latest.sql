@@ -15,6 +15,10 @@ WHERE episode.route=:route::integer AND episode.thread_id=:thread_id::uuid
   AND episode.native_eligible AND episode.public_eligible AND episode.contributed_at IS NOT NULL
   AND post.availability='available' AND post.visibility='published' AND NOT post.author_erased
   AND head.availability='available'
+  AND NOT EXISTS (
+    SELECT 1 FROM content.post_revision_restriction rr
+    WHERE (rr.route, rr.revision_id) = (head.route, head.revision_id) AND rr.lifted_at IS NULL
+  )
   AND thread.availability='available' AND thread.visibility='published'
   AND board.visibility='published'
 ORDER BY episode.contributed_at DESC, episode.post_id DESC

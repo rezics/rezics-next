@@ -993,6 +993,31 @@ chain's final check. A changed source or permission withholds the item. A protec
 current bans of the acting account and any delegating principal during authorization. The same admission
 applies to exact revisions and media.
 
+### Discussion reply locks
+
+The [thread reader](../../../../apps/web/src/threads/reply-lock.md) uses the private, uncached
+`GET /v1/threads/{id}/reply-lock`. On a readable, published discussion it returns the current
+`version`, optional public `reason` and viewer-specific `canManage`. The reason is `off_topic`,
+`safety` or `concluded`. A null reason means open. The initial version is null.
+
+`PUT /v1/threads/{id}/reply-lock` takes `expectedVersion`, `reason` and the ordinary idempotency header.
+The caller needs existing `moderation:takedown` authority at the exact Realm or Global Context.
+The command checks the current place, policy, discussion and opening even on a receipt replay.
+It returns 204 for a confirmed change or current no-op. A stale version returns 409. Every change
+replaces the opaque version, including a reopening. The corresponding Content event names the thread
+and carries no statement, moderator identity or reason.
+
+Lock changes take an exclusive lock on the thread row. A fresh reply (including a new draft or a
+protected reply) and the first publication of a saved reply take a shared lock there, inside the
+serializable command after receipt replay. A closed discussion refuses those effects with
+`409 thread_locked`. Existing posts and their edits, grants, voting, read positions, question status
+and answer selection retain their own rules. Reviews have no reply lock.
+
+The policy read uses the exact opening, publication policy and place keys, then rechecks their
+authority and reads one thread record. Board and reading projections check the disclosed thread
+keys in one bounded batch (at most 100). Only the `post.create` suggestion is suppressed.
+The command remains responsible for a lock that changed since the reader opened the page.
+
 ### Publication pins
 
 `PUT /v1/publication-places/{placeId}/pins/{threadId}?kind=discussion|review` accepts `{ pinned: boolean }` with an `Idempotency-Key` and returns
@@ -2494,11 +2519,21 @@ with reason `missing`, `coverage`, `unsupported-cohort` or `stale`. `Conversatio
 publication time; unavailable authority has no count or time.
 
 The installed cohort includes only current, available, public posts in an available, public thread on a public
-board. The opening post supplies the thread's starting contribution time but is not included in `replyCount`.
-The latest included post is selected by its original native publication time; revisions never advance it.
+board. An active restriction on the current post revision excludes that post from the public cohort.
+The opening supplies the starting contribution time and is excluded from `replyCount`. Each contribution
+keeps its original publication time even if an edit changes which revision is eligible.
 The `public` cohort is producer coverage, not a viewer entitlement. A board's `realmId` is part of the witness,
 but this producer does not decide Realm membership, account state or current page disclosure. Protected and
 viewer-specific cohorts are withheld. Consumers must not render a producer result directly.
+
+The optional `includePublicReplies=1` [discussion page](./board-public-replies.ts) accepts at most
+20 ordinary threads plus five initial pins. A positive observation requires a currently disclosed reply.
+One indexed lookup per selected thread in one query takes up to two recent candidates. The existing
+position reader checks up to 50 targets and their ancestor chains in two anonymous disclosure rounds.
+The page confirms activity, anonymous and reader opening disclosure, source epochs and publication policy.
+A hidden candidate, missing coverage or contradictory observation leaves the status unavailable unless
+another candidate supplies the required proof. Only confirmed exact zero qualifies for `none`.
+No reply IDs, dates, names, bodies or counts accompany the status.
 
 `ConversationActivityWitness` carries the selected thread and board ids, their native security revisions, the
 Realm id, board and coverage generations, the source invalidation head `{epoch,position,eventSeq}`, and the
@@ -2516,8 +2551,8 @@ or takedown replaces that episode's current eligibility and adjusts an already-c
 old/new inclusion delta. Workflow replay updates the native episode and its earliest publication time. Only
 admission and bounded repair replace the public inclusion bit alongside the opening summary. Removing its latest contribution runs the public live-episode index with `LIMIT 1` to
 find the next current contribution. If the opening summary is not current or the transition lacks time proof,
-the producer retires it for repair. An edit changes episode source progress but does not invalidate or advance
-the contribution time. A board or thread moderation event advances its invalidation frontier; it does not
+the producer retires it for repair. Revision creation rechecks eligibility against the current head and
+retains the original contribution time. A board or thread moderation event advances its invalidation frontier. It does not
 create a second count authority. Duplicate or older source tuples cannot move a frontier backwards. The opening
 episode row stores the currently covered reply count and latest contribution; neither is inferred from prefix length.
 
@@ -4910,6 +4945,47 @@ primary key. Selection and final confirmation each read at most eight rows and o
 rounds batch the selected threads, publication places, openings and up to 33 post levels per saved target.
 They compare current disclosure witnesses without loading post bodies. Only the account and returned threads
 contribute session anchors. The account owner and session fence are checked before returning the page.
+
+## Private unread markers
+
+`GET /v1/threads/{id}/read-frontier` observes a signed-in reader's explicit boundary. A marker
+`from` a post starts there. A marker `through` a post starts strictly after its native creation
+timestamp and ID. A readable opening is required. The response distinguishes no marker, restart after
+a lost source, a disclosed next post, more replies to examine and a currently exhausted range.
+
+`GET /v1/me/thread-read-frontiers` selects four account keys in thread ID order with one lookahead.
+The encrypted continuation binds viewer, client, delegation, authentication epoch, page size and home
+epoch. A bounded seek per selected marker takes at most 20 successors and one lookahead in one native
+snapshot. Both endpoints use the position reader's two disclosure rounds over at most 168 opening and
+post references before deduplication. A sparse window with more candidates uses the existing encrypted
+thread posts continuation after the examined range. No concealed ID or timestamp is returned as a key.
+The list omits unreadable openings and never refills. A readable candidate that changes between
+the two rounds requires a fresh request. For a protected target with an admitted opening and complete
+ordinary ancestry, only the exact [Post metadata read](./reads.ts) may apply a buyer benefit. This
+adds at most one point read per such target, never a page grant or a body read. The reader checks the selected marker versions,
+owner and current session before returning private, uncached results.
+
+`PUT /v1/threads/{id}/read-frontier` takes `expectedVersion` and a nullable `mark`. The first write uses
+a null version. Clear sends a null mark. A stale observation returns 409. The saved reading position,
+Inbox, watches and progress have independent lifecycles. An ordinary read never advances any of them.
+
+## Private Realm lists
+
+`GET /v1/me/discussion-lists` returns up to eight personal slot numbers, versions and names. Only an
+explicit `slot` selection resolves its one to four ordered Realm IDs. Each active head must survive a
+second current Community read with the same revision. Missing or changed sources leave an unavailable
+position. The response includes no stored Realm labels. A changed list version invalidates the selection.
+The [Following panel](../../../../apps/web/src/library/following-reading/mixed-reading.md) additionally
+requires a current Realm follow before showing a source. A stored ID grants no authority to read it.
+
+`PUT /v1/me/discussion-lists` takes a slot, expected version and either a complete list or null to
+delete. A new list uses a null version. A name is trimmed and contains 1–64 Unicode characters.
+IDs must be distinct and currently readable on save. Removing a list does not require access to its
+former sources. Replacing a different version returns 409.
+
+Both private commands use account update authorization, owner-scoped command receipts and the account
+erasure fence. Changes assign a fresh version and emit an empty owner event. Exact retries retain
+the original command identity. The bounded account cleanup includes both tables and their history.
 
 ## Current thread reading page
 
