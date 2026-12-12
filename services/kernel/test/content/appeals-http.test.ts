@@ -576,8 +576,8 @@ describe('minimal appeals through HTTP and committed effects', () => {
           const ids = Array.from({ length: Math.max(0, scale - current.count) }, () => newId(route));
           await database.admin.query(
             `INSERT INTO content.moderation_decision
-            (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at)
-            SELECT $1,decision_id,'thread',$3,'takedown','Growth decision',$4,ordinality+$5,$6
+            (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at,prior_visibility)
+            SELECT $1,decision_id,'thread',$3,'takedown','Growth decision',$4,ordinality+$5,$6,'published'
             FROM unnest($2::uuid[]) WITH ORDINALITY AS d(decision_id,ordinality)`,
             [route, ids, id, fixture.principal, maximum.revision, now],
           );
@@ -585,8 +585,8 @@ describe('minimal appeals through HTTP and committed effects', () => {
             const spares = Array.from({ length: 8 }, () => newId(route));
             await database.admin.query(
               `INSERT INTO content.moderation_decision
-              (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at)
-              SELECT $1,decision_id,'thread',$3,'takedown','Appealable decision',$4,ordinality+$5,$6
+              (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at,prior_visibility)
+              SELECT $1,decision_id,'thread',$3,'takedown','Appealable decision',$4,ordinality+$5,$6,'published'
               FROM unnest($2::uuid[]) WITH ORDINALITY AS d(decision_id,ordinality)`,
               [route, spares, id, fixture.principal, maximum.revision + ids.length, now],
             );

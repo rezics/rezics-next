@@ -1,4 +1,4 @@
-export { ScopeWork, scopeAllowance, scopeWorkAxes, zeroScopeWork } from './scope-work.ts';
+export { ScopeWork, ScopeWorkExceededError, scopeAllowance, scopeWorkAxes, zeroScopeWork } from './scope-work.ts';
 import { ScopeWork, zeroScopeWork } from './scope-work.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';

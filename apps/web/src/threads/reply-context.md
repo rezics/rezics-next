@@ -17,6 +17,22 @@ That link and the recovered off-page revision link open in a separate tab under 
 The writing tab keeps its mounted editor and selection. Choosing another post or cancelling changes the target
 without copying excerpts into the draft. The reply command still addresses the post, never a pinned revision.
 
+## Quote selected text in a reply
+
+While a signed-in reader can reply, selecting up to 1,024 UTF-16 units of visible prose in one Post offers
+**Quote in reply** alongside **Copy selection with revision link**. The explicit quote action rechecks the
+selection and its exact revision. It appends a plain block quotation, an absolute link to the displayed
+revision, and a paragraph for the reply in a single editor transaction. No clipboard access is needed.
+The original draft stays in place. An existing reply target stays selected. Without a target the first
+quotation selects its Post. The citation remains when the writer changes or clears the reply target.
+
+Only the mounted editor can accept the insertion. A pending or unresolved submission, an unfinished edit,
+an upload or a retired reading visit prevents it. A refused insertion cannot run later against a different
+draft. The reader can undo the edit, revise the quotation, and decide whether to send the reply. Ordinary
+local recovery, publication and destination access rules apply.
+
+## Reader lifetime
+
 `ThreadReading` binds its shared `ReplyParentReader` to the original thread, page read authority, disclosed posts
 and authors, page admission and reader account, and the existing QueryClient's browser session observation. The
 observation reads the public session cache and subscribes to its notifications, without fetching a session or

@@ -1,11 +1,63 @@
-import type { KernelClient, PublicationThreadsResponse } from '@rezics/client';
+import {
+  isPlatformClosedError,
+  isPlatformClosedProblem,
+  type KernelClient,
+  type PublicationThreadsResponse,
+} from '@rezics/client';
 import { checkDocument } from '@rezics/document';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import { documentExcerpt } from '../../features/pages/document-excerpt';
+import { readWithin } from '../../kernel/read-deadline';
+import { MediaProblem } from '../../media/kernel';
+import type { SessionEnv } from '../../session/client';
+import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { followsPoint, followStateOf } from '../follow-transport';
 
 const limit = 5;
+
+export async function mixedCredential(request: Request, env: Partial<SessionEnv>, reader: string) {
+  try {
+    if (await prepareSession(request, env)) return null;
+  } catch (error) {
+    // The saved CSRF token may belong to a session that ended in another tab.
+    if (error instanceof MediaProblem && (error.problem.status === 401 || error.problem.status === 403)) return null;
+    throw error;
+  }
+  return sessionSubject(request) === reader ? viewerCredential(request) : null;
+}
+
+class ReaderDenied extends Error {}
+
+export function readerDenied(error: unknown) {
+  return error instanceof ReaderDenied || isPlatformClosedError(error);
+}
+
+function requireReader(status: unknown, problem: unknown) {
+  if (status === 401 || isPlatformClosedProblem(status, problem)) throw new ReaderDenied();
+  if (status === 403 && problem && typeof problem === 'object' && 'code' in problem) {
+    if (problem.code === 'account_suspended') throw new ReaderDenied();
+  }
+}
+
+/** A reader refusal cancels the batch. An ordinary Realm refusal or timeout affects just that source. */
+export function mixedSourceReads(parent: AbortSignal) {
+  const batch = new AbortController();
+  const signal = AbortSignal.any([parent, batch.signal]);
+  return async function read<T>(source: (signal: AbortSignal) => Promise<T>) {
+    try {
+      return await readWithin(source, signal, 5_000);
+    } catch (error) {
+      if (readerDenied(error)) {
+        batch.abort(error);
+        throw error;
+      }
+      signal.throwIfAborted();
+      return null;
+    }
+  };
+}
+
 export type MixedDiscussion = {
   id: string;
   createdAt: string;
@@ -98,7 +150,10 @@ export async function readFollowedRealm(
   const fetch = { cache: 'no-store', redirect: 'manual', signal } as const;
   const edge = await followsPoint(client, id).get({ query: { view: 'FULL' }, fetch });
   signal.throwIfAborted();
+  requireReader(edge.status, edge.error?.value);
   const follow = edge.data?.follow;
+  if (edge.status === 200 && typeof follow?.ownerId === 'string' && follow.ownerId !== reader)
+    throw new ReaderDenied();
   const target = follow?.target;
   const destination = follow?.destination;
   if (
@@ -118,6 +173,7 @@ export async function readFollowedRealm(
     return null;
   const identity = await client.realms({ realmId: id }).get({ fetch });
   signal.throwIfAborted();
+  requireReader(identity.status, identity.error?.value);
   const realm = identity.data?.realm;
   if (
     identity.status !== 200 ||
@@ -149,6 +205,7 @@ export async function readMixedSource(
     fetch: { cache: 'no-store', redirect: 'manual', signal },
   });
   signal.throwIfAborted();
+  requireReader(result.status, result.error?.value);
   if (result.status !== 200 || result.error || !result.data) return unavailable;
   const page = openings(result.data, id);
   return page ? { id, state: 'ready', ...realm, ...page } : unavailable;

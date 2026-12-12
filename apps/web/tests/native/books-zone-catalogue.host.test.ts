@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator } from 'playwright';
 import { planReads, platformRegistry, type BookSelection } from '@rezics/composition';
@@ -25,7 +26,7 @@ let auth: NativeAuthStack;
 nativeBeforeAll(lifecycle, 360_000, async () => {
   await prepareNativeWebSearch('books-zone');
   await prepareNativeAuthMessages();
-  stack = await startNativeWebStack({ bundledClient: true });
+  stack = await startNativeWebStack({ bundledClient: true, bookCatalogue: true, observeZonePage: true });
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -67,12 +68,53 @@ function readPage(
   );
 }
 
+// Text readiness and the public type rank advance independently. Observe the
+// worker's own active generation without advancing or seeding either index.
+async function waitForBookPublication(ids: readonly string[]) {
+  if (!stack.searchWorker) throw new Error('Books needs the native Search worker');
+  const { prefix } = stack.searchWorker;
+  const pool = new Pool({ connectionString: stack.databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
+    await browserExpect
+      .poll(
+        async () => {
+          const { rows } = await pool.query<{ published: number }>(
+            `SELECT count(DISTINCT k.subject)::int AS published
+             FROM search.generation_publication j
+             JOIN search.type_collection_rank_build b
+               ON (b.partition_no,b.publication_job,b.physical_target,b.incarnation)
+                = (j.partition_no,j.job,j.physical_target,j.native_incarnation)
+             JOIN search.type_collection_rank_publication p
+               ON (p.partition_no,p.physical_target,p.incarnation)=(b.partition_no,b.physical_target,b.incarnation)
+             JOIN search.type_collection_rank_key k
+               ON (k.partition_no,k.physical_target,k.incarnation,k.subject_type)
+                = (p.partition_no,p.physical_target,p.incarnation,p.subject_type)
+             WHERE j.partition_no=0 AND j.prefix=$1 AND j.family='subjects' AND j.phase='active' AND j.fence IS NULL
+               AND b.phase='ready' AND p.ready AND p.subject_type='schema:Book' AND k.subject=ANY($2::uuid[])
+             GROUP BY j.job`,
+            [prefix, ids],
+          );
+          return rows.length === 1 ? rows[0]!.published : 0;
+        },
+        {
+          timeout: 90_000,
+          intervals: [250, 500, 1000],
+          message: 'the active Book type publication contains both works',
+        },
+      )
+      .toBe(ids.length);
+  } finally {
+    await pool.end();
+  }
+}
+
 async function browseBooks(readPath: string, route: string, selection?: BookSelection): Promise<ZonePageResponse> {
   const cursors = new Set<string>();
   let cursor: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const response = await readPage(readPath, { route }, 'alice', cursor, selection);
-    if (response.status !== 202) return payload(response, 200, `admitted Books ${route || 'home'}`);
+    if (response.status !== 202)
+      return payload(response, 200, `admitted Books ${route || 'home'} attempt ${attempt + 1}`);
     const progress = await payload<{ next: string }>(response, 202, 'native Books page preparation');
     expect(progress.next).toMatch(/^[A-Za-z0-9_-]{1,4864}$/);
     expect(cursors.has(progress.next), 'native page preparation advances').toBe(false);
@@ -263,6 +305,7 @@ nativeTest(
       'grant source access',
     );
 
+    await waitForBookPublication([work, sibling]);
     const nativeSection = await browseBooks(readPath, 'works');
     expect(nativeSection.zone).toMatchObject({ id: zone.id, revision: saved.zone.revision, visibility: 'private' });
     const plan = planReads(platformRegistry, nativeSection.document, { subject: null });

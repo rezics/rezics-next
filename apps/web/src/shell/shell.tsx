@@ -11,7 +11,6 @@ import {
   shellSignInHref,
 } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
-import { useFavoriteAdmission } from '../favorites/current';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
@@ -296,7 +295,7 @@ export function AccountMenu({
   const canOpenLibrary = useOperation('library_entry.list');
   const canOpenCollections = useOperation('collection.list');
   const canOpenFollowing = useOperation('follow.list');
-  const canOpenFavorites = useFavoriteAdmission('list') === 'available';
+  const canOpenFavorites = useOperation('content_favorite.list');
   useEffect(() => {
     if (session !== 'signed-in') return;
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));

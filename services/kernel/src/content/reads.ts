@@ -678,8 +678,8 @@ const fingerprint = (value: Chain | null) =>
   value &&
   JSON.stringify([signature(value.thread), ...value.posts.map(signature), value.revision && signature(value.revision)]);
 
-/** A withheld placeholder is authorized only by the current committed
- * moderation decision joined for this row's security revision. */
+/** Only a whole-Post hold on a previously published Post can supply a
+ * public placeholder. Both native row queries enforce the same condition. */
 function isCommittedWithheldReference(row: Row): boolean {
   return row.kind === 'post' && row.visibility === 'taken_down' && row.decision_id !== null;
 }
@@ -874,7 +874,7 @@ export function readResource(
           ((current.visibility === 'published' && !revisionPubliclyWithheld) ||
             bookEligible ||
             (privateWork !== undefined && protectedWorkMatches(privateWork, current, actor)) ||
-            (withheldReference && isCommittedWithheldReference(current) && current.visibility === 'taken_down')) &&
+            (withheldReference && !revisionPubliclyWithheld && isCommittedWithheldReference(current))) &&
             ((!tombstone && current.availability === 'available') || placeholder),
         );
       },
@@ -1227,7 +1227,7 @@ function contentFloor(
 ): boolean {
   return (
     ((row.visibility === 'published' && exactRestriction === null) ||
-      (withheldReference && isCommittedWithheldReference(row) && row.visibility === 'taken_down')) &&
+      (withheldReference && exactRestriction === null && isCommittedWithheldReference(row))) &&
     ((!tombstone && row.availability === 'available') || placeholder)
   );
 }

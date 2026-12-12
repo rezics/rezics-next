@@ -71,7 +71,7 @@ export function DiscussionPositionProvider({
   currentOwner.current = owner;
   const current = useRef(isCurrent);
   current.current = isCurrent;
-  const active = useRef<object | null>(null);
+  const active = useRef<AbortController | null>(null);
   const mounted = useRef(false);
 
   // Old callbacks may not dispatch with replaced credentials or restore retired results.
@@ -79,6 +79,7 @@ export function DiscussionPositionProvider({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      active.current?.abort();
       active.current = null;
     };
   }, [owner]);
@@ -94,7 +95,7 @@ export function DiscussionPositionProvider({
   async function load(intent?: PositionIntent, jump?: { href: string; from: string; expected: DiscussionPosition }) {
     if (!owner || active.current || !usable()) return;
     const { threadId, viewerId, csrfToken } = owner;
-    const attempt = {};
+    const attempt = new AbortController();
     active.current = attempt;
     const setState = (state: State) => setObservation({ owner, state });
     setState(jump ? { kind: 'ready', position: jump.expected, notice: 'checking' } : { kind: 'loading' });
@@ -107,6 +108,7 @@ export function DiscussionPositionProvider({
         return await accessDiscussionPosition({
           data: { threadId, viewerId, ...(operation ? { intent: operation } : {}) },
           headers: { 'X-CSRF-Token': csrfToken },
+          signal: attempt.signal,
         });
       } catch {
         return { kind: operation ? 'uncertain' : 'unavailable' };
@@ -114,10 +116,14 @@ export function DiscussionPositionProvider({
     }
 
     try {
-      let result = await request(intent);
+      const first = await request(intent);
       if (!stillCurrent()) return;
-      const confirmed = intent && result.kind === 'confirmed' ? intent : undefined;
-      if (confirmed) result = await request();
+      // A rate-limited retry cannot tell us whether the original save or clear was applied.
+      const retry = state.kind === 'uncertain' && state.intent === intent;
+      if (intent && (first.kind === 'uncertain' || (retry && first.kind === 'unavailable')))
+        return setState({ kind: 'uncertain', intent });
+      const confirmed = intent && first.kind === 'confirmed' ? intent : undefined;
+      const result = confirmed ? await request() : first;
       if (!stillCurrent()) return;
       if (result.kind === 'ready') {
         const position = result.position;
@@ -135,8 +141,6 @@ export function DiscussionPositionProvider({
         } else {
           setState({ kind: 'ready', position });
         }
-      } else if (result.kind === 'uncertain' && intent) {
-        setState({ kind: 'uncertain', intent });
       } else {
         setState({ kind: result.kind === 'denied' ? 'denied' : 'unavailable' });
       }

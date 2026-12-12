@@ -46,7 +46,7 @@ JOIN content.revision h ON h.route=i.route AND h.thread_id=p.thread_id
 LEFT JOIN content.post_revision_restriction rr ON rr.route=p.route AND rr.revision_id=p.head_revision_id
   AND rr.lifted_at IS NULL
 LEFT JOIN content.moderation_decision d ON d.route=p.route AND d.target_kind='post'
-  AND d.target_id=p.post_id AND d.security_revision=p.security_revision
+  AND d.target_id=p.post_id AND d.security_revision=p.takedown_revision AND d.revision_id IS NULL AND d.prior_visibility='published'
 WHERE i.kind IN ('post','opening','thread_post')
 UNION ALL
 SELECT 'revision', r.revision_id, r.thread_id, r.board_id, r.post_id, NULL::uuid,

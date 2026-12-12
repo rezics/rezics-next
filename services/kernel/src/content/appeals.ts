@@ -240,15 +240,19 @@ export async function resolveAppeal(
             authoritativeTimeValue(command.time),
           );
           if (restored) events.push(restored);
-        } else if (outcome === 'reverse')
-          await liftTakedown(
+        } else if (outcome === 'reverse') {
+          const source = reference.value!;
+          const restored = await liftTakedown(
             tx,
             {
-              target: { kind: reference.value!.target_kind as 'thread' | 'post', id: reference.value!.target_id },
-              ...(exactRevision ? { decisionId: reference.value!.decision_id } : {}),
+              target: { kind: source.target_kind as 'thread' | 'post', id: source.target_id },
+              decisionId: source.decision_id,
+              ...(source.revision_id === null ? {} : { revisionId: source.revision_id }),
             },
             { events },
           );
+          if (!restored && !exactRevision) throw new ProblemError('conflict');
+        }
         events.push(...(await applyDiscoveryMutation(tx, discovery)));
         events.push({ type: resolvedType, subject: id, data: { appealId: id, partyRoute: routeOf(actor.accountId)! } });
         return { value: { id }, events };

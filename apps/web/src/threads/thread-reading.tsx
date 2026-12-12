@@ -41,6 +41,7 @@ import { conversationPageModel } from './conversation-page-model';
 import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
+import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { useReplyLock } from './reply-lock';
 import { AuthorErasureEntry } from './author-erasure-entry';
@@ -373,7 +374,9 @@ export function ThreadReading({
       },
     } satisfies SlowModeVisitOwner;
   }, [replyTarget]);
-  const [replyPending, setReplyPending] = useState(false);
+  const [sendingReply, setReplyPending] = useState(false);
+  const [replyRefresh, setReplyRefresh] = useState<object>();
+  const replyPending = sendingReply || replyRefresh !== undefined;
   const branches = useMemo(() => conversationPageModel(thread.id, posts.posts), [thread.id, posts.posts]);
   const firstReply = pageCurrent
     ? branches.rows.find((row) => row.readable && row.id !== thread.firstPost.id)
@@ -513,14 +516,19 @@ export function ThreadReading({
     if (!isPageCallbackCurrent()) return;
     setPosts((current) => ({ ...current, posts: current.posts.map((item) => (item.id === post.id ? post : item)) }));
   }
-  async function refreshPage(reason?: ThreadPageRefreshReason) {
+  async function refreshReading(reason?: ThreadPageRefreshReason) {
     if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
     const scope = currentRefresh.current;
     const updated = await onPageRefresh(reason);
-    if (!mounted.current || currentRefresh.current !== scope || !isPageCallbackCurrent())
-      throw new Error('Thread reader changed');
+    if (!mounted.current) throw new Error('Thread reader changed');
     if (!updated) throw new Error('Current thread page unavailable');
-    setReading({ source: sourcePage, page: updated, redacted: false });
+    const current = currentRefresh.current === scope && isPageCallbackCurrent();
+    if (current) setReading({ source: sourcePage, page: updated, redacted: false });
+    return { updated, current };
+  }
+  async function refreshPage(reason?: ThreadPageRefreshReason) {
+    const { updated, current } = await refreshReading(reason);
+    if (!current) throw new Error('Thread reader changed');
     return updated;
   }
 
@@ -564,6 +572,48 @@ export function ThreadReading({
     () => void refreshPage().catch(() => {}),
   );
   const replyAvailable = replyAdvised && !replyLock.blocked;
+  // An unavailable lock lookup cannot turn an explicit page refusal into a sign-in invitation.
+  const guestReplyBlocked = replyLock.blocked || (
+    session === 'signed-out' &&
+    pageCurrent &&
+    page.composed?.viewer.kind === 'anonymous' &&
+    page.composed.currentness.actions === 'current' &&
+    page.composed.actions.state === 'current' &&
+    (page.composed.actions.reply.state === 'denied' || page.composed.actions.reply.state === 'withheld')
+  );
+  const replyReaderReady =
+    pageCurrent &&
+    observationMatches &&
+    !!currentPersonal?.viewerId &&
+    (readerSubject == null || readerSubject === currentPersonal.viewerId) &&
+    (page.viewerId === undefined || page.viewerId === currentPersonal.viewerId) &&
+    (!client || authorErasureSessionIsReady(answerSession, currentPersonal.viewerId));
+  const canSubmitReply = replyReaderReady && (replyAdvised || replyLock.blocked);
+  // An uncertain request keeps its sender, destination and payload. A refresh can replace
+  // the page ticket within that same visit, so only its admission and refusal listener move.
+  const writer = composer.current;
+  const replyOwner = useMemo(
+    () => ({}),
+    [writeVisit, writer, readerSubject, thread.kind, thread.boardId, thread.placeId, thread.firstPost.id],
+  );
+  const replyAccess = {
+    owner: replyOwner,
+    canSubmit: canSubmitReply,
+    current: () => replyReaderReady && observation.snapshot() === sessionRevision && isPageCallbackCurrent(),
+    refused: replyLock.refused,
+  };
+  const liveReply = useRef<typeof replyAccess | null>(null);
+  useLayoutEffect(() => {
+    liveReply.current = replyAccess;
+    return () => {
+      liveReply.current = null;
+    };
+  });
+  function currentReplyAccess() {
+    const latest = liveReply.current;
+    if (!latest || currentWriteVisit.current !== writeVisit || latest.owner !== replyOwner || !latest.current()) return;
+    return latest;
+  }
   const [replyFollowUp, setReplyFollowUp] = useState<object>();
   const [receipt, setReceipt] = useState<{ visit: object; viewer: string; postId: string }>();
   const createdId =
@@ -583,16 +633,27 @@ export function ThreadReading({
     createdId && (!createdRow || createdRow.availability === 'available')
       ? threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId)
       : undefined;
+  // A locally appended row can precede replacement of the page and its personal controls.
+  // Keep the next keyboard or touch selection out of that handoff without clearing the draft.
+  function refreshAfterReply() {
+    const pending = {};
+    setReplyRefresh(pending);
+    void refreshPage()
+      .catch(() => {})
+      .finally(() => {
+        if (mounted.current) setReplyRefresh((current) => (current === pending ? undefined : current));
+      });
+  }
   // A reply can finish before the same visit's replacement caller connects.
   useEffect(() => {
     if (replyFollowUp === undefined) return;
-    if (replyFollowUp !== writeVisit) {
+    if (replyFollowUp !== replyOwner) {
       setReplyFollowUp(undefined);
       return;
     }
     if (!pageCurrent || !isPageCallbackCurrent()) return;
     setReplyFollowUp(undefined);
-    void refreshPage().catch(() => {});
+    refreshAfterReply();
   });
   const answerOwner = useMemo(
     () =>
@@ -616,7 +677,21 @@ export function ThreadReading({
   const answerCommand = useAcceptedAnswerCommand(
     answerOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
-    async () => (await refreshPage()).acceptedAnswerSelection,
+    async () => {
+      const { updated, current } = await refreshReading();
+      // The route installs its new caller before the old callback resumes. Only the selection
+      // witness may cross this handoff. The new page must independently display that selection.
+      if (
+        !current &&
+        (currentWriteVisit.current !== writeVisit ||
+          observation.snapshot() !== sessionRevision ||
+          updated.thread.id !== thread.id ||
+          !answerViewer ||
+          updated.viewerId !== answerViewer)
+      )
+        throw new Error('Thread reader changed');
+      return updated.acceptedAnswerSelection;
+    },
   );
   const answerFeedbackAtReply = posts.posts.some(
     (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
@@ -634,7 +709,8 @@ export function ThreadReading({
         {m.thread_answer_clear()}
       </Button>
     ) : null;
-  const canFocusReply = pageCurrent && !!currentPersonal && replyAvailable && !replyPending;
+  const quoteReplyRef = useRef<ReplyQuoteReceiver | null>(null);
+  const canFocusReply = replyReaderReady && replyAvailable && !replyPending;
   const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
   useEffect(() => {
     if (location.hash.replace(/^#/, '') !== 'reply') {
@@ -742,7 +818,15 @@ export function ThreadReading({
                 pollReturn={pollReturn}
                 subjectReturn={subjectReturn}
                 scope={branchScope}
-                findKey={JSON.stringify([thread.id, cursor, linkedPost, getLocale(), session, readerSubject, sessionRevision])}
+                findKey={JSON.stringify([
+                  thread.id,
+                  cursor,
+                  linkedPost,
+                  getLocale(),
+                  session,
+                  readerSubject,
+                  sessionRevision,
+                ])}
                 current={pageCurrent}
                 placeReturn={placeReturn}
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
@@ -835,10 +919,27 @@ export function ThreadReading({
                       replyParents={replyParents}
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
-                      replyUnavailable={replyLock.blocked}
+                      replyUnavailable={guestReplyBlocked}
                       onReply={() => {
                         if (replyAvailable) selectReplyParent(post.id);
                       }}
+                      onQuoteReply={
+                        canFocusReply && currentPersonal?.viewerId && row.readable
+                          ? (quote) => {
+                              if (
+                                !isPageCallbackCurrent() ||
+                                currentWriteVisit.current !== writeVisit ||
+                                observation.snapshot() !== sessionRevision ||
+                                replyTargetRef.current !== replyTarget
+                              )
+                                return false;
+                              if (!quoteReplyRef.current?.(quote)) return false;
+                              // The first citation can start a targeted reply. Further citations never redirect it.
+                              selectReplyParent(replyTarget.parentId ?? post.id);
+                              return true;
+                            }
+                          : undefined
+                      }
                       acceptedAnswerAction={
                         answerOwner && reply && !alreadyAccepted ? (
                           <Button
@@ -907,11 +1008,7 @@ export function ThreadReading({
             ) : null}
           </section>
           {replyLink && createdId ? (
-            <div
-              role="status"
-              data-slot="thread-reply-receipt"
-              className="flex flex-wrap items-center gap-2 text-sm"
-            >
+            <div role="status" data-slot="thread-reply-receipt" className="flex flex-wrap items-center gap-2 text-sm">
               <a
                 href={replyLink}
                 className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
@@ -921,8 +1018,13 @@ export function ThreadReading({
                     return;
                   }
                   if (
-                    !onNextPage || event.defaultPrevented || event.button !== 0 ||
-                    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                    !onNextPage ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey
                   )
                     return;
                   event.preventDefault();
@@ -948,6 +1050,7 @@ export function ThreadReading({
           {composer.current ? (
             <section
               id="reply"
+              aria-busy={replyRefresh !== undefined}
               aria-label={m.thread_reply_label()}
               className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
               hidden={!currentPersonal || !pageCurrent}
@@ -960,8 +1063,9 @@ export function ThreadReading({
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
                   initialKey={composer.current.initialKey}
+                  quoteReplyRef={quoteReplyRef}
                   canStart={replyAvailable}
-                  canSubmit={pageCurrent && (replyAdvised || replyLock.blocked) && currentPersonal !== undefined}
+                  canSubmit={canSubmitReply}
                   slowModeAdvice={
                     page.composed
                       ? page.composed.currentness.slowMode === 'current' && observationMatches
@@ -982,7 +1086,7 @@ export function ThreadReading({
                   onPendingChange={setReplyPending}
                   onCancel={() => selectReplyParent(null)}
                   onSubmit={async ({ body, idempotencyKey, mediaIds, parentId }) => {
-                    if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
+                    if (!currentReplyAccess()?.canSubmit) throw new Error('Thread reader changed');
                     const result = await replyToThread({
                       data: {
                         threadId: thread.id,
@@ -994,18 +1098,28 @@ export function ThreadReading({
                       headers: csrfHeaders(),
                       fetch: draftFetch(body),
                     });
-                    if (!result.ok && result.reason === 'thread-locked') replyLock.refused();
+                    if (!result.ok && result.reason === 'thread-locked') currentReplyAccess()?.refused();
                     return result.ok ? { ok: true as const, value: result.post } : result;
                   }}
                   onSuccess={(post) => {
-                    if (currentWriteVisit.current !== writeVisit || post.threadId !== thread.id) return;
-                    if (currentPersonal?.viewerId && post.availability === 'available' && post.authorId === currentPersonal.viewerId)
+                    if (
+                      currentWriteVisit.current !== writeVisit ||
+                      liveReply.current?.owner !== replyOwner ||
+                      observation.snapshot() !== sessionRevision ||
+                      post.threadId !== thread.id
+                    )
+                      return;
+                    if (
+                      currentPersonal?.viewerId &&
+                      post.availability === 'available' &&
+                      post.authorId === currentPersonal.viewerId
+                    )
                       setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
-                    if (!isPageCallbackCurrent()) {
+                    setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
+                    if (!isPageCallbackCurrent() || !currentReplyAccess()) {
                       // A previous reply's refresh can replace the reader while this reply is in flight.
                       // Use a fresh read from the same visit instead of displaying a retired response body.
-                      setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
-                      setReplyFollowUp(writeVisit);
+                      setReplyFollowUp(replyOwner);
                       return;
                     }
                     // Only a final, unfilled window can plausibly contain the newly appended reply.
@@ -1015,14 +1129,13 @@ export function ThreadReading({
                         return current;
                       return { ...current, posts: [...current.posts, post] };
                     });
-                    setReplyTarget((current) => ({ ...current, parentId: null }));
-                    if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
+                    if (isPageCallbackCurrent()) refreshAfterReply();
                   }}
                 />
               </SlowModePortProvider>
             </section>
           ) : null}
-          {currentPersonal || replyLock.blocked ? null : session === 'signed-out' ? (
+          {currentPersonal || guestReplyBlocked ? null : session === 'signed-out' ? (
             <div className="border-t py-4">{signedOut}</div>
           ) : (
             <p role="status" className="px-1 text-sm text-muted-foreground">

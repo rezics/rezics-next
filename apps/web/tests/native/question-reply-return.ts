@@ -18,7 +18,7 @@ import type { NativeWebStack } from './stack.ts';
 export type QuestionJourneyInput = {
   activate: ThreadRowActivate;
   touch: boolean;
-  typeText: (locator: Locator, text: string) => Promise<void>;
+  typeText: (locator: Locator, text: string, phase?: (phase: string) => void) => Promise<void>;
 };
 type Question = {
   threadId: string;
@@ -33,38 +33,47 @@ const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ s
 const replyRow = (page: Page, id: string) => page.locator(`[id="post-${id}"]`);
 const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
 
-async function waitForReplySubmission(
+async function waitForSubmission(
   stack: NativeWebStack,
   path: string,
   offset: number,
   stage: (operation: string) => void,
+  method: 'POST' | 'PUT' = 'POST',
+  expectedStatus = method === 'POST' ? 201 : 204,
 ) {
+  const operation = method.toLowerCase();
   const deadline = performance.now() + 30_000;
   let sampled = false;
-  let observedPost = false;
+  let observedWrite = false;
   do {
     const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
     if (requests) {
       sampled = true;
       const writes = requests
         .slice(offset)
-        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === path);
+        .filter(({ fixtureRequest, method: verb, url }) => !fixtureRequest && verb === method && url === path);
       if (writes.length > 1) {
-        stage('native-post-duplicated');
-        throw new Error('The reply dispatched more than one native POST');
+        stage(`native-${operation}-duplicated`);
+        throw new Error(`The command dispatched more than one native ${method}`);
       }
       const [write] = writes;
-      observedPost ||= write !== undefined;
+      observedWrite ||= write !== undefined;
       if (write?.responseStatus !== undefined) {
-        stage(`native-post-http-${write.responseStatus}`);
-        if (write.responseStatus !== 201) throw new Error('Kernel did not accept the mounted reply');
+        stage(`native-${operation}-http-${write.responseStatus}`);
+        if (write.responseStatus !== expectedStatus) throw new Error('Kernel did not accept the command');
         return;
       }
     }
     await Bun.sleep(250);
   } while (performance.now() < deadline);
-  stage(observedPost ? 'native-post-pending' : sampled ? 'native-post-unobserved' : 'native-observation-unavailable');
-  throw new Error('The mounted reply did not return a native receipt before the deadline');
+  stage(
+    observedWrite
+      ? `native-${operation}-pending`
+      : sampled
+        ? `native-${operation}-unobserved`
+        : 'native-observation-unavailable',
+  );
+  throw new Error('The command did not return a native receipt before the deadline');
 }
 
 async function readAnsweredBoardEvidence(
@@ -177,21 +186,25 @@ export async function answerQuestionAndReturn({
     mark('open-exact-parent');
     await activate(replyRow(responder, openingPostId).getByRole('button', { name: 'Reply to this post', exact: true }));
     const composer = responder.getByRole('region', { name: 'Reply', exact: true });
-    await composer
-      .getByText(`Board, thread, or reply: ${openingPostId}`, { exact: true })
-      .waitFor({ state: 'visible' });
+    mark('confirm-exact-parent');
+    const parent = composer.locator(`[data-slot="reply-context"] a[href="#post-${openingPostId}"]`);
+    await expect(parent).toBeVisible();
+    await expect(parent).toHaveAccessibleName('In reply to a post');
+    await expect(composer.locator('[data-slot="conversation-composer"] > header')).toContainText(openingPostId);
     mark('type-in-mounted-editor');
     const editor = composer.locator(
       '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
     );
-    await typeText(editor, text);
+    await expect(composer).toHaveAttribute('aria-busy', 'false');
+    await typeText(editor, text, mark);
+    mark('verify-exact-editor-text');
     await expect(editor).toHaveText(text);
     mark('capture-native-baseline');
     const offset = (await stack.sampleKernelRequests()).length;
     mark('activate-send');
     await activate(composer.getByRole('button', { name: 'Send', exact: true }));
     mark('await-native-post');
-    await waitForReplySubmission(stack, postsPath, offset, mark);
+    await waitForSubmission(stack, postsPath, offset, mark);
     mark('read-current-native-post');
     const current = await readReply(text, (status) => mark(`read-current-native-post-http-${status}`));
     mark('show-exact-post');
@@ -225,12 +238,30 @@ export async function answerQuestionAndReturn({
   const confirmation = asker.getByRole('status').and(asker.locator('[data-slot="thread-answer-confirmation"]'));
   await expect(confirmation).toBeEmpty();
   const liveRegion = await confirmation.elementHandle();
+  const beforeSelection = (await stack.sampleKernelRequests()).length;
   await activate(replyRow(asker, reply.id).getByRole('button', { name: 'Accept as answer', exact: true }));
+  stage('answer-await-native-selection');
+  await waitForSubmission(stack, `/v1/threads/${threadId}/accepted-answer`, beforeSelection, stage, 'PUT');
   stage('announce-confirmed-answer');
-  await expect(confirmation).toHaveText('Answer accepted.');
+  try {
+    await expect(confirmation).toHaveText('Answer accepted.', { timeout: 30_000 });
+  } catch (error) {
+    const samples = await settledWithin(stack.sampleKernelRequests(), 2_000);
+    const read = samples
+      ?.slice(beforeSelection)
+      .findLast(
+        ({ method, url, fixtureRequest }) =>
+          !fixtureRequest && method === 'GET' && url === `/v1/threads/${threadId}/accepted-answer`,
+      );
+    const card = await acceptedCard(asker).isVisible();
+    stage(`answer-confirmation-read-${read?.responseStatus ?? 'absent'}-card-${card ? 'shown' : 'absent'}`);
+    throw error;
+  }
+  stage('answer-same-live-region');
   if (!(await confirmation.evaluate((node, original) => node === original, liveRegion)))
     throw new Error('Acceptance replaced the live region instead of announcing in the mounted status');
   await liveRegion.dispose();
+  stage('answer-link-exact-revision');
   const exactRevisionPath = `/en/posts/${reply.id}/revisions/${reply.revisionId}`;
   const chosenLink = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   const chosen = new URL((await chosenLink.getAttribute('href')) ?? '/', asker.url());
@@ -238,20 +269,39 @@ export async function answerQuestionAndReturn({
 
   stage('B edits the selected Post without changing its Post ID');
   const originalRow = replyRow(responder, reply.id);
-  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }));
+  const editStage = (phase: string) => stage(`edit-selected-${phase}`);
+  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }), (phase) =>
+    editStage(`open-actions-${phase}`),
+  );
   const editMenuItem = responder.getByRole('menuitem', { name: 'Edit', exact: true });
   const editSheetButton = responder
     .getByRole('dialog', { name: 'More actions', exact: true })
     .getByRole('button', { name: 'Edit', exact: true });
-  await activate(editMenuItem.or(editSheetButton));
-  await typeText(originalRow.locator('.ProseMirror[contenteditable="true"]'), edited);
-  await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }));
+  const editAction = editMenuItem.or(editSheetButton);
+  await activate(editAction, (phase) => editStage(`choose-edit-${phase}`));
+  editStage('dismiss-actions');
+  await expect(editAction).toBeHidden();
+  const editBody = originalRow.locator('.thread-post-editor .ProseMirror[contenteditable="true"]');
+  await typeText(editBody, edited, editStage);
+  editStage('check-text');
+  await expect(editBody).toHaveText(edited);
+  const beforeEdit = (await stack.sampleKernelRequests()).length;
+  await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }), (phase) =>
+    editStage(`save-${phase}`),
+  );
+  editStage('await-revision');
+  await waitForSubmission(stack, `/v1/posts/${reply.id}/revisions`, beforeEdit, editStage, 'POST', 200);
+  editStage('render-revision');
   const renderedEdit = originalRow.locator('.post-reading-body').getByText(edited, { exact: true });
   const completeEdit = originalRow.getByRole('button', { name: 'Complete and return', exact: true });
   await renderedEdit.or(completeEdit).first().waitFor();
-  if (!(await renderedEdit.isVisible())) await activate(completeEdit);
+  if (!(await renderedEdit.isVisible())) {
+    await activate(completeEdit, (phase) => editStage(`return-${phase}`));
+  }
+  editStage('check-edited-post');
   await renderedEdit.waitFor();
-  const current = await readReply(edited);
+  editStage('read-edited-post');
+  const current = await readReply(edited, (status) => editStage(`read-http-${status}`));
   if (current.id !== reply.id || current.revisionId === reply.revisionId)
     throw new Error('The edit did not produce a new revision on the selected Post');
 

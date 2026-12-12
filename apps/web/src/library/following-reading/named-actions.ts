@@ -4,10 +4,8 @@ import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import { operationIsAdmitted } from '../../kernel/exposure';
-import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { readFollowedRealm } from './mixed-reader';
+import { mixedCredential, mixedSourceReads, readerDenied, readFollowedRealm } from './mixed-reader';
 import { inventory, listRequest, type NamedResult } from './named-lists';
 
 export const accessNamedLists = createServerFn({ method: 'POST' })
@@ -16,10 +14,9 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     const { reader, locale, operation } = data;
-    if ((requestLocale(request) ?? 'en') !== locale || (await prepareSession(request, env as Partial<SessionEnv>)))
-      return { kind: 'denied' };
-    const credential = viewerCredential(request);
-    if (!credential || sessionSubject(request) !== reader) return { kind: 'denied' };
+    if ((requestLocale(request) ?? 'en') !== locale) return { kind: 'denied' };
+    const credential = await mixedCredential(request, env as Partial<SessionEnv>, reader);
+    if (!credential) return { kind: 'denied' };
     const { readAdmittedResult } = await import('../../kernel/exposure');
     const { state, admitted: allowed } = await readAdmittedResult(credential);
     if (state === 'unavailable') return { kind: 'unavailable' };
@@ -28,15 +25,15 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
     const client = kernelClient(locale, credential);
     const endpoint = client.me['discussion-lists'];
     const fetch = { cache: 'no-store', redirect: 'manual', signal: request.signal } as const;
-    const followed = (id: string) =>
-      readWithin((signal) => readFollowedRealm(client, reader, id, signal), request.signal, 5000);
+    const read = mixedSourceReads(request.signal);
+    const followed = (id: string) => read((signal) => readFollowedRealm(client, reader, id, signal));
     let submitted = false;
     try {
       if (operation.kind === 'write') {
         const { key, ...body } = operation.intent;
         // A removed or unfollowed source must never prevent deletion of a private list.
         if (body.list) {
-          const current = await Promise.all(body.list.realmIds.map((id) => followed(id).catch(() => null)));
+          const current = await Promise.all(body.list.realmIds.map(followed));
           // Return only positions within the reader's own submitted selection, never a withheld identity.
           const withdrawn = current.flatMap((source, index) => (source ? [] : [index]));
           if (withdrawn.length) return { kind: 'unavailable', withdrawn };
@@ -74,7 +71,7 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
       const sources = await Promise.all(
         selected.sources.map(async (source) => {
           if (source.state === 'unavailable') return source;
-          const current = await followed(source.id).catch(() => null);
+          const current = await followed(source.id);
           request.signal.throwIfAborted();
           return current?.title === source.title ? source : ({ state: 'unavailable' } as const);
         }),
@@ -82,7 +79,8 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
       const ids = sources.flatMap((source) => (source.state === 'available' ? [source.id] : []));
       if (new Set(ids).size !== ids.length) return { kind: 'unavailable' };
       return { kind: 'ready', value: { items, selected: { ...selected, sources } } };
-    } catch {
+    } catch (error) {
+      if (readerDenied(error)) return { kind: 'denied' };
       return { kind: submitted ? 'uncertain' : 'unavailable' };
     }
   });
