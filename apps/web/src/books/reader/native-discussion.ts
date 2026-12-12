@@ -12,6 +12,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../../session/
 import { loadSubject, subjectUrlForView } from '../../subject/load-subject';
 import { readHostedDiscovery } from './discovery';
 import { createHostedCatalogueApi, hostedId } from './native-api';
+import { nativeBookSelection } from './languages';
 import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
 import { hostedBookViewerSchema, nativeBookChapterAddressSchema } from './native-read';
 import { samePublication, sameSelection } from './source';
@@ -81,17 +82,14 @@ export const resolveNativeHostedBookDiscussion = createServerFn({ method: 'GET' 
       // Omitting revisionId reads the still-current publication. The exact target selectors check fresh Content Access.
       const current = await api.metadata(publication.id, selection.occurrenceId, {
         kind: 'publication',
-        ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
-        targetPostId: selection.body.postId,
-        targetRevisionId: selection.body.revisionId,
-        targetSha256: selection.body.sha256,
+        ...nativeBookSelection(selection),
       });
       if (current.state !== 'ready' || current.value.occurrence.availability !== 'available') return unavailable;
       const admittedPublication = bookPublicationFromNative(current.value);
       if (
         !admittedPublication ||
         !samePublication(publication, admittedPublication) ||
-        !sameSelection(selection, bookSelectionFromNative(current.value.occurrence))
+        !sameSelection(selection, bookSelectionFromNative(current.value.occurrence, publication.id))
       )
         return unavailable;
       signal.throwIfAborted();

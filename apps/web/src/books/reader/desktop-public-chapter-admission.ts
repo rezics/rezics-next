@@ -1,39 +1,12 @@
-import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import type { Locale } from '../../paraglide/runtime.js';
-import { parseSearch } from '../../router-search';
-import { hostedBookHref, hostedBookVisitSchema } from './address';
+import { parseCanonicalChapterHref } from './address';
 import type { HostedCatalogueApi } from './native-api';
 import { observeHostedBookVisit } from './visit';
 
 export const desktopPublicChapterAdmissionPath = '/_desktop/public-book-chapter';
 
 type AnonymousReader = (locale: Locale, signal: AbortSignal) => HostedCatalogueApi | undefined;
-
-function exactChapterAddress(href: string) {
-  if (href.length > 1024 || !href.startsWith('/')) return;
-  let address: URL;
-  try {
-    address = new URL(href, 'https://desktop.invalid');
-  } catch {
-    return;
-  }
-  const [, locale, , catalogueId] = address.pathname.split('/');
-  const parsed = v.safeParse(hostedBookVisitSchema, { catalogueId, locale, search: parseSearch(address.search) });
-  if (!parsed.success) return;
-  const { view, release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = parsed.output.search;
-  if (view !== 'chapter' || !release || !occurrence || !bodyPost || !bodyRevision || !bodySha256) return;
-  const canonical = hostedBookHref(parsed.output.catalogueId, parsed.output.locale, {
-    view,
-    release,
-    occurrence,
-    bodyPost,
-    bodyRevision,
-    bodySha256,
-    ...(bodyLanguage ? { bodyLanguage } : {}),
-  });
-  if (href === canonical) return parsed.output;
-}
 
 /** Check the shared reader's exact publication admission without fetching a chapter body. */
 export async function desktopPublicChapterAdmission(request: Request, anonymousReader: AnonymousReader) {
@@ -46,7 +19,7 @@ export async function desktopPublicChapterAdmission(request: Request, anonymousR
   const href = url.searchParams.get('href');
   if (url.pathname !== desktopPublicChapterAdmissionPath || url.searchParams.size !== 1 || !href)
     return new Response(null, { status: 404, headers });
-  const address = exactChapterAddress(href);
+  const address = parseCanonicalChapterHref(href)?.input;
   if (!address) return new Response(null, { status: 404, headers });
 
   const classified = (status: 204 | 404) => {

@@ -7,23 +7,12 @@ import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
-import { parseSearch } from '../../router-search';
-import { hostedBookHref, hostedBookVisitSchema, type HostedBookVisitInput } from './address';
+import { exactChapter, hostedBookHref, parseCanonicalChapterHref, type HostedBookVisitInput } from './address';
 import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
 import { HostedBookReader } from './hosted-book-reader';
 import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
 import type { BookPage } from './source';
-
-type ExactChapter = {
-  release: string;
-  occurrence: string;
-  bodyPost: string;
-  bodyRevision: string;
-  bodySha256: string;
-  bodyLanguage?: string;
-  view: 'chapter';
-};
 
 type NativeOfflineBookBridge = {
   readExactChapter(input: { href: string }): Promise<unknown>;
@@ -68,26 +57,8 @@ export function notifyOfflineBookChange(change: OfflineBookChange) {
   offlineBookListeners.forEach((listener) => listener(change));
 }
 
-export function offlineChapterSelection(input: HostedBookVisitInput): ExactChapter | undefined {
-  const { view, release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = input.search;
-  if (
-    (view !== undefined && view !== 'chapter') ||
-    !release ||
-    !occurrence ||
-    !bodyPost ||
-    !bodyRevision ||
-    !bodySha256
-  )
-    return;
-  return {
-    view: 'chapter',
-    release,
-    occurrence,
-    bodyPost,
-    bodyRevision,
-    bodySha256,
-    ...(bodyLanguage ? { bodyLanguage } : {}),
-  };
+export function offlineChapterSelection(input: HostedBookVisitInput) {
+  if (input.search.bodyDocument !== input.catalogueId) return exactChapter(input.search)?.search;
 }
 
 export function offlineChapterHref(input: HostedBookVisitInput): string | undefined {
@@ -105,26 +76,13 @@ const downloadedChaptersSchema = v.strictObject({
 });
 export type DownloadedChapter = v.InferOutput<typeof downloadedChapterSchema>;
 
-function isExactDownloadHref(href: string) {
-  const query = href.indexOf('?');
-  if (query < 0) return false;
-  const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(href.slice(0, query));
-  if (!path) return false;
-  const visit = v.safeParse(hostedBookVisitSchema, {
-    locale: path[1],
-    catalogueId: path[2],
-    search: parseSearch(href.slice(query)),
-  });
-  return visit.success && offlineChapterHref(visit.output) === href;
-}
-
 export function readDownloadedChapters(value: unknown): DownloadedChapter[] | undefined {
   const result = v.safeParse(downloadedChaptersSchema, value, { abortEarly: true, abortPipeEarly: true });
   if (!result.success) return;
   const { chapters } = result.output;
   const addresses = new Set<string>();
   for (const { href } of chapters) {
-    if (addresses.has(href) || !isExactDownloadHref(href)) return;
+    if (addresses.has(href) || !parseCanonicalChapterHref(href)) return;
     addresses.add(href);
   }
   return chapters;

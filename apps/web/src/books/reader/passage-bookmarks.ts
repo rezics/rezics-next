@@ -1,5 +1,6 @@
 import * as v from 'valibot';
-import { checkpointAddressSchema } from './checkpoint-api';
+import { nativeBodyTarget } from './languages';
+import { readingAddressSchema, sameReadingTarget } from './checkpoint-api';
 import { hostedId } from './native-api';
 import type { BookChapterPage } from './source';
 
@@ -9,11 +10,8 @@ export const passageBookmarkPosition = v.strictObject({
   blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   offset: v.literal(0),
 });
-export const passageBookmarkChapter = v.omit(checkpointAddressSchema, ['documentPosition']);
-export const passageBookmarkAddress = v.strictObject({
-  ...passageBookmarkChapter.entries,
-  documentPosition: passageBookmarkPosition,
-});
+export const passageBookmarkChapter = readingAddressSchema({});
+export const passageBookmarkAddress = readingAddressSchema({ documentPosition: passageBookmarkPosition });
 const item = v.strictObject({ id: hostedId, name: passageBookmarkName, address: passageBookmarkAddress });
 const list = v.strictObject({ state: v.literal('ready'), rows: v.pipe(v.array(item), v.maxLength(32)) });
 
@@ -29,9 +27,7 @@ export function passageBookmarkChapterOf(page: BookChapterPage): PassageBookmark
     publicationRevisionId: publication.releaseRevisionId,
     occurrenceId: selection.occurrenceId,
     ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
-    targetPostId: selection.body.postId,
-    targetRevisionId: selection.body.revisionId,
-    targetSha256: selection.body.sha256,
+    ...nativeBodyTarget(selection.body),
   };
 }
 
@@ -50,8 +46,6 @@ export function readChapterPassageBookmarks(input: unknown, chapter: PassageBook
     ({ address }) =>
       address.occurrenceId === chapter.occurrenceId &&
       (address.bodyLanguage === undefined || address.bodyLanguage === chapter.bodyLanguage) &&
-      address.targetPostId === chapter.targetPostId &&
-      address.targetRevisionId === chapter.targetRevisionId &&
-      address.targetSha256 === chapter.targetSha256,
+      sameReadingTarget(address, chapter),
   );
 }

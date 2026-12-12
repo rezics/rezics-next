@@ -1,6 +1,12 @@
 import type { DocumentSnapshot } from '@rezics/document';
-import { hostedBookHref } from '../books/reader/address';
-import type { HostedCatalogueApi, HostedMetadata } from '../books/reader/native-api';
+import { bodySearch, hostedBookHref } from '../books/reader/address';
+import { nativeBookSelection } from '../books/reader/languages';
+import {
+  chapterTargetInBook,
+  sameHostedTarget,
+  type HostedCatalogueApi,
+  type HostedMetadata,
+} from '../books/reader/native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from '../books/reader/native-mapper';
 import type { Locale } from '../paraglide/runtime';
 import type { NarrataEdition, NarrataLanguage } from './book';
@@ -10,22 +16,23 @@ export type NativeNarrataContent =
   | { status: 'document'; revision: string; document: DocumentSnapshot }
   | { status: 'ok'; revision: string; payload: { text: string }; href?: string };
 
-function matchingChapter(
+function admittedChapter(
   value: HostedMetadata,
   binding: NarrataEdition,
   occurrenceId: string,
   sourceRevision: string | null,
 ) {
   const row = value.occurrence;
-  return (
-    value.kind === 'publication' &&
+  return value.kind === 'publication' &&
     value.revisionId === binding.release &&
     value.catalogueId === binding.catalogueId &&
     value.sourceRevisionId === sourceRevision &&
     row.occurrenceId === occurrenceId &&
     row.kind === 'chapter' &&
-    row.availability === 'available'
-  );
+    row.availability === 'available' &&
+    chapterTargetInBook(row.target, binding.catalogueId)
+    ? row
+    : null;
 }
 
 export function nativeNarrataContent(
@@ -45,10 +52,7 @@ export function nativeNarrataContent(
     const occurrenceId = chapters.get(key);
     if (!occurrenceId) return null;
     const metadata = await api.metadata(catalogueId, occurrenceId, selection);
-    if (metadata.state !== 'ready' || !matchingChapter(metadata.value, binding, occurrenceId, sourceRevision))
-      return null;
-    const row = metadata.value.occurrence;
-    return row.kind === 'chapter' && row.availability === 'available' ? row : null;
+    return metadata.state === 'ready' ? admittedChapter(metadata.value, binding, occurrenceId, sourceRevision) : null;
   }
 
   return {
@@ -63,7 +67,7 @@ export function nativeNarrataContent(
       }
       const row = await readChapter(kind === 'body' ? key : key.slice('chapter.'.length));
       if (!row) return unavailable;
-      const address = bookSelectionFromNative(row);
+      const address = bookSelectionFromNative(row, catalogueId);
       if (!address) return unavailable;
       const { occurrenceId, target, selectedLanguage } = row;
       if (kind === 'label') {
@@ -77,22 +81,19 @@ export function nativeNarrataContent(
             occurrence: occurrenceId,
             language,
             bodyLanguage: selectedLanguage ?? undefined,
-            bodyPost: target.postId,
-            bodyRevision: target.revisionId,
-            bodySha256: target.sha256,
+            ...bodySearch(address.body),
           }),
         };
       }
       if (!api.body) return unavailable;
       const body = await api.body(catalogueId, occurrenceId, {
-        ...selection,
-        ...(selectedLanguage ? { language: selectedLanguage } : {}),
-        targetPostId: target.postId,
-        targetRevisionId: target.revisionId,
-        targetSha256: target.sha256,
+        kind: 'publication',
+        revisionId: release,
+        ...nativeBookSelection(address),
       });
-      if (body.state !== 'ready' || !matchingChapter(body.value, binding, occurrenceId, sourceRevision))
-        return unavailable;
+      if (body.state !== 'ready') return unavailable;
+      const resolved = admittedChapter(body.value, binding, occurrenceId, sourceRevision);
+      if (!resolved || !sameHostedTarget(target, resolved.target)) return unavailable;
       const document = await decodeHostedBookDocument(body.value, address);
       return document ? { status: 'document', revision: target.revisionId, document } : unavailable;
     },

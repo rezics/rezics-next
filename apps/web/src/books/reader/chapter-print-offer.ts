@@ -1,9 +1,8 @@
 import * as v from 'valibot';
 import type { Locale } from '../../paraglide/runtime.js';
-import { parseSearch } from '../../router-search';
-import { hostedBookHref, hostedBookVisitSchema } from './address';
+import { parseCanonicalChapterHref } from './address';
 import { hostedId } from './native-api';
-import { sameSelection, type BookAddress, type BookSelection } from './source';
+import { sameSelection, type BookAddress } from './source';
 
 export const chapterPrintPath = '/api/book-chapter-print';
 
@@ -20,27 +19,14 @@ export function chapterPrintOffer(raw: string | undefined) {
   if (!raw || raw.length > 4096) return;
   try {
     const offer = v.parse(offerSchema, JSON.parse(raw));
-    const address = new URL(offer.href, 'https://book-print.invalid');
-    const [, locale, , catalogueId] = address.pathname.split('/');
-    const parsed = v.parse(hostedBookVisitSchema, { catalogueId, locale, search: parseSearch(address.search) });
-    const { view, release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = parsed.search;
-    if (view !== 'chapter' || !release || !occurrence || !bodyPost || !bodyRevision || !bodySha256) return;
-    const href = hostedBookHref(parsed.catalogueId, parsed.locale, {
-      view,
+    const chapter = parseCanonicalChapterHref(offer.href);
+    if (!chapter) return;
+    const {
+      input: { catalogueId, locale },
       release,
-      occurrence,
-      bodyPost,
-      bodyRevision,
-      bodySha256,
-      ...(bodyLanguage ? { bodyLanguage } : {}),
-    });
-    if (offer.href !== href) return;
-    const selection: BookSelection = {
-      occurrenceId: occurrence,
-      body: { postId: bodyPost, revisionId: bodyRevision, sha256: bodySha256 },
-      ...(bodyLanguage ? { bodyLanguage } : {}),
-    };
-    return { ...offer, catalogueId: parsed.catalogueId, locale: parsed.locale, release, selection };
+      selection,
+    } = chapter;
+    return { ...offer, catalogueId, locale, release, selection };
   } catch {
     return;
   }

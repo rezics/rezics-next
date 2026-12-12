@@ -18,7 +18,10 @@ export type BookPublication = Readonly<{
   /** Native publication revision, distinct from its source structure. Required by the native adapter. */
   releaseRevisionId?: string;
 }>;
-export type BookBodySelection = Readonly<{ postId: string; revisionId: string; sha256: string }>;
+/** The publication supplies the catalogue for a chapter document. Posts keep their original identity. */
+export type BookBodySelection = Readonly<
+  ({ postId: string } | { documentId: string }) & { revisionId: string; sha256: string }
+>;
 export type BookSelection = Readonly<{ occurrenceId: string; body: BookBodySelection; bodyLanguage?: string }>;
 export type BookChapterAddress = Readonly<{
   kind: 'chapter';
@@ -132,14 +135,17 @@ export function samePublication(a: BookPublication, b: BookPublication) {
     a.id === b.id && a.structureRevisionId === b.structureRevisionId && a.releaseRevisionId === b.releaseRevisionId
   );
 }
+export function sameBookBody(a: BookBodySelection, b: BookBodySelection) {
+  return (
+    a.revisionId === b.revisionId &&
+    a.sha256 === b.sha256 &&
+    ('documentId' in a ? 'documentId' in b && a.documentId === b.documentId : 'postId' in b && a.postId === b.postId)
+  );
+}
 export function sameSelection(a: BookSelection | null, b: BookSelection | null) {
   return a === null || b === null
     ? a === b
-    : a.occurrenceId === b.occurrenceId &&
-        a.bodyLanguage === b.bodyLanguage &&
-        a.body.postId === b.body.postId &&
-        a.body.revisionId === b.body.revisionId &&
-        a.body.sha256 === b.body.sha256;
+    : a.occurrenceId === b.occurrenceId && a.bodyLanguage === b.bodyLanguage && sameBookBody(a.body, b.body);
 }
 export function sameBookAddress(a: BookAddress, b: BookAddress): boolean {
   if (
@@ -156,7 +162,7 @@ export function sameBookAddress(a: BookAddress, b: BookAddress): boolean {
 /** Keep untrusted host coordinates bounded before dispatch; native IDs retain their own grammar. */
 export function bookAddressWithinBounds(address: BookAddress): boolean {
   if (!bookLanguagePreferenceWithinBounds(address.languagePreference)) return false;
-  const identity = (value: string) => value.length > 0 && value.length <= 1024;
+  const identity = (value: string) => typeof value === 'string' && value.length > 0 && value.length <= 1024;
   if (!identity(address.publication.id) || !identity(address.publication.structureRevisionId)) return false;
   if (address.publication.releaseRevisionId !== undefined && !identity(address.publication.releaseRevisionId))
     return false;
@@ -166,7 +172,11 @@ export function bookAddressWithinBounds(address: BookAddress): boolean {
     ((selection.bodyLanguage !== undefined &&
       !bookLanguagePreferenceWithinBounds({ language: selection.bodyLanguage, preferredLanguages: [] })) ||
       !identity(selection.occurrenceId) ||
-      !identity(selection.body.postId) ||
+      ('documentId' in selection.body
+        ? 'postId' in selection.body ||
+          !identity(selection.body.documentId) ||
+          selection.body.documentId === address.publication.id
+        : !identity(selection.body.postId)) ||
       !identity(selection.body.revisionId) ||
       !/^[a-f0-9]{64}$/i.test(selection.body.sha256))
   )

@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { quotationLengthLimit } from '../../knowledge/quotation-location';
-import { passageBookmarkAddress, passageBookmarkName } from './passage-bookmarks';
+import { readingAddressSchema, sameReadingTarget } from './checkpoint-api';
+import { passageBookmarkPosition, passageBookmarkName } from './passage-bookmarks';
 
 const limit = 32;
 const storeName = 'passages';
@@ -10,7 +11,10 @@ const quotation = v.strictObject({
   length: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(quotationLengthLimit)),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
 });
-const deviceAddress = v.strictObject({ ...passageBookmarkAddress.entries, quotation: v.exactOptional(quotation) });
+const deviceAddress = readingAddressSchema({
+  documentPosition: passageBookmarkPosition,
+  quotation: v.exactOptional(quotation),
+});
 
 const row = v.strictObject({
   id: v.pipe(v.string(), v.uuid()),
@@ -48,9 +52,7 @@ function samePosition(a: DevicePassageAddress, b: DevicePassageAddress) {
     a.publicationRevisionId === b.publicationRevisionId &&
     a.occurrenceId === b.occurrenceId &&
     a.bodyLanguage === b.bodyLanguage &&
-    a.targetPostId === b.targetPostId &&
-    a.targetRevisionId === b.targetRevisionId &&
-    a.targetSha256 === b.targetSha256 &&
+    sameReadingTarget(a, b) &&
     a.documentPosition.blockId === b.documentPosition.blockId &&
     a.quotation?.offset === b.quotation?.offset &&
     a.quotation?.length === b.quotation?.length &&

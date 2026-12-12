@@ -14,6 +14,11 @@ the exact body, selected language, branch window and admitted chooser or work re
 again. Direct play links without a chapter return to the release contents. Private blocks, session evidence and
 interactive saves stay out of these links. An older saved artifact does not rewrite the reading origin.
 
+A chapter label uses the [reader address](../books/reader/README.md#production-admission-and-links) for the
+source selected by current publication metadata. A manuscript returns through `bodyDocument` and a reused Post
+through `bodyPost`. For playback, fetch that same occurrence, language, source, revision and digest. If the body
+belongs to another catalogue or source, withhold it even when the bytes match.
+
 Keep the passage, its available decisions, disabled reasons, step controls and save result together. The story
 language changes the controller context independently of the interface language. Native passages use the same
 local display settings as the chapter reader. After a decision or checkout, bring the focused passage heading
