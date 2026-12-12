@@ -16,11 +16,11 @@ import type { KeyRing } from '../../src/tokens/seal.ts';
 import {
   checkGrowth,
   openGrowthDatabase,
-  placement,
   seed,
   type GrowthDatabase,
   type Population,
 } from '../support/growth.ts';
+import { partitionPositions } from './support/growth-positions.ts';
 import { VERTICAL_LOCALES, verticalManifests, verticalProfile } from '../support/manifests.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -346,12 +346,6 @@ const expansionHotPartition = partitionOf(growthAccountRoute);
 const backgroundOrdinals = 2_000;
 const expansionName = 'semantic-expansion-growth';
 
-function positionOf(ordinal: number): number {
-  return (
-    1_000_000_000 + createHash('sha256').update(expansionName).digest().readUIntBE(0, 3) * 2_100_000 + ordinal * 128
-  );
-}
-
 function seededRelease(ordinal: number): Release {
   return {
     format: 'https://rezics.com/definitions/release/1',
@@ -383,8 +377,8 @@ function seededRelease(ordinal: number): Release {
 }
 
 function expansionPopulation(): Population {
-  let current: Population;
-  current = {
+  const positions = partitionPositions(expansionName);
+  return {
     name: expansionName,
     hotPartition: expansionHotPartition,
     hotShare: 0.5,
@@ -399,7 +393,7 @@ function expansionPopulation(): Population {
       const transactionId = randomUUID();
       const facts = itemFacts(id, { labels: { en: `Seed ${ordinal}` } });
       const statement = { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] };
-      const position = positionOf(ordinal);
+      const position = positions.position(route, ordinal);
       const partition = route >>> 4;
       const releaseBody = seededRelease(ordinal);
       const definitionDigest = releaseDigest(releaseBody);
@@ -651,21 +645,8 @@ function expansionPopulation(): Population {
         ],
       };
     },
-    finish: async (admin, range) => {
-      const positions = new Map<number, number>();
-      for (let ordinal = range.from; ordinal < range.to; ordinal++) {
-        const partition = placement(current, ordinal).partition;
-        positions.set(partition, Math.max(positions.get(partition) ?? 0, positionOf(ordinal)));
-      }
-      for (const [partition, position] of positions) {
-        await admin.query('UPDATE core.partition SET position = GREATEST(position, $2) WHERE partition_no = $1', [
-          partition,
-          position,
-        ]);
-      }
-    },
+    finish: positions.finish,
   };
-  return current;
 }
 
 const expansionRows = expansionPopulation();

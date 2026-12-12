@@ -16,12 +16,12 @@ import listInboundPage from '../../src/semantic/list-inbound-links-by-property.s
 import {
   checkGrowth,
   openGrowthDatabase,
-  placement,
   seed,
   type GrowthDatabase,
   type Placement,
   type Population,
 } from '../support/growth.ts';
+import { partitionPositions, populationPosition } from './support/growth-positions.ts';
 import {
   captureUnforcedIndexes,
   logGrowthSeeding,
@@ -178,10 +178,6 @@ async function createFixed(
   });
 }
 
-function positionOf(name: string, ordinal: number): number {
-  return 1_000_000_000 + createHash('sha256').update(name).digest().readUIntBE(0, 3) * 2_100_000 + ordinal * 128;
-}
-
 // Sparse synthetic positions cannot advance a home driven by real commands and the real link relay.
 // Both anchors still receive the full independent, same-partition semantic population at every scale.
 function sparseLabelRoute(route: number): number {
@@ -189,11 +185,10 @@ function sparseLabelRoute(route: number): number {
   return home === BOOK_PARTITION || home === HISTORY_PARTITION ? route + 1024 * 16 : route;
 }
 
-function subjectRows(name: string, ordinal: number, route: number): Record<string, readonly Record<string, unknown>[]> {
+function subjectRows(name: string, ordinal: number, route: number, position: number) {
   const id = newId(route);
   const transactionId = randomUUID();
   const facts = itemFacts(id, { labels: { en: `Seed ${ordinal}` } });
-  const position = positionOf(name, ordinal);
   const partition = route >>> 4;
   return {
     'semantic.subject': [
@@ -263,28 +258,17 @@ function growingPopulation(
   hotShare: number,
   routeFor: (ordinal: number, placed: Placement) => number,
 ): Population {
-  let current: Population;
-  current = {
+  const positions = partitionPositions(name);
+  return {
     name,
     hotPartition,
     hotShare,
-    rows: (placed) => subjectRows(name, placed.ordinal, routeFor(placed.ordinal, placed)),
-    finish: async (admin, range) => {
-      const positions = new Map<number, number>();
-      for (let ordinal = range.from; ordinal < range.to; ordinal++) {
-        const route = routeFor(ordinal, placement(current, ordinal));
-        const partition = route >>> 4;
-        positions.set(partition, Math.max(positions.get(partition) ?? 0, positionOf(name, ordinal)));
-      }
-      for (const [partition, position] of positions) {
-        await admin.query('UPDATE core.partition SET position = GREATEST(position, $2) WHERE partition_no = $1', [
-          partition,
-          position,
-        ]);
-      }
+    rows: (placed) => {
+      const route = routeFor(placed.ordinal, placed);
+      return subjectRows(name, placed.ordinal, route, positions.position(route, placed.ordinal));
     },
+    finish: positions.finish,
   };
-  return current;
 }
 
 function accessGrants(): Population {
@@ -310,8 +294,10 @@ function accessGrants(): Population {
 }
 
 function editorialBaseline(): Population {
+  const name = 'semantic-growth-read-history-baseline';
+  const positionOf = populationPosition(name);
   return {
-    name: 'semantic-growth-read-history-baseline',
+    name,
     hotPartition: 530,
     hotShare: 0.5,
     rows: ({ ordinal, route }) => {
@@ -321,7 +307,7 @@ function editorialBaseline(): Population {
       const transactionId = randomUUID();
       const facts = itemFacts(id, { labels: { en: `History support ${ordinal}` } });
       const statement = { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] };
-      const position = positionOf('semantic-growth-read-history-baseline', ordinal);
+      const position = positionOf(ordinal);
       return {
         'semantic.subject': [
           {
