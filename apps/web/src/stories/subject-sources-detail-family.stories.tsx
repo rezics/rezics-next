@@ -277,11 +277,61 @@ export const IndependentReaders: Story = {
       'href',
       'https://rezics.com',
     );
+    expect(index.getAllByText(m.wikievidence_cited())).toHaveLength(2);
+    expect(index.getByText(m.wikievidence_none())).toBeVisible();
+    const search = within(first).getByRole('searchbox', { name: m.wikievidence_find() });
+    await userEvent.type(search, 'no match');
+    expect(index.getByRole('status')).toHaveTextContent(m.search_no_results());
+    expect(value).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'المؤلف');
+    const match = index.getByRole('link', { name: arabic });
+    expect(match).toHaveAccessibleDescription(m.wikievidence_partial());
+    await userEvent.tab();
+    expect(match).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const field = within(first).getByRole('heading', { level: 3, name: arabic });
+    expect(field).toHaveFocus();
+    await userEvent.tab();
+    const jump = within(field.closest('section')!).getByRole('button', { name: m.wikievidence_providers() });
+    expect(jump).toHaveFocus();
+    expect(jump).toHaveAccessibleDescription(arabic);
+    await userEvent.keyboard('{Enter}');
+    const providers = within(first).getByRole('group', { name: m.sources_metadata() });
+    expect(providers).toHaveFocus();
+    expect(providers).toHaveAccessibleDescription(m.sources_rights_scope());
+    expect(within(providers).getAllByRole('link', { name: 'Reviewed bibliography' })).toHaveLength(2);
+    await userEvent.tab();
+    const back = within(providers).getByRole('button', { name: `${m.wikievidence_return()} ${arabic}` });
+    expect(back).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(field).toHaveFocus();
+    expect(search).toHaveValue('المؤلف');
+    expect(first.scrollWidth).toBeLessThanOrEqual(first.clientWidth + 1);
   },
 };
 
-export const NoCitations: Story = { args: { scenario: 'no-citations' } };
-export const PartialMetadata: Story = { args: { scenario: 'partial-metadata' } };
+export const NoCitations: Story = {
+  args: { scenario: 'no-citations' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getAllByText(m.sources_no_citations())).toHaveLength(4));
+    expect(canvas.queryByRole('button', { name: m.wikievidence_providers() })).toBeNull();
+    expect(canvas.getAllByText(m.sources_metadata_unavailable())).toHaveLength(2);
+  },
+};
+export const PartialMetadata: Story = {
+  args: { scenario: 'partial-metadata' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const groups = await canvas.findAllByRole('group', { name: m.sources_metadata() });
+    for (const group of groups) {
+      expect(group).toHaveTextContent(m.sources_licence_unknown());
+      expect(group).toHaveTextContent(m.sources_attribution_unknown());
+      expect(within(group).getByRole('link', { name: 'Reviewed bibliography' })).toHaveAttribute('href', citationUrl);
+    }
+  },
+};
 export const UnknownCoverRights: Story = { args: { scenario: 'partial-metadata', coverUnknown: true } };
 export const AllRecordedAttribution: Story = {
   args: { allRecords: true },
