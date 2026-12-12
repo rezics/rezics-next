@@ -525,6 +525,63 @@ owners covered them by drain. The twenty queue samples peaked at 24/17 with olde
 observed ages 528/395 ms. The [writer](models/names_cost.csv) recorded 345 serialization
 errors across original and auxiliary HTTP work. This is a short diagnostic only.
 
+### Exact native reader comparison on A
+
+On `mxjyzak8-e7fa7e47`, the [independent visitor ledger](models/reader_visits.csv)
+compares the same restored 72 Subjects and actors, durability, 40 data sessions, 32 Normal
+permits, single listener, workers and 14-key publication. Each 120 s arm offered 12/s and
+one extra boundary Home. The shared arm ran first. The source was the frozen
+`32c29d0557f3a` service with the name dependencies and a diagnostic overlay of the
+[reader comparison](../../../services/kernel/src/search/discovery-reader-lease.ts)
+through `fdcf91217e743`. An earlier startup `mxjyjv7e-f371c6d7` stopped on generated
+PG19 index spacing before issuing any of the two planned 1,440-visit schedules. The
+corrected startup completed. Both k6 arms failed their thresholds.
+
+| Visit | Separate correct | Shared correct | Shared valid p50 / p95 / p99 ms | Within elapsed budget, separate → shared |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 99/241 | 240/241 | 160 / 360 / 1,242 | 0 → 0 |
+| Subject | 240/240 | 240/240 | 13 / 35 / 174 | 234 → 235 |
+| Composed page | 240/240 | 240/240 | 195 / 346 / 1,698 | 2 → 0 |
+| Kind | 98/240 | 240/240 | 204 / 402 / 1,802 | 0 → 0 |
+| Text | 116/240 | 238/240 | 231 / 438 / 1,398 | 9 → 3 |
+| Two ID pages | 95/240 | 238/240 | 442 / 720 / 2,086 | 0 → 0 |
+
+Separate had 411 HTTP 503s and 142 wrong Home responses. Shared had two Text and two
+pagination 503s and one wrong Home, all completed between 2.441 and 3.021 s. The two
+[completion periods](models/reader_pressure.csv) separate cold misses from sustained
+pressure. Before 50 s, separate served 587/599 and shared 592/597 correctly. After 50 s,
+separate served 301/842 and shared **844/844**. Total correct rose from 888 to 1,436.
+Only 245 and 238 respectively met the visit budgets. Short refusals, fewer second pages
+and displaced work change the observed latency population. Claim availability only.
+
+The [engine](models/reader_contexts.csv) started with two contexts in each arm. Separate
+reached 300 by 50.004 s, incurred 546 capacity rejections and ended with 546 uncertain
+claims. Shared reached three and never rejected an opening. Each listener had one successful
+pre-offer opening. Within the offer shared used one new physical reader. At 130 s it held
+720 members and 205 transfers with all 925 claims scheduled. An additional audit at 150 s
+added one member. All 925 native comparisons including that audit confirmed equality at
+2 / 4 / 9 ms. These are probe durations only. Refreshing and multi-shard populations
+remain distinct. The [custody samples](models/reader_leases.csv) peaked at 76 expired
+claims pending cleanup. At 430 s one member recorded release, 925 recorded transfer and
+the engine showed zero contexts. By 460 s no member claims remained. The issuer listener
+saw no physical DELETE in the shared arm. The independent reaper is outside that trace.
+Count the release marker and the engine gauge separately.
+
+The [post-offer audit](models/reader_replay.csv) got ordered disjoint pages in both arms.
+Changing language failed with 400. The shared replay 189.700 s later rejected the spent
+first cursor with 409 as required, but its trace contains an attempted stop of the member.
+The older frozen consumer predates the latest-position protection in `128eefb6ca2db`.
+Neither a successful second page nor a refused repeat proves survival of the current cursor.
+Exercise an unused next position after an older member expires, including the spent-cursor
+attempt and a second independent reader, before relying on that guarantee.
+
+Charge [both HTTP and SQL](models/reader_routes.csv). Separate used 1,733 listener
+requests, 172,262 submissions and 233.096 Normal seconds. Shared used 1,876, 267,247
+and 377.920. Both include 197 page redirects. The [listener samples](models/reader_resources.csv)
+rose from 0.584 to 0.808 cores and 794.60 to 1,009.73 MiB peak. These exclude the
+database, engine and relay. The [disjoint timing model](unified-capacity.md#which-discovery-stages-can-close-the-latency-gap)
+prices the remaining work. No claim of stable concurrent publishing follows.
+
 ### A fixed mix below the target
 
 The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,

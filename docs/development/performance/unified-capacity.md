@@ -628,6 +628,25 @@ listener p95. Cutting all three inner spans by half leaves 583.565 ms. A common 
 would need to exceed approximately 96.1% at these prices. Resolve admission first and
 reprice the full span on a catalogue whose successful operations continue past 50 s.
 
+On the [shared arm](shared-subject-journeys.md#exact-native-reader-comparison-on-a)
+the [per-leg ledger](models/reader_phases.csv) gives the following elapsed lower screens.
+The Home set includes one HTTP success that failed the user outcome. Thirty-eight Text
+and two pagination HTTP requests lack the measured complete sequence.
+
+| HTTP leg | Matched | Actual p95 ms | Capture and query free | FINAL free | All three half price | Required common reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 241 | 358.1 | 197.1 | 199.6 | 182.1 | 75.7% |
+| Kind | 240 | 399.1 | 150.6 | 262.4 | 207.4 | 80.9% |
+| Text | 202 | 428.0 | 209.4 | 273.1 | 233.1 | 86.6% |
+| ID first | 238 | 490.5 | 297.5 | 178.3 | 252.0 | 81.8% |
+| ID next | 238 | 312.8 | 165.8 | 173.8 | 161.9 | 72.3% |
+
+The terminal checks alone consume too much even if opening and querying are free. An
+optimization confined to FINAL also leaves every leg above target. Preserve fresh START,
+FINAL and owner observations. Price a reduction across the full path and measure competing
+work and the undelivered cold visits separately. A 2 ms median native comparison cannot
+account for the remaining gap.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional

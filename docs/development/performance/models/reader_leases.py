@@ -58,6 +58,17 @@ def series(arm):
 def replay(arm):
     """Distinguish a consumed position from a delayed first use of the next position."""
     rows = read_file(arm, 'reader-replay')
+    trace = read_file(arm, 'request-work')
+    end = read_file(arm, 'public-control')['finish']
+    visits = [r for r in trace['requests'] if r['at'] >= end and r['surface'] == 'discovery']
+    # Only associate serial calls in the separate, post-offer audit with a unique listener request.
+    issued = [r for r in rows if 'at' in r and r['status']]
+    if len(issued) != len(visits) or any(
+        item['status'] != request['status'] or not item['at'] <= request['at'] <= item['at'] + item['elapsed']
+        for item, request in zip(issued, visits)
+    ):
+        raise ValueError('Cannot attribute the post-offer cursor calls')
+    requests = {v['label']: r for v, r in zip(issued, visits, strict=True)}
     audit = {r['label']: r for r in rows}
     if len(audit) != len(rows) or 'first' not in audit:
         raise ValueError('Ambiguous replay ledger')
@@ -83,9 +94,20 @@ def replay(arm):
             'delayed': ('same_second_page', audit.get('delayed-position', {}).get('disjoint')
                         and audit.get('delayed-position', {}).get('matched')),
         }[label]
+        request = requests.get(label)
+        # The stop-admission UPDATE is exclusive to a physical membership close. Count attempts,
+        # never infer that a specific row was changed or that the engine deleted a reader.
+        stopping = None
+        if request:
+            if '-1' in request['sql']:
+                raise ValueError('Missing cursor SQL classification')
+            stopping = sum(v[0] for k, v in request['sql'].items()
+                           if trace['summaries'][int(k)].rsplit(' ', 1)[0] ==
+                           'UPDATE search.public_filter_pit,search.public_filter_observation')
         yield dict(arm=arm.name, probe=label, expected=expectation, issued=bool(row), status=row.get('status'),
                    at_ms=row['at'] - start if row else None, elapsed_ms=row.get('elapsed'),
-                   page_complete=row.get('complete'), condition=bool(ok) if row else None)
+                   page_complete=row.get('complete'), response_match=bool(ok) if row else None,
+                   stop_attempts=stopping)
 
 
 if __name__ == '__main__':
