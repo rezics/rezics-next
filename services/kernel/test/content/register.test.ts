@@ -1,4 +1,5 @@
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
+import { insertDeletionThread } from './support/post-deletion.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import pg from 'pg';
@@ -473,13 +474,7 @@ if (process.argv.includes('--content-registration')) {
       const setup = await pool.connect();
       try {
         await setup.query('BEGIN');
-        await setup.query(
-          `INSERT INTO content.thread
-             (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-           VALUES ($1,$2,$3,$4,'Fixture','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-          [targetRoute, threadId, accountId, newId(targetRoute), randomUUID()],
-        );
+        const policyId = await insertDeletionThread(setup, targetRoute, accountId, threadId, anchorPostId);
         await setup.query(
           `INSERT INTO content.post
              (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
@@ -490,7 +485,7 @@ if (process.argv.includes('--content-registration')) {
           `INSERT INTO content.revision
              (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
            VALUES ($1,$2,$3,$4,$5,sha256($5),'Content registration erasure fixture','CC0-1.0','{}',$6,'available',$7)`,
-          [targetRoute, threadId, anchorPostId, revisionId, anchorBody, newId(targetRoute), randomUUID()],
+          [targetRoute, threadId, anchorPostId, revisionId, anchorBody, policyId, randomUUID()],
         );
         await setup.query(
           `INSERT INTO content.operation
@@ -500,8 +495,10 @@ if (process.argv.includes('--content-registration')) {
           [targetRoute, operationId, accountId, threadId, anchorPostId, randomUUID()],
         );
         await setup.query('COMMIT');
-      } finally {
+      } catch (error) {
         await setup.query('ROLLBACK');
+        throw error;
+      } finally {
         setup.release();
       }
       const before = await contentState(pool, mediaId, operationId);

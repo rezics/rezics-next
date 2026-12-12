@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -9,6 +10,7 @@ import { createReactionRelayBase, type ReactionRelayBase } from './reaction-rela
 let fixture: ReactionRelayBase;
 beforeAll(async () => {
   fixture = await createReactionRelayBase();
+  await grant(fixture.mainTarget.realmId, 'moderation:read_reports');
 }, 60_000);
 afterAll(async () => {
   await fixture?.system.close();
@@ -44,8 +46,12 @@ async function report(postId: string, revisionId: string) {
   const receipt = await fixture.system.database.pool.query<{ epoch: number; position: string }>(
     `SELECT epoch, position::text FROM core.receipt
      WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-       AND command_kind='content.report.create' AND idempotency_key=$3`,
-    [partition, fixture.author.accountId, key],
+       AND command_kind='content.report.create' AND idempotency_key=ANY($3::text[])`,
+    [
+      partition,
+      fixture.author.accountId,
+      nativeReceiptKeyCandidates(fixture.system.database.pool, 'content.report.create', fixture.author.accountId, key),
+    ],
   );
   expect(receipt.rows).toHaveLength(1);
   const row = receipt.rows[0]!;
@@ -73,40 +79,44 @@ async function report(postId: string, revisionId: string) {
   return result.reportId;
 }
 
+function placeReports() {
+  return `/v1/publication-places/${fixture.mainTarget.realmId}/reports?kind=discussion`;
+}
+
 async function queue(path: string) {
   const result = await fixture.call('GET', path, { bearer: fixture.other.bearer });
   expect(result.response.status).toBe(200);
   return result;
 }
 
-test('a post report reaches its board, keeps exact lists and disappears on current target authority loss', async () => {
+test('a post report reaches its publication place, keeps exact lists and disappears on current target authority loss', async () => {
   const target = await fixture.createThread(fixture.mainBoardId, 'Board queue report');
   const read = await fixture.call('GET', `/v1/posts/${target.postId}`);
   expect(read.response.status).toBe(200);
-  await grant(target.boardId, 'moderation:read_reports');
   const permission = await grant(target.postId, 'moderation:read_reports');
   const first = await report(target.postId, read.value!.post.revisionId);
   const second = await report(target.postId, read.value!.post.revisionId);
-  const board = await queue(`/v1/audiences/${target.boardId}/reports?limit=1`);
+  const board = await queue(`${placeReports()}&limit=1`);
   expect(board.value!.reports.map((entry: { id: string }) => entry.id)).toEqual([second]);
   expect(board.value!.next).toBeString();
-  const next = await queue(
-    `/v1/audiences/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(board.value!.next)}`,
-  );
+  const next = await queue(`${placeReports()}&limit=1&cursor=${encodeURIComponent(board.value!.next)}`);
   expect(next.value!.reports.map((entry: { id: string }) => entry.id)).toEqual([first]);
   const exact = await queue(`/v1/posts/${target.postId}/reports`);
   expect(exact.value!.reports.map((entry: { id: string }) => entry.id)).toEqual([second, first]);
   await grant(target.threadId, 'moderation:read_reports');
   expect((await queue(`/v1/threads/${target.threadId}/reports`)).value!.reports).toEqual([]);
 
-  await fixture.command('POST', '/v1/grants:revoke', permission, { bearer: fixture.governance.bearer });
-  const denied = await queue(`/v1/audiences/${target.boardId}/reports?limit=1`);
+  await fixture.command('POST', '/v1/grants:revoke', permission, {
+    bearer: fixture.governance.bearer,
+    expectedStatus: 200,
+  });
+  const denied = await queue(`${placeReports()}&limit=1`);
   expect(denied.value!.reports).toEqual([]);
   expect(denied.value!.next).toBeString();
   expect(denied.text).not.toContain(second);
   expect(denied.text).not.toContain('Submitted evidence');
   const deniedNext = await queue(
-    `/v1/audiences/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(denied.value!.next)}`,
+    `${placeReports()}&limit=1&cursor=${encodeURIComponent(denied.value!.next)}`,
   );
   expect(deniedNext.value).toEqual({ reports: [], next: null });
 }, 60_000);
@@ -115,7 +125,6 @@ test('an edited reported post retains its original readable revision and accepts
   const target = await fixture.createThread(fixture.mainBoardId, 'Edited report target');
   const original = await fixture.call('GET', `/v1/posts/${target.postId}`);
   expect(original.response.status).toBe(200);
-  await grant(target.boardId, 'moderation:read_reports');
   await grant(target.postId, 'moderation:read_reports');
   await grant(target.postId, 'moderation:takedown');
   const revisionId: string = original.value!.post.revisionId;
@@ -130,7 +139,7 @@ test('an edited reported post retains its original readable revision and accepts
     },
     { bearer: fixture.author.bearer, expectedStatus: 200 },
   );
-  const board = await queue(`/v1/audiences/${target.boardId}/reports`);
+  const board = await queue(placeReports());
   expect(board.value!.reports.find((entry: { id: string }) => entry.id === reportId)?.revisionId).toBe(revisionId);
   const reported = await fixture.call('GET', `/v1/posts/${target.postId}/revisions/${revisionId}`, {
     bearer: fixture.other.bearer,

@@ -16,7 +16,7 @@ const registerContent = createContentWorkModule({
 });
 import { effectWorkflowId, type Effect } from '../../../src/events/effects.ts';
 import { readBatch, type Envelope } from '../../../src/events/log.ts';
-import { newId, routeOf } from '../../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
@@ -24,7 +24,7 @@ import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { registerNativeContentAccount } from './native-system.ts';
 import { createReactionRelayBase } from '../reaction-relay-convergence-fixture.ts';
-import { observeSql } from './sql-observer.ts';
+import { observeSql, type SqlBarrier } from './sql-observer.ts';
 import { accountDeletionRuntime, deletePersona } from '../../support/account-deletion.ts';
 
 type Person = Readonly<{ accountId: string; bearer: string }>;
@@ -192,8 +192,8 @@ export async function createGrowthAppealBoundariesFixture() {
         await db!.admin.query<{ partition_no: number; epoch: number; position: string }>(
           `SELECT partition_no,epoch,position::text AS position
            FROM core.receipt
-           WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2`,
-          [principalId, encodeReceiptKey(testReceiptKeys(), kind, { kind: 'account', id: principalId }, key)],
+           WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2 AND command_kind=$3`,
+          [principalId, encodeReceiptKey(testReceiptKeys(), kind, { kind: 'account', id: principalId }, key), kind],
         )
       ).rows[0];
       if (!receipt) throw new Error(`Missing committed receipt for registered Content command ${key}`);
@@ -237,6 +237,9 @@ export async function createGrowthAppealBoundariesFixture() {
       return route;
     }
 
+    // Keep today's grant after all expired pressure intervals. An unbounded lower end
+    // would overlap the retained history and lose the latest-start permission lookup.
+    const currentGrant = '[2025-01-01T00:00:00Z,)';
     async function grant(resourceId: string, subjectId: string, actions: readonly string[]): Promise<void> {
       await command(
         'POST',
@@ -245,7 +248,7 @@ export async function createGrowthAppealBoundariesFixture() {
           resource: { route: routed(resourceId), id: resourceId },
           subject: { kind: 'account', id: subjectId },
           actions,
-          valid: '(,)',
+          valid: currentGrant,
         },
         { bearer: base.governance.bearer, expectedStatus: 201 },
       );
@@ -302,46 +305,26 @@ export async function createGrowthAppealBoundariesFixture() {
       );
       await completeRegisteredCommand(people.reporter.accountId, report.key, 'content.report.create');
 
-      await grant(targetId, people.decider.accountId, ['moderation:takedown']);
-      await grant(targetId, people.reviewer.accountId, ['moderation:takedown']);
-      const takenDown = await command(
-        'POST',
-        `/v1/${targetKind === 'post' ? 'posts' : 'threads'}/${targetId}:takeDown`,
-        { reason: 'Policy violation' },
-        { bearer: people.decider.bearer, expectedStatus: 200 },
-      );
-      await completeRegisteredCommand(people.decider.accountId, takenDown.key);
-
-      const decision = (
-        await db!.admin.query<{ decision_id: string }>(
-          `SELECT decision_id FROM content.moderation_decision
-           WHERE route=$1 AND target_id=$2 ORDER BY security_revision DESC LIMIT 1`,
-          [routed(targetId), targetId],
-        )
-      ).rows[0];
-      if (!decision) throw new Error(`Takedown did not create a moderation decision for ${target.threadId}`);
-
+      const { decisionId, path } = await createDecision(target, targetKind);
       const appeal = await command<{ id: string }>(
         'POST',
-        `/v1/moderation-decisions/${decision.decision_id}:appeal`,
+        `${path}:appeal`,
         { statement: 'Please reconsider' },
         { bearer: people.author.bearer, expectedStatus: 201 },
       );
-      const appealReplay = await call('POST', `/v1/moderation-decisions/${decision.decision_id}:appeal`, {
+      const appealReplay = await call('POST', `${path}:appeal`, {
         bearer: people.author.bearer,
         key: appeal.key,
         body: { statement: 'Please reconsider' },
       });
       if (appealReplay.response.status !== 201)
-        throw new Error(
-          `POST /v1/moderation-decisions/${decision.decision_id}:appeal replay: ${appealReplay.response.status}`,
-        );
+        throw new Error(`POST ${path}:appeal replay: ${appealReplay.response.status}`);
       if (deliver) await completeRegisteredCommand(people.author.accountId, appeal.key, 'content.appeal');
 
       const reportReceipt = await call('GET', `/v1/reports/${report.body.reportId}`, {
         bearer: people.reporter.bearer,
       });
-      const authorDecision = await call('GET', `/v1/moderation-decisions/${decision.decision_id}`, {
+      const authorDecision = await call('GET', path, {
         bearer: people.author.bearer,
       });
       return {
@@ -350,7 +333,7 @@ export async function createGrowthAppealBoundariesFixture() {
           threadId: target.threadId,
           postId: target.postId,
           reportId: report.body.reportId,
-          decisionId: decision.decision_id,
+          decisionId,
           appealId: appeal.body.id,
         },
         reportReceipt,
@@ -371,10 +354,25 @@ export async function createGrowthAppealBoundariesFixture() {
       await completeRegisteredCommand(people.reviewer.accountId, result.key, 'content.resolve-appeal');
     }
 
+    // Queue rows remain keyed by policy. HTTP and moderation authority use the owning Realm.
+    const places = new Map([[base.mainBoardId, base.mainTarget.realmId]]);
+    function queuePlace(boardId: string) {
+      const placeId = places.get(boardId);
+      if (!placeId) throw new Error(`Unknown appeal policy ${boardId}`);
+      return placeId;
+    }
+    function appealPath(boardId: string, options: { limit?: string; cursor?: string; inspect?: string } = {}) {
+      const query = new URLSearchParams({ kind: 'discussion', limit: '2', ...options });
+      return `/v1/publication-places/${queuePlace(boardId)}/appeals?${query}`;
+    }
     async function listAppeals(boardId: string, bearer: string, cursor?: string) {
-      const query = new URLSearchParams({ limit: '2' });
-      if (cursor) query.set('cursor', cursor);
-      return call('GET', `/v1/audiences/${boardId}/appeals?${query}`, { bearer });
+      return call('GET', appealPath(boardId, cursor ? { cursor } : {}), { bearer });
+    }
+    function grantQueue(boardId: string) {
+      return grant(queuePlace(boardId), people.reviewer.accountId, ['moderation:read_reports']);
+    }
+    function revokeQueue(boardId: string) {
+      return revokeTargetModeration(queuePlace(boardId), people.reviewer.accountId, 'moderation:read_reports');
     }
 
     const authorityOffsets = new Map<string, number>();
@@ -412,7 +410,14 @@ export async function createGrowthAppealBoundariesFixture() {
              tstzrange('2000-01-01'::timestamptz + n * interval '1 second',
                        '2000-01-01'::timestamptz + (n+1) * interval '1 second','[)'),$4
            FROM generate_series($5::integer,$6::integer) AS n`,
-          [boardRoute, pressureBoardId, people.reviewer.accountId, randomUUID(), offset + previous, offset + scale - 1],
+          [
+            boardRoute,
+            queuePlace(pressureBoardId),
+            people.reviewer.accountId,
+            randomUUID(),
+            offset + previous,
+            offset + scale - 1,
+          ],
         );
         return;
       }
@@ -608,25 +613,19 @@ export async function createGrowthAppealBoundariesFixture() {
       );
     }
 
-    async function revokeTargetModeration(
-      resourceId: string,
-      subjectId: string,
-      action = 'moderation:takedown',
-    ): Promise<void> {
-      await db!.admin.query(
+    async function removeGrant(pool: GrowthDatabase['pool'], resourceId: string, subjectId: string, action: string) {
+      await pool.query(
         `DELETE FROM access.resource_grant
-         WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action=$4`,
-        [routed(resourceId), resourceId, subjectId, action],
+         WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3 AND subject_role=''
+           AND action=$4 AND valid=$5::tstzrange`,
+        [routed(resourceId), resourceId, subjectId, action, currentGrant],
       );
     }
-
-    async function revokeCurrentTargetModeration(resourceId: string, subjectId: string): Promise<void> {
-      await db!.pool.query(
-        `DELETE FROM access.resource_grant
-         WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='moderation:takedown'
-           AND lower_inf(valid) AND upper_inf(valid)`,
-        [routed(resourceId), resourceId, subjectId],
-      );
+    function revokeTargetModeration(resourceId: string, subjectId: string, action = 'moderation:takedown') {
+      return removeGrant(db!.admin, resourceId, subjectId, action);
+    }
+    function revokeCurrentTargetModeration(resourceId: string, subjectId: string) {
+      return removeGrant(db!.pool, resourceId, subjectId, 'moderation:takedown');
     }
 
     return {
@@ -639,6 +638,9 @@ export async function createGrowthAppealBoundariesFixture() {
       submitAppeal,
       resolveAppeal,
       listAppeals,
+      appealPath,
+      grantQueue,
+      revokeQueue,
       seedHistory,
       createDecision,
       seedDecisionPageDecisionHistory,
@@ -649,6 +651,14 @@ export async function createGrowthAppealBoundariesFixture() {
       moderationEffect: registered.find((effect) => effect.name === 'content_moderation_decision')!,
       observer,
       runnerPhases,
+      async waitForSource(barrier: SqlBarrier, request: Promise<unknown>) {
+        await Promise.race([
+          barrier.entered,
+          request.then(() => {
+            throw new Error('Moderation request ended before its final SQL boundary');
+          }),
+        ]);
+      },
       async reviewerSession(deletion = false) {
         const clientId = `appeal_session_${randomUUID().replaceAll('-', '')}`;
         const scopes = [...new Set([...system.auth.ordinaryScopes, ...(deletion ? ['account:delete'] : [])])];
@@ -666,10 +676,18 @@ export async function createGrowthAppealBoundariesFixture() {
         return deletePersona({ pool: db!.pool, auth: accountDeletionRuntime(system).auth }, people.author);
       },
       async createBoard(label: string) {
-        return (await base.createRealmTarget(label, 'public')).boardId;
+        const { boardId, realmId } = await base.createRealmTarget(label, 'public');
+        places.set(boardId, realmId);
+        return boardId;
       },
       async createThread(boardId: string, label: string, homeId?: string): Promise<ThreadTarget> {
-        if (homeId === undefined) return base.createThread(boardId, label);
+        if (homeId === undefined) {
+          for (let attempt = 0; attempt < 16; attempt++) {
+            const target = await base.createThread(boardId, label);
+            if (partitionOf(target.threadRoute) !== partitionOf(target.boardRoute)) return target;
+          }
+          throw new Error('Could not separate the decision source from its queue partition');
+        }
         const route = routed(homeId);
         // Select the command key before creation; never rewrite a native target's home.
         for (let attempt = 0; attempt < 1_048_576; attempt++) {
@@ -684,7 +702,7 @@ export async function createGrowthAppealBoundariesFixture() {
               body: fromPlainText(`${label} first post`),
               licence: 'CC0-1.0',
               subjectIds: [],
-              boardId,
+              placeId: queuePlace(boardId),
               visibility: 'published',
             },
             { key },

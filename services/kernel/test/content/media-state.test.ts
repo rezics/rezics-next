@@ -19,7 +19,9 @@ import insertPost from '../../src/content/insert-post.sql';
 import insertRevision from '../../src/content/insert-revision.sql';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { productionActions } from '../support/production-actions.ts';
-import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import { seedMediaThread, setMediaRealmState } from './support/media-thread.ts';
+import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 const route = 0x4312;
@@ -29,7 +31,7 @@ const authorScopes = [
   'media:read_reservation',
   'thread:read',
   'post:read',
-  'board:read',
+  'realm:read',
   'post:create',
 ] as const;
 let author: AccountActor = {
@@ -41,7 +43,7 @@ let author: AccountActor = {
   authnEpoch: 1,
 };
 let other: AccountActor = { ...author, accountId: newId(0x2345) };
-const board = newId(0x9876);
+let place: NativeDiscussionPlace;
 const thread = newId(route);
 const secondThread = newId(route);
 let access: Access;
@@ -77,29 +79,19 @@ async function grant(id: string, action: string, resource = thread) {
   );
 }
 async function container(id: string) {
-  await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Images','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [routeOf(id), id, author.accountId, board],
-  );
-  for (const action of ['media:create', 'thread:read', 'post:create']) await grant(author.accountId, action, id);
+  await seedMediaThread(db.admin, id, author.accountId, [author.accountId], place);
+  for (const action of ['thread:read', 'post:create']) await grant(author.accountId, action, id);
 }
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  // These are verified-identity fixture inputs to the real Accounts formula. Full Auth/HTTP binding is a later suite.
   for (const actor of [author, other]) {
     await db.admin.query(
       "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
       [routeOf(actor.accountId), actor.accountId],
     );
   }
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Images','published',1,$3)`,
-    [routeOf(board), board, author.accountId],
-  );
-  await grant(author.accountId, 'board:read', board);
+  place = await seedDiscussionPlace(db.admin, 0x9876, author.accountId);
+  await grant(author.accountId, 'realm:read', place.realmId);
   await container(thread);
   await container(secondThread);
   access = admittedAccess({ actions: productionActions() });
@@ -250,15 +242,12 @@ test('invalid metadata, missing or concealed containers and new-ID grants cannot
   const missing = newId(route);
   await grant(author.accountId, 'media:create', missing);
   await unchanged(() => reserveMedia(dependencies(), author, input({ containerId: missing }), context()));
-  await db.admin.query(
-    "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [routeOf(board), board],
-  );
-  await unchanged(() => reserveMedia(dependencies(), author, input(), context()));
-  await db.admin.query(
-    "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [routeOf(board), board],
-  );
+  await setMediaRealmState(db.admin, place.realmId, 'removed');
+  try {
+    await unchanged(() => reserveMedia(dependencies(), author, input(), context()));
+  } finally {
+    await setMediaRealmState(db.admin, place.realmId, 'active');
+  }
   const { sha256: declared, ...withoutDigest } = input();
   expect(declared).toBe(hash);
   const optionalRequest = context();
@@ -287,10 +276,14 @@ test('initializer failure rolls back reservation, owner role, receipt and outbox
 test('reserved uploaded available rejected transitions cannot be forged', async () => {
   const media = await reserved();
   const body = completion(media.request.idempotencyKey);
+  const boundary = { pool: db.pool, deadline: Date.now() + 10_000 };
   for (const actor of [
     other,
-    { ...author, clientId: 'other-client' },
-    { ...author, scopes: author.scopes.filter((s) => s !== 'media:complete') },
+    await authenticateAccount(access, boundary, { ...author, clientId: 'other-client' }),
+    await authenticateAccount(access, boundary, {
+      ...author,
+      scopes: author.scopes.filter((s) => s !== 'media:complete'),
+    }),
   ])
     await unchanged(() => completeMedia(dependencies(), actor, media.id, body, context()));
   // Even a formula grant cannot turn another verified uploader into this reservation's owner.
@@ -379,7 +372,7 @@ async function reference(
         search_text: '',
         licence: 'CC0-1.0',
         subject_ids: [],
-        board_id: board,
+        board_id: place.policyId,
         availability: 'available',
         transaction_id: command.transactionId,
       });
@@ -395,7 +388,10 @@ async function reference(
               itemId: postId,
               revisionId,
               actorId: actor.accountId,
-              ...SUBJECT_THREAD_EVENT_FIELDS,
+              placeId: place.realmId,
+              kind: 'discussion',
+              subjectIds: [],
+              activityAt: authoritativeTimeValue(command.time),
             },
           },
         ],

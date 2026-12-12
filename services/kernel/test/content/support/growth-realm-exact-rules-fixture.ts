@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { Pool } from 'pg';
+import { readPublicationPolicy } from '../../../src/content/publication-policy.ts';
 import { createPost } from '../../../src/content/commands.ts';
 import { readExactPublishedRules } from '../../../src/content/reads.ts';
 import { readCommunityPresentations } from '../../../src/content/community-presentation.ts';
@@ -71,21 +72,6 @@ export async function createRulesFixture() {
       if (response.status !== status) throw new Error(`${method} ${path}: ${response.status} ${text}`);
       return { response, text, value: text ? JSON.parse(text) : null };
     }
-    const scheme = (
-      await call('POST', '/v1/subjects', {
-        type: 'skos:ConceptScheme',
-        labels: { en: 'Rules scheme' },
-      })
-    ).value.subject.id as string;
-    const concept = (
-      await call('POST', '/v1/subjects', {
-        type: 'skos:Concept',
-        labels: { en: 'Rules board' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme } }],
-        },
-      })
-    ).value.subject.id as string;
     async function patchRealm(
       realmId: string,
       body: unknown,
@@ -99,32 +85,21 @@ export async function createRulesFixture() {
     async function target(title: string): Promise<Target> {
       const realm = (
         await call('POST', '/v1/realms', {
-
           title,
           summary: '',
           visibility: 'public',
           contextId: GLOBAL_CONTEXT,
         })
       ).value.realm;
-      await call(
-        'PUT',
-        `/v1/realms/${realm.realmId}/boardScheme`,
-        { schemeId: scheme },
-        {
-          head: realm.headRevisionId,
-          status: 200,
-        },
+      const boardId = await readPublicationPolicy(
+        system.database.pool,
+        { placeId: realm.realmId, kind: 'discussion' },
+        Date.now() + 10_000,
       );
-      const boardId = (
-        await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
-          conceptId: concept,
-          title,
-          visibility: 'published',
-        })
-      ).value.board.id as string;
+      if (!boardId) throw new Error('Missing Realm discussion policy');
       const thread = (
         await call('POST', '/v1/threads', {
-          boardId,
+          placeId: realm.realmId,
           title,
           body: fromPlainText('Native rules root'),
           licence: 'MIT',
@@ -133,7 +108,6 @@ export async function createRulesFixture() {
         })
       ).value.thread;
       return {
-
         realmId: realm.realmId,
         boardId,
         threadId: thread.id,
@@ -290,7 +264,7 @@ export async function pressure(
     if (result.rows.length !== 1) throw new Error(`Missing pressure template ${table}`);
     return result.rows[0];
   };
-  const [realm, realmRevision, board, thread, post, revision] = await Promise.all([
+  const [realmRow, revisionRow, board, thread, post, revision] = await Promise.all([
     read('community.realm', 'realm_id', anchor.realmId),
     f.db.admin
       .query('SELECT * FROM community.realm_revision WHERE route=$1 AND realm_id=$2 ORDER BY created_at DESC LIMIT 1', [
@@ -298,11 +272,14 @@ export async function pressure(
         anchor.realmId,
       ])
       .then((r) => r.rows[0] as Row),
-    read('content.board', 'board_id', anchor.boardId),
+    read('content.publication_policy', 'board_id', anchor.boardId),
     read('content.thread', 'thread_id', anchor.threadId),
     read('content.post', 'post_id', anchor.rootId),
     read('content.revision', 'revision_id', anchor.revisionId),
   ]);
+  // PostgreSQL derives the context keys from the cloned context IDs.
+  const { context_key: _realmKey, ...realm } = realmRow;
+  const { context_key: _revisionKey, ...realmRevision } = revisionRow;
   const contentRoute = routeOf(selected.postId)!;
   const realmRoute = routeOf(selected.realmId)!;
   const boardRoute = routeOf(selected.boardId)!;
@@ -317,14 +294,12 @@ export async function pressure(
     const realmRevisionId = newId(realmRoute);
     return {
       realmId,
-
       postId,
       threadId,
       boardId,
       rows: {
-
         'community.realm': [
-          { ...realm, route: realmRoute, realm_id: realmId,  head_revision_id: realmRevisionId },
+          { ...realm, route: realmRoute, realm_id: realmId, head_revision_id: realmRevisionId },
         ],
         'community.realm_revision': [
           {
@@ -336,9 +311,16 @@ export async function pressure(
             presentation: emptyPresentation,
           },
         ],
-        'content.board': [{ ...board, route: boardRoute, board_id: boardId, realm_id: realmId }],
+        'content.publication_policy': [{ ...board, route: boardRoute, board_id: boardId, realm_id: realmId }],
         'content.thread': [
-          { ...thread, route: contentRoute, thread_id: threadId, board_id: boardId, first_post_id: postId },
+          {
+            ...thread,
+            route: contentRoute,
+            thread_id: threadId,
+            board_id: boardId,
+            publication_place_id: realmId,
+            first_post_id: postId,
+          },
         ],
         'content.post': [
           {

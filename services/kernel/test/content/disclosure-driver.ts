@@ -49,10 +49,8 @@ import {
   AUDIENCE,
   BOARD_TITLE,
   createDisclosureTurnstile,
-  documentBytes,
   effectKind,
   EFFECT_TYPES,
-  hexDigest,
   hexFromBytea,
   HIGH_RATE_OVERRIDES,
   PROJECTION_CONSUMER,
@@ -63,6 +61,12 @@ import {
   storedVisibility,
   textFromBytea,
 } from './support/disclosure-fixtures.ts';
+import {
+  discussionThreadsPath,
+  recordDiscussionPost,
+  replayDiscussionEvents,
+  seedDiscussionPlace,
+} from './support/discussion-place-seed.ts';
 import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 
@@ -297,7 +301,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   const reportsByTarget = new Map<string, Set<string>>();
   const firstPosts = new Map<string, string>();
   const projectionPartitions = new Set<number>();
-  const boards: Board[] = [];
   const moderation = new Map<string, 'allow' | 'deny' | 'revoke'>();
   let serial = 0;
   let editCount = 0;
@@ -683,9 +686,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         'board',
       ).board;
       const id = text(asRecord(created, 'board'), 'id');
-      const result: Board = { kind: 'board', id, partition: partitionOf(requiredRoute(id)) };
-      boards.push(result);
-      return result;
+      return { kind: 'board', id, partition: partitionOf(requiredRoute(id)) };
     } finally {
       trustedInstant = previous;
     }
@@ -1649,72 +1650,27 @@ export async function openMeasuredDisclosure(database: GrowthDatabase): Promise<
     };
     await bootstrapGovernance(database.pool, await person('governance'));
     const authorId = await person('author');
-    const boardId = newId(MEASURED_ROUTE);
-    const distractorBoardId = newId(MEASURED_ROUTE);
-    const threadId = newId(MEASURED_ROUTE);
-    const postId = newId(MEASURED_ROUTE);
-    const revisionId = newId(MEASURED_ROUTE);
-    const subjectId = newId(MEASURED_ROUTE);
-    const transactionId = randomUUID();
-    const body = Buffer.from(documentBytes('Measured disclosure'));
-    const client = await database.admin.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO content.board
-           (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, 'Measured disclosure', 'published', 1, $4),
-                ($1, $5, $3, 'Measured distractors', 'published', 1, $4)`,
-        [MEASURED_ROUTE, boardId, subjectId, transactionId, distractorBoardId],
-      );
-      await client.query(
-        `INSERT INTO content.thread
-           (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-            recorded_transaction_id, first_post_id, availability, publication_place_id, publication_audience_id)
-         VALUES ($1, $2, $3, $4, 'Measured disclosure', 'published', 1, $5, $6, 'available',
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [MEASURED_ROUTE, threadId, authorId, boardId, transactionId, postId],
-      );
-      await client.query(
-        `INSERT INTO content.post
-           (route, thread_id, post_id, reply_to_post_id, author_account_id, head_revision_id, visibility,
-            security_revision, recorded_transaction_id, availability)
-         VALUES ($1, $2, $3, NULL, $4, $5, 'published', 1, $6, 'available')`,
-        [MEASURED_ROUTE, threadId, postId, authorId, revisionId, transactionId],
-      );
-      await client.query(
-        `INSERT INTO content.revision
-           (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence, subject_ids,
-            board_id, availability, recorded_transaction_id, media_ids)
-         VALUES ($1, $2, $3, $4, $5, $6, 'Measured disclosure', 'MIT', '{}'::uuid[], $7, 'available', $8, '{}'::uuid[])`,
-        [MEASURED_ROUTE, threadId, postId, revisionId, body, hexDigest(body), boardId, transactionId],
-      );
-      await client.query(
-        `INSERT INTO content.board_thread
-           (route, board_id, thread_id, created_at, source_epoch, source_position, source_revision_id)
-         VALUES ($1, $2, $3, transaction_timestamp(), 1, 1, $4)`,
-        [MEASURED_ROUTE, boardId, threadId, revisionId],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    const place = await seedDiscussionPlace(database.admin, MEASURED_ROUTE, authorId);
+    const distractor = await seedDiscussionPlace(database.admin, MEASURED_ROUTE, authorId);
+    const { id: threadId } = await recordDiscussionPost(database.pool, place, {
+      route: MEASURED_ROUTE,
+      author: authorId,
+      text: 'Measured disclosure',
+      at: clock().toISOString(),
+    });
+    await replayDiscussionEvents(database.pool, MEASURED_ROUTE, threadId);
+    const path = discussionThreadsPath(place, { limit: '10' });
     await database.admin.query(
-      'ANALYZE content.board, content.board_thread, content.thread, content.post, content.revision',
+      'ANALYZE content.publication_policy, content.publication_policy_thread, content.thread, content.post, content.revision',
     );
 
     return {
       async grow(db, scale, previous) {
-        await seedDisclosureDistractors(db.admin, MEASURED_ROUTE, authorId, distractorBoardId, scale - previous);
+        await seedDisclosureDistractors(db.admin, MEASURED_ROUTE, authorId, distractor.policyId, scale - previous);
       },
       async operation(db, _scale, _repetition) {
         if (db.pool !== database.pool) throw new Error('Measured disclosure list must use the observed growth pool');
-        const request = kernel.handle(
-          new Request(`${AUDIENCE}/v1/audiences/${boardId}/threads?limit=10`, { method: 'GET' }),
-        );
+        const request = kernel.handle(new Request(`${AUDIENCE}${path}`, { method: 'GET' }));
         pendingRequests.add(request);
         let response: Response;
         try {
@@ -1725,6 +1681,9 @@ export async function openMeasuredDisclosure(database: GrowthDatabase): Promise<
         const payload = await response.text();
         if (response.status !== 200)
           throw new Error(`Measured disclosure list failed (${response.status}): ${payload}`);
+        const { threads } = JSON.parse(payload);
+        if (threads.length !== 1 || threads[0].id !== threadId)
+          throw new Error('Measured disclosure did not return the seeded thread');
         return response.status;
       },
       close,

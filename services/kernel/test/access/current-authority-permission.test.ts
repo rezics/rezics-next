@@ -2,45 +2,48 @@ import { afterEach, expect, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { createKernel, createKernelAccessResolver, realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { readContentEditionMechanicalSaleAuthority } from '../../src/content/edition-sale.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { createWorkClient } from '../../src/work/client.ts';
+import { accessClock } from '../../src/access/access-clock.ts';
+import { createSessionRevocationCommands } from '../../src/access/session-revocation.ts';
 import { ACCESS_WORK_AXES } from '../../src/access/work.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import {
-  createNativeContentSystem,
-  nativeOperator,
-  type NativeContentSystem,
-} from '../content/support/native-system.ts';
+import { startConsentServer } from '../community/membership-fixture.ts';
+import { startKernelWorker, stopKernelWorker } from '../community/support/realm-worker.ts';
+import { createNativeContentSystem, nativeOperator } from '../content/support/native-system.ts';
+import { createEditionSource } from '../content/support/edition-source.ts';
+import { value } from '../content/support/edition-fixture.ts';
 import { seedGovernanceAuthority } from '../content/support/disclosure-fixtures.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
+import { testReceiptKeys, testReceiptKeysEnv } from '../support/receipt-keys.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { currentAuthorityOperands, startCurrentAuthorityWorker } from './support/current-authority-worker.ts';
 
-let native: NativeContentSystem | undefined;
-let worker: Awaited<ReturnType<typeof startCurrentAuthorityWorker>> | undefined;
-afterEach(async () => {
-  try {
-    await worker?.close();
-  } finally {
-    worker = undefined;
-    await native?.close();
-    native = undefined;
-  }
-});
+const cleanup: Array<() => Promise<void>> = [];
+afterEach(() => closeDatabaseResources(...cleanup.splice(0).reverse()));
 
-test('native parent and isolated worker retain current board sale authority and observe ordinary grant revocation and bans', async () => {
-  native = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
-  const system = native;
+test('parent and isolated worker retain sale authority through membership, grants and bans', async () => {
+  const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
+  cleanup.push(() => system.close());
   const pool = system.database.pool;
   await bootstrapRelease(pool, bundledRelease);
   const consent = createCurrentConsentReader({ database: system.database.authPool });
   const readConsent = ({ actorAccountId, clientId }: { actorAccountId: string; clientId: string }) =>
     consent.readCurrentConsent({ actorAccountId, clientId });
+  const databaseUrl = pool.options.connectionString!;
+  const work = await createWorkClient(databaseUrl, pool);
+  cleanup.push(() => work.close());
+  const clock = accessClock(system.access);
   const app = createKernel({
     pool,
+    clock,
+    workClient: work,
     routeKey: system.routeKey,
     tokens: system.tokenKeys,
     receiptKeys: testReceiptKeys(),
@@ -51,76 +54,25 @@ test('native parent and isolated worker retain current board sale authority and 
   const author = system.actors.author;
   const reader = system.actors.other;
   async function call(bearer: string, path: string, method = 'GET', body?: unknown, version?: string) {
-    const response = await app.handle(
+    return app.handle(
       new Request(`https://content.test${path}`, {
         method,
         headers: {
           authorization: `Bearer ${bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...(version ? { 'if-match': JSON.stringify(version) } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
-    return { status: response.status, body: await response.text() };
   }
-  async function value<T>(pending: ReturnType<typeof call>, status: number): Promise<T> {
-    const response = await pending;
-    expect({ status: response.status, error: response.status === status ? null : response.body }).toEqual({
-      status,
-      error: null,
-    });
-    return JSON.parse(response.body) as T;
-  }
-  const scheme = await value<{ subject: { id: string } }>(
-    call(author.bearer, '/v1/subjects', 'POST', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Current authority' },
-    }),
-    201,
+  const { subjectId, placeId: realmId } = await createEditionSource(
+    (path, body) => value(call(author.bearer, path, 'POST', body), 201),
+    'Native source',
   );
-  const concept = await value<{ subject: { id: string } }>(
-    call(author.bearer, '/v1/subjects', 'POST', {
-      type: 'skos:Concept',
-      labels: { en: 'Native source' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-      },
-    }),
-    201,
-  );
-  const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
-    call(author.bearer, '/v1/realms', 'POST', {
-      title: 'Authority Realm',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    }),
-    201,
-  );
-  const realmId = realm.realm.realmId;
-  await value(
-    call(
-      author.bearer,
-      `/v1/realms/${realmId}/boardScheme`,
-      'PUT',
-      {
-        schemeId: scheme.subject.id,
-      },
-      realm.realm.headRevisionId,
-    ),
-    200,
-  );
-  const board = await value<{ board: { id: string } }>(
-    call(author.bearer, `/v1/realms/${realmId}/audiences`, 'POST', {
-      conceptId: concept.subject.id,
-      title: 'Protected authority board',
-      visibility: 'protected',
-    }),
-    201,
-  );
-  const boardId = board.board.id;
-  const resource = { route: routeOf(boardId)!, id: boardId };
+  const realm = `/v1/realms/${realmId}`;
+  const resource = { route: routeOf(realmId)!, id: realmId };
   const created = await value<{
     thread: { id: string; firstPost: { id: string; revisionId: string; sha256: string } };
   }>(
@@ -128,149 +80,184 @@ test('native parent and isolated worker retain current board sale authority and 
       title: 'Native sale source',
       body: fromPlainText('A genuinely authored source'),
       licence: 'CC0-1.0',
-      subjectIds: [concept.subject.id],
-      boardId,
+      subjectIds: [subjectId],
+      placeId: realmId,
       visibility: 'protected',
     }),
     201,
   );
   const post = created.thread.firstPost;
-  const edition = await value<{ editionId: string }>(
+  const edition = await value<{ editionId: string; editionRevision: string }>(
     call(author.bearer, '/v1/contentEditions', 'POST', {
       postId: post.id,
       revisionId: post.revisionId,
-      targetSubjectId: concept.subject.id,
+      targetSubjectId: subjectId,
     }),
     201,
   );
-  await value(call(author.bearer, `/v1/contentEditions/${edition.editionId}:publish`, 'POST', {}, '1'), 200);
+  await value(
+    call(author.bearer, `/v1/contentEditions/${edition.editionId}:publish`, 'POST', {}, edition.editionRevision),
+    200,
+  );
 
-  worker = await startCurrentAuthorityWorker({
-    databaseUrl: pool.options.connectionString!,
+  // The membership executor restores its initiators over HTTPS from this fixture's real Auth database.
+  const temporary = resolve(import.meta.dir, '../../../../.temp');
+  await mkdir(temporary, { recursive: true });
+  const server = await startConsentServer(async (input) => (await readConsent(input))?.scopes ?? null, temporary);
+  cleanup.push(() => server.close());
+  const { issuer, audience, jwksUrl } = system.nativeAuth.verifier;
+  const executor = await startKernelWorker({
+    DATABASE_URL: databaseUrl,
+    KERNEL_EXECUTOR_ID: `current-authority-${crypto.randomUUID()}`,
+    KERNEL_ROUTE_KEY: Buffer.from(system.routeKey).toString('base64url'),
+    KERNEL_SESSION_KEYS: [...system.tokenKeys.keys]
+      .map(([id, key]) => `${id}:${Buffer.from(key).toString('base64url')}`)
+      .join(','),
+    ...testReceiptKeysEnv(),
+    AUTH_ISSUER: issuer,
+    AUTH_AUDIENCE: audience,
+    AUTH_JWKS_URL: jwksUrl,
+    STRIPE_SECRET_KEY: 'sk_test_current_authority',
+    STRIPE_MANAGED_PAYMENTS: 'false',
+    CHECKOUT_SUCCESS_URL: 'https://web.example.test/success',
+    CHECKOUT_CANCEL_URL: 'https://web.example.test/cancel',
+    OPENSEARCH_URL: '',
+    ...server.env,
+  });
+  cleanup.push(() => stopKernelWorker(executor));
+  const child = await startCurrentAuthorityWorker({
+    databaseUrl,
     authDatabaseUrl: system.database.authPool.options.connectionString!,
     auth: system.nativeAuth,
     routeKey: system.routeKey,
     referenceKeys: system.tokenKeys,
   });
-  const child = worker;
-  const parentAccess = realmAwareContentAccess(system.access);
-  const dependencies = { pool, access: parentAccess, readConsent, clock: () => new Date() };
-  const sale = await readContentEditionMechanicalSaleAuthority(dependencies, edition.editionId, {
-    deadline: Date.now() + 10_000,
-  });
-  expect(sale?.creatorAccountId).toBe(author.actor.accountId);
-  expect(sale?.source.postId).toBe(post.id);
-  const childSale = await child.send({ kind: 'sale', editionId: edition.editionId });
-  expect(JSON.parse(childSale.body)).toEqual(sale);
+  cleanup.push(() => child.close());
+  async function read(path: string, status: 200 | 401 | 404, anonymous = false) {
+    const url = `https://content.test${path}`;
+    const headers: [string, string][] = anonymous ? [] : [['authorization', `Bearer ${reader.bearer}`]];
+    const parent = await app.handle(new Request(url, { headers }));
+    const isolated = await child.send({ kind: 'http', url, method: 'GET', headers });
+    expect({ parent: parent.status, child: isolated.status }).toEqual({ parent: status, child: status });
+    const body = await parent.json();
+    if (status === 200) expect(JSON.parse(isolated.body)).toEqual(body);
+    else {
+      const code = status === 404 ? 'not_found' : 'invalid_credentials';
+      expect(body).toMatchObject({ code });
+      expect(JSON.parse(isolated.body)).toMatchObject({ code });
+    }
+    return body;
+  }
 
-  // Bootstrap only the grantor's authority. Every mutation below is an ordinary
-  // authenticated grant command, and both compositions read the resulting rows.
+  // Only the grantor gets fixture authority. The reader receives ordinary grants.
   const grantor = nativeOperator(system);
-  await seedGovernanceAuthority(pool, resource.route, boardId, grantor.actor.accountId, ['access:grant', 'board:read']);
+  await seedGovernanceAuthority(pool, resource.route, realmId, grantor.actor.accountId, [
+    'access:grant',
+    'realm:join',
+    'realm:read',
+  ]);
   const grant = {
     resource,
     subject: { kind: 'account', id: reader.actor.accountId },
-    actions: ['board:read'],
+    actions: ['realm:read'],
     valid: '(,)',
   };
-  async function readable(status: number) {
-    const parent = await call(reader.bearer, `/v1/audiences/${boardId}`);
-    const isolated = await child.send({
-      kind: 'http',
-      url: `https://content.test/v1/audiences/${boardId}`,
-      method: 'GET',
-      headers: [['authorization', `Bearer ${reader.bearer}`]],
-    });
-    expect({ parent: parent.status, child: isolated.status }).toEqual({ parent: status, child: status });
+  await value(call(grantor.bearer, '/v1/grants', 'POST', { ...grant, actions: ['realm:join'] }), 201);
+  const own = `${realm}/members/me`;
+  const publication = `/v1/publication-places/${realmId}/slow-mode?kind=discussion`;
+  async function membership(method: 'POST' | 'DELETE') {
+    const accepted = await value<{ workflowId: string }>(call(reader.bearer, `${realm}/membership`, method), 202);
+    expect(await work.retrieveWorkflow(accepted.workflowId).getResult()).toBeUndefined();
   }
-  await readable(404);
-  await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
-  await readable(200);
-  await value(call(grantor.bearer, '/v1/grants:revoke', 'POST', grant), 200);
-  await readable(404);
-  await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
-  await readable(200);
-  const anonymous = await app.handle(new Request(`https://content.test/v1/audiences/${boardId}`));
-  const anonymousChild = await child.send({
-    kind: 'http',
-    url: `https://content.test/v1/audiences/${boardId}`,
-    method: 'GET',
-    headers: [],
+  // Self-join is public only. Protect this same Realm so membership alone must open its publication.
+  expect(await read(own, 200)).toEqual({ state: 'none', since: null });
+  await membership('POST');
+  const member = await read(own, 200);
+  expect(member).toEqual({ state: 'member', since: expect.any(String) });
+  const head = await value<{ realm: { headRevisionId: string } }>(call(author.bearer, realm), 200);
+  await value(call(author.bearer, realm, 'PATCH', { visibility: 'protected' }, head.realm.headRevisionId), 200);
+  expect(await read(own, 200)).toEqual(member);
+  await read(publication, 200);
+  await membership('DELETE');
+  await read(own, 404);
+  await read(publication, 404);
+
+  const parentAccess = realmAwareContentAccess(system.access);
+  const dependencies = {
+    pool,
+    access: parentAccess,
+    editionPublisherAccess: system.access,
+    readConsent,
+    clock,
+  };
+  async function saleAuthority() {
+    const sale = await readContentEditionMechanicalSaleAuthority(dependencies, edition.editionId, {
+      deadline: Date.now() + 10_000,
+    });
+    const isolated = await child.send({ kind: 'sale', editionId: edition.editionId });
+    expect(JSON.parse(isolated.body)).toEqual(sale);
+    return sale;
+  }
+  const sale = await saleAuthority();
+  expect(sale?.creatorAccountId).toBe(author.actor.accountId);
+  expect(sale?.source).toEqual({
+    threadId: created.thread.id,
+    postId: post.id,
+    revisionId: post.revisionId,
+    sha256: post.sha256,
   });
-  expect({ parent: anonymous.status, child: anonymousChild.status }).toEqual({ parent: 404, child: 404 });
-  await seedGovernanceAuthority(pool, routeOf(realmId)!, realmId, grantor.actor.accountId, [
-    'access:grant',
-    'realm:join',
-  ]);
+
+  await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
+  expect(await read(own, 200)).toEqual({ state: 'none', since: null });
+  await read(publication, 200);
+  await value(call(grantor.bearer, '/v1/grants:revoke', 'POST', grant), 200);
+  await read(publication, 404);
+  await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
+  await read(publication, 200);
+  await read(publication, 404, true);
   await value(
-    call(grantor.bearer, '/v1/grants', 'POST', {
-      resource: { route: routeOf(realmId)!, id: realmId },
-      subject: { kind: 'account', id: reader.actor.accountId },
-      actions: ['realm:join'],
-      valid: '(,)',
-    }),
-    201,
-  );
-  async function member(status: number) {
-    const parent = await call(reader.bearer, `/v1/realms/${realmId}/members/me`);
-    const isolated = await child.send({
-      kind: 'http',
-      url: `https://content.test/v1/realms/${realmId}/members/me`,
-      method: 'GET',
-      headers: [['authorization', `Bearer ${reader.bearer}`]],
-    });
-    expect({ parent: parent.status, child: isolated.status }).toEqual({ parent: status, child: status });
-  }
-  await member(404);
-  await value(call(reader.bearer, `/v1/realms/${realmId}/membership`, 'POST', {}), 202);
-  await member(200);
-  await value(call(reader.bearer, `/v1/realms/${realmId}/membership`, 'DELETE'), 202);
-  await member(404);
-  await value(
-    call(author.bearer, `/v1/realms/${realmId}/bans/${reader.actor.accountId}`, 'PUT', { reason: 'Current ban' }),
+    call(author.bearer, `${realm}/bans/${reader.actor.accountId}`, 'PUT', { reason: 'Current ban' }),
     200,
   );
-  await readable(404);
-  expect(
-    await pool
-      .query('SELECT 1 FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action=$4', [
-        resource.route,
-        boardId,
-        reader.actor.accountId,
-        'board:read',
-      ])
-      .then((result) => result.rowCount),
-  ).toBe(1);
-  expect(
-    await readContentEditionMechanicalSaleAuthority(dependencies, edition.editionId, { deadline: Date.now() + 10_000 }),
-  ).toEqual(sale);
-  expect(JSON.parse((await child.send({ kind: 'sale', editionId: edition.editionId })).body)).toEqual(sale);
+  await read(publication, 404);
+  await read(own, 404);
+  const independent = await pool.query(
+    `SELECT 1 FROM access.resource_grant
+     WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3 AND subject_role=''
+       AND action='realm:read' AND valid @> now()`,
+    [resource.route, realmId, reader.actor.accountId],
+  );
+  expect(independent.rowCount).toBe(1);
+  expect(await saleAuthority()).toEqual(sale);
   const operands = await currentAuthorityOperands(pool, parentAccess, author.bearer, resource);
   const isolatedOperands = JSON.parse((await child.send({ kind: 'operands', bearer: author.bearer, resource })).body);
   expect(isolatedOperands).toEqual(operands);
   expect(operands.roles.find(([role]) => role === 'content.board.owner')?.[1]).toContain('board:read');
   expect(operands.boardRead).not.toBeNull();
-  expect(
-    operands.grants.some(
-      (row) => row.subject_id === author.actor.accountId && row.grant_role === 'content.board.owner',
-    ),
-  ).toBe(true);
+  expect(operands.roles.find(([role]) => role === 'community.realm.owner')?.[1]).toContain('realm:read');
+  expect(operands.realmRead).not.toBeNull();
+  expect(operands.grants).toContainEqual(
+    expect.objectContaining({ subject_id: author.actor.accountId, grant_role: 'community.realm.owner' }),
+  );
+
+  // The native Access command fences already-issued credentials before Auth clears sessions.
+  const context = { pool, deadline: Date.now() + 10_000 };
+  const actor = await system.access.authenticate(reader.bearer, context);
+  const revocation = createSessionRevocationCommands({ pool, access: system.access, clock });
+  const fenced = await revocation.revoke(
+    { ...context, actor },
+    { accountId: actor.accountId, key: crypto.randomUUID() },
+  );
+  expect(BigInt(fenced.value.minimumAuthnEpoch)).toBeGreaterThan(BigInt(actor.authnEpoch));
   await system.nativeAuth.internal.revokeSessions(reader.actor.accountId);
-  const revoked = await call(reader.bearer, `/v1/audiences/${boardId}`);
-  const revokedChild = await child.send({
-    kind: 'http',
-    url: `https://content.test/v1/audiences/${boardId}`,
-    method: 'GET',
-    headers: [['authorization', `Bearer ${reader.bearer}`]],
-  });
-  expect({ parent: revoked.status, child: revokedChild.status }).toEqual({ parent: 401, child: 401 });
+  await read(publication, 401);
 
   // The lazy Kernel projection must carry the native owner's exact work object,
   // context and result. A proxy that forwards only the callable fails here.
   const composition = createKernelAccessResolver({
     pool,
     tokens: system.tokenKeys,
-    clock: () => new Date(),
+    clock,
     deadlineNow: () => Date.now(),
     access: system.access,
   });

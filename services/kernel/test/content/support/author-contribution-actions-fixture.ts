@@ -2,6 +2,7 @@ import { fromPlainText } from '@rezics/document';
 import type { AuthorContributionActionsInput } from '../../../src/content/author-contribution-actions-schema.ts';
 import counts from '../../../src/content/reaction-count-page.sql';
 import { createThreadReadingPageFixture } from './thread-reading-page-fixture.ts';
+import { deliverAuthorItems } from './deliver-author-items.ts';
 import { observeSql } from './sql-observer.ts';
 
 /** Real registrations, Accounts publication, Access, mounted Kernel and native commands. */
@@ -17,26 +18,12 @@ export async function createAuthorContributionActionsFixture() {
       },
       200,
     );
-    const discussionBoard = (
-      await f.checked('POST', '/v1/audiences', {
-        bearer: f.author.bearer,
-        body: {
-          conceptId: f.boardConceptId,
-          title: 'Contribution discussions',
-          purpose: 'discussion',
-          visibility: 'published',
-        },
-      })
-    ).board.id as string;
-    for (const person of [f.author, f.other])
-      await f.grant(discussionBoard, person.accountId, ['thread:create', 'board:read']);
-
     const thread = async (kind: 'review' | 'discussion' = 'discussion') => {
       // A live review slot belongs to an author/subject pair. Never reuse that slot
       // as incidental setup for another independently selected journey.
-      const subjectIds = kind === 'review' ? [await f.subject('Selected contribution review')] : [];
+      const subject = kind === 'review' ? { subjectId: await f.subject('Selected contribution review') } : {};
       await f.setTime((f.dependencies.clock?.() ?? new Date()).getTime() + 1);
-      return (
+      const created = (
         await f.checked('POST', '/v1/threads', {
           bearer: f.author.bearer,
           body: {
@@ -44,12 +31,19 @@ export async function createAuthorContributionActionsFixture() {
             title: 'Native selected contribution',
             body: fromPlainText('Exact contribution opening'),
             licence: 'CC0-1.0',
-            boardId: kind === 'review' ? f.boardId : discussionBoard,
-            subjectIds,
+            placeId: f.placeId,
+            ...subject,
             visibility: 'published',
           },
         })
       ).thread;
+      await deliverAuthorItems(created.id, f.system.database.pool);
+      return created;
+    };
+    const post = async (...args: Parameters<typeof f.post>) => {
+      const created = await f.post(...args);
+      await deliverAuthorItems(created.id, f.system.database.pool);
+      return created;
     };
     const admit = async (view: AuthorContributionActionsInput['view'], cursor: string | null = null, limit = 20) => {
       const query = new URLSearchParams({ limit: String(limit) });
@@ -98,7 +92,7 @@ export async function createAuthorContributionActionsFixture() {
         await observer.close();
       }
     };
-    return { ...f, thread, admit, duringAssembly, discussionBoard };
+    return { ...f, thread, post, admit, duringAssembly };
   } catch (error) {
     try {
       await f.close();

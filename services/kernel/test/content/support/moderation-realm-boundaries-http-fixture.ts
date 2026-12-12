@@ -84,57 +84,15 @@ export async function moderationRealmFixture() {
         201,
       );
     }
-    let { realm } = await checked<{ realm: Realm }>(
+    const { realm } = await checked<{ realm: Realm }>(
       owner,
       'POST',
       '/v1/realms',
       {
-
         title: 'Protected moderation Realm',
         visibility: 'protected',
         contextId: personas.contextId,
       },
-      201,
-    );
-    const { subject: scheme } = await checked<{ subject: { id: string } }>(
-      owner,
-      'POST',
-      '/v1/subjects',
-      {
-        type: 'skos:ConceptScheme',
-        labels: { en: 'Moderation board scheme' },
-      },
-      201,
-    );
-    ({ realm } = await checked<{ realm: Realm }>(
-      owner,
-      'PUT',
-      `/v1/realms/${realm.realmId}/boardScheme`,
-      {
-        schemeId: scheme.id,
-      },
-      200,
-      undefined,
-      JSON.stringify(realm.headRevisionId),
-    ));
-    const { subject: concept } = await checked<{ subject: { id: string } }>(
-      owner,
-      'POST',
-      '/v1/subjects',
-      {
-        type: 'skos:Concept',
-        labels: { en: 'Moderation board concept' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-        },
-      },
-      201,
-    );
-    const { board } = await checked<{ board: { id: string } }>(
-      owner,
-      'POST',
-      `/v1/realms/${realm.realmId}/audiences`,
-      { conceptId: concept.id, title: 'Moderation boundary board', visibility: 'published' },
       201,
     );
     for (const actor of [member, moderator]) {
@@ -144,7 +102,7 @@ export async function moderationRealmFixture() {
     expect((await driver.grantModerator(realm.realmId, moderator)).status).toBe(201);
     // Keep a real independent read grant: the ban must override it while removal is pending and after it.
     await grant(member, realm.realmId, ['realm:read']);
-    await grant(moderator, board.id, ['moderation:read_reports']);
+    await grant(moderator, realm.realmId, ['moderation:read_reports']);
     await grant(platform, PLATFORM_RESOURCE.id, ['moderation:read_reports', 'moderation:takedown']);
 
     async function target(kind: Target['kind'], label: string): Promise<Target> {
@@ -154,7 +112,7 @@ export async function moderationRealmFixture() {
         'POST',
         '/v1/threads',
         {
-          boardId: board.id,
+          placeId: realm.realmId,
           title: label,
           body: fromPlainText(text),
           licence: 'MIT',
@@ -245,7 +203,6 @@ export async function moderationRealmFixture() {
       outsider,
       platform,
       realm,
-      board,
       call,
       checked,
       target,

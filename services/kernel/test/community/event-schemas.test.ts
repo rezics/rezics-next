@@ -26,7 +26,6 @@ const routeKey = new Uint8Array(32).fill(37);
 const root = { route: 0, id: GLOBAL_CONTEXT };
 const mounted = [
   'access:grant',
-  'board:create',
   'board:read',
   'context:read',
   'media:create',
@@ -48,19 +47,20 @@ const seenCommunity = [
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.community.publication.rejected.v1',
   'com.rezics.community.publication.withdrawn.v1',
-  'com.rezics.community.realm.created.v1',
-  'com.rezics.community.realm.membership.terminalized.v1',
-  'com.rezics.community.realm.membership.v1',
-  'com.rezics.community.realm.updated.v1',
   'com.rezics.community.realm.address-activated.v1',
   'com.rezics.community.realm.address-changed.v1',
   'com.rezics.community.realm.address-claim-accepted.v1',
   'com.rezics.community.realm.address-claim-pending.v1',
   'com.rezics.community.realm.address-reserved.v1',
+  'com.rezics.community.realm.created.v1',
+  'com.rezics.community.realm.membership.terminalized.v1',
+  'com.rezics.community.realm.membership.v1',
+  'com.rezics.community.realm.updated.v1',
 ];
-const schemaOnly = ['com.rezics.community.realm.address-reservation-skipped.v1'];
-const contentCreated = [
+const contentEvents = [
   'com.rezics.content.post.created.v1',
+  'com.rezics.content.post.published.v1',
+  'com.rezics.content.realm-discovery.changed.v1',
   'com.rezics.content.revision.created.v1',
   'com.rezics.content.thread.created.v1',
 ];
@@ -212,19 +212,9 @@ test('community and content commands leave a log readBatch decodes, each emitted
     membership.terminalize({ ...reservation, reservationId: newId(routeOf(actor.accountId)!) }, key()),
   );
 
-  async function subject(type: string, inScheme?: string) {
+  const conceptId = await step('concept', async () => {
     const idempotencyKey = key();
-    const item = {
-      type,
-      labels: { en: type },
-      ...(inScheme === undefined
-        ? {}
-        : {
-            statements: {
-              'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: inScheme } }],
-            },
-          }),
-    };
+    const item = { type: 'skos:Concept', labels: { en: 'Catalogue topic' } };
     const created = await createSubject(pool, {
       actor,
       target: subjectTarget(routeKey, actor.accountId, idempotencyKey),
@@ -236,10 +226,7 @@ test('community and content commands leave a log readBatch decodes, each emitted
       deadline: Date.now() + 90_000,
     });
     return created.subject.id;
-  }
-
-  const schemeId = await step('scheme', () => subject('skos:ConceptScheme'));
-  const conceptId = await step('concept', () => subject('skos:Concept', schemeId));
+  });
   const adopted = await step('publish', () =>
     publish(deps(), actor, { realmId: realm.value.realmId, subjectId: conceptId }, context()),
   );
@@ -287,7 +274,7 @@ test('community and content commands leave a log readBatch decodes, each emitted
       request(),
     ),
   );
-  await step('revision', () =>
+  const revision = await step('revision', () =>
     revisePost(
       deps(),
       actor,
@@ -302,7 +289,6 @@ test('community and content commands leave a log readBatch decodes, each emitted
     ),
   );
 
-  const seen = new Set<string>();
   const payloads = new Map<string, Record<string, unknown>[]>();
   const partitions = await pool.query<{ partition_no: number }>(
     'SELECT partition_no FROM core.partition WHERE position > 0 ORDER BY partition_no',
@@ -316,7 +302,6 @@ test('community and content commands leave a log readBatch decodes, each emitted
         apply: async (envelopes) => {
           for (const envelope of envelopes) {
             for (const event of envelope.events) {
-              seen.add(event.type);
               const list = payloads.get(event.type) ?? [];
               list.push(record(event.data));
               payloads.set(event.type, list);
@@ -339,10 +324,11 @@ test('community and content commands leave a log readBatch decodes, each emitted
     }
   }
 
-  expect([...seen].filter((type) => type.startsWith('com.rezics.community.')).sort()).toEqual(seenCommunity);
-  expect([...seen].filter((type) => type.startsWith('com.rezics.content.')).sort()).toEqual(contentCreated);
-  for (const type of [...seenCommunity, ...schemaOnly, ...contentCreated]) {
-    for (const data of payloads.get(type) ?? []) rejectsExtra(type, data);
+  const types = [...payloads.keys()].sort();
+  expect(types.filter((type) => type.startsWith('com.rezics.community.'))).toEqual(seenCommunity);
+  expect(types.filter((type) => type.startsWith('com.rezics.content.'))).toEqual(contentEvents);
+  for (const type of [...seenCommunity, ...contentEvents]) {
+    for (const data of payloads.get(type)!) rejectsExtra(type, data);
   }
   const accepted = payloads.get('com.rezics.community.realm.address-claim-accepted.v1') ?? [];
   expect(accepted.some((data) => !Object.hasOwn(data, 'revisionId'))).toBe(true);
@@ -353,13 +339,14 @@ test('community and content commands leave a log readBatch decodes, each emitted
   const joined = payloads.get('com.rezics.community.realm.membership.v1')?.[0];
   if (!joined) throw new Error('missing membership payload');
   rejectsExtra('com.rezics.community.realm.membership.v1', { ...joined, role: null });
-  const threadSchema = schemaOf('com.rezics.content.thread.created.v1');
-  const postSchema = schemaOf('com.rezics.content.post.created.v1');
-  const revisionSchema = schemaOf('com.rezics.content.revision.created.v1');
-  expect(threadSchema).toBeDefined();
-  expect(postSchema).toBeDefined();
-  expect(revisionSchema).toBeDefined();
-  expect(threadSchema).not.toBe(postSchema);
-  expect(postSchema).not.toBe(revisionSchema);
-  expect(threadSchema).not.toBe(revisionSchema);
+  const publication = { placeId: realm.value.realmId, kind: 'discussion', actorId: actor.accountId };
+  const opening = { ...publication, ...thread.value };
+  const reply = { ...publication, ...post.value };
+  expect(payloads.get('com.rezics.content.thread.created.v1')).toMatchObject([opening]);
+  expect(payloads.get('com.rezics.content.post.created.v1')).toMatchObject([reply]);
+  expect(payloads.get('com.rezics.content.revision.created.v1')).toMatchObject([{ ...publication, ...revision.value }]);
+  expect(payloads.get('com.rezics.content.post.published.v1')).toMatchObject([opening, reply]);
+  expect(payloads.get('com.rezics.content.realm-discovery.changed.v1')).toMatchObject([
+    { realmId: realm.value.realmId, threadId: thread.value.threadId, contributing: true, change: 1 },
+  ]);
 }, 60_000);

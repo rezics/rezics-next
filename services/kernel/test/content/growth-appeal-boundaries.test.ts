@@ -1,3 +1,4 @@
+import appealPage from '../../src/content/page-board-appeals.sql';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
@@ -36,7 +37,7 @@ afterAll(async () => {
 test('native appeal queue paths keep bounded work as each retained history grows independently', async () => {
   const { db, people } = fixture;
   const boardId = fixture.base.mainBoardId;
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(boardId);
 
   const selected = [];
   for (let index = 0; index < 6; index++) {
@@ -79,7 +80,7 @@ test('native appeal queue paths keep bounded work as each retained history grows
   });
 
   const emptyBoardId = await fixture.createBoard('Terminal empty appeal boundary');
-  await fixture.grant(emptyBoardId, people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(emptyBoardId);
   const terminalRecords: Array<Awaited<ReturnType<typeof fixture.submitAppeal>>['record']> = [];
   for (let index = 0; index < 4; index++) {
     const target = await fixture.createThread(emptyBoardId, `Terminal appeal ${index}`);
@@ -201,12 +202,11 @@ test('native appeal queue paths keep bounded work as each retained history grows
             pressureTarget.threadId,
           ),
         async operation() {
-          const query = new URLSearchParams({ limit: '2' });
-          if (scenario.cursor) query.set('cursor', scenario.cursor);
-          if ('inspect' in scenario) query.set('inspect', scenario.inspect);
-          const result = await fixture.call('GET', `/v1/audiences/${scenario.boardId}/appeals?${query}`, {
-            bearer: scenario.bearer,
+          const path = fixture.appealPath(scenario.boardId, {
+            ...(scenario.cursor ? { cursor: scenario.cursor } : {}),
+            ...('inspect' in scenario ? { inspect: scenario.inspect } : {}),
           });
+          const result = await fixture.call('GET', path, { bearer: scenario.bearer });
           expect(result.response.status).toBe(scenario.expectedStatus);
           scenario.assert(result.body);
           return result.response.status;
@@ -220,7 +220,7 @@ test('native appeal queue paths keep bounded work as each retained history grows
 
 test('registered appeal projection, resolution notification and replay retain bounded native phases', async () => {
   const boardId = await fixture.createBoard('Registered appeal phases');
-  await fixture.grant(boardId, fixture.people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(boardId);
   const pressure = await fixture.createThread(boardId, 'Registered phase history');
   for (const axis of axes) {
     for (const phase of ['creation', 'resolution', 'replay'] as const) {
@@ -282,8 +282,8 @@ test('current authority, session replacement, concurrent resolution and a lost r
   const boardId = await fixture.createBoard('Appeal state changes');
   const target = await fixture.createThread(boardId, 'Appeal state change target');
   const { record } = await fixture.submitAppeal(boardId, target);
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
-  const inspect = `/v1/audiences/${boardId}/appeals?limit=2&inspect=${record.appealId}`;
+  await fixture.grantQueue(boardId);
+  const inspect = fixture.appealPath(boardId, { inspect: record.appealId });
   const path = `/v1/moderation-appeals/${record.appealId}:resolve`;
   const input = { outcome: 'uphold', statement: 'Concurrent retained result' };
   const key = randomUUID();
@@ -309,22 +309,18 @@ test('current authority, session replacement, concurrent resolution and a lost r
   expect(switched.body?.provenance.session.clientId).not.toBe(before.body?.provenance.session.clientId);
   expect(JSON.stringify(switched.body)).not.toContain(replacement.bearer);
 
-  const pageSql = fixture.observer.records.find((entry) =>
-    /FROM\s+content\.moderation_appeal_board\b/i.test(entry.statement),
-  );
-  expect(pageSql).toBeDefined();
-  const barrier = fixture.observer.hold({ statement: pageSql!.statement }, 'after');
+  const barrier = fixture.observer.hold({ statement: appealPage.sql }, 'after');
   const inFlight = fixture.call('GET', inspect, { bearer: replacement.bearer });
   try {
-    await barrier.entered;
-    await fixture.revokeTargetModeration(boardId, people.reviewer.accountId, 'moderation:read_reports');
+    await fixture.waitForSource(barrier, inFlight);
+    await fixture.revokeQueue(boardId);
   } finally {
     barrier.release();
   }
   const retired = await inFlight;
   expect(retired.response.status).toBe(404);
   expect(retired.body).toMatchObject({ code: 'not_found' });
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(boardId);
 
   const competingKey = randomUUID();
   const results = await Promise.all([
@@ -368,11 +364,11 @@ test('current authority, session replacement, concurrent resolution and a lost r
     (await fixture.call('POST', path, { bearer: people.reviewer.bearer, key: winningKey, body: winningInput })).response
       .status,
   ).toBe(403);
-  await fixture.revokeTargetModeration(boardId, people.reviewer.accountId, 'moderation:read_reports');
+  await fixture.revokeQueue(boardId);
   const denied = await fixture.call('GET', inspect, { bearer: people.reviewer.bearer });
   expect(denied.response.status).toBe(404);
   expect(denied.body).toMatchObject({ code: 'not_found' });
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(boardId);
   await fixture.reviewerSession(true);
   await fixture.deleteReviewer();
   for (const bearer of [people.reviewer.bearer, replacement.bearer]) {

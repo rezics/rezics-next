@@ -15,22 +15,13 @@ test('mounted inspection covers each final source independently of parent author
   const { people } = fixture;
   const boardId = await fixture.createBoard('Appeal source observation parent');
   const parentPartition = partitionOf(fixture.routed(boardId));
-  let sourceHome: string | undefined;
-  for (let attempt = 0; attempt < 16 && sourceHome === undefined; attempt++) {
-    const candidate = await fixture.createBoard(`Appeal source observation home ${attempt}`);
-    if (partitionOf(fixture.routed(candidate)) !== parentPartition) sourceHome = candidate;
-  }
-  expect(sourceHome).toBeDefined();
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
-
-  const records = [];
-  for (let index = 0; index < 2; index++) {
-    const target = await fixture.createThread(boardId, `Cross-partition appeal ${index}`, sourceHome!);
-    expect(fixture.routed(target.threadId)).not.toBe(fixture.routed(boardId));
-    records.push(await fixture.submitAppeal(boardId, target));
-  }
-
-  const pagePath = `/v1/audiences/${boardId}/appeals?limit=1`;
+  await fixture.grantQueue(boardId);
+  const first = await fixture.createThread(boardId, 'Cross-partition appeal 0');
+  const second = await fixture.createThread(boardId, 'Cross-partition appeal 1', first.threadId);
+  expect(second.threadRoute).toBe(first.threadRoute);
+  expect(partitionOf(first.threadRoute)).not.toBe(parentPartition);
+  const records = [await fixture.submitAppeal(boardId, first), await fixture.submitAppeal(boardId, second)];
+  const pagePath = fixture.appealPath(boardId, { limit: '1' });
   const bearer = people.reviewer.bearer;
   const page = await fixture.call('GET', pagePath, { bearer });
   expect(page.response.status).toBe(200);
@@ -63,7 +54,7 @@ test('mounted inspection covers each final source independently of parent author
   const barrier = fixture.observer.hold({ statement: targets.sql, occurrence: 2 }, 'before');
   const pending = fixture.call('GET', path, { bearer });
   try {
-    await barrier.entered;
+    await fixture.waitForSource(barrier, pending);
     await fixture.resolveAppeal(record);
   } finally {
     barrier.release();
