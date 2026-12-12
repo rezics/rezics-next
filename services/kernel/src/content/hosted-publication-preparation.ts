@@ -283,17 +283,19 @@ export function appendHostedPublicationPreparationBatch(
   input: Readonly<{ batchId: string; occurrenceIds: readonly string[] }>,
   context: HostedCommandContext,
 ) {
+  // The receipt and every write attempt must use the selection supplied before the first catalogue read.
+  const intent = { stageId, batchId: input.batchId, occurrenceIds: structuredClone(input.occurrenceIds) };
   return preparationCommand(
     deps,
     actor,
     catalogueId,
     'batch',
-    { stageId, ...input },
+    intent,
     context,
     async (tx) => {
       const batch = await appendHostedPublicationSelectionBatch(tx as AccessClient, actor, {
-        ...locator(catalogueId, stageId),
-        ...input,
+        catalogueId,
+        ...intent,
       });
       const stageRead = await readHostedPublicationStagingProgressWithExpiry(
         tx as AccessClient,

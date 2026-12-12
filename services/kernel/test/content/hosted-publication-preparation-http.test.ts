@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { IdempotencyConflictError } from '../../src/command/command.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import { appendHostedPublicationPreparationBatch } from '../../src/content/hosted-publication-preparation.ts';
 import { HOSTED_PUBLICATION_STAGING_BATCH_LIMIT } from '../../src/content/hosted-publication-staging-model.ts';
 import { newId, ROUTES, routeOf } from '../../src/route/route.ts';
 
@@ -236,6 +239,70 @@ test('progress emits only for a persisted expiry transition and authorized recei
   ).toBe('expired');
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeProgress + 1);
 });
+
+test.each(['replacement', 'in-place mutation'] as const)(
+  'native selection retains the original order and receipt after caller array %s',
+  async (mutation) => {
+    const book = await newBook();
+    const stageId = book.newId();
+    const started = await f.native.call('POST', `${book.path}:prepareRelease`, {
+      stageId,
+      expectedRevisionId: book.created.revisionId,
+      expectedPublicationId: book.published.revisionId,
+      mode: 'selection',
+    });
+    expect(started.status).toBe(202);
+    const before = await preparationEventCount(book.catalogueId);
+    const { pool, system, author } = f.native;
+    const deps = {
+      pool,
+      access: system.access,
+      routeKey: system.routeKey,
+      tokens: system.tokenKeys,
+      clock: () => new Date(),
+    };
+    const idempotencyKey = crypto.randomUUID();
+    const original = { batchId: book.newId(), occurrenceIds: [book.publicChapter, book.nestedChapter] };
+    const append = (input: typeof original) =>
+      appendHostedPublicationPreparationBatch(deps, author.actor, book.catalogueId, stageId, input, {
+        idempotencyKey,
+        requestId: crypto.randomUUID(),
+        deadline: Date.now() + 120_000,
+      });
+    const input = structuredClone(original);
+    const pending = append(input);
+    if (mutation === 'replacement') {
+      input.batchId = book.newId();
+      input.occurrenceIds = [book.nestedChapter];
+    } else {
+      input.occurrenceIds.reverse();
+    }
+    const committed = await pending;
+    expect(committed.replayed).toBe(false);
+    expect(await append(original)).toEqual({ ...committed, replayed: true });
+    await expect(append({ ...original, occurrenceIds: input.occurrenceIds })).rejects.toBeInstanceOf(
+      IdempotencyConflictError,
+    );
+    await expect(append({ ...original, batchId: book.newId() })).rejects.toBeInstanceOf(IdempotencyConflictError);
+
+    const stored = await pool.query(
+      `SELECT batch_id, encode(payload_sha256, 'hex') AS digest,
+              ARRAY(SELECT occurrence_id::text FROM content.hosted_publication_staging_input
+                    WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 ORDER BY input_position) AS occurrence_ids
+       FROM content.hosted_publication_staging_batch
+       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+      [routeOf(book.catalogueId), book.catalogueId, stageId],
+    );
+    expect(stored.rows).toEqual([
+      {
+        batch_id: original.batchId,
+        digest: createHash('sha256').update(JSON.stringify(original.occurrenceIds)).digest('hex'),
+        occurrence_ids: original.occurrenceIds,
+      },
+    ]);
+    expect(await preparationEventCount(book.catalogueId)).toBe(before + 1);
+  },
+);
 
 test('Freeze emits once for the first input version and not for exact or fresh-key retries', async () => {
   const book = await newBook();
