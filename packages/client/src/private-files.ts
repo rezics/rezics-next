@@ -7,7 +7,7 @@ const maxBytes = 2 * 1024 ** 3;
 export type PrivateFileInput = {
   snapshotId: string;
   profileId: string;
-  kind: 'vn-save' | 'minecraft-world';
+  kind: 'vn-save' | 'minecraft-world' | 'local-save';
   worldId: string | null;
   parentId: string | null;
   bytes: number;
@@ -86,7 +86,7 @@ function valid(value: unknown): value is PrivateFileInput {
     object(value) &&
     matches(value.snapshotId, uuid) &&
     matches(value.profileId, portable) &&
-    ((value.kind === 'vn-save' && value.worldId === null) ||
+    (((value.kind === 'vn-save' || value.kind === 'local-save') && value.worldId === null) ||
       (value.kind === 'minecraft-world' && matches(value.worldId, portable))) &&
     (value.parentId === null || (matches(value.parentId, uuid) && value.parentId !== value.snapshotId)) &&
     count(value.bytes, maxBytes) &&

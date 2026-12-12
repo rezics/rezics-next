@@ -12,7 +12,7 @@ export const start = t.Object(
   {
     snapshotId: id,
     profileId: portableId,
-    kind: t.Union([t.Literal('vn-save'), t.Literal('minecraft-world')]),
+    kind: t.Union([t.Literal('vn-save'), t.Literal('minecraft-world'), t.Literal('local-save')]),
     worldId: t.Union([portableId, t.Null()]),
     parentId: t.Union([id, t.Null()]),
     bytes: t.Integer({ minimum: 1, maximum: 2 * 1024 ** 3 }),

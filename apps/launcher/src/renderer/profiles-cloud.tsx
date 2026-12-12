@@ -15,6 +15,7 @@ import type {
   ProfileSelection,
 } from '../shared/profiles-cloud';
 import { Failure, useAction } from './actions';
+import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudProps } from './cloud-props';
 import { ConfirmAction } from './confirm-action';
 
@@ -214,7 +215,7 @@ function Choices({
               })}
             </div>
           )}
-          {!current && instance.kind !== 'local' && (
+          {!current && privateSaveKind(instance) && (
             <NativeDisclosure label="Recover a profile from a cloud backup">
               <p className="muted">
                 {linked

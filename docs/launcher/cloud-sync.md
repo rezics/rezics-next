@@ -45,7 +45,7 @@ people who must keep their local data separate should use separate OS profiles.
 | Game profiles, collections | Manual membership by portable IDs or a supported rule. | Missing links need review. Local files, artwork and executable paths stay on the device. |
 | Game profiles, journal | Reviewed status, rating and optional routes or notes. | An installation keeps its own [journal](visual-novel-journal.md). Changing it never publishes a rating. |
 | Game profiles, mods | Version, source, loader, dependencies and artifact digests for supported selections. | Obtaining code, enabling an extension and granting permissions require separate local decisions. |
-| Cloud saves | A reviewed VN backup or one selected Minecraft world. | The player chooses a branch and reviews the imported local backup before restoring it. Other worlds and installations stay intact. |
+| Cloud saves | A [dedicated local-game save](saves.md#imported-local-games), a VN backup or one Minecraft world. | The player chooses a branch and reviews the imported local backup before restoring it. Other worlds and installations stay intact. |
 | Activity | Selected completed [Footprints](../footprint.md#local-game-capture) and separate Library, progress and rating decisions. | Recording a run does not assert completion, publish a rating or upload notes. |
 | Agent review | A limited offer, a proposed match and selected operations. | The desktop approves each plan. An agent receives neither the device token nor unrestricted access to cloud data. |
 | Data and sync | Settings, pending edits, incremental changes and a reviewed export or clear. | Clearing small records leaves local games, local saves and private file snapshots untouched. |
@@ -85,4 +85,7 @@ Confirm the other edition, unselected Collection, notes omitted from transfer an
 unchanged. Interrupt a transfer, retry a lost acknowledgement and edit both copies while disconnected.
 Revoke only one computer. Check its old requests and queued changes cannot affect another account,
 the other computer still works and both remain playable offline. Repeat with two diverging Minecraft
-world snapshots. Keep licensed play and real service qualification separate from fixture evidence.
+world snapshots. For an imported local game, choose a dedicated folder on each computer and link
+only the matching edition. Interrupt a reviewed transfer. Confirm the resumed backup enters local
+history before restoring, an edit to the destination invalidates the preview and the displaced saves
+stay recoverable offline. Keep licensed play and real service qualification separate from fixture evidence.

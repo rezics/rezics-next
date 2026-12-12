@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { checkLocalSaveEntry, inspectLocalSaveBytes, readLocalSaveFile } from './local-cloud-save.ts';
 import { validateManifest } from './save-bundles.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 import { portableSaveLimits } from './save-tree.ts';
@@ -11,7 +12,7 @@ const directory = 0xffffffff;
 const maxHeader = 1024 ** 2;
 const maxBytes = 2 * 1024 ** 3;
 const invalid = 'The private backup is damaged or has a different save scope.';
-type Scope = { profileId: string; kind: 'minecraft-world' | 'vn-save'; worldId: string | null };
+type Scope = { profileId: string; kind: 'minecraft-world' | 'vn-save' | 'local-save'; worldId: string | null };
 
 export function cloudWorldId(name: string) {
   return createHash('sha256').update(name.normalize('NFC')).digest('hex');
@@ -21,7 +22,7 @@ export function cloudWorldId(name: string) {
 function portableManifest(value: unknown, scope: Scope) {
   const { format, version, snapshot, roots } = validateManifest(value);
   const { minecraft, selection, files, bytes, createdAt } = snapshot;
-  if (bytes > maxBytes) throw new Error(invalid);
+  if (bytes > maxBytes || !/^[A-Za-z0-9_-]{1,128}$/u.test(scope.profileId)) throw new Error(invalid);
   if (scope.kind === 'minecraft-world') {
     if (
       !minecraft ||
@@ -35,7 +36,9 @@ function portableManifest(value: unknown, scope: Scope) {
     scope.worldId !== null ||
     minecraft ||
     selection ||
-    !roots.every((root) => isVisualNovelSaveRoot(root.id))
+    (scope.kind === 'local-save'
+      ? roots.length !== 1 || roots[0]?.id !== 'selected' || files === 0 || bytes === 0
+      : scope.kind !== 'vn-save' || !roots.every((root) => isVisualNovelSaveRoot(root.id)))
   ) {
     throw new Error(invalid);
   }
@@ -56,37 +59,63 @@ function portableManifest(value: unknown, scope: Scope) {
 // A big-endian header length and JSON precede one tree per manifest root. Each record has a one-byte
 // UTF-8 name length, name and uint32 file length (0xffffffff opens a directory). Zero name length ends a tree.
 export async function encodeCloudSave(folder: string, scope: Scope, signal: AbortSignal) {
-  const manifest = portableManifest(JSON.parse(await readFile(join(folder, 'backup.json'), 'utf8')), scope);
-  const metadata = Buffer.from(JSON.stringify({ version: 1, profileId: scope.profileId, manifest }));
+  const header = join(folder, 'backup.json');
+  const info = await lstat(header);
+  if (
+    !(await lstat(folder)).isDirectory() ||
+    !(await lstat(join(folder, 'data'))).isDirectory() ||
+    !info.isFile() ||
+    info.nlink !== 1 ||
+    info.size > maxHeader
+  )
+    throw new Error(invalid);
+  const manifest = portableManifest(JSON.parse(await readFile(header, 'utf8')), scope);
+  // A VN can also have a "selected" root. Bind local saves explicitly without changing existing archive digests.
+  const local = scope.kind === 'local-save';
+  const kind = local ? scope.kind : undefined;
+  const metadata = Buffer.from(JSON.stringify({ version: 1, profileId: scope.profileId, kind, manifest }));
+  const files: { name: string; bytes: number }[] = [];
   if (metadata.length > maxHeader) throw new Error(invalid);
   const length = Buffer.alloc(4);
   length.writeUInt32BE(metadata.length);
-  async function* tree(path: string, depth: number): AsyncGenerator<Buffer> {
+  async function* tree(path: string, depth: number, prefix = ''): AsyncGenerator<Buffer> {
     signal.throwIfAborted();
     if (depth > portableSaveLimits.depth || !(await lstat(path)).isDirectory()) throw new Error(invalid);
+    const names = new Set<string>();
     for (const name of (await readdir(path)).sort()) {
       signal.throwIfAborted();
-      if (!isPortableSaveName(name) || ++entries > portableSaveLimits.entries) throw new Error(invalid);
+      const key = name.normalize('NFC').toUpperCase();
+      if (!isPortableSaveName(name) || names.has(key) || ++entries > portableSaveLimits.entries)
+        throw new Error(invalid);
+      names.add(key);
       const child = join(path, name);
       const stat = await lstat(child);
       if (!stat.isDirectory() && (!stat.isFile() || stat.size > maxBytes)) throw new Error(invalid);
+      if (local) checkLocalSaveEntry(name, stat.isDirectory(), depth, entries);
       const frame = Buffer.alloc(Buffer.byteLength(name) + 5);
       frame[0] = frame.write(name, 1);
       frame.writeUInt32BE(stat.isDirectory() ? directory : stat.size, frame.length - 4);
       yield frame;
-      if (stat.isDirectory()) yield* tree(child, depth + 1);
-      else yield* createReadStream(child, { signal });
+      if (stat.isDirectory()) {
+        const nested = prefix + name + '/';
+        if (local) files.push({ name: nested, bytes: 0 });
+        yield* tree(child, depth + 1, nested);
+      } else if (local) {
+        files.push({ name: prefix + name, bytes: stat.size });
+        yield* readLocalSaveFile(child, stat, signal);
+      } else yield* createReadStream(child, { signal });
     }
     yield Buffer.from([0]);
   }
   let entries = 0;
   async function* content() {
     entries = 0;
+    files.length = 0;
     yield length;
     yield metadata;
     for (const { id } of manifest.roots) yield* tree(join(folder, 'data', id), 0);
   }
-  return { roots: manifest.roots, content };
+  return { roots: manifest.roots, files, content };
 }
 
 // Only decode a verified download in a new private folder. Native import checks all root hashes
@@ -98,8 +127,10 @@ export async function decodeCloudSave(
   generation: number,
   signal: AbortSignal,
 ) {
-  const { size } = await file.stat();
-  if (size > maxBytes) throw new Error(invalid);
+  const info = await file.stat();
+  const { size } = info;
+  if (!info.isFile() || info.nlink !== 1 || size > maxBytes || !(await lstat(folder)).isDirectory())
+    throw new Error(invalid);
   let offset = 0;
   const buffer = Buffer.alloc(maxHeader);
   async function take(count: number) {
@@ -116,7 +147,9 @@ export async function decodeCloudSave(
   }
   const headerLength = (await take(4)).readUInt32BE();
   const header = JSON.parse((await take(headerLength)).toString('utf8'));
-  if (header?.version !== 1 || header.profileId !== scope.profileId) throw new Error(invalid);
+  const local = scope.kind === 'local-save';
+  if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
+    throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
   const decoder = new TextDecoder('utf8', { fatal: true, ignoreBOM: true });
   let entries = 0;
@@ -134,12 +167,15 @@ export async function decodeCloudSave(
       names.add(key);
       const child = join(path, name);
       let remaining = (await take(4)).readUInt32BE();
+      if (local) checkLocalSaveEntry(name, remaining === directory, depth, entries);
       if (remaining === directory) await tree(child, depth + 1);
       else {
+        const inspect = local ? inspectLocalSaveBytes() : undefined;
         const output = await open(child, 'wx', 0o600);
         try {
           while (remaining) {
             const chunk = await take(Math.min(remaining, buffer.length));
+            inspect?.(chunk);
             await output.writeFile(chunk);
             remaining -= chunk.length;
           }

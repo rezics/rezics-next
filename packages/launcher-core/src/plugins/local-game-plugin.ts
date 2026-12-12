@@ -68,7 +68,7 @@ async function checkedPath(path: string, field: Location, profile: string | unde
   return actual;
 }
 
-function checkSaveLocation(folder: string, profile: string, game: LocalInstance) {
+export function checkSaveLocation(folder: string, profile: string, game: LocalInstance) {
   if (
     parse(folder).root === folder ||
     pathOverlaps(folder, profile) ||

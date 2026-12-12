@@ -129,7 +129,8 @@ keep independent histories. Signing in and closing a game never transfer a save.
 
 1. Choose an existing local backup or create one with the game closed. For Minecraft, choose one world.
    Full-instance Minecraft backups stay local. For a visual novel, check every listed save root before
-   uploading. Each root includes all its files, so use a manually selected folder only for saves.
+   uploading. For an [imported local game](#imported-local-games), choose its dedicated folder first.
+   Each root includes all its files, so use a manually selected folder only for saves.
 2. Review the game, portable profile, scope, file counts and transfer size. If another copy exists, identify
    the generation you continued playing or keep the new copy as a separate variant. A completed identical
    backup already satisfies the upload. Each new generation stays available until explicitly deleted.
@@ -144,6 +145,36 @@ keep independent histories. Signing in and closing a game never transfer a save.
    reviewed destinations again and keeps a recovery backup of any live saves it replaces.
 5. Review deletion for the exact cloud generation. This also lets you cancel an unfinished upload or
    finish an interrupted deletion. Other generations and local backups remain independently recoverable.
+
+### Imported local games
+
+1. In the imported game's **Settings**, select an existing **Save folder** used only by this
+   installation. Select it explicitly even if the game uses the default `saves` directory.
+   A [reviewed provider suggestion](local-game.md#review-a-suggested-save-folder) also counts.
+   Keep the executable, shared data, accounts and unrelated files outside this folder.
+2. In **Profile and sync**, link this installation to its edition. In **Cloud saves**, check the
+   folder, close the game and create a local backup or select an eligible one. **Review upload**
+   lists the files and subfolders in that snapshot and the size of the complete archive. Confirm that
+   these are the files you want to send. Playing further does not change the reviewed snapshot.
+3. On the other PC, configure its own dedicated folder, which can be empty. Link the matching
+   installation to the same profile. Check the generation and confirm the receiving folder before
+   downloading. **Preview restore** shows exactly what will be replaced. If the selected folder
+   changes, return to the original settings or download again for the new destination.
+
+A local fingerprint ties each eligible backup to the installation, executable, working directory and
+chosen save path. It stays out of portable files. Transfer and restore also check for overlaps with
+other installed games’ configured save folders. Earlier snapshots without this record, default-folder
+backups, ordinary portable imports and managed package installs stay local. A cloud download carries a
+distinct `local-save` header because visual novels can also have a manually selected folder.
+
+The [file checks](../../packages/launcher-core/src/local-cloud-save.ts) accept one nonempty save tree,
+up to 2,048 entries, 12 nested folders and 2 GiB including archive details. Supported extensions include
+`.sav`, `.save`, `.dat`, `.srm`, `.sl2` and RPG Maker saves. Recognizable slot and checkpoint
+names can also be extensionless or use JSON. A link, program, hidden entry, suspected credential or
+unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
+Only confirm saves you trust. The same restrictions protect existing files at restore. Keep unsupported
+games in local Save history. **Show all backups** still allows removal and profile recovery independently
+of the local folder.
 
 ### Integrity and interruption
 
@@ -168,5 +199,6 @@ names, conflicting entries and mismatched profiles or worlds. Native import veri
 again before publishing the backup. The cache drops successful downloads and retired copies.
 
 [Desktop fixtures](../../apps/launcher/src/main/saves-cloud.test.ts) exercise interruption, rebinding,
-divergence and deletion. [World fixtures](../../packages/launcher-core/test/cloud-save.test.ts) cover
-missing worlds, sibling isolation, invalid paths and damaged payloads.
+divergence, deletion and restoring on a second installation. [Desktop interaction fixtures](../../apps/launcher/src/renderer/saves-cloud.test.tsx)
+cover local file confirmation and the separate restore decision. [Archive fixtures](../../packages/launcher-core/test/cloud-save.test.ts) cover
+missing worlds, sibling isolation, invalid paths, game family mismatches and damaged payloads.

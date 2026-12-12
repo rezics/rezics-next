@@ -1,6 +1,7 @@
 # Private save snapshots
 
-Launcher can store a reviewed VN backup or a single Minecraft world under the acting account. The
+Launcher can store a reviewed [imported game save](../../../../docs/launcher/saves.md#imported-local-games),
+VN backup or single Minecraft world under the acting account. The
 [Launcher transfer](../../../../docs/launcher/cloud-sync.md) owns local selection, profile binding,
 archive validation and restore. Kernel treats the archive as opaque bytes. Only portable profile and
 world IDs belong in metadata. A Subject, local installation, filename or device path cannot select a
@@ -42,7 +43,8 @@ and chunk position enforcing convergence after an unknown outcome.
 
 Begin accepts exactly `snapshotId`, `profileId`, `kind`, `worldId`, `parentId`, `bytes` and `sha256` (lowercase
 hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, digits, hyphens or
-underscores. A `vn-save` has a null world ID. A `minecraft-world` requires a world ID. Inventory and
+underscores. Both `vn-save` and `local-save` require a null world ID and have independent ancestry,
+even under the same profile ID. A `minecraft-world` requires a world ID. Inventory and
 successful begin and completion responses add `generation`, `createdAt`, `state` and `nextChunk`.
 
 Resume an `uploading` file at `nextChunk`. The final append verifies the full archive digest before

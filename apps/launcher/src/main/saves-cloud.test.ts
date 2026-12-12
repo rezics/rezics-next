@@ -2,7 +2,7 @@ import { PRIVATE_FILE_CHUNK_BYTES, type PrivateFileInput, type PrivateFileSnapsh
 import { createLauncher } from '@rezics/launcher-core';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { writeBindings } from './profile-bindings';
 import { accountStorage } from './save-inventory';
@@ -13,7 +13,7 @@ import { TaskHub } from './task-hub';
 const accountId = randomUUID();
 const profileId = randomUUID();
 
-function privateStorage() {
+function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
   const snapshots: PrivateFileSnapshot[] = [];
   const profile = { generation: 0, revision: 1 };
   const chunks: { sha256: string; base64: string }[] = [];
@@ -30,7 +30,7 @@ function privateStorage() {
           id: profileId,
           ...profile,
           writable: true,
-          value: { kind: 'visual-novel', subjectId: null, label: 'Story', edition: '', patch: '' },
+          value: { kind, subjectId: null, label: 'Story', edition: '', patch: '' },
         });
       }
       expect(path).toStartWith('/v1/accounts/' + accountId + '/private-files');
@@ -241,5 +241,166 @@ test('a malformed resumed download never reaches import and the next attempt sta
     expect(describeSaves([successor, record], [], []).some((s) => s.diverged)).toBeFalse();
   } finally {
     await rm(cache, { recursive: true, force: true });
+  }
+});
+
+test('local games transfer only a confirmed, linked snapshot and restore separately on the receiving PC', async () => {
+  const scratch = resolve(import.meta.dir, '../../.temp');
+  await mkdir(scratch, { recursive: true });
+  const root = await mkdtemp(join(scratch, 'cloud-local-'));
+  const storage = privateStorage('local');
+  const catalogUrl = 'https://api.example.invalid/v1';
+  const hubs: TaskHub[] = [];
+  async function device(name: string, readOnly: boolean) {
+    const home = join(root, name);
+    const dataDir = join(home, 'profile');
+    const executable = join(home, 'play.exe');
+    const saves = join(home, 'saves');
+    await mkdir(dataDir, { recursive: true });
+    await mkdir(saves);
+    await writeFile(executable, 'private program');
+    const core = createLauncher({
+      dataDir,
+      catalogUrl,
+      webUrl: 'https://example.invalid',
+      launcherVersion: '0.1.0',
+      openExternal: async () => {},
+    });
+    const { id } = await core.importInstance({ kind: 'local', name: 'Orbit', executable });
+    const tasks = new TaskHub(dataDir);
+    hubs.push(tasks);
+    const controller = new AbortController();
+    const { signal } = controller;
+    await writeBindings(dataDir, catalogUrl, accountId, [{ instanceId: id, profileId }], signal);
+    const api = () =>
+      createCloud(
+        {
+          dataDir,
+          catalogUrl,
+          tasks,
+          core,
+          authorize: async (scopes) => {
+            if (readOnly) expect(scopes).toEqual(['private_file:read']);
+            return { accountId, signal, token: 'synthetic' };
+          },
+        },
+        storage.fetcher,
+      ).handlers;
+    const select = async (saveDirectory: string) =>
+      core.updateLocalGameSettings(id, { saveDirectory }, (await core.readLocalGameSettings(id)).revision);
+    return { core, api, id, saves, select, controller, slot: join(saves, 'slot.sav'), dataDir };
+  }
+  try {
+    const a = await device('first', false);
+    const b = await device('second', true);
+    const original = Buffer.alloc(PRIVATE_FILE_CHUNK_BYTES + 3, 6);
+    await writeFile(a.slot, original);
+    await writeFile(b.slot, 'current');
+    const implicit = await a.core.createSnapshot(a.id);
+    let source = a.api();
+    expect((await source.listCloudSaves(a.id)).folder).toBeUndefined();
+    await a.select(a.saves);
+    await b.select(b.saves);
+    const upload = (id: string) => source.previewCloudSave(a.id, profileId, 'upload', id);
+    await expect(upload(implicit.id)).rejects.toThrow('dedicated');
+    const secondExecutable = join(root, 'other.exe');
+    await writeFile(secondExecutable, 'other program');
+    const sibling = await a.core.importInstance({
+      kind: 'local',
+      name: 'Another edition',
+      executable: secondExecutable,
+      saveDirectory: a.saves,
+    });
+    expect((await source.listCloudSaves(a.id)).folder).toBeUndefined();
+    const siblingSaves = join(root, 'other-saves');
+    await mkdir(siblingSaves);
+    await a.core.updateLocalGameSettings(
+      sibling.id,
+      { saveDirectory: siblingSaves },
+      (await a.core.readLocalGameSettings(sibling.id)).revision,
+    );
+    for (const name of ['launch.exe', 'token.dat', 'notes.txt', '.env', 'config.json']) {
+      const extra = join(a.saves, name);
+      await writeFile(extra, 'private');
+      await expect(upload((await a.core.createSnapshot(a.id)).id)).rejects.toThrow('dedicated');
+      await rm(extra);
+    }
+    const outside = join(root, 'secret');
+    await writeFile(outside, 'do not transfer');
+    const linked = join(a.saves, 'other.sav');
+    await link(outside, linked);
+    await expect(upload((await a.core.createSnapshot(a.id)).id)).rejects.toThrow('dedicated');
+    await rm(linked);
+    if (process.platform !== 'win32') {
+      await symlink(outside, linked);
+      await expect(a.core.createSnapshot(a.id)).rejects.toThrow('link');
+      await rm(linked);
+    }
+    const good = await a.core.createSnapshot(a.id, 'private label');
+    const review = () => upload(good.id);
+    const first = await review();
+    expect(first).toMatchObject({ folder: a.saves, files: [{ name: 'slot.sav', bytes: original.length }] });
+    await expect(source.applyCloudSave(first.ticket, null)).rejects.toThrow('confirm');
+    const moved = await review();
+    const replacement = join(root, 'another');
+    await mkdir(replacement);
+    await a.select(replacement);
+    await expect(source.applyCloudSave(moved.ticket, null, true)).rejects.toThrow('changed');
+    await expect(review()).rejects.toThrow('dedicated');
+    await a.select(a.saves);
+    const damaged = await review();
+    const backup = join(a.dataDir, 'instances', a.id, 'snapshots', good.id, 'selected', 'slot.sav');
+    await writeFile(backup, Buffer.alloc(original.length, 8));
+    await expect(source.applyCloudSave(damaged.ticket, null, true)).rejects.toThrow();
+    expect(storage.snapshots).toHaveLength(0);
+    await writeFile(backup, original);
+    await writeFile(a.slot, 'newer local progress');
+    await expect(source.applyCloudSave((await review()).ticket, null, true)).rejects.toThrow('interrupted');
+    source = a.api();
+    const retry = await review();
+    expect(retry).toMatchObject({ matching: { nextChunk: 1, state: 'uploading' } });
+    await source.applyCloudSave(retry.ticket, null, true);
+    const remote = storage.snapshots[0]!;
+    expect(remote).toMatchObject({ kind: 'local-save', worldId: null, profileId, state: 'complete' });
+    const bytes = Buffer.concat(storage.chunks.map((part) => Buffer.from(part.base64, 'base64')));
+    expect(digest(bytes)).toBe(remote.sha256);
+    for (const excluded of [root, a.id, 'private program', 'private label', 'do not transfer', 'newer local progress'])
+      expect(bytes.includes(excluded)).toBeFalse();
+    const receiver = b.api();
+    const download = () => receiver.previewCloudSave(b.id, profileId, 'download', remote.snapshotId);
+    const stale = await download();
+    expect(stale.folder).toBe(b.saves);
+    await rename(b.saves, b.saves + '-old');
+    await mkdir(b.saves);
+    await expect(receiver.applyCloudSave(stale.ticket, null, true)).rejects.toThrow('changed');
+    await rm(b.saves, { recursive: true });
+    await rename(b.saves + '-old', b.saves);
+    await expect(receiver.applyCloudSave((await download()).ticket, null, true)).rejects.toThrow('busy');
+    const imported = await receiver.applyCloudSave((await download()).ticket, null, true);
+    expect(storage.received).toEqual([0, 1, 1]);
+    expect(await readFile(b.slot, 'utf8')).toBe('current');
+    const id = imported!.id;
+    const preview = () => b.core.previewRestore(b.id, id);
+    const target = await preview();
+    expect(target.targets[0]?.path).toBe(b.saves);
+    await writeFile(b.slot, 'changed');
+    await expect(b.core.restoreSnapshot(b.id, id, undefined, target.review!)).rejects.toThrow('changed');
+    await writeFile(join(b.saves, 'notes.txt'), 'keep this');
+    await expect(preview()).rejects.toThrow('unsupported');
+    await rm(join(b.saves, 'notes.txt'));
+    await b.select(replacement);
+    await expect(preview()).rejects.toThrow('changed');
+    await b.select(b.saves);
+    const accountReview = await download();
+    b.controller.abort();
+    await expect(receiver.applyCloudSave(accountReview.ticket, null, true)).rejects.toThrow('changed');
+    await b.core.restoreSnapshot(b.id, id, undefined, (await preview()).review!);
+    expect(await readFile(b.slot)).toEqual(original);
+    expect((await b.core.listSnapshots(b.id)).some((s) => s.label === 'Before restore')).toBeTrue();
+    expect(await readFile(a.slot, 'utf8')).toBe('newer local progress');
+    expect(await readFile(outside, 'utf8')).toBe('do not transfer');
+  } finally {
+    await Promise.all(hubs.map((tasks) => tasks.close()));
+    await rm(root, { recursive: true, force: true });
   }
 });
