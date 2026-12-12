@@ -12,13 +12,20 @@ import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import {
+  admitVersionAddress,
+  initialVersionNavigation,
+  versionAddress,
+  type VersionMovement,
+  type VersionNavigation,
+} from './version-navigation';
 
 type Context = {
   binding: Pick<ManuscriptBinding, 'viewer' | 'locale'>;
   current: () => boolean;
   denied: () => void;
 };
-export type ChapterReturn = { cursor: string | null; documentId: string; revisionId: string };
+export type ChapterReturn = { navigation: VersionNavigation; documentId: string; revisionId: string };
 type Listing = Context & { catalogueId: string } & (
     | { kind: 'chapters'; returnTo?: ChapterReturn | undefined; open: (row: ChapterReturn) => void }
     | {
@@ -84,26 +91,29 @@ export function ManuscriptList(props: Listing) {
   const documentId = props.kind === 'history' ? props.documentId : undefined;
   const head = props.kind === 'history' ? props.head : undefined;
   const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
-  const [page, setPage] = useState<ManuscriptPage>();
+  const [page, setPage] = useState<ManuscriptPage & { navigation: VersionNavigation }>();
   const [exact, setExact] = useState<ManuscriptView>();
   const [request, setRequest] = useState<{
-    cursor: string | null;
+    navigation: VersionNavigation;
     target?: HostedDocumentTarget;
     focusChapter?: string;
   }>(() =>
     props.kind === 'chapters' && props.returnTo
-      ? { cursor: props.returnTo.cursor, focusChapter: props.returnTo.documentId }
-      : { cursor: null },
+      ? { navigation: props.returnTo.navigation, focusChapter: props.returnTo.documentId }
+      : { navigation: initialVersionNavigation() },
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<StudioFailure>();
   const chapterButton = useRef<HTMLButtonElement>(null);
-  const chapterNotice = useRef<HTMLDivElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const { navigation } = request;
+  const cursor = navigation.staged ? navigation.staged.cursor : navigation.cursor;
   useLoadingFeedback(loading, page ? 'activity' : 'cover');
   useEffect(() => {
     if (!current()) return;
+    const { target } = request;
     const controller = new AbortController();
     const { signal } = controller;
     const active = () => !signal.aborted && current();
@@ -111,10 +121,9 @@ export function ManuscriptList(props: Listing) {
       if (!active()) return;
       if (failure.kind === 'denied' || failure.kind === 'withdrawn') return denied();
       setError(failure);
-      if (!documentId || failure.kind === 'unavailable') setPage(undefined);
+      if (!target || failure.kind === 'unavailable') setPage(undefined);
     };
     const address = { catalogueId, expectedViewer: viewer, locale };
-    const { cursor, target } = request;
     async function load() {
       if (target && documentId) {
         const result = await manuscriptNative.readDocument(
@@ -141,7 +150,12 @@ export function ManuscriptList(props: Listing) {
         )
       )
         return denied();
-      setPage(result.value);
+      setPage({
+        ...result.value,
+        navigation: navigation.staged
+          ? admitVersionAddress(navigation, navigation.staged)
+          : { ...navigation, admitted: true },
+      });
     }
     void load()
       .catch(() => fail({ kind: 'unavailable', message: '' }))
@@ -149,30 +163,41 @@ export function ManuscriptList(props: Listing) {
         if (active()) setLoading(false);
       });
     return () => controller.abort();
-  }, [request, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
+  }, [request, navigation, cursor, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
   useEffect(() => {
     if (exact) preview.current?.focus();
   }, [exact]);
 
-  const expired = props.kind === 'chapters' && request.cursor !== null && error?.kind === 'stale';
+  const expired = !request.target && cursor !== null && error?.kind === 'stale';
   const missing = page && request.focusChapter && !page.items.some((item) => item.documentId === request.focusChapter);
   useEffect(() => {
     if (loading || (!request.focusChapter && !expired) || !current()) return;
-    (chapterButton.current ?? chapterNotice.current)?.focus();
+    (chapterButton.current ?? notice.current)?.focus();
   }, [loading, request, expired, current]);
 
   function load(next: typeof request) {
     if (!current() || loading) return;
     setLoading(true);
-    if (props.kind === 'chapters') setPage(undefined);
+    if (!next.target) {
+      opener.current = null;
+      setPage(undefined);
+    }
     setError(undefined);
     setExact(undefined);
     setRequest(next);
   }
+  function move(movement: VersionMovement) {
+    if (!page && movement !== 'first') return;
+    const from = page?.navigation ?? navigation;
+    const staged = versionAddress(from, movement, page?.nextCursor ?? null);
+    if (!staged) return;
+    const focusChapter = movement === 'first' && (error || missing) && request.focusChapter;
+    load({ navigation: { ...from, staged }, ...(focusChapter ? { focusChapter } : {}) });
+  }
   function inspect(target: HostedDocumentTarget, button: HTMLButtonElement) {
     if (target.catalogueId !== catalogueId || target.documentId !== documentId) return;
     opener.current = button;
-    load({ cursor: request.cursor, target });
+    load({ navigation: page?.navigation ?? navigation, target });
   }
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
@@ -200,15 +225,12 @@ export function ManuscriptList(props: Listing) {
         </div>
       ) : null}
       {error ? (
-        <div
-          role="alert"
-          className="studio-stack"
-          ref={props.kind === 'chapters' ? chapterNotice : undefined}
-          tabIndex={props.kind === 'chapters' ? -1 : undefined}
-        >
+        <div role="alert" className="studio-stack" ref={notice} tabIndex={-1}>
           <p>
             {expired
-              ? m.arc_entry_chapters_expired({}, options)
+              ? documentId
+                ? m.studio_book_history_stale({}, options)
+                : m.arc_entry_chapters_expired({}, options)
               : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
           {!expired ? (
@@ -269,7 +291,7 @@ export function ManuscriptList(props: Listing) {
         </div>
       ) : null}
       {missing ? (
-        <div role="status" tabIndex={-1} ref={chapterNotice}>
+        <div role="status" tabIndex={-1} ref={notice}>
           {m.arc_entry_chapters_missing({}, options)}
         </div>
       ) : page && !page.items.length ? (
@@ -293,7 +315,11 @@ export function ManuscriptList(props: Listing) {
                 ref={item.documentId === request.focusChapter ? chapterButton : undefined}
                 onClick={(event) =>
                   props.kind === 'chapters'
-                    ? props.open({ cursor: request.cursor, documentId: item.documentId, revisionId: item.revisionId })
+                    ? props.open({
+                        navigation: page.navigation,
+                        documentId: item.documentId,
+                        revisionId: item.revisionId,
+                      })
                     : inspect(item, event.currentTarget)
                 }
               >
@@ -306,21 +332,18 @@ export function ManuscriptList(props: Listing) {
         </ol>
       ) : null}
       <div className="studio-action-row">
-        {request.cursor || (error && request.target) ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => {
-              const focusChapter = request.focusChapter;
-              load(focusChapter && (error || missing) ? { cursor: null, focusChapter } : { cursor: null });
-            }}
-          >
+        {cursor || (error && request.target) ? (
+          <Button type="button" variant="outline" disabled={loading} onClick={() => move('first')}>
             {documentId ? m.studio_book_history_newest({}, options) : m.arc_entry_books_restart({}, options)}
           </Button>
         ) : null}
+        {page?.navigation.predecessors.length ? (
+          <Button type="button" variant="outline" disabled={loading} onClick={() => move('previous')}>
+            {documentId ? m.studio_revision_previous({}, options) : m.own_drafts_previous({}, options)}
+          </Button>
+        ) : null}
         {page?.nextCursor ? (
-          <Button type="button" variant="outline" disabled={loading} onClick={() => load({ cursor: page.nextCursor })}>
+          <Button type="button" variant="outline" disabled={loading} onClick={() => move('next')}>
             {documentId ? m.studio_book_history_older({}, options) : m.studio_workspace_next({}, options)}
           </Button>
         ) : null}
