@@ -1,38 +1,41 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { IdempotencyConflictError } from '../../src/command/command.ts';
+import canonicalize from 'canonicalize';
+import { IdempotencyConflictError, principalCommandIdentity } from '../../src/command/command.ts';
 import { GrantDeniedError } from '../../src/access/contract/index.ts';
-import type { PoolClient } from 'pg';
-import { createAccess } from '../../src/access/permission.ts';
-import { readAccount } from '../../src/access/account-data.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
+import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { productionActions } from '../support/production-actions.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { reserveMedia } from '../../src/content/media.ts';
-import { parentStatement, boardStatement } from '../../src/content/media-parent.ts';
+import { parentStatement } from '../../src/content/media-parent.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import realmRead from '../../src/community/realm-read.sql';
+import realmBinding from '../../src/community/container-lifecycle-binding.sql';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import { seedMediaAncestors, seedMediaPost, seedMediaThread, setMediaRealmState } from './support/media-thread.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import reserveStatement from '../../src/content/reserve-media.sql';
 import initialize from '../../src/access/resource-initialization.sql';
 import permission from '../../src/access/permission-check.sql';
-import insertPost from '../../src/content/insert-post.sql';
-import insertRevision from '../../src/content/insert-revision.sql';
 import { createHash } from 'node:crypto';
 import anchor from '../../src/partition/read.sql';
-import { checkGrowth, seed, openGrowthDatabase } from '../support/growth.ts';
-import { observeSql, permissionResourceId, type SqlExecution } from './support/sql-observer.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { checkGrowth, placement, seed, openGrowthDatabase } from '../support/growth.ts';
+import { observeSql, permissionResourceId, type SqlBarrier, type SqlMatch } from './support/sql-observer.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 const containerRoute = 0x4312;
-const boardRoute = 0x9876;
-const actor: AccountActor = {
+const realmRoute = 0x9876;
+let actor: AccountActor = {
   kind: 'account',
   accountId: newId(0x1234),
   clientId: 'rezics-website',
-  scopes: ['media:create', 'board:read', 'thread:read', 'post:read'],
+  scopes: ['media:create', 'realm:read', 'realm:participate', 'thread:read', 'post:read'],
   requestedBy: null,
   authnEpoch: 1,
 };
-let access: ReturnType<typeof createAccess>;
+let access: ReturnType<typeof admittedAccess>;
 const request = () => ({
   idempotencyKey: Bun.randomUUIDv7(),
   requestId: Bun.randomUUIDv7(),
@@ -52,157 +55,92 @@ async function grant(resource: string, action: string) {
     [routeOf(resource), resource, actor.accountId, action],
   );
 }
-async function fixture(visibility = 'published', threadBoardId?: string, realmId: string | null = null) {
-  const board = newId(boardRoute),
-    thread = newId(containerRoute);
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,'Images',$5,1,$4)`,
-    [boardRoute, board, realmId, actor.accountId, visibility],
-  );
-  await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Images','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [containerRoute, thread, actor.accountId, threadBoardId ?? board],
-  );
-  await grant(thread, 'media:create');
-  return { board, thread };
-}
-
-async function realm(visibility: 'public' | 'protected') {
-  const realmId = newId(boardRoute);
-
-  const realmRevisionId = newId(boardRoute);
-  const time = (await db.admin.query<{ at: string }>('SELECT clock_timestamp()::text AS at')).rows[0];
-  if (!time) throw new Error('Could not read fixture database time');
-  const at = time.at;
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator,votes)
-       VALUES ($1,$2,'active',$3,$4,$5,$6,$7,'{"upvote":1,"downvote":-1}'::jsonb)`,
-      [boardRoute, realmId,  visibility, GLOBAL_CONTEXT, realmRevisionId, at, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author,votes)
-       VALUES ($1,$2,$3,NULL,'Media parent Realm','Media parent Realm',$4,$5,$6,$7,'{"upvote":1,"downvote":-1}'::jsonb)`,
-      [boardRoute, realmId, realmRevisionId, visibility, GLOBAL_CONTEXT, at, actor.accountId],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return realmId;
+async function fixture(visibility: 'public' | 'protected' = 'public', missingPlaceId?: string) {
+  const thread = newId(containerRoute);
+  const place = await seedDiscussionPlace(db.admin, realmRoute, actor.accountId, visibility);
+  if (missingPlaceId) place.realmId = missingPlaceId;
+  await seedMediaThread(db.admin, thread, actor.accountId, [actor.accountId], place);
+  return { ...place, thread };
 }
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
-  configureTestReceiptKeys(db.pool);
   await db.admin.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
     VALUES ($1,$2,'actor','active',$2)`,
     [routeOf(actor.accountId), actor.accountId],
   );
-  const account = await readAccount(db.admin, routeOf(actor.accountId)!, actor.accountId);
-  access = createAccess({
-    actions: new Map(
-      [
-        ...actor.scopes,
-        'media:read_reservation',
-        'media:read',
-        'media:complete',
-        'media:erase',
-        'realm:read',
-        'realm:participate',
-        'post:create',
-        'post:revise',
-        'post:erase',
-        'report:create',
-        'reaction:set',
-      ].map((action) => [
-        action,
-        action === 'media:create'
-          ? { anonymous: false as const, 'x-resource-types': ['content.media'] as const }
-          : { anonymous: false as const },
-      ]),
-    ),
-    accountEvidence: () => account,
-  });
+  access = admittedAccess({ actions: productionActions() });
+  actor = await authenticateAccount(access, { pool: db.pool, deadline: Date.now() + 10_000 }, actor);
 });
 afterAll(() => db?.close());
 
-function nativeBoardTrace(records: readonly SqlExecution[], board: string) {
-  const probes = records.filter((r) => r.statement === boardStatement() && r.parameters.includes(board));
-  expect(probes.length).toBeGreaterThan(0);
-  for (const probe of probes) {
-    const index = records.indexOf(probe);
-    const begin = records.slice(0, index).findLastIndex((r) => /^BEGIN/.test(r.statement));
-    expect(begin).toBeGreaterThanOrEqual(0);
-    const transaction = records.slice(begin, index + 1);
-    expect(transaction.every((r) => r.connectionId === probe.connectionId)).toBe(true);
-    expect(transaction.some((r) => /^(?:COMMIT|ROLLBACK)/.test(r.statement))).toBe(false);
-    expect(transaction.filter((r) => r.statement === anchor.sql).map((r) => r.parameters)).toEqual([
-      [partitionOf(boardRoute)],
-    ]);
-    expect(
-      transaction
-        .filter((r) => [parentStatement(), boardStatement()].includes(r.statement))
-        .every((r) => r.parameters.includes(boardRoute)),
-    ).toBe(true);
-    expect(records.slice(index + 1).find((r) => /^(?:COMMIT|ROLLBACK|BEGIN)/.test(r.statement))?.statement).toBe(
-      'COMMIT',
-    );
-  }
-}
-test('media reserve reads a remote board on its own native anchor and releases before parent and write checkout', async () => {
-  const { board, thread } = await fixture();
-  expect(partitionOf(containerRoute)).not.toBe(partitionOf(boardRoute));
+function observeReservations() {
   const trace = observeSql(db.pool);
-  let held = 0,
+  const checkouts: { start: number; end: number }[] = [];
+  let active = 0,
     peak = 0;
-  const checkouts: { start: number; end: number; client: PoolClient }[] = [];
-  const acquire = (client: PoolClient) => {
-    peak = Math.max(peak, ++held);
-    checkouts.push({ start: trace.records.length, end: -1, client });
+  const acquire = () => {
+    peak = Math.max(peak, ++active);
+    checkouts.push({ start: trace.records.length, end: -1 });
   };
   const release = () => {
-    held--;
+    active--;
     checkouts.at(-1)!.end = trace.records.length;
   };
   db.pool.on('acquire', acquire);
   db.pool.on('release', release);
+  return {
+    records: trace.records,
+    released() {
+      expect(active).toBe(0);
+      expect(peak).toBe(1);
+      expect(db.pool.waitingCount).toBe(0);
+      return checkouts.map(({ start, end }) => trace.records.slice(start, end));
+    },
+    async close() {
+      db.pool.removeListener('acquire', acquire);
+      db.pool.removeListener('release', release);
+      await trace.close();
+    },
+  };
+}
+
+test('media reserve reads a remote Realm on its own native anchor and releases before parent and write checkout', async () => {
+  const { realmId, thread } = await fixture();
+  expect(partitionOf(containerRoute)).not.toBe(partitionOf(realmRoute));
+  const trace = observeReservations();
   try {
     const result = await reserveMedia(dependencies(), actor, input(thread), request());
-    expect(peak).toBe(1);
-    expect(held).toBe(0);
-    for (const checkout of checkouts) {
-      const records = trace.records.slice(checkout.start, checkout.end);
+    expect(result.partition).toBe(partitionOf(containerRoute));
+    const checkouts = trace.released();
+    const probes = checkouts.filter((records) =>
+      records.some((r) => r.statement === realmRead.sql && r.parameters.includes(realmId)),
+    );
+    expect(probes.length).toBeGreaterThan(0);
+    for (const records of checkouts) {
       const partitions = records.flatMap((r) => {
-        if ([parentStatement(), boardStatement()].includes(r.statement)) return [partitionOf(Number(r.parameters[0]))];
-        if (r.statement === permission.sql)
-          return [partitionOf(Number(r.parameters[permission.params.indexOf('route')]))];
+        if (r.statement === parentStatement()) return [partitionOf(Number(r.parameters[0]))];
+        for (const query of [realmRead, realmBinding, permission]) {
+          if (r.statement === query.sql) return [partitionOf(Number(r.parameters[query.params.indexOf('route')]))];
+        }
         if (r.statement === anchor.sql) return [Number(r.parameters[0])];
         return [];
       });
       expect(new Set(partitions).size).toBeLessThanOrEqual(1);
       expect(new Set(records.map((r) => r.connectionId)).size).toBeLessThanOrEqual(1);
     }
-    expect(result.partition).toBe(partitionOf(containerRoute));
-    nativeBoardTrace(trace.records, board);
-    expect(
-      trace.records
-        .filter((r) => r.statement === parentStatement())
-        .every((r) => !r.statement.includes('content.board')),
-    ).toBe(true);
+    for (const records of probes) {
+      const read = records.findIndex((r) => r.statement === realmRead.sql);
+      const before = records.slice(0, read);
+      expect(before.some((r) => r.statement.startsWith('BEGIN'))).toBe(true);
+      expect(before.filter((r) => r.statement === anchor.sql).map((r) => r.parameters)).toEqual([
+        [partitionOf(realmRoute)],
+      ]);
+      expect(records.at(-1)?.statement).toBe('COMMIT');
+    }
   } finally {
-    db.pool.removeListener('acquire', acquire);
-    db.pool.removeListener('release', release);
     await trace.close();
   }
 });
@@ -224,35 +162,20 @@ async function denied(work: () => Promise<unknown>) {
 }
 
 test('media reservation prepares native Realm participation on a max-one pool without holding its anchor', async () => {
-  const publicRealm = await realm('public');
-  const allowed = await fixture('published', undefined, publicRealm);
-  const protectedRealm = await realm('protected');
-  const deniedParent = await fixture('published', undefined, protectedRealm);
-  const realmActor: AccountActor = { ...actor, scopes: [...actor.scopes, 'realm:read', 'realm:participate'] };
+  const allowed = await fixture();
+  const deniedParent = await fixture('protected');
   const realmParticipation = createRealmParticipationCheck({
     clock: () => new Date(),
     deadlineNow: () => Date.now(),
     pool: db.pool,
     access,
   });
-  await grant(protectedRealm, 'realm:participate');
-
-  let active = 0;
-  let peak = 0;
-  const acquire = () => {
-    active++;
-    peak = Math.max(peak, active);
-  };
-  const release = () => {
-    active--;
-  };
-  const trace = observeSql(db.pool);
-  db.pool.on('acquire', acquire);
-  db.pool.on('release', release);
+  await grant(deniedParent.realmId, 'realm:participate');
+  const trace = observeReservations();
   try {
     const reservation = await reserveMedia(
       { ...dependencies(), realmParticipation },
-      realmActor,
+      actor,
       input(allowed.thread),
       request(),
     );
@@ -263,16 +186,16 @@ test('media reservation prepares native Realm participation on a max-one pool wi
         .rows,
     ).toEqual([{ container_id: allowed.thread }]);
     await denied(() =>
-      reserveMedia({ ...dependencies(), realmParticipation }, realmActor, input(deniedParent.thread), request()),
+      reserveMedia({ ...dependencies(), realmParticipation }, actor, input(deniedParent.thread), request()),
     );
 
-    expect(trace.records.some((record) => /community\.realm/.test(record.statement))).toBe(true);
-    expect(active).toBe(0);
-    expect(peak).toBe(1);
-    expect(db.pool.waitingCount).toBe(0);
+    for (const { realmId } of [allowed, deniedParent]) {
+      expect(
+        trace.records.some((record) => record.statement === realmRead.sql && record.parameters.includes(realmId)),
+      ).toBe(true);
+    }
+    trace.released();
   } finally {
-    db.pool.removeListener('acquire', acquire);
-    db.pool.removeListener('release', release);
     await trace.close();
   }
 });
@@ -284,61 +207,23 @@ async function revoke(resource: string, action: string) {
     action,
   ]);
 }
-async function visibility(kind: 'board' | 'thread' | 'post', id: string, value: string) {
+async function visibility(kind: 'thread' | 'post', id: string, value: string) {
   await db.admin.query(
     `UPDATE content.${kind} SET visibility=$3, security_revision=security_revision+1
     WHERE route=$1 AND ${kind}_id=$2`,
     [routeOf(id), id, value],
   );
 }
-async function post(f: { thread: string; board: string }, parent: string | null = null) {
-  const id = newId(containerRoute),
-    revision = newId(containerRoute);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    await insertPost.run(client, {
-      route: containerRoute,
-      thread_id: f.thread,
-      post_id: id,
-      reply_to_post_id: parent,
-      author_account_id: actor.accountId,
-      head_revision_id: revision,
-      visibility: 'published',
-      security_revision: 1,
-      transaction_id: actor.accountId,
-    });
-    const body = Buffer.from('{}');
-    await insertRevision.run(client, {
-      route: containerRoute,
-      thread_id: f.thread,
-      post_id: id,
-      revision_id: revision,
-      body,
-      body_sha256: createHash('sha256').update(body).digest(),
-      search_text: '',
-      licence: 'CC0-1.0',
-      subject_ids: [],
-      board_id: f.board,
-      availability: 'available',
-      transaction_id: actor.accountId,
-    });
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return id;
+function post(f: Awaited<ReturnType<typeof fixture>>, parent: string | null = null) {
+  return seedMediaPost(db.admin, actor.accountId, f, parent);
 }
 
-test('protected remote board requires an actual current grant; replay, revocation and denials add no effect', async () => {
+test('protected remote Realm requires a current grant and replay or denial adds no effect', async () => {
   const f = await fixture('protected'),
     context = request();
   const reserve = () => reserveMedia(dependencies(), actor, input(f.thread), context);
   await denied(reserve);
-  await grant(f.board, 'board:read');
+  await grant(f.realmId, 'realm:read');
   const trace = observeSql(db.pool);
   try {
     const before = await effects(),
@@ -351,11 +236,9 @@ test('protected remote board requires an actual current grant; replay, revocatio
       reserveMedia(dependencies(), actor, { ...input(f.thread), byteCount: 257 }, context),
     ).rejects.toBeInstanceOf(IdempotencyConflictError);
     expect(await effects()).toEqual(after);
-    nativeBoardTrace(trace.records, f.board);
     const checks = trace.records.filter((r) => r.statement === permission.sql);
-    expect(
-      checks.some((r) => permissionResourceId(r, permission.params) === f.board && r.parameters.includes('board:read')),
-    ).toBe(true);
+    const realm = checks.find((r) => r.parameters.includes('realm:read'))!;
+    expect(permissionResourceId(realm, permission.params)).toBe(f.realmId);
     const parent = checks.find((r) => r.parameters.includes('media:create'))!;
     expect(permissionResourceId(parent, permission.params)).toBe(f.thread);
     const stored = (
@@ -376,54 +259,62 @@ test('protected remote board requires an actual current grant; replay, revocatio
     });
     expect(Date.parse(stored[0].initialized_at)).toBe(Date.parse(stored[0].created_at));
     expect(Date.parse(stored[0].grant_at)).toBe(Date.parse(stored[0].created_at));
-    expect(Date.parse(String(parent.parameters[permission.params.indexOf('at')]))).toBe(
-      Date.parse(stored[0].created_at),
-    );
-    await revoke(f.board, 'board:read');
+    for (const check of [realm, parent]) {
+      expect(Date.parse(String(check.parameters[permission.params.indexOf('at')]))).toBe(
+        Date.parse(stored[0].created_at),
+      );
+    }
+    await revoke(f.realmId, 'realm:read');
     await denied(reserve);
     await expect(
       reserveMedia(dependencies(), actor, { ...input(f.thread), byteCount: 257 }, context),
     ).rejects.toBeInstanceOf(GrantDeniedError);
     expect(await effects()).toEqual(after);
-    await grant(f.board, 'board:read');
-    await db.admin.query(
-      `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
-      VALUES ($1,$2,$3,'board:read','resource','(,)',$3)`,
-      [boardRoute, f.board, actor.accountId],
-    );
-    await denied(reserve);
-    await visibility('board', f.board, 'taken_down');
+    await grant(f.realmId, 'realm:read');
+    await seedResourceDenial(db.admin, realmRoute, f.realmId, actor.accountId, ['realm:read']);
     await denied(reserve);
   } finally {
     await trace.close();
   }
 });
 
-test('current board takedown and grant revocation after preparation and before its native anchor fail closed', async () => {
+function atRead(barrier: SqlBarrier, outcome: Promise<unknown>) {
+  return Promise.race([
+    barrier.entered,
+    outcome.then(() => {
+      throw new Error('Reservation settled before the selected read');
+    }),
+  ]);
+}
+
+async function denyAfterPreparation(thread: string, match: SqlMatch, expectedId: string, change: () => Promise<void>) {
+  const before = await effects();
+  const trace = observeSql(db.pool);
+  const barrier = trace.hold(match, 'before');
+  const outcome = reserveMedia(dependencies(), actor, input(thread), request()).then(
+    () => null,
+    (error) => error,
+  );
+  try {
+    expect((await atRead(barrier, outcome)).parameters).toContain(expectedId);
+    await change();
+    barrier.release();
+    expect(await outcome).toBeInstanceOf(GrantDeniedError);
+    expect(await effects()).toEqual(before);
+  } finally {
+    barrier.release();
+    await trace.close();
+    await outcome;
+  }
+}
+
+test('current Realm removal and grant revocation after preparation and before disclosure fail closed', async () => {
   for (const revokeGrant of [false, true]) {
-    const f = await fixture(revokeGrant ? 'protected' : 'published');
-    if (revokeGrant) await grant(f.board, 'board:read');
-    const trace = observeSql(db.pool);
-    const barrier = trace.hold({ statement: anchor.sql, occurrence: 2 }, 'before');
-    const before = await effects();
-    const pending = reserveMedia(dependencies(), actor, input(f.thread), request());
-    const outcome = pending.then(
-      () => null,
-      (error) => error,
+    const f = await fixture(revokeGrant ? 'protected' : 'public');
+    if (revokeGrant) await grant(f.realmId, 'realm:read');
+    await denyAfterPreparation(f.thread, { statement: realmRead.sql }, f.realmId, () =>
+      revokeGrant ? revoke(f.realmId, 'realm:read') : setMediaRealmState(db.admin, f.realmId, 'removed'),
     );
-    try {
-      const entered = await barrier.entered;
-      expect(entered.parameters).toEqual([partitionOf(boardRoute)]);
-      if (revokeGrant) await revoke(f.board, 'board:read');
-      else await visibility('board', f.board, 'taken_down');
-      barrier.release();
-      expect(await outcome).toBeInstanceOf(Error);
-      expect(await effects()).toEqual(before);
-    } finally {
-      barrier.release();
-      await trace.close();
-      await outcome;
-    }
   }
 });
 
@@ -432,11 +323,12 @@ test('private reply, post and thread ancestors need read authority in addition t
   const root = await post(f),
     reply = await post(f, root);
   await grant(reply, 'media:create');
-  for (const [kind, id] of [
+  const ancestors = [
     ['post', reply],
     ['post', root],
     ['thread', f.thread],
-  ] as const) {
+  ] as const;
+  for (const [kind, id] of ancestors) {
     await visibility(kind, id, 'protected');
     await denied(() => reserveMedia(dependencies(), actor, input(reply), request()));
     await grant(id, `${kind}:read`);
@@ -447,14 +339,10 @@ test('private reply, post and thread ancestors need read authority in addition t
   await denied(() => reserveMedia(dependencies(), actor, input(reply), context));
   await grant(root, 'post:read');
   await revoke(reply, 'media:create');
-  // A thread grant is not authority to create media on a post.
+  // Creating media on a post requires that post's own grant.
   await denied(() => reserveMedia(dependencies(), actor, input(reply), request()));
   await grant(reply, 'media:create');
-  for (const [kind, id] of [
-    ['post', reply],
-    ['post', root],
-    ['thread', f.thread],
-  ] as const) {
+  for (const [kind, id] of ancestors) {
     await visibility(kind, id, 'taken_down');
     await denied(() => reserveMedia(dependencies(), actor, input(reply), context));
     await visibility(kind, id, 'protected');
@@ -479,29 +367,14 @@ test('parent validation observes current security revisions and private authorit
       await visibility('thread', f.thread, 'protected');
       await grant(f.thread, 'thread:read');
     }
-    const trace = observeSql(db.pool);
-    const barrier = trace.hold({ statement: parentStatement(), occurrence: 2 }, 'before');
-    const before = await effects();
-    const outcome = reserveMedia(dependencies(), actor, input(f.thread), request()).then(
-      () => null,
-      (error) => error,
-    );
-    try {
-      expect((await barrier.entered).parameters).toContain(f.thread);
+    await denyAfterPreparation(f.thread, { statement: parentStatement(), occurrence: 2 }, f.thread, async () => {
       if (revokeGrant) await revoke(f.thread, 'thread:read');
       else
         await db.admin.query(
           'UPDATE content.thread SET security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2',
           [containerRoute, f.thread],
         );
-      barrier.release();
-      expect(await outcome).toBeInstanceOf(Error);
-      expect(await effects()).toEqual(before);
-    } finally {
-      barrier.release();
-      await trace.close();
-      await outcome;
-    }
+    });
   }
 });
 
@@ -521,8 +394,8 @@ test('serialization retries resolve native references again and preserve one med
       (error) => ({ error }),
     );
     try {
-      expect((await barrier.entered).parameters).toContain(f.thread);
-      if (takeDown) await visibility('board', f.board, 'taken_down');
+      expect((await atRead(barrier, outcome)).parameters).toContain(f.thread);
+      if (takeDown) await setMediaRealmState(db.admin, f.realmId, 'removed');
       barrier.release();
       const result = await outcome;
       if (takeDown) {
@@ -533,11 +406,8 @@ test('serialization retries resolve native references again and preserve one med
         expect(await effects()).toEqual(
           Object.fromEntries(Object.entries(before).map(([key, count]) => [key, count + 1])),
         );
-        nativeBoardTrace(trace.records, f.board);
         expect(
-          trace.records.filter(
-            (r) => [parentStatement(), boardStatement()].includes(r.statement) && r.parameters.includes(f.board),
-          ),
+          trace.records.filter((r) => r.statement === realmRead.sql && r.parameters.includes(f.realmId)),
         ).toHaveLength(2);
       }
     } finally {
@@ -554,7 +424,7 @@ test('deadline, missing references, route mismatch and reply depth cap deny with
   await denied(() => reserveMedia(dependencies(), actor, input(newId(containerRoute)), request()));
   await expect(post(f, newId(containerRoute + 1))).rejects.toMatchObject({ code: '23514' });
   const wrongRoute = newId(containerRoute + 1);
-  const mismatched = await fixture('published', wrongRoute);
+  const mismatched = await fixture('public', wrongRoute);
   await denied(() => reserveMedia(dependencies(), actor, input(mismatched.thread), request()));
   let target: string | null = null;
   for (let depth = 0; depth < 33; depth++) target = await post(f, target);
@@ -581,95 +451,48 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
   const root = await post(f),
     reply = await post(f, root);
   for (const [kind, id] of [
-    ['board', f.board],
     ['thread', f.thread],
     ['post', root],
     ['post', reply],
   ] as const) {
-    if (kind !== 'board') await visibility(kind, id, 'protected');
+    await visibility(kind, id, 'protected');
     await grant(id, `${kind}:read`);
   }
   await grant(reply, 'media:create');
-  const body = Buffer.from('{}'),
-    digest = createHash('sha256').update(body).digest();
+  await grant(f.realmId, 'realm:read');
+  const receiptKind = 'content.media.reserve';
+  const keys = testReceiptKeys();
+  const identity = principalCommandIdentity(actor);
   const report = await checkGrowth(db, {
     name: 'native media reserve with fixed private reply ancestry',
     scales: [256, 1024, 4096],
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     async grow(database, scale, previous) {
+      const range = { from: previous, to: scale };
+      const population = { name: 'media parent storage and formula', hotPartition: partitionOf(containerRoute) };
+      const threadAt = await seedMediaAncestors(database.admin, actor.accountId, range, (ordinal) => [
+        placement(population, ordinal).hot ? containerRoute : containerRoute + 16,
+        realmRoute,
+      ]);
       await seed(
         database,
         {
-          name: 'media parent storage and formula',
-          hotPartition: partitionOf(containerRoute),
-          async write({ admin }, { ordinal, hot }) {
-            const r = hot ? containerRoute : containerRoute + 16;
-            const board = newId(boardRoute),
-              thread = newId(r),
-              post = newId(r),
-              revision = newId(r),
-              media = newId(r);
+          ...population,
+          rows({ ordinal }) {
+            const thread = threadAt(ordinal);
+            const r = routeOf(thread)!;
+            const media = newId(r);
             const account = newId(routeOf(actor.accountId)!);
             const principal = { subject_id: account, valid: '(,)', transaction_id: account };
-            const tables = {
-              'content.board': [
-                {
-                  route: boardRoute,
-                  board_id: board,
-                  subject_id: actor.accountId,
-                  title: 'Board',
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: account,
-                },
-              ],
-              'content.thread': [
-                {
-                  route: r,
-                  thread_id: thread,
-                  author_account_id: actor.accountId,
-                  board_id: board,
-                  title: 'Thread',
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: account,
-                },
-              ],
-              'content.post': [
-                {
-                  route: r,
-                  thread_id: thread,
-                  post_id: post,
-                  author_account_id: actor.accountId,
-                  head_revision_id: revision,
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: account,
-                },
-              ],
-              'content.revision': [
-                {
-                  route: r,
-                  thread_id: thread,
-                  post_id: post,
-                  revision_id: revision,
-                  body: `\\x${body.toString('hex')}`,
-                  body_sha256: `\\x${digest.toString('hex')}`,
-                  search_text: '',
-                  licence: 'CC0-1.0',
-                  subject_ids: [],
-                  board_id: board,
-                  availability: 'available',
-                  recorded_transaction_id: account,
-                },
-              ],
+            const key = `seed-${ordinal}`;
+            return {
               'content.media': [
                 {
                   route: r,
                   media_id: media,
                   container_id: thread,
                   uploader_id: actor.accountId,
-                  reservation_request_id: `seed-${ordinal}`,
+                  reservation_request_id: key,
                   purpose: 'post-image',
                   media_type: 'image/png',
                   byte_count: 256,
@@ -713,10 +536,10 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
                   transaction_id: account,
                 },
               ],
-              // Grow ACL fanout on the measured resources, not only unrelated resources.
+              // Grow ACL fanout on the measured resources as well as unrelated resources.
               'access.resource_grant': [
                 { route: containerRoute, resource_id: reply, action: 'media:create', ...principal },
-                { route: boardRoute, resource_id: f.board, action: 'board:read', ...principal },
+                { route: realmRoute, resource_id: f.realmId, action: 'realm:read', ...principal },
               ],
               'access.resource_role_grant': [
                 { route: containerRoute, resource_id: reply, grant_role: 'content.post.owner', ...principal },
@@ -738,9 +561,11 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
                   partition_no: partitionOf(r),
                   principal_kind: 'account',
                   principal_id: actor.accountId,
-                  command_kind: 'content.media.reserve',
-                  idempotency_key: `seed-${ordinal}`,
-                  request_digest: `\\x${digest.toString('hex')}`,
+                  command_kind: receiptKind,
+                  idempotency_key: encodeReceiptKey(keys, receiptKind, { kind: 'account', id: actor.accountId }, key),
+                  request_digest: createHash('sha256')
+                    .update(canonicalize([identity, receiptKind, input(thread)])!)
+                    .digest(),
                   epoch: 1,
                   position: 1,
                   transaction_id: account,
@@ -748,27 +573,9 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
                 },
               ],
             };
-            // Keep each linked thread/post/revision population in one transaction.
-            const client = await admin.connect();
-            try {
-              await client.query('BEGIN');
-              for (const [table, rows] of Object.entries(tables)) {
-                const columns = Object.keys(rows[0]!).join(', ');
-                await client.query(
-                  `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)`,
-                  [JSON.stringify(rows)],
-                );
-              }
-              await client.query('COMMIT');
-            } catch (error) {
-              await client.query('ROLLBACK');
-              throw error;
-            } finally {
-              client.release();
-            }
           },
         },
-        { from: previous, to: scale },
+        range,
       );
     },
     async operation(_database, _scale, repetition) {
@@ -785,7 +592,8 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
   expect(new Set(report.samples.map((sample) => sample.cost.statements)).size).toBe(1);
   for (const sample of report.samples) {
     for (const relation of [
-      'content.board',
+      'community.realm',
+      'community.realm_revision',
       'content.thread',
       'content.post',
       'content.revision',
@@ -796,11 +604,6 @@ test('checkGrowth keeps fixed ancestry and one media effect constant across popu
       expect(sample.cost.relations?.[relation]?.sequentialScans).toBe(0);
     }
   }
-  await Bun.write(
-    new URL('../../../../.temp/refs/media-parent-growth.json', import.meta.url),
-    JSON.stringify(report, null, 2),
-  );
-  console.info('Media parent GrowthReport', JSON.stringify(report));
 }, 120_000);
 
 test('existing standing parent authority still creates only the media owner role', async () => {
@@ -822,23 +625,19 @@ test('existing standing parent authority still creates only the media owner role
   ).toEqual([{ grant_role: 'content.media.owner', subject_kind: 'identity', subject_id: actor.accountId }]);
 });
 
-test('deadline during a blocked board read releases capacity for the next authorized reservation', async () => {
+test('deadline during a blocked Realm read releases capacity for the next authorized reservation', async () => {
   const f = await fixture(),
     context = { ...request(), deadline: Date.now() + 1000 };
   const trace = observeSql(db.pool),
-    barrier = trace.hold({ statement: boardStatement() }, 'before');
+    barrier = trace.hold({ statement: realmRead.sql }, 'before');
   const before = await effects();
   const outcome = reserveMedia(dependencies(), actor, input(f.thread), context).then(
     () => null,
     (error) => error,
   );
   try {
-    const blockedRead = await Promise.race([
-      barrier.entered,
-      outcome.then(() => {
-        throw new Error('Did not reach board read');
-      }),
-    ]);
+    const blockedRead = await atRead(barrier, outcome);
+    expect(blockedRead.parameters).toContain(f.realmId);
     await Bun.sleep(Math.max(0, context.deadline - Date.now() + 10));
     expect(await outcome).toBeInstanceOf(Error);
     expect(await effects()).toEqual(before);

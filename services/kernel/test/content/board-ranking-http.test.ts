@@ -10,9 +10,19 @@ import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { createReactionCountEffect } from '../../src/content/reaction-projection.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { discussionThreadsPath } from './support/discussion-place-seed.ts';
+import {
+  installRealmMember,
+  provisionNativeDiscussionPlace,
+  type NativeDiscussionPlace,
+} from './support/native-board-host.ts';
+import {
+  createNativeContentSystemWithWriteRateOverrides,
+  nativeOperator,
+  type NativeContentSystem,
+} from './support/native-system.ts';
 import type { ContentCredential } from './support/system.ts';
 
 const hour = 3_600_000;
@@ -23,8 +33,7 @@ type Sort = (typeof sorts)[number];
 type Persona = ContentCredential | null;
 type Thread = { id: string; route: number; firstPost: { id: string } };
 type RankedThread = Thread & { createdAt: number; activityAt: number; score: number };
-type Board = { id: string; route: number };
-type Page = { threads: Thread[]; next: string | null };
+type Page = { placeId: string; threads: Thread[]; next: string | null };
 let system: NativeContentSystem;
 let kernel: NativeContentSystem['kernel'];
 let instant = setupAt;
@@ -37,7 +46,7 @@ const writeRateOverrides = JSON.stringify({
 const sources = new Set<number>();
 const consumer = `ranking_http_${crypto.randomUUID().replaceAll('-', '')}`;
 
-async function request(actor: Persona, method: string, path: string, body?: unknown, ifMatch?: string) {
+async function request(actor: Persona, method: string, path: string, body?: unknown) {
   return kernel.handle(
     new Request(`https://content.test${path}`, {
       method,
@@ -45,15 +54,14 @@ async function request(actor: Persona, method: string, path: string, body?: unkn
         ...(actor ? { authorization: `Bearer ${await bearer(actor)}` } : {}),
         ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(ifMatch === undefined ? {} : { 'if-match': JSON.stringify(ifMatch) }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
 }
 
-async function json<T>(actor: Persona, method: string, path: string, body?: unknown, ifMatch?: string): Promise<T> {
-  const response = await request(actor, method, path, body, ifMatch);
+async function json<T>(actor: Persona, method: string, path: string, body?: unknown): Promise<T> {
+  const response = await request(actor, method, path, body);
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
   return response.json() as Promise<T>;
 }
@@ -65,15 +73,7 @@ beforeAll(async () => {
   );
   kernel = system.kernel;
   await bootstrapRelease(system.database.pool, bundledRelease);
-  const governance = await system.database.pool.query<{ account_id: string }>(
-    'SELECT account_id FROM access.governance_bootstrap',
-  );
-  const credential = await system.auth.issue({
-    accountId: governance.rows[0]!.account_id,
-    clientId: system.auth.ordinaryClient.id,
-    scopes: system.actors.author.actor.scopes,
-  });
-  await json(credential, 'POST', `/v1/accounts/${system.actors.suspended.actor.accountId}:reinstate`, {
+  await json(nativeOperator(system), 'POST', `/v1/accounts/${system.actors.suspended.actor.accountId}:reinstate`, {
     reason: 'Active ranking reader',
   });
   banned = await system.auth.issue({
@@ -81,15 +81,12 @@ beforeAll(async () => {
     clientId: system.auth.ordinaryClient.id,
     scopes: system.actors.author.actor.scopes,
   });
-  // Native provisioning uses Auth's wall clock. As in the community HTTP fixture,
-  // sign each persona's bearer locally so its lifetime follows the fixed clock.
-  // The kernel still verifies signatures, account state, scopes and permissions.
+  // The test issuer keeps JWT verification on wall time while the kernel clock moves between ranking samples.
   const pair = await generateKeyPair('ES256', { extractable: true });
   const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'ranking', alg: 'ES256', use: 'sig' };
   const issuer = 'https://ranking.auth.test';
   const audience = 'https://content.test';
   bearer = async ({ actor }) => {
-    // Access checks iat/exp against wall time. Ranking formulas keep `instant` as the kernel clock.
     const iat = Math.floor(Date.now() / 1000) - 2;
     return new SignJWT({
       client_id: actor.clientId,
@@ -136,64 +133,32 @@ afterAll(async () => {
   await system?.close();
 });
 
-async function board(visibility: 'public' | 'protected'): Promise<{ board: Board; realmId: string }> {
+async function discussionPlace(realmVisibility: 'public' | 'protected') {
   instant = setupAt;
-  const owner = system.actors.author;
-  const { realm } = await json<{ realm: { realmId: string; headRevisionId: string } }>(owner, 'POST', '/v1/realms', {
-
-    title: 'Ranked Realm',
-    visibility,
-    contextId: GLOBAL_CONTEXT,
-    votes: { upvote: 1, downvote: -1 },
-  });
-  const { subject: scheme } = await json<{ subject: { id: string } }>(owner, 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Ranking scheme' },
-  });
-  const { subject: concept } = await json<{ subject: { id: string } }>(owner, 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Ranking board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  await json(owner, 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const result = await json<{ board: Board }>(owner, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Ranked discussion',
-    visibility: 'published',
-  });
-  return { board: result.board, realmId: realm.realmId };
+  return provisionNativeDiscussionPlace(
+    kernel,
+    system.database.pool,
+    { bearer: await bearer(system.actors.author) },
+    { label: 'Ranked', realmVisibility },
+  );
 }
 
-async function publicBoard() {
-  const result = await board('public');
+async function publicPlace() {
+  const place = await discussionPlace('public');
   const { author, other, moderator } = system.actors;
-  // Fixture membership is read by the native Realm role reader, without broad identity grants.
-  await system.database.pool.query(
-    `INSERT INTO community.realm_member (route, realm_id, account_id, role, valid, reservation_id, transaction_id)
-     VALUES ($1, $2, $3, 'member', tstzrange($4, NULL, '[)'), $5, $6)`,
-    [
-      routeOf(result.realmId),
-      result.realmId,
-      other.actor.accountId,
-      new Date(setupAt),
-      newId(routeOf(other.actor.accountId)!),
-      crypto.randomUUID(),
-    ],
-  );
-  expect(await json(other, 'GET', `/v1/realms/${result.realmId}/members/me`)).toMatchObject({ state: 'member' });
+  await installRealmMember(system.database.pool, place.realmId, other.actor.accountId, new Date(setupAt).toISOString());
+  expect(await json(other, 'GET', `/v1/realms/${place.realmId}/members/me`)).toMatchObject({ state: 'member' });
   await json(author, 'POST', '/v1/roleGrants', {
-    resource: { route: routeOf(result.realmId), id: result.realmId },
+    resource: { route: routeOf(place.realmId), id: place.realmId },
     subject: { kind: 'account', id: moderator.actor.accountId },
     role: 'community.realm.moderator',
     valid: '(,)',
   });
-  await json(moderator, 'PUT', `/v1/realms/${result.realmId}/bans/${banned.actor.accountId}`, {
+  await json(moderator, 'PUT', `/v1/realms/${place.realmId}/bans/${banned.actor.accountId}`, {
     reason: 'Ranking banned reader',
   });
-  expect((await request(banned, 'GET', `/v1/realms/${result.realmId}/participation`)).status).toBe(403);
-  return result.board;
+  expect((await request(banned, 'GET', `/v1/realms/${place.realmId}/participation`)).status).toBe(403);
+  return place;
 }
 
 async function reply(thread: RankedThread, time: number) {
@@ -212,11 +177,12 @@ async function vote(thread: RankedThread, actor: ContentCredential, kind: 'upvot
   thread.score += kind === 'upvote' ? 1 : -1;
 }
 
-async function thread(board: Board, age: number, score = 0, replyAge?: number): Promise<RankedThread> {
+async function thread(place: NativeDiscussionPlace, age: number, score = 0, replyAge?: number): Promise<RankedThread> {
   const createdAt = at - Math.round(age * hour);
   instant = createdAt;
   const result = await json<{ thread: Thread }>(system.actors.author, 'POST', '/v1/threads', {
-    boardId: board.id,
+    placeId: place.realmId,
+    kind: 'discussion',
     title: `Age ${age}, score ${score}`,
     body: fromPlainText('Ranked opening'),
     licence: 'MIT',
@@ -232,7 +198,7 @@ async function thread(board: Board, age: number, score = 0, replyAge?: number): 
   return value;
 }
 
-async function refresh(board: Board, time = at) {
+async function refresh(place: NativeDiscussionPlace, time = at) {
   const boardEffect = createBoardEffect(system.database.pool);
   const reactionEffect = createReactionCountEffect(system.database.pool);
   for (const partition of sources) {
@@ -258,7 +224,7 @@ async function refresh(board: Board, time = at) {
     }
   }
   instant = time;
-  await refreshBoardRankBatch(system.database.pool, new Date(time), [partitionOf(board.route)]);
+  await refreshBoardRankBatch(system.database.pool, new Date(time), [partitionOf(routeOf(place.policyId)!)]);
 }
 
 // LemmyNet/lemmy 0.19.21: crates/db_schema/replaceable_schema/utils.sql (r.hot_rank).
@@ -281,16 +247,16 @@ function order(threads: readonly RankedThread[], sort: Sort, time: number): stri
     .map(({ id }) => id);
 }
 
-async function pages(board: Board, threads: readonly RankedThread[], time = at) {
-  for (const actor of [null, system.actors.other, system.actors.moderator, banned]) {
-    for (const sort of sorts) {
-      const expected = order(threads, sort, time);
+async function pages(place: NativeDiscussionPlace, threads: readonly RankedThread[], time = at) {
+  for (const sort of sorts) {
+    const expected = order(threads, sort, time);
+    for (const actor of [null, system.actors.other, system.actors.moderator, banned]) {
       const seen: string[] = [];
       let cursor: string | null = null;
       for (let offset = 0; offset < expected.length; offset += 2) {
-        const query = new URLSearchParams({ sort, limit: '2' });
-        if (cursor) query.set('cursor', cursor);
-        const page = await json<Page>(actor, 'GET', `/v1/audiences/${board.id}/threads?${query}`);
+        const path = discussionThreadsPath(place, { sort, limit: '2', ...(cursor ? { cursor } : {}) });
+        const page = await json<Page>(actor, 'GET', path);
+        expect(page.placeId).toBe(place.realmId);
         const ids = page.threads.map(({ id }) => id);
         expect(ids, `${actor?.actor.accountId ?? 'anonymous'} ${sort} page ${offset / 2}`).toEqual(
           expected.slice(offset, offset + 2),
@@ -306,9 +272,9 @@ async function pages(board: Board, threads: readonly RankedThread[], time = at) 
 }
 
 test.serial(
-  "hot active and new board pages through HTTP match orders computed independently from Lemmy's formulas",
+  "hot, active and newest discussion pages match orders computed independently from Lemmy's formulas",
   async () => {
-    const publicListing = await publicBoard();
+    const publicListing = await publicPlace();
     const threads = [
       await thread(publicListing, 0),
       await thread(publicListing, -0.25),
@@ -318,33 +284,41 @@ test.serial(
       await thread(publicListing, 4, 1, 3),
       await thread(publicListing, 4, 1, 3),
       await thread(publicListing, 0.75, -2),
+      await thread(publicListing, 168 - 1 / hour),
       await thread(publicListing, 168),
       await thread(publicListing, 168 + 1 / hour),
       await thread(publicListing, 240, 1, 1),
     ];
     await refresh(publicListing);
     await pages(publicListing, threads);
-    const stored = await system.database.pool.query<{ thread_id: string; hot_rank: number; active_rank: number }>(
-      'SELECT thread_id, hot_rank, active_rank FROM content.board_thread WHERE route=$1 AND board_id=$2',
-      [publicListing.route, publicListing.id],
+    const stored = await system.database.pool.query<{
+      thread_id: string;
+      created_at: string;
+      last_activity_at: string;
+      score: number;
+      hot_rank: number;
+      active_rank: number;
+    }>(
+      `SELECT thread_id, created_at::text, last_activity_at::text, score, hot_rank, active_rank
+       FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2`,
+      [routeOf(publicListing.policyId), publicListing.policyId],
     );
     for (const value of threads) {
       const row = stored.rows.find(({ thread_id }) => thread_id === value.id)!;
+      expect(Date.parse(row.created_at)).toBe(value.createdAt);
+      expect(Date.parse(row.last_activity_at)).toBe(value.activityAt);
+      expect(row.score).toBe(value.score);
       expect(row.hot_rank).toBeCloseTo(expectedRank(value.score, value.createdAt, at), 12);
       expect(row.active_rank).toBeCloseTo(expectedRank(value.score, value.activityAt, at), 12);
       if (value.createdAt === at - 168 * hour) expect(row.hot_rank).toBeGreaterThan(0);
       if (value.createdAt === at - 168 * hour - 1) expect(row.hot_rank).toBe(0);
     }
-    const protectedListing = await board('protected');
-    const hidden = await thread(protectedListing.board, 1);
-    await refresh(protectedListing.board);
+    const protectedListing = await discussionPlace('protected');
+    const hidden = await thread(protectedListing, 1);
+    await refresh(protectedListing);
     for (const actor of [null, system.actors.other, banned]) {
       for (const sort of sorts) {
-        const response = await request(
-          actor,
-          'GET',
-          `/v1/audiences/${protectedListing.board.id}/threads?sort=${sort}&limit=2`,
-        );
+        const response = await request(actor, 'GET', discussionThreadsPath(protectedListing, { sort, limit: '2' }));
         expect(response.status).toBe(404);
         expect(await response.text()).not.toContain(hidden.id);
       }
@@ -356,26 +330,26 @@ test.serial(
 test.serial(
   'replies and votes move a thread in active and hot exactly as the formulas say for every readable persona',
   async () => {
-    const board = await publicBoard();
-    const leader = await thread(board, 0.5);
-    const voted = await thread(board, 0.75);
-    const replied = await thread(board, 6);
+    const place = await publicPlace();
+    const leader = await thread(place, 0.5);
+    const voted = await thread(place, 0.75);
+    const replied = await thread(place, 6);
     const threads = [leader, voted, replied];
-    await refresh(board);
-    await pages(board, threads);
+    await refresh(place);
+    await pages(place, threads);
     const beforeHot = order(threads, 'hot', at);
     expect(order(threads, 'active', at)).toEqual([leader.id, voted.id, replied.id]);
     await reply(replied, at);
-    await refresh(board);
+    await refresh(place);
     expect(order(threads, 'active', at)).toEqual([replied.id, leader.id, voted.id]);
     expect(order(threads, 'hot', at)).toEqual(beforeHot);
-    await pages(board, threads);
+    await pages(place, threads);
     const votedAt = at + 10 * 60_000;
     instant = votedAt;
     await vote(voted, system.actors.other, 'upvote');
-    await refresh(board, votedAt);
+    await refresh(place, votedAt);
     expect(order(threads, 'hot', votedAt)).toEqual([voted.id, leader.id, replied.id]);
-    await pages(board, threads, votedAt);
+    await pages(place, threads, votedAt);
   },
   120_000,
 );

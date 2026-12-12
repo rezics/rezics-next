@@ -18,7 +18,9 @@ import { effectsRelay, effectWorkflowId, type Effect } from '../../src/events/ef
 import { BATCH_ENVELOPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { discussionThreadsPath } from './support/discussion-place-seed.ts';
+import { provisionNativeDiscussionPlace, type NativeDiscussionPlace } from './support/native-board-host.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, WORK_APPLICATION } from '../../src/work/client.ts';
 import { composeWork, type WorkModule } from '../../src/work/registry.ts';
@@ -44,7 +46,9 @@ export type RankedThread = {
   reactions: Record<string, number>;
 };
 export type BoardPage = {
+  placeId: string;
   threads: {
+    placeId: string;
     id: string;
     boardId: string;
     title: string;
@@ -55,13 +59,17 @@ export type BoardPage = {
   rankRefreshedAt: string | null;
 };
 
-export function listing(boardId: string, sort: Sort, cursor?: string, limit = 3, query?: string): string {
-  return `/v1/audiences/${boardId}/threads?${new URLSearchParams({
+export function rankingPartitions(...places: NativeDiscussionPlace[]): number[] {
+  return [...new Set(places.map(({ policyId }) => partitionOf(routeOf(policyId)!)))];
+}
+
+export function listing(place: NativeDiscussionPlace, sort: Sort, cursor?: string, limit = 3, query?: string): string {
+  return discussionThreadsPath(place, {
     sort,
     limit: String(limit),
     ...(cursor === undefined ? {} : { cursor }),
     ...(query === undefined ? {} : { query }),
-  })}`;
+  });
 }
 
 // Independent expression of the documented formula: do not derive an expectation from materialized ranks.
@@ -101,7 +109,6 @@ export type RankingRuntime = {
 export class RankingWorld {
   readonly start = new Date().toISOString();
   private now = this.start;
-  private realmId: string | undefined;
   private readonly administrators = new Set<string>();
   private readonly reactionSlots = new Map<string, 'upvote' | 'downvote' | 'love'>();
   private readonly kernel: ReturnType<typeof createKernel>;
@@ -113,6 +120,7 @@ export class RankingWorld {
       pool,
       routeKey: base.system.routeKey,
       tokens: base.system.tokenKeys,
+      receiptKeys: testReceiptKeys(),
       access: () => base.system.access,
       clock: () => new Date(this.now),
       content: { cursorNow: () => Date.parse(this.now) },
@@ -156,42 +164,14 @@ export class RankingWorld {
     requireStatus(result, status);
     return result.value!;
   }
-  async board(visibility: 'published' | 'protected' = 'published'): Promise<string> {
-    if (!this.realmId) {
-      const realm = await this.command('POST', '/v1/realms', {
-
-        title: `Ranking realm ${randomUUID()}`,
-        summary: 'Public container for independent board privacy',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      });
-      this.realmId = realm.realm.realmId as string;
-      const scheme = await this.call('PUT', `/v1/realms/${this.realmId}/boardScheme`, {
-        bearer: this.base.author.bearer,
-        key: randomUUID(),
-        body: { schemeId: this.base.schemeId },
-        headers: { 'if-match': JSON.stringify(realm.realm.headRevisionId) },
-      });
-      requireStatus(scheme, 200);
-    }
-    const concept = await this.command('POST', '/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: `Ranking board concept ${randomUUID()}` },
-      statements: {
-        'skos:inScheme': [
-          {
-            property: { id: 'skos:inScheme' },
-            value: { type: 'value', content: this.base.schemeId },
-          },
-        ],
-      },
+  async place(realmVisibility: 'public' | 'protected' = 'public') {
+    const place = await provisionNativeDiscussionPlace(this.kernel, this.pool, this.base.author, {
+      label: `Ranking ${randomUUID()}`,
+      realmVisibility,
     });
-    const result = await this.command('POST', `/v1/realms/${this.realmId}/audiences`, {
-      conceptId: concept.subject.id,
-      title: `Native ranking ${randomUUID()}`,
-      visibility,
-    });
-    return result.board.id as string;
+    // The Realm owner already holds access:grant on this Realm.
+    this.administrators.add(place.realmId);
+    return place;
   }
   grantBody(id: string, person: NativePerson, actions: readonly string[]) {
     return {
@@ -253,7 +233,7 @@ export class RankingWorld {
     return { value, envelopes };
   }
   async thread(
-    boardId: string,
+    { policyId, realmId }: NativeDiscussionPlace,
     at: string,
     sourcePartition?: number,
     visibility: 'published' | 'protected' = 'published',
@@ -284,7 +264,8 @@ export class RankingWorld {
           body: fromPlainText(`Ranking opening ${key}`),
           licence: 'CC0-1.0',
           subjectIds: [],
-          boardId,
+          placeId: realmId,
+          kind: 'discussion',
           visibility,
         },
         this.base.author,
@@ -293,11 +274,12 @@ export class RankingWorld {
       ),
     );
     const thread = committed.value.thread;
-    if (thread.id !== target.id) throw new Error('Native command did not return its routed target');
+    if (thread.id !== target.id || thread.placeId !== realmId || thread.boardId !== policyId)
+      throw new Error('Native command did not return its routed discussion target');
     const result: RankedThread = {
       id: thread.id,
       postId: thread.firstPost.id,
-      boardId,
+      boardId: policyId,
       createdAt: thread.createdAt,
       activityAt: thread.createdAt,
       score: 0,
@@ -338,17 +320,25 @@ export class RankingWorld {
     }
     return { ...committed, key };
   }
-  async page(boardId: string, sort: Sort, bearer?: string, cursor?: string, limit = 3): Promise<BoardPage> {
-    const result = await this.call(
-      'GET',
-      listing(boardId, sort, cursor, limit),
-      bearer === undefined ? {} : { bearer },
-    );
+  async page(
+    place: NativeDiscussionPlace,
+    sort: Sort,
+    bearer?: string,
+    cursor?: string,
+    limit = 3,
+  ): Promise<BoardPage> {
+    const result = await this.call('GET', listing(place, sort, cursor, limit), bearer === undefined ? {} : { bearer });
     requireStatus(result, 200);
-    return result.value as BoardPage;
+    const page = result.value as BoardPage;
+    if (
+      page.placeId !== place.realmId ||
+      page.threads.some(({ placeId, boardId }) => placeId !== place.realmId || boardId !== place.policyId)
+    )
+      throw new Error('Discussion listing crossed a publication place or policy');
+    return page;
   }
   async walk(
-    boardId: string,
+    place: NativeDiscussionPlace,
     sort: Sort,
     bearer?: string,
     cursor?: string,
@@ -357,7 +347,7 @@ export class RankingWorld {
     const pages: BoardPage[] = [];
     const cursors = new Set<string>();
     for (let count = 0; count < 100; count++) {
-      const page = await this.page(boardId, sort, bearer, cursor);
+      const page = await this.page(place, sort, bearer, cursor);
       pages.push(page);
       ids.push(...page.threads.map(({ id }) => id));
       if (page.next === null) return { ids, pages };

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { derivedId } from '../../src/route/route.ts';
 import { checkGrowth, GrowthBoundError, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -17,17 +18,22 @@ const author = id('author', 0x5678);
 const board = id('board', 0x9abc);
 const body = Buffer.from('canonical revision bytes');
 const metadata = { visibility: 'published', security_revision: 1, recorded_transaction_id: id('transaction') };
-const threadRow = {
-  route,
-  thread_id: thread,
-  author_account_id: author,
-  board_id: board,
-  title: 'Title',
-  ...metadata,
-  created_at: time,
-  first_post_id: id('post-0'),
-  availability: 'available',
-};
+async function openingThread(client: Pick<pg.PoolClient, 'query'>) {
+  const [realmId] = await seedDiscussionPlaces(client, author, [board]);
+  return {
+    route,
+    thread_id: thread,
+    author_account_id: author,
+    board_id: board,
+    publication_place_id: realmId!,
+    published_at: time,
+    title: 'Title',
+    ...metadata,
+    created_at: time,
+    first_post_id: id('post-0'),
+    availability: 'available',
+  };
+}
 function postRow(ordinal: number) {
   return {
     route,
@@ -59,16 +65,11 @@ function revisionRow(ordinal: number, post_id = id(`post-${ordinal}`), revision_
     recorded_at: time,
   };
 }
-async function fixture(work: (client: pg.PoolClient) => Promise<void>) {
+async function fixture(work: (client: pg.PoolClient, placeId: string) => Promise<void>) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO content.board
-      (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id, created_at)
-      VALUES ($1,$2,$3,'Board','draft',1,$4,$5)`,
-      [0x9abc, board, id('subject'), id('transaction'), time],
-    );
+    const threadRow = await openingThread(client);
     for (const [table, row] of [
       ['thread', threadRow],
       ['post', postRow(0)],
@@ -82,7 +83,7 @@ async function fixture(work: (client: pg.PoolClient) => Promise<void>) {
       );
     }
     await client.query('SET CONSTRAINTS ALL IMMEDIATE');
-    await work(client);
+    await work(client, threadRow.publication_place_id);
   } finally {
     await client.query('ROLLBACK');
     client.release();
@@ -96,11 +97,12 @@ async function rejected(client: pg.PoolClient, sql: string, values: unknown[] = 
 }
 
 test('stable creation keys, canonical visibility and same-thread deferred first pointer', async () => {
-  await fixture(async (client) => {
-    for (const [table, column, key, selectedRoute] of [
-      ['board', 'board_id', board, 0x9abc],
-      ['thread', 'thread_id', thread, route],
-      ['post', 'post_id', id('post-0'), route],
+  await fixture(async (client, placeId) => {
+    const created = (await client.query('SELECT transaction_timestamp() AS created_at')).rows[0].created_at;
+    for (const [table, column, key, selectedRoute, createdAt] of [
+      ['publication_policy', 'board_id', board, 0x9abc, created],
+      ['thread', 'thread_id', thread, route, time],
+      ['post', 'post_id', id('post-0'), route, time],
     ] as const) {
       expect(
         (
@@ -109,24 +111,21 @@ test('stable creation keys, canonical visibility and same-thread deferred first 
             key,
           ])
         ).rows,
-      ).toEqual([{ created_at: time }]);
+      ).toEqual([{ created_at: createdAt }]);
       await rejected(
         client,
         `UPDATE content.${table} SET created_at=created_at + interval '1 second' WHERE route=$1 AND ${column}=$2`,
         [selectedRoute, key],
       );
+      const update = `UPDATE content.${table} SET visibility=$3, security_revision=security_revision+1
+        WHERE route=$1 AND ${column}=$2`;
       for (const visibility of ['draft', 'protected', 'taken_down', 'published']) {
-        await client.query(
-          `UPDATE content.${table} SET visibility=$3, security_revision=security_revision+1 WHERE route=$1 AND ${column}=$2`,
-          [selectedRoute, key, visibility],
-        );
+        const values = [selectedRoute, key, visibility];
+        if (table === 'publication_policy' && visibility !== 'published') await rejected(client, update, values);
+        else expect((await client.query(update, values)).rowCount).toBe(1);
       }
       for (const visibility of ['public', 'private', 'arbitrary']) {
-        await rejected(
-          client,
-          `UPDATE content.${table} SET visibility=$3, security_revision=security_revision+1 WHERE route=$1 AND ${column}=$2`,
-          [selectedRoute, key, visibility],
-        );
+        await rejected(client, update, [selectedRoute, key, visibility]);
       }
       await rejected(client, `UPDATE content.${table} SET visibility='draft' WHERE route=$1 AND ${column}=$2`, [
         selectedRoute,
@@ -140,10 +139,9 @@ test('stable creation keys, canonical visibility and same-thread deferred first 
       await rejected(
         client,
         `INSERT INTO content.thread
-        (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-        VALUES ($1,$2,$3,$4,'Other','published',1,$5,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, id('other-thread'), author, board, id('transaction'), first],
+        (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,publication_place_id)
+        VALUES ($1,$2,$3,$4,'Other','published',1,$5,$6,$7)`,
+        [route, id('other-thread'), author, board, id('transaction'), first, placeId],
         '23503',
       );
     }
@@ -171,10 +169,17 @@ test('logical erasure preserves exact revision metadata and bounded immutable me
         ])
       ).rows,
     ).toEqual(before);
-    for (const table of ['thread', 'post'])
-      await rejected(client, `UPDATE content.${table} SET availability='missing'`);
+    for (const table of ['thread', 'post']) {
+      await rejected(client, `UPDATE content.${table} SET availability='missing' WHERE route=$1 AND thread_id=$2`, [
+        route,
+        thread,
+      ]);
+    }
     for (const column of ['media_ids', 'subject_ids']) {
-      await rejected(client, `UPDATE content.revision SET ${column}='{}'`);
+      await rejected(client, `UPDATE content.revision SET ${column}='{}' WHERE route=$1 AND revision_id=$2`, [
+        route,
+        id('revision-0'),
+      ]);
     }
     for (const [subjects, media, valid] of [
       [128, 32, true],
@@ -333,27 +338,38 @@ test('forward deployment converts enums and backfills actual metadata without re
   }
 });
 
-const population: Population = {
-  name: 'content-neighbourhood',
-  hotPartition: route >>> 4,
-  hotShare: 1,
-  rows: ({ ordinal }) => ({
-    // Same route/thread and creation-time ties exercise UUID keysets. Later history includes the target post.
-    'content.thread': ordinal === 0 ? [threadRow] : [],
-    'content.post': [postRow(ordinal)],
-    'content.revision': [
-      revisionRow(ordinal),
-      ...(ordinal >= 16 ? [revisionRow(ordinal, id('post-0'), id(`history-${ordinal}`))] : []),
-    ],
-  }),
-};
-
 test('checkGrowth rejects a hot-partition scan and passes exact bounded keyset probes', async () => {
   const db = await openGrowthDatabase(url);
   const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant' } as const;
   try {
-    const grow = async (_db: typeof db, scale: number, previous: number) =>
-      seed(db, population, { from: previous, to: scale });
+    const threadRow = await openingThread(db.admin);
+    const population: Population = {
+      name: 'content-neighbourhood',
+      hotPartition: route >>> 4,
+      hotShare: 1,
+      rows: ({ ordinal }) => ({
+        // Tied creation times exercise UUID keysets. Later history includes the target post.
+        'content.thread': [
+          ordinal === 0 ? threadRow : { ...threadRow, thread_id: id(`thread-${ordinal}`), first_post_id: null },
+        ],
+        'content.post': [postRow(ordinal)],
+        'content.revision': [
+          revisionRow(ordinal),
+          ...(ordinal >= 16 ? [revisionRow(ordinal, id('post-0'), id(`history-${ordinal}`))] : []),
+        ],
+      }),
+    };
+    const error: unknown = await checkGrowth(db, {
+      name: 'hot partition scan',
+      scales: [32, 256, 2048],
+      bounds,
+      grow: (_, scale, previous) => seed(db, population, { from: previous, to: scale }),
+      repetitions: 3,
+      operation: () =>
+        db.pool.query('SELECT post_id FROM content.post WHERE route BETWEEN $1 AND $2', [route & ~15, route | 15]),
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GrowthBoundError);
+    expect((error as GrowthBoundError).violations.some((violation) => violation.metric === 'rows')).toBe(true);
     const sorted = Array.from({ length: 16 }, (_, ordinal) => id(`post-${ordinal}`)).sort();
     async function probe(assertPlans = false) {
       const query = async (sql: string, values: unknown[], index: string, keys: string[]) => {
@@ -436,28 +452,9 @@ test('checkGrowth rejects a hot-partition scan and passes exact bounded keyset p
       name: 'bounded neighbourhood probes',
       scales: [32, 256, 2048],
       bounds,
-      // Start with 2,048 same-shape rows, including thread identities for the PK probe.
-      // The original 16 author posts and their tied keyset remain fixed.
-      grow: (_database, scale, previous) =>
-        seed(
-          db,
-          {
-            ...population,
-            rows(placement) {
-              return {
-                ...population.rows!(placement),
-                'content.thread': [
-                  {
-                    ...threadRow,
-                    thread_id: placement.ordinal === 0 ? thread : id(`thread-${placement.ordinal}`),
-                    first_post_id: placement.ordinal === 0 ? id('post-0') : null,
-                  },
-                ],
-              };
-            },
-          },
-          { from: previous * 64, to: scale * 64 },
-        ),
+      // The scan ends with the 2,048 tied rows needed for the first bounded probe.
+      // Grow the same population without disturbing other threads or their foreign keys.
+      grow: (_, scale, previous) => seed(db, population, { from: previous ? previous * 64 : 2048, to: scale * 64 }),
       repetitions: 3,
       warmup: () => probe(true),
       operation: () => probe(),
@@ -465,19 +462,6 @@ test('checkGrowth rejects a hot-partition scan and passes exact bounded keyset p
     expect(report.rule).toBe('step');
     expect(report.samples.map((sample) => sample.scale)).toEqual([32, 256, 2048]);
     expect(report.samples.every((sample) => sample.cost.statements === 10)).toBe(true);
-    // Reuse the identical seed method at all three scales for the deliberately unbounded baseline.
-    await db.admin.query('TRUNCATE content.thread, content.post, content.revision');
-    const error: unknown = await checkGrowth(db, {
-      name: 'hot partition scan',
-      scales: [32, 256, 2048],
-      bounds,
-      grow,
-      repetitions: 3,
-      operation: () =>
-        db.pool.query('SELECT post_id FROM content.post WHERE route BETWEEN $1 AND $2', [route & ~15, route | 15]),
-    }).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(GrowthBoundError);
-    expect((error as GrowthBoundError).violations.some((violation) => violation.metric === 'rows')).toBe(true);
   } finally {
     await db.close();
   }
