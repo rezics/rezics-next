@@ -1,3 +1,15 @@
+/** Report bounded failure details even when the optional feed lane returned HTTP 200. */
+export function homeReadOutcome(page) {
+  const state = page?.sources?.discovery;
+  if (state === 'preparing') return 'home_preparing';
+  if (state === 'unavailable') return 'home_unavailable';
+  if (state !== 'ready') return 'home_source_invalid';
+  if (!Array.isArray(page.feedItems) || page.feedItems.length !== 20) return 'home_width';
+  const ids = page.feedItems.map((item) => item?.id);
+  if (!ids.every(Boolean)) return 'home_missing_id';
+  return new Set(ids).size === 20 || 'home_duplicate_id';
+}
+
 /** Compare the complete ordered public page, including hits from other owners. */
 export function matchesPublicSearchOrder(hits, order) {
   return (

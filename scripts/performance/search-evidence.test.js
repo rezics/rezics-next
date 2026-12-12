@@ -2,9 +2,23 @@ import { expect, test } from 'bun:test';
 import {
   checkPublicTypeLabels,
   hasCurrentSubjectEvidence,
+  homeReadOutcome,
   matchesPublicSearchOrder,
   matchesPublicSearchPage,
 } from './search-evidence.js';
+
+test('Home keeps failed lanes and incomplete pages out of the successful sample', () => {
+  const ready = { discovery: 'ready' };
+  const feedItems = Array.from({ length: 20 }, (_, i) => ({ id: String(i) }));
+  expect(homeReadOutcome({ sources: ready, feedItems })).toBe(true);
+  for (const discovery of ['preparing', 'unavailable']) {
+    expect(homeReadOutcome({ sources: { discovery }, feedItems: [] })).toBe(`home_${discovery}`);
+  }
+  expect(homeReadOutcome({ sources: { discovery: 'private value' }, feedItems })).toBe('home_source_invalid');
+  expect(homeReadOutcome({ sources: ready, feedItems: feedItems.slice(1) })).toBe('home_width');
+  expect(homeReadOutcome({ sources: ready, feedItems: [null, ...feedItems.slice(1)] })).toBe('home_missing_id');
+  expect(homeReadOutcome({ sources: ready, feedItems: [feedItems[1], ...feedItems.slice(1)] })).toBe('home_duplicate_id');
+});
 
 test('rank qualification checks exact order, membership and owner identity', () => {
   const order = [

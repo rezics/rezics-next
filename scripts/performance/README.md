@@ -359,6 +359,11 @@ and their original labels independently of the search engine. Punctuation, missi
 match evidence stay in the workload. The catalogue sample also exercises searches beyond the Book subset
 used for mixed write capacity.
 
+Home requires a ready Discovery lane and exactly 20 distinct, nonempty IDs. A degraded HTTP 200
+still fails the original visit. The `wrong_result` detail separates a preparing or unavailable
+lane, an unexpected source state, the wrong width, a missing ID and a duplicate ID. Only fixed
+categories enter the metric tags.
+
 ```sh
 mkdir -p .temp/performance
 psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -f scripts/performance/public-read-fixture.sql > .temp/performance/public-reads.json
