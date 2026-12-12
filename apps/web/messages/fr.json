@@ -451,6 +451,7 @@
   "atlas_progress_name": "Nom de la partie",
   "atlas_progress_new": "Nouvelle partie",
   "atlas_progress_note": "Note privée",
+  "atlas_progress_notes_only": "Lieux avec notes privées uniquement",
   "atlas_progress_now": "Synchroniser maintenant",
   "atlas_progress_once": "Synchroniser une fois",
   "atlas_progress_paused": "Synchronisation en pause. Vérifiez la suppression avant de continuer.",

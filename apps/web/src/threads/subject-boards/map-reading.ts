@@ -9,10 +9,11 @@ export type MapView = {
   selection: string | null;
   query: string;
   hide: boolean;
+  notesOnly: boolean;
 };
 
 export function initialMapView(map: SubjectMap): MapView {
-  return { layers: initialLayers(map), selection: null, query: '', hide: false };
+  return { layers: initialLayers(map), selection: null, query: '', hide: false, notesOnly: false };
 }
 
 // The canvas needs a check per marker, while two appearances of a shared goal count once.
@@ -20,19 +21,23 @@ export function mapChecks(
   markers: readonly MapMarker[],
   visited: ReadonlySet<string>,
   target: (key: string) => string = (key) => key,
+  privateNotes?: ReadonlyMap<string, string>,
 ) {
   const checked = new Set<string>();
+  const notes = new Map<string, string>();
   const goals = new Set<string>();
   const completed = new Set<string>();
   for (const marker of markers) {
     const id = target(marker.key);
+    const note = privateNotes?.get(id);
+    if (note) notes.set(marker.key, note);
     goals.add(id);
     if (visited.has(id)) {
       checked.add(marker.key);
       completed.add(id);
     }
   }
-  return { checked, count: completed.size, total: goals.size };
+  return { checked, notes, count: completed.size, total: goals.size };
 }
 
 export function initialLayers(map: SubjectMap) {
@@ -48,11 +53,16 @@ export function toggleKey(keys: ReadonlySet<string>, key: string) {
 
 const fold = (value: string) => value.normalize('NFKC').toLowerCase();
 
-export function searchMarkers(markers: MapMarker[], query: string, title: (id: string) => string | undefined) {
+export function searchMarkers(
+  markers: MapMarker[],
+  query: string,
+  title: (id: string) => string | undefined,
+  notes?: ReadonlyMap<string, string>,
+) {
   const match = fold(query.trim());
   if (!match) return markers;
   return markers.filter((marker) =>
-    [marker.label, marker.note, marker.subjectId && title(marker.subjectId)].some(
+    [marker.label, marker.note, marker.subjectId && title(marker.subjectId), notes?.get(marker.key)].some(
       (value) => value && fold(value).includes(match),
     ),
   );

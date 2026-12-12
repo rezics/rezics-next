@@ -451,6 +451,7 @@
   "atlas_progress_name": "Name des Durchlaufs",
   "atlas_progress_new": "Neuer Durchlauf",
   "atlas_progress_note": "Private Notiz",
+  "atlas_progress_notes_only": "Nur Orte mit privaten Notizen",
   "atlas_progress_now": "Jetzt synchronisieren",
   "atlas_progress_once": "Einmal synchronisieren",
   "atlas_progress_paused": "Synchronisierung pausiert. Prüfe die Löschung, bevor du fortfährst.",

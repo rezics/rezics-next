@@ -451,6 +451,7 @@
   "atlas_progress_name": "플레이 기록 이름",
   "atlas_progress_new": "새 플레이 기록",
   "atlas_progress_note": "비공개 메모",
+  "atlas_progress_notes_only": "비공개 메모가 있는 장소만",
   "atlas_progress_now": "지금 동기화",
   "atlas_progress_once": "한 번만 동기화",
   "atlas_progress_paused": "동기화가 일시 중지되었습니다. 계속하려면 삭제 내용을 확인하세요.",

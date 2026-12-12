@@ -70,6 +70,7 @@ export function visitSheet(time: Time, sheet: string, event?: AtlasEvent): Visit
     requestedLayers: undefined,
     layers: null,
     hide: false,
+    notesOnly: false,
     query: '',
     position: { current: null },
   };
@@ -113,12 +114,13 @@ export function ascend(trail: Visit[], key: string) {
 }
 
 export function mapView(visit: Visit, map: SubjectMap): MapView {
-  const { selection, query, hide, requestedLayers } = visit;
+  const { selection, query, hide, notesOnly, requestedLayers } = visit;
   const layers = visit.layers ?? initialLayers(map);
   return {
     selection,
     query,
     hide,
+    notesOnly,
     layers: !visit.layers && requestedLayers ? new Set(requestedLayers.filter((key) => layers.has(key))) : layers,
   };
 }

@@ -268,7 +268,7 @@ function Drawing({
                 item={item}
                 reveal={() => {
                   reveal(item);
-                  changeMap({ ...view, selection: item.marker, query: '', hide: false });
+                  changeMap({ ...view, selection: item.marker, query: '', hide: false, notesOnly: false });
                 }}
                 label={m.atlas_reader_reveal_marker({ number: sheet.bindings.indexOf(item) + 1 })}
               />
@@ -285,7 +285,9 @@ function Drawing({
         wide={!embedded}
         editing={!progress}
         position={visit.position}
-        progress={progress ? { visited: progress.visited, toggle: progress.toggle, target } : undefined}
+        progress={
+          progress ? { visited: progress.visited, notes: progress.notes, toggle: progress.toggle, target } : undefined
+        }
         details={(marker) => {
           const to = bindings.get(marker.key)?.to;
           const portal = to && index.available.find((item) => item.key === to);

@@ -451,6 +451,7 @@
   "atlas_progress_name": "プレイ記録名",
   "atlas_progress_new": "新しいプレイ記録",
   "atlas_progress_note": "非公開メモ",
+  "atlas_progress_notes_only": "自分のメモがある場所のみ",
   "atlas_progress_now": "今すぐ同期",
   "atlas_progress_once": "今回のみ同期",
   "atlas_progress_paused": "同期を一時停止しました。続ける前に削除内容を確認してください。",

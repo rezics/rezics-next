@@ -1,6 +1,6 @@
 import { mapExtent, type MapLayer, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Box, Flag, House, MapPin, Minus, Plus, Scan, Star, UserRound } from 'lucide-react';
+import { Box, Flag, House, MapPin, Minus, NotebookPen, Plus, Scan, Star, UserRound } from 'lucide-react';
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { PreviewImages } from '../../editor/preview-images';
 import { m } from '../../paraglide/messages.js';
@@ -28,6 +28,7 @@ type Props = {
   localImage?: string | undefined;
   expanded?: boolean;
   visited?: ReadonlySet<string>;
+  noted?: ReadonlySet<string>;
 };
 
 export function MapCanvas(props: Props) {
@@ -59,6 +60,7 @@ function Drawing({
   image,
   expanded,
   visited,
+  noted,
   position: savedPosition,
 }: Props & { src: string; image: DocumentImagePresentation | null }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -246,6 +248,14 @@ function Drawing({
                       }}
                     >
                       <MapSymbol icon={layer.icon} />
+                      {noted?.has(marker.key) ? (
+                        <span
+                          aria-hidden
+                          className="absolute -end-2 -top-2 grid size-5 place-items-center rounded-full border border-background bg-foreground text-background"
+                        >
+                          <NotebookPen className="size-3" />
+                        </span>
+                      ) : null}
                     </Button>
                   );
                 })}

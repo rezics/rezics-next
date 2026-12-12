@@ -451,6 +451,7 @@
   "atlas_progress_name": "Playthrough name",
   "atlas_progress_new": "New playthrough",
   "atlas_progress_note": "Private note",
+  "atlas_progress_notes_only": "Only places with private notes",
   "atlas_progress_now": "Sync now",
   "atlas_progress_once": "Sync once",
   "atlas_progress_paused": "Sync paused. Review the deletion before continuing.",

@@ -27,7 +27,10 @@ A marker's **More actions** menu copies a link to the exact revision, block and 
 a link into a closed spoiler layer invites the reader to reveal that layer. The link does not do so itself.
 Use **Visited** to check a location off. **Hide visited** and **Clear filters** leave those choices intact.
 Counts cover the enabled layers, independent of the search. A playthrough keeps checks and private notes
-for the exact Post, revision and map occurrence. Guests keep a tab journal. Signed-in readers can review
+for the exact Post, revision and map occurrence. A notebook icon marks places with a saved private note.
+Filter to these places or search the text of your notes within enabled layers. Searches stay in the
+reader and a shared link carries neither search text nor personal filters.
+Guests keep a tab journal. Signed-in readers can review
 the local journal in Library and choose whether to synchronize it. [Exploration](../../atlas/progress.md)
 describes account changes, limits and recovery. Draft previews never record progress.
 

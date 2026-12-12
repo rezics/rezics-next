@@ -451,6 +451,7 @@
   "atlas_progress_name": "游玩记录名称",
   "atlas_progress_new": "新建游玩记录",
   "atlas_progress_note": "私人笔记",
+  "atlas_progress_notes_only": "只看有私人笔记的地点",
   "atlas_progress_now": "立即同步",
   "atlas_progress_once": "同步一次",
   "atlas_progress_paused": "同步已暂停。继续前请核对删除内容。",

@@ -451,6 +451,7 @@
   "atlas_progress_name": "遊玩記錄名稱",
   "atlas_progress_new": "新增遊玩記錄",
   "atlas_progress_note": "私人筆記",
+  "atlas_progress_notes_only": "只看有私人筆記的地點",
   "atlas_progress_now": "立即同步",
   "atlas_progress_once": "同步一次",
   "atlas_progress_paused": "同步已暫停。繼續前請核對刪除內容。",

@@ -6,7 +6,10 @@ its name, game version, mod set, save slot and player profile. These are private
 keeps the same playthrough. Two playthroughs can have identical labels.
 
 **Visited** can be undone. A note has its own Save and Cancel actions. Save an empty note to remove it
-without changing the check. Visiting a place never publishes a note. The journal carries no map titles,
+without changing the check. A notebook icon identifies saved notes on the map and in its list. Use
+**Only places with private notes** or search the note text. Only appearances of a target available to
+the current reader on the visible layers can match. Visiting a place never publishes a note.
+The journal carries no map titles,
 marker labels, images, credentials, local paths or game files. It neither edits an Atlas nor advances a
 Book, Narrata story or Library reading session.
 

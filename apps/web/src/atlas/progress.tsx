@@ -78,24 +78,31 @@ function Playthroughs({ run, session }: RunProps) {
 
 export type ExplorationControls = {
   visited: ReadonlySet<string>;
+  notes: ReadonlyMap<string, string>;
   toggle: (target: string) => void;
   controls: ReactNode;
   note: (target: string) => ReactNode;
 };
 
 function checks(run: ExplorationRun | null) {
-  return new Set(run?.targets.filter((mark) => mark.visited).map((mark) => mark.target));
+  const visited = new Set<string>();
+  const notes = new Map<string, string>();
+  for (const mark of run?.targets ?? []) {
+    if (mark.visited) visited.add(mark.target);
+    if (mark.note) notes.set(mark.target, mark.note);
+  }
+  return { visited, notes };
 }
 
 /** Previews pass null. The caller owns spoiler visibility and maps marker keys to stable objectives. */
 export function useExploration(atlasId: string | null): ExplorationControls {
   const session = useProgressSession(!!atlasId);
   const run = atlasId && session ? activeRun(session.book, atlasId) : null;
-  const visited = useMemo(() => checks(run), [run]);
-  if (!session || !run) return { visited, toggle: () => {}, controls: null, note: () => null };
+  const marks = useMemo(() => checks(run), [run]);
+  if (!session || !run) return { ...marks, toggle: () => {}, controls: null, note: () => null };
   const { book, store, identity } = session;
   return {
-    visited,
+    ...marks,
     toggle: (target) => {
       store.edit(book, saveRun(book, markTarget(run, target, 'toggle')));
     },

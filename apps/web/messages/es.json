@@ -451,6 +451,7 @@
   "atlas_progress_name": "Nombre de la partida",
   "atlas_progress_new": "Nueva partida",
   "atlas_progress_note": "Nota privada",
+  "atlas_progress_notes_only": "Solo lugares con notas privadas",
   "atlas_progress_now": "Sincronizar ahora",
   "atlas_progress_once": "Sincronizar una vez",
   "atlas_progress_paused": "Sincronización en pausa. Revisa lo eliminado antes de continuar.",

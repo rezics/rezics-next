@@ -188,8 +188,13 @@ test('two appearances count once and the same objective follows a reader across 
       station.bindings.find((b) => b.marker === key),
     );
   const lift = atlasTarget(platform.key, 'lift', platform.bindings[0]);
-  const progress = mapChecks(map.markers, new Set([lift]), markerTarget);
+  const progress = mapChecks(map.markers, new Set([lift]), markerTarget, new Map([[lift, 'Return at noon']]));
   expect(progress.checked).toEqual(new Set(['stairs', 'gate']));
+  expect(searchMarkers(map.markers, 'NOON', () => undefined, progress.notes).map((pin) => pin.key)).toEqual([
+    'stairs',
+    'gate',
+  ]);
+  expect(searchMarkers(map.markers, 'NOON', () => undefined)).toEqual([]);
   expect(progress.count).toBe(1);
   expect(progress.total).toBe(2);
   expect(atlasTarget(platform.key, 'vault')).not.toBe(markerTarget('vault'));

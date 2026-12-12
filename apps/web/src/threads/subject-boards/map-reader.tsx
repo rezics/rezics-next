@@ -3,7 +3,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Check, EyeOff, Maximize, Search, X } from 'lucide-react';
+import { Check, EyeOff, Maximize, NotebookPen, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAtlasSession } from '../../atlas/api';
 import { postExplorationId, useExploration } from '../../atlas/progress';
@@ -84,6 +84,7 @@ type ExplorerProps = {
   progress?:
     | {
         visited: ReadonlySet<string>;
+        notes: ReadonlyMap<string, string>;
         toggle: (target: string) => void;
         target?: (marker: string) => string;
       }
@@ -103,15 +104,16 @@ export function MapExplorer({
   progress,
   details: extra,
 }: ExplorerProps) {
-  const { layers, selection, query, hide } = view;
+  const { layers, selection, query, hide, notesOnly } = view;
   const select = (key: string | null) => onChange({ ...view, selection: key });
   const reset = () => onChange(initialMapView(map));
   const allowed = map.markers.filter((marker) => layers.has(marker.layer));
   const {
     checked: visited,
+    notes,
     count,
     total,
-  } = mapChecks(allowed, progress?.visited ?? new Set<string>(), progress?.target);
+  } = mapChecks(allowed, progress?.visited ?? new Set<string>(), progress?.target, progress?.notes);
   const ids = allowed.flatMap((marker) => (marker.subjectId ? [marker.subjectId] : []));
   const records = usePreviews(ids);
   const layerIndex = new Map(map.layers.map((layer) => [layer.key, layer]));
@@ -119,8 +121,8 @@ export function MapExplorer({
     marker.label?.trim() ||
     records.get(marker.subjectId)?.title ||
     (records.get(marker.subjectId) === undefined ? m.candidate_loading() : m.footprint_unknown_subject());
-  const results = searchMarkers(allowed, query, (id) => records.get(id)?.title).filter(
-    (marker) => !hide || !visited.has(marker.key),
+  const results = searchMarkers(allowed, query, (id) => records.get(id)?.title, notes).filter(
+    (marker) => (!hide || !visited.has(marker.key)) && (!notesOnly || notes.has(marker.key)),
   );
   const selected = results.find((marker) => marker.key === selection);
   const target = map.markers.find((marker) => marker.key === selection);
@@ -243,6 +245,8 @@ export function MapExplorer({
         <Input
           className="ps-9"
           type="search"
+          autoComplete="off"
+          spellCheck={false}
           value={query}
           placeholder={m.subject_map_search()}
           aria-label={m.subject_map_search()}
@@ -255,6 +259,21 @@ export function MapExplorer({
       {progress ? (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{m.subject_map_progress({ count, total })}</span>
+          {notesOnly || notes.size ? (
+            <label className="flex min-h-8 cursor-pointer items-center gap-2">
+              <NativeCheckbox
+                checked={notesOnly}
+                onChange={() =>
+                  onChange({
+                    ...view,
+                    notesOnly: !notesOnly,
+                    selection: selection && notes.has(selection) ? selection : null,
+                  })
+                }
+              />
+              {m.atlas_progress_notes_only()}
+            </label>
+          ) : null}
           <label className="flex cursor-pointer items-center gap-2 min-h-8">
             <NativeCheckbox
               checked={hide}
@@ -300,6 +319,7 @@ export function MapExplorer({
                 <MapSymbol icon={layer.icon} />
               </span>
               <span className="min-w-0 flex-1 wrap-anywhere">{label(marker)}</span>
+              {notes.has(marker.key) ? <NotebookPen aria-label={m.atlas_progress_note()} /> : null}
               {visited.has(marker.key) ? <Check aria-label={m.subject_map_visited()} /> : null}
               <span className="max-w-1/3 text-xs font-normal text-muted-foreground wrap-anywhere">{layer.label}</span>
             </Button>
@@ -331,7 +351,8 @@ export function MapExplorer({
           selected={selected?.key ?? null}
           onSelect={select}
           position={position}
-          label={label}
+          label={(marker) => (notes.has(marker.key) ? label(marker) + ' · ' + m.atlas_progress_note() : label(marker))}
+          noted={new Set(notes.keys())}
           visited={visited}
           expanded={expanded}
         />
