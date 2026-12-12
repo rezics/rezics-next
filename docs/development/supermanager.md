@@ -13,8 +13,8 @@ Reconcile an uncertain launch before retrying. If dispatch is unavailable, leave
 
 ## Execution units
 
-One owner integrates each unit's source. Keep independent writes disjoint. Name the check owner, revision and
-smallest observable acceptance. [Implementation and acceptance](delivery.md#implementation-and-acceptance)
+Use [maximum efficiency mode](delivery.md#maximum-efficiency-mode) in every development brief.
+Name the integrating manager, disjoint write boundaries and observable outcome. [Implementation and acceptance](delivery.md#implementation-and-acceptance)
 
 Use [native unit registration](../../tools/goal/README.md#native-execution-unit-entrypoints) for commands that
 require a verified check context. Register a new unit name, active Goal, thread and linked worktree. Reuse the
