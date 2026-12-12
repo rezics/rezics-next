@@ -50,6 +50,13 @@ At equal probe cost, reuse pays only when the saved descents exceed the extra co
 the head fields. Require the older same-slot candidate to survive, an expanded slot to retain
 editorial control and current cover withdrawal to remain immediate. Retain the original bound.
 
+**Verification boundary.** The last measured revision is `5660c4bc89be9`. The same B check
+passed source withdrawal, graph summaries, language selection and release cards. Setting up the
+101-tuple cover case stopped on a 429 before its read. The [fixture](../../../services/kernel/test/semantic/support/shared-summary-cover-fixture.ts)
+at `950fa565626e6` permits one delayed retry of an explicitly unapplied acceptance or adoption
+using the same key. The fact-read changes at `35aa205df61dc` and that fixture remain untested.
+The two failed midpoint series and interrupted cover setup remain open evidence.
+
 ## What changes when a community forms?
 
 [Create the cited Character](../../../services/kernel/test/community/character-reuse-http.test.ts)

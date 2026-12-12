@@ -2647,6 +2647,14 @@ filter in display order. For a batch it reads [up to 12 ordered keys](summaries-
 per holder before resolving each full primary key to its slot on the same snapshot. Empty holders need
 no payload reads, and the response keeps the source order across equal ordering values and targets.
 
+Image and publication date slots use descriptive statement heads, including expansion markers.
+Representative editions use relation slots. At each stage of an inverse credit read, the most
+recent operation for a slot proves only the statement with that exact ID. A different
+[credit in the same slot](../../test/semantic/links-qualified.test.ts) retains its own bounded
+lookup. Page validation and final statement resolution read their own heads independently.
+An expansion still requires the selected adoption, and current disclosure and source checks
+apply to both paths.
+
 Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
 bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
 or a cached answer across polls. A pending move still requires a new page read and current issuer and audience
