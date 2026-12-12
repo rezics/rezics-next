@@ -405,6 +405,8 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     report.early = !ready;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
+    // The driver clock also spans a full native GET that replaces the document's timeline.
+    const tapAt = performance.now();
     if (phone) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
     step('focus');
@@ -431,6 +433,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     if (!draft.focused || draft.value !== text) return report;
     step('submit');
     const start = performance.now();
+    report.tapToSubmissionMs = start - tapAt;
     await page.keyboard.press('Enter');
     const result = page
       .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
@@ -443,7 +446,9 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       report.refusalMs = performance.now() - start;
       throw new Error('Search recovery ' + (await refused.first().getAttribute('data-search-recovery')));
     }
-    report.submissionMs = performance.now() - start;
+    const resultAt = performance.now();
+    report.submissionMs = resultAt - start;
+    report.tapToResultMs = resultAt - tapAt;
     const after = await sample(page);
     report.after = after;
     step('back');
@@ -457,6 +462,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     report.backMs = performance.now() - back;
     report.ok =
       after.query === text &&
+      (!trial.compression || (draft.encoded > 0 && draft.encoded < draft.decoded)) &&
       errors.length === 0 &&
       report.held !== false &&
       (trial.locale === 'en' || (draft.compositionStart === 1 && draft.compositionEnd === 1)) &&
@@ -496,7 +502,13 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     const searches = attempts.map(({ responseStatus }) => responseStatus);
     const serving = attempts.map(({ discovery, failure }) => ({ ...discovery, problem: problemCode(failure?.body) }));
     Object.assign(report, { navigations, nativeSubmits, searches, serving, errors, faults });
-    console.info(visit > 2 ? 'search-startup-replay' : 'search-startup-sample', JSON.stringify(report));
+    const tag =
+      trial.compression && trial.input !== 'none'
+        ? 'search-startup-compressed'
+        : visit > 2
+          ? 'search-startup-replay'
+          : 'search-startup-sample';
+    console.info(tag, JSON.stringify(report));
     await page.close();
   }
   return report;
@@ -526,10 +538,15 @@ nativeTest(
       }
     }
     const samples: Record<string, unknown>[] = [];
-    console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix, replays }));
+    const compressedActions = replays
+      ? trials
+          .filter(({ input, member }) => input === 'early' && !member)
+          .map((trial) => ({ ...trial, compression: 'gzip' as const }))
+      : [];
+    console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix, replays, compressedActions }));
     const signIn = [];
     let observedLogin = false;
-    for (const trial of trials) {
+    for (const trial of [...trials, ...compressedActions]) {
       const phone = trial.device === 'phone';
       const options = {
         viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 },
@@ -554,7 +571,7 @@ nativeTest(
         samples.push(await observe(context, trial, 1));
         if (matrix && trial.input !== 'none') samples.push(await observe(context, trial, 2));
         // Additional warm-cache replays are separate from the matched cold/repeat pairs.
-        if (trial.path === 'home' && !phone && !trial.member && trial.input === 'early')
+        if (trial.path === 'home' && !phone && !trial.member && !trial.compression && trial.input === 'early')
           for (let i = 0; i < replays; i++) samples.push(await observe(context, trial, i + 3));
       } finally {
         await context.close();
