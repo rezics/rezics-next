@@ -47,8 +47,15 @@ without granting source text or exposing the reviewer. The author can appeal onc
 `GET /v1/manuscript-documents/{id}/appeals` requires `moderation:read_reports`. A different moderator can
 uphold or reverse via `POST /v1/moderation-appeals/{id}:resolve` with current takedown authority. A reversal
 restores the saved visibility only for the current whole-document decision, or lifts the single exact hold
-belonging to that decision. A prior draft stays private. Independent holds survive. Erasure ends author
-decision reads, appeals and restoration even while chapter cleanup is pending.
+belonging to that decision. A prior draft stays private. Independent holds survive. The reviewer’s outcome
+and statement are copied at command entry. The same values determine receipt identity and committed effects
+across admission and retries.
+
+An active author retains the decision, appeal status and mandatory outcome notice after erasing a document
+or its Book. The notice opens the decision with no link to the source. A terminal decision page is author-only.
+Reviewers can still resolve a pending appeal through the authorized queue. Reversing a decision on an erased
+document or a child of an erased opening records the outcome alone. It leaves the source and holds untouched
+and emits no restoration event, even before chapter cleanup finishes. Account erasure closes this access.
 
 ## Erasure and recovery
 
