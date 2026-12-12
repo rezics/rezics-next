@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { expect as pageExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select';
 import type { Page, Request as PlaywrightRequest } from 'playwright';
 import {
   startCatalogueTermsFixture,
@@ -57,19 +59,17 @@ async function patchTerms(id: string, revision: number, patch: TermsPatch): Prom
 }
 
 function fieldset(page: Page, legend: string) {
-  return page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
+  return page.getByRole('group', { name: legend, exact: true });
 }
 
 async function replaceField(page: Page, legend: string, value: string): Promise<void> {
   const group = fieldset(page, legend);
-  await group.locator('select').selectOption('set');
-  const control = group.getByLabel(legend, { exact: true });
-  await control.waitFor({ state: 'visible' });
-  await control.fill(value);
+  await chooseBrowserSelect(group.getByLabel('Change', { exact: true }), 'Replace');
+  await group.getByLabel(legend, { exact: true }).fill(value);
 }
 
 async function removeField(page: Page, legend: string): Promise<void> {
-  await fieldset(page, legend).locator('select').selectOption('remove');
+  await chooseBrowserSelect(fieldset(page, legend).getByLabel('Change', { exact: true }), 'Remove this language value');
 }
 
 function extractCommand(value: unknown): TermsCommand | undefined {
@@ -125,7 +125,7 @@ async function submitTerms(page: Page, name: string): Promise<TermsCommand[]> {
 
 async function resolveReviewedDraft(page: Page, field: string): Promise<void> {
   const group = fieldset(page, `en: ${field}`);
-  await group.getByLabel('Resolution', { exact: true }).selectOption('draft');
+  await chooseBrowserSelect(group.getByLabel('Resolution', { exact: true }), 'Use my draft');
   await page.getByRole('button', { name: 'Review resolved patch', exact: true }).click();
   await page.getByRole('heading', { name: 'Resolved patch to submit', exact: true }).waitFor({ state: 'visible' });
 }
@@ -167,10 +167,10 @@ describe('native terms conflict resolution', () => {
     await page.getByText('Unchanged languages omitted from this patch').waitFor({ state: 'visible' });
     await page.getByText('ja', { exact: true }).first().waitFor({ state: 'visible' });
     const replacement = fieldset(page, 'en: Name').getByLabel('Resolution', { exact: true });
-    await replacement.selectOption('replacement');
+    await chooseBrowserSelect(replacement, 'Edit a replacement');
     await fieldset(page, 'en: Name').getByLabel('Replacement', { exact: true }).fill('Reviewed replacement title');
-    await expect(page.getByRole('heading', { name: 'Resolved patch to submit', exact: true })).toHaveCount(0);
-    await replacement.selectOption('draft');
+    await pageExpect(page.getByRole('heading', { name: 'Resolved patch to submit', exact: true })).toHaveCount(0);
+    await chooseBrowserSelect(replacement, 'Use my draft');
     await page.getByRole('button', { name: 'Review resolved patch', exact: true }).click();
     const first = await submitTerms(page, 'Confirm changes to latest terms');
     await page.getByText('Terms saved.').waitFor({ state: 'visible' });

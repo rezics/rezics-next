@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { chooseBrowserSelect } from '../support/browser-select';
 import type { Page } from 'playwright';
 import { expect as pageExpect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
@@ -26,8 +27,8 @@ async function explain(page: Page, revision: number): Promise<void> {
 }
 
 async function replaceTermsName(page: Page, name: string): Promise<void> {
-  const group = page.locator('fieldset').filter({ has: page.locator('legend', { hasText: 'Name' }) });
-  await group.locator('select').selectOption('set');
+  const group = page.getByRole('group', { name: 'Name', exact: true });
+  await chooseBrowserSelect(group.getByLabel('Change', { exact: true }), 'Replace');
   await group.getByLabel('Name', { exact: true }).fill(name);
 }
 
