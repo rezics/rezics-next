@@ -1,0 +1,8 @@
+arm,probe,expected,issued,status,at_ms,elapsed_ms,page_complete,response_match,stop_attempts
+shared,first,page_with_cursor,True,200,0,155,True,True,0
+shared,second,strict_advance,True,200,156,97,True,True,0
+shared,wrong-languages,reject_language_change,True,400,253,12,False,True,0
+shared,after-earlier-expiry,reject_consumed,True,409,189700,81,False,True,1
+separate,first,page_with_cursor,True,200,0,284,True,True,0
+separate,second,strict_advance,True,200,284,123,True,True,0
+separate,wrong-languages,reject_language_change,True,400,407,9,False,True,0

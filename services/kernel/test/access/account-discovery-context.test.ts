@@ -15,7 +15,7 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
 });
 afterAll(async () => db?.close());
-const read = (context: boolean | 'verified-agent' = true) =>
+const read = (context: boolean | 'verified-agent' = true, coLocatedHomes = false) =>
   readAccountDiscoverySummaries(
     {
       pool: db.pool,
@@ -25,7 +25,7 @@ const read = (context: boolean | 'verified-agent' = true) =>
       deadline: Date.now() + 30000,
     },
     [...selected, selected[0]!],
-    { context },
+    { context, ...(coLocatedHomes && { coLocatedHomes: true as const }) },
   );
 
 test('current native context keeps homonyms distinct, bounds UTF-8 before hydration and never changes indexed text', async () => {
@@ -47,6 +47,8 @@ test('current native context keeps homonyms distinct, bounds UTF-8 before hydrat
   );
   const values = await read();
   expect(values.size).toBe(3);
+  expect(await read(true, true)).toEqual(values);
+  expect(await read('verified-agent', true)).toEqual(await read('verified-agent'));
   const biography = values.get(selected[0]!)!.context!.biography;
   expect(biography).toEqual({ state: 'available', text: '界'.repeat(341), truncated: true });
   expect(Buffer.byteLength(JSON.stringify(values.get(selected[0]!)!.context))).toBeLessThanOrEqual(8192);
@@ -79,6 +81,7 @@ test('current native context keeps homonyms distinct, bounds UTF-8 before hydrat
   ]);
   expect((await read()).get(selected[0]!)).toBeNull();
   expect((await read('verified-agent')).get(selected[0]!)).toBeNull();
+  expect((await read(true, true)).get(selected[0]!)).toBeNull();
   await db.admin.query(
     "UPDATE access.account SET authn_fenced=false, biography=repeat('界',1000) WHERE route=$1 AND account_id=$2",
     [route, selected[0]],

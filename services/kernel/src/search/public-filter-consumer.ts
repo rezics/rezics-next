@@ -1,4 +1,5 @@
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
+import { settleObservationCloses } from './observation-retirement.ts';
 import {
   PUBLIC_FILTER_PREPARATION_BYTE_LIMIT,
   PUBLIC_FILTER_PREPARATION_INPUT_LIMIT,
@@ -106,6 +107,7 @@ import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
 import {
   subjectIndexName,
   discoveryIndexName,
+  currentDiscoveryAliasMatches,
   discoveryPhysicalTargetMatches,
   observeBookPhysicalTarget,
   readCalendarPhysicalIndexUuid,
@@ -993,6 +995,8 @@ function stockRankRoster(members: readonly StockBookRankMember[]) {
 
 type ConsumerWork = {
   independentPit?: true;
+  /** The single-primary lease keeps the exact same native locator through every continuation. */
+  fixedDiscoveryPit?: true;
   stockRankMembers?: readonly StockBookRankMember[];
   registration: CustodyRegistration;
   bootstrap: Omit<PublicSourceBootstrap, 'definition'>;
@@ -2348,6 +2352,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     bookCheck: 'current' | 'rank' | 'seal' = 'current',
+    servingPage = false,
   ) {
     const scope = requirePhysicalBinding(q);
     if (scope) {
@@ -2372,6 +2377,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           m.check();
           if (!observed.matches) throw new ConsumerFailure('incarnation_changed');
         } else await qualifyCurrentBookTarget(scope, m);
+      } else if (servingPage && !config.discoveryPreparation && q.snapshot.kind === 'pit') {
+        if (!(await currentDiscoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
@@ -2467,7 +2474,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // durable window. Until then a crashed transfer stays independently reclaimable.
       const saved = await m.sql(
         {
-          name: 'search_complete_first_pit_window_v1',
+          name: 'search_complete_first_pit_window_v2',
           text: `WITH owned AS MATERIALIZED (
            SELECT c.partition_no,c.bootstrap,c.registration FROM search.public_filter_pit_claim c
            WHERE (c.partition_no,c.registration,c.bootstrap)=($1,$2,substring($5::text from 3)::uuid)
@@ -2480,8 +2487,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
              AND (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,$6)
              AND e.consumer_window IS NOT NULL AND (e.page_id IS NULL OR e.page_status='complete')
            RETURNING c.partition_no,c.bootstrap
-         ) DELETE FROM search.public_filter_pit_claim c USING complete w
-           WHERE (c.partition_no,c.bootstrap)=(w.partition_no,w.bootstrap) RETURNING c.bootstrap`,
+         ), released AS (
+           DELETE FROM search.public_filter_pit_claim c USING complete w
+           WHERE (c.partition_no,c.bootstrap)=(w.partition_no,w.bootstrap) AND c.member_until IS NULL
+           RETURNING c.bootstrap
+         ), scheduled AS (
+           UPDATE search.public_filter_pit_claim c SET deadline=c.member_until,retry_after=c.member_until
+           FROM complete w WHERE (c.partition_no,c.bootstrap)=(w.partition_no,w.bootstrap)
+             AND c.member_until IS NOT NULL AND c.home_published_at IS NULL
+           RETURNING c.bootstrap
+         ) SELECT bootstrap FROM released UNION ALL SELECT bootstrap FROM scheduled`,
         },
         [
           work.registration.partition,
@@ -2942,6 +2957,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     servingPage = false,
     rankedBook = false,
     keywordPruning?: BookKeywordPruning,
+    fixedDiscoveryPit = false,
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
@@ -2992,6 +3008,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         },
       );
       const body = response.body;
+      // A search of this single local reader cannot create a replacement context. Recording an
+      // unexpected spelling as an independent successor could delete a sibling's live PIT.
+      if (
+        fixedDiscoveryPit &&
+        (!record(body) || body.pit_id !== q.snapshot.pit || !record(body._shards) || body._shards.total !== 1)
+      )
+        throw new ConsumerFailure('observation_lost');
       // FINAL rechecks the exact Book observation and live page reference.
       const retainsOwnedPit = servingPage && config.discoveryBookView && record(body) && body.pit_id === q.snapshot.pit;
       if (!retainsOwnedPit && record(body) && typeof body.pit_id === 'string') await retain(body.pit_id);
@@ -3343,6 +3366,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               },
             }
           : undefined;
+      const compareReader =
+        page &&
+        !publication &&
+        !config.discoveryPreparation &&
+        !config.discoveryBookView &&
+        config.discoveryTarget &&
+        'representation' in recovery.bootstrap.definition.capture &&
+        !recovery.bootstrap.bookRequest &&
+        !rankRequired &&
+        config.search.discoveryReaderLease;
       const retained = await custody.openPit(
         {
           registration: work.registration,
@@ -3358,8 +3391,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         work.independentPit && freshPit
           ? {
               previous: encoded,
-              retained: (queried) => boundedWork({ ...work, queried }),
+              retained: (queried, fixedDiscoveryPit) => {
+                if (fixedDiscoveryPit) work.fixedDiscoveryPit = true;
+                return boundedWork({ ...work, queried });
+              },
               ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
+              ...(compareReader && { discoveryReader: true as const }),
               ...(rankedOpen && { rankedOpen }),
               ...(firstWindow && { firstWindow }),
             }
@@ -3781,7 +3818,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       owned.delete(pit.snapshot.observation);
       work.materializing = null;
       if (incarnation.status === 'rejected') throw incarnation.reason;
-    } else if (!freshCleanRankedPage) await physical(q, m, context);
+    } else if (!freshCleanRankedPage) await physical(q, m, context, 'current', !!servingDiscovery);
     let transferred = false;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
@@ -5108,7 +5145,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
       if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
-      if (!rankedBook) await physical(q, m, context);
+      if (!rankedBook) await physical(q, m, context, 'current', !!page);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = resumed?.execution ?? firstBookReservation?.execution ?? randomUUID();
       let encoded: string;
@@ -5202,6 +5239,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page !== undefined,
           rankedBook !== undefined,
           page?.keywordPruning,
+          work.fixedDiscoveryPit,
         );
         q = result.queried;
         raw = [...reused, ...result.raw];
@@ -6197,15 +6235,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const retirement = disposal && Object.freeze({ deadline: disposal.deadline });
       return (closing = (async () => {
         await Promise.allSettled([...pending]);
-        const results = await Promise.allSettled(
-          [...owned.values()].map(async ({ queried, context, m }) => {
+        const results = await settleObservationCloses(
+          config.pool,
+          [...owned.values()],
+          async ({ queried, context, m }) => {
             // An explicit factory retirement owns cleanup after the serving request ends.
             // This deadline funds only exact native close, never a read or PIT renewal.
             const result = await custody.closeObservation(queried, config.search, retirement ?? context);
             m.add(result.cost);
             if (result.status === 'closed') owned.delete(queried.snapshot.observation);
             return result;
-          }),
+          },
         );
         await custody.close();
         for (const result of results) {
@@ -6581,7 +6621,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
             return rank;
           };
-          const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current');
+          const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current', true);
           const shared = page.stockRank && bookGroup;
           const checkDisclosure = async () => {
             if (!checkBookDisclosure) return;

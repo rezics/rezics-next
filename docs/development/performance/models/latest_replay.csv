@@ -1,0 +1,17 @@
+arm,probe,expected,issued,status,at_ms,elapsed_ms,page_complete,response_match,stop_attempts,window
+latest,first,page_with_cursor,True,200,0,193,True,True,0,control
+latest,reserve,page_with_cursor,True,200,193,109,True,True,0,control
+latest,second,strict_advance,True,200,302,129,True,True,0,control
+latest,wrong-languages,reject_language_change,True,400,432,9,False,True,0,control
+latest,after-earlier-expiry,reject_consumed,True,409,189736,62,False,True,0,control
+latest,latest,strict_advance,True,200,189798,182,True,True,0,control
+latest,delayed,same_second_page,True,200,189980,138,True,True,0,control
+cached,first,page_with_cursor,True,200,0,214,True,True,0,inventory_failed_close
+cached,second,strict_advance,True,200,214,152,True,True,0,inventory_failed_close
+cached,wrong-languages,reject_language_change,True,400,366,12,False,True,0,inventory_failed_close
+types,first,page_with_cursor,True,200,0,233,True,True,0,inventory_failed_close
+types,second,strict_advance,True,200,233,139,True,True,0,inventory_failed_close
+types,wrong-languages,reject_language_change,True,400,372,13,False,True,0,inventory_failed_close
+accounts,first,page_with_cursor,True,200,0,197,True,True,0,control
+accounts,second,strict_advance,True,200,198,167,True,True,0,control
+accounts,wrong-languages,reject_language_change,True,400,365,15,False,True,0,control

@@ -1005,6 +1005,12 @@ Accounts admits identities.
 - **Bound:** at most 21 disclosed posts, 32 native image references and 100 native mention identities; image and
   mention bindings check post, thread, revision, digest and the admitted page index. Source bodies and native final
   admission remain charged to Content's mounted thread-reading page operation.
+- When the matching signed reader opens a new cursor or exact reply, wait for that caller's
+  first connection before mounting the private reading tree. Keep the page owner, position and
+  recovery controls mounted. Once the window has shown a current page, preserve its draft
+  lifetime through the ordinary concealment and refresh paths. Public hydration, reader-bound
+  cursors and the current page check still apply. [Browser evidence](../../../../docs/development/performance/web-visits.md#following-the-same-links-after-the-member-target-change)
+  charges time spent waiting for the member view before Next.
 - **Growth check:** `thread-page-reading.test.ts` and `seeded-content-reading.test.ts` verify all four installed
   projections, Board generation/advice, original-page return, optional-source behavior and absence of second
   media/account reads. Native, installed, seeded browser and physical growth acceptance remain separately owned.

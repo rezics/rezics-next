@@ -1,0 +1,3 @@
+arm,releases,dispatch_ms_p50,dispatch_ms_p95,dispatch_ms_p99,pool,peak,waiting_at_acquire,checkouts,session_ms,cpu_ms,groups_1,groups_2,groups_3,groups_4,wall_ms_p50,wall_ms_p95,wall_ms_p99,cpu_ms_p50,cpu_ms_p95,cpu_ms_p99,held_ms_p50,held_ms_p95,held_ms_p99
+unnamed,8,0.376,0.784,0.887,10,5,0,15200,26389.655,6639.659,2688,0,0,0,783.261,920.138,920.138,731.505,1189.747,1189.747,3112.16,3726.913,3726.913
+named,8,0.365,0.532,0.572,10,5,0,15200,22938.413,5787.187,2688,0,0,0,711.571,767.053,767.053,709.707,813.121,813.121,2838.939,3138.478,3138.478

@@ -141,7 +141,7 @@ export async function publishHomeView(
         ) UPDATE search.public_filter_pit_claim c SET home_published_at=$9,home_release_head=$5,
           deadline=$10,retry_after=$10 FROM ready r
         WHERE (c.partition_no,c.registration,c.bootstrap)=(r.partition_no,r.registration,substring($7 from 3)::uuid)
-          AND c.target_prefix=$1 AND c.state='handed' AND c.home_published_at IS NULL
+          AND c.target_prefix=$1 AND c.state='handed' AND c.home_published_at IS NULL AND c.member_until IS NULL
           AND c.deadline>${databaseNow} AND $10>${databaseNow}+${minimumOpeningLifetimeMs} RETURNING c.bootstrap`,
         [
           target.prefix,

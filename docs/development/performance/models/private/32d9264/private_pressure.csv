@@ -1,0 +1,13 @@
+arm,ordinal,device,overlap,arrival,records,triggered,outcome,status,from_ms,until_ms,elapsed_ms,during_visit_ms,after_visit_ms
+1,1,desktop,1,open-sign-in,0,0,unissued,,,,,,
+1,1,desktop,1,submit-sign-in,0,0,unissued,,,,,,
+1,1,desktop,1,hydrate-website,0,0,unissued,,,,,,
+1,1,desktop,1,next,0,0,unissued,,,,,,
+1,1,desktop,1,reply,0,0,unissued,,,,,,
+1,1,desktop,1,back,0,0,unissued,,,,,,
+1,2,phone,1,open-sign-in,0,0,unissued,,,,,,
+1,2,phone,1,submit-sign-in,0,0,unissued,,,,,,
+1,2,phone,1,hydrate-website,0,0,unissued,,,,,,
+1,2,phone,1,next,0,0,unissued,,,,,,
+1,2,phone,1,reply,0,0,unissued,,,,,,
+1,2,phone,1,back,0,0,unissued,,,,,,

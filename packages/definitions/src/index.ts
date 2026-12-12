@@ -22,7 +22,9 @@ export {
 export type { CatalogueKindLookup, CatalogueVerification, ResolvedCatalogueType } from './catalogue-artifacts.ts';
 export type { CatalogueBuildInput } from './compiler/contract.ts';
 
-import { nativeCompiler } from './adapters/compiler-host.ts';
+import { nativeCompiler, storedReleaseValidator } from './adapters/compiler-host.ts';
+
+export { storedReleaseValidator };
 
 export function releaseAdmission(value: unknown) {
   return nativeCompiler().releaseAdmission(value);

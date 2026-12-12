@@ -1,0 +1,286 @@
+# What a reader can afford to spend turning the page
+
+Use the [single-A control](../../goals/performance.md#workloads-and-scoring). One Search
+original owes two complete, correctly ranked pages and a fresh linked Detail. Keep publisher
+probes outside the numerator and inside the resource totals. The estimates below describe
+one anonymous Book relevance query shape. Private activity, Realm selections and other
+languages keep their own proof boundaries. This model grants no serving permission.
+
+## What runs today
+
+The archived [first-page samples](models/search-service/first/samples.csv) and
+[charges](models/search-service/first/price.csv) explain why accelerating the initial
+ranking alone cannot close the gap. At low offer, 60 originals produced 54 first pages,
+49 second pages, 49 linked reads and 48 timely completions. The 54 leaders each served
+one seat. A successful first page held a Normal permit for a mean 206.29 ms, with
+45.61 SQL submissions. The 49 [preferred continuations](models/search-service/continuation/retained.csv)
+held it for 122.03 ms, a data lease for 113.87 ms and averaged 35.22 submissions.
+Four other preferred attempts returned 409 and one returned 503.
+
+| Client-observed SQL per successful continuation | Mean ms at low offer |
+| --- | ---: |
+| Current opening and final evidence | 34.07 |
+| Identity, candidate and presentation | 42.87 |
+| Transaction control | 6.58 |
+| Other | 21.44 |
+
+SQL elapsed time includes transport and can overlap. These are exposures, with no
+attribution to individual nested functions. Even a free first page leaves
+`150 × 0.12203 = 18.30` Normal permits occupied by the successful continuations alone.
+At full offer the [three matched controls](unified-capacity.md#can-an-unrelated-new-title-explain-the-mixed-offer-shortfall)
+had 572 preferred successful starts, 195 preferred conflicts and 30 preferred service
+failures. The failures cost 98.89 permit-seconds. Server starts have separate clocks
+and include work through drain. Use the issuer's complete visits to score outcomes.
+
+Even allowing 40 ms of arrival spread, the successful starts need at least
+119 + 128 + 105 = 352 leaders in those windows. The [bound](models/search-service/continuation/bounds.csv)
+greedily covers sorted starts per listener in groups of at most eight from the first
+uncovered timestamp. The earliest eligible eight leave the shortest possible suffix.
+Independently take the fewest largest enrolled rosters covering that many first uses.
+Use the larger lower bound. This grants perfectly compatible actors, cursors and phases,
+free followers, fixed arrivals and no replays. At the low price, 352/572 of 18.30
+still costs 11.26 slots. Sharing one execution cannot fund the proposed second page.
+
+## How much time remains after opening a Search page?
+
+In the four archived A writer-role controls, [673 listener attempts](models/search-service/opening/claims.csv)
+registered the first-page claim statement. Of these, 377 retained a completed first window,
+284 failed and 12 returned 200 outside that cohort. The two excluded groups still consumed
+58.11 and 5.90 Normal permit-seconds. The [enrollment record](models/search-service/opening/rosters.csv)
+shows 457 enrolled first uses in those 377 windows. Score complete visits at the issuer,
+including all failures and unissued work. The following question concerns only the price
+of a retained leader.
+
+| Listener clock on 377 retained starts | Min ms | p50 / p95 / p99 ms | Within 100 ms |
+| --- | ---: | --- | ---: |
+| Entry to confirmation | 92 | 282 / 800 / 1,146 | 5 |
+| Set capture and query intervals to zero | 36 | 140 / 485 / 870 | 138 |
+| Keep only the time after the cards open | 29 | 117 / 349 / 510 | 165 |
+
+The five [wall-clock markers](models/search-service/opening/wall.csv) identify the same
+attempt by unique listener timestamp. For charged work intersect the corresponding
+[stages](models/search-service/opening/stages.csv) with the actual permit intervals.
+Exclude 28 mixed-clock inversions from that calculation alone. On 268 first-attempt
+grants, the post-card cost was at least 30.11 ms, median 119.91. On 81 retried grants
+it was at least 30.63 ms, median 96.33. None could fit 26 ms even with a free opening
+and fixed remaining costs. The low-offer [statement breakdown](models/search-service/opening/statements.csv)
+independently shows at least 43 submissions per retained leader. Measure the closing
+owner checks and final retention together. Do not reuse an old presentation, a missing
+hit, a previous viewer's answer or an opening snapshot as closing evidence.
+
+## A price to reject before building
+
+Charge 0.90 Detail, 0.15 Search and 0.10 Create per offered original including linked
+reads. Start with the [conditional envelope](unified-capacity.md#a-falsifiable-budget-for-the-replacement).
+On two listeners with a 55/45 split, [the cohort calculation](models/search-service/first/screen.py)
+keeps the exact slot offsets and sums over the possible assignments independently
+of execution. At 1,050/s, sealing a compatible group after at most 40 ms or eight
+arrivals gives 39.312 expected groups/s for 157.5 Search visits/s. No database lease
+is held while waiting. Every group buys a fresh external reader and recomputes rank.
+An immutable answer on one reader cannot prove a current authorization, an unchanged
+population on another reader or another visitor's right to continue.
+
+Price a leader at 26 ms plus the full wait and each additional seat at 1 ms. This
+costs 17.22 Normal ms per first visitor on average. Give **each** continuation 7.5 ms
+of local and service work plus 13 serial exchanges at 0.5 ms each. The 14 ms result
+requires a different implementation. Preserve opening policy, current owner readiness,
+the complete retained window, independent identity, current presentation and freshness,
+a final fresh authorization and withdrawal check and independent capability confirmation.
+Charge setup, timeouts, recovery, commits and every concurrent lease. Never combine
+observations across independent snapshots to meet the allowance.
+
+The [polling screen](models/search-service/first/probes.csv) adds 0.2 durable births/s
+and their replays, 0.65 polling requests/s on the busiest listener, a full additional
+slow path on 0.5% of visits, both publication families and retirement. The
+[second-page screen](models/search-service/continuation/hurdles.csv) adds 0.25 ms of
+command work, 0.35 ms of publisher work and two dirty pages per birth. All fast
+prices, assignment probabilities and these incremental charges are hypotheses.
+
+| Resource | Conditional pressure | Allowance |
+| --- | ---: | ---: |
+| Normal permits at busiest split, total equivalent | 25.305 | 25.6 |
+| Data leases at busiest split, total equivalent | 18.466 | 32 |
+| Busiest listener cores | 0.732 | 0.8 |
+| Combined cores | 6.892 | 8.8 |
+| Device time | 79.11% | 80% |
+| Discovery grants | 1.589 | 1.60 |
+
+Only 0.295 Normal permits remain. At this skew each extra millisecond on page two
+costs `157.5 × 1.1 / 1000` permits. The ceiling is **15.70 ms per continuation**,
+or 0.631 ms per exchange at 13 flights and 0.391 ms at 21. Four extra dirty pages
+per birth instead of two exhaust the device allowance. Another 0.25% of visits at
+the slow continuation price exhausts Normal capacity. Group fill, queue tails and the
+final completion boundary can break the offer even inside this screen.
+
+### When a faster opening produces more groups
+
+For a compatible scoped rank with one visible card, a stable first page and m members,
+charge the following partial reservations. These are logical owner units. They omit
+other history, hit and keyword verification, parts of START and FINAL, retries, workers
+and retirement. They cannot be converted to database reads or commits one for one.
+
+| Reservation | Points | Input keys | Writes |
+| --- | ---: | ---: | ---: |
+| [Attachment and claim](../../../services/kernel/src/semantic/public-filter-source-binding.ts) | 58 + 19 | 80 + 26 | 2 + 1 |
+| [Single adoption](../../../services/kernel/src/search/public-filter-custody.ts) | 27 | 44 | 5 |
+| [Plan and engine](../../../services/kernel/src/search/public-filter-consumer.ts) | 8 + 13 | 18 + 31 | 1 + 4 |
+| Current disclosure, stable cut, complete window and retention | 5m + 35 | 5m + 57 + (m − 1) | 5 |
+
+For G groups and S originals per second this costs 160G + 5S points, 255G + 6S
+input keys and 18G writes. At 150 originals/s even groups of eight pay 3,750 points
+and 337.5 write units per second before omitted work. Only identical current requests
+can enroll. A private response never serves a different reader. Compare the general
+[duplicate-call model](https://pkg.go.dev/golang.org/x/sync/singleflight) with the
+[privacy boundary on collapsed requests](https://www.fastly.com/documentation/guides/concepts/edge-state/cache/request-collapsing/).
+Our [enrollment](../../../services/kernel/src/search/http/stock-book-rank-openings.ts)
+still needs each reader's deadline, native preparation and cursor.
+
+Use the same exact slots and listener split as above. A founder can cover an arrival
+only while the enrollment window is open and no more than six other matches intervened.
+Possible covering founders are mutually exclusive. Sum their probabilities, including
+the conditional binomial count of intervening matches, then charge each uncovered
+arrival as a new founder. Use 26 ms of active work and charge any full wait separately.
+
+| Search/s | Window ms | Compatible shapes | Expected groups/s | Device demand | Maximum active ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 0 | 1 | 150.00 | 95.39% | 24.90 |
+| 150 | 40 | 1 | 42.80 | 76.59% | 50.54 |
+| 150 | 40 | 2 equal | 66.54 | 80.75% | 17.72 |
+| 157.5 | 26 | 1 | 55.48 | 81.95% | 25.66 |
+| 157.5 | 40 | 1 | 39.31 | 79.11% | 33.32 |
+| 157.5 | 40 | 2 equal | 62.86 | 83.24% | 5.57 |
+
+The [resource calculation](models/search-service/opening/frontier.csv) charges each
+extra group 1,599 µs of lifecycle I/O plus 155.23 µs of foreground misses and renewal.
+At 157.5/s the 80% ceiling permits only 44.37 groups/s. A 40 ms span can tolerate about
+[3.43% isolated queries](models/search-service/opening/fragmentation.csv) if all
+others have one shape. This is a workload sensitivity. There is no 40 ms delay in
+production. No extension of a sealed roster, delay beyond an original deadline or
+weaker withdrawal check is permitted. First reduce the cost of serving and closing
+one current group. Then price grouping and publication against the same physical budget.
+
+## Publication and freshness can reject the design
+
+The [416 ordinary intervals](models/search-service/first/publication.csv) at six
+offered Creates/s averaged 60.75 ms between the inner publication boundaries and
+71.03 ms across the outer ones. Do not extrapolate unchanged settlement at 100/s.
+For illustration a Poisson arrival stream at 100/s with 300 ms of exposure exceeds
+24 births with [84.28% probability](models/search-service/continuation/delta.csv).
+The [home sensitivity](models/search-service/continuation/churn.csv) prices each
+changed clock as an additional proof. A clock or unrelated title never authorizes
+skipping evidence. Measure prior and pending versions, loss, index incarnation,
+erasure, complete candidate coverage and both current owner observations. Retain
+restart or refusal when these cannot be proved.
+
+Capture the paid SQL and lease time for both native pages, the true compatible
+rosters, writer retry work, publisher lag and physical retirement before spending a
+full mixed offer. Reject changed relevance, a stale continuation, lost or duplicated
+originals, weaker authorization or an exhausted independent allowance.
+
+### Can a reader wait for a group of new Books to settle?
+
+Keep [dispatch on the first ready turn](indexing-and-relays.md#close-ordinary-book-copies-under-the-current-index-allocation).
+In the [four role controls](unified-capacity.md#when-two-search-attempts-see-a-pending-copy),
+457 of 720 visits returned a correct first page. On page two, 109 found the index
+unavailable and 120 required restart. Waiting for publication cannot guarantee the
+same results. A new title with no matching hit can still change BM25 collection
+statistics. [Fresh Search and retained order](../../../services/kernel/src/search/README.md#L2452-L2459)
+require a current scorer for a new search and the original scores and ties for a
+continuation. Both need current visibility and [immediate withdrawal](../../../services/kernel/src/search/README.md#L654-L658).
+The measured births overlap the keyword and word-count bounds. A planned title or
+missing live hit cannot prove which version will become visible.
+Keep the [exact attempt and physical copy checks](../../../services/kernel/src/search/discovery-copy-intent.ts#L206-L298).
+
+**Independent arrivals.** [Publisher timings](models/search-service/publication/exposure.csv)
+show 44.34 ms on average from the intent reply to physical readback.
+Even if readback instantly resolved every uncertainty, at 100 independent Poisson
+starts/s a random instant would be clear with probability exp(−100 × 0.04434) ≈ 1.19%.
+The current [scoped proof](../../../services/kernel/db/search/schema.sql#L1212-L1227)
+also examines at most two pending candidates. With the full 60.75 ms inner duration,
+even perfect classification after that limit could cover only
+exp(−6.075) × (1 + 6.075 + 6.075²/2) ≈ 5.87% of instants.
+Separately, 107 listener continuations ended with no scoped cut and HTTP 503.
+Padding their final SQL intervals by 2 ms per side, 91 overlapped exactly one outer
+writer interval. Just six lay entirely after its readback and before settlement
+submission. Clocks cannot establish causation or identify the failed visits.
+
+**Regular arrivals.** Give m distinct homes one simultaneous publication every
+T = 1,000m / r ms at r births/s. The 416 singleton writes used 406 distinct refresh
+send times across the arms. Remove all 15.15 ms of mean refresh queue time and let
+every bulk finish together at the inner singleton price D = 45.60 ms. Grant perfect
+knowledge of future gaps and free admission. In a 100 ms diagnostic the proposed
+26 + 14 ms pages can wait 60 ms. When T − D ≥ 40, the fraction of possible arrival
+phases fitting one quiet interval is min(1, (T − D − 40 + 60) / T).
+
+| Births/s | Homes | Both pages together | Free crossing between pages | Best crossing phase | Together plus 9 ms Detail |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 | 1 | 84.64% | 93.04% | 100.00% | 79.24% |
+| 100 | 10 | 74.40% | 88.40% | 93.33% | 65.40% |
+| 105 | 11 | 75.56% | 88.92% | 90.91% | 66.97% |
+
+The [periodic calculation](models/search-service/publication/phases.csv) rotates the
+[exact Search slots](../../../scripts/performance/mixed-api.js#L128-L134) together
+through a common lag. Only the best column selects a favourable lag. Crossing assumes
+every between-page change settles and passes the [bounded comparison](../../../services/kernel/src/search/discovery-book-rank-delta.ts#L104-L168)
+at no extra cost. Only the last column charges linked Detail. These opportunities
+omit enrollment, grant waits, competing writers, skew and failures. Actual protected
+spans and group costs remain unknown.
+
+At 100/s even this schedule needs three [four-home sends](../../../services/kernel/src/search/discovery-book-dispatch.ts#L17-L45)
+per [100 ms refresh interval](../../../services/kernel/src/search/discovery-book-visibility.ts#L4-L35).
+Ten prepared homes exceed the [nine shared grants](unified-capacity.md#L959-L963)
+and [ordinary admission limit](../../../services/kernel/src/search/runner.ts#L702-L722).
+Extra visibility places apply after dispatch. A [fill threshold can block its own progress](indexing-and-relays.md#cross-home-batching-must-make-progress-under-its-own-grant-limit).
+With 9 ms Detail, 95% continuous opportunity at 100/s requires D ≤ 16 ms if both
+pages need 40 ms protected. Measure the actual protected span and shorten the
+uncertain physical work before adding a wait.
+
+### Does the handoff fit the Search budget?
+
+The [416 individual intervals](models/search-service/publication/pieces.csv) put 4.81 ms
+in bulk, 3.03 ms before enqueue, 15.15 ms waiting to send, 15.61 ms in refresh, 5.74 ms
+in readback and 16.41 ms after readback before settlement submission. The two role orders
+contributed 226 and 190 samples. Keep the full visit price of 26 + 14 + 9 and the optional
+100 ms diagnostic. Healthy settlement and uniform phases are assumptions.
+
+Give nine distinct homes simultaneous transport. A larger group, up to 18 homes,
+owes at least one earlier handoff from ordinary admission to waiting for visibility.
+This adds 13.298 ms at the frozen intent-through-enqueue price. With at most ten sends
+per second, let v of them be large and the rest carry up to nine each. At r relevant
+births per second, give the scheduler fractional sends. The two extremes have
+v = r/9 − 10 or v = r/18. Minimize lost arrival time over those choices. A pulse of
+length d excludes max(0, d − 11) ms of arrivals from a continuous protected 40 ms.
+For free crossing use the union of each page's loss, max(0, d − 25) + max(0, d − 37)
+− max(0, d − 51). The two cases keep the same charges for linked Detail.
+
+| Assumed cost at 105 distinct births/s | Short / long pulse, ms | Continuous visits/s | Free crossing visits/s |
+| --- | ---: | ---: | ---: |
+| Queue removed | 45.603 / 58.901 | 113.491 | 113.491 |
+| Also free after readback | 29.190 / 42.488 | 128.570 | 145.970 |
+| Also free between bulk and enqueue | 26.159 / 36.425 | 134.140 | 152.980 |
+
+The [handoff model](models/search-service/publication/turnover.csv) lowers the continuous
+95% price at 100/s to 14.522 ms. At 105/s, 150 timely out of 157.5 requires 13.546 ms.
+Holding the other visit costs fixed, a shorter protected interval inside the two pages
+can recover the same opportunity. At the full queue-free price it must fit in 7.943 ms.
+
+Separately [ignore handoff](models/search-service/publication/rosters.csv) and give all
+eleven homes simultaneous service at 29.190 ms, free crossing and one compatible
+search shape. Across 9,450 scheduled visits with independent 55/45 listener assignment,
+sealing the roster before the first page starts leaves 151.20 eligible visits/s. They
+need 51.27 groups/s. Dropping a visit saves at most one group, so a 44.37 group/s
+budget leaves at most 144.30 visits/s in expectation. Allowing even the first member
+to enter 4 ms late raises that optimistic limit to 150.08. The real
+[roster](../../../services/kernel/src/search/http/stock-book-rank-openings.ts)
+can seal during adoption. Measure that boundary and the interval that actually needs
+protection before changing settlement or adding a delay. Reprice if relevant homes
+repeat, the refresh policy changes or readers can prove complete results during a pulse.
+
+To reproduce from `models/search-service`, run `python3 first/price.py CONTROL` and
+`python3 continuation/cohorts.py CONTROL` on the retained `32c29d0` archives. Run
+`python3 first/screen.py` before `python3 continuation/hurdles.py` for the conditional
+tables. Run `python3 opening/ledger.py CONTROL` for the archived intervals and
+`python3 opening/frontier.py` for the group calculation. Run
+`python3 publication/phases.py CONTROL` and `python3 publication/joint.py CONTROL` for the four writer arms in
+`CONTROL/role-32c29d0/artifacts`. These reductions write only aggregates beside
+the scripts.

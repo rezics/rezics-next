@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import type { BrowserContext, Locator, Page } from 'playwright';
+import type { BrowserContext, Frame, Locator, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { prepareFollowing, followAndReturn } from './linked-reading-following.ts';
@@ -74,6 +74,74 @@ async function instrument(context: BrowserContext) {
       observer.disconnect();
     });
     observer.observe(document, { attributes: true, subtree: true, attributeFilter: ['data-hydrated'] });
+    // Observe a link replacement between press and release without pausing the gesture for a
+    // layout measurement. Record gesture phases and known UI regions without text or addresses.
+    let down: WeakRef<HTMLAnchorElement> | undefined;
+    let source: WeakRef<Element> | undefined;
+    let gesture = 0;
+    const region = (element: Element | null) => {
+      const slot = element?.closest('[data-slot]')?.getAttribute('data-slot');
+      return slot && /^(?:cover(?:-[a-z-]+)?|relation-stream|subject-streams|page-context|view-tabs)$/.test(slot)
+        ? slot
+        : 'other';
+    };
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
+      window.addEventListener(
+        type,
+        (event) => {
+          if (!event.isTrusted || !(event.target instanceof Element)) return;
+          const target = event.target;
+          const link = target.closest<HTMLAnchorElement>('a[href]');
+          const stream = target.closest('[data-slot="relation-stream"]');
+          if (type === 'pointerdown') {
+            down = link ? new WeakRef(link) : undefined;
+            source = stream ? new WeakRef(stream) : undefined;
+            gesture++;
+          }
+          const id = gesture;
+          const pressed = down?.deref();
+          const original = source?.deref();
+          const mark = (phase: string) => {
+            const point =
+              phase === 'settled' && event instanceof MouseEvent
+                ? document.elementFromPoint(event.clientX, event.clientY)
+                : null;
+            performance.mark('reading-gesture', {
+              detail: {
+                id,
+                type,
+                phase,
+                hydrated: document.documentElement.hasAttribute('data-hydrated'),
+                anchor: !!link,
+                subject: !!link?.pathname.includes('/subjects/'),
+                via: !!link && new URLSearchParams(link.search).has('via'),
+                slot: region(target),
+                focus: region(document.activeElement),
+                focusOnStreamGroup:
+                  document.activeElement?.matches('div[role="group"][tabindex="-1"]') === true &&
+                  !!document.activeElement.querySelector('[data-slot="relation-stream"]'),
+                point: point && region(point),
+                stream: !!stream,
+                streamConnected: original?.isConnected ?? false,
+                sameStream: !!original && stream === original,
+                pressedConnected: pressed?.isConnected ?? false,
+                sameAnchor: !!pressed && link === pressed,
+                replaced:
+                  !!pressed &&
+                  !pressed.isConnected &&
+                  Array.from(document.links).some((node) => node.href === pressed.href),
+                targetConnected: target.isConnected,
+                dialog: !!target.closest('dialog, [role="dialog"], [role="menu"]'),
+                prevented: event.defaultPrevented,
+              },
+            });
+          };
+          mark('capture');
+          if (type === 'click') setTimeout(() => mark('settled'), 0);
+        },
+        { capture: true, passive: true },
+      );
+    }
   });
   return page;
 }
@@ -96,8 +164,12 @@ async function open(page: Page, path: string) {
   expect(response?.status()).toBe(200);
 }
 
-async function diagnostics(page: Page) {
-  return page.evaluate(() => {
+const lastDocument = new WeakMap<Page, number>();
+
+async function diagnostics(page: Page, gestures: boolean) {
+  const previous = lastDocument.get(page);
+  lastDocument.delete(page);
+  const { documentStart, ...snapshot } = await page.evaluate((includeGestures) => {
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
     const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
@@ -105,8 +177,15 @@ async function diagnostics(page: Page) {
     const focus = document.activeElement;
     return {
       route: location.pathname.replace(/[a-f0-9-]{32,}/g, ':id'),
+      documentStart: performance.timeOrigin,
       ttfb: navigation?.responseStart,
       hydration: performance.getEntriesByName('reading-hydration')[0]?.startTime,
+      gestures: includeGestures
+        ? performance
+            .getEntriesByName('reading-gesture', 'mark')
+            .slice(-8)
+            .map((entry) => ({ at: entry.startTime, ...(entry as PerformanceMark).detail }))
+        : undefined,
       html: navigation?.encodedBodySize,
       resources: resources.length,
       scriptCount: scripts.length,
@@ -120,6 +199,9 @@ async function diagnostics(page: Page) {
       longTasks: tasks.length,
       longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
       focus: focus?.tagName,
+      focusOnStreamGroup:
+        focus?.matches('div[role="group"][tabindex="-1"]') === true &&
+        !!focus.querySelector('[data-slot="relation-stream"]'),
       linkedAnchor: !!location.hash && !!document.getElementById(location.hash.slice(1)),
       views: [
         ...new Set(
@@ -134,7 +216,57 @@ async function diagnostics(page: Page) {
       selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
       sources: document.querySelectorAll('[data-slot="source-property"]').length,
     };
+  }, gestures);
+  lastDocument.set(page, documentStart);
+  return { ...snapshot, sameDocument: previous === undefined ? null : previous === documentStart };
+}
+
+// Requests can complete after the visitor sees the new window. Keep their original interval
+// by position in the native observer, even when the next page opens on the same URL.
+const intervals: { start: number; stop: number; pending: number[] }[] = [];
+
+async function settleIntervals() {
+  await stack.syncKernelRequests();
+  const requests = stack.kernelRequests();
+  const covered = new Set<number>();
+  let refusedPages = 0;
+  const settled = intervals.map(({ start, stop, pending }) => {
+    const counts = { calls: 0, open: 0, failed: 0, lateResponses: 0, lateFailures: 0, refusedPages: 0 };
+    for (let i = start; i < stop; i++) {
+      const request = requests[i];
+      if (!request || covered.has(i)) throw new Error('Missing or overlapping linked-reading interval');
+      if (request.fixtureRequest) continue;
+      covered.add(i);
+      counts.calls++;
+      if (request.responseStatus === undefined) {
+        counts.open++;
+        continue;
+      }
+      const late = pending.includes(i);
+      if (late) counts.lateResponses++;
+      if (request.responseStatus < 400) continue;
+      counts.failed++;
+      if (late) counts.lateFailures++;
+      if (request.method === 'GET' && request.url.split('?')[0]?.endsWith('/reading-page')) {
+        counts.refusedPages++;
+        refusedPages++;
+      }
+    }
+    return counts;
   });
+  for (let start = 0; start < settled.length; start += 32)
+    console.info('linked-reading-settled', JSON.stringify({ start, windows: settled.slice(start, start + 32) }));
+  const outside = requests.filter((r, index) => !r.fixtureRequest && !covered.has(index));
+  console.info(
+    'linked-reading-outside',
+    JSON.stringify({
+      covered: covered.size,
+      outside: outside.length,
+      failed: outside.filter((r) => (r.responseStatus ?? 0) >= 400).length,
+      open: outside.filter((r) => r.responseStatus === undefined).length,
+    }),
+  );
+  return refusedPages;
 }
 
 async function timed(
@@ -151,9 +283,21 @@ async function timed(
     ok = true;
   } finally {
     const elapsed = performance.now() - start;
-    const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
+    const sampled = await stack.sampleKernelRequests();
+    const windowRequests = sampled.slice(requestStart);
+    const interval = intervals.length;
+    intervals.push({
+      start: requestStart,
+      stop: sampled.length,
+      pending: windowRequests.flatMap((r, offset) =>
+        !r.fixtureRequest && r.responseStatus === undefined ? [requestStart + offset] : [],
+      ),
+    });
+    const requests = windowRequests.filter((r) => !r.fixtureRequest);
     const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
-    const document = await diagnostics(page).catch(() => null);
+    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances').catch(
+      () => null,
+    );
     const threadPaths =
       trial.journey === 'F2'
         ? requests
@@ -173,6 +317,7 @@ async function timed(
       'linked-reading-step',
       JSON.stringify({
         ...trial,
+        interval,
         action,
         ok: ok && !deniedWindow,
         threadPaths,
@@ -296,11 +441,24 @@ async function readCharacter(page: Page, view: View, visit: number) {
     await visible(workLink);
   });
   const section = page.url();
-  await timed(page, trial, 'linked-work', async () => {
-    await workLink.click();
-    await page.waitForURL((url) => url.pathname === work.path);
-    await visible(page.getByText(work.label, { exact: true }));
-  });
+  const move = { ...trial, clicked: false, targetReached: false, navigations: 0, targetNavigations: 0 };
+  const onNavigation = (frame: Frame) => {
+    if (frame !== page.mainFrame()) return;
+    move.navigations++;
+    if (new URL(frame.url()).pathname === work.path) move.targetNavigations++;
+  };
+  page.on('framenavigated', onNavigation);
+  try {
+    await timed(page, move, 'linked-work', async () => {
+      await workLink.click();
+      move.clicked = true;
+      await page.waitForURL((url) => url.pathname === work.path);
+      move.targetReached = true;
+      await visible(page.getByText(work.label, { exact: true }));
+    });
+  } finally {
+    page.off('framenavigated', onNavigation);
+  }
   await timed(page, trial, 'characters', async () => {
     await openView(page, work.id, 'characters');
     await visible(page.locator(`main a[href*="/subjects/${character.id}/"]`));
@@ -415,9 +573,12 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
   let documentStart: number | undefined;
-  await timed(page, trial, 'next-window', async () => {
+  const nextTrial = { ...trial, memberWaitBeforeNext: view.member ? -1 : 0 };
+  await timed(page, nextTrial, 'next-window', async () => {
     if (view.member) {
+      const waitStart = performance.now();
       await memberReady(post);
+      nextTrial.memberWaitBeforeNext = performance.now() - waitStart;
       documentStart = await page.evaluate(() => performance.timeOrigin);
     }
     await page.getByRole('link', { name: 'Next page', exact: true }).click();
@@ -559,7 +720,9 @@ nativeTest(
         }
       }
     });
+    const refusedPages = await settleIntervals();
     expect(failures).toEqual([]);
+    expect(refusedPages).toBe(0);
   },
   lifecycle,
 );

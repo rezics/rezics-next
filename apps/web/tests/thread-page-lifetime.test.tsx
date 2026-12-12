@@ -271,6 +271,7 @@ type Session = ReturnType<typeof signedIn> | typeof signedOut;
 async function mountRoute({
   threadId,
   cursor,
+  post,
   mode = 'anonymous',
   session = signedOut,
   strict = true,
@@ -280,6 +281,7 @@ async function mountRoute({
 }: {
   threadId: string;
   cursor?: string;
+  post?: string;
   mode?: Mode;
   session?: Session | Promise<Session>;
   strict?: boolean;
@@ -297,7 +299,10 @@ async function mountRoute({
   else client.setQueryData(sessionQuery.queryKey, session);
   const knownSlug = rememberedThreadSlug(threadId);
   const expectedSlug = knownSlug === slugName ? undefined : slugName;
-  if (seedPage) client.setQueryData(threadPageQuery(threadId, cursor, mode, expectedSlug).queryKey, seedPage);
+  if (seedPage) client.setQueryData(threadPageQuery(threadId, cursor, mode, expectedSlug, post).queryKey, seedPage);
+  const search = new URLSearchParams();
+  if (cursor !== undefined) search.set('cursor', cursor);
+  if (post !== undefined) search.set('post', post);
   const parent = createRootRouteWithContext<{
     queryClient: InstanceType<typeof QueryClient>;
     credentialMode: Mode;
@@ -311,9 +316,7 @@ async function mountRoute({
     routeTree: parent.addChildren([Route]),
     context: { queryClient: client, credentialMode: mode },
     history: createMemoryHistory({
-      initialEntries: [
-        `/threads/${threadId}/${slugName}${cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`}`,
-      ],
+      initialEntries: [`/threads/${threadId}/${slugName}${search.size ? `?${search}` : ''}`],
     }),
   });
   const host = window.document.createElement('main') as unknown as HTMLElement;
@@ -1043,6 +1046,41 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
   } finally {
     reply.mockRestore();
     await page.dispose();
+  }
+});
+
+test('a fresh member cursor or exact reply mounts its first reading tree only after caller connection', async () => {
+  const { ThreadPageCaller } = await import('../src/threads/thread-page-caller');
+  const connect = ThreadPageCaller.prototype.connect;
+  for (const [index, search] of [{ cursor: 'next-window' }, { post: id(41) }].entries()) {
+    const threadId = id(760 + index);
+    const page = await mountRoute({ threadId, ...search, mode: 'session', session: signedIn() });
+    const initial: boolean[] = [];
+    const hook = spyOn(ThreadPageCaller.prototype, 'connect').mockImplementation(function (
+      this: InstanceType<typeof ThreadPageCaller>,
+      owner: object,
+    ) {
+      if (this.admission.identity.id === threadId && this.awaitsFirstConnection())
+        initial.push(!!page.host.querySelector('[data-slot="thread-reading"]'));
+      return connect.call(this, owner);
+    });
+    try {
+      expect(pageReads[0]!.data).toEqual({ id: threadId, ...search, expectedSlug: slug, credentialMode: 'session' });
+      await page.settlePage(0, pageFor(threadId, { privateRead: true }));
+      expect(initial).toEqual([false]);
+      expect(page.host.textContent).toContain('Private page body disclosure');
+      expect(pageReads).toHaveLength(1);
+      expect(personalReads).toHaveLength(1);
+      await page.settlePersonal(0, personalFor(threadId, id(41)));
+      const reading = page.host.querySelector('[data-slot="thread-reading"]');
+      expect(reading).not.toBeNull();
+      await act(async () => page.client.setQueryData(sessionQuery.queryKey, signedIn('replacement-csrf')));
+      expectPrivatePageHidden(page.host);
+      expect(page.host.querySelector('[data-slot="thread-reading"]')).toBe(reading);
+    } finally {
+      hook.mockRestore();
+      await page.dispose();
+    }
   }
 });
 
@@ -1947,6 +1985,52 @@ test('an external page success during the refresh response await prevents stale 
   } finally {
     resume?.resolve(undefined);
     restoreCancel?.();
+    await page.dispose();
+  }
+});
+
+test('a new window starts with its own personal target even when its width is unchanged', async () => {
+  const threadId = id(838);
+  const withReply = (reply: string) => {
+    const value = pageFor(threadId, { privateRead: true });
+    const row = {
+      ...value.posts.posts[0]!,
+      id: reply,
+      revisionId: reply === id(839) ? id(841) : id(842),
+      parentId: value.thread.firstPost.id,
+      mediaIds: [],
+      body: fromPlainText('Reply in current window', 'blocks'),
+    } as ThreadReadingPage['posts']['posts'][number];
+    value.posts.posts = [...value.posts.posts, row];
+    return value;
+  };
+  const page = await mountRoute({ threadId, cursor: 'first-cursor', mode: 'session', session: signedIn() });
+  const targets: unknown[][] = [];
+  const stop = page.client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'added') return;
+    const key = event.query.queryKey;
+    if (key[0] === 'thread-personal' && key[1] === threadId && key[2] === 'next-cursor')
+      targets.push(key.slice(5));
+  });
+  try {
+    await page.settlePage(0, withReply(id(839)));
+    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    const next = page.router.navigate({ href: `/threads/${threadId}/${slug}?cursor=next-cursor` });
+    page.setOperation(next);
+    await until(() => pageReads.length === 2, 'the second window');
+    expectPrivatePageHidden(page.host);
+    await page.settlePage(1, withReply(id(840)));
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) expect(target).toEqual([id(41), id(840)]);
+    expect(personalReads).toHaveLength(2);
+    expect(personalReads[1]!.signal?.aborted).toBe(false);
+    await page.settlePersonal(1, personalFor(threadId, id(41)));
+    await page.rerender();
+    expect(personalReads).toHaveLength(2);
+    expect(page.host.querySelector('#post-' + id(839))).toBeNull();
+    expect(page.host.querySelector('#post-' + id(840))).not.toBeNull();
+  } finally {
+    stop();
     await page.dispose();
   }
 });

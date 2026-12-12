@@ -152,7 +152,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         ['locate', postsPath + '/' + child.id + '/location'],
         ['direct', destination],
       ] as const) {
-        const trace = observeSql(pool);
+        const trace = observeSql(pool, true);
         try {
           const current = await request('trace-' + op, 'GET', path, op === 'reading-guest' ? {} : secondReader);
           const buyerReads = trace.records.filter(({ statement }) =>
@@ -168,6 +168,22 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             expect(buyerReads).toBe(0);
           }
           const selected = trace.records.filter(({ statement }) => statement === chain.sql);
+          const mounted = op === 'reading-member' || op === 'reading-guest' || op === 'direct';
+          expect(selected.length).toBeGreaterThan(0);
+          for (const query of selected)
+            expect(query.preparedName).toBe(mounted ? 'content_reading_chain_v1' : undefined);
+          const plans = new Map<string, string>();
+          for (const { statement, preparedName } of trace.records) {
+            if (!preparedName?.startsWith('content_reading_')) continue;
+            expect(mounted).toBe(true);
+            expect(plans.get(preparedName) ?? statement).toBe(statement);
+            plans.set(preparedName, statement);
+          }
+          expect(plans.size).toBeLessThanOrEqual(5);
+          if (op === 'reading-member' || op === 'reading-guest') {
+            expect(plans.has('content_reading_post_batch_v1')).toBeTrue();
+            expect(plans.has('content_reading_revision_batch_v1')).toBeTrue();
+          }
           const openingReads = selected.filter(
             ({ parameters }) => parameters[chain.params.indexOf('kind')] === 'opening',
           ).length;

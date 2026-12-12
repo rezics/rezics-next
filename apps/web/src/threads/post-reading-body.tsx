@@ -228,27 +228,33 @@ export function ThreadPostReadingBody({
   isReaderCurrent?: () => boolean;
 }) {
   const images = useMemo(() => documentImagesForPost(documentMedia, post, pageIndex), [documentMedia, post, pageIndex]);
+  const renderImage = useCallback<NonNullable<ComponentProps<typeof DocumentBody>['renderImage']>>(
+    (occurrence) => (
+      <NativeDocumentImage
+        image={images.get(occurrence.mediaId) ?? null}
+        mediaId={occurrence.mediaId}
+        occurrence={occurrence}
+        alt={occurrence.alt}
+        locale={locale}
+      />
+    ),
+    [images, locale],
+  );
   if (post.availability !== 'available') return null;
   return (
-    <PostImageSources locale={locale} enabled={images.size > 0}>
+    <PostImageSources
+      key={`${post.id}:${post.revisionId}:${post.sha256}`}
+      locale={locale}
+      enabled={images.size > 0}
+    >
       <PostReadingBody
-        // An exact replacement revision is a fresh spoiler/image visit, even when its text is equal.
-        key={`${post.id}:${post.revisionId}:${post.sha256}`}
         readerIdentity={readerIdentity}
         {...(isReaderCurrent ? { isReaderCurrent } : {})}
         wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
         document={post.body}
         mentions={mentions}
         locale={locale}
-        renderImage={(occurrence) => (
-          <NativeDocumentImage
-            image={images.get(occurrence.mediaId) ?? null}
-            mediaId={occurrence.mediaId}
-            occurrence={occurrence}
-            alt={occurrence.alt}
-            locale={locale}
-          />
-        )}
+        renderImage={renderImage}
       />
     </PostImageSources>
   );

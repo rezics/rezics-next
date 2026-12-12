@@ -1,0 +1,17 @@
+arm,variant,direction,phase,exposure,group,offered,late,gaps,excess_ms,recoverable,remaining
+1,lazy,forward,shared release,1,ordinary,48,22,2,533.603,1,21
+1,lazy,forward,shared release,1,writers,3,3,2,533.603,1,2
+1,lazy,forward,independent release,2,ordinary,48,11,0,0,0,11
+1,lazy,forward,independent release,2,writers,3,0,0,0,0,0
+2,prepared,forward,shared release,1,ordinary,48,10,0,0,0,10
+2,prepared,forward,shared release,1,writers,3,0,0,0,0,0
+2,prepared,forward,independent release,2,ordinary,48,12,0,0,0,12
+2,prepared,forward,independent release,2,writers,3,0,0,0,0,0
+3,prepared,reverse,independent release,1,ordinary,48,6,0,0,0,6
+3,prepared,reverse,independent release,1,writers,3,1,0,0,0,1
+3,prepared,reverse,shared release,2,ordinary,48,1,0,0,0,1
+3,prepared,reverse,shared release,2,writers,3,0,0,0,0,0
+4,lazy,reverse,independent release,1,ordinary,48,18,2,544.521,2,16
+4,lazy,reverse,independent release,1,writers,3,3,2,544.521,2,1
+4,lazy,reverse,shared release,2,ordinary,48,3,0,0,0,3
+4,lazy,reverse,shared release,2,writers,3,0,0,0,0,0

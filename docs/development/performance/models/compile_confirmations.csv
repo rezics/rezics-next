@@ -1,0 +1,29 @@
+arm,variant,direction,phase,exposure,groups_confirmed,checks,rejected,unknown,check_ms,check_sql,vote_steps,queued_ms,ack_ms,readback_ms
+1,lazy,forward,vote,0,1,3,0,0,156.124,417,12,0.929,540.338,1458.034
+1,lazy,forward,concentrated votes,0,1,3,0,0,121.242,417,12,1.572,505.377,1265.889
+1,lazy,forward,unrelated votes,0,1,3,0,0,99.016,417,12,1.268,504.177,1232.856
+1,lazy,forward,shared,0,1,3,0,0,102.116,421,12,2.647,626.403,1348.051
+1,lazy,forward,independent,0,1,3,0,0,109.117,417,12,2.355,576.139,1305.968
+1,lazy,forward,shared release,1,1,3,0,0,210.057,532,11,1046.148,1509.611,2775.495
+1,lazy,forward,independent release,2,1,3,0,0,163.09,417,12,3.525,1133.855,2207.143
+2,prepared,forward,vote,0,1,3,0,0,127.565,417,12,0.852,536.994,1403.241
+2,prepared,forward,concentrated votes,0,1,3,0,0,113.196,417,12,1.491,639.091,1374.965
+2,prepared,forward,unrelated votes,0,1,3,0,0,113.775,417,12,1.389,480.781,1222.89
+2,prepared,forward,shared,0,1,3,0,0,124.264,417,12,2.516,678.041,1219.429
+2,prepared,forward,independent,0,1,3,0,0,111.601,417,12,2.425,588.013,1374.239
+2,prepared,forward,shared release,1,1,3,0,0,209.301,532,12,8.879,913.644,2148.642
+2,prepared,forward,independent release,2,1,3,0,0,136.44,417,12,3.137,1135.925,2160.038
+3,prepared,reverse,vote,0,1,3,0,0,117.886,417,12,0.868,490.966,1315.352
+3,prepared,reverse,concentrated votes,0,1,3,0,0,103.589,417,12,1.294,514.714,1082.154
+3,prepared,reverse,unrelated votes,0,1,3,0,0,93.828,417,12,1.359,429.089,1158.226
+3,prepared,reverse,shared,0,1,3,0,0,88.342,417,12,2.46,599.009,1174.102
+3,prepared,reverse,independent,0,1,3,0,0,79.545,417,12,2.121,524.209,1173.367
+3,prepared,reverse,independent release,1,1,3,0,0,110.738,417,12,6.851,909.088,1577.053
+3,prepared,reverse,shared release,2,1,3,0,0,174.575,532,12,3.287,749.034,1670.733
+4,lazy,reverse,vote,0,1,3,0,0,161.068,417,12,0.814,511.173,1289.79
+4,lazy,reverse,concentrated votes,0,1,3,0,0,99.572,417,12,1.612,533.052,1345.639
+4,lazy,reverse,unrelated votes,0,1,3,0,0,117.621,417,12,1.193,452.979,1175.284
+4,lazy,reverse,shared,0,1,3,0,0,82.311,417,12,2.365,644.647,1360.726
+4,lazy,reverse,independent,0,1,3,0,0,162.85,417,12,2.394,759.945,1402.382
+4,lazy,reverse,independent release,1,1,3,0,0,124.509,417,12,1210.472,1611.927,2444.85
+4,lazy,reverse,shared release,2,1,3,0,0,144.628,532,12,3.185,650.634,1640.308

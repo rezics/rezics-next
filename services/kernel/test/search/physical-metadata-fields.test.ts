@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readDiscoveryWriterPhysicalTarget } from '../../src/search/account-discovery.ts';
 import {
   createDiscoveryIndex,
+  currentDiscoveryAliasMatches,
+  discoveryAlias,
   discoveryIndexName,
   discoveryIndexUuid,
   readDiscoveryPhysicalIdentity,
@@ -128,6 +130,44 @@ test('exact physical reads retain the UUID and all aliases at fixed wire cost as
     await expect(readSearchWriterPhysicalTarget(search, created[0]!)).rejects.toThrow();
   } finally {
     for (const index of created) await search.request('DELETE', '/' + index);
+  }
+});
+
+test('each serving check reads the sole Discovery alias and exact current identity together', async () => {
+  const prefix = 'scope-' + randomUUID().slice(0, 8) + '-';
+  const alias = discoveryAlias(prefix);
+  const incarnation = randomUUID();
+  const index = discoveryIndexName(prefix, 1);
+  const other = discoveryIndexName(prefix, 2);
+  const created: string[] = [];
+  const { client, calls } = measured();
+  try {
+    await createDiscoveryIndex(search, prefix, 1, incarnation);
+    created.push(index);
+    const uuid = (await readDiscoveryPhysicalIdentity(search, index))!.uuid;
+    const target = { prefix, generation: 1, incarnation, uuid };
+    expect(await currentDiscoveryAliasMatches(client, target)).toBe(false);
+    await search.request('POST', '/_aliases', { actions: [{ add: { index, alias } }] });
+    expect(await currentDiscoveryAliasMatches(client, target)).toBe(true);
+    expect(calls[1]!.body).toEqual({
+      [index]: {
+        aliases: { [alias]: {} },
+        settings: { index: { uuid } },
+        mappings: { _meta: { incarnation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
+      },
+    });
+    expect(await currentDiscoveryAliasMatches(client, { ...target, incarnation: randomUUID() })).toBe(false);
+    expect(await currentDiscoveryAliasMatches(client, { ...target, uuid: randomUUID() })).toBe(false);
+    await createDiscoveryIndex(search, prefix, 2, randomUUID());
+    created.push(other);
+    await search.request('POST', '/_aliases', { actions: [{ add: { index: other, alias } }] });
+    expect(await currentDiscoveryAliasMatches(client, target)).toBe(false);
+    expect(Object.keys(calls[4]!.body as object).sort()).toEqual([index, other].sort());
+    await search.request('POST', '/_aliases', { actions: [{ remove: { index, alias } }] });
+    expect(await currentDiscoveryAliasMatches(client, target)).toBe(false);
+    expect(calls.map(({ path }) => path)).toEqual(Array(6).fill('/' + alias));
+  } finally {
+    for (const name of created) await search.request('DELETE', '/' + name);
   }
 });
 

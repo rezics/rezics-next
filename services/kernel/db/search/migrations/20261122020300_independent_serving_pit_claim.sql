@@ -10,6 +10,7 @@ CREATE TABLE search.public_filter_pit_claim (
   retry_after bigint NOT NULL,
   state text NOT NULL DEFAULT 'new' CHECK (state IN ('new','opening','retained','handed','closing','uncertain')),
   consumer_work text CHECK (octet_length(consumer_work) <= 1048576),
+  member_until bigint CHECK (member_until > 0),
   PRIMARY KEY (partition_no,bootstrap),
   FOREIGN KEY (partition_no,registration) REFERENCES search.public_filter_registration(partition_no,id),
   FOREIGN KEY (partition_no,bootstrap) REFERENCES semantic.public_filter_bootstrap(partition_no,bootstrap)

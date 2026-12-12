@@ -56,12 +56,21 @@ export type PublicSemanticPageMetadata = {
   independentSubject: boolean;
 };
 
-export type SelectedPageSnapshot = {
+/** Internal opening witness for one guard only. Never place it on SelectedContext,
+ * a wire object, a page cache or an authorization handle. */
+export type SelectedPageEvidence = Readonly<{
+  realmId: string;
+  contextId: string;
+  headRevisionId: string;
+  realmVersion: string;
+  subjectId: string;
+  publicationId: string | null;
+}>;
+
+export type SelectedPageSnapshot = Readonly<{
   context: SelectedContext;
-  realm: { realmId: string; contextId: string; headRevisionId: string; title: string };
-  publication: { publicationId: string } | null;
-  subject: string;
-};
+  evidence: SelectedPageEvidence;
+}>;
 
 export type PageWireResult = {
   status: number;

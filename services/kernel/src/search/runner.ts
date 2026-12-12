@@ -809,24 +809,25 @@ export function startDiscoveryIndexing(options: {
     if (readiness) throw readiness;
   };
   let retirementFirst = false;
-  const retireOne = async (turn: SearchTurn) => {
+  const retireOne = async (turn: SearchTurn, scheduled: boolean) => {
     const generations = await discoveryGenerations(options.pool, options.prefix);
     const retiring = generations.filter((row) => row.state === 'retiring' && !row.bookRetained);
     const target = retiring.find((row) => row.generation > lastRetirement) ?? retiring[0];
     if (!target) return;
     lastRetirement = target.generation;
-    await retireDiscovery(
-      options.pool,
-      search,
-      target,
-      generations.find((row) => row.state === 'active'),
-      turn,
-    );
+    const active = generations.find((row) => row.state === 'active');
+    // Do not accelerate a configured schedule, a rebuild or competing retirements.
+    const canDrain =
+      scheduled && options.intervalMs === undefined && generations.length === 2 && active
+        ? () => !paused && !stopped
+        : undefined;
+    await retireDiscovery(options.pool, search, target, active, turn, canDrain);
   };
-  const step = async (turn: SearchTurn) => {
+  const step = async (turn: SearchTurn, scheduled: boolean) => {
     if (stopped || paused) return;
     // Neither a broken producer nor a slow retired copy owns every future turn's first budget.
-    const work = retirementFirst ? [retireOne, maintain] : [maintain, retireOne];
+    const retire = (current: SearchTurn) => retireOne(current, scheduled);
+    const work = retirementFirst ? [retire, maintain] : [maintain, retire];
     retirementFirst = !retirementFirst;
     const failures: unknown[] = [];
     for (const next of work) {
@@ -840,9 +841,9 @@ export function startDiscoveryIndexing(options: {
     }
     if (failures.length) throw failures[0];
   };
-  const refresh = (context?: SearchTurnContext) => {
+  const runTurn = (context?: SearchTurnContext, scheduled = false) => {
     if (stopped) return Promise.resolve();
-    const { queued, result } = queueSearchTurn(running, context, lifetime.signal, step);
+    const { queued, result } = queueSearchTurn(running, context, lifetime.signal, (turn) => step(turn, scheduled));
     running = queued.catch((error) => {
       delay = options.intervalMs ?? 100;
       if (!stopped)
@@ -857,13 +858,13 @@ export function startDiscoveryIndexing(options: {
     if (stopped || paused || timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
-      void refresh().catch(() => undefined);
+      void runTurn(undefined, true).catch(() => undefined);
       void running.then(() => schedule(delay));
     }, waitMs);
   };
   schedule(0);
   return {
-    refresh,
+    refresh: (context?: SearchTurnContext) => runTurn(context),
     pause() {
       paused = true;
       resumeAfter = undefined;
@@ -918,12 +919,55 @@ function retirementFailure(error: unknown): Error {
   return error instanceof Error ? error : new Error('Discovery retirement session became uncertain');
 }
 
-async function retireDiscovery(
+const discoveryRetirementDue = `SELECT (activated_at IS NULL OR EXISTS (
+    SELECT 1 FROM search.discovery_generation a WHERE a.partition_no=0 AND a.prefix=$1
+      AND a.generation=$3 AND a.state='active' AND a.activated_at < clock_timestamp()-interval '15 minutes'
+  )) AS due FROM search.discovery_generation
+  WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='retiring'
+    AND index_uuid=$4 AND incarnation=$5::uuid
+    AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)`;
+
+const RETIREMENT_PAGE_SIZE = 100;
+const RETIREMENT_PAGES_PER_TURN = 24;
+const RETIREMENT_DISPATCH_MS = 100;
+type RetirementPage = {
+  size: number;
+  removed: number;
+  mixed: { route: number; id: string; kind: string }[] | null;
+};
+
+// A page containing any Account keeps the ordered Access path in full. A concurrent
+// placement change or a busy generation cannot produce an empty-page observation.
+const retireDiscoveryLocators = `WITH admitted AS MATERIALIZED (
+    ${discoveryRetirementDue} FOR SHARE SKIP LOCKED
+  ), page AS MATERIALIZED (
+    SELECT route,source_id,kind FROM search.discovery_copy
+    WHERE prefix=$1 AND generation=$2
+    ORDER BY route,source_id,kind LIMIT ${RETIREMENT_PAGE_SIZE}
+  ), removed AS (
+    DELETE FROM search.discovery_copy c USING page p
+    WHERE c.prefix=$1 AND c.generation=$2 AND c.kind<>'account'
+      AND (c.route,c.source_id,c.kind)=(p.route,p.source_id,p.kind)
+      AND (SELECT due FROM admitted)
+      AND NOT EXISTS (SELECT FROM page WHERE kind='account')
+    RETURNING 1
+  )
+  SELECT (SELECT count(*)::integer FROM page) AS size,
+         (SELECT count(*)::integer FROM removed) AS removed,
+         CASE WHEN EXISTS (SELECT FROM page WHERE kind='account') THEN (
+           SELECT json_agg(json_build_object('route',route,'id',source_id,'kind',kind)
+                           ORDER BY route,source_id,kind) FROM page
+         ) END AS mixed
+  FROM admitted WHERE due`;
+
+/** Internal worker step. Even a complete last page needs another, fresh empty observation. */
+export async function retireDiscovery(
   pool: Pool,
   search: OpenSearch,
   target: DiscoveryGeneration,
   active: DiscoveryGeneration | undefined,
   parent: SearchTurn,
+  canDrain?: () => boolean,
 ) {
   const turn = admitSearchTurn({
     deadline: Math.min(parent.deadline, Date.now() + DISCOVERY_RETIREMENT_MS),
@@ -935,71 +979,72 @@ async function retireDiscovery(
       if (!target.uuid || !target.incarnation)
         throw new SearchUnavailableError('Discovery retirement identity is unavailable');
       const index = discoveryIndexName(target.prefix, target.generation);
+      const coordinates = [target.prefix, target.generation, active?.generation ?? null, target.uuid, target.incarnation];
       const due = async (client: PoolClient) =>
-        (
-          await client.query<{ due: boolean }>(
-            `SELECT (activated_at IS NULL OR EXISTS (
-               SELECT 1 FROM search.discovery_generation a WHERE a.partition_no=0 AND a.prefix=$1
-                 AND a.generation=$3 AND a.state='active' AND a.activated_at < clock_timestamp()-interval '15 minutes'
-             )) AS due FROM search.discovery_generation
-             WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='retiring'
-               AND index_uuid=$4 AND incarnation=$5::uuid
-               AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)`,
-            [target.prefix, target.generation, active?.generation ?? null, target.uuid, target.incarnation],
-          )
-        ).rows[0]?.due === true;
-      const gone = await withSearchConnection(pool, async (client) => {
-        // Grace-period ticks need only one bounded read, without taking writer custody.
-        if (!(await due(client))) return false;
-        const lock = await client.query<{ locked: boolean }>(
-          'SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked',
-          [index],
-        );
-        if (lock.rows[0]?.locked !== true) return false;
-        try {
-          // Recheck grace, state and the captured identity while holding physical-target custody.
-          if (!(await due(client))) return false;
-          const physical = await readDiscoveryPhysicalIdentity(search, index);
-          // A different UUID proves the old copy gone. An unchanged UUID with changed metadata does not.
-          if (physical?.uuid === target.uuid) {
-            if (physical.incarnation !== target.incarnation)
-              throw new SearchUnavailableError('Discovery retirement physical incarnation changed');
-            try {
-              const deleted = await search.request<{ acknowledged?: boolean }>('DELETE', `/${index}`);
-              if (deleted.status !== 404 && (deleted.status !== 200 || deleted.body?.acknowledged !== true))
-                throw new SearchUnavailableError('Discovery retirement deletion is unconfirmed');
-            } catch (error) {
-              if (!(error instanceof OpenSearchError && error.status === 404)) throw error;
-            }
-            if ((await readDiscoveryPhysicalIdentity(search, index))?.uuid === target.uuid)
-              throw new SearchUnavailableError('Discovery retirement physical copy remains');
-          }
-          return true;
-        } finally {
+        (await client.query<{ due: boolean }>(discoveryRetirementDue, coordinates)).rows[0]?.due === true;
+      const dispatchBefore = Math.min(turn.deadline, Date.now() + RETIREMENT_DISPATCH_MS);
+      const reclaim = () =>
+        withSearchConnection(pool, async (client) => {
+          // Grace-period ticks need only one bounded read, without taking writer custody.
+          if (!(await due(client))) return;
+          const lock = await client.query<{ locked: boolean }>(
+            'SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked',
+            [index],
+          );
+          if (lock.rows[0]?.locked !== true) return;
           try {
-            const unlocked = await client.query<{ unlocked: boolean }>(
-              'SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked',
-              [index],
-            );
-            if (unlocked.rows[0]?.unlocked !== true) throw new Error('Discovery retirement lock was not held');
-          } catch (error) {
-            discardConnection(client, retirementFailure(error));
-            throw error;
+            // Recheck grace, state and the captured identity while holding physical-target custody.
+            if (!(await due(client))) return;
+            const physical = await readDiscoveryPhysicalIdentity(search, index);
+            // A different UUID proves the old copy gone. An unchanged UUID with changed metadata does not.
+            if (physical?.uuid === target.uuid) {
+              if (physical.incarnation !== target.incarnation)
+                throw new SearchUnavailableError('Discovery retirement physical incarnation changed');
+              try {
+                const deleted = await search.request<{ acknowledged?: boolean }>('DELETE', `/${index}`);
+                if (deleted.status !== 404 && (deleted.status !== 200 || deleted.body?.acknowledged !== true))
+                  throw new SearchUnavailableError('Discovery retirement deletion is unconfirmed');
+              } catch (error) {
+                if (!(error instanceof OpenSearchError && error.status === 404)) throw error;
+              }
+              if ((await readDiscoveryPhysicalIdentity(search, index))?.uuid === target.uuid)
+                throw new SearchUnavailableError('Discovery retirement physical copy remains');
+            }
+            // Finish the autocommit statement before releasing physical writer custody.
+            return (await client.query<RetirementPage>(retireDiscoveryLocators, coordinates)).rows[0];
+          } finally {
+            try {
+              const unlocked = await client.query<{ unlocked: boolean }>(
+                'SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked',
+                [index],
+              );
+              if (unlocked.rows[0]?.unlocked !== true) throw new Error('Discovery retirement lock was not held');
+            } catch (error) {
+              discardConnection(client, retirementFailure(error));
+              throw error;
+            }
           }
+        });
+      let page = await reclaim();
+      if (!page) return;
+      if (page.mixed === null && page.size > 0) {
+        for (let pages = 1; ; pages++) {
+          if (page.removed !== page.size) throw new SearchUnavailableError('Discovery retirement locator page changed');
+          if (
+            page.size !== RETIREMENT_PAGE_SIZE ||
+            pages >= RETIREMENT_PAGES_PER_TURN ||
+            !canDrain?.() ||
+            Date.now() >= dispatchBefore
+          )
+            return;
+          // A new checkout, generation lock and physical observation for every page.
+          // Mixed and terminal pages wait for the next ordinary turn.
+          page = await reclaim();
+          if (!page || page.mixed !== null || page.size === 0) return;
         }
-      });
-      if (!gone) return;
-      // Reclaim a bounded locator page only after physical deletion. Late items still resolve through Access.
-      const copies = await withSearchConnection(
-        pool,
-        async (client) =>
-          (
-            await client.query<{ route: number; id: string; kind: string }>(
-              `SELECT route,source_id::text AS id,kind FROM search.discovery_copy WHERE prefix=$1 AND generation=$2 ORDER BY route,source_id,kind LIMIT 100`,
-              [target.prefix, target.generation],
-            )
-          ).rows,
-      );
+      }
+      // Release the session and lock before Access can acquire its own connection.
+      const copies = page.mixed ?? [];
       for (const copy of copies) {
         if (copy.kind === 'account') {
           const status = await withSearchConnection(pool, (client) => readErasureStatus(client, copy.id));

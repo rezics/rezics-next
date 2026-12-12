@@ -48,18 +48,7 @@ export function createNativePagePorts(): PageApplicationPorts {
     semantic: createNativePageSemanticPort(),
     selected: Object.freeze({
       async selectPage(execution: PageExecution, realmId: string, subject: string): Promise<SelectedPageSnapshot> {
-        const selected = await selectNativePage(selectedAuthority(execution), realmId, subject);
-        return {
-          context: selected.context,
-          realm: {
-            realmId: selected.realm.realmId,
-            contextId: selected.realm.contextId,
-            headRevisionId: selected.realm.headRevisionId,
-            title: selected.realm.title,
-          },
-          publication: selected.publication ? { publicationId: selected.publication.publicationId } : null,
-          subject: selected.subject,
-        };
+        return selectNativePage(selectedAuthority(execution), realmId, subject);
       },
       async guardSelectedPage(execution: PageExecution, selected: SelectedPageSnapshot): Promise<void> {
         await guardNativePage(selectedAuthority(execution), selected);

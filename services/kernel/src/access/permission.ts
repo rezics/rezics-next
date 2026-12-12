@@ -86,6 +86,7 @@ import timeRead from './permission-time.sql';
 import timeEmptyInverse from './permission-time-empty-inverse.sql';
 import permissionRead from './permission-check.sql';
 import anonymousPermissionRead from './permission-check-anonymous.sql';
+import discussionPermissionRead from './permission-discussion-read.sql';
 import governanceReachCandidatesRead from './governance-reach-candidates.sql';
 import {
   setGovernanceReach,
@@ -644,6 +645,26 @@ async function checkPreparedPermission(
     // Without a candidate lookup this is the first ACL read. Preserve source
     // unavailability on this same checkout when the ACL query cannot run.
     const source = !facts.anonymous && !facts.roles.length ? permissionReadTransport(client) : client;
+    // The inverse has already been read. Only this direct actor and active accounts can
+    // supply grant keys. The current snapshot still decides all three grant operands.
+    const discussionPoint =
+      (action === 'post:read' || action === 'thread:read') &&
+      actor.kind === 'account' &&
+      actor.requestedBy === null &&
+      time !== undefined &&
+      !facts.anonymous &&
+      facts.principalId === null &&
+      facts.assignmentRequestId === null &&
+      facts.roles.length === 0 &&
+      !facts.ownAccount &&
+      !formula.input.include_global &&
+      !isPlatformResource(resource) &&
+      !facts.grantRoles.includes('semantic.subject.classification_ballot_standing') &&
+      !page &&
+      !includeExplicit &&
+      !facts.work &&
+      !compiledPermissionChecks.getStore() &&
+      !hasLiveCommandTransaction(client);
     // Repeated singleton Subject reads share PostgreSQL's parsed statement on the physical
     // connection. Parameters and result evidence still belong to this authorization attempt.
     const subjectPlan =
@@ -653,8 +674,17 @@ async function checkPreparedPermission(
       !page &&
       !facts.work &&
       !includeExplicit;
-    const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, () =>
-      compiledPermissionChecks.getStore()
+    const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, () => {
+      if (discussionPoint)
+        return discussionPermissionRead.run(
+          preparedStatementClient(
+            source,
+            discussionPermissionRead['~standard'].query.text,
+            'access_discussion_point_v1',
+          ),
+          formula.input,
+        );
+      return compiledPermissionChecks.getStore()
         ? nativeSourceQuery(
             source,
             permissionRead,
@@ -662,8 +692,8 @@ async function checkPreparedPermission(
             'compiled',
             subjectPlan ? 'subject-read-permission' : undefined,
           )
-        : readFormula(source, formula.input),
-    );
+        : readFormula(source, formula.input);
+    });
     if (
       !stillValid() ||
       rows.length !== ids.length ||

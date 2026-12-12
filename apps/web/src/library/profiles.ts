@@ -212,6 +212,13 @@ export function libraryUnitPresentation(
   locale: string,
 ): LibraryUnitPresentation | undefined {
   const unit = currentThenLegacy(release, type, (profile) => index(profile).units.get(mode)?.get(unitId));
+  return localizedUnitPresentation(unit, locale);
+}
+
+export function localizedUnitPresentation(
+  unit: Pick<LibraryProgressUnit, 'labels' | 'countForms' | 'dimension'> | undefined,
+  locale: string,
+): LibraryUnitPresentation | undefined {
   if (!unit) return undefined;
   const label = localizedLibraryLabel(unit.labels, locale);
   const labelLanguage = label?.lang;

@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 
 const roots = [
@@ -12,6 +13,19 @@ const roots = [
 ] as const;
 
 const groups = {
+  myRealmsNavigation: /\/community\/my-realms-navigation\.ts(?:\?|$)/,
+  myRealmsLifetime: /\/community\/my-realms-lifetime\.ts(?:\?|$)/,
+  myRealmsViews: /\/community\/(?:my-realms-(?:caller|page|native)|my-realms-current\/[^/?]+)\.tsx?(?:\?|$)/,
+  myRealmsMembership: /\/community\/(?:realm-membership-lifetime|realm-membership-queries|realm-leave-recovery)\.tsx?(?:\?|$)/,
+  sessionBrowserState: /\/session\/browser-state\.ts(?:\?|$)/,
+  threadComposer: /\/threads\/composer\.tsx(?:\?|$)/,
+  writePrompts: /\/threads\/write-prompts\.tsx(?:\?|$)/,
+  portableWriting: /\/threads\/portable-writing(?:-controls|-preview)?\.tsx?(?:\?|$)/,
+  writingMarkdown: /\/packages\/document\/src\/markdown\.ts(?:\?|$)/,
+  markdownParser: /\/(?:markdown-it|prosemirror-markdown)\//,
+  slider: /\/@base-ui\/react\/slider\//,
+  catalogueReaders: /\/features\/catalogue\/[^/]+-reader\//,
+  graphBrowser: /\/features\/pages\/graph-browser\//,
   presentationEditor: /\/features\/pages\/curate-view-editor\.tsx$/,
   candidateReview: /\/subject\/candidate-review\.tsx$/,
   privateDocument: /\/knowledge\/private-page\.tsx$/,
@@ -20,6 +34,12 @@ const groups = {
   tiptap: /\/@tiptap\//,
   editor: /\/(@tiptap|prosemirror-[^/]+|packages\/editor)\//,
   typebox: /\/typebox\//,
+  typeScriptParser: /\/typebox\/build\/type\/script\//,
+  typeActions: /\/typebox\/build\/type\/(?:action|extends|engine)\//,
+  typeConstructors: /\/typebox\/build\/type\/types\//,
+  typeValue: /\/typebox\/build\/value\//,
+  typeSchema: /\/typebox\/build\/schema\//,
+  publishedDocument: /\/packages\/document\/src\/published-schema\.ts$/,
   document: /\/packages\/document\/src\//,
   rating: /\/kernel\/rating\/question-management-schemas\.ts$/,
   elysia: /\/elysia\//,
@@ -39,6 +59,7 @@ export function startupGraph(): Plugin {
     enforce: 'post',
     generateBundle(_options, bundle) {
       if (this.environment.name !== 'client') return;
+      const compressed = new Map<string, number>();
       for (const entry of Object.values(bundle)) {
         if (entry.type !== 'chunk') continue;
         const root = entry.isEntry
@@ -48,11 +69,15 @@ export function startupGraph(): Plugin {
         const files = new Set([entry.fileName]);
         const importers = new Set<string>();
         let bytes = 0;
+        let gzip6 = 0;
         const modules: Record<string, number> = {};
         for (const file of files) {
           const chunk = bundle[file];
           if (chunk?.type !== 'chunk') continue;
           bytes += Buffer.byteLength(chunk.code);
+          const size = compressed.get(file) ?? gzipSync(chunk.code, { level: 6 }).byteLength;
+          compressed.set(file, size);
+          gzip6 += size;
           for (const dependency of chunk.imports) files.add(dependency);
           for (const [id, part] of Object.entries(chunk.modules)) {
             if (root === 'entry' && part.renderedLength) {
@@ -75,7 +100,7 @@ export function startupGraph(): Plugin {
         if (importers.size) console.info('search-startup-importers', JSON.stringify([...importers].sort()));
         console.info(
           'search-startup-graph',
-          JSON.stringify({ root, name: entry.fileName, files: files.size, bytes, modules }),
+          JSON.stringify({ root, name: entry.fileName, files: files.size, bytes, gzip6, modules }),
         );
       }
     },

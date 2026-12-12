@@ -209,6 +209,14 @@ files to object storage under their content digest and replaces the index only a
 The replacement uses the original index's HTTP ETag in R2's conditional `If-Match` header. A failed or stale
 publication leaves the current index public. A request never starts a scan.
 
+The single index admits at most 50,000 distinct shard keys. A feed or segment
+keeps at most one additional key while a cursor restart can still discard its
+prefix. A restart discards that key with the prefix. Once a walk completes,
+the first excess distinct key stops assembly. The previous index stays public.
+Duplicate keys occupy one entry with the last observed upload time. This
+[assembly limit](development/performance/launch-costs.md#sitemap-assembly)
+does not bound the number of source pages, provisional uploads or segments.
+
 The export detects a stalled feed by item order, not by cursor tokens.
 
 A page's `lastmod` is its separate public publication metadata for the last meaningful change to what the page

@@ -25,7 +25,12 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { accessRoot } from '../access/derived-access.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { partitionReadClient, partitionReadClients, withBoundedIndependentReads } from '../database/pool.ts';
+import {
+  hasQueryAccounting,
+  partitionReadClient,
+  partitionReadClients,
+  withBoundedIndependentReads,
+} from '../database/pool.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartitions, readPartition } from '../partition/partition.ts';
@@ -85,6 +90,7 @@ import {
 import {
   currentRelationFacts,
   currentRelationKey,
+  publicBookHolders,
   readGlobalRelationPreviews,
   type CurrentRelationCandidate,
   type GlobalRelationPreview,
@@ -1648,6 +1654,8 @@ async function readSubjectNative(
         !summaries.observeMissingCheckpoint
           ? LINKS_CONSUMER
           : undefined;
+      const mayObserveCompact = summaries.batchPrimary && linkConsumer && !readsPrivateStatements() &&
+        !currentReadSnapshot(pool) && !hasQueryAccounting(pool);
       async function readPreflightOn(
         client: PoolClient,
         observed?: SubjectDetailIdentity,
@@ -1727,6 +1735,13 @@ async function readSubjectNative(
                   extensionDigest: identity.globalExtensionDigest,
                   extensionHead: identity.globalExtensionHead,
                 };
+          if (
+            !holderRows && mayObserveCompact && identity.anchorLinksCovered &&
+            !birthKeyword && identity.revision === 1 && securityRevision === 0n
+          ) {
+            const single = await publicBookHolders.load(client, [{ ordinal: 0, subject_id: subjectId }]);
+            holderRows = single.get(0) ?? [];
+          }
           const snapshot = await readCurrentOn(
             client,
             initialAuthorize,
@@ -1861,11 +1876,15 @@ async function readSubjectNative(
               terminal ? 'merged-member' : 'subject',
             );
           const scalars = properties.filter((property) => !isRelationProperty(release, property));
-          const scalarViews = await (readScalars
-            ? readScalars(subjectId, scalars)
-            : propertySlotViews(client, subjectId, scalars, context, defaults));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
+          const compact =
+            publicGlobal && holderRows && summaries.batchPrimary && !birthKeyword
+              ? publicBookHolders.properties(client, holderRows, subjectId, scalars, relations)
+              : undefined;
+          const scalarViews = compact?.views ?? (await (readScalars
+            ? readScalars(subjectId, scalars)
+            : propertySlotViews(client, subjectId, scalars, context, defaults)));
           // A Context preview normally runs the ordered override merge for each
           // property and, for an account, an additional private listing. Only a
           // negative answer on this same holder snapshot can elide those reads.
@@ -1889,7 +1908,7 @@ async function readSubjectNative(
           const previewsNeeded = contextSources
             ? relations.filter((property) => contextSources.has(property))
             : relations;
-          const globalRows = previewsNeeded.length
+          const globalRows = compact?.previews ?? (previewsNeeded.length
             ? await readGlobalRelationPreviews(client, {
                 route,
                 subject_id: subjectId,
@@ -1902,7 +1921,7 @@ async function readSubjectNative(
                   relations.length * 13 <= 500,
                 ),
               })
-            : [];
+            : []);
           if (
             birthKeyword &&
             globalRows.length &&

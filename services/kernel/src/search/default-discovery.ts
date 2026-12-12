@@ -1083,7 +1083,7 @@ export function createDefaultDiscoverySearch(
     const current = await readAccountDiscoverySummaries(
       { ...config, actor: { kind: 'anonymous' }, deadline: context.deadline },
       accounts.map((hit) => hit.key.id),
-      { languages: context.languages ?? ['en'], context: accountContext },
+      { languages: context.languages ?? ['en'], context: accountContext, coLocatedHomes: true },
     );
     if (accounts.some((hit) => !isDeepStrictEqual(hit.summary.value, current.get(hit.key.id))))
       throw new ProblemError('search_restart_required');

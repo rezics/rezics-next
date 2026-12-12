@@ -1,0 +1,15 @@
+case,other_vote_B,history_B,peak_GB,remaining_GB,room_B_per_pair
+native_receipt_only,336.0,0,924.137,-44.528,-101.2002
+native_five_only,973.0,0,1204.417,-324.808,-738.2002
+native_spread,1207.0,0,1307.377,-427.768,-972.2002
+hot_full_coordinates,181.8914,48,877.45,2.16,4.9085
+hot,165.6272,48,870.293,9.316,21.1726
+twenty_each,177.6889,48,875.6,4.009,9.111
+spread_general,200.7576,48,885.751,-6.141,-13.9578
+spread_units,196.7576,48,883.991,-4.381,-9.9578
+spread_single_full_coordinates,207.0066,48,888.5,-8.891,-20.2068
+spread_single,183.5699,48,878.188,1.421,3.23
+spread_single_escape_15pct,187.1699,48,879.772,-0.163,-0.37
+spread_switch_back,186.9745,48,879.686,-0.077,-0.1747
+spread_unchanged,188.6795,48,880.436,-0.827,-1.8797
+spread_cleared,191.3636,48,881.617,-2.008,-4.5638

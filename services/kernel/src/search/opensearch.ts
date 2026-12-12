@@ -28,6 +28,8 @@ export type SearchRequestOptions = {
 export type OpenSearch = {
   /** The app's OpenSearch distribution checks each shard and the current index within one Book PIT request. */
   boundBookPit?: true;
+  /** Single-node native reader comparison. Each serving claim still owns its own observation. */
+  discoveryReaderLease?: true;
   request<T = unknown>(
     method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
     path: string,
@@ -211,6 +213,7 @@ export function createOpenSearch(
   url: string,
   options: {
     boundBookPit?: true;
+    discoveryReaderLease?: true;
     timeoutMs?: number;
     /** Internal tests may only lower the hard ceiling. */ maxResponseBytes?: number;
   } = {},
@@ -346,6 +349,7 @@ export function createOpenSearch(
 
   return {
     ...(options.boundBookPit && { boundBookPit: options.boundBookPit }),
+    ...(options.discoveryReaderLease && { discoveryReaderLease: options.discoveryReaderLease }),
     async verifyRefreshedSource(proof, requestOptions) {
       const { status } = await send(
         'GET',

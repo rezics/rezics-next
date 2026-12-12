@@ -1,6 +1,7 @@
 import type { SelectedContext } from '@rezics/composition';
-import { readRealm, type RealmDependencies, type RealmView } from '../community/realm.ts';
-import { readPublication, type PublicationHead } from '../community/publication.ts';
+import type { RealmDependencies } from '../community/realm.ts';
+import { readPagePublication } from '../community/publication.ts';
+import type { SelectedPageEvidence, SelectedPageSnapshot } from './page-contract.ts';
 import type { CommunityAmbient } from '../community/index.ts';
 import { deadlineClient } from '../access/authenticate.ts';
 import { ProblemError } from '../http/problem.ts';
@@ -16,12 +17,6 @@ type Authority = {
   deadline: number;
   run<T>(work: () => Promise<T>): Promise<T>;
   record(component: SessionComponent): void;
-};
-export type SelectedPage = {
-  context: SelectedContext;
-  realm: RealmView & { contextId: string };
-  publication: PublicationHead | null;
-  subject: string;
 };
 const unavailable = () => new ProblemError('dependency_unavailable', { headers: { 'retry-after': '1' } });
 
@@ -43,48 +38,66 @@ async function contextAuthority(authority: Authority, id: string): Promise<void>
   authority.record(current.component);
 }
 
-/** Native owner reads retain denial, ban, deadline and lifecycle semantics. Only a real null publication falls back. */
-export async function selectPage(authority: Authority, realmId: string, subject: string): Promise<SelectedPage> {
+async function observeSelection(authority: Authority, realmId: string, subjectId: string) {
+  const result = await readPagePublication(authority.deps, realmId, subjectId, {
+    actor: authority.actor,
+    deadline: authority.deadline,
+  });
+  if (result.state === 'concealed') throw new ProblemError('not_found');
+  if (result.state === 'changed') return null;
+  const { binding, publication } = result;
+  if (
+    binding.contextId === null ||
+    binding.realmId !== realmId ||
+    binding.subjectId !== subjectId ||
+    binding.publicationId !== (publication?.publicationId ?? null)
+  )
+    throw unavailable();
+  const evidence: SelectedPageEvidence = Object.freeze({
+    realmId,
+    contextId: binding.contextId,
+    headRevisionId: binding.realmHead,
+    realmVersion: binding.realmVersion,
+    subjectId,
+    publicationId: binding.publicationId,
+  });
+  return { evidence, title: result.title };
+}
+
+/** Only a verified empty slot on a readable Realm can select Global. */
+export async function selectPage(
+  authority: Authority,
+  realmId: string,
+  subject: string,
+): Promise<SelectedPageSnapshot> {
   return authority.run(async () => {
-    const realm = await readRealm(authority.deps, authority.actor, realmId, { deadline: authority.deadline });
-    if (!realm || realm.contextId === null) throw new ProblemError('not_found');
-    const publication = await readPublication(authority.deps, realmId, subject, {
-      actor: authority.actor,
-      deadline: authority.deadline,
-    });
+    const selected = await observeSelection(authority, realmId, subject);
+    if (!selected) throw unavailable();
+    const { evidence, title } = selected;
     const context: SelectedContext =
-      publication === null
+      evidence.publicationId === null
         ? { id: GLOBAL_CONTEXT, population: { kind: 'global' } }
-        : { id: realm.contextId, population: { kind: 'realm', id: realm.realmId, title: realm.title } };
+        : { id: evidence.contextId, population: { kind: 'realm', id: realmId, title } };
     await contextAuthority(authority, context.id);
-    return { context, realm: { ...realm, contextId: realm.contextId }, publication, subject };
+    return Object.freeze({ context, evidence });
   });
 }
 
-/** Publication and protected-ban authority can change without changing the Realm head. Discard every old leaf. */
-export async function guardSelectedPage(
-  authority: Authority,
-  selected: {
-    context: { id: string };
-    realm: { realmId: string; contextId: string; headRevisionId: string };
-    publication: { publicationId: string } | null;
-    subject: string;
-  },
-): Promise<void> {
+/** Keep a fresh closing read. The original version detects removal followed
+ * by restoration even when the revision, Context and publication are unchanged. */
+export async function guardSelectedPage(authority: Authority, selected: SelectedPageSnapshot): Promise<void> {
   await authority.run(async () => {
-    const realm = await readRealm(authority.deps, authority.actor, selected.realm.realmId, {
-      deadline: authority.deadline,
-    });
-    if (!realm || realm.contextId === null) throw new ProblemError('not_found');
-    const publication = await readPublication(authority.deps, realm.realmId, selected.subject, {
-      actor: authority.actor,
-      deadline: authority.deadline,
-    });
+    const expected = selected.evidence;
+    const current = await observeSelection(authority, expected.realmId, expected.subjectId);
     await contextAuthority(authority, selected.context.id);
     if (
-      realm.contextId !== selected.realm.contextId ||
-      realm.headRevisionId !== selected.realm.headRevisionId ||
-      publication?.publicationId !== selected.publication?.publicationId
+      !current ||
+      current.evidence.realmId !== expected.realmId ||
+      current.evidence.subjectId !== expected.subjectId ||
+      current.evidence.contextId !== expected.contextId ||
+      current.evidence.headRevisionId !== expected.headRevisionId ||
+      current.evidence.realmVersion !== expected.realmVersion ||
+      current.evidence.publicationId !== expected.publicationId
     )
       throw unavailable();
   });

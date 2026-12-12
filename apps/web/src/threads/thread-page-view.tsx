@@ -37,6 +37,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import {
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -44,6 +45,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -286,6 +288,23 @@ type ActiveThreadRefresh = {
   retire(): void;
 };
 
+function samePostIds(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+// The parent connects the caller in a layout effect. A new private window has no local drafts
+// to preserve until its first disclosure. Once mounted, keep the existing redaction path on loss.
+function ThreadReadingWindow({
+  connecting,
+  ...reading
+}: ComponentProps<typeof ThreadReading> & { connecting: boolean }) {
+  const disclosed = useRef(false);
+  useLayoutEffect(() => {
+    if (reading.pageCurrent) disclosed.current = true;
+  }, [reading.pageCurrent]);
+  return connecting && !disclosed.current ? null : <ThreadReading {...reading} />;
+}
+
 export function ThreadPage() {
   const loadedPage = Route.useLoaderData();
   const [refreshed, setRefreshed] = useState<{
@@ -294,7 +313,6 @@ export function ThreadPage() {
     page: ThreadReadingPage;
     admission: ThreadPageAdmission;
   }>();
-  const [postIds, setPostIds] = useState(() => loadedPage.posts.posts.map((post) => post.id));
   const { state: session, subject } = useSession();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -390,6 +408,25 @@ export function ThreadPage() {
     void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [activeAdmission.id, rereadForSession, routeLoading, router]);
   const page = activePage;
+  // Both personal and favorite reads need this window's ordered targets on their very first render.
+  const pageIds = useMemo(
+    () => page.posts.posts.map((post) => post.id),
+    [page.posts.posts, activeAdmission.id],
+  );
+  const [localPosts, setLocalPosts] = useState<{ source: string[]; ids: string[] }>();
+  const postIds = localPosts?.source === pageIds ? localPosts.ids : pageIds;
+  // Only a local change such as an appended reply can supersede the loader's list for this page.
+  const receivePostIds = useCallback(
+    (ids: string[]) => {
+      if (!caller || !callbackTicket || !caller.isEffectTicketCurrent(callbackTicket)) return;
+      setLocalPosts((previous) => {
+        if (samePostIds(pageIds, ids)) return undefined;
+        if (previous?.source === pageIds && samePostIds(previous.ids, ids)) return previous;
+        return { source: pageIds, ids };
+      });
+    },
+    [caller, callbackTicket, pageIds],
+  );
   const readReviewVotes = needsThreadReviewVotes(page);
   const personalOptions = useMemo(
     () => threadPersonalQuery(id, cursor, postIds, { readReviewVotes }),
@@ -496,10 +533,6 @@ export function ThreadPage() {
       if (currentRead.current.operation) retireObsoleteOperation(currentRead.current.operation);
     };
   }, []);
-  useEffect(() => {
-    if (isCallbackCurrent()) setPostIds(page.posts.posts.map((post) => post.id));
-  }, [page.posts, callbackRevision, caller?.connectionTicket]);
-
   const restoredLocation = useRef<string | undefined>(undefined);
   useEffect(() => {
     const visit = JSON.stringify([location.state.__TSR_key, location.href]);
@@ -719,8 +752,17 @@ export function ThreadPage() {
           visitKey={callbackRevision}
           isCurrent={isCallbackCurrent}
         >
-          <ThreadReading
+          <ThreadReadingWindow
             key={JSON.stringify([id, cursor, post])}
+            connecting={
+              (cursor !== undefined || post !== undefined) &&
+              currentPageUnavailable &&
+              activeAdmission.identity.credentialMode === 'session' &&
+              session === 'signed-in' &&
+              !!subject &&
+              page.viewerId === subject &&
+              caller?.awaitsFirstConnection() === true
+            }
             page={page}
             readAuthority={readScope}
             historyReadAuthority={historyReadAuthority}
@@ -802,7 +844,7 @@ export function ThreadPage() {
             )}
             onMutation={refreshThreadQueries}
             onPageRefresh={(reason) => refreshThreadPage(false, reason)}
-            onPostIdsChange={setPostIds}
+            onPostIdsChange={receivePostIds}
           />
         </DiscussionPositionProvider>
       </ThreadFavoriteProvider>

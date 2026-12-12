@@ -1,0 +1,5 @@
+arm,window,period,http,errors,last_error_start,redirects,statements,checkouts,sql_ms,held_ms,slow_intervals,excess_ms,gap_p50,gap_p95,gap_p99
+flood,control,opening,144,42,8886.21,15,15729,6367,214348.11,216652.5,3,1646.48,383.432,1039.791,1039.791
+flood,control,later,1714,1,86917.21,171,215182,86595,374627.47,396843.15,0,0,,,
+bounded,control,opening,151,22,4347.88,15,18218,7341,133107.8,135223.85,2,1270.29,584.903,725.386,725.386
+bounded,control,later,1711,1,86917.88,171,214851,86445,258051.93,277265.98,0,0,,,

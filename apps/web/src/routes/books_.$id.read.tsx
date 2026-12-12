@@ -21,6 +21,7 @@ export const Route = createFileRoute('/books_/$id/read')({
   gcTime: 0,
   shouldReload: true,
   pendingMs: 0,
+  pendingMinMs: 0,
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps, abortController }) => {
     const data = { catalogueId: params.id, locale: getLocale(), search: deps };

@@ -9,6 +9,13 @@ Search policy. Native Account production does not grant query admission or certi
 `account-discovery-source.ts` exports:
 
 - `accountDiscoverySource(pool)` with the adopted `read`, `page` and generation-census `count` shapes below.
+  Its native `readHomes` takes at most 16 distinct homes and 100 exact keys. The owner reads
+  each requested home's position and write state even for an empty answer. The same statement
+  reads eligible Accounts and looks up each current spelling on its own claim home. A missing
+  or inactive owner fails the observation. An absent claim or a different claimant leaves the
+  Account eligible without that handle. Check the claim route independently on return.
+  Charge the requested keys, Account lookups, actual spelling homes and claim probes even
+  when one submission transports them all.
   The factory needs no route key or caller policy. Text contains only current displayName and an exact active
   current handle claim. Each source call uses one database snapshot, including its foreign-key claim probes.
 - `readAccountDiscoverySummaries(deps, ids, options?)`, using actual Semantic `SummaryReaderDependencies`,
@@ -16,6 +23,15 @@ Search policy. Native Account production does not grant query admission or certi
   revalidated after foreign hydration; an intervening change withholds the whole candidate. Classified
   unavailability of an optional owner omits that owner's avatar/verification fields. Unexpected errors and
   the overall request deadline still fail the read, and native Account revalidation must succeed.
+  Each context observation first checks the reciprocal agent link and any required verification receipt.
+  Only matching candidates enter identity resolution. Native Search can declare `coLocatedHomes` when
+  one physical pool serves all source and control homes. That declaration allows the identity owner to
+  collect up to 100 originals per observation across homes. The second collection, hydration, closing
+  observation and final Account read retain their separate checks. Other callers retain home-local reads.
+  Full native context can use the same bounded Account and claim query on either side of
+  foreign hydration. Retain both observations, including claim revisions for another claimant.
+  The verified-agent-only summary and callers with a separate work budget keep their existing
+  reads. Neither summary mechanism adds authority to a Search candidate.
 - `readAccountDiscoveryWitness(pool, partitions)` returns native `{epoch, revision, claimRevision}` heads for up to
   100 partitions, including empty/excluded populations. This remains a current writer witness; it does not bind
   a registered immutable whole-query capture. Its nonempty reads use the native reduction reader below.

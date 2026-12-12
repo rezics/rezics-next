@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createAccess } from '../../src/access/index.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { prepareSubjectThreadEntry, projectSubjectThreadCreateAdvice } from '../../src/content/subject-entry.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 
@@ -24,14 +25,14 @@ test('selected Board advice preserves sign-in, current denial and unavailable', 
   expect(projectSubjectThreadCreateAdvice(account, 'allowed', true)).toBe('allowed');
 });
 
-test('final selected Board observation withholds entry after its read authority changes', async () => {
+test('Global entry confirms a fresh publication policy even after an anonymous selection', async () => {
   const subjectId = newId(0x4567);
-  const boardId = newId(0x4321);
-  await db.admin.query(
-    `INSERT INTO content.board (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-     VALUES ($1, $2, $3, 'Selected Board', 'published', 1, $2)`,
-    [routeOf(boardId), boardId, subjectId],
+  const boardId = await readPublicationPolicy(
+    db.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
   );
+  if (!boardId) throw new Error('Missing Global discussion publication policy');
   const access = createAccess({
     actions: new Map([
       ['board:read', { anonymous: true }],
@@ -51,21 +52,34 @@ test('final selected Board observation withholds entry after its read authority 
     subject: {
       id: subjectId,
       label: null,
-      source: { partition: routeOf(subjectId)! >>> 4, epoch: 1, position: '1' },
+      source: { partition: partitionOf(routeOf(subjectId)!), epoch: 1, position: '1' },
     },
     place: { kind: 'global' as const, id: GLOBAL_CONTEXT },
     kind: 'discussion' as const,
   };
   const readContext = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 60_000 };
-  const selected = await prepareSubjectThreadEntry(dependencies, context, boardId, readContext);
+  const stable = await prepareSubjectThreadEntry(dependencies, context, readContext);
+  const confirmed = await stable.finish();
+  expect(confirmed.entry).toEqual(stable.initial);
+  expect(confirmed.entry).toMatchObject({ state: 'current', actions: { createThread: 'sign-in' } });
+  expect(confirmed.anchors).toHaveLength(6);
+  const revoked = await prepareSubjectThreadEntry(dependencies, context, readContext);
+  dependencies.access = createAccess({ actions: new Map([['board:read', { anonymous: false }]]) });
+  const denied = await revoked.finish();
+  expect(denied.entry).toMatchObject({ state: 'concealed' });
+  expect(denied.entry).not.toHaveProperty('policy');
+  expect(denied.entry).not.toHaveProperty('actions');
+  dependencies.access = access;
+  const selected = await prepareSubjectThreadEntry(dependencies, context, readContext);
   expect(selected.initial).toMatchObject({ state: 'current', actions: { createThread: 'sign-in' } });
 
   await db.admin.query(
-    "UPDATE content.board SET visibility = 'taken_down', security_revision = security_revision + 1 WHERE route = $1 AND board_id = $2",
+    'UPDATE content.publication_policy SET security_revision = security_revision + 1 WHERE route = $1 AND board_id = $2',
     [routeOf(boardId), boardId],
   );
   const final = await selected.finish();
-  expect(final.entry).toMatchObject({ state: 'concealed' });
-  expect(final.entry).not.toHaveProperty('board');
+  expect(final.entry).toMatchObject({ state: 'unavailable' });
+  expect(final.entry).not.toHaveProperty('policy');
+  expect(final.entry).not.toHaveProperty('actions');
   expect(final.anchors.length).toBeGreaterThan(0);
 });

@@ -123,9 +123,44 @@ function add(value: number, increment = 1): number {
   return next;
 }
 
-/** Native DBOS orchestration only. Each durable action is a bounded page
- * or prefix purge. Replaying DBOS checkpoints rebuilds cursors/counters;
- * source command receipts fence the commit-to-step-checkpoint crash window.
+// One checkpoint covers a bounded sequence of independently committed mechanical
+// commands. The cursor is private to the workflow. It never supplies permission.
+const CLEANUP_COMMANDS = 32;
+type CleanupCursor = Readonly<{
+  post: number;
+  after: { at: string; id: string } | null;
+  pending: readonly string[];
+}>;
+type CleanupBlock = Readonly<{
+  next: CleanupCursor;
+  purge: { postId: string; revisionId: string; mediaIds: string[] } | null;
+}>;
+
+function cleanupName(postId: string, cursor: CleanupCursor) {
+  const revision = cursor.pending[0];
+  if (revision !== undefined) return `media:${postId}:${revision}`;
+  return `revisions:${postId}:${cursor.after?.at ?? '-infinity'}:${cursor.after?.id ?? postId}`;
+}
+
+async function requireCleanupExecution() {
+  // Inside a registered step this is an exact SDK read, with no new checkpoint.
+  // Preserve the cancellation check between successive native commands.
+  const id = DBOS.workflowID;
+  const active = DBOS.stepStatus;
+  if (!id || !active) throw new Error('Author cleanup requires a live native step');
+  active.cancelSignal.throwIfAborted();
+  active.timeoutSignal?.throwIfAborted();
+  const status = await DBOS.getWorkflowStatus(id);
+  if (status?.workflowID !== id || status.status !== 'PENDING')
+    throw new Error('Author cleanup execution is no longer active');
+  active.cancelSignal.throwIfAborted();
+  active.timeoutSignal?.throwIfAborted();
+}
+
+/** Native DBOS orchestration only. Each checkpoint covers one logical page action,
+ * a bounded block of receipt-backed commands, or one prefix purge.
+ * DBOS restores the cursor and counters. Source command receipts cover a
+ * crash after native commit and before the SDK checkpoint.
  * Registration owns the sole worker launch and runs this on governance.
  */
 export async function runAuthorErasure(
@@ -299,52 +334,96 @@ export async function runAuthorErasure(
     }
   }
 
+  // A resumed workflow with old checkpoints must still consume each recorded
+  // revision/media result at its original function ID. New steps journal only
+  // the continuation. The underlying command names and receipts never change.
+  const grouped = committedPages > 0 && (await DBOS.patch('content.authorErase.cleanupCommands'));
+  const inline: NativeDurableStep = (_name, action) => action();
+  const checkpoint = grouped ? step : inline;
+  const command = grouped ? inline : step;
+
+  async function cleanupBlock(
+    postIds: readonly string[],
+    start: CleanupCursor,
+    attempt: { limit: number },
+  ): Promise<CleanupBlock> {
+    let next: CleanupCursor = start;
+    const limit = attempt.limit;
+    for (let used = 0; used < limit && next.post < postIds.length; used++) {
+      // A transient failure retries only the attempted prefix. Publish its
+      // cursor first so later commands get a fresh SDK retry allowance.
+      // A restarted executor can always reconstruct the block from receipts.
+      attempt.limit = used + 1;
+      if (grouped && used > 0) await requireCleanupExecution();
+      const current: CleanupCursor = next;
+      const postId = postIds[current.post]!;
+      const name = cleanupName(postId, current);
+      const revisionId = current.pending[0];
+      const following = { post: current.post + 1, after: null, pending: [] };
+      if (revisionId === undefined) {
+        const revisions = await command(name, () =>
+          cleanup(name, async (client) => ({
+            value: await nullErasedRevisionPage(client, {
+              route,
+              post_id: postId,
+              after_at: current.after?.at ?? '-infinity',
+              after_id: current.after?.id ?? postId,
+            }),
+            mediaIds: [],
+          })),
+        );
+        const last = revisions.at(-1);
+        next = last
+          ? {
+              post: current.post,
+              after: revisions.length === 100 ? { at: last.at, id: last.revision_id } : null,
+              pending: revisions.map((revision) => revision.revision_id),
+            }
+          : following;
+        continue;
+      }
+
+      const media = await command(name, () =>
+        cleanup(name, async (client) => {
+          const value = await eraseRevisionMedia(client, { route, post_id: postId, revision_id: revisionId });
+          return { value, mediaIds: value.map((row) => row.media_id) };
+        }),
+      );
+      const pending = current.pending.slice(1);
+      next = pending.length || current.after ? { ...current, pending } : following;
+      // Persist the exact purge identities before any storage I/O. A purge
+      // failure replays that one prefix, never the preceding block.
+      if (media.length)
+        return { next, purge: { postId, revisionId, mediaIds: media.map((item) => item.media_id) } };
+    }
+    return { next, purge: null };
+  }
+
   // Re-seek the committed prefix in bounded pages. All logical decisions finish
-  // before the first body is nulled; cleanup does not affect logical counters.
+  // before the first body is nulled. Cleanup does not affect logical counters.
   after = start;
   for (let index = 0; index < committedPages; index++) {
     const posts = await step(`cleanup-posts:${after.at}:${after.id}`, () =>
       read((client) => pageAuthorErasurePosts(client, { ...pageInput, after_at: after.at, after_id: after.id })),
     );
-    for (const post of posts) {
-      let revisionAfter = { at: '-infinity', id: post.post_id };
-      for (;;) {
-        const name = `revisions:${post.post_id}:${revisionAfter.at}:${revisionAfter.id}`;
-        const revisions = await step(name, () =>
-          cleanup(name, async (client) => ({
-            value: await nullErasedRevisionPage(client, {
-              route,
-              post_id: post.post_id,
-              after_at: revisionAfter.at,
-              after_id: revisionAfter.id,
-            }),
-            mediaIds: [],
-          })),
-        );
-        for (const revision of revisions) {
-          const mediaName = `media:${post.post_id}:${revision.revision_id}`;
-          const media = await step(mediaName, () =>
-            cleanup(mediaName, async (client) => {
-              const value = await eraseRevisionMedia(client, {
-                route,
-                post_id: post.post_id,
-                revision_id: revision.revision_id,
-              });
-              return { value, mediaIds: value.map((row) => row.media_id) };
-            }),
-          );
-          for (const item of media)
-            await step(`purge:${post.post_id}:${revision.revision_id}:${item.media_id}`, async () => {
-              if (!deps.erasureJob) throw new Error('Content erasure job is not composed');
-              const result = await deps.erasureJob.purgeObject(item.media_id);
-              if (result.outcome === 'fenced') throw new Error('Committed media purge is fenced');
-              return result;
-            });
-        }
-        if (revisions.length < 100) break;
-        const last = revisions.at(-1)!;
-        revisionAfter = { at: last.at, id: last.revision_id };
+    const postIds = posts.map((post) => post.post_id);
+    let cursor: CleanupCursor = { post: 0, after: null, pending: [] };
+    while (cursor.post < postIds.length) {
+      const seed: CleanupCursor = cursor;
+      const attempt = { limit: CLEANUP_COMMANDS };
+      const { next, purge } = await checkpoint(cleanupName(postIds[seed.post]!, seed), () =>
+        cleanupBlock(postIds, seed, attempt),
+      );
+      if (purge) {
+        for (const mediaId of purge.mediaIds)
+          await step(`purge:${purge.postId}:${purge.revisionId}:${mediaId}`, async () => {
+            if (!deps.erasureJob) throw new Error('Content erasure job is not composed');
+            const result = await deps.erasureJob.purgeObject(mediaId);
+            if (result.outcome === 'fenced') throw new Error('Committed media purge is fenced');
+            return result;
+          });
       }
+      cursor = next;
     }
     const last = posts.at(-1);
     if (!last) throw new Error('Committed erasure page is missing');

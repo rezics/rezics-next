@@ -17,6 +17,7 @@ import type { SearchScope } from './types';
 import { currentHeaderSearchSession, headerSearchSessionKey, observeHeaderSearchSession } from './session-key';
 import { useHeaderSearchPreset } from './preset';
 import { isGeneralSearchPath, searchOverlayAt, searchOverlayHref } from '../search-overlay-address';
+import { loadSearchOverlay, prepareSubmittedSearch } from '../search-overlay-code';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
 import {
   admitSearchReturnComposer,
@@ -24,7 +25,7 @@ import {
   retireSearchResultReturn,
 } from '../search-window/result-return';
 
-const Overlay = lazy(() => import('../search-overlay').then(({ SearchOverlay }) => ({ default: SearchOverlay })));
+const Overlay = lazy(loadSearchOverlay);
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
 export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; compact?: boolean } = {}) {
@@ -148,8 +149,10 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
             selectedScope?.kind === 'Zone' && pageScope?.kind === 'Zone' && selectedScope.id === pageScope.id
               ? selectedScope.id
               : null;
+          const destination = searchOverlayHref(overlayHost, target.search, target.hash === '#search-filters', zone);
+          prepareSubmittedSearch(destination);
           void navigate({
-            href: searchOverlayHref(overlayHost, target.search, target.hash === '#search-filters', zone),
+            href: destination,
             resetScroll: false,
             hashScrollIntoView: false,
           });

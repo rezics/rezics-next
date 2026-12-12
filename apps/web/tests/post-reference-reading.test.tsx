@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { parseDocument, withDocumentIds, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import * as start from '../.storybook/react-start';
+import { receiveThreadPostMentions } from '../src/threads/thread-document-mentions';
 import { preparedPostReading } from '../src/stories/post-reading-fixtures';
 import { m } from '../src/paraglide/messages.js';
 
@@ -116,6 +117,41 @@ test('script-free reading keeps ordinary safe anchors, authored titles and repea
   const ids = [...html.matchAll(/id="(reading-[^"]+-r-\d+)"/gu)].map((match) => match[1]);
   expect(ids).toHaveLength(2);
   expect(new Set(ids).size).toBe(2);
+});
+
+test('a focused reference survives row updates only in its original reading visit', async () => {
+  const container = window.document.createElement('div');
+  window.document.body.append(container);
+  const root = createRoot(container);
+  const post = { ...preparedPostReading(1).post, body: snapshot([link('Source', 'https://example.org/story')]) };
+  const render = (readerIdentity: object) =>
+    act(async () => {
+      const mentions = receiveThreadPostMentions({ state: 'current', sources: [], identities: [] }, post, 0);
+      root.render(
+        <ThreadPostReadingBody
+          post={post}
+          mentions={mentions}
+          readerIdentity={readerIdentity}
+          isReaderCurrent={() => true}
+        />,
+      );
+    });
+  const reader = {};
+  const reference = () => container.querySelector('[data-slot="document-body"] a') as HTMLAnchorElement | null;
+  try {
+    await render(reader);
+    const original = reference()!;
+    original.focus();
+    await render(reader);
+    expect(reference()).toBe(original);
+    expect(window.document.activeElement).toBe(original);
+    await render({});
+    expect(reference()).not.toBeNull();
+    expect(original.isConnected).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
 });
 
 async function mountPublishedReader(body: DocumentSnapshot, mentions: DocumentMentions = {}) {

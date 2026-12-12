@@ -111,6 +111,14 @@ import {
   type PublicFilterPreparationSegmentKey,
 } from './public-filter-preparation-segment.ts';
 
+import {
+  enrollDiscoveryReader,
+  lockDiscoveryReader,
+  reserveDiscoveryReader,
+  stopDiscoveryReader,
+  transferDiscoveryReader,
+} from './discovery-reader-lease.ts';
+
 const retainServing = {
   name: 'search_retain_serving_pit_v7',
   text: 'SELECT * FROM search.retain_serving_filter_pits($1,$2,$3)',
@@ -2172,6 +2180,9 @@ export function createPublicFilterCustody(
       const trackBookRank = input.retainBookRankCopyCut !== undefined;
       const requireBookRank = input.retainBookRankCopyCut === 'required';
       const boundBookPit = rankedOpen !== undefined && search.boundBookPit === true;
+      const compareReader = claimWork?.discoveryReader === true && search.discoveryReaderLease === true;
+      if (compareReader)
+        requireValue(!!admitPhysicalOpen && !trackBookRank && !rankedOpen && !claimWork?.bookRequestCapture);
       if (rankedOpen) requireValue(requireBookRank && !admitPhysicalOpen);
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.retainRankedPageUse) requireValue(requireBookRank);
@@ -2241,7 +2252,9 @@ export function createPublicFilterCustody(
         let fund: (() => void) | undefined;
         let dispatched = false;
         let discarded = false;
-        let openedAt: number;
+        let openedAt = 0;
+        let readerScope: string | undefined;
+        let donor: CustodyUse | undefined;
         let encoding: string;
         let consumer: PublicFilterConsumer;
         let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
@@ -2273,14 +2286,47 @@ export function createPublicFilterCustody(
           publicFilterCatalogue(consumer);
           if (!boundBookPit && (await checkTarget(consumer, 'beforePit')) !== consumer.incarnation)
             throw new Failure('binding_mismatch');
+          if (compareReader) {
+            requireValue(/discovery-g[1-9][0-9]*$/.test(consumer.physicalTarget));
+            readerScope = JSON.stringify([consumer.physicalTarget, consumer.incarnation]);
+          }
           if (admitPhysicalOpen) {
             // Before this grant, the durable intent proves the physical request could never have run.
             fund = await admitPhysicalOpen();
             if (!fund) throw new Failure('binding_mismatch');
             fund();
           }
-          openedAt = Date.now();
-          opened = await engine<typeof opened>(
+          let confirmed: string | undefined;
+          if (readerScope) {
+            const token = randomUUID();
+            const reserved = await sql(pool, meter, reserveDiscoveryReader, [readerScope, context.deadline, token], {
+              points: 4, keys: 10, writes: 1,
+            });
+            const candidate = reserved.rows[0];
+            if (candidate) {
+              donor = { observation: candidate.observation, token };
+              requireValue(candidate.id === digest(candidate.locator));
+              openedAt = Date.now();
+              const proof = await engine<{ same: boolean; pit_id?: string; live_uuid?: string }>(
+                search, meter, context, 'POST', '/_rezics_discovery_pit/' + consumer.physicalTarget,
+                { pit_id: candidate.locator },
+                { query: { index_uuid: consumer.incarnation, keep_alive_ms: String(input.keepAliveMs) }, requireOk: true },
+              );
+              if (
+                proof?.same === true && Object.keys(proof).length === 3 &&
+                proof.pit_id === candidate.locator && proof.live_uuid === consumer.incarnation
+              ) {
+                confirmed = candidate.locator;
+              } else {
+                requireValue(proof?.same === false && Object.keys(proof).length === 1);
+                await deleteReference(pool, meter, donor);
+                await wakeDrainedReference(donor.observation, meter);
+                donor = undefined;
+              }
+            }
+          }
+          if (confirmed === undefined) openedAt = Date.now();
+          opened = confirmed !== undefined ? { pit_id: confirmed } : await engine<typeof opened>(
             search,
             meter,
             context,
@@ -2292,7 +2338,7 @@ export function createPublicFilterCustody(
             {
               ...(boundBookPit
                 ? { query: { index_uuid: consumer.incarnation, keep_alive_ms: String(input.keepAliveMs) } }
-                : requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
+                : (requireBookRank || compareReader) && { query: { allow_partial_pit_creation: 'false' } }),
               onDispatch: () => {
                 dispatched = true;
               },
@@ -2309,9 +2355,13 @@ export function createPublicFilterCustody(
             const cleanup = { deadline: Date.now() + 5_000 };
             const retirement = operationCost(pool, cleanup);
             try {
-              await withRequestDeadline(cleanup.deadline, () =>
-                settleUnretainedServingPit(pool, retirement, input.registration.id, claim),
-              );
+              await withRequestDeadline(cleanup.deadline, async () => {
+                await settleUnretainedServingPit(pool, retirement, input.registration.id, claim);
+                if (donor) {
+                  await deleteReference(pool, retirement, donor);
+                  await wakeDrainedReference(donor.observation, retirement);
+                }
+              });
             } finally {
               addCost(meter, retirement);
             }
@@ -2338,19 +2388,23 @@ export function createPublicFilterCustody(
         let attemptedRetention = false;
         try {
           const shards = opened._shards;
-          if (!shards || shards.failed) throw new Failure('observation_lost');
+          // The comparison already checked the one local primary and the exact live PIT.
+          // No new physical opening took place on that path.
+          if (!donor && (!shards || shards.failed)) throw new Failure('observation_lost');
           if (
-            requireBookRank &&
-            (!completePhysicalShards(shards) ||
+            (requireBookRank || (readerScope && !donor)) &&
+            (!shards || !completePhysicalShards(shards) ||
               shards.skipped !== 0 ||
               (shards.failures !== undefined && (!Array.isArray(shards.failures) || shards.failures.length !== 0)))
           )
             throw new Failure('observation_lost');
+          // A complete multi-primary open stays under ordinary custody. Only one primary can sponsor a lease.
+          if (readerScope && !donor && shards?.total !== 1) readerScope = undefined;
           const live = boundBookPit ? opened.live_uuid : await checkTarget(consumer, 'afterPit');
           if (live !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
             const adoptedWork = firstWindow ? await firstWindow.adopted(q) : undefined;
-            const retainedWork = firstWindow ? undefined : claimWork?.retained(q);
+            const retainedWork = firstWindow ? undefined : claimWork?.retained(q, readerScope ? true : undefined);
             const item = {
               previous_work: claimWork?.previous,
               retained_work: retainedWork,
@@ -2405,7 +2459,19 @@ export function createPublicFilterCustody(
                 shared.resultWrites += writesPerRow * (result.rowCount ?? 0);
                 return result;
               };
-              const writeReadCommitted = () => transaction(shared, write, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+              const writeReadCommitted = () => transaction(shared, async (client) => {
+                const retained = await write(client);
+                if (!readerScope) return retained;
+                if (items.length !== 1 || retained.rowCount !== 1 || retained.rows[0].id !== item.observation)
+                  throw new Failure('binding_mismatch');
+                const joined = await sql(client, shared, enrollDiscoveryReader, [
+                  item.observation, item.hash, item.pit, readerScope, item.expires,
+                  donor?.observation ?? null, donor?.token ?? null,
+                ], { points: 6, keys: 18, writes: 2 });
+                if (joined.rowCount !== 1) throw new Failure('observation_lost');
+                if (donor) await deleteReference(client, shared, donor);
+                return retained;
+              }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
               const saved = firstWindow
                 ? await transaction(
                     shared,
@@ -2457,7 +2523,7 @@ export function createPublicFilterCustody(
             };
             attemptedRetention = true;
             const group =
-              !firstWindow &&
+              !firstWindow && !readerScope &&
               bookRows(
                 'retain',
                 JSON.stringify([
@@ -2545,10 +2611,10 @@ export function createPublicFilterCustody(
             const retirement = operationCost(pool, cleanup);
             try {
               await withRequestDeadline(cleanup.deadline, async () => {
-                if (rankedPageUse && attemptedRetention) {
+                if ((rankedPageUse || readerScope) && attemptedRetention) {
                   const outcome = await inspectFailedRankedOpen(retirement, input.registration.id, q);
                   if (outcome === 'retained') {
-                    if (firstWindow) {
+                    if (firstWindow && rankedPageUse) {
                       addCost(retirement, (await api.release(rankedPageUse, cleanup)).cost);
                       addCost(
                         retirement,
@@ -2568,8 +2634,14 @@ export function createPublicFilterCustody(
                   }
                   if (outcome !== 'unretained') return;
                 }
-                await deletePit(opened.pit_id, search, cleanup, retirement);
+                // A donor never dispatched an open for this claim. Release only the reference
+                // after the retention outcome is known. A lost release expires independently.
+                if (!donor) await deletePit(opened.pit_id, search, cleanup, retirement);
                 await settleUnretainedServingPit(pool, retirement, input.registration.id, claim);
+                if (donor) {
+                  await deleteReference(pool, retirement, donor);
+                  await wakeDrainedReference(donor.observation, retirement);
+                }
               });
             } finally {
               addCost(meter, retirement);
@@ -3532,8 +3604,8 @@ export function createPublicFilterCustody(
         const lastReferenceOrPits = `WITH last_ref AS MATERIALIZED (
           SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
           ORDER BY expires_at DESC LIMIT 1)
-          SELECT expires_at,NULL::text AS id,NULL::text AS locator FROM last_ref
-          UNION ALL (SELECT NULL::bigint,id,locator FROM search.public_filter_pit
+          SELECT expires_at,NULL::text AS id,NULL::text AS locator,NULL::text AS reader_scope FROM last_ref
+          UNION ALL (SELECT NULL::bigint,id,locator,reader_scope FROM search.public_filter_pit
             WHERE (partition_no,observation)=($1,$2) AND state='owned' AND NOT EXISTS (SELECT FROM last_ref)
             ORDER BY id LIMIT 32)`;
         const inventory = committedFence
@@ -3549,7 +3621,7 @@ export function createPublicFilterCustody(
           : inventory;
         const inventoryValues = committedFence ? [...values, encode(input)] : values;
         let expiredReference = false;
-        let owned: { id: string; locator: string }[] | undefined;
+        let owned: OwnedLocator[] | undefined;
         const signal = drainSignal(input.snapshot.observation);
         try {
           // At most three indexed maximum probes, including stale delivery and cross-process fallback.
@@ -3573,7 +3645,7 @@ export function createPublicFilterCustody(
             }
             const last = refs.rows[0]?.expires_at;
             if (last == null) {
-              owned = refs.rows.filter((row) => row.id !== null) as { id: string; locator: string }[];
+              owned = refs.rows.filter((row) => row.id !== null) as OwnedLocator[];
               if (release) for (const wake of drainWaiters.get(release.observation) ?? []) wake();
               break;
             }
@@ -3620,21 +3692,21 @@ export function createPublicFilterCustody(
           await sql(
             pool,
             meter,
-            "SELECT id,locator FROM search.public_filter_pit WHERE (partition_no,observation)=($1,$2) AND state='owned' ORDER BY id LIMIT 32",
+            "SELECT id,locator,reader_scope FROM search.public_filter_pit WHERE (partition_no,observation)=($1,$2) AND state='owned' ORDER BY id LIMIT 32",
             values,
           )
-        ).rows as { id: string; locator: string }[];
-        if (owned.length)
-          await deletePits(
-            owned.map(({ locator }) => locator),
-            search,
-            context,
-            meter,
-          );
+        ).rows as OwnedLocator[];
+        const physical: OwnedLocator[] = [];
+        for (const member of owned) {
+          if (member.reader_scope == null || await needsNativeDelete(meter, input.snapshot.observation, member))
+            physical.push(member);
+        }
+        if (physical.length)
+          await deletePits(physical.map(({ locator }) => locator), search, context, meter);
         if (publishedHome && !(await homeOrderTasksDrained(input.snapshot.observation, search, context, meter)))
           throw new Failure('deadline');
         check(context);
-        const ids = owned.map((row) => row.id);
+        const ids = physical.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
         // lets the sibling CTE see whether any other owned locator remains in the same snapshot.
         // The first completed Book window takes custody from the serving claim.
@@ -3729,6 +3801,30 @@ export async function closeFencedBookLease(
 function addCost(target: Meter, value: CustodyCost) {
   for (const key of Object.keys(target) as (keyof Meter)[]) target[key] += value[key];
 }
+type OwnedLocator = { id: string; locator: string; reader_scope: string | null };
+
+/** Admission has already closed and previous uses have drained. Only a positive handoff
+ * removes a locator from the physical DELETE set. A crash leaves either a transferred
+ * member or the sole fenced owner responsible for retrying the real DELETE. */
+async function needsNativeDelete(meter: Meter, observation: string, pit: OwnedLocator) {
+  if (pit.reader_scope == null) return true;
+  requireValue(homeOrderObservation(observation) && digest(pit.locator) === pit.id);
+  return transaction(meter, async (db) => {
+    await sql(db, meter, lockDiscoveryReader, [pit.id], { points: 1, keys: 1, writes: 0 });
+    const stopped = await sql(db, meter, stopDiscoveryReader, [observation, pit.id, pit.locator, pit.reader_scope],
+      { points: 2, keys: 6, writes: 1 });
+    // A concurrent closer may have transferred the obligation or finished deletion.
+    // Re-read on the next turn. A missing row is never a native acknowledgement.
+    if (stopped.rowCount !== 1) throw new Failure('observation_lost');
+    const transfer = await sql(db, meter, transferDiscoveryReader, [observation, pit.id],
+      { points: 3, keys: 6, writes: 1 });
+    const row = transfer.rows[0];
+    if (row?.sibling === false && row.moved === false) return true;
+    if (row?.sibling === true && row.moved === true) return false;
+    throw new Failure('binding_mismatch');
+  }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+}
+
 async function deletePit(pit: string, search: OpenSearch, context: PublicFilterConsumerContext, meter: Meter) {
   return deletePits([pit], search, context, meter);
 }
@@ -4255,7 +4351,7 @@ export async function stepRetainedObservationErasure(
     const pits = await sql(
       pool,
       meter,
-      `SELECT id,locator,state FROM search.public_filter_pit
+      `SELECT id,locator,state,reader_scope FROM search.public_filter_pit
        WHERE (partition_no,observation)=($1,$2) ORDER BY id LIMIT 1`,
       keys,
     );
@@ -4263,7 +4359,8 @@ export async function stepRetainedObservationErasure(
       const pit = pits.rows[0];
       if (pit.state === 'owned') {
         if (!search) return { state: 'pending', reason: 'configuration-unavailable', cost: meter };
-        await deletePit(pit.locator, search, context, meter);
+        if (await needsNativeDelete(meter, copy.observation, pit))
+          await deletePit(pit.locator, search, context, meter);
         if (publishedHome && !(await homeOrderTasksDrained(copy.observation, search, context, meter)))
           return { state: 'pending', reason: 'in-use', cost: meter };
         check(context);
@@ -4412,27 +4509,47 @@ export async function stepRetainedObservationErasure(
     const removed = await sql(
       pool,
       meter,
-      `WITH removed AS (DELETE FROM search.public_filter_observation WHERE (partition_no,observation)=($1,$2)
+      `WITH ${bookPrefix === undefined ? '' : `member AS MATERIALIZED (
+         SELECT c.partition_no,c.bootstrap,c.registration,c.state,c.member_until
+         FROM search.public_filter_pit_claim c
+         WHERE (c.partition_no,c.bootstrap)=(0,$7) AND c.member_until IS NOT NULL
+         FOR UPDATE
+       ), eligible_member AS MATERIALIZED (
+         SELECT c.registration,c.member_until,c.state FROM member c
+         JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
+         JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.owner_epoch
+         WHERE b.snapshot_kind='pit' AND b.publication_job IS NULL AND b.coverage_publication IS NOT NULL
+           AND b.consumer=$5 AND b.read_definition::text=$6 AND p.write_state='active' AND p.moved_to IS NULL
+           AND c.state IN ('retained','handed','closing')
+           AND b.state IN ('begun','adopted','aborting','aborted')
+           AND (b.queried=$2 OR (b.queried IS NULL AND c.state IN ('retained','closing')))
+         FOR UPDATE OF b FOR SHARE OF p
+       ),`} removed AS (DELETE FROM search.public_filter_observation o WHERE (partition_no,observation)=($1,$2)
        AND state IN ('closing','closed')${
          bookPrefix !== undefined
-           ? ` AND NOT EXISTS (
+           ? ` AND o.queried=$8 AND (NOT EXISTS (SELECT FROM member)
+         OR EXISTS (SELECT FROM eligible_member e WHERE e.registration=o.registration AND e.member_until=o.expires_at
+           AND (o.consumer_bootstrap=o.observation OR (e.state IN ('retained','closing') AND o.consumer_work IS NULL))))
+         AND NOT EXISTS (
          SELECT FROM search.public_preparation WHERE partition_no=0 AND prefix=$3 AND kind='close'
            AND locator->>'key'=$4 AND locator->>'book'='true'
        )`
            : ''
-       } RETURNING partition_no,observation,registration,consumer_bootstrap), published_home AS (
+       } RETURNING partition_no,observation,registration,consumer_bootstrap), owned_claim AS (
          DELETE FROM search.public_filter_pit_claim c USING removed o
          WHERE (c.partition_no,c.bootstrap)=(o.partition_no,CASE
            WHEN o.observation ~ '^0:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
            THEN substring(o.observation from 3)::uuid END)
-           AND c.home_published_at IS NOT NULL RETURNING c.partition_no,c.bootstrap
+           AND c.registration=o.registration
+           AND (c.home_published_at IS NOT NULL${bookPrefix === undefined ? '' : ' OR c.member_until IS NOT NULL'})
+         RETURNING c.partition_no,c.bootstrap,c.member_until
        ), owned_source AS (
-         SELECT partition_no,bootstrap FROM published_home${
+         SELECT partition_no,bootstrap,member_until FROM owned_claim${
            bookPrefix === undefined
              ? ''
              : `
          UNION ALL
-         SELECT b.partition_no,b.bootstrap FROM removed o
+         SELECT b.partition_no,b.bootstrap,NULL::bigint FROM removed o
          JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=
            (o.partition_no,CASE WHEN o.observation ~ '^0:[0-9a-f-]{36}$' THEN substring(o.observation from 3)::uuid END)
          JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.owner_epoch
@@ -4446,7 +4563,9 @@ export async function stepRetainedObservationErasure(
        ), retired AS (
          UPDATE semantic.public_filter_bootstrap b SET state='aborted' FROM owned_source c
          WHERE (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap)
-           AND b.queried=$2 AND b.state IN ('adopted','aborting') RETURNING b.bootstrap
+           AND ((b.queried=$2 AND b.state IN ('adopted','aborting')) OR
+             (c.member_until IS NOT NULL AND b.queried IS NULL AND b.state IN ('begun','aborting')))
+         RETURNING b.bootstrap
        ) SELECT observation FROM removed`,
       bookPrefix !== undefined
         ? [
@@ -4455,6 +4574,8 @@ export async function stepRetainedObservationErasure(
             digest(q),
             JSON.stringify(tree(q!.consumer, 'value')),
             q!.consumer.readDefinition,
+            homeOrderObservation(copy.observation) ? copy.observation.slice(2) : null,
+            encode(q!),
           ]
         : keys,
     );

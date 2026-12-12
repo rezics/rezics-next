@@ -102,6 +102,187 @@ same and `p` is the fraction of empty visits, expected savings in this two-case 
 `8p − (1 − p)` for guests and `16p − (1 − p)` for owners. Break-even is 1/9 and 1/17 respectively.
 Partially populated previews and unequal query costs need their own distribution.
 
+### Five incoming properties on one Character
+
+Even a single visible Work requires five distinct incoming ranges on the
+[Character template](../../../packages/composition/profiles/platform.json). Four empty ranges still
+read the two current Global heads and open a fresh page. A permission change between ranges can
+alter their answers. Do not join a coverage poll that predates a new reader.
+
+An independent, unmetered read of the fixed Global route and Context can observe both heads and
+set a local deadline in one implicit transaction. A cold body still needs one snapshot containing
+its heads. Each eligible inverse transaction can also send its BEGIN and local timeout together.
+Caller-owned snapshots, metered checkouts and writes keep their own controls. No new cache stores
+an authorization decision, coverage, row, label, visibility or query result.
+
+For H eligible Global observations and T eligible relation transactions, predict `2H + T` fewer
+driver submissions and H fewer timeout restores. All authorization and data queries remain.
+The archived widths suggest H = 1 and T = 4 on the direct list, H = 5 and T = 8 on the overview.
+With warm bodies that would move 44 / 53 to 38 / 47 and 236 / 319 to 218 / 301. This estimate
+does not price the extra parse on a simple query.
+
+A `mxk0bmoj-2e564720` compared `59db2b7c6db50` with the observation and setup changes
+in `42b8d9eb7968f`. Both orders covered a guest, a signed outsider and a member in English
+and Traditional Chinese at 1, 8 and 24 credits with 64 unrelated entries. Each cell included
+one read after evicting the release bodies before each route and six repeats. Other caches
+remained live. All 1,008 offers returned the required identities, labels, citations and order.
+All 42 additional checks passed, including immediate withdrawal and the surviving credits.
+Each entry below gives p50/p95/p99 in ms, with late counted above 100 ms.
+
+| Request and bodies | Pairs | Reference | Combined controls | Late before / after | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Incoming, cold | 36 | 250/308/349 | 249/292/326 | 36 / 36 | 22 |
+| Incoming, warm | 216 | 28/46/55 | 28/43/54 | 0 / 0 | 109 |
+| Overview, cold | 36 | 341/422/890 | 361/441/444 | 36 / 36 | 12 |
+| Overview, warm | 216 | 124/167/184 | 123/164/181 | 177 / 180 | 102 |
+
+[Driver submissions](models/overview_route.csv) fell from 82,352 to 76,267. Counting known
+multi-command submissions gives at least 82,520 and 80,971 server commands. A warm overview
+used 19.82 versus 19.97 process CPU seconds across 216 reads and 26.88 versus 26.98 elapsed
+seconds. The combined change missed its whole-page condition and was withdrawn. Inspect
+[width](models/overview_width.csv), [order](models/overview_direction.csv) and
+[viewer and language](models/overview_cell.csv) with the [paired reducer](models/character_overview.py).
+The next intervention must explain both the roughly 220 ms first-use premium and the
+remaining warm composition cost. An incoming list alone cannot establish either improvement.
+
+### Which part is paid at first use?
+
+A `mxk4mz4m-4df9710d` repeated that schedule in three arms. The second reused only
+[verified Presentation bodies](../../../services/kernel/src/presentation/profiles.ts)
+and current release-bound type metadata. The third also checked seven fixed generated patterns
+once in the [native validator](../../../packages/definitions/src/adapters/compiler-host.ts).
+All other input still passes the original checker. The 361.86 ms initialization was outside
+the requests. At the observed 173 ms difference between the second and third cold incoming
+medians, three such reads in one process would cover that price. A cold release body here
+means eviction before the visit. It does not measure listener startup.
+
+| Request | Offers per arm | Correct in all three | Reference ms | Presentation ms | Plus checker ms | Within 100 ms by arm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Incoming credits, cold | 36 | 36 | 273/345/375 | 271/343/354 | 98/134/137 | 0 / 0 / 20 |
+| Incoming credits, warm | 216 | 216 | 33/48/60 | 32/48/54 | 33/49/59 | 216 / 216 / 216 |
+| Overview, cold | 36 | 32 | 379/561/1,006 | 371/447/463 | 195/233/250 | 0 / 0 / 0 |
+| Overview, warm | 216 | 193 | 141/201/251 | 110/163/253 | 108/160/242 | 16 / 70 / 83 |
+
+Latencies are p50/p95/p99 on the common successes only. Every one of the 36 cold credit
+lists and 32 matched cold pages was faster in the third arm than the first. Across all 216 warm
+pages, including failures, process CPU was 23.15 / 14.85 / 14.82 seconds. The [route ledger](models/composition_route.csv)
+keeps every offer, elapsed cost, SQL and failed durations. Inspect [width](models/composition_width.csv),
+[order](models/composition_direction.csv) and [viewer and language](models/composition_cell.csv)
+with `character_overview.py --composition --losses`.
+
+The run failed. Of 1,575 originals, 1,539 met their correctness checks, including all 63 controls.
+A 200 page concealed a 503 on 9 / 14 / 13 visits, all at one credit. Even with the expected
+403 on a closed product, this leaves a required child missing. Isolate that prefix with
+per-child identity, proof differences and duration before qualifying any Overview.
+
+### Which child failed?
+
+A `mxk6pqkt-7f00470e` retained the first 504 scheduled visits from the three-arm
+offer and attached the outcome of each mounted child. All 252 direct credits were
+correct. Only 231 of 252 Overview pages were correct. Of 84 per arm, 75, 77 and 79
+passed and just 1, 13 and 15 met 100 ms. The [per-arm distributions](models/w1_child_arm.csv)
+separate successes and failures. Keep [both orders](models/w1_child_order.csv) and
+the failed requests in the denominator. The wider sizes remain open.
+
+All 21 failed pages returned HTTP 200 with a [discussion 503](models/w1_child_cause.csv).
+The position used to confirm the Subject changed between reads. The other compared
+fields, including identity, label and epoch, stayed equal. After this serial offer,
+a bounded lookup at the intervening positions on the same home found erasure locator
+advancement in 17 intervals, dependency changes in five and six work commits in four.
+[Intervals can overlap by event family](models/w1_child_writers.csv). This identifies
+concurrent work. It does not prove that any individual advance can safely be ignored.
+Keep the current comparison and reject stale publication even when the label matches.
+
+The [discussion](models/w1_child_discussion.csv) accounted for 20,752 of 69,933
+Overview submissions. Its median was 43.4 ms on successes and 46.2 ms on failures.
+The failed pages alone cost 5,358 submissions including 1,570 for discussion. Joining
+transaction setup on each of two short snapshots would save at most 504 submissions
+(0.72% of the total). Measure the interval exposed to writes as well as response time.
+Do not hide a retry in the page budget. The [reducer](models/character_children.py)
+checks the original dispatch order, child statuses and paid calls.
+
+### When the same policy supplies the discussion
+
+For a Global discussion the authorized Board comes from the exact
+[`publication_policy` row](../../../services/kernel/src/content/read-chain.sql).
+The [entry reader](../../../services/kernel/src/content/subject-entry.ts) can
+use that row and partition for the source in each phase. It still resolves
+the destination, obtains fresh Board authorization on both sides of page
+work and compares the complete source, advice and policy revision. Keep
+the extra read after a separate Realm presentation. A change to the Subject
+position still fails the discussion.
+
+This removes a checkout and five submissions for each reached Global source
+probe, at most two per page. Even if every Overview above reached both probes,
+the reduction would be at most 2,520 of 20,752 discussion submissions, or
+3.60% of the whole page work. As a sensitivity, assume unrelated commits
+arrive independently at a constant rate and assume the exposed interval
+shrinks in proportion to discussion calls. The expected misses would be
+`252 × (1 − (231/252)^(1 − 2520/20752)) = 18.55`. Falling below one expected
+miss would require leaving less than 4.57% of the original exposure under
+that model. The observed work arrives in bursts. These are assumptions for
+rejecting an insufficient strategy, not a reliability forecast. Compare the
+same width, first-use order and background load, track both source cuts, and
+reject any stale placement, permission or policy after a change.
+
+### Entry and placement on A
+
+A `mxke5pzs-03dcb1d2` paired the two snapshot setups in `53050bb97e9c2`
+and the Global Board observation in `0dfe6e4891d48` on the same `59db2b7c6db50`
+fixture. Direct visits ran once. Each page ran in both orders across the original
+cells. The [ledger](models/entry_ledger.csv) accounts for 756 Character and 576
+correction requests, 431,409 driver submissions, no late calls outside the visit
+and no unissued requests. The earlier `mxkbk8sa-c2076d4d` issued the same offers
+and reported 32 and seven failures respectively. The combined delivery exceeded
+the return limit of 64 files. Its per-request measurements are unavailable.
+Keep both attempts. A single file now retains the independent credit workers.
+
+| Visit and entry mode | Native correct | Usable by 100 ms | Usable p50 / p95 / p99 ms | Driver submissions | Process CPU ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Direct credit | 252/252 | 216 | 42 / 344 / 485 | 12,795 | 15,873 |
+| Overview, baseline | 239/252 | 16 | 176 / — / — | 69,771 | 41,371 |
+| Overview, joint | 242/252 | 12 | 168 / 617 / — | 66,763 | 40,020 |
+| Correction Global, baseline | 30/32 | 6 | 145 / — / — | 8,524 | 4,404 |
+| Correction Global, joint | 31/32 | 4 | 149 / — / — | 8,116 | 3,159 |
+| Correction Realm, baseline | 255/256 | 0 | 212 / 361 / 445 | 132,979 | 32,072 |
+| Correction Realm, joint | 256/256 | 0 | 209 / 347 / 403 | 132,461 | 32,334 |
+
+[Usable quantiles](models/entry_visits.csv) keep the original denominator.
+An unsuccessful, unconfirmed or incomparable response is behind all valid
+answers. A dash means too few usable responses. Raw elapsed time includes
+failures. The sequential correction comparison also charges each second
+observation for failure to match the first. Count both sides together when
+choosing a change. The [pairs](models/entry_pairs.csv) retain traversal order.
+Of 233 Overview pairs with two usable sides, 133 were faster with the joint
+reader. It saved exactly 2,796 discussion submissions on those pairs, 12 each,
+and 2,751 across the full page. Only nine pairs met 100 ms in both arms.
+
+Every Overview failure coincided with a change of the Subject home position.
+In the 23 missed windows, [post-drain evidence](models/entry_terminal.csv)
+found 33 intervening positions. Twenty were locator advances. Four of 13
+baseline windows and six of ten joint windows crossed only standalone empty
+reverse-dependency terminals. This identifies a possible cause in ten windows.
+It cannot predict which attempts would succeed under a different schedule.
+The [receiver](../../../services/kernel/src/semantic/subject-page-publication-relay.ts)
+can commit an empty terminal in the same envelope as its reverse membership
+when no role or further event is involved. Keep the source comparison, the
+consumer, the delivery record and every real locator. Measure foreground work,
+extra receiver probes, failed commits and the eventual relay work independently.
+
+For the correction, three Global discussion failures saw a position change.
+A Realm pair differed in Access and policy positions. Across the two entry
+modes 28 of 32 Global pairs and 254 of 256 Realm pairs retained complete equal
+evidence. Two Global comparisons were unavailable. The [recorded differences](models/entry_fields.csv)
+also include two Subject position changes and one Realm authority change
+between entry modes. The correction still requires the complete current cut.
+Closed Global collection reads and known unavailable scoped collections remain
+charged separately. A faster partial answer earns no full publication claim.
+
+Run [character_entries.py](models/character_entries.py) with the returned
+artifacts directory and `--table ledger|visits|pairs|fields|terminal|evidence`.
+The first five outputs are retained here. The last breaks out both Board
+observations, including the additional checks for a Realm.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
@@ -149,6 +330,177 @@ Host and placement matter. The earlier B run `mxjka322-9495e7d5` at 4,096 produc
 101 late and two unissued of 360. Across both scales C `mxjlt2fc-db63e09a` had 712 timely, seven
 late and one unissued out of 720. B `mxjm3xm1-72d2f2cc` had 692 timely, 24 late and four unissued.
 These runs establish no isolated wall-time speedup or public capacity.
+
+### Measuring the reach of a single selection
+
+The [correction sweep](../../../services/kernel/test/community/character-correction-reach-http.test.ts)
+uses the same original Character throughout. With `REZICS_CHARACTER_REACH=1`, grow from 1 to
+8 to 64 actual public Realms. Each creates its own Context. Pin the original citation at
+ordinal 2 in each complete group of four. For each width, accept one new proposal, visit
+every view, then adopt it in Global. Acceptance alone must leave every current selection
+unchanged. After adoption, 2 / 7 / 49 selections should change including Global, with
+0 / 2 / 16 unchanged local choices. Require one new Character revision and event from the
+last command, unchanged Work revisions, Realm publications and local heads, and an accessible
+prior citation. All editor and community commands use the mounted driver.
+
+Probe every Context through both an anonymous Traditional Chinese page and a signed English
+Subject read at both stages. This offers 4(2 + 9 + 65) = 304 serial visits. Report the first
+completed visit at each address relative to the final acknowledgement. Its delay includes
+visits placed ahead of it. It upper-bounds observed availability and cannot estimate when
+each selection first became available. Check user work after the sweep and count outstanding
+maintenance separately. These widths are cumulative. A later width also has a longer history.
+The [fixed-width observations](#what-changes-when-a-community-forms) control unrelated growth.
+
+A `mxk22kwq-68a907f3` used the mounted scenario from `104f3e44c3117` on `59db2b7c6db50`.
+All 304 [planned reads](models/correction_audit.csv) completed correctly, with no failed,
+unfinished or unissued work. Proposal acceptance preserved the prior values. The separate
+selection changed exactly the intended addresses. Both forms retained the original citation.
+Every round added one Character revision and one Character event. Work revisions, publication
+counts and non-Global adoption row counts stayed fixed during the two reading sweeps.
+
+| Realms | Updated views / local pins | Selection SQL / ms | First changed answer ms | All changed views once / both routes ms | Further drain ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2 / 0 | 102 / 165 | 190 | 287 / 602 | 1,459 |
+| 8 | 7 / 2 | 90 / 80 | 148 | 2,773 / 2,798 | 2 |
+| 64 | 49 / 16 | 104 / 91 | 302 | 14,314 / 14,339 | 213 |
+
+The [observed reach](models/correction_reach.csv) includes the cost of the preceding probes.
+At 64, visiting 65 views on two surfaces means 130 **serial** requests after selection. There
+is no independent observation of a 14 s propagation delay. The [write ledger](models/correction_updates.csv)
+counts net workflow rows across the measurement interval, including concurrent activity
+(+367 / +21 / +1,596). User-work checkpoints reported no pending, failed or behind work.
+Maintenance still had 3 / 10 / 1 outstanding tasks. Remaining unready witnesses were 1 / 8 / 0.
+These are sampled gauges. The [phase ledger](models/correction_costs.csv) keeps creating
+additional Realms, review, adoption, foreground reads and settling separate.
+
+| Surface and phase | Timely / offered at 100 ms | Correct p50 / p95 / p99 ms | SQL submissions |
+| --- | ---: | ---: | ---: |
+| Anonymous zh-Hant page, accepted | 0 / 76 | 217 / 317 / 1,041 | 35,777 |
+| Anonymous zh-Hant page, selected | 0 / 76 | 195 / 314 / 402 | 35,793 |
+| Signed English detail, accepted | 75 / 76 | 27 / 53 / 114 | 3,566 |
+| Signed English detail, selected | 76 / 76 | 23 / 43 / 63 | 3,559 |
+
+The [visits](models/correction_visits.csv) expose a page problem. Route, viewer, order and
+language vary together. Compare the same width, selection, viewer and language on both routes
+before attributing the difference. At 64 the last Global page took 245 submissions. The 48
+inheriting and 16 pinned pages needed medians of 482 and 474. Their current Context and receiver
+coverage are checked both on entry and when resolving the selected relationships. Combining
+four owner queries and one pending-range read **within** each of these snapshots would save
+at most 40 submissions across five inverse lists. Preserve both observations, denial precedence,
+creator eligibility, default inheritance and the exact relation seek. Recheck withdrawal and
+all five returned groups. This alone cannot account for the 100 ms gap at proportional prices.
+
+With 100 reads/s, half per surface, uniformly chosen views and one correction/minute, the
+[64-Realm sensitivity](models/correction_exposure.csv) prices 26,177 foreground SQL submissions/s,
+6.91 process cores and 11.02 concurrent reads at the observed post-selection prices. One shared
+selection avoids 48 additional destinations per change relative to rewriting only inheriting
+communities. That comparison prices hypothetical copies. The measured workload still pays
+for current disclosure at each visit, plus publication and any deferred work. Process CPU
+includes fixture work and excludes the database. These are extrapolations from serial reads.
+
+From the models directory run `python3 -B character_reach.py character-reach.jsonl TABLE` on
+the private ledger, choosing `audit`, `visits`, `reach`, `costs`, `updates` or `exposure`.
+Keep the audit with any subset. A partial sweep cannot establish reach.
+
+### Eight Realms on the same selected fact
+
+A `mxk4mz4m-4df9710d` paired the original authorization sequence with a receiver read
+that joins four checks on the same bounded snapshot. Both arms recheck current publication
+and revocation. The plan crosses Global and eight Realms, two languages, a guest and a
+member, two orders and both sides of editorial selection. Two local pins kept the old citation.
+The six other Realms and Global changed only after selection.
+
+All 288 detail reads matched within 100 ms. Reference and candidate p50/p95/p99 were
+17.7/40.0/48.6 and 18.1/41.0/51.7 ms. The changed query belongs to the page path, so
+this is a control. All 288 page requests ran. The first oracle accepted only 15 initial
+values and zero complete pairs. It rejected 256 scoped pages with one synthetic 503,
+16 Global comparisons with a 403 in each and one Global response with an additional 503.
+Keep the failed receipt. The [page owner](../../../services/kernel/src/presentation/page-application.ts)
+deliberately withholds scoped collections. A Global refusal also carries its own correlation ID.
+Compare by exact descriptor and wire outcome and validate freshness before removing the one
+ID from comparison. Preserve every other field, status and ordering. Reject any other 503.
+
+The [full ledger](models/context_arm.csv) charges 73,314 versus 68,182 page submissions.
+The candidate issued 1,280 composed reads across 128 scoped pages. Ten per page replacing
+five statements each predicts 40 fewer submissions per scoped visit. That count alone
+cannot qualify the result. The [reducer](models/context_snapshots.py) retains the
+[scope](models/context_scope.csv), [phase](models/context_phase.csv), [order](models/context_order.csv)
+and [viewer and language](models/context_cell.csv) even for incomplete comparisons.
+
+### Does the visible page still match?
+
+A `mxk6pqkt-7f00470e` reran only the 288 pages with the corrected eight-child comparison.
+For a closed Global collection it validates the individual request ID and removes only
+that field for comparison. In a Realm it requires the exact scoped unavailability
+response. These are checks on closed surfaces. No collection is enabled by the offer.
+Every request ran and matched the expected selected identity and citation. Two local
+pins stayed on their cited revision. Only 141/144 pairs matched at page level, including
+127 byte-identical Realm pairs and 14 Global pairs after request ID handling.
+
+| Arm | Correct / offered | Within 100 ms | Offered p50/p95/p99 ms | Submissions | Process CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 143/144 | 5 | 183/268/745 | 73,329 | 16,168 |
+| Combined | 141/144 | 6 | 180/279/unavailable | 68,200 | 15,575 |
+
+The [failed comparisons](models/w2_page_failures.csv) include changed discussion bodies
+on one Global and one Realm page. A separate Global discussion returned an extra 503
+in the first arm of its pair, leaving no valid first value for the other arm. Preserve
+all four misses. The evidence does not identify which change caused either body difference.
+Capture the two discussion cuts before changing that owner. None of the 256 scoped
+visits met 100 ms. Across the [141 matched pairs](models/w2_page_arm.csv), the combined
+arm saved 5,109 submissions. It was faster in 76, with a paired median change of
+−1.74 ms. The offered p95 worsened. This does not establish an end-to-end speedup.
+Keep [scope](models/w2_page_scope.csv), [viewer and language](models/w2_page_cell.csv),
+[order](models/w2_page_order.csv) and [selection phase](models/w2_page_phase.csv)
+separate with `context_snapshots.py --pages`.
+
+### Explaining a correction on A
+
+The [production visit](../../../apps/web/tests/native/character-correction.host.test.ts)
+at `32d9264e1e410` fixed one Character, the original statement, a proposed replacement,
+an inheriting Realm and a second Realm pinned to the original. All
+[22 editor and reader calls](models/private/32d9264/correction_commands.csv) returned their
+expected status. Acceptance took 96 ms. The old reading still held. Explicit selection
+took 120 ms. Withdrawing the new source took 49 ms. Reading its old revision then
+returned 404. Both Realm associations still existed. Association withdrawal is
+[measured separately](web-visits.md#following-the-same-links-after-the-member-target-change).
+
+The [52 production openings](models/private/32d9264/correction_visits.csv) crossed guest
+and member, phone and desktop. The clock runs from navigation through the required
+visible statement or refusal, hydration, current viewer and a second check. Only
+40 of 44 supported openings had complete evidence. The other eight offers asked
+Why this value for a local choice on a route that accepts only Global. Four returned
+the required refusal with complete evidence. A refusal cannot explain a local fact.
+
+| State | View | Verified / offered | Ready p50 / p95 / p99 ms |
+| --- | --- | ---: | --- |
+| Accepted, first visit | Changes | 4 / 4 | 6,517 / 6,579 / 6,579 |
+| Accepted | Inherited Sources | 4 / 4 | 1,640 / 2,313 / 2,313 |
+| Selected | Changes | 4 / 4 | 826 / 1,386 / 1,386 |
+| Selected | Global explanation | 4 / 4 | 1,046 / 1,684 / 1,684 |
+| Selected | Inherited Sources | 4 / 4 | 903 / 1,161 / 1,161 |
+| Selected | Pinned Sources | 4 / 4 | 1,126 / 1,250 / 1,250 |
+| Withdrawn | Changes | 4 / 4 | 1,142 / 1,261 / 1,261 |
+| Withdrawn | Global explanation | 4 / 4 | 759 / 1,018 / 1,018 |
+| Withdrawn | Inherited Sources | 4 / 4 | 746 / 801 / 801 |
+| Withdrawn | Pinned Sources | 4 / 4 | 901 / 994 / 994 |
+| Withdrawn | Global Sources | 0 / 4 | Unavailable |
+
+All four first visits began on Changes. The later timings include reuse. Initial requests
+started 86 ms after selection and 112 ms after withdrawal. This sequential schedule
+cannot establish a general visibility deadline. Of the [343 calls](models/private/32d9264/correction_summary.csv)
+five were refused, six fell outside the visit windows and none remained open.
+All withdrawn DOM checks held. Of 171 response bodies captured after withdrawal,
+150 could be read and none showed the withdrawn value, attribution or citation.
+The 21 unread responses affected all four Global Sources visits and all four local
+explanation refusals after withdrawal. The host case failed. Keep those eight visits
+unverified. The observer now tracks in-flight requests and charges a separate drain
+after the visible check, before replacing a document.
+
+From [models](models/correction_browser.py) run `python3 correction_browser.py CHECK_LOG`
+with `--table commands`, `visits` or `summary`. Preserve the complete schedule when
+a viewer cannot enter or an explanation fails. A local correction or historical
+citation must never borrow an answer from another Context.
 
 ## What belongs to the links receiver?
 

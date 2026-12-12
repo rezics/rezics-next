@@ -31,7 +31,7 @@ export class RelationReceiverStaleError extends Error {
   }
 }
 
-function nativeRanges(ranges: readonly RelationRange[]) {
+export function relationRangeInputs(ranges: readonly RelationRange[]) {
   return ranges.map(({ route, subject, inbound, property }) => ({ route, subject_id: subject, inbound, property }));
 }
 
@@ -42,7 +42,7 @@ function receiverInput(tx: CommandTransaction, publication: RelationPublication,
   return {
     publication_id: publication.id,
     generation: publication.generation,
-    scopes: [...new Map(nativeRanges(ranges).map((range) => [JSON.stringify(range), range])).values()],
+    scopes: [...new Map(relationRangeInputs(ranges).map((range) => [JSON.stringify(range), range])).values()],
   };
 }
 
@@ -126,7 +126,7 @@ export async function relationReceiverMemberships(client: PoolClient, keys: read
 /** Use the same snapshot for coverage and the ordered seek. Null property means every property on this anchor. */
 export async function pendingRelationRanges(client: Pick<PoolClient, 'query'>, ranges: readonly RelationRange[]) {
   if (!ranges.length) return [];
-  return readPendingReceiver.run(client, { scopes: nativeRanges(ranges) });
+  return readPendingReceiver.run(client, { scopes: relationRangeInputs(ranges) });
 }
 
 export async function requireRelationRanges(

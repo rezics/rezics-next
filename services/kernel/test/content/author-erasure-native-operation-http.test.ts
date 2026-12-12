@@ -188,6 +188,49 @@ async function tombstone(f: AuthorErasureFixture, scope: NativeScope) {
   problem(restore, 404, 'not_found');
 }
 
+async function recordedWork(f: AuthorErasureFixture, workflowId: string, scope: NativeScope) {
+  const { rows } = await f.pool.query<{
+    outputs: number;
+    keys: number;
+    history: number;
+    cleanup: number;
+  }>(
+    `SELECT (SELECT count(*)::int FROM dbos.operation_outputs WHERE workflow_uuid=$1) AS outputs,
+            (SELECT count(*)::int FROM dbos.workflow_events WHERE workflow_uuid=$1) AS keys,
+            (SELECT count(*)::int FROM dbos.workflow_events_history WHERE workflow_uuid=$1) AS history,
+            (SELECT count(*)::int FROM core.receipt
+              WHERE partition_no=$2 AND principal_id=$3 AND command_kind='content.author-erasure.cleanup') AS cleanup`,
+    [workflowId, partitionOf(scope.route), f.author.actor.accountId],
+  );
+  return rows[0]!;
+}
+
+test('31 one-revision posts keep all 62 cleanup receipts with two mechanical checkpoints', async () => {
+  const f = await createAuthorErasureFixture();
+  try {
+    const scope = await f.scope(31, 1);
+    const started = await start(f, scope);
+    await f.startWorker();
+    const workflowId = await binding(f, started.id);
+    const result = await f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
+    expect(result).toEqual({ processedPosts: 31, erasedRevisions: 31 });
+    // Source, selection, logical command, two events, patch, cleanup selection, two blocks.
+    expect(await recordedWork(f, workflowId, scope)).toEqual({ outputs: 9, keys: 1, history: 2, cleanup: 62 });
+    expect((await status(f, started.id)).value).toEqual({
+      name: started.initial.value!.name,
+      done: true,
+      metadata: metadata(scope, f.author.actor.accountId, 31, 31, 1),
+      response: result,
+    });
+    const rows = await authorRows(f, scope);
+    expect(rows).toHaveLength(31);
+    expect(rows.every((row) => row.body === null && row.revision_availability === 'erased')).toBe(true);
+    await noSecrets(f, scope, workflowId);
+  } finally {
+    await f.close();
+  }
+}, 240_000);
+
 test('Posts: durable author erasure operation, current authority and bounded recovery through actual native APIs and producer outcomes', async () => {
   const f = await createAuthorErasureFixture();
   try {
@@ -219,6 +262,12 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     const result = await f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 });
     expect(result).toEqual({ processedPosts: 205, erasedRevisions: scope.revisionCount });
     expect((await f.client.getWorkflow(workflowId))?.status).toBe('SUCCESS');
+    const work = await recordedWork(f, workflowId, scope);
+    // 205 first revision pages, one extra, and one media command per revision.
+    expect(work.cleanup).toBe(206 + scope.revisionCount);
+    expect(work.outputs).toBeLessThanOrEqual(64);
+    expect(work.history).toBe(4);
+    expect(work.keys).toBe(1);
     const done = await status(f, started.id);
     expect(done.response.status).toBe(200);
     expect(done.value).toEqual({

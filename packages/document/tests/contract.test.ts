@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test';
 import canonicalize from 'canonicalize';
+import { Value } from 'typebox/value';
 import { join } from 'node:path';
 import * as exported from '../src/index.ts';
 import {
@@ -138,4 +139,29 @@ test('the package is an Apache-2.0 workspace with exact dependency versions', as
   expect(typeof manifest.scripts?.check).toBe('string');
   for (const version of Object.values({ ...manifest.dependencies, ...manifest.devDependencies }))
     expect(version).toMatch(/^(?:\d+\.\d+\.\d+(?:-[\w.]+)?|workspace:\*)$/);
+});
+
+test('node admission and published profiles still agree on closed multilingual shells', () => {
+  const line = {
+    type: 'paragraph',
+    attrs: { id: 'p', lang: 'zh-Hant', dir: 'ltr' },
+    content: [{ type: 'text', text: '閱讀', marks: [{ type: 'bold' }] }],
+  } satisfies DocumentNode;
+  for (const profile of ['text', 'blocks'] as const) {
+    const schema = profile === 'text' ? exported.TextSnapshotSchema : exported.BlocksSnapshotSchema;
+    const cases: [DocumentNode, boolean][] = [
+      [line, true],
+      [{ ...line, attrs: { ...line.attrs, lang: 'zh_Hant' } }, false],
+      [{ ...line, attrs: { ...line.attrs, unexpected: true } }, false],
+      [{ ...line, content: [{ type: 'text', text: '' }] }, false],
+      [{ type: 'image', attrs: { id: 'photo', src: 'cover.png' } }, profile === 'blocks'],
+    ];
+    for (const [node, expected] of cases) {
+      const document = snapshot([node], profile);
+      expect(Value.Check(schema, document)).toBe(expected);
+      expect(checkDocument(document)).toBe(expected);
+    }
+  }
+  expect(Value.Check(exported.CoreSnapshotSchema, snapshot([line]))).toBe(true);
+  for (const key of ['choice', 'closed', 'wireRules']) expect(Object.hasOwn(exported, key)).toBe(false);
 });

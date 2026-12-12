@@ -53,6 +53,8 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof mediaRoutes>;
 
+export { prepareContentHttpValidators } from './routes.ts';
+
 /** HTTP composition reads the same declaration as the worker: events, operations, permissions, work,
  * effects, plus the mount function this module owns. */
 export function contentHttpDeclaration() {

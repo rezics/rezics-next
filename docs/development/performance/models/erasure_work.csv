@@ -1,0 +1,15 @@
+case,posts,revisions,pages,cleanup_receipts,purge_steps,blocks,progress_events,extra_status_reads,individual,grouped
+single-0,0,0,0,0,0,0,1,0,2,2
+single-1,1,1,1,2,0,1,2,1,8,8
+single-29,29,29,1,58,0,2,2,56,64,9
+single-30,30,30,1,60,0,2,2,58,66,9
+single-31,31,31,1,62,0,2,2,60,68,9
+single-100,100,100,1,200,0,7,2,193,207,15
+single-532,532,532,6,1064,0,37,7,1027,1090,64
+single-533,533,533,6,1066,0,38,7,1028,1092,65
+two-media-heavy,2,2,1,4,64,2,2,2,74,73
+recovery-media-1,205,713,3,919,1,31,4,888,934,47
+recovery-media-4,205,713,3,919,1,31,4,888,934,47
+recovery-media-32,205,713,3,919,1,31,4,888,934,47
+recovery-media-100,205,713,3,919,1,31,4,888,934,47
+recovery-media-101,205,713,3,919,1,31,4,888,934,47

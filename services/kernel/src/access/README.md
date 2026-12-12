@@ -144,6 +144,17 @@ Its byte bound also includes the independent transport `live` field returned by 
 Scalar and batched consumers use that same projection; SQL `live` independently checks read freshness.
 The native work bound includes both projected fields.
 
+For an unmetered ordinary Post or Thread point read, `permission-discussion-read.sql`
+specializes the same projection when a direct account has an authoritative time,
+no delegated principal, no membership operands, no own-account grant and no Global
+reach. This path does not apply to commands, explicit advice, page authorization,
+compiled checks or classification standing. The resource snapshot still reads the
+direct identity and active-accounts grant predecessors, all applicable role keys and
+the current identity denial. Only an exact Post and buyer at the retained time can
+contribute a Content benefit. Keep the same database deadline, source dependencies,
+policy evaluation, fallback booleans and post-query binding checks. Neither the
+statement name nor an earlier Post supplies evidence for another call.
+
 The exact type operand is deliberately not guessed for point `Resource` checks. Resource-role registrations bind
 `access:grant` to `community.realm`, `semantic.context` and `semantic.zone`; that point action keeps the existing
 bounded SQL evaluator. A `ReadDecisions` batch supplies `resourceType`, so the same action uses the core only for a

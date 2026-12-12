@@ -7,12 +7,9 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { myRealmsQuery } from '../../community/realm-membership-queries';
-import {
-  captureMyRealmsCaller,
-  MyRealmsCallerHost,
-  retireMyRealmsNavigation,
-  useMyRealmsInventoryVisit,
-} from '../../community/my-realms-caller';
+import { captureMyRealmsCaller, useMyRealmsInventoryVisit } from '../../community/my-realms-lifetime';
+import { MyRealmsCallerHost } from '../../community/my-realms-caller';
+import { retireMyRealmsNavigation } from '../../community/my-realms-navigation';
 import { ClosedErrorPage } from '../../shell/closed';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { isPlatformClosedError } from '../../kernel/platform-closed';

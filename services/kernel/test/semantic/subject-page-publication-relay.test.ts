@@ -10,6 +10,8 @@ import type { Relay } from '../../src/events/relays.ts';
 import type { Access } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/account-erasure.ts';
+import { SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readFences } from '../../src/content/source-fences.ts';
 import { fenceKey, sourceTuple } from '../../src/semantic/fences.ts';
@@ -292,6 +294,9 @@ test('durable Relay delivers dependency and original-time owner changes with res
       'local hook emits native forward dependency outbox',
     ).toBe(true);
     // Initialize a checkpoint without manufacturing producer data.
+    const ownerPosition = async () =>
+      BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [ownerHome])).rows[0].position);
+    const opening = await ownerPosition();
     const before = await checkpoint(p.relay, sourceHome);
     fault.arm();
     await expect(p.relay.run(sourceHome)).rejects.toThrow(
@@ -309,6 +314,43 @@ test('durable Relay delivers dependency and original-time owner changes with res
     await drainRelay(restarted, sourceHome);
     expect(await reverse(owner, subject)).toEqual(installed);
     expect(BigInt((await checkpoint(restarted, sourceHome))[0]!.position)).toBeGreaterThan(0n);
+    // The lost Relay acknowledgement re-drives the same reverse membership. Only the dedicated
+    // owner marker can close its empty delivery. The authored Book remains a genuine source.
+    const ownerLog = (await observed(ownerHome)).filter((event) => BigInt(event.sequence) > opening);
+    const dependencies = ownerLog.filter(
+      (event) => event.type === SUBJECT_PAGE_WORK_COMMITTED && (event.data as { kind: string }).kind === 'dependency',
+    );
+    expect(dependencies.length).toBeGreaterThan(0);
+    const beforeReplay = await ownerPosition();
+    const locator = createSemanticLocatorEffect(transport);
+    expect(locator.types).toContain(SUBJECT_PAGE_WORK_COMMITTED);
+    for (const marker of dependencies) {
+      const pair = ownerLog.filter((event) => event.sequence === marker.sequence);
+      expect(pair.map((event) => event.type)).toEqual([SUBJECT_PAGE_WORK_COMMITTED, SEMANTIC_LOCATOR_ADVANCED]);
+      expect(pair[1]!.data).toEqual({ position: marker.sequence });
+      const proof = await db.admin.query(
+        `SELECT d.complete, d.after_store='' AS initial_store, d.after_key=0 AS initial_key,
+                d.after_account='00000000-0000-0000-0000-000000000000' AS initial_account,
+                d.after_role='' AS initial_role,
+                NOT EXISTS (SELECT FROM semantic.erasure_locator l WHERE l.partition_no=d.partition_no
+                             AND l.delivery_position=d.source_position) AS empty
+           FROM semantic.erasure_delivery d WHERE partition_no=$1 AND source_position=$2`,
+        [ownerHome, marker.sequence],
+      );
+      expect(proof.rows).toEqual([{
+        complete: true, initial_store: true, initial_key: true, initial_account: true, initial_role: true, empty: true,
+      }]);
+      await locator.run(marker);
+      await locator.run(marker);
+    }
+    expect(await ownerPosition()).toBe(beforeReplay);
+    const forward = native.find((event) => event.type === dependencyType && event.subject === subject.id)!;
+    const source = await db.admin.query(
+      `SELECT EXISTS (SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2) AS roles,
+              EXISTS (SELECT FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2) AS advanced`,
+      [sourceHome, forward.sequence],
+    );
+    expect(source.rows).toEqual([{ roles: true, advanced: false }]);
     await drain(p.runner);
     const removedAt = at(2);
     await post(`/v1/subjects/${owner.key}:hide`, { reason: 'Original owner change' });

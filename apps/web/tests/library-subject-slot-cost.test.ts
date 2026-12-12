@@ -13,6 +13,9 @@ const stamp = '2026-04-02T15:04:05.000Z';
 test('subject library slot stays within its bound as its collections grow', async () => {
   const counts = { D: 0, K: 0, R: 0, A: 0 };
   let size = 1;
+  let gate = 'admitted';
+  const observations: Array<string | null> = [];
+  let points = 0;
   const client = withPlatformClosedRecognition(
     createKernelClient('https://kernel.example.test', {
       fetch: (async (input, init) => {
@@ -24,8 +27,24 @@ test('subject library slot stays within its bound as its collections grow', asyn
         }
         counts.K += 1;
         expect(request.method).toBe('GET');
+        if (url.pathname === '/v1/platform/exposure') {
+          observations.push(request.headers.get('authorization'));
+          if (gate === 'unavailable') return new Response(null, { status: 503 });
+          if (gate === 'malformed') return Response.json({ admitted: [null] });
+          return Response.json({
+            admitted: gate === 'closed' ? ['library_label.assignment_list', 'collections'] : ['personal_library'],
+          });
+        }
         expect(url.searchParams.get('view')).toBe('FULL');
-        if (url.pathname === `/v1/libraryEntries/${subjectId}`)
+        if (url.pathname === '/v1/libraryLabelAssignments') {
+          expect(request.headers.get('authorization')).toBe('Bearer access-token');
+          expect(url.searchParams.get('subjectId')).toBe(subjectId);
+          return Response.json({ assignments: [], next: null });
+        }
+        if (url.pathname === `/v1/libraryEntries/${subjectId}`) {
+          points++;
+          if (gate === 'revoked') return new Response(null, { status: 403 });
+          if (gate === 'empty') return new Response(null, { status: 404 });
           return Response.json({
             libraryEntry: {
               subjectId,
@@ -36,6 +55,7 @@ test('subject library slot stays within its bound as its collections grow', asyn
               subject: { id: subjectId, type: 'book', label: 'Cost subject' },
             },
           });
+        }
         if (url.pathname === `/v1/subjects/${subjectId}/collections`) {
           expect(url.searchParams.get('limit')).toBe('20');
           expect(url.searchParams.get('cursor')).toBeNull();
@@ -81,10 +101,18 @@ test('subject library slot stays within its bound as its collections grow', asyn
   for (const scale of sizes) {
     size = scale;
     for (const scenario of [
-      { signedIn: true, pickerOpen: false },
-      { signedIn: true, pickerOpen: true },
-      { signedIn: false, pickerOpen: false },
+      { signedIn: true, pickerOpen: false, gate: 'admitted' },
+      { signedIn: true, pickerOpen: true, gate: 'admitted' },
+      { signedIn: true, pickerOpen: false, gate: 'closed' },
+      { signedIn: true, pickerOpen: false, gate: 'unavailable' },
+      { signedIn: true, pickerOpen: false, gate: 'malformed' },
+      { signedIn: true, pickerOpen: false, gate: 'revoked' },
+      { signedIn: true, pickerOpen: false, gate: 'empty' },
+      { signedIn: false, pickerOpen: false, gate: 'absent' },
     ]) {
+      gate = scenario.gate;
+      observations.length = 0;
+      points = 0;
       counts.D = 0;
       counts.K = 0;
       counts.R = 0;
@@ -112,18 +140,36 @@ test('subject library slot stays within its bound as its collections grow', asyn
       const request = new Request('https://site.example.test/en/subjects/subject', {
         headers: scenario.signedIn ? { cookie: `__Host-rezics_session=${sessionId}` } : {},
       });
-      const data = await loadSubjectLibrarySlot(client, request, env, subjectId);
+      const inlineChooser = gate === 'closed';
+      const data = await loadSubjectLibrarySlot(client, request, env, subjectId, inlineChooser);
+      expect(observations).toEqual(scenario.signedIn ? ['Bearer access-token'] : []);
+      expect(points).toBe(scenario.signedIn && gate !== 'closed' ? 1 : 0);
       expect(data.publicCollections).toHaveLength(Math.min(scale, 20));
       expect(data.publicCollectionsCount).toEqual({ kind: 'exact', value: scale });
+      if (inlineChooser) {
+        expect(counts).toEqual({ D: 1, K: 4, R: 0, A: 0 });
+        expect(data).toMatchObject({
+          entryAvailable: false,
+          entry: null,
+          provenance: { subjectId, viewer: 'owner', csrfToken: 'csrf-token' },
+          labels: [],
+          collectionsLoaded: true,
+        });
+        expect(data.collections).toHaveLength(Math.min(scale, 20));
+        continue;
+      }
       expect(data.collections).toBeNull();
       if (scenario.signedIn) {
-        expect(counts).toEqual({ D: 1, K: 2, R: 0, A: 0 });
+        expect(counts).toEqual({ D: 1, K: 3, R: 0, A: 0 });
+        expect(data.entryAvailable).toBe(gate !== 'revoked');
+        if (gate === 'empty' || gate === 'revoked') expect(data.entry).toBeNull();
+        else expect(data.entry?.subjectId).toBe(subjectId);
         if (scenario.pickerOpen) {
           const collectionPage = await loadSubjectLibraryCollections(client, new Request(request), env);
           expect(collectionPage.state).toBe('loaded');
           expect(collectionPage.collections).toHaveLength(Math.min(scale, 20));
           expect(collectionPage.next).toBe(scale > 20 ? 'opaque-next' : null);
-          expect(counts).toEqual({ D: 2, K: 3, R: 0, A: 0 });
+          expect(counts).toEqual({ D: 2, K: 4, R: 0, A: 0 });
         }
       } else {
         expect(counts).toEqual({ D: 0, K: 1, R: 0, A: 0 });

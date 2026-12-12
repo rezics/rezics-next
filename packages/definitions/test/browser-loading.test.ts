@@ -3,11 +3,17 @@ import { createReleasedRelationDirectionResolver } from '@rezics/definitions';
 import { releaseDigest, valueSchema, DATA_TYPES, type Release } from '../src/index.ts';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
 import {
+  bundledCompletedUnit,
   bundledLegacyCopyStatusLabels,
   bundledTypeDescriptions,
   bundledLibraryStateLabels,
 } from '@rezics/definitions/bundled-display';
-import { libraryStateDisplay, libraryDisplayLabels } from '../src/library-state-display.ts';
+import {
+  completedUnitDisplay,
+  completedUnitForType,
+  libraryStateDisplay,
+  libraryDisplayLabels,
+} from '../src/library-state-display.ts';
 import display from '../release/display.json';
 import { releaseDigest as portableDigest } from '../src/browser.ts';
 
@@ -41,6 +47,42 @@ test('the display vocabulary preserves current states, legacy fallback and untru
   expect(libraryDisplayLabels(projected, 'schema:Movie', original.id)).toEqual(original.labels);
   const legacy = release.libraryProfiles!['legacy-fixed-v1']!.entryStateSet!.states[1]!;
   expect(libraryDisplayLabels(projected, 'schema:Book', legacy.id)).toEqual(legacy.labels);
+});
+
+test('a stored count takes one current descriptor before considering a legacy unit', () => {
+  expect(display.completedUnits).toEqual(completedUnitDisplay(bundledRelease));
+  expect(bundledCompletedUnit('__proto__', 'constructor')).toBeUndefined();
+  const release = structuredClone(bundledRelease);
+  const id = release.types['schema:Book']!.library!.profileId;
+  const current = release.libraryProfiles![id]!;
+  const legacy = release.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed;
+  const page = legacy.find(({ mode }) => mode === 'completed_units')!.units.find(({ id }) => id === 'page')!;
+  current.progress = {
+    allowed: [
+      { mode: 'scalar_amount', units: [{ ...page, id: 'chapter', labels: { en: 'Wrong mode' } }] },
+      {
+        mode: 'completed_units',
+        units: [
+          {
+            ...page,
+            labels: { en: 'Leaf' },
+            countForms: { en: { one: 'leaf', other: 'leaves' } },
+            dimension: 'leaves',
+            minimum: '1',
+          },
+        ],
+      },
+    ],
+  };
+  const projected = completedUnitDisplay(release);
+  expect(completedUnitForType(projected, 'schema:Book', 'page')).toEqual({
+    labels: { en: 'Leaf' },
+    countForms: { en: { one: 'leaf', other: 'leaves' } },
+    dimension: 'leaves',
+  });
+  expect(completedUnitForType(projected, 'schema:Book', 'chapter')).toEqual(projected.legacy.chapter);
+  expect(completedUnitForType(projected, 'constructor', 'page')).toEqual(projected.legacy.page);
+  expect(completedUnitForType(projected, 'schema:Book', '__proto__')).toBeUndefined();
 });
 
 test('browser package exports load portable helpers and compiled data without native initialization', async () => {

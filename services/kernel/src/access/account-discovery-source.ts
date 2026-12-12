@@ -5,7 +5,7 @@ import type { AccountKind } from './account-data.ts';
 import { classifyUnavailability, CommandUnavailableError, requireAccessDeadline } from './unavailable.ts';
 import { tryAccessApplication } from './adapters/bind.ts';
 import type { AvatarSummary } from './contract/index.ts';
-import { readPartitions } from '../partition/partition.ts';
+import { readPartitions, type WriteState } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
@@ -57,14 +57,16 @@ function keys(ids: readonly string[], partition?: number) {
 function claimRoute(handle: string): number {
   return createHash('sha256').update(handle, 'utf8').digest().readUInt16BE(0);
 }
+function requireOwner(home: number, state: WriteState | null, movedTo: string | null) {
+  if (state === null) throw new CommandUnavailableError('contention', home);
+  if (state !== 'active') throw new CommandUnavailableError(state === 'moved' ? 'moved' : 'fenced', home, movedTo);
+}
 async function requireHomes(client: Pick<PoolClient, 'query'>, routes: readonly number[]) {
   const homes = [...new Set(routes.map(partitionOf))];
   const owners = new Map((await readPartitions(client, homes)).map((owner) => [owner.partitionNo, owner]));
   for (const home of homes) {
     const owner = owners.get(home);
-    if (!owner) throw new CommandUnavailableError('contention', home);
-    if (owner.writeState !== 'active')
-      throw new CommandUnavailableError(owner.writeState === 'moved' ? 'moved' : 'fenced', home, owner.movedTo);
+    requireOwner(home, owner?.writeState ?? null, owner?.movedTo ?? null);
   }
 }
 async function accounts(client: Pick<PoolClient, 'query'>, requested: ReturnType<typeof keys>, context = false) {
@@ -97,6 +99,105 @@ async function claims(client: Pick<PoolClient, 'query'>, rows: readonly AccountR
   );
   return new Map(found.rows.map((row) => [row.handle, row]));
 }
+// The installed target and claim owners share this read snapshot. Retain a
+// witness for each requested home, including homes with no eligible Account.
+function pageOwners(source: 'requested' | 'handles') {
+  return `SELECT h.home,p.position::text AS position,p.write_state,p.moved_to
+    FROM (SELECT DISTINCT route / 16 AS home FROM ${source}) h
+    LEFT JOIN LATERAL (
+      SELECT position,write_state,moved_to FROM core.partition WHERE partition_no=h.home LIMIT 1
+    ) p ON true`;
+}
+function pageStatement(context: boolean) {
+  return `/* access.account-discovery-page */
+  WITH requested AS MATERIALIZED (
+    SELECT * FROM unnest($1::integer[],$2::uuid[]) WITH ORDINALITY AS k(route,id,slot)
+  ), owners AS MATERIALIZED (
+    ${pageOwners('requested')}
+  ), live AS MATERIALIZED (
+    SELECT k.id::text AS requested,k.slot,h.position,h.write_state,h.moved_to,a.handle,
+           CASE WHEN a.id IS NOT NULL THEN row_to_json(a) END AS account
+    FROM requested k JOIN owners h ON h.home=k.route/16
+    LEFT JOIN LATERAL (
+      SELECT ${columns}${context ? ', left(biography, 1025) AS biography' : ''} FROM access.account
+      WHERE (route,account_id)=(k.route,k.id) AND state='active' AND NOT authn_fenced
+        AND h.write_state='active' LIMIT 1
+    ) a ON true
+  ), handles AS MATERIALIZED (
+    SELECT handle,get_byte(sha256(convert_to(handle,'UTF8')),0)*256+
+           get_byte(sha256(convert_to(handle,'UTF8')),1) AS route
+    FROM (SELECT DISTINCT handle FROM live WHERE handle IS NOT NULL) d
+  ), claim_owners AS MATERIALIZED (
+    ${pageOwners('handles')}
+  ), claimed AS MATERIALIZED (
+    SELECT k.handle,k.route,h.write_state,h.moved_to,
+           CASE WHEN c.id IS NOT NULL THEN row_to_json(c) END AS claim
+    FROM handles k JOIN claim_owners h ON h.home=k.route/16
+    LEFT JOIN LATERAL (
+      SELECT route,normalized_handle AS handle,account_id::text AS id,discovery_revision::text AS revision
+      FROM access.handle_claim WHERE (route,normalized_handle)=(k.route,k.handle)
+        AND state='active' AND h.write_state='active' LIMIT 1
+    ) c ON true
+  )
+  SELECT l.requested,l.position,l.write_state,l.moved_to,l.account,
+         c.route AS claim_route,c.write_state AS claim_state,c.moved_to AS claim_moved_to,c.claim
+  FROM live l LEFT JOIN claimed c USING(handle) ORDER BY l.slot`;
+}
+const sourcePage = { name: 'access_discovery_source_page_v1', text: pageStatement(false) };
+const contextPage = { name: 'access_discovery_context_page_v1', text: pageStatement(true) };
+
+async function accountPage(
+  client: Pick<PoolClient, 'query'>,
+  requested: ReturnType<typeof keys>,
+  context = false,
+) {
+  if (!requested.length || requested.length > 100) throw new RangeError('Invalid Account discovery page size');
+  const page = await client.query<{
+    requested: string;
+    position: string | null;
+    write_state: WriteState | null;
+    moved_to: string | null;
+    account: AccountRow | null;
+    claim_route: number | null;
+    claim_state: WriteState | null;
+    claim_moved_to: string | null;
+    claim: ClaimRow | null;
+  }>({
+    ...(context ? contextPage : sourcePage),
+    values: [requested.map(({ route }) => route), requested.map(({ id }) => id)],
+  });
+  const positions = new Map<number, bigint>();
+  const rows: AccountRow[] = [];
+  const found = new Map<string, ClaimRow>();
+  if (page.rows.length !== requested.length)
+    throw new CommandUnavailableError('contention', partitionOf(requested[0]!.route));
+  // Resolve all source owners before any claim refusal, including missing keys.
+  for (const [index, key] of requested.entries()) {
+    const item = page.rows[index]!;
+    const home = partitionOf(key.route);
+    requireOwner(home, item.write_state, item.moved_to);
+    if (item.requested !== key.id || item.position === null) throw new CommandUnavailableError('contention', home);
+    positions.set(home, BigInt(item.position));
+    if (item.account) {
+      if (item.account.id !== key.id || item.account.route !== key.route)
+        throw new CommandUnavailableError('contention', home);
+      rows.push(item.account);
+    }
+  }
+  for (const item of page.rows) {
+    const handle = item.account?.handle;
+    if (handle === null || handle === undefined) continue;
+    const route = claimRoute(handle);
+    const home = partitionOf(route);
+    requireOwner(home, item.claim_state, item.claim_moved_to);
+    if (item.claim_route !== route || (item.claim && (item.claim.handle !== handle || item.claim.route !== route)))
+      throw new CommandUnavailableError('contention', home);
+    // Keep the active claim revision even if another Account owns this spelling.
+    if (item.claim) found.set(handle, item.claim);
+  }
+  return { positions, rows, found };
+}
+
 function exactHandle(row: AccountRow, found: ReadonlyMap<string, ClaimRow>) {
   return row.handle !== null && found.get(row.handle)?.id === row.id ? row.handle : null;
 }
@@ -174,16 +275,7 @@ export function accountDiscoverySource(pool: Pool): AccountDiscoverySource {
       const requested = groups.flatMap(({ requested }) => requested);
       if (requested.length > 100) throw new RangeError('Account discovery requires at most one hundred native keys');
       return withReadTransaction(pool, async (client) => {
-        const positions = new Map(
-          (
-            await readPartitions(
-              client,
-              groups.map(({ partition }) => partition),
-            )
-          ).map(({ partitionNo, position }) => [partitionNo, position]),
-        );
-        const rows = await accounts(client, requested);
-        const found = await claims(client, rows);
+        const { positions, rows, found } = await accountPage(client, requested);
         const byId = new Map(rows.map((row) => [row.id, indexed(row, found)]));
         return groups.map(({ partition, requested }) => {
           const position = positions.get(partition);
@@ -496,7 +588,12 @@ async function optionalSummaries<T>(deadline: number, read: () => Promise<Map<st
 export async function readAccountDiscoverySummaries(
   deps: SummaryReaderDependencies,
   ids: readonly string[],
-  options: { languages?: readonly string[]; context?: boolean | 'verified-agent' } = {},
+  options: {
+    languages?: readonly string[];
+    context?: boolean | 'verified-agent';
+    /** The native Search caller owns a pool covering every source and control home. */
+    coLocatedHomes?: true;
+  } = {},
 ) {
   const requested = keys(ids);
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
@@ -505,16 +602,28 @@ export async function readAccountDiscoverySummaries(
   const result = new Map<string, ReturnType<typeof summary> | null>(requested.map(({ id }) => [id, null]));
   if (!requested.length) return result;
   const fullContext = options.context === true;
-  const initial = await withReadTransaction(deps.pool, async (client) => {
-    requireAccessDeadline(deps.deadline);
-    const rows = await accounts(client, requested, fullContext);
-    const found = await claims(client, rows);
-    return rows.map((row) => ({
+  const usePage = fullContext && options.coLocatedHomes === true && !deps.work;
+  const observe = <T>(project: (rows: AccountRow[], found: Map<string, ClaimRow>) => T) =>
+    withReadTransaction(
+      deps.pool,
+      async (client) => {
+        requireAccessDeadline(deps.deadline);
+        if (usePage) {
+          const { rows, found } = await accountPage(client, requested, fullContext);
+          return project(rows, found);
+        }
+        const rows = await accounts(client, requested, fullContext);
+        return project(rows, await claims(client, rows));
+      },
+      usePage ? Math.min(deps.deadline, deadlineFor(DEFAULT_REQUEST_DEADLINE_MS)) : undefined,
+    );
+  const initial = await observe((rows, found) =>
+    rows.map((row) => ({
       row,
       handle: exactHandle(row, found),
       claimRevision: row.handle === null ? null : (found.get(row.handle)?.revision ?? null),
-    }));
-  });
+    })),
+  );
   // No Account transaction/custody remains open during foreign owner reads.
   const mediaIds = [...new Set(initial.flatMap(({ row }) => (row.avatar ? [row.avatar] : [])))];
   // Home needs the same reciprocal proof for a displayed verified agent.
@@ -524,7 +633,12 @@ export async function readAccountDiscoverySummaries(
     : [];
   const readBindings = () =>
     bindingInputs.length
-      ? optionalSummaries(deps.deadline, () => readAccountContextBindings(deps, bindingInputs))
+      ? optionalSummaries(deps.deadline, () =>
+          readAccountContextBindings(
+            { pool: deps.pool, deadline: deps.deadline, ...(options.coLocatedHomes && { coLocatedHomes: true as const }) },
+            bindingInputs,
+          ),
+        )
       : Promise.resolve(new Map<string, { id: string; source: string }>());
   const contextBindings = await readBindings();
   const subjectIds = [
@@ -554,9 +668,8 @@ export async function readAccountDiscoverySummaries(
   const finalBindings = await readBindings();
   // Whole candidates, not just their handle, are withheld on a fence, rename or
   // profile revision during hydration. A bad claim alone leaves a handleless hit.
-  await withReadTransaction(deps.pool, async (client) => {
-    const current = new Map((await accounts(client, requested, fullContext)).map((row) => [row.id, row]));
-    const found = await claims(client, [...current.values()]);
+  await observe((rows, found) => {
+    const current = new Map(rows.map((row) => [row.id, row]));
     for (const before of initial) {
       const row = current.get(before.row.id);
       if (

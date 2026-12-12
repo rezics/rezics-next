@@ -1377,6 +1377,9 @@ on demand. A feed card's language tag, spoiler control and vote read have no dep
 The kind picker requests at most eight admitted kinds at a time. The Worker attaches descriptions only for those
 kinds, so changing the locale within the window preserves language selection without transferring a definitions
 release to every visitor.
+For a completed count without a supplied label, Home resolves the stored unit in
+`@rezics/definitions/bundled-display`. The label language selects the plural forms from that same
+descriptor. Unknown units keep the numeric fallback. Only the full current profile can enable an edit.
 
 One ordered list preserves the producer's stable item identities, deduplication, source order and original
 signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing
@@ -2160,9 +2163,10 @@ covers the request bound as stored media grows.
 - **Touches:** Root preferences/D and the subject loader are independent; one public K `POST /v1/pages:read` supplies the
   template, the subject and the template's planned reads; local rendering follows; a merged id redirects without
   another K
-- **Bound:** ≤1 K (`pages:read`) and ≤1 D (preferences) for the page itself, plus the Subject library slot's initial reads (1 K signed out; 2 K and 1 D signed in), so ≤2 K and ≤1 D signed out, ≤3 K and ≤2 D signed in, per page view; the kernel behind that read is one subject read
-  plus the template's planned reads (at most 16); 0 R/A; O(s) bytes parsed, buffered and rendered, with s at most 512
-  facts
+- The planned page uses ≤1 K (`pages:read`) and ≤1 D (preferences), with at most 16 planned reads
+  and 512 facts. It uses 0 R/A and O(s) bytes to parse, buffer and render s facts.
+  Account separately for Subject and type identity, definitions, private document labels and the
+  [Subject library slot](#subject-library-slot). The page bound excludes those requests.
 - **Growth check:** `tests/request-cost.test.ts`: `subject page stays within its bound as s grows`;
   `services/kernel/test/semantic/growth-reads.test.ts`: `the fact writer refuses more than 512 facts for one subject`;
   `Anchored subject read stays within its bound as the subject's history grows`
@@ -2318,12 +2322,15 @@ Full subject views page through their owner list read with the first page's para
 
 ### Subject library slot
 
-- **Touches:** In parallel with the subject page, read one session credential, the viewer's FULL library entry when
-  signed in and the first FULL public-collections page; load the viewer's first 100 FULL collections only when the add
-  menu opens
-- **Bound:** Initial slot read is 2 K and 1 D signed in with a fresh credential, or 1 K and 0 D signed out; opening
-  the add menu adds 1 K and at most 1 D. 0 R/A with a fresh credential. Each list is one page of at most 100 entries,
-  independent of account and subject history
+- The first slot read starts a public Collections page alongside credential resolution. A signed-in
+  reader starts the existing label exposure request as soon as the credential resolves. Omit the
+  FULL entry lookup only when that response successfully excludes its gate. A failed discovery
+  leaves the native decision in place. An admitted label list and the chooser remain independent.
+- Public Collections and the entry still cost at most 2 K and 1 D signed in, or 1 K and 0 D signed
+  out. Include the signed-in label exposure (1 K) and any admitted label assignments (1 K) in the
+  total. That gives 2–4 K and 1 D signed in before the chooser. Opening the chooser adds 1 K and
+  at most 1 D. With a fresh credential there are 0 R/A. Each Collections list has at most 20 rows
+  and labels at most 32. Charge a separately rendered label document to that request.
 - **Growth check:** `tests/library-subject-slot-cost.test.ts`: `subject library slot stays within its bound as its collections grow`
 
 ### Credential resolution (media prelude)

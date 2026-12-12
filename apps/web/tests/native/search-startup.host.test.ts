@@ -171,17 +171,35 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
     if (i === 0) subjectId = result.subject.id;
   }
   const pending = new Set(Object.keys(titles) as (keyof typeof titles)[]);
-  const deadline = performance.now() + 180_000;
+  const started = performance.now();
+  const deadline = started + 180_000;
+  type Probe = { round: number; locale: string; elapsedMs: number; status: number | null; ready: boolean };
+  const probes: Probe[] = [];
   let attempts = 0;
-  while (pending.size && performance.now() < deadline) {
-    attempts++;
-    for (const locale of pending) {
-      if ((await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined)).ready)
-        pending.delete(locale);
+  try {
+    while (pending.size && performance.now() < deadline) {
+      attempts++;
+      for (const locale of pending) {
+        const start = performance.now();
+        const probe: Probe = { round: attempts, locale, elapsedMs: 0, status: null, ready: false };
+        probes.push(probe);
+        try {
+          const result = await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined);
+          probe.status = result.status;
+          probe.ready = result.ready;
+          if (probe.ready) pending.delete(locale);
+        } finally {
+          probe.elapsedMs = performance.now() - start;
+        }
+      }
+      if (pending.size) await Bun.sleep(500);
     }
-    if (pending.size) await Bun.sleep(500);
+  } finally {
+    const elapsedMs = performance.now() - started;
+    for (let start = 0; start < probes.length; start += 32)
+      console.info('search-startup-probes', JSON.stringify({ start, probes: probes.slice(start, start + 32) }));
+    console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending], elapsedMs, probes: probes.length }));
   }
-  console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending] }));
   expect([...pending]).toEqual([]);
   // The public feed and Discovery projections advance independently. A missing feed is recorded as a failed
   // Home sample without suppressing the independent Books or signed-in Search actions.
@@ -398,6 +416,9 @@ async function sample(page: Page) {
   }, field);
 }
 
+// Keep index intervals through the final drain. No extra request or wait in the user action.
+const intervals: { start: number; stop: number; intent?: number; result?: number }[] = [];
+
 async function observe(context: BrowserContext, trial: Trial, visit: number) {
   const page = await context.newPage();
   const cdp = await instrument(page);
@@ -406,6 +427,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
   const text = titles[trial.locale];
   const errors: string[] = [];
   const requestsBefore = (await stack.sampleKernelRequests()).length;
+  const interval: (typeof intervals)[number] = { start: requestsBefore, stop: requestsBefore };
   const report: Record<string, unknown> = { ...trial, visit, ok: false };
   const step = (stage: string) => {
     report.stage = stage;
@@ -523,6 +545,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     step('submit');
     const start = performance.now();
     report.tapToSubmissionMs = start - tapAt;
+    interval.intent = Date.now();
     await page.keyboard.press('Enter');
     const result = page
       .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
@@ -536,6 +559,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       throw new Error('Search recovery ' + (await refused.first().getAttribute('data-search-recovery')));
     }
     const resultAt = performance.now();
+    interval.result = Date.now();
     report.submissionMs = resultAt - start;
     report.tapToResultMs = resultAt - tapAt;
     const after = await sample(page);
@@ -586,7 +610,10 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       )
       .catch(() => null);
   } finally {
-    const attempts = (await stack.sampleKernelRequests())
+    const sampled = await stack.sampleKernelRequests();
+    interval.stop = sampled.length;
+    intervals.push(interval);
+    const attempts = sampled
       .slice(requestsBefore)
       .filter(({ url, fixtureRequest }) => !fixtureRequest && url === '/v1/subjects:search');
     const searches = attempts.map(({ responseStatus }) => responseStatus);
@@ -666,6 +693,38 @@ nativeTest(
       } finally {
         await context.close();
       }
+    }
+    if (matrix) {
+      await stack.syncKernelRequests();
+      const rows = stack.kernelRequests();
+      let covered = 0;
+      for (const [index, interval] of intervals.entries()) {
+        const requests = rows.slice(interval.start, interval.stop).flatMap((row) => {
+          if (row.fixtureRequest || row.url !== '/v1/subjects:search') return [];
+          const attempt = row.discoveryAttempt;
+          let phase = 'unclassified';
+          if (attempt && interval.intent !== undefined) {
+            phase = 'waiting';
+            if (attempt.received < interval.intent) phase = 'before-submit';
+            else if (interval.result !== undefined && attempt.received >= interval.result) phase = 'after-result';
+          }
+          return [
+            {
+              phase,
+              actor: attempt?.actor,
+              sameAsPrevious: attempt?.repeat,
+              hasText: attempt?.hasText,
+              continuation: attempt?.continuation,
+              status: row.responseStatus ?? null,
+              ms: row.discovery?.elapsedMs,
+            },
+          ];
+        });
+        covered += requests.length;
+        console.info('search-startup-settled', JSON.stringify({ index, requests }));
+      }
+      const total = rows.filter((row) => !row.fixtureRequest && row.url === '/v1/subjects:search').length;
+      console.info('search-startup-outside', JSON.stringify({ total, covered, outside: total - covered }));
     }
     await stack.injectKernelFailureOnce({
       method: 'GET',

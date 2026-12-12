@@ -70,6 +70,8 @@ export async function prepareSubjectThreadContext(
           };
         },
         context.deadline,
+        // Only combine setup on an unmetered lease. The two observations still own separate snapshots.
+        { batchTransactionSetup: true },
       );
     } catch (error) {
       // The original selection is never silently rewritten to a merge target.

@@ -1,0 +1,12 @@
+arm,window,probe,issued,valid,summaries,accounts,ordered,comparison,same_body
+latest,control,first,True,True,3,0,True,first,True
+latest,control,reserve,True,True,3,0,True,first,True
+latest,control,second,True,True,3,0,True,second,True
+latest,control,latest,True,True,3,0,True,,
+latest,control,delayed,True,True,3,0,True,second,True
+cached,inventory_failed_close,first,True,True,3,0,True,first,True
+cached,inventory_failed_close,second,True,True,3,0,True,second,True
+types,inventory_failed_close,first,True,True,3,0,True,first,True
+types,inventory_failed_close,second,True,True,3,0,True,second,True
+accounts,control,first,True,True,3,0,True,first,True
+accounts,control,second,True,True,3,0,True,second,True

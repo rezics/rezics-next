@@ -4,6 +4,7 @@ import { createPool, withConnection, withQueryAccounting } from '../../src/datab
 import { newId, partitionOf } from '../../src/route/route.ts';
 import {
   accountDiscoverySource,
+  readAccountDiscoverySummaries,
   readAccountDiscoveryBindings,
   readAccountDiscoveryWitness,
 } from '../../src/access/account-discovery-source.ts';
@@ -16,6 +17,7 @@ import {
 } from '../../src/access/account-discovery-work.ts';
 import type { Effect } from '../../src/events/effects.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
+import { admittedAccess } from '../support/admitted-access.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
@@ -71,6 +73,131 @@ test('current exact claims supply handles while bad claims leave eligible displa
   } finally {
     await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [claimRoute, handle]);
     await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, id]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route + 16, other]);
+  }
+});
+
+test('one Account page keeps exact home order, omissions and foreign handle ownership', async () => {
+  const route = 62144;
+  const spelling = `route_${newId(route).replaceAll('-', '')}`;
+  const address = createHash('sha256').update(spelling).digest().readUInt16BE(0);
+  const visible = await seed(route, spelling);
+  const fenced = await seed(route);
+  const other = await seed(route + 16);
+  const homes = [
+    { partition: partitionOf(route + 16), ids: [other, other] },
+    { partition: partitionOf(route), ids: [newId(route), fenced, visible] },
+  ];
+  try {
+    await pool.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [route, fenced]);
+    await pool.query(
+      `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
+       VALUES($1,$2,$3,'active',$3)`,
+      [address, spelling, other],
+    );
+    const statements: string[] = [];
+    const result = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _, dispatch) {
+          if (/\b(?:access\.(?:account|handle_claim)|core\.partition)\b/.test(sql)) statements.push(sql);
+          return dispatch();
+        },
+      },
+      () => source.readHomes!(homes),
+    );
+    expect(statements).toHaveLength(1);
+    expect(result).toEqual(await Promise.all(homes.map(({ partition, ids }) => source.read(partition, ids))));
+    expect(result[1]!.accounts).toMatchObject([{ id: visible, handle: null }]);
+    expect(result[0]!.accounts).toMatchObject([{ id: other, handle: null }]);
+    const empty = await source.readHomes!([{ partition: partitionOf(route), ids: [fenced, newId(route)] }]);
+    expect(empty[0]!.accounts).toEqual([]);
+    expect(empty[0]!.position).toBe(result[1]!.position);
+
+    // Exercise unavailable owners without moving a shared test partition.
+    const refuse = (which: 'claim' | 'source') =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _, dispatch) {
+            const reply = await dispatch();
+            if (
+              sql.includes('/* access.account-discovery-page */') &&
+              reply && typeof reply === 'object' && 'rows' in reply && Array.isArray(reply.rows)
+            ) {
+              for (const item of reply.rows) {
+                if (item.requested === visible)
+                  Object.assign(item, { claim_state: 'fenced', claim: null });
+                if (which === 'source' && !item.account)
+                  Object.assign(item, { write_state: 'moved', moved_to: 'receiver' });
+              }
+            }
+            return reply;
+          },
+        },
+        () => source.readHomes!(homes),
+      );
+    await expect(refuse('claim')).rejects.toMatchObject({ reason: 'fenced', partition: partitionOf(address) });
+    await expect(refuse('source')).rejects.toMatchObject({
+      reason: 'moved',
+      partition: partitionOf(route),
+      movedTo: 'receiver',
+    });
+  } finally {
+    await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [address, spelling]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=ANY($2::uuid[])', [route, [visible, fenced]]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route + 16, other]);
+  }
+});
+
+test('an independent closing Account observation withholds a claim withdrawn after opening', async () => {
+  const route = 62160;
+  const spelling = `close_${newId(route).replaceAll('-', '')}`;
+  const address = createHash('sha256').update(spelling).digest().readUInt16BE(0);
+  const account = await seed(route, spelling);
+  const other = await seed(route + 16);
+  const writer = createPool(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await pool.query(
+      `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
+       VALUES($1,$2,$3,'active',$3)`,
+      [address, spelling, account],
+    );
+    let observations = 0;
+    const result = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _, dispatch) {
+          const result = await dispatch();
+          if (sql.includes('/* access.account-discovery-page */') && ++observations === 1)
+            await writer.query(
+              `UPDATE access.handle_claim SET state='reserved',reserved_until=now()+interval '1 day'
+               WHERE route=$1 AND normalized_handle=$2`,
+              [address, spelling],
+            );
+          return result;
+        },
+      },
+      () =>
+        readAccountDiscoverySummaries(
+          {
+            pool,
+            access: admittedAccess({ actions: new Map() }),
+            routeKey: new Uint8Array(32).fill(83),
+            deadline: Date.now() + 10_000,
+            actor: { kind: 'anonymous' },
+          },
+          [account, other, account],
+          { context: true, coLocatedHomes: true },
+        ),
+    );
+    expect(observations).toBe(2);
+    expect(result.get(account)).toBeNull();
+    expect(result.get(other)?.id).toBe(other);
+  } finally {
+    await writer.end();
+    await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [address, spelling]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, account]);
     await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route + 16, other]);
   }
 });

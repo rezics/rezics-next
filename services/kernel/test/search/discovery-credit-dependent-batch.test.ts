@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
-import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { discoveryDocumentId, discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { CreditDependentRun } from '../../src/search/credit-dependent-run.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
-import { DISCOVERY_DOCUMENT_FORMAT } from '../../src/search/discovery.ts';
+import { DISCOVERY_DOCUMENT_FORMAT, type DiscoveryKey } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
 const unavailable = async (): Promise<never> => {
@@ -103,6 +105,15 @@ const zero = () => ({
 const hit = (id: string, sort = id) => ({ _source: { id, route: 19, kind: 'schema:Book' }, sort: [sort] });
 const complete = (...hits: unknown[]) => ({ ...zero(), hits: { hits } });
 const key = (id: string) => ({ owner: 'semantic', kind: 'schema:Book', id, route: 19 });
+function works(count: number, route = 19): DiscoveryKey[] {
+  return Array.from({ length: count }, () => newId(route))
+    .sort()
+    .map((id): DiscoveryKey => ({ owner: 'semantic', kind: 'schema:Book', route, id }));
+}
+function nativeHit(work: DiscoveryKey) {
+  const { id, kind, route } = work;
+  return { _source: { id, kind, route }, sort: [discoveryDocumentId(registry, work)] };
+}
 const creators = (...ids: string[]) => ({ creators: ids });
 const filter = (ids: string[]) => ({
   bool: {
@@ -212,14 +223,91 @@ test('a positive union falls back by original operand; complete pages retain exa
     b = await e.next();
   expect(a.body).toEqual(direct(['left', 'shared']));
   expect(b.body).toEqual(direct(['shared', 'right']));
-  const page = Array.from({ length: 500 }, (_, i) => hit('book-' + i));
+  const ordered = works(501);
+  const page = ordered.slice(0, 500).map(nativeHit);
   a.answer(complete(...page));
   b.answer(complete(hit('other')));
   const continuation = await e.next();
-  expect(continuation.body).toEqual(direct(['left', 'shared'], 'book-499'));
-  continuation.answer(complete(hit('last')));
-  expect(await left).toEqual([...page.map((item) => key(item._source.id)), key('last')]);
+  expect(continuation.body).toEqual(direct(['left', 'shared'], page.at(-1)!.sort[0]!));
+  continuation.answer(complete(nativeHit(ordered.at(-1)!)));
+  expect([...(await left)]).toEqual(ordered);
   expect(await right).toEqual([key('other')]);
+});
+
+test('one full walk preserves local precedence, old kinds, home order and native writer chunks', async () => {
+  const e = engine();
+  const local = works(514);
+  const foreign = works(485, 33);
+  const changed: DiscoveryKey = { ...local[0]!, owner: 'semantic', kind: 'schema:Person' };
+  const rows = [...local, ...foreign, changed].map(nativeHit).sort((a, b) => (a.sort[0]! < b.sort[0]! ? -1 : 1));
+  const pending = e.owner()(creators('one'));
+  for (let offset = 0; offset < 1_000; offset += 500) {
+    const request = await e.next();
+    expect(request.body).toEqual(direct(['one'], offset === 0 ? undefined : rows[offset - 1]!.sort[0]));
+    request.answer(complete(...rows.slice(offset, offset + 500)));
+  }
+  const last = await e.next();
+  expect(last.body).toEqual(direct(['one'], rows.at(-1)!.sort[0]));
+  last.answer(zero());
+  const result = await pending;
+  if (Array.isArray(result)) throw new Error('Expected one compact walk');
+  const account: DiscoveryKey = { owner: 'accounts', kind: 'account', route: 19, id: newId(19) };
+  const batches = [...result.batches(partitionOf(19), [account, local[513]!, local[513]!])];
+  const expected = [local[513]!, ...local.slice(0, 513), changed];
+  expect(batches).toEqual([
+    [1, expected.slice(0, 256)],
+    [1, expected.slice(256, 512)],
+    [1, expected.slice(512)],
+    [1, [account]],
+    [2, foreign.slice(0, 256)],
+    [2, foreign.slice(256)],
+  ]);
+  expect(result.length).toBe(1_000);
+});
+
+test('a local key excludes only the same kind and the run keeps no mutable input objects', () => {
+  const run = new CreditDependentRun(registry);
+  const first = works(1, 0xffff)[0]!;
+  const second = { ...first, owner: 'semantic', kind: 'schema:Person' } as const;
+  const mutable = { ...first };
+  run.append(mutable, nativeHit(first).sort);
+  run.append(second, nativeHit(second).sort);
+  mutable.id = newId(0xffff);
+  expect([...run]).toEqual([first, second]);
+  expect([...run.batches(4095, [second, second])]).toEqual([[4095, [second, first]]]);
+  expect([...run.batches(4095, [first])]).toEqual([[4095, [first, second]]]);
+});
+
+test('a failed, repeated or mismatched continuation cannot deliver an earlier full page', async () => {
+  const page = works(501).map(nativeHit);
+  const later = page[500]!;
+  for (const response of [
+    { ...zero(), timed_out: true },
+    { ...zero(), _shards: { total: 0, successful: 0, skipped: 0, failed: 0 } },
+    { ...zero(), _shards: { total: 2, successful: 1, skipped: 0, failed: 1 } },
+    complete(page[499]!),
+    complete({ ...later, sort: ['wrong'] }),
+    complete({ ...later, _source: { ...later._source, route: 20 } }),
+  ]) {
+    const e = engine();
+    const outcome = Promise.allSettled([e.owner()(creators('one'))]);
+    (await e.next()).answer(complete(...page.slice(0, 500)));
+    (await e.next()).answer(response);
+    expect((await outcome)[0]!.status).toBe('rejected');
+  }
+});
+
+test('overlapping creator chunks retain the complete cross-chunk deduplication', async () => {
+  const e = engine();
+  const ids = Array.from({ length: 257 }, (_, index) => String(index));
+  const keys = works(501);
+  const pending = e.owner()(creators(...ids));
+  (await e.next()).answer(complete(...keys.slice(0, 500).map(nativeHit)));
+  (await e.next()).answer(zero());
+  const second = await e.next();
+  expect(second.body).toEqual(direct(ids.slice(256)));
+  second.answer(complete(nativeHit(keys[0]!), nativeHit(keys[500]!)));
+  expect(await pending).toEqual(keys);
 });
 
 const failures: [string, (r: Request) => void][] = [

@@ -33,6 +33,7 @@ import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
+import { prepareSiblingPosts, withPostListing } from './post-preparation.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
 import type {
@@ -48,14 +49,18 @@ import { DurableInitiatorUnavailableError } from '../access/contract/index.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { hasQueryAccounting, withConnection } from '../database/pool.ts';
 import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
 import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
-import { contentPostBenefitForPost, type ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import {
+  contentPostBenefitForPost,
+  withPostListingBuyerPlan,
+  type ContentPostBenefit,
+} from '../access/authenticated-benefit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
@@ -116,6 +121,12 @@ export type RealmDisclosureScope = {
 };
 const realmDisclosure = new AsyncLocalStorage<RealmDisclosureScope>();
 const threadReadAdmission = new AsyncLocalStorage<() => Promise<void>>();
+const readingPagePlans = new AsyncLocalStorage<boolean>();
+
+/** Reuse only the wire statement on each physical connection. Do not retain clients or results. */
+export function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  return readingPagePlans.run(!hasQueryAccounting(pool), run);
+}
 
 /** Server-owned work between initial and final disclosure, without changing the published reader port. */
 export function withThreadReadAdmission<T>(beforeFinal: () => Promise<void>, read: () => Promise<T>): Promise<T> {
@@ -415,10 +426,11 @@ async function batchRows(
     include_body: includeBody,
     query,
   };
-  const result = await client.query<Row>(
-    statement.sql,
-    statement.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const values = statement.params.map((name) => parameters[name as keyof typeof parameters]);
+  const result =
+    readingPagePlans.getStore() && !realmSubjectReadRoot(client)
+      ? await client.query<Row>({ name: `content_reading_${kind}_batch_v1`, text: statement.sql, values })
+      : await client.query<Row>(statement.sql, values);
   return result.rows;
 }
 
@@ -574,6 +586,12 @@ export async function prepareBoardPageDecisions(
   }
 }
 
+function readChainRows(client: AccessClient, values: unknown[]) {
+  return readingPagePlans.getStore() && !realmSubjectReadRoot(client)
+    ? client.query<Row>({ name: 'content_reading_chain_v1', text: read.sql, values })
+    : client.query<Row>(read.sql, values);
+}
+
 async function point(
   client: AccessClient,
   kind: Kind,
@@ -584,7 +602,7 @@ async function point(
 ): Promise<Row | null> {
   const parameters = { route: route(id), id, kind, thread_id: threadId, include_body: bytes };
   const values = read.params.map((name) => parameters[name as keyof typeof parameters]);
-  const dispatch = () => client.query<Row>(read.sql, values);
+  const dispatch = () => readChainRows(client, values);
   // Access's native eligibility producer already accounts its own verification.
   const { rows } =
     nativeEligibility || !realmSubjectReadRoot(client)
@@ -615,8 +633,8 @@ async function chain(
       thread_id: threadId,
       include_body: false,
     };
-    const { rows } = await client.query<Row>(
-      read.sql,
+    const { rows } = await readChainRows(
+      client,
       read.params.map((name) => parameters[name as keyof typeof parameters]),
     );
     thread = rows.find((row) => row.kind === 'thread' && row.id === threadId) ?? null;
@@ -3400,11 +3418,11 @@ async function guestPublishedPosts(
  */
 async function publishedPostPage(
   dependencies: ContentReadDependencies,
-  context: ReadContext,
+  context: RealmSubjectReadContext,
   threadId: string,
   keys: readonly Key[],
 ) {
-  if (keys.length < 2 || keys.length > 21 || (context as RealmSubjectReadContext).work) return null;
+  if (keys.length < 2 || keys.length > 21 || context.work) return null;
   const ids = keys.map(({ id }) => id);
   const observed = await snapshot(dependencies, threadId, context, (client) =>
     publishedPostChains(client, threadId, ids),
@@ -3459,7 +3477,23 @@ async function publishedPostPage(
             : null;
         const targets = new Map<string, AccessCheck>();
         const parents = new Map<string, AccessCheck>();
-        if (!guest) {
+        const realm = currentRealmDisclosureScope();
+        if (
+          time &&
+          context.actor.kind === 'account' &&
+          context.actor.requestedBy === null &&
+          (realm?.realmId === null || realm?.realmEvidencePrepared) &&
+          selected.length > 1 &&
+          selected.every((id) => source.get(id)!.posts.length === 1)
+        ) {
+          const siblings = () =>
+            prepareSiblingPosts(dependencies.pool, context.deadline, selected, (id) =>
+              prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
+            );
+          const checks =
+            readingPagePlans.getStore() && !context.work ? await withPostListingBuyerPlan(time, siblings) : await siblings();
+          for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
+        } else if (!guest) {
           for (const id of selected) {
             const { posts } = source.get(id)!;
             targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
@@ -3575,7 +3609,9 @@ export async function prepareThreadPostPage(
   return {
     ...root,
     posts: (beforeFinal?: PostPageEnrichment) =>
-      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
+      withPostListing(dependencies.pool, () =>
+        list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
+      ),
   };
 }
 

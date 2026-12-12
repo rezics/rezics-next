@@ -3,13 +3,15 @@ import {
   contentPostBenefitBinding,
   copyContentPostBenefit,
   createContentPostBuyerFact,
+  usesPostListingBuyerPlan,
   type ContentPostBuyerFactReader,
 } from '../access/authenticated-benefit.ts';
-import { deadlineClient } from '../access/authenticate.ts';
-import { requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
+import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
-import { discardConnection, withConnection } from '../database/pool.ts';
+import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
+import { hasQueryAccounting, retireConnection, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeCapturedContentPost } from './benefit.ts';
@@ -31,12 +33,23 @@ export function createContentPostBuyerFactReader(config: {
     if (route === null) throw new TypeError('Invalid buyer account');
     const benefit = copyContentPostBenefit(input.benefit);
     try {
-      const entitlement = await withConnection(config.pool, async (client) => {
-        const bounded = deadlineClient(client, deadline);
-        try {
-          await bounded.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
-          const rows = await lookup.run(bounded, {
+      // Each exact Post still has its own buyer-home transaction and release.
+      // Metered owners admit each setup statement separately.
+      const batchSetup = !hasQueryAccounting(config.pool);
+      const entitlement = await withBoundedReadLifetime(
+        (work) => withConnection(config.pool, work),
+        retireConnection,
+        deadline,
+        async (bounded) => {
+          if (!batchSetup)
+            await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
+          // Reuse only the plan on this connection. Every Post still binds
+          // its own input and observes a fresh, independently bounded snapshot.
+          const client =
+            batchSetup && usesPostListingBuyerPlan(time)
+              ? preparedStatementClient(bounded, lookup['~standard'].query.text, 'commerce_post_buyer_listing_v1')
+              : bounded;
+          const rows = await lookup.run(client, {
             route,
             account_id: buyerAccountId,
             at_ms: Date.parse(at),
@@ -77,13 +90,18 @@ export function createContentPostBuyerFactReader(config: {
           }
           authoritativeTimeValue(time);
           requireAccessDeadline(deadline);
-          await bounded.query('COMMIT');
           return current;
-        } catch (error) {
-          await client.query('ROLLBACK').catch((failure: Error) => discardConnection(client, failure));
-          throw error;
-        }
-      });
+        },
+        {
+          transaction: batchSetup ? 'repeatable-read-with-local-timeout' : 'repeatable-read-read-only',
+          deadlineError: () => new AccessUnavailableError('deadline'),
+          mapError(error) {
+            throwAccessUnavailable(error);
+            return error;
+          },
+          isUncertainSettledQueryError: () => true,
+        },
+      );
       authoritativeTimeValue(time);
       requireAccessDeadline(deadline);
       if (!entitlement) return null;

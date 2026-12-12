@@ -1,0 +1,25 @@
+arm,variant,direction,complete,number,phase,exposure,window,host,writer,start_ms,kernel_ms,to_sql_ms,own_compiles,own_compile_ms,own_compile_cpu_ms,own_before_sql_ms,any_compile_before_sql_ms,any_post_before_sql_ms,any_stage_before_sql_ms
+1,lazy,forward,0,9,shared release,1,visits,,publish,752.416973,1303.526708,322.63749,0,0,0,0,313.216166,312.667243,314.1011
+1,lazy,forward,0,9,shared release,1,visits,,reply,753.352326,863.072258,321.421682,3,527.907735,592.427,312.667243,313.216166,312.667243,314.1011
+1,lazy,forward,0,9,shared release,1,visits,,correction,755.94304,1052.212761,335.646012,1,0.548923,0.551,0.548923,313.216166,312.667243,314.126
+1,lazy,forward,0,10,independent release,2,visits,,publish,751.344399,623.915579,2.899595,0,0,0,0,0,0,0.155851
+1,lazy,forward,0,10,independent release,2,visits,,reply,752.076306,273.018612,2.131551,0,0,0,0,0,0,0.155851
+1,lazy,forward,0,10,independent release,2,visits,,correction,752.289517,91.378797,1.9375,0,0,0,0,0,0,0.155851
+2,prepared,forward,1,9,shared release,1,visits,,publish,752.491249,532.082533,11.727417,0,0,0,0,0.587743,0,1.783641
+2,prepared,forward,1,9,shared release,1,visits,,reply,753.885777,230.49155,10.100067,0,0,0,0,0.587743,0,1.783641
+2,prepared,forward,1,9,shared release,1,visits,,correction,756.720242,303.3334,26.92655,1,0.587743,0.594,0.587743,0.587743,0,1.783641
+2,prepared,forward,1,10,independent release,2,visits,,publish,751.244095,588.32773,2.911776,0,0,0,0,0,0,0.238523
+2,prepared,forward,1,10,independent release,2,visits,,reply,751.811528,205.924782,2.279122,0,0,0,0,0,0,0.238523
+2,prepared,forward,1,10,independent release,2,visits,,correction,751.952136,84.599446,2.166958,0,0,0,0,0,0,0.238523
+3,prepared,reverse,1,9,independent release,1,visits,,publish,751.521192,663.482995,8.010523,0,0,0,0,0.484103,0,1.173386
+3,prepared,reverse,1,9,independent release,1,visits,,reply,752.532395,235.353926,6.871452,0,0,0,0,0.484103,0,1.173386
+3,prepared,reverse,1,9,independent release,1,visits,,correction,754.823306,207.526834,27.204603,1,0.484103,0.484,0.484103,0.484103,0,1.173386
+3,prepared,reverse,1,10,shared release,2,visits,,publish,751.865039,701.855362,3.237423,0,0,0,0,0,0,0.151657
+3,prepared,reverse,1,10,shared release,2,visits,,reply,752.645512,194.92812,2.310733,0,0,0,0,0,0,0.151657
+3,prepared,reverse,1,10,shared release,2,visits,,correction,752.843481,88.766864,1.897449,0,0,0,0,0,0,0.151657
+4,lazy,reverse,1,9,independent release,1,visits,,publish,752.658591,1211.223117,344.809381,0,0,0,0,336.245644,335.698524,337.339207
+4,lazy,reverse,1,9,independent release,1,visits,,reply,753.589117,920.861294,343.855108,3,531.015039,608.535,335.698524,336.245644,335.698524,337.339207
+4,lazy,reverse,1,9,independent release,1,visits,,correction,755.733832,923.147688,359.261095,1,0.54712,0.547,0.54712,336.245644,335.698524,337.356594
+4,lazy,reverse,1,10,shared release,2,visits,,publish,751.775706,431.865843,3.434351,0,0,0,0,0,0,0.166488
+4,lazy,reverse,1,10,shared release,2,visits,,reply,752.518061,167.76342,2.592922,0,0,0,0,0,0,0.166488
+4,lazy,reverse,1,10,shared release,2,visits,,correction,752.709168,176.969196,2.156824,0,0,0,0,0,0,0.166488

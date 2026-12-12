@@ -1,4 +1,5 @@
 import type { CommandTransaction } from '../command/command.ts';
+import { createBookHolderRead } from './book-detail-compact.ts';
 import { memoizedValue } from '../memoized.ts';
 import { routeOf } from '../route/route.ts';
 import { candidateSources, fencedIds, sourceTuple, type CandidateSource } from './fences.ts';
@@ -31,34 +32,41 @@ const nativePreviews = new WeakMap<
     current: ReadonlyMap<string, NativePreviewProof>;
   }
 >();
-export function publicGlobalRelationPreviewSql(): string {
-  return memoizedValue(publicGlobalRelationPreviewSql, () => {
-    const bound = globalLinkPreviews.params.length;
-    const operands: Record<string, string> = {
-      viewer_moderator: '$' + (bound + 1),
-      viewer_account: '$' + (bound + 2),
-      candidates: `jsonb_build_array(jsonb_build_object(
-        'route', page.route, 'subject_id', page.subject_id, 'candidate_id', page.statement_id
-      ))`,
-    };
-    const hidden = slotsReadHidden.sql
-      .trim()
-      .replace(/;$/, '')
-      .replace(/\$(\d+)\b/g, (_, index: string) => {
-        const name = slotsReadHidden.params[Number(index) - 1]!;
-        if (!Object.hasOwn(operands, name)) throw new TypeError('Unknown relation disclosure operand: ' + name);
-        return operands[name]!;
-      });
-    const preview = globalLinkPreviews['~standard'].query.text;
-    const composed = preview.replace(
-      'native.fact AS native_fact',
-      () => `native.fact AS native_fact,
+function previewWithDisclosure(preview: string) {
+  const bound = globalLinkPreviews.params.length;
+  const operands: Record<string, string> = {
+    viewer_moderator: '$' + (bound + 1),
+    viewer_account: '$' + (bound + 2),
+    candidates: `jsonb_build_array(jsonb_build_object(
+      'route', page.route, 'subject_id', page.subject_id, 'candidate_id', page.statement_id
+    ))`,
+  };
+  const hidden = slotsReadHidden.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)\b/g, (_, index: string) => {
+      const name = slotsReadHidden.params[Number(index) - 1]!;
+      if (!Object.hasOwn(operands, name)) throw new TypeError('Unknown relation disclosure operand: ' + name);
+      return operands[name]!;
+    });
+  const composed = preview.replace(
+    'native.fact AS native_fact',
+    () => `native.fact AS native_fact,
        CASE WHEN native.fact IS NOT NULL THEN EXISTS (${hidden}) END AS native_hidden`,
-    );
-    if (composed === preview) throw new TypeError('Missing native relation disclosure projection');
-    return composed;
-  });
+  );
+  if (composed === preview) throw new TypeError('Missing native relation disclosure projection');
+  return composed;
 }
+
+export function publicGlobalRelationPreviewSql(): string {
+  return memoizedValue(publicGlobalRelationPreviewSql, () =>
+    previewWithDisclosure(globalLinkPreviews['~standard'].query.text));
+}
+
+export const publicBookHolders = createBookHolderRead(
+  previewWithDisclosure(globalLinkPreviews.sql),
+  rememberGlobalPreviews,
+);
 
 /** Keep native compact provenance on the preview read's transaction only. */
 export async function readGlobalRelationPreviews(
@@ -82,10 +90,14 @@ export async function readGlobalRelationPreviews(
   } else {
     rows = (await globalLinkPreviews.run(client, { ...input, prove_native: false })) as NativePreviewRow[];
   }
+  return rememberGlobalPreviews(client, input.subject_id, rows);
+}
+
+function rememberGlobalPreviews(client: CommandTransaction, subject: string, rows: NativePreviewRow[]) {
   const current = new Map<string, NativePreviewProof>();
   const previews = rows.map(({ native_fact, native_hidden, ...row }) => {
     if (native_fact && typeof native_hidden === 'boolean')
-      current.set(currentRelationKey({ subject: input.subject_id, property: row.property, candidate: row.statement }), {
+      current.set(currentRelationKey({ subject, property: row.property, candidate: row.statement }), {
         slot: row.slot,
         fact: native_fact,
         hidden: native_hidden,

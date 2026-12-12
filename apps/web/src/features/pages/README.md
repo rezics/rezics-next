@@ -109,7 +109,10 @@ navigation; it adds no recovery action. Existing sign-in and original-command re
 focus.
 
 `subject-personal-reader.tsx` is the Web owner of private reader admission and lifetime. Content retains question,
-vote and private read admission. Content's dev `f9a4c2f` confirmation and the current `useSubjectPersonalReader` /
+vote and private read admission. The Overview waits for the current viewer's `rating.vote_get` admission
+before requesting a private answer. The public figures and reading preferences remain independent.
+Losing admission retires the answer and the reader lease. A later opening requires a fresh observation.
+Content's dev `f9a4c2f` confirmation and the current `useSubjectPersonalReader` /
 `RatingControlContext` expose no source-owned private own-answer/session Retry capability. `retryRatingSource`
 is public only; `RatingRecoveryView` retry/read belong to the captured uncertain command. That missing private
 recovery capability is an independent follow-up, not a prerequisite for this explanation. Original intent, sender,
@@ -133,6 +136,8 @@ fields inside the region, or null outside it. Missing regions render nothing. `p
 public fields during SSR; `privateRegion` mounts only after hydration and a prepared signed-in session. The native
 owner then prepares its own admitted offer/entitlement reads through the existing private BFF/no-store boundary.
 The slot fetches nothing, derives no entitlement from Library and provides no purchase or benefit fallback.
+The site installs each region behind its existing exposure operation, `subject_offers.list` or
+`entitlement.list`. A public Subject visit loads neither region while exposure is closed or unknown.
 [`shell/feature-slots.tsx`](../../shell/feature-slots.tsx) exports
 `FeatureSlotsProvider({subjectPurchase?, children})` and `useFeatureSlots()` for isolated hosts and patterns.
 Semantic keeps subject composition and neighboring editor, relations and review regions; Commerce keeps the supplied

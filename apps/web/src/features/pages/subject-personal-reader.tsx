@@ -502,10 +502,17 @@ export function useSubjectPersonalReader(input: {
   useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getServerSnapshot);
   const current = registry.currentSession(session);
   const { reader, admission, ready: sessionReady } = current;
-  const routeAdmission = useRef({ enabled: routeEnabled, incarnation: 0 });
-  if (routeAdmission.current.enabled !== routeEnabled) {
-    routeAdmission.current = { enabled: routeEnabled, incarnation: registry.nextRouteIncarnation() };
+  const routeAdmission = useRef({ enabled: routeEnabled, rating: includeOwnRating, incarnation: 0 });
+  // A newly available vote may join this reader. Once withdrawn, retire its reads and
+  // outstanding writes so a later opening cannot reuse the old personal answer.
+  if (routeAdmission.current.enabled !== routeEnabled || (routeAdmission.current.rating && !includeOwnRating)) {
+    routeAdmission.current = {
+      enabled: routeEnabled,
+      rating: includeOwnRating,
+      incarnation: registry.nextRouteIncarnation(),
+    };
   }
+  routeAdmission.current.rating = includeOwnRating;
   const routeIncarnation = routeAdmission.current.incarnation;
   const scopeKey = JSON.stringify([subjectId, locale, view, reader, admission, routeIncarnation]);
   const enabled = personalRead.enabled && routeEnabled && sessionReady && reader !== null;

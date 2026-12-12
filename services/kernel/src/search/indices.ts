@@ -210,6 +210,7 @@ async function readPhysicalSearchIdentity(
     observeResponse?(body: unknown): void;
     lexical?: boolean;
     requireDiscoveryFormat?: true;
+    strictAlias?: true;
     servingCopies?: true;
     bookRankBirth?: true;
   },
@@ -233,7 +234,10 @@ async function readPhysicalSearchIdentity(
         : '') +
       (options?.bookRankBirth ? ',*.mappings._meta.book_rank_birth' : '');
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
-      query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
+      query: {
+        filter_path: alias ? `*.aliases.${alias},${fields}` : fields,
+        ...(options?.strictAlias && { expand_wildcards: 'all', ignore_unavailable: false, allow_no_indices: false }),
+      },
       ...(options?.work && { work: options.work }),
       ...(options?.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
     });
@@ -291,6 +295,18 @@ export async function readCalendarPhysicalIndexUuid(search: OpenSearch, index: s
 }
 
 type DiscoveryPhysicalTarget = Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>;
+
+// The filtered reply includes each target's native UUID even if the alias has no metadata.
+// Each serving checkpoint makes its own request, including a fresh one after owner disclosure.
+export async function currentDiscoveryAliasMatches(search: OpenSearch, target: DiscoveryPhysicalTarget) {
+  const physical = await readDiscoveryPhysicalIdentity(
+    search,
+    discoveryIndexName(target.prefix, target.generation),
+    discoveryAlias(target.prefix),
+    { strictAlias: true },
+  );
+  return matchingDiscoveryIdentity(physical, target, 'current') !== null;
+}
 
 export async function discoveryPhysicalTargetMatches(
   search: OpenSearch,

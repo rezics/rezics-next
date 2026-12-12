@@ -34,6 +34,45 @@ failure prevented. A missing response cannot satisfy an offered percentile. Succ
 milliseconds, with the median and nearest-rank p95 and p99. For groups under 20, both tails are the
 observed maximum. Longer comparisons need more samples on exclusive hosts.
 
+For the A comparison use [whole offers](models/web_actions.csv), [action timings](models/web_visits.csv)
+and [device and viewer splits](models/web_detail.csv). Rebuild with `models/browser_receipts.py`
+and `models/browser_visits.py` using the control and candidate host logs in that order. The former
+defaults to actions and supports `--table matched` for common successes. The latter uses
+`--by-action` and `--detail`. Keep the linked test failure in the candidate result even when an
+individual step passed. An observed interval can include other work in flight.
+
+## What the initial reader downloads
+
+The A comparison uses `4a2d1b12d7984` and `923d2ba421eb7` with the same production
+client build settings. The [build observer](../../../apps/web/scripts/startup-graph.ts)
+counts each reachable static chunk once per root and compresses each file separately at
+gzip level 6. [All nine roots](models/web_graph.csv) became smaller. They overlap.
+Adding Home, entry and results would count shared dependencies more than once.
+
+| Root | Control gzip bytes | Candidate gzip bytes | Reduction | Body time saved at 10 Mbit/s, plain / gzip ms |
+| --- | ---: | ---: | ---: | ---: |
+| Entry | 744,684 | 709,361 | 4.7% | 107 / 28 |
+| Home | 1,008,305 | 873,244 | 13.4% | 416 / 108 |
+| Books | 772,462 | 737,069 | 4.6% | 107 / 28 |
+| Results | 1,053,422 | 1,020,123 | 3.2% | 103 / 27 |
+| Character Overview | 2,030,812 | 1,853,091 | 8.8% | 448 / 142 |
+| Thread | 1,238,109 | 1,204,219 | 2.7% | 106 / 27 |
+
+The time column divides the corresponding byte reduction by 1,250 B/ms. It assumes a cold
+transfer with the whole body on the critical path. It excludes cache hits, prioritization,
+parsing and server time. Use the independent browser observations below for the actual result.
+The candidate narrows runtime schema imports, uses display metadata for Home and separates
+the read path from the composer and Realm management. TypeBox's rendered module lengths on
+entry fell from 387,230 to 160,219. The editor group still accounts for 417,749 in both.
+Module lengths describe code ownership and cannot be subtracted from gzip bytes.
+
+Use `python3 models/browser_receipts.py CONTROL_LOG CANDIDATE_LOG --table graph` here to
+rebuild the ledger. The same reducer accepts `actions`, `discussion` and `discovery` for
+the original offers, consecutive Next and Back, and native Search requests respectively.
+Only a logged successful observation supplies a time. Missing results occupy the slow end of
+offered quantiles. Keep the final case result with the observations since the browser can
+reach the desired paragraph before an independent history assertion fails.
+
 ## J1 · Starting a search
 
 The first production pair used `00b3062cf79e5` and `42c2893b8a350`. Each cell is a median across
@@ -72,6 +111,50 @@ probes available. The second caused real 503s. The replay's first stable exact r
 at 30.5 s on a ten-second probe schedule. Treat this as a sampled recovery bound for that revision.
 Keep [Discovery readiness](../../../services/kernel/src/search/default-discovery.ts) in force.
 
+### Same actions on A
+
+The two [production clients](#what-the-initial-reader-downloads) each completed 12/12 load
+observations and [48/48 actions](models/web_startup.csv) on Chromium with 40 ms latency,
+10/2 Mbit/s down/up and no CPU throttling. The public link, one submission, exact match and
+Back were required. All 32 held Traditional Chinese compositions per arm survived, of which
+28 and 32 respectively began with a tap before the hydration marker. The first 16 held
+compositions belong to the main matrix. Eight warm replays and eight compressed actions are
+additional observations. The ready and English keyboard rows had eight actions each.
+
+| Original offers | Tap to observed result, p50 / p95 / p99 | Intent to browser result frame, p50 / p95 / p99 |
+| --- | --- | --- |
+| Early Chinese, 16 | 1,609 / 4,565 / 4,565 → 1,562 / 3,915 / 3,915 | 772 / 1,661 / 1,661 → 735 / 1,486 / 1,486 |
+| Ready, 8 | 1,155 / 2,071 / 2,071 → 1,117 / 1,579 / 1,579 | 798 / 1,468 / 1,468 → 786 / 1,348 / 1,348 |
+| English Enter, 8 | 1,678 / 4,667 / 4,667 → 1,780 / 4,061 / 4,061 | 1,528 / 4,349 / 4,349 → 1,585 / 3,608 / 3,608 |
+| Home replay, 8 | 1,398 / 1,463 / 1,463 → 1,405 / 1,551 / 1,551 | 737 / 791 / 791 → 711 / 775 / 775 |
+| Compressed, 8 | 1,658 / 3,058 / 3,058 → 1,639 / 2,947 / 2,947 | 758 / 1,331 / 1,331 → 757 / 1,271 / 1,271 |
+| All 48 | 1,523 / 4,555 / 4,667 → 1,551 / 3,929 / 4,061 | 772 / 3,900 / 4,349 → 767 / 3,479 / 3,608 |
+
+Of the 48 pairs, 33 improved after tap and 38 improved from submission intent to result frame.
+The median paired change after tap was −47 ms. The two marginal medians rose by 28 ms.
+At these sample sizes many tails are single observations. The largest submit regression was
+827 ms on a repeat phone Books visit with English Enter. It started typing and submitting
+earlier. Record early submission separately from a delayed result.
+
+For cold early Chinese on Home, four pairs improved from a median 4,469 to 3,828 ms from tap.
+Books went from 3,825 to 3,312 with three of four faster. On repeat Home, two of four got
+slower and the median rose from 1,316 to 1,498. The two desktop taps began 446 and 206 ms
+earlier. From tap to submit, including waiting for the composition to survive hydration,
+they took 222 and 99 ms longer. From submit to observed result they cost +13 and −2 ms.
+Adding the browser's time to tap to the driver's tap-to-result duration estimates the whole
+navigation. All four repeat Home estimates fell, by 96–251 ms. Keep both clocks. The visitor
+can see an input earlier and still wait longer after touching it.
+
+The [native ledger](models/web_discovery.csv) uses `browser_receipts.py --table discovery`.
+The control saw 55 starts, 51 successes and four unresolved by Back. Final status is unknown.
+In the candidate, all 56 starts ended at 200, including two still open at Back. All 40 guest
+actions had one start. Each of the eight signed-in actions had one anonymous result read and
+one distinct account read. Seven account requests started before driver confirmation and one
+after. No continuation, identical second request or extra request outside the recorded
+intervals was observed. Keep the [account check](../../../apps/web/src/search/discovery-personal-server.ts)
+and its current credential. A user submission and a native read have different denominators.
+Rebuild the paired clocks using the same reducer with `--table startup`.
+
 ## J2 · Finding an edition after a new registration
 
 A new account changes what can be discovered. An existing account signing in does not establish
@@ -88,6 +171,16 @@ B `mxjnur0f-2401d628` also observed a race with more than 20 s of repair. The ta
 `mxjpb31h-35be619b` shows a single 503 at 14.68 s on probe 30 among probes 17 through 84.
 The first 16 samples lack evidence and teardown lost its connection. Keep that run incomplete.
 A single 200 cannot establish steady recovery. The production replay in J1 has its own clock.
+
+Each A client logged twelve early preparation failures (503) before readiness. The drivers
+made 116 and 103 rounds, probing each outstanding language once per round. Both languages were
+still pending after round 101, so there were 218–232 and 205–206 requests respectively.
+The historical logs only sampled every twentieth round from the first. Future runs retain each
+probe, including incomplete responses. Count these outside the 48 actions.
+After opening, new registration took 2,009 and 2,262 ms. Three guest/member pairs started ten
+seconds apart in each arm. The first eligible pair finished in 451 and 406 ms after registration.
+All six pairs passed, with the third pair ending at 20,470 and 20,483 ms. Most of this confirmation
+interval is scheduled waiting. These two successful starts leave the earlier outage unresolved.
 
 ## J2–J4 · Edition, paragraph and return
 
@@ -136,7 +229,95 @@ loads the selected occurrence, checks access and asks for the current private po
 covers exact addresses and modifier keys. The mounted case counts main-frame navigations
 and records activation to visible heading and heading to stable block separately in each
 context. Reject a new document on same-tab resume, a wrong block, any added private
-prefetch or a failure after account replacement. This change has no timing result yet.
+prefetch or a failure after account replacement.
+
+### Returning from Library on A
+
+Both production clients passed the exact block and private position case. Each reached 14/14
+phone milestones and eight return observations. The return measurements overlap. These are
+single visits per condition, without the network shaping of the separate Search startup case.
+Control required a fresh document. Candidate required the same document. Other client code
+changed with [the application bundle](#what-the-initial-reader-downloads).
+
+| Action | Control ms | Candidate ms |
+| --- | ---: | ---: |
+| Phone title to correct Work result | 1,886 | 1,728 |
+| Result to Work | 1,494 | 1,702 |
+| Open selected Edition | 1,493 | 1,418 |
+| Chapter to first readable paragraph | 1,397 | 1,410 |
+| Save to acknowledgement | 879 | 895 |
+| Additional private readback | 122 | 107 |
+| New phone tab to Continue link | 2,310 | 1,679 |
+| New desktop sign-in to Continue link | 23,893 | 28,630 |
+| Phone activation to exact paragraph | 1,933 | 1,453 |
+| Desktop activation to exact paragraph | 1,550 | 1,474 |
+
+The desktop route to the link includes 17,466 → 20,408 ms starting the fixture's sign-in
+application. From activation the phone and desktop saved 480 and 76 ms. Those returns still
+missed one second by 453 and 474 ms. Only 19 and 4 ms came after the chapter heading.
+Even eliminating all of that alignment work would leave 1,434 and 1,470 ms. Focus on work
+before the heading while retaining an exact current read for the signed-in person.
+
+### Holding the same release through a long session
+
+A signed phone reader on A was due to cross five chapters below 15 Parts five times in
+both directions, then exercise the keyboard, history, a translation, a saved block, a replaced
+release and immediate denial. The plan covers 50 moves plus a separate save. The first
+production run at `923d2ba421eb7` emitted the plan and exceeded the 900 s case deadline during
+setup. All 50 moves and the save lack usable observations. Keep this attempt out of successful
+latency distributions and in the offer count.
+
+A local reproduction with the installed Eden client and an in-memory transport showed why.
+Returning the scoped `.v1` proxy from an async credential helper invoked its generated
+`THEN` method. It never called the promise resolver. The same client inside a plain record
+resolved immediately. The setup also discarded its paragraphs before the first text comparison.
+Keep the record, retain the paragraphs and emit elapsed phase times without addresses or
+content. The setup timeout measures neither chapter access nor the time to readable text.
+The [repaired phone control](../../../apps/web/tests/native/hosted-book-sustained-next.host.test.ts)
+at `32d9264e1e410` completed [50/50 moves](models/private/32d9264/reading_turns.csv).
+The exact old link became unavailable after withdrawal. The pin retained the selected block,
+language, release and revision without a readable body. All 49 allowed moves showed the first
+paragraph. No sampled frame was blank. The first save took 830 ms and the exact private read
+another 106 ms. No ordinary progress session started.
+
+| Move | Offers | First useful p50 / p95 / p99 ms | Stable text p50 / p95 / p99 ms | First within 500 ms |
+| --- | ---: | --- | --- | ---: |
+| Next | 20 | 927 / 1,036 / 1,075 | 992 / 1,074 / 1,107 | 0 |
+| Previous | 20 | 960 / 1,033 / 1,049 | 994 / 1,059 / 1,075 | 0 |
+
+The [session](models/private/32d9264/reading_session.csv) included 585 non-fixture Kernel calls,
+ten probes and two document openings. Of 175 server function requests, 173 finished and two
+failed outside the timed moves. Do not assume cancellation. [Memory](models/private/32d9264/reading_memory.csv)
+varied between 16.2 and 30.2 MB of used heap with one mounted chapter, 28 blocks and 554
+visible document nodes at each sample. Keep longer sessions and a fresh profile separate.
+
+Each Next showed the loading state. From the end of admission to body submission the median
+gap was 290 ms. The [route](../../../apps/web/src/routes/books_.$id.read.tsx) now allows
+the loading state to leave as soon as the loader permits. It still appears immediately.
+Removing even the entire gap would leave significant body and render cost. Price the change
+separately from closing the catalogue description. Run
+`python3 sustained_reading.py CHECK_LOG --out DIRECTORY` from [models](models/sustained_reading.py)
+for each arm. Retain invalid, absent and late offers.
+
+#### Before the chapter heading
+
+A current chapter reads the title-bearing description in
+[admission](../../../apps/web/src/books/reader/visit.ts), then two pairs of
+frozen and current descriptions around [page work](../../../apps/web/src/books/reader/native-mapper.ts).
+Each pair already overlaps. For a published Post these five
+[descriptions](../../../services/kernel/src/content/hosted-chapters-reads.ts)
+previously repeated the same closing procedure twice in succession. Keeping
+the original opening and closing it immediately after immutable revision
+selection removes five intervening rounds. An old selected release adds
+another description. Private structures, originals and the optional release
+stamp are outside this change.
+
+If each omission saves d ms, the two parallel pairs expose 2d on the critical
+path. Admission can add at most d under a loading indicator. Even at d = 25 ms
+that predicts only 50–75 ms. Keep the independent body authorization and
+[withdrawal during descriptor selection](../../../services/kernel/test/content/hosted-occurrence-metadata.test.ts).
+Price this separately from the indicator, using the same first paragraph,
+release, locale and browser start.
 
 ## J5 and J6 · Author and guest observations
 
@@ -160,6 +341,34 @@ fixture credentials. Neither repair has a new measurement. These observations pr
 current Manuscript contract. Require a current owner read, anonymous proof and explicit
 withdrawal on the current contract before claiming release readiness.
 
+### Manuscript and Inbox on A
+
+At `32d9264e1e410` one [production author](../../../apps/web/tests/native/manuscript-publication-timing.host.test.ts)
+completed [10/10 private and 10/10 public steps](models/private/32d9264/private_steps.csv).
+The private Book and chapter took 992 and 995 ms. Owner readback took 28 ms. Preparing,
+reviewing and activating the chosen revision took 112, 223 and 352 ms. Exact anonymous
+bytes followed the published status by 75 ms. This proves one selected publication on
+the direct route. Neither index has a freshness receipt from this visit.
+
+One completed save response was discarded. The UI reported uncertainty at 444 ms. The owner
+read the change in 48 ms. Explicit retry confirmed the same result in 251 ms, with the next
+owner read taking 44 ms. The [three guest navigations](models/private/32d9264/private_clocks.csv)
+took 804 ms after publication, 957 after the private change and 629 after withdrawal. The
+first two showed only the selected bytes. Withdrawing took 351 ms and both old endpoints
+were closed in the subsequent 27 ms. The [request ledger](models/private/32d9264/private_writes.csv)
+has 114 real requests including one 4xx, 17 probes, seven observed write completions and
+the discarded fetch. No Post or reaction call was needed. One sequence gives no tail estimate.
+
+The separate [Inbox walk](../../../apps/web/tests/native/inbox-return-timing.host.test.ts)
+failed at setup. Its obsolete Space creation returned 404. All four foreground visits,
+12 scheduled Search arrivals and two independent controls were unissued. Keep the
+[original offers](models/private/32d9264/private_offers.csv). The fixture now creates
+a standalone Realm, publishes to that place and uses its owner's read grants for the
+protected revocation checks. No Inbox latency was observed in this arm.
+Run `python3 private_returns.py CHECK_LOG --out DIRECTORY` from [models](models/private_returns.py)
+to reproduce both schedules. Count callback, first window, Next, exact reply and Back,
+with and without concurrent discovery.
+
 ## W1 · One Character across communities
 
 The fixture creates an attributed Character and a linked work before founding a Realm. It records
@@ -172,6 +381,56 @@ reader. The initial script bodies fell from 7,261,616 to 6,226,928 bytes. All 73
 per arm. Eight after-adoption openings per arm took 5,916 / 8,104 / 8,104 → 4,713 / 6,680 / 6,680.
 Twenty additional Context checks were unissued on the control after a duplicate grant failed. The
 candidate issued all 20 but only four passed because the driver looked for labels inside closed Details.
+
+### Optional reads on an open Character page
+
+Production Web on A at `4a2d1b12d7984` completed 73/73 primary steps. The
+[browser ledger](models/browser_visits.py) counted 1,005 Kernel requests in those intervals,
+including 86 responses with status 403. These were 29 offers, 24 personal ratings, 21 Library
+entries and 12 Following requests. The actions can succeed while optional reads are refused.
+An interval may include a response to a request from the previous page. This count excludes
+the separate twenty Context checks and requests outside the sampled intervals.
+
+If authorization stays unchanged, consulting the application's existing viewer exposure
+before mounting the optional purchase regions and before reading the viewer's rating could
+remove at most 53 observed refusals, or 5.27% of the measured requests. This assumes no new
+exposure calls and makes no claim about time saved. Preserve public figures, sign-in,
+independent preferences and the existing native decisions on admitted paths. Any previous
+private answer must retire on withdrawal. Reject a gain that loses a required action,
+substitutes a stale read or moves an equal cost into another observation.
+
+The [slot](../../../apps/web/README.md#subject-library-slot) already requests the label gate for the
+same viewer. A fresh omission can avoid up to 21 further entry reads. An admitted entry may start
+later by the residual duration of the gate after the public page and credential complete. No
+additional exposure request is funded. Keep the remaining 12 Follow lookups until there is a
+current observation that cannot omit a newly admitted Realm from the person's rating sources.
+
+### What happened to the link
+
+The [A pair](#what-the-initial-reader-downloads) completed 73/73 → 69/73 primary steps and
+20/20 → 20/20 Context steps. An original and second Realm adopted the same Character. After
+withdrawal, the former selection fell back to Global, the second remained available and the
+direct page still worked. The Context samples covered signed and anonymous phone and desktop
+visits. Their 308 → 285 requests included 20 → 0 refused offers and 18 → 14 missing optional
+states (404 on Following, the Library entry or a rating).
+
+On the candidate the first signed desktop visit issued the click from Appearances to the Work.
+After 35,335 ms the old page remained. All seven sampled requests returned 200. None was a
+read of the target. Characters, cast and return to Appearances were unissued. The discussion
+was reached separately. This fails the linked journey. Of 73 planned primary steps the candidate
+observed 70 and made 834 requests. The [matched price](models/web_matched.csv) compares only
+the 69 common successes. The calls fell from 907 to 827 and the 403s from 77 to nine. The
+nine remaining refusals were Following. Median paired time **increased** 52 ms. After-adoption
+opening medians were 7,059 → 7,069 cold and 972 → 1,055 on repeats. Avoiding optional calls
+saved work without establishing a faster page.
+
+All eight cold Appearances observations ended before the hydration marker. Seven still navigated.
+All eight repeats after hydration worked. The failed document gained 26 elements and moved
+focus from the body to a div. A replacement between press and release can move a
+[click to their common ancestor](https://www.w3.org/TR/pointerevents3/#event-dispatch).
+The original trace cannot establish that cause. Preserve the immediate click. Record the
+pressed link, its relation group, connectivity at release, cancellation, focus and navigation
+on the next offer. Require a new visit on an actual source, authority or language replacement.
 
 ## F1, F2 and R1 · Reading, returning and voting
 
@@ -188,6 +447,80 @@ selections failed and prevented 18 dependent steps. The corrected source journey
   independent private readbacks agreed. The HTTP times ranged from 66 to 337 ms, and the verified
   personal values from 270 to 971 ms. Missing public totals stay unavailable. Acknowledgement gives
   no evidence of aggregate convergence.
+
+### Same discussion and votes on A
+
+The two production arms completed 96/96 discussion steps each. Exact reply time across eight
+cold visits per arm was 5,982 / 7,134 / 7,134 → 5,808 / 7,029 / 7,029 ms. The eight repeats
+took 1,956 / 3,134 / 3,134 → 1,930 / 2,686 / 2,686 ms. The pair changes several imports,
+schema preparation and rendering together. Keep their combined effect separate from the
+attribution model below.
+
+| Next and Back from the selected reply | Correct pairs | p50 / p95 / p99 ms | Calls | Reading pages / locators / titles |
+| --- | ---: | --- | ---: | --- |
+| Guest, control | 8/8 | 1,466 / 1,811 / 1,811 | 32 | 8 / 0 / 8 |
+| Guest, candidate | 8/8 | 1,378 / 1,610 / 1,610 | 32 | 8 / 0 / 8 |
+| Member, control | 8/8 | 7,138 / 8,256 / 8,256 | 184 | 24 / 16 / 8 |
+| Member, candidate | 8/8 | 7,245 / 9,048 / 9,048 | 181 | 24 / 16 / 8 |
+
+The [paired ledger](models/web_discussion.csv) sums Next and Back in each visit. Members wait for
+the current reaction control before Next, on the new page and after returning. Six guest pairs
+improved, only three member pairs did. No 400 was visible during sampling. Twelve control and
+16 candidate Thread GETs were still open, all on signed entry or parent context. Require their
+final outcomes separately. The subsequent [mounted driver](../../../apps/web/tests/native/linked-reading.host.test.ts)
+records that wait and reconciles later replies after the visits. The
+[page owner](../../../apps/web/src/threads/thread-page-view.tsx) now selects personal and favorite
+targets from the admitted window on its first render. It no longer adds a separate effect to
+replace the previous window's list. An actual appended reply still changes the ordered targets
+through a current callback. Its timing is outside this pair.
+
+Both arms completed 28/28 Following actions, including four exact Back restorations with zero
+scroll displacement. The 75 and 77 calls included three and four refused Feed reads, respectively.
+Keep these alongside visual success. In each arm both devices set, changed and cleared a vote.
+All six keyed acknowledgements and independent personal answers matched in each arm.
+
+| Vote clock from tap, six observations | Control p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms |
+| --- | --- | --- |
+| Local selection | 1.5 / 2.1 / 2.1 | 1.5 / 2.9 / 2.9 |
+| Painted response | 15.1 / 29 / 29 | 14.2 / 25.2 / 25.2 |
+| Acknowledgement | 84 / 114 / 114 | 103 / 179 / 179 |
+| Independent private readback | 271 / 298 / 298 | 356 / 713 / 713 |
+
+The largest private delay was the phone's first set. The six samples do not establish a vote
+service regression or a public count deadline. Keep [independent traffic and relay
+evidence](posts-and-reactions.md#r1-independent-votes) apart from these click intervals.
+
+### Following the same links after the member target change
+
+The follow-up at `32d9264e1e410` used the same signed and guest phone and desktop offers as
+`923d2ba421eb7`. [All 73 Character actions](models/private/32d9264/linked.csv)
+completed, including all eight Work activations and returns. Both communities adopted the
+original. After one withdrew, 20/20 Context checks held. The successful Work navigations
+left the old document. The destination cannot identify a replaced anchor on that document.
+On the [69 common successes](models/private/32d9264/matched.csv), the median paired
+change was −147 ms and requests rose from 827 to 857. Keep the earlier failed press and
+three absent steps in the original count.
+
+Both versions finished 96/96 discussion steps. In the follow-up all eight signed and eight
+guest [Next and Back pairs](models/private/32d9264/discussion.csv) completed. Guest p50/p95
+fell from 1,378/1,610 to 1,227/1,592 ms. Member p50/p95 fell from 7,245/9,048 to
+6,222/7,706 ms. Each p99 equals its p95 in these samples. Signed requests rose from
+181 to 184 with the same 24 reading pages and 16 locations. The
+[member wait](models/private/32d9264/waits.csv) after returning to the reply took
+1,954 ms at p50 before the Next click. Remaining Next took 1,648 ms and Back 2,421 ms.
+Medians need not sum. The evidence does not isolate which change caused the difference.
+
+Of [1,855 calls inside steps](models/private/32d9264/settled.csv), 56 settled after
+sampling. All 17 late discussion calls succeeded. Three late Context failures raised the
+Context total from 14 to 17. Twelve calls failed on the primary Character path and four
+in Following, despite 28/28 completed Following steps. Another 90 calls fell outside
+the steps, with seven failures. Nothing remained open at reconciliation. All six exact
+votes returned with p50/p95 of 15/24 ms to painted feedback, 89/141 to acknowledgement
+and 290/432 to independent readback. No public-count conclusion follows.
+
+Run [browser_receipts.py](models/browser_receipts.py) with the earlier and later logs in order
+and `--table linked`, `discussion` or `matched`. For `settled` and `waits` supply the later
+log alone. Only it carries final response windows and the pre-click interval.
 
 ## Cost model and next decisions
 
@@ -245,3 +578,47 @@ zero transferred bytes with a nonzero encoded body. Use cold encoded bodies for 
   Two current page reads and one post locator are still needed for a fresh member transition.
   The addressable cost is at most two page reads and one locator before new coordination overhead.
   Removing the review-only lookup alone cannot remove the separate current title check.
+
+### J1 · Loading code after submission
+
+On the `16833dedf9209` control, the result module started 101–221 ms after the
+overlay on eight repeat visits and 65–90 ms later on eight compressed visits.
+Use nearest rank for this calculation. Subtracting the gap within each visit
+would move the submit-to-frame p50 from 1,273 to 1,149 ms and from 1,099 to
+1,010 ms respectively. That assumes all the lag delays the result and no
+competing work changes. Loading both modules can slow query startup.
+
+The [request for code](../../../apps/web/src/search/search-overlay-code.ts) starts
+both imports on an admitted header navigation. A focus, incomplete composition
+or input correction must never initiate a result read. Leave actual intake,
+session ownership, errors, cancellation and the query with the rendered overlay.
+Compare load starts, result frames, exact targets and Back after submission.
+Reject premature data access, a lost draft, a second submission or a slower
+full visit. The [A pair](#same-actions-on-a) includes other changes and cannot isolate this price.
+
+### F2 · Rendering the opening and twenty replies
+
+Each of the sixteen integrated F2 openings rendered 21 document frames. Median outcome time was
+8,088 ms on eight cold visits and 4,337 ms on eight repeat visits. Median time to first byte was
+2,762 and 2,299 ms. Median script transfer fell from 3,821,532 to 41,550 bytes. At 1,250 bytes/ms
+the latter represents only 33 ms. Four phone member visits had a median longest task of 905 ms.
+The browser and driver clocks cover different intervals and long tasks can straddle the stop.
+These measurements cannot attribute the gap to a particular component.
+
+The [static reader](../../../packages/editor/src/components/document-extensions.ts) constructs one
+ProseMirror schema per loaded module. It still decodes a fresh node tree for each body. Tiptap
+3.35.1 accepts that node directly. Its JSON path rebuilds the schema, including two loops that
+visit the 37 extensions for each of 25 node types and 12 mark types. Across one server render
+and one hydration of all 21 bodies, with fresh modules and one pass each, the candidate eliminates
+40 schema builds and 54,760 extension visits in those loops. A 100 ms reduction would require
+2.5 ms per eliminated build on the critical path. A cold chapter
+with one body eliminates zero builds on the first pass.
+
+The [Thread reader](../../../apps/web/src/threads/post-reading-body.tsx) keeps the image callback
+stable while the exact media index and locale are unchanged. Resolve current mentions against
+each exact source even when the result is empty. Only that empty result is shared. With identical
+props the existing memo can skip up to 21 body renders on a page update. Preserve reader changes,
+revision changes, spoilers, link focus, role changes and stale-cursor failures. Charge the full
+visit through the current member action. Reject any disclosure or navigation difference. The
+[A production comparison](#same-discussion-and-votes-on-a) includes schema and import changes
+together. The focused regressions were not run separately.

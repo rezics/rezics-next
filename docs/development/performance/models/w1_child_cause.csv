@@ -1,0 +1,10 @@
+arm,route,child,code,stage,changed,offered,correct,failed,within,sql,cpu_ms,first_id,last_id,ok_p50,ok_p95,ok_p99,failed_p50,failed_p95,failed_p99
+candidate,direct,credits,,,,84,84,0,72,4260,5966.718,2,500,37.175,338.316,356.614,,,
+candidate,overview,discussion,dependency_unavailable,threads.compare,position,7,0,7,0,1670,1306.428,3,139,,,,124.225,533.481,533.481
+candidate,overview,overview,ok,,,77,77,0,13,21623,11535.232,15,501,145.089,492.943,837.918,,,
+fixed,direct,credits,,,,84,84,0,75,4260,2511.166,4,498,36.117,116.753,163.038,,,
+fixed,overview,discussion,dependency_unavailable,threads.compare,position,5,0,5,0,1315,1099.001,5,129,,,,237.649,416.835,416.835
+fixed,overview,overview,ok,,,79,79,0,15,22057,7920.36,17,499,138.739,320.575,379.447,,,
+reference,direct,credits,,,,84,84,0,72,4272,5685.872,0,502,35.78,298.776,461.071,,,
+reference,overview,discussion,dependency_unavailable,threads.compare,position,9,0,9,0,2373,2369.148,1,195,,,,264.222,670.607,670.607
+reference,overview,overview,ok,,,75,75,0,1,20895,12808.078,19,503,166.909,476.936,659.209,,,

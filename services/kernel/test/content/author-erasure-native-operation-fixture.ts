@@ -156,30 +156,10 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       return result.value!;
     }
     await bootstrapRelease(pool, bundledRelease);
-    const { subject: scheme } = await command('/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Native author erasure' },
-    });
-    const { subject: concept } = await command('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Native author erasure board' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    });
     const { realm } = await command('/v1/realms', {
-
       title: 'Native author erasure',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
-    });
-    await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, author, 200, 'PUT', {
-      'if-match': JSON.stringify(realm.headRevisionId),
-    });
-    const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Native author erasure',
-      visibility: 'published',
     });
 
     async function reply(scope: Pick<NativeScope, 'threadId'>, credential: ContentCredential, text: string) {
@@ -189,7 +169,6 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
           body: fromPlainText(text),
           licence: 'CC0-1.0',
           subjectIds: [],
-          boardId: board.id,
         },
         credential,
       );
@@ -251,7 +230,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
         body: fromPlainText('Private author opening sentinel'),
         licence: 'CC0-1.0',
         subjectIds: [],
-        boardId: board.id,
+        placeId: realm.realmId,
         visibility: 'published',
       });
       const value: NativeScope = {
@@ -271,7 +250,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       for (const post of value.posts)
         for (let revision = 1; revision < revisions; revision++)
           await revise(post, `Private author historical sentinel ${post.id} ${revision}`);
-      for (const post of value.otherPosts) await revise(post, 'Surviving other author revision');
+      for (const post of value.otherPosts) await revise(post, 'Surviving other author revision', other);
       if (withMedia) {
         value.mediaId = await claimMedia(value, value.posts[0]!);
         value.revisionCount++;
@@ -426,6 +405,9 @@ async function spawnWorker(options: WorkerOptions): Promise<Worker> {
 }
 
 async function runWorker() {
+  // The spawned Bun worker does not inherit the parent's native test preload.
+  const { installNativeHistoryPreload } = await import('../../src/composition/preload.ts');
+  installNativeHistoryPreload();
   const pool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 10 });
   let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
   const observer = observeSql(pool);
@@ -465,6 +447,8 @@ async function runWorker() {
     },
   };
   try {
+    const { composeLibraryDomain } = await import('../../src/composition/library.ts');
+    composeLibraryDomain({ pool });
     client = await createWorkClient(process.env.DATABASE_URL!, pool);
     const workClient = client;
     const clock = () => new Date();

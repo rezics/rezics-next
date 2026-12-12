@@ -3,7 +3,7 @@ import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Rate, Trend } from 'k6/metrics';
-import { hasCurrentSubjectEvidence } from './search-evidence.js';
+import { hasCurrentSubjectEvidence, homeReadOutcome } from './search-evidence.js';
 
 const origin = __ENV.KERNEL_URL?.replace(/\/$/, '');
 if (!origin || !__ENV.PUBLIC_READ_FIXTURE) throw new Error('Set KERNEL_URL and PUBLIC_READ_FIXTURE');
@@ -76,8 +76,7 @@ function run(journey, subject, languages) {
   const search = (query) => get('/v1/subjects:search', { representation: 'discovery-v1', languages, ...query });
   if (journey === 'home') {
     const page = get('/v1/feedItems?stream=home&limit=20');
-    const ids = page.feedItems?.map((item) => item.id);
-    return page.sources?.discovery === 'ready' && ids?.length === 20 && ids.every(Boolean) && new Set(ids).size === 20;
+    return homeReadOutcome(page);
   }
   if (journey === 'subject') return get(`/v1/subjects/${subject.id}`).subject?.id === subject.id;
   if (journey === 'page') {

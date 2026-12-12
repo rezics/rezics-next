@@ -25,8 +25,8 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import type { KeyRing } from '../tokens/seal.ts';
 import type { RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import { allowRealmRead, prepareRealmHeadRead, realmReadEligibility } from './realm-read.ts';
-import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
+import { allowRealmRead, prepareRealmHeadRead, readRealmAnchor, realmReadEligibility } from './realm-read.ts';
+import { readContainerBinding, revalidateContainerBinding, type ContainerBinding } from './container-lifecycle.ts';
 import { realmGovernanceAuthorization } from './realm-governance.ts';
 import type { RealmCategory } from './realm-categories.ts';
 import { writePublicationDecision } from './publication-decision.ts';
@@ -351,8 +351,41 @@ export async function readAdoptedRealm(
   subjectId: string,
   context: PublicationReadContext,
 ) {
+  const result = await observePublication(deps, realmId, subjectId, context);
+  return result.state === 'current' && result.publication
+    ? { publication: result.publication, title: result.title }
+    : null;
+}
+
+type RealmAnchor = NonNullable<Awaited<ReturnType<typeof readRealmAnchor>>>;
+type PublicationObservation =
+  | { state: 'concealed' }
+  | { state: 'changed' }
+  | { state: 'current'; binding: ContainerBinding; title: string; publication: PublicationHead | null };
+
+/** Only this ordered reader can classify a genuine empty adoption for a selected page.
+ * Authorize the Realm before looking up any publication, including on the closing read. */
+export async function readPagePublication(
+  deps: PublicationDependencies,
+  realmId: string,
+  subjectId: string,
+  context: PublicationReadContext,
+): Promise<PublicationObservation> {
+  const anchor = await readRealmAnchor(deps, context.actor, realmId, context);
+  if (!anchor || anchor.contextId === null) return { state: 'concealed' };
+  return observePublication(deps, realmId, subjectId, context, anchor);
+}
+
+async function observePublication(
+  deps: PublicationDependencies,
+  realmId: string,
+  subjectId: string,
+  context: PublicationReadContext,
+  anchor?: RealmAnchor,
+): Promise<PublicationObservation> {
   const route = routeOf(realmId);
-  if (route === null || routeOf(subjectId) === null || !open(context.deadline, deps.deadlineNow)) return null;
+  if (route === null || routeOf(subjectId) === null || !open(context.deadline, deps.deadlineNow))
+    return { state: 'concealed' };
   const realmHead = await prepareRealmHeadRead(deps, context.actor, { route, id: realmId }, context.deadline);
   const before = await withBoundedReadConnection(
     deps.pool,
@@ -364,30 +397,44 @@ export async function readAdoptedRealm(
     },
     boundedReadOptions(),
   );
-  if (!before || before.contextId === null || before.publicationId === null) return null;
-  const subjectCheck = await prepareSubject(deps, context.actor, subjectId, context.deadline);
-  const result = await snapshot(deps.pool, context.deadline, async (client) => {
-    if (!(await realmHead(client))) return null;
-    const head = await readHead.run(client, { route, realm: realmId, subject: subjectId });
-    if (!head?.publishedAt || !(await allowRealmRead(subjectCheck, client))) return null;
-    return view(realmId, subjectId, head.publicationId, head.publishedAt);
-  });
-  if (!result || result.publicationId !== before.publicationId) return null;
-  // The earlier repeatable-read snapshot is released before the current disclosure fence.
+  if (!before || before.contextId === null) return { state: 'concealed' };
+  let publication: PublicationHead | null = null;
+  if (before.publicationId !== null) {
+    const subjectCheck = await prepareSubject(deps, context.actor, subjectId, context.deadline);
+    const result = await snapshot(deps.pool, context.deadline, async (client) => {
+      if (!(await realmHead(client))) return 'concealed' as const;
+      const head = await readHead.run(client, { route, realm: realmId, subject: subjectId });
+      if (!head?.publishedAt) return 'changed' as const;
+      if (!(await allowRealmRead(subjectCheck, client))) return 'concealed' as const;
+      return view(realmId, subjectId, head.publicationId, head.publishedAt);
+    });
+    if (result === 'concealed') return { state: 'concealed' };
+    if (result === 'changed' || result.publicationId !== before.publicationId) return { state: 'changed' };
+    publication = result;
+  } else if (!anchor) return { state: 'concealed' };
+
+  // Release the origin snapshot first. A selected null also requires a current
+  // Realm grant, ban check and the exact still-empty publication binding.
   return withBoundedReadConnection(
     deps.pool,
     context.deadline,
-    async (raw) => {
+    async (raw): Promise<PublicationObservation> => {
       const client = raw as AccessClient;
       const at = await mintReadTime(client, deps.clock);
       const current = await realmHead(client, at);
+      if (!current || current.context_id === null) return { state: 'concealed' };
       if (
-        !current ||
         current.head_revision_id !== before.realmHead ||
-        !(await revalidateContainerBinding(client, before, at))
+        current.context_id !== before.contextId ||
+        !(await revalidateContainerBinding(client, before, at)) ||
+        (anchor &&
+          (anchor.realmId !== before.realmId ||
+            anchor.contextId !== before.contextId ||
+            anchor.headRevisionId !== before.realmHead ||
+            anchor.realmVersion !== before.realmVersion))
       )
-        return null;
-      return { publication: result, title: current.title };
+        return { state: 'changed' };
+      return { state: 'current', binding: before, title: current.title, publication };
     },
     boundedReadOptions(),
   );

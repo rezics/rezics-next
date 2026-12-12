@@ -3,7 +3,7 @@ import { hasQueryAccounting } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { authorizeObservedSubjectIdentity, type SubjectDetailIdentity } from './eligibility.ts';
 import readIdentity from './read-subject-identity.sql';
-import readHolder from './read-subject.sql';
+import { publicBookHolders } from './current-relations.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { batchGlobalPropertySlotViews, type GlobalPropertySlotReader } from './slots.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
@@ -21,9 +21,7 @@ function perRequest(query: { sql: string; params: readonly string[] }) {
 
 const identities = `SELECT request.ordinal,identity.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readIdentity)}) identity`;
-export const subjectDetailHolderBatchSql = `SELECT request.ordinal,holder.*
-FROM ${requests} CROSS JOIN LATERAL (${perRequest(readHolder)}) holder
-ORDER BY request.ordinal,holder.slot_id,holder.log_seq`;
+export const subjectDetailHolderBatchSql = publicBookHolders.sql;
 
 type Read<T> = (
   client: PoolClient,
@@ -103,19 +101,7 @@ async function dispatch(pool: Pool, members: Member[]) {
           }),
         );
         const selected = authorized.flatMap((entry) => ('identity' in entry ? [entry] : []));
-        const read = selected.length
-          ? await client.query<SubjectReadRow & { ordinal: number }>({
-              name: 'semantic_detail_primary_holders_v1',
-              text: subjectDetailHolderBatchSql,
-              values: [JSON.stringify(selected.map(({ ordinal }) => keys[ordinal]))],
-            })
-          : undefined;
-        const terms = new Map<number, SubjectReadRow[]>();
-        for (const { ordinal, ...row } of read?.rows ?? []) {
-          const memberRows = terms.get(ordinal) ?? [];
-          memberRows.push(row);
-          terms.set(ordinal, memberRows);
-        }
+        const terms = await publicBookHolders.load(client, selected.map(({ ordinal }) => keys[ordinal]!));
         const readScalars = batchGlobalPropertySlotViews(client, selected.length);
         return completeAll(
           authorized.map((entry) =>

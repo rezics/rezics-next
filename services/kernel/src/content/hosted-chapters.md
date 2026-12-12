@@ -809,6 +809,12 @@ must match it. Private structures require current edit authority over the openin
 means the acting author with `manuscript:read` and `manuscript:revise`. A Post catalogue retains ordinary Post
 disclosure and `post:revise`.
 
+A description-only GET for an explicit publication of a published Post brackets the immutable revision
+selection with the original admitted Post metadata and its current closing disclosure. No child work runs
+between the selection and the close. Use only the closing title and anchor. An original manuscript, draft,
+structure, publication stamp or later tree operation keeps its own admission and confirmation. If the
+opening becomes unavailable during selection, the description and title must both disappear.
+
 An original Book has a manuscript opening on the author's route. Its private working documents are available
 through the [author APIs](manuscript.md). Publishing the opening lets readers see the Book's released outline.
 A public chapter read also requires a live chapter occurrence in the selected publication. Content resolves that

@@ -1,5 +1,5 @@
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
+import { bundledCompletedUnit, bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
 import { expect, mock, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { Release } from '../src/subject/definitions.ts';
@@ -12,6 +12,8 @@ import {
   localizedLibraryLabel,
   libraryStateRole,
   libraryUnitLabel,
+  libraryUnitPresentation,
+  localizedUnitPresentation,
 } from '../src/library/profiles.ts';
 
 const legacyStates = [
@@ -340,6 +342,23 @@ test('resolving profiles for one hundred subjects of five types reads the active
     expect(reads).toEqual({ active: 1, release: 1 });
   } finally {
     server.stop(true);
+  }
+});
+
+test('Home completed counts retain the label language, plural forms and dimension of the released pair', () => {
+  const ids = new Set(
+    Object.values(bundledRelease.libraryProfiles ?? {}).flatMap((profile) =>
+      (profile.progress?.allowed ?? []).flatMap((mode) => mode.units.map((unit) => unit.id)),
+    ),
+  );
+  for (const type of [...Object.keys(bundledRelease.types), 'constructor', 'unknown']) {
+    for (const id of [...ids, '__proto__', 'unknown']) {
+      for (const locale of ['en', 'fr', 'de', 'es', 'ja', 'ko', 'zh-Hant', 'zh-Hans', 'ja-JP', 'it']) {
+        expect(localizedUnitPresentation(bundledCompletedUnit(type, id), locale)).toEqual(
+          libraryUnitPresentation(bundledRelease, type, 'completed_units', id, locale),
+        );
+      }
+    }
   }
 });
 

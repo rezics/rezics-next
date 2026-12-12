@@ -1,0 +1,5 @@
+arm,ordinal,device,overlap,records,outcome,failure_stage,failed_ms,returned_ms,usable,preserved,focused,visible,top_abs_px,scroll_abs_px,exactReads,otherViewer,reads,countReads,writes,targetFailures,search_plan,extra,search_proof,search_triggered,search_reported,search_correct,search_failed,search_invalid,search_unissued,search_unknown,search_union_ms,foreground_union_ms,peak
+1,0,desktop,0,0,unissued,,,,0,0,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,,,
+1,1,desktop,1,0,unissued,,,,0,0,,,,,,,,,,,6,0,0,0,0,0,0,0,6,0,,,
+1,2,phone,1,0,unissued,,,,0,0,,,,,,,,,,,6,0,0,0,0,0,0,0,6,0,,,
+1,3,phone,0,0,unissued,,,,0,0,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,,,

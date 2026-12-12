@@ -13,8 +13,10 @@ and `/slug` also support browser use. Publication validation/admission (`validat
 and `bundledSources` remain native operations; they are not exposed by the browser
 root or bundled entry. Browser publication callers use the ordinary Definitions API
 so the native validator retains its isolated checker and exact analysis limits.
-`/bundled-display` serves generated Type descriptions, Library entry state labels and fixed legacy copy status
-labels. Entry state labels prefer the accepting Type's profile and fall back to the fixed vocabulary.
+`/bundled-display` serves generated Type descriptions, Library entry state labels, completed-unit
+descriptors and fixed legacy copy status labels. Entry states and completed units prefer the accepting
+Type's profile and fall back to the fixed vocabulary by ID. A count uses the label, count forms and
+dimension from one completed unit. The projection contains no write rules.
 Use the full pinned release when evaluating current Definitions meaning or Library capabilities.
 Portable publication workspace helpers (`classifyImportedDocument`, `compareReleases`,
 `compareExtensions`, `reconcileActivation` and imported-file diagnostics) live on both root and
@@ -42,6 +44,13 @@ replace another compiler. Publication-construction tests remain the causal cover
 `compiler-application.test.ts` pins nested host identity. Filter stays a compiler-owned
 capability, not a contract import. Exact release bytes, digests, pins, bounded expansion
 and safe-pattern admission are unchanged.
+
+The native `storedReleaseValidator()` binds that same validator at reader initialization.
+It proves seven exact module-generated value patterns with the current checker and Unicode policy.
+Only complete success enables reuse for those strings within that module instance. Wildcard units
+still use the structural IRI check. Every stored schema still visits every pattern. All other
+sources use the current checker with the existing per-validation deduplication. Reader initialization
+retains no release, caller data or published authority. Publication and injected hosts are unchanged.
 
 ## Semantic language selection
 

@@ -1,0 +1,5 @@
+arm,member,planned,completed,correct,timed,correct_ms_p50,correct_ms_p95,correct_ms_p99,offered_ms_p50,offered_ms_p95,offered_ms_p99,refusals,offers,rating,entry,following,other,requests,readingPages,locations,threadReads
+control,False,8,8,8,8,1377.753,1609.676,1609.676,1377.753,1609.676,1609.676,0,0,0,0,0,0,32,8,0,8
+control,True,8,8,8,8,7245.23,9048.136,9048.136,7245.23,9048.136,9048.136,0,0,0,0,0,0,181,24,16,8
+candidate,False,8,8,8,8,1226.705,1591.878,1591.878,1226.705,1591.878,1591.878,0,0,0,0,0,0,32,8,0,8
+candidate,True,8,8,8,8,6222.323,7706.226,7706.226,6222.323,7706.226,7706.226,0,0,0,0,0,0,184,24,16,8

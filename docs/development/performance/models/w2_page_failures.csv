@@ -1,0 +1,9 @@
+surface,arm,scope,failure,kind,cause,mismatch,known,complete,offered,unissued,unfinished,failed,correct,timely,priced,paired,identical,changed,p50_ms,p95_ms,p99_ms,sql,combined,custody,receiver,late_sql,outside_sql,cpu_ms,sql_p50,cpu_p50_ms,signed_ms,paired_p50_ms,paired_sql,faster
+page,combined,global,nested,subjectThreads,dependency_unavailable,none,closed_global_collection,0,1,0,0,1,0,0,1,0,0,1,,,,324,0,0,10,0,0,130.902,324,130.902,0,,0,0
+page,combined,global,none,none,none,none,closed_global_collection,0,14,0,0,0,14,6,14,14,0,6,119.085,208.967,208.967,3636,0,0,70,0,0,1300.352,227,70.086,-604.535,-3.935,-30,7
+page,combined,global,parity,none,none,subjectThreads_body,closed_global_collection,0,1,0,0,1,0,0,1,0,0,1,,,,309,0,0,6,0,0,96.033,309,96.033,0,,0,0
+page,combined,realm,none,none,none,none,scoped_collection_unavailable,0,127,0,0,0,127,0,127,127,127,48,186.074,265.917,281.377,63479,1270,2667,2159,0,0,13881.777,554,104.762,-239.602,-1.741,-5079,69
+page,combined,realm,parity,none,none,subjectThreads_body,scoped_collection_unavailable,0,1,0,0,1,0,0,1,0,0,0,,,,452,10,21,21,0,0,165.785,452,165.785,0,,0,0
+page,reference,global,none,none,none,none,closed_global_collection,0,15,0,0,0,15,5,15,14,0,7,119.892,744.83,744.83,3985,0,0,83,0,0,1969.216,241,80.989,604.535,-1.764,30,7
+page,reference,global,parity,none,none,first_invalid,closed_global_collection,0,1,0,0,1,0,0,1,0,0,1,,,,306,0,0,5,0,0,91.25,306,91.25,0,,0,0
+page,reference,realm,none,none,none,none,scoped_collection_unavailable,0,128,0,0,0,128,0,128,127,127,48,194.806,267.177,295.474,69038,0,2688,2176,0,0,14107.888,484,103.108,239.602,1.741,5079,58

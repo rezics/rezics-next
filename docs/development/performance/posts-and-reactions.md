@@ -9,8 +9,8 @@ deadline for a live chat stream enters these measurements.
 
 ## Screen the candidate before another load test
 
-The expensive repeat operation is a signed-in discussion page. It still costs 1,421 pool statements,
-including 84 buyer lookups. A signed-in Character list of twenty discussions costs another 1,339.
+The original signed-in discussion page cost 1,421 pool submissions. The matched A page now costs
+1,169 including all 84 buyer lookups. A signed-in Character list of twenty discussions cost another 1,339.
 **The measured changes cannot support a 100× capacity claim.** Keeping the 84 lookups alone
 would exceed the 14.21 allowed by a 100× reduction from 1,421.
 A statement reduction is only one part of service demand.
@@ -298,7 +298,7 @@ The pressure fixture names the opening as parent and would avoid 88, preserving 
 median gap by itself. Charge a bounded row map per pass and one additional weak lookup per
 deadline wrapper. [Post decisions](../../../services/kernel/test/content/post-page-batch.test.ts)
 and [wrapper lifetime](../../../services/kernel/test/access/access-deadlines.test.ts)
-have regression cases. This increment has no measured latency or CPU result.
+have regression cases. The paired experiment below measures these changes together.
 
 The [buyer lookup](../../../services/kernel/src/commerce/content-post-buyer-fact.sql) takes its
 partition, eligible account and up to two active entitlements in the first statement of the
@@ -312,9 +312,17 @@ The original 84 checks required six pool commands each (504). With four per chec
 charges 336, saving 168 on the isolated page. Together with the metadata change this predicts
 1,169 commands, a 17.7% reduction. It assumes identical branches and no extra catalogue work.
 The [purchase and refund case](../../../services/kernel/test/commerce/post-benefit.test.ts)
-also distinguishes the future-account and no-purchase rows. No new timing or execution
-plan has been measured. Reject an unbounded seek, changed decision or deadline, and price
+also distinguishes the future-account and no-purchase rows. Reject an unbounded seek,
+changed decision or deadline, and price
 any additional pool traffic against the saved commands before claiming a benefit.
+
+For the next price, the [buyer reader](../../../services/kernel/src/commerce/content-post-buyer-fact.ts)
+can send the two static setup commands in the same driver submission on an idle backend.
+Require both replies and the correct transaction status. The parameterized data read,
+COMMIT, release and final deadline check remain separate. Each new Post still sees a
+fresh buyer-home snapshot and intervening withdrawals. Metered work admits the commands
+separately. With 84 eligible visits the unmetered projection falls by another 84 driver
+submissions, from 1,169 to 1,085. This saves zero server statements.
 
 ### R1 · Cost of confirming a choice
 
@@ -341,9 +349,296 @@ does not predict a 25% saving or account for changed queue interactions.
 
 [Regression cases](../../../services/kernel/test/content/post-page-batch.test.ts) cover a
 private choice, a different account, guest isolation, both buyer failures, a changed or
-cleared vote and withdrawal while reading totals. The revision is unmeasured. Reject a
+cleared vote and withdrawal while reading totals. Reject a
 mismatch at either observation, missed withdrawal, changed cursor, extra work on an
 ordinary reply page or no saving on matched whole visits.
+
+### The same discussion under both implementations
+
+On A `mxjxmzdy-3b97fc1c`, the [matched fixture](shared-subject-journeys.md#first-and-second-release-on-a)
+kept one database, Auth, discussion and nested reply for F2. Each round alternated the
+first arm. It compared the complete disclosed selection and continuation presence while
+retaining each newly encrypted cursor. Guest responses omitted private choices.
+One separate [trace per shape and arm](models/combined_pages.csv) charged controls.
+All ten traces and all 72 timed visits returned the expected result. No failures,
+missing visits or unfinished calls. For twelve timings p95 and p99 both select the maximum.
+
+| Shape | Calls before / after | p50 / max before ms | p50 / max after ms | Process CPU p50 before / after ms | Over 250 ms before / after |
+| --- | ---: | --- | --- | --- | --- |
+| Member, 21 items | 1,421 / 1,169 | 853 / 1,078 | 650 / 934 | 404 / 291 | 12 / 12 |
+| Guest, 21 items | 348 / 348 | 216 / 327 | 213 / 298 | 110 / 102 | 4 / 3 |
+| Located nested return | 637 / 629 | 444 / 544 | 428 / 559 | 193 / 173 | 12 / 12 |
+
+The member page retained 84 buyer probes, four opening reads and eight exact body
+reads. Elapsed time decreased in 11/12 pairs, including 5/6 when the candidate ran
+second and 6/6 when it ran first. Mean elapsed and process CPU differences were
+−193 and −101 ms at equal bytes. Guest and return improved in 7/12 pairs each.
+The point and location traces went from 247 to 236 and 125 to 121. No separate
+timing claim for either point follows. These comparisons exclude browser render time.
+
+The 84 further setup submissions have a separate price. At the prior ratio of
+median differences, `84 × (852.587 − 649.901) / 252 = 67.56 ms`. The ratio mixes
+changes to the work itself with fewer round trips. The actual benefit could be zero.
+For independent top-level Post preparations on an idle pool, let f be the fraction of
+the visit divisible across three workers at equal cost. A 500 ms goal needs
+`649.901 × (1 − f + f/3) ≤ 500`, or at least 34.6%. Reaching 250 ms needs 92.3%.
+Keep each buyer, membership inverse, release, authority and final Post check distinct.
+Charge simultaneous checkouts, delayed peers and all time up to settling a failed group.
+
+#### What happens to the other readers?
+
+A `mxk0bmoj-2e564720` held the DB, thread, identities and Auth fixed and used all six orders
+of `59db2b7c6db50`, buyer setup `be7deb9372fac`, and setup with a pool-wide allowance for
+extra workers `a31fd6fc6aeca`. All 15 separate traces, 108 serial and 90 simultaneous visits
+matched, with no missing calls or outstanding checkouts. The [serial traces](models/thread_visits.csv)
+kept the same 127,657 bytes, four opening reads, eight exact body reads and all 84 member buyer
+observations. The member went from 1,169 to 1,085 submissions in both alternatives.
+Here p50/p95/p99 are in ms. With 6 or 12 samples p95 and p99 are both the maximum.
+
+| Visit | Per arm | Original | Setup | Setup and workers | Late above 250 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Member, alone | 12 | 504/682/682 | 537/632/632 | 457/565/565 | 12 / 12 / 12 |
+| Guest, alone | 12 | 161/192/192 | 162/217/217 | 165/199/199 | 0 / 0 / 0 |
+| Return to reply | 12 | 337/425/425 | 325/411/411 | 331/434/434 | 12 / 12 / 12 |
+| Four members and a guest, member | 24 | 661/733/735 | 606/661/670 | 615/648/650 | 24 / 24 / 24 |
+| Same release, guest | 6 | 213/260/260 | 198/218/218 | 217/290/290 | 1 / 0 / 1 |
+
+The setup change alone won 5/12 solo member pairs and 20/24 [simultaneous](models/thread_simultaneous.csv)
+pairs. Extra workers won 9/12 solo pairs against the original, 10/12 against setup. During the six
+shared releases they raised [total checked-out session time](models/thread_resources.csv) from
+14.97 to 17.44 seconds relative to setup. Peak use rose from five to seven of ten connections,
+and the guest lost five of six comparisons against setup. The waiting count sampled at acquisition
+reached two. It can include a client queued briefly for an idle connection.
+
+Withdraw the pool-wide allowance. In the [next comparison](../../../services/kernel/src/content/post-preparation.ts),
+admit extra work only to a lone signed listing at idle checkouts. A guest or another member
+arriving between groups disables additional workers until every overlapping listing finishes.
+An already dispatched group must still drain. Predict the same 336 three-item groups for the
+twelve isolated visits and near-zero extra groups under contention. Reject displaced work, any
+changed authorization, or no sustained solo benefit. The [reducer](models/thread_preparation.py)
+charges from the common due time for simultaneous readers. These small samples describe this
+offer, without establishing a population tail or the 250 ms target.
+
+### What still costs time for a signed reader?
+
+A `mxk4mz4m-4df9710d` completed the independent F2 fixture, even though Character checks
+in that job failed. The four balanced orders covered 20 SQL traces, 144 solo visits and 160
+simultaneous visits. All matched the requested bodies. The last arm also sampled the
+database deadline with each target's complete membership inverse after its Commerce read.
+This saves one checkout per signed buyer without sharing permission evidence.
+
+| Arm | Member SQL | Solo member ms | Four simultaneous members ms | Simultaneous guest ms | Late guests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 1,169 | 578/680/680 | 671/731/743 | 251/271/271 | 5/8 |
+| Combined setup | 1,085 | 562/672/672 | 670/744/782 | 232/245/245 | 0/8 |
+| Lone listing | 1,085 | 477/572/572 | 627/799/801 | 206/290/290 | 2/8 |
+| Inverse sample | 1,001 | 451/549/549 | 645/859/908 | 248/341/341 | 4/8 |
+
+Values are p50/p95/p99. Every arm missed 250 ms on all 12 solo and 32 simultaneous member
+visits and all 12 returns. [Lone preparation](models/lone_visits.csv) won 11/12 solo pairs
+against the original and 12/12 against setup. Each parallel arm dispatched 336 groups of
+three on isolated member visits. On eight common releases, each used 2,688 groups of **one**,
+peaked at five of ten connections and sampled zero waiters. Keep that admission rule.
+The [simultaneous](models/lone_simultaneous.csv) results vary even between arms with identical
+group sizes. They show no evidence of an improved tail under contention.
+
+Withdraw `4078e97bc106f`. Although the sample saved exactly 2,688 checkouts in the shared
+case, [session time](models/lone_resources.csv) grew from 21.28 to 22.48 seconds, and the guest
+lost five of eight comparisons to the lone-listing arm. Do not attribute every increase to
+the sample on this small offer. It failed to earn a rollout.
+
+In the [instrumented member trace](models/lone_cost.csv) with all four changes, 161 serial
+permission decisions cost 207 ms and 52 content chain reads cost 86 ms. At most 34 ms of
+the 542 ms covered by SQL belonged to buyer statements, including overlaps. Eliminating every
+one would leave at least 508 ms covered by SQL in this trace. Prioritize the permission
+and chain owners. Keep access time, separate decisions, disclosure order and immediate
+withdrawal. Reconcile with `thread_preparation.py --clock` and [the interval reducer](models/thread_sql_cost.py).
+The SQL traces are independently instrumented visits, excluded from the timing quantiles.
+
+### Reusing plans on a long discussion
+
+A `mxk6pqkt-7f00470e` compared the single-listing path with and without
+`2632350df9fe9` on the same thread. Reuse only the parameterized statement plan on
+the serving connection. Each execution still reads current rows. The ten individually
+traced visits kept byte counts and statement counts equal by shape. A 20-reply
+member page still ran 1,085 submissions including 84 buyer checks, four opening reads
+and eight exact body reads. Four names covered 74 submissions. The point read and
+locate controls used no names and stayed at 231 and 119 submissions.
+
+| Visit | Offers per arm | Unnamed p50/p95/p99 ms | Named p50/p95/p99 ms | Faster pairs | Late at 250 ms, unnamed → named |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Member alone | 12 | 546/638/638 | 444/546/546 | 12 | 12 → 12 |
+| Guest alone | 12 | 210/242/242 | 150/199/199 | 12 | 0 → 0 |
+| Return alone | 12 | 423/503/503 | 309/445/445 | 11 | 12 → 10 |
+| Member alongside three members and a guest | 32 | 783/917/920 | 691/764/767 | 32 | 32 → 32 |
+| Guest alongside four members | 8 | 261/333/333 | 233/296/296 | 6 | 5 → 2 |
+
+All 72 [solo](models/thread_plans_visits.csv) and 80
+[simultaneous](models/thread_plans_simultaneous.csv) visits returned correctly. Eight
+matched five-reader releases alternated order. Each arm peaked at five of ten sessions,
+with 15,200 checkouts and 2,688 singleton groups. Aggregate [session occupancy](models/thread_plans_resources.csv)
+fell from 26.39 to 22.94 seconds and process CPU fell from 6.64 to 5.79 seconds.
+Keep the named statements. Eight guest observations give a maximum for p95 and p99.
+Do not extrapolate this timing to a sustained feed or a browser.
+
+In the [separate traces](models/thread_plans_sql.csv), 52 serial chain reads fell from
+80.3 to 37.7 ms while 161 permission statements stayed at 163.4 ms. The family
+name comes from a source relation in the statement, even for a direct actor. Even
+eliminating those 163.4 ms would leave 269.4 ms covered by SQL in this member trace.
+Next measure repeated proof of the same root within a snapshot and permission work
+across siblings. Preserve final publication and viewer checks, reject any disclosure
+change and charge connection occupancy under contention. Use `--plans` with both
+reducers above. The combined job also recorded [failed Character reads](character-journeys.md#which-child-failed).
+
+### Reusing the Thread row in the same snapshot
+
+A `mxk9umqm-ecc9a017` ran all six orders of the named control, current-row reuse,
+and reuse plus joint root confirmation from `13048be98cd6c`. All 108 timed
+[single visits](models/root_visits.csv) and 90 [simultaneous visits](models/root_simultaneous.csv)
+were correct. The job failed separately on Character projection and erasure fixture setup.
+Every member missed 250 ms. Each guest met it. On return, 2 / 5 / 4 of 12 missed.
+
+| Visit | Per arm | Named p50/p95/p99 ms | Reuse | Reuse and confirm |
+| --- | ---: | ---: | ---: | ---: |
+| Member | 12 | 382/495/495 | 371/451/451 | 372/402/402 |
+| Guest | 12 | 131/173/173 | 138/164/164 | 136/164/164 |
+| Return | 12 | 225/286/286 | 222/291/291 | 233/258/258 |
+| Member with three members and a guest | 24 | 599/656/677 | 574/663/666 | 568/706/713 |
+| Guest with four members | 6 | 169/225/225 | 187/241/241 | 184/232/232 |
+
+The [release ledger](models/root_resources.csv) has 11,400 checkouts per arm, peak
+five of ten sessions and no acquisition queue. Total held seconds fell from 14.70 to
+14.44 and 14.25. The combined arm won only one of the six simultaneous guest pairs.
+Both changes lost member and guest p95 under contention. We withdrew both and kept
+the named control. Treat the p95 for six or twelve samples as the observed maximum.
+
+The [independent traces](models/root_sql.csv) kept the same response sizes. Member
+SQL submissions fell from 1,085 to 1,065 to 1,057. Keeping the original named
+control, 161 permission statements accounted for 148.44 of the 503.77 ms traced.
+At fixed prices even eliminating them all scales the 381.78 ms median to about
+269 ms. Next isolate a direct actor's exact Post permission formula, preserving
+the current denial, buyer, grants, deadline and fresh eligibility at each call.
+Reject a changed decision, an unpriced failure or harm to another reader. Run both
+reducers above with `--roots` for these three arms.
+
+### Direct Post decisions on the signed page
+
+The [Access formula](../../../services/kernel/src/access/permission-discussion-read.sql)
+has two grant keys when the authenticated person acts for themselves and the
+complete current inverse is empty. It still checks denial, current grants, the
+benefit for that exact Post, the authority time and the deadline. A second change
+names the [buyer statement](../../../services/kernel/src/commerce/content-post-buyer-fact.ts)
+only for unmetered direct sibling preparation. Each target has its own transaction.
+
+A `mxkh35sv-49af3c8f` completed 20 instrumented, 144 [solo](models/direct_visits.csv)
+and 160 [joint](models/direct_simultaneous.csv) observations. Every response matched.
+The earlier `mxkggh1n-6d6f8f6c` stopped at SQL generation before issuing any positions.
+The query now binds the ID array once. The following p50/p95/p99 are milliseconds
+within the completed trial. Each arm used the same 12 solo and eight joint releases
+per shape. Four members and one guest shared each joint start.
+
+| Read | Named | Direct | Buyer | Both |
+| --- | ---: | ---: | ---: | ---: |
+| Solo member | 567/795/795 | 506/729/729 | 513/816/816 | 478/658/658 |
+| Solo guest | 179/264/264 | 198/289/289 | 183/270/270 | 200/345/345 |
+| Solo return | 346/538/538 | 376/451/451 | 365/594/594 | 365/533/533 |
+| Joint member | 725/1,064/1,068 | 763/917/932 | 668/841/849 | 633/953/962 |
+| Joint guest | 232/337/337 | 251/310/310 | 244/311/311 | 231/329/329 |
+
+Combined won 11/12 solo and 28/32 joint member pairs, but every member and return
+missed 250 ms in all arms. The joint [lease total](models/direct_resources.csv)
+fell from 24.90 to 22.27 s and CPU from 6.07 to 5.57 s at 15,200 checkouts per arm.
+The buyer-only arm had the best joint member tail. The combined guest missed
+3/8 joint starts against 4/8 and 3/12 solo against 1/12. Neither treatment ran for
+guests. Do not infer a guest improvement or a release pass. Keep charging the
+untreated traffic and reject a repeatable penalty.
+
+All member traces used 1,085 submissions. The combined [trace](models/direct_sql.csv)
+had 88 direct decisions (38.27 ms), 73 general decisions (92.29 ms) and 84 buyer
+reads (17.80 ms of union time). At the observed prices even freeing those three
+families leaves at least 259.0 ms of the 407.34 ms SQL union. Grouping only the
+84 Post decisions cannot close this gap. The direct-only point read also paid one
+extra catalogue lookup for PostgreSQL array types. The reducers count it and
+require all application submissions to match. Use `--direct` on both reducers with
+the companion cost file beside the slot ledger. Next price an entire page transition
+including the membership, publication and title work, all returned Posts and the
+next signed action.
+
+### Confirmed reactions across the same visits
+
+The paired [vote and worker counts](models/combined_votes.csv) include 168 correct
+changes and private confirmations per arm. Each arm committed 168 aggregate transactions
+covering 224 kind changes. The two counter layers took exactly 448 / 168 driver
+submissions. Their measured blocks totaled **164.32 / 173.19 ms**. This reduction in
+calls produced no elapsed saving across those blocks. It excludes actor admission,
+transaction controls, other effects and queueing. All 42 post-drain checks per arm
+confirmed the two personal choices and the public count. These checks took
+7,220 / 6,068 additional app SQL submissions.
+
+| Vote stage | Reference p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms |
+| --- | --- | --- |
+| Person's preceding vote | 0.16 / 166 / 701 | 0.16 / 55 / 727 |
+| Current change to ACK | 43 / 97 / 413 | 43 / 107 / 512 |
+| ACK through eligible page | 122 / 217 / 667 | 106 / 213 / 436 |
+| Original arrival to confirmation | 167 / 668 / 1,202 | 151 / 556 / 1,290 |
+
+Personal pages used 31,471 / 24,266 SQL submissions. Commands used 9,926 / 9,980.
+Outside the two release phases per direction, 3/120 and 0/120 votes were late.
+With simultaneous writes, 17/48 and 22/48 were late. The 250 ms decision and p99 both
+remain open. A correct post-drain count does not establish time to first visible count.
+Keep first-use interference and worker drain as separate investigations.
+
+### R1 active public counts
+
+On A, `mxk7rnp4-c004e5b6` at `59db2b7c6db50` ran six independent
+12-second phases before the separate [release experiment](shared-subject-journeys.md#preparing-the-first-reply).
+After 98 warm changes it ran idle, hot, spread, spread, hot and idle. Each
+second offered one unchanged feed and one signed long discussion. Two guest
+thread reads at 250 ms and two at 700 ms sampled the public result. In voting
+phases two other accounts set, switch or clear a choice on the same target
+or on two different targets. Each read back the entire signed thread after
+the command. The limit was eight concurrent chains and 200 ms to start.
+
+| [Call](models/reaction_pressure_calls.csv) | Idle | Same target | Different targets |
+| --- | ---: | ---: | ---: |
+| Feed, 24 per case | 77 / 105 / 113 | 102 / 131 / 132 | 115 / 145 / 147 |
+| Long discussion, 24 | 727 / 1,063 / 1,158 | 953 / 1,276 / 1,302 | 857 / 1,396 / 1,467 |
+| Guest target, 96 | 52 / 86 / 106 | 48 / 65 / 75 | 52 / 69 / 77 |
+| Acknowledgement, 48 | — | 65 / 84 / 135 | 65 / 98 / 106 |
+| Confirmed choice, 48 | — | 188 / 236 / 251 | 185 / 269 / 293 |
+
+Cells give p50 / p95 / p99 ms from the **original due time**, rounded here.
+All 624 calls were issued and correct. Only 545 met 250 ms. The 72 long
+discussions missed even without any change in the requested page, including
+all 24 idle visits. One hot and six spread confirmations missed. The command
+and private page are separate calls on one clock. All commands met the budget.
+One spread command retried a serialization failure. The discussion used
+1,181 submissions per idle visit and the private target used 123 per visit.
+The first priority for readers is the long discussion. There is no evidence
+here that changing the deployment of votes would bring it under budget.
+
+All [96 changes](models/reaction_pressure_changes.csv) had fresh receipts and
+the correct personal result. For a public match, both observations bracketing
+the guest read had to agree, including the exact event for each voter and the
+expected tally. A matching read had to start after the last acknowledgement
+and finish during arrivals. Measured from the first acknowledgement, public
+confirmation took 242 / 258 / 264 ms for 24/24 shared target rounds and
+239 / 264 / 269 ms for 48/48 individual rounds. These are upper bounds at
+the scheduled sampling cadence. They do not time local button feedback or
+the instant the aggregate committed.
+
+All 17 failure and replay controls passed, including disabled kinds, a
+discarded reply, duplicate and conflicting keys, private state before relay,
+clear and a fenced stale event. The [six windows](models/reaction_pressure_arms.csv)
+had zero unsettled events at the scheduled samples. Drain was observed 2–103 ms
+after the offer window. This does not qualify recovery from a long outage.
+Count 129,647 foreground submissions and 48,622 worker submissions including
+other work, with four non-effect submissions still in flight at worker sampling.
+In the second hot window one effect used eight statements against a prediction
+of six. It completed all eight without error, with one counter update and one
+commit. The [reducer](models/reaction_pressure.py) keeps this window outside
+the strict cost comparison. Identify the two extra statements before attributing
+the additional work. This trial predates the pending changes to discussion reads.
 
 ## J7 participation and return
 

@@ -69,6 +69,7 @@ const { renderToString } = await import('react-dom/server');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery, useSession, AnonymousSessionContext, sessionCsrfToken, watchDocumentSession } =
   await import('../src/session/query');
+const { csrfHeaders } = await import('../src/session/browser-state');
 const { uploadAvatar } = await import('../src/threads/upload');
 
 function SessionProbe({ name }: { name: string }) {
@@ -313,11 +314,13 @@ test('same-subject null-CSRF refresh and subject changes preserve reads without 
     const exactToken = 'csrf:opaque/value==';
     client.setQueryData(sessionQuery.queryKey, viewer('reader-one', exactToken));
     expect(sessionCsrfToken()).toBe(exactToken);
+    expect(csrfHeaders()).toEqual({ 'X-CSRF-Token': exactToken });
     await ui.flush();
     expect(await captureUploadToken()).toBe(exactToken);
 
     client.setQueryData(sessionQuery.queryKey, viewer('reader-two', null));
     expect(sessionCsrfToken()).toBeNull();
+    expect(csrfHeaders()).toEqual({ 'X-CSRF-Token': '' });
     expect(await captureUploadToken()).toBe('');
     await ui.flush();
     expect(ui.session('main')).toEqual(viewer('reader-two', null));

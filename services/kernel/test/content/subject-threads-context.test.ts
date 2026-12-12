@@ -1,8 +1,53 @@
 import { expect, test } from 'bun:test';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
+import pageSubjectThreads from '../../src/content/page-subject-threads.sql';
 import { prepareSubjectThreadContext } from '../../src/content/subject-threads-context.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { subjectPagePublicationFor } from '../../src/semantic/subject-page-publication.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
+import { observeSql } from './support/sql-observer.ts';
+
+test('a Global discussion rejects position-only churn and a fresh request observes the new source', async () => {
+  const world = await createReactionRelayBase();
+  const observer = observeSql(world.system.database.pool);
+  let pending: ReturnType<typeof world.call> | undefined;
+  try {
+    const path = `/v1/subjects/${world.conceptId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion`;
+    const prior = await world.call('GET', path);
+    expect(prior.response.status, prior.text).toBe(200);
+    expect(prior.value?.threads).toEqual([]);
+    const before = prior.value!.context;
+    const mark = observer.records.length;
+    const gate = observer.hold({ statement: pageSubjectThreads.sql }, 'after');
+    pending = world.call('GET', path);
+    expect(await Promise.race([gate.entered.then(() => true), pending.then(() => false)])).toBeTrue();
+    // Commit a real same-home repair request while the candidate page is in flight.
+    await subjectPagePublicationFor(world.system.kernel).requestRebuild({
+      route: routeOf(world.conceptId)!,
+      id: world.conceptId,
+    });
+    gate.release();
+    const stale = await pending;
+    expect(stale.response.status, stale.text).toBe(503);
+    expect(stale.value).toMatchObject({ code: 'dependency_unavailable' });
+    for (const key of ['context', 'threads', 'next']) expect(stale.value).not.toHaveProperty(key);
+    expect(observer.records.slice(mark).filter(({ statement }) => statement === pageSubjectThreads.sql)).toHaveLength(1);
+
+    const fresh = await world.call('GET', path);
+    expect(fresh.response.status, fresh.text).toBe(200);
+    const position = fresh.value!.context.subject.source.position;
+    expect(BigInt(position)).toBeGreaterThan(BigInt(before.subject.source.position));
+    expect(fresh.value!.context).toEqual({
+      ...before,
+      subject: { ...before.subject, source: { ...before.subject.source, position } },
+    });
+  } finally {
+    await observer.close();
+    await pending?.catch(() => {});
+    await world.system.close();
+  }
+}, 240_000);
 
 test('native Subject lists preserve readable Realm identity and withhold changed required observations', async () => {
   const world = await createReactionRelayBase();

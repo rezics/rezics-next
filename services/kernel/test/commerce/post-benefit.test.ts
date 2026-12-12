@@ -3,14 +3,22 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
+import {
+  matchesContentPostBuyerFact,
+  usesPostListingBuyerPlan,
+  withPostListingBuyerPlan,
+} from '../../src/access/authenticated-benefit.ts';
 import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { checkout } from '../../src/commerce/checkout.ts';
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
 import buyerSnapshot from '../../src/commerce/content-post-buyer-fact.sql';
+import { createContentPostBuyerFactReader } from '../../src/commerce/content-post-buyer-fact.ts';
 import type { CapturedContentPost } from '../../src/commerce/model.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
+import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -236,6 +244,36 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(await currentBuyer(0)).toMatchObject([{ homeState: 'active', buyerId: null, id: null }]);
   expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
 
+  // The owner can still charge BEGIN and SET independently for the same exact buyer probe.
+  const readBuyer = createContentPostBuyerFactReader({ pool: native.database.pool });
+  const time = await withConnection(native.database.pool, (client) => mintReadTime(client));
+  try {
+    const statements: string[] = [];
+    const missing = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query: (sql, _operands, dispatch) => {
+          statements.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        readBuyer({
+          buyerAccountId: buyer.actor.accountId,
+          benefit: postOffer.contentPost.benefit,
+          time,
+          deadline: Date.now() + TEST_REQUEST_DEADLINE_MS,
+        }),
+    );
+    expect(missing).toBeNull();
+    expect(statements[0]).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    expect(statements[1]).toMatch(/^SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/);
+    expect(statements.filter((sql) => sql.includes("content_post->'benefit'"))).toHaveLength(1);
+    expect(statements.at(-1)).toBe('COMMIT');
+  } finally {
+    releaseOperationalTime(time);
+  }
+
   const postOrderKey = randomUUID();
   const postOrder = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
   const replay = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
@@ -345,8 +383,27 @@ test('one Post purchase covers eligible history and future revisions while fixed
   );
   expect((await readPost(buyer.bearer, authored.postId, v3.post.revisionId)).status).toBe(200);
 
-  fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
-  await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+  // Even a repeated exact lookup at the same live T observes an intervening refund.
+  const listingTime = await withConnection(native.database.pool, (client) => mintReadTime(client));
+  try {
+    const input = {
+      buyerAccountId: buyer.actor.accountId,
+      benefit: postOffer.contentPost.benefit,
+      time: listingTime,
+      deadline: Date.now() + TEST_REQUEST_DEADLINE_MS,
+    };
+    await withPostListingBuyerPlan(listingTime, async () => {
+      const current = await readBuyer(input);
+      expect(matchesContentPostBuyerFact(current, input)).toBe(true);
+      expect(matchesContentPostBuyerFact(current, { ...input, buyerAccountId: foreign.actor.accountId })).toBe(false);
+      fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
+      await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+      expect(await readBuyer(input)).toBeNull();
+    });
+    expect(usesPostListingBuyerPlan(listingTime)).toBe(false);
+  } finally {
+    releaseOperationalTime(listingTime);
+  }
   expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
   for (const revisionId of [authored.revisionId, v2.post.revisionId, v3.post.revisionId]) {
     expect((await readPost(buyer.bearer, authored.postId, revisionId)).status).toBe(404);

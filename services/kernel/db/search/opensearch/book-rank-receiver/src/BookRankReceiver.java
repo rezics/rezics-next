@@ -100,6 +100,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     private static final Map<String, WinnerRead> winnerReads = new ConcurrentHashMap<>();
 
     private final String boot = UUID.randomUUID().toString();
+    private final DiscoveryPitLease discoveryPit = new DiscoveryPitLease();
     private final byte[] requestKey = configuredKey("REZICS_BOOK_RANK_REQUEST_KEY");
     private final byte[] receiptKey = configuredKey("REZICS_BOOK_RANK_RECEIPT_KEY");
     private final boolean enabled = requestKey != null && receiptKey != null && !MessageDigest.isEqual(requestKey, receiptKey);
@@ -141,7 +142,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
             if ("single-node".equals(environment.settings().get("discovery.type")))
                 lifetime = RankReceiverLifetimeLock.configured(UUID.fromString(boot));
         }
-        return List.of();
+        // Node injects its existing SearchService into this handler before accepting HTTP requests.
+        return List.of(discoveryPit);
     }
 
     @Override
@@ -279,8 +281,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         IndexNameExpressionResolver resolver, Supplier<DiscoveryNodes> nodes
     ) {
         var boundPit = new BoundBookPit(writeables);
-        if (!enabled) return List.of(boundPit);
-        return List.of(boundPit, new Control(), new Rank(), new Winners());
+        if (!enabled) return List.of(boundPit, discoveryPit);
+        return List.of(boundPit, discoveryPit, new Control(), new Rank(), new Winners());
     }
 
     private static final class WinnerRead {

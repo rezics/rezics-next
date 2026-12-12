@@ -1,6 +1,6 @@
-import type { DiscoveryKey } from './discovery-api.ts';
+import type { CreditDependents } from './credit-dependent-run.ts';
 
-type Lookup = (creators: readonly string[]) => Promise<DiscoveryKey[]>;
+type Lookup = (creators: readonly string[]) => Promise<CreditDependents>;
 type WaitingLookup = {
   creators: readonly string[];
   finishProbe: (empty: boolean) => void;

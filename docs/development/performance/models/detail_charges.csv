@@ -1,0 +1,17 @@
+arm,ok,paid,stage,http,normal_s,sql,sql_s,lease_s,unknown_sql,heads_calls,heads_s,history_calls,history_s,conceal_calls,conceal_s,preview_calls,preview_s,commits,commit_ms
+compact,False,False,unmarked,872,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,0,
+compact,True,False,unmarked,3854,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,0,
+compact,True,True,hit,5104,290.29,67859,299.48,277.188,0,0,0.0,0,0.0,0,0.0,,,15519,3.6374
+compact,True,True,unmarked,5163,330.04,37730,159.8,161.643,0,0,0.0,0,0.0,0,0.0,,,10553,3.7743
+control,False,False,unmarked,1637,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,0,0.0,0,
+control,True,False,unmarked,6284,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,0,0.0,0,
+control,True,True,attempt_only,2042,185.903,39864,216.882,179.014,0,2042,9.481,2042,9.633,2042,9.975,5330,46.998,6214,3.8984
+control,True,True,unmarked,5034,446.46,52265,240.112,243.604,0,1746,8.294,1671,8.197,1671,8.399,1746,8.777,12023,4.0724
+controlr,False,False,unmarked,2233,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,0,0.0,0,
+controlr,True,False,unmarked,6213,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,0,0.0,0,
+controlr,True,True,attempt_only,1859,184.743,36319,215.697,177.721,0,1859,9.131,1859,9.422,1859,9.756,4863,47.63,5658,4.2017
+controlr,True,True,unmarked,4688,452.041,49199,246.718,250.092,0,1684,8.813,1622,8.746,1622,9.214,1684,9.061,11253,4.4435
+compactr,False,False,unmarked,1121,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,0,
+compactr,True,False,unmarked,5141,0.0,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,0,
+compactr,True,True,hit,4058,285.398,54379,296.49,272.054,0,0,0.0,0,0.0,0,0.0,,,12318,4.5218
+compactr,True,True,unmarked,4675,349.073,34272,168.975,170.981,0,0,0.0,0,0.0,0,0.0,,,9571,4.4453

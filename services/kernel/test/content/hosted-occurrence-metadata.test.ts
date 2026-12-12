@@ -270,3 +270,96 @@ test('a target removed after byte selection cannot escape its final chapter chec
     await f.close();
   }
 });
+
+test('public Post descriptions close the retained opening once after selecting the exact release', async () => {
+  const f = await hostedChaptersFixture();
+  const observer = observeSql(f.native.pool);
+  try {
+    const path = `/v1/hostedCatalogues/${f.catalogueId}`;
+    const occurrenceId = f.newOccurrenceId();
+    const target = f.target(await f.native.thread());
+    const created = await f.native.command('/v1/hostedCatalogues', {
+      postId: f.catalogueId,
+      threadId: f.threadId,
+      placements: [{ occurrenceId, parentId: null, position: 0, title: 'Chapter', kind: 'chapter', target }],
+    });
+    const published = await f.native.command(
+      `${path}:publish`,
+      { expectedRevisionId: created.revisionId, expectedPublicationId: null, occurrenceIds: [occurrenceId] },
+      200,
+    );
+    const exact = `${path}?kind=publication&revisionId=${published.revisionId}`;
+    const current = `${path}?kind=publication&includeTitle=1`;
+    let descriptor: string | undefined;
+    for (const [url, anonymous] of [
+      [current, true],
+      [exact, false],
+    ] as const) {
+      const start = observer.records.length;
+      const result = await f.native.call('GET', url, undefined, { anonymous });
+      expect(result.status).toBe(200);
+      expect(result.value).toEqual({
+        catalogueId: f.catalogueId,
+        revisionId: published.revisionId,
+        sourceRevisionId: created.revisionId,
+        kind: 'publication',
+        ...(url === current ? { title: 'Publication' } : {}),
+      });
+      const rows = observer.records.slice(start);
+      const index = rows.findIndex(
+        ({ statement, parameters }) =>
+          statement.includes('content.hosted_structure_revision') &&
+          statement.includes('content.hosted_version_revision') &&
+          parameters.includes(published.revisionId),
+      );
+      expect(index).toBeGreaterThan(0);
+      descriptor = rows[index]!.statement;
+      const openings = rows.flatMap(({ statement, parameters }, i) =>
+        statement === readChain.sql &&
+        parameters[readChain.params.indexOf('kind')] === 'thread_post' &&
+        parameters[readChain.params.indexOf('id')] === f.catalogueId
+          ? [i]
+          : [],
+      );
+      // Original chain and initial authorized projection, then the closing projection.
+      expect(openings.filter((i) => i < index)).toHaveLength(2);
+      expect(openings.filter((i) => i > index)).toHaveLength(1);
+      expect(
+        rows.some(
+          ({ statement, parameters }) =>
+            statement === readChain.sql && parameters[readChain.params.indexOf('include_body')] === true,
+        ),
+      ).toBe(false);
+    }
+
+    const held = observer.hold({ statement: descriptor! }, 'after');
+    const pending = f.native.call('GET', current, undefined, { anonymous: true });
+    try {
+      await Promise.race([
+        held.entered,
+        pending.then(() => {
+          throw new Error('The current release was never selected');
+        }),
+      ]);
+      const removed = await f.native.system.kernel.handle(
+        new Request(`https://content.test/v1/posts/${f.catalogueId}`, {
+          method: 'DELETE',
+          headers: {
+            authorization: `Bearer ${f.native.author.bearer}`,
+            'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          },
+        }),
+      );
+      expect(removed.status).toBe(204);
+    } finally {
+      held.release();
+    }
+    const hidden = await pending;
+    expect(hidden.status).toBe(404);
+    expect(hidden.value).not.toHaveProperty('title');
+    expect((await f.native.call('GET', exact, undefined, { anonymous: true })).status).toBe(404);
+  } finally {
+    await observer.close();
+    await f.close();
+  }
+});

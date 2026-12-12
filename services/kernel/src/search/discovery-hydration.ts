@@ -45,6 +45,7 @@ export function createNativeDiscoveryRegistry(options: {
         const summaries = await readAccountDiscoverySummaries({ pool, routeKey, ...context }, ids, {
           languages,
           context: options.accountContext ?? true,
+          coLocatedHomes: true,
         });
         return new Map([...summaries].flatMap(([id, summary]) => (summary ? [[id, summary]] : [])));
       },

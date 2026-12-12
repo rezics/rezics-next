@@ -75,9 +75,17 @@ const saveFirstWindow = `${lockFirstWindowClaim}, saved AS (
         AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap AND o.state='open'
         AND c.deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
       RETURNING c.partition_no,c.bootstrap,c.id
-    ), released AS (
+    ), consumed AS (
       DELETE FROM search.public_filter_pit_claim c USING saved s
-      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id
+      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) AND c.member_until IS NULL
+      RETURNING s.id
+    ), scheduled AS (
+      UPDATE search.public_filter_pit_claim c SET deadline=c.member_until,retry_after=c.member_until
+      FROM saved s WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap)
+        AND c.member_until IS NOT NULL AND c.home_published_at IS NULL
+      RETURNING s.id
+    ), released AS (
+      SELECT id FROM consumed UNION ALL SELECT id FROM scheduled
     )`;
 const holdExhaustedFirstWindow = `${lockFirstWindowClaim}, held AS MATERIALIZED (
       SELECT c.id,c.deadline,original.observation_xmin FROM owned c JOIN input i ON (i.home,i.page)=(c.partition_no,c.id)
@@ -518,7 +526,7 @@ export const closeExhaustedBookFirstWindow = {
         AND p.state='finished' AND p.pending IS NULL AND p.rounds=1 AND p.boundary IS NULL
       JOIN search.public_filter_pit_claim c
         ON (c.partition_no,c.bootstrap,c.registration)=(i.home,substr(i.observation,3)::uuid,i.registration)
-        AND c.state='handed'
+        AND c.state='handed' AND c.member_until IS NULL
       WHERE current_setting('transaction_isolation')='repeatable read'
         AND pg_current_xact_id_if_assigned()::text=i.transaction
     ), fenced AS (

@@ -220,7 +220,9 @@ export interface PublicFilterCustody {
     claimWork?: Readonly<{
       previous: string;
       bookRequestCapture?: string;
-      retained(queried: PublicFilterQueriedObservation): string;
+      /** Only a fresh ordinary mixed page can request an exact physical comparison. */
+      discoveryReader?: true;
+      retained(queried: PublicFilterQueriedObservation, fixedDiscoveryPit?: true): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
       /** Adopt the named original and reserve its first window before acknowledging retention. */
       firstWindow?: Readonly<{

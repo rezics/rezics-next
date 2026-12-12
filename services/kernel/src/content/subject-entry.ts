@@ -196,7 +196,18 @@ async function observe(
     const selected = await readBoard(dependencies, boardId, context);
     anchors.push(selected.anchor);
     if (!selected.value) return { observation: null, state: 'concealed', anchors };
-    const source = await readSelectedBoardSource(dependencies, boardId, context);
+    // read-chain.sql reads this exact publication_policy row in the authorized snapshot.
+    // A Global policy has no intervening community presentation. Each finish still
+    // opens a fresh Board observation, even when the initial advice was anonymous.
+    const source: SelectedBoardSource | null =
+      subjectContext.place.kind === 'global' && selected.value.realmId === null
+        ? {
+            boardId: selected.value.id,
+            realmId: selected.value.realmId,
+            purpose: selected.value.purpose,
+            anchor: selected.anchor,
+          }
+        : await readSelectedBoardSource(dependencies, boardId, context);
     if (!source) return { observation: null, state: 'concealed', anchors };
     anchors.push(source.anchor);
     if (

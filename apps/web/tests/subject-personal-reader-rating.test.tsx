@@ -103,6 +103,7 @@ type Harness = {
   enabled: boolean;
   render(nextPage?: Page, observers?: number, enabled?: boolean): Promise<void>;
   setEnabled(enabled: boolean): Promise<void>;
+  setRatingAdmission(admitted: boolean): Promise<void>;
   setPanelEnabled(label: string, enabled: boolean): Promise<void>;
   setSession(session: Session): Promise<void>;
   flush(): Promise<void>;
@@ -140,6 +141,7 @@ function makeHarness(initialSession: Session, initialPage: Page, observerCount =
   let page = initialPage;
   let observers = observerCount;
   let enabled = true;
+  let includeOwnRating = true;
   const disabledPanels = new Set<string>();
   let root: ReturnType<typeof createRoot> | null = null;
 
@@ -152,7 +154,7 @@ function makeHarness(initialSession: Session, initialPage: Page, observerCount =
       view: page.view,
       session,
       enabled: enabled && !disabledPanels.has(label),
-      includeOwnRating: true,
+      includeOwnRating,
       transport: readTransport,
     });
     const [status, setStatus] = useState<{ key: string; value: string } | null>(null);
@@ -290,6 +292,10 @@ function makeHarness(initialSession: Session, initialPage: Page, observerCount =
     },
     render,
     setEnabled,
+    async setRatingAdmission(admitted) {
+      includeOwnRating = admitted;
+      await render();
+    },
     setPanelEnabled,
     setSession,
     flush,
@@ -375,6 +381,32 @@ test('subject preferences and own rating retire across the complete mounted read
   const main = makeHarness(readerA, basePage, 2);
 
   try {
+    const gated = makeHarness(readerA, basePage);
+    try {
+      await gated.setRatingAdmission(false);
+      await gated.flush();
+      expect(gated.readers).toHaveLength(1);
+      expect(gated.ratings).toHaveLength(0);
+      await gated.setRatingAdmission(true);
+      await gated.flush();
+      const first = currentKey(gated, 'data-rating-query');
+      expect(gated.readers).toHaveLength(1);
+      expect(gated.ratings).toHaveLength(1);
+      await gated.setRatingAdmission(false);
+      await gated.flush();
+      expect(gated.ratings).toHaveLength(1);
+      await gated.setRatingAdmission(true);
+      await gated.flush();
+      expect(currentKey(gated, 'data-rating-query')).not.toEqual(first);
+      expect(gated.ratings).toHaveLength(2);
+      await resolvePair(gated, 1, 1, 1, 8);
+      await resolvePair(gated, 0, 0, 2, 16);
+      expect(value(gated, 'own-rating')).toBe('8');
+      expect(value(gated, 'preferences')).toBe('1:blur');
+    } finally {
+      await gated.unmount();
+      gated.client.clear();
+    }
     await main.render();
     await main.flush();
     expect(main.readers).toHaveLength(1); // Strict effect replay and two live observers share one prepared read.

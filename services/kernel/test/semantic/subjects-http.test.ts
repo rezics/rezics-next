@@ -877,7 +877,13 @@ test('distinct ready Details share holder reads and independently disclose their
       anchors: decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!),
     };
   }
-  const expectedBook = await response(await read(book));
+  const initial = await read(book);
+  const anchor = initial.headers.get(SESSION_HEADER)!;
+  const expectedBook = await response(initial);
+  const causal = await app.handle(new Request(`http://kernel.test/v1/subjects/${book}`, {
+    headers: { [SESSION_HEADER]: anchor },
+  }));
+  expect(await response(causal)).toEqual(expectedBook);
   const expectedPeer = await response(await read(peer));
   const trace = observeSql(pool);
   try {
@@ -936,9 +942,8 @@ test('distinct ready Details share holder reads and independently disclose their
               connectionId === holder[0]!.connectionId &&
               (statement === query['~standard'].query.text || statement === query.sql),
           );
-          expect(queries).toHaveLength(1);
-          const keys = JSON.parse(String(queries[0]!.parameters[0])) as { subject_id: string }[];
-          expect([...new Set(keys.map(({ subject_id }) => subject_id))].sort()).toEqual([...ids].sort());
+          // Both unedited, native holders are covered by the same authorized query.
+          expect(queries).toHaveLength(0);
         }
         return values;
       } finally {

@@ -1,0 +1,324 @@
+# Physical limits of a shared catalogue on A
+
+At 3B and 10B objects the measured mix rules out the current PostgreSQL representation on
+one nominal TiB. At 1B the result depends on the state of the retained records. Reject the
+all-pending layout below under an 80% disk budget. A separate estimate using a mixture of
+pending and minimized records exceeds even nominal capacity. No run placed any of these
+populations. Keep the [physical acceptance criteria](../../goals/performance.md#large-data-acceptance)
+and [throughput decision](unified-capacity.md#book-control-on-one-a) independent.
+
+## Count a shared Subject once
+
+Keep the [100-object mix](shared-subject-journeys.md#placement-rejection) and its
+[measured fixed columns](../../../scripts/performance/mixed-record-placement.sql).
+The two adoptions each add the association and its own current head. Neither adds a second
+copy of a shared Character, its facts or its citation. Count the opening and its first revision
+within a thread. The ten extra retained Post revisions are separate logical objects.
+Thus 1B gives 60M Books, 40M other cited Subjects, 40M threads, 200M replies, 340M physical
+Post revisions, 400M current votes, 120M private checkpoints, 20M adoptions and 20M chapter
+releases. Both Subject and Discovery have at least 100M roots under this scenario.
+Scale those populations by three and ten. Additional history and physical versions increase
+storage without increasing the useful visit count.
+
+The historical device held 1,099,511,627,776 bytes. Use decimal GB for costs. An empty
+dedicated device at 80% permits 879.61 GB. A separate historical observation had 678.21 GB
+free on a 1,082.04 GB filesystem. Reserving 20% of that filesystem left 461.80 GB. It says
+nothing about current free space. The reserve is a planning choice.
+
+## Cost of the current rows
+
+Assume PostgreSQL 19, 8-byte MAXALIGN, a normal heap, B-tree primary keys and no underlying
+storage compression. Add at least 24 aligned header bytes and a 4-byte line pointer per
+[heap row](https://www.postgresql.org/docs/19/storage-page-layout.html).
+With `F` bytes in mandatory fixed-width primary key fields, add
+`4 + align8(8 + F)` per distinct live key. This uses the
+[index tuple header](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/include/access/itup.h#L29-L45),
+[tuple alignment](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/access/common/indextuple.c)
+and a line pointer. [B-tree deduplication](https://www.postgresql.org/docs/19/btree.html#BTREE-DEDUPLICATION)
+can combine versions with identical full keys. It cannot fold these distinct keys into one.
+Ignore internal pages, variable-length columns, padding between columns, fragmentation and
+unneeded versions for the first three rows of this table.
+
+| Required decimal GB under each assumption | 1B | 3B | 10B |
+| --- | ---: | ---: | ---: |
+| Fixed columns | 208.04 | 624.12 | 2,080.40 |
+| Including heap headers and line pointers | 314.44 | 943.32 | 3,144.40 |
+| Including primary-key leaves | 485.96 | 1,457.88 | 4,859.60 |
+| Pending single-label inventory and selected indexes | 971.60 | 2,914.80 | 9,716.00 |
+| Pending compound inventory and selected indexes | 1,333.16 | 3,999.48 | 13,331.60 |
+
+[Each 100 objects](models/placement_per100.csv) require 380 rows, 20,804 fixed bytes,
+10,640 bytes for heap headers and pointers and 17,152 bytes for primary-key leaves.
+Subtract both Book erasure relations including their keys and the remaining cost is
+282.56 B/object. A single-label Book adds 15 pairs of one locator and one source record.
+Averaging over all nine object types gives 0.9 pairs per object. At 1B this leaves a
+[maximum 663.39 B/pair](models/placement_rejections.csv) even if every additional byte
+for both search engines, values, logs, History and maintenance were free.
+
+The last two rows **replace** the erasure amount. Assume each pair is still pending and
+has one current locator, its transaction UUID and position, the canonical UUID, slash and
+at least one digit in the stored origin, and short inline uncompressed fields. Require
+at least 4 ASCII bytes for store, 5 for role and 7 for state. Charge one-byte length
+headers. For these [Semantic keys and indexes](../../../services/kernel/db/semantic/schema.sql)
+the two rows use at least 108 + 140 bytes, their primary keys 52 + 100, and the event,
+source, pending-work and origin indexes 60 + 68 + 60 + 100, or **688 B/pair**.
+Add 69.84 B/object for two [Post page indexes and the revision cursor](../../../services/kernel/db/content/schema.sql)
+and the [activity index](../../../services/kernel/db/library/schema.sql). Single-label now
+costs `282.56 + 69.84 + 0.90 × 688`. The compound case adds two Facts and two source
+members per Book at 522 B/Book and uses 23 pairs per Book. Other states need their own counts.
+
+## Calibration and what could fit
+
+The [separate inventory trial](neon-qualification.md#postgresql-partitions-and-index-constraints)
+contained 524,288 rows of each relation with eight accounts, repeated origins and every fifth
+locator minimized. Locator heap and indexes used 61,358,080 and 180,576,256 bytes. Source
+heap and indexes used 91,381,760 and 168,968,192. That is 958.03 B/pair, rising to 968.52
+on 64 leaves. Substituting the first price gives 1,214.63 GB at 1B before Search and bodies.
+This is an extrapolation of that sample. Repartitioning alone did not reduce its footprint.
+
+[Four mixed windows on A](shared-subject-journeys.md#initial-resource-roles-and-competing-searches)
+had 418 acknowledged originals and ten successful additional writes. Over the full sampling
+intervals the [estimated live deltas](models/placement_relation_totals.csv) included 422 Subjects,
+1,281 Facts, 1,281 memberships, 9,821 locators and 9,798 source records. This motivates the
+compound sensitivity. Actual relation growth includes page allocation. PostgreSQL
+[statistics](https://www.postgresql.org/docs/19/monitoring-stats.html) and WAL positions do
+not isolate an individual writer. The [window totals](models/placement_windows.csv) charge
+362.72 MB WAL in 94.94 s for this group. The six process windows charged 165.74 MB in
+155.33 s. [Measured engine deltas](models/placement_physical_search.csv) exist only for
+the second group. Subject indexed 98 operations and Discovery 99 while 87 scored creates
+committed. Both physical document counts grew by 294, including nested documents.
+
+The separate [two-primary postings sample](neon-qualification.md#ranking-text-postings-and-attributed-evidence)
+charged 1,005,398 / 1,055,043 bytes for 4,096 synthetic Books in the two merged indexes.
+Use 245.46 / 257.58 B per root to test a favorable replacement. Real titles, multilingual
+terms, nested values and deleted documents can make this price much larger.
+
+The [replacement scenario](models/placement_budget.csv) is a storage budget for design.
+It requires a durable journal and reversible, directly addressed metadata with all inverse
+queries, independent current permission and immediate withdrawal. It prices a Book at
+224 bytes plus inventory of 23 × 16 + 96 bytes, four History associations at 48 B, one
+96 B set and up to one 24 B seal. Each Book gets one 256 B receipt, 18 event references
+at 96 B and 21 consumer associations at 16 B. These are simultaneous stress assumptions.
+Charge 48 B for non-Book History per object. Include 100,000 accounts and 4,096 Spaces at
+4 KiB each plus their Discovery roots. With every stored Post revision averaging 256
+unique compressed bytes and each chapter averaging 8 KiB, the bodies alone require
+**250.88 / 752.64 / 2,508.80 GB**. Any new structure must prove lossless recovery and
+erasure on physical owner data. No existing codec is credited with achieving these costs.
+
+Budget overlap of the larger search index, pinned segments at 25% of active store and
+merge scratch at 25% of active plus rebuilding store. Reserve 10% of primary for maintenance,
+15 minutes of WAL at 18.1 pages per Create at 100/s, 4 GiB of translogs and 8 GiB of
+temporary space. There are no replicas in this price. A second simultaneous rebuild or a
+full primary rewrite needs more space.
+
+| Hypothetical peak decimal GB | 1B | 3B | 10B |
+| --- | ---: | ---: | ---: |
+| Reversible compact representation | 818.54 | 2,402.07 | 7,939.40 |
+| Same with twice the search sample price | 926.26 | 2,725.10 | 9,016.00 |
+| Same with 64 B Post revisions and 1 KiB chapters | 589.03 | 1,713.56 | 5,644.36 |
+
+At 1B the [illustrative limit](models/placement_frontier.csv) is 677.87 primary bytes per
+logical object with that favorable search cost. Conversely, holding primary fixed at 622.35
+B/object permits a search price of 1.567 times the paired sample. A 61.07 GB margin lasts
+only 35.88 hours at 100 net additional Books/s under those prices. Do not aim a one-device
+deployment at this edge without growth and restoration space.
+
+### The cost of a converged vote
+
+The compact estimate above depends on replacing both halves of the vote model.
+Price the 40 votes per 100 objects as ordinary active Post or Thread votes with
+distinct actor–target pairs. Each [accepted change](../../../services/kernel/src/content/reactions.ts)
+retains an actor slot and the command's receipt and outbox event. A
+[target contribution](../../../services/kernel/src/content/reaction-contribution-upsert.sql)
+also fences late delivery by epoch and position. An aggregate count cannot identify
+a previously applied change. The selected-path inventory above includes only the
+first row in this table.
+
+| State | Fixed columns B | Fixed PK fields B | Heap and PK B | GB for 400M |
+| --- | ---: | ---: | ---: | ---: |
+| Actor slot | 48 | 36 | 128 | 51.2 |
+| Target contribution | 48 | 36 | 128 | 51.2 |
+| Command receipt | 56 | 20 | 120 | 48.0 |
+| Outbox event | 48 | 16 | 104 | 41.6 |
+
+Use the same favorable tuple and leaf charges as above. Omit variable columns,
+the generated actor UUID on account receipts, secondary indexes, counts, totals,
+replacements and cleared tombstones. The receipt and event prices assume one
+changed command per retained pair and both records still present.
+
+At 1B the packed case allocates 48 B for each actor slot and another 48 B for
+non-Book History. Give **both** back for votes. With just the two native state
+rows the peak rises by `1.10 × 400M × (256 − 96)` bytes to 888.94 GB, 9.33 GB
+over the 80% limit. Including those minimum receipts and events gives 987.50 GB.
+Even granting free Book inventory and History, the selected native primary
+paths with the illustrative bodies and favorable paired Search prices reach
+952.44 GB for one label and 986.90 GB for the compound case.
+
+The [native proxy](models/vote_placement.csv) already included a general
+192 B surcharge per vote. Replace it with the three omitted paths at 352 B.
+The modeled raw space at 80% utilization becomes 5.38 / 16.08 / 53.40 TiB
+at 1B / 3B / 10B. These scenarios exclude replicas and give no measured
+placement or serving credit. Run `python3 vote_placement.py` beside the original
+[budget](models/placement_budget.csv). Any smaller design must still handle a
+lost reply, an old set delivered after a clear, an actor change and erasure.
+
+### Retaining the result of a vote
+
+Keep the same 1B mix. Assume 400M different account and target pairs, one successful
+post-cutover set each, an enabled sign and no erasure. Give back the packed model's 96 B
+per pair as above. The **receipt alone** raises the peak to 924.14 GB. The current
+tokenized command path cannot fit within 879.61 GB even with free vote state,
+counts, history and responses. This is a conditional exclusion for ordinary new
+commands. It does not establish the size of imported records or a running device.
+
+| Retained native path per set | Heap and line pointer B | Unique key leaves B |
+| --- | ---: | ---: |
+| Account receipt | 220 | 116 |
+| Present event | 160 | 28 |
+| Write basis | 110 | 36 + 28 |
+| Actor slot | 88 | 52 |
+| Target contribution | 83 | 52 |
+
+Use one-byte short field headers. The [receipt](../../../services/kernel/db/schema.sql)
+includes 56 fixed bytes, 16 for the generated account, 28 for the heap header and pointer,
+33 for the request digest and eight for the payload state. The command, account kind and
+shortest [token](../../../services/kernel/src/command/receipt-key.ts) add 21, eight and
+50 bytes including headers. The same three values accompany 20 fixed bytes in the primary
+key. The [fence](../../../services/kernel/src/command/fence.sql) records a write basis,
+here with a one-byte client ID and no delegation. The event retains its type and target
+UUID text. Omit JSON payloads, padding on the heap, secondary access paths and page slack.
+
+These five rows give 973 B and 1,204.42 GB. Spread two votes of opposite signs over
+200M Posts. Each target now needs two source buckets and two totals, adding 119 B
+and 115 B per vote respectively. The estimate reaches 1,307.38 GB. A second
+attempt with the same key reauthorizes and replays. A new accepted key consumes space
+even if it leaves the sign unchanged.
+
+The [alternative calculation](models/vote_compact.py) asks how much a replacement
+could retain. Run `python3 vote_compact.py` to reproduce [these scenarios](models/vote_compact.csv).
+With 48 B restored for History just 186.80 B per pair remains. Start with a 110 B
+actor-home receipt containing actor and target ordinals, flags, key version, full
+32 B MAC and digest, epoch and position, transaction UUID and time. Add 34 B per
+change for event identity and time, client reference and two ordered inverse references.
+Assume one event and shared timestamps only where equal. Charge 16 B per current slot,
+20 B per touched pair including clears, 23 B per bucket, 21 B per total, 16 B per
+distinct target or account UUID and one MiB for client references.
+
+Price 128 positions per group with an eight-byte shared epoch and high word, 16 B
+exception bitmap and four bytes per low word. Exceptions restore another eight bytes.
+Allow a partial last group per home and stream across 4,096 homes. Encode zero and
+one in flags. A single retained bucket, including any zero, can stand for its total
+only with identical count and frontier. A second source must expand it atomically.
+Preserve the [per-actor order and actual prior sign](../../../services/kernel/src/content/reaction-projection.ts),
+out-of-order work by different actors, independent payload erasure, seven retained
+kinds, clear frontiers, account erasure paging and reauthorization before replay.
+
+Under those assumptions the two-sign case falls from 885.75 GB to 878.19 GB.
+The remaining 3.23 B per pair cannot cover even one four-byte reference. Ten million
+more changes give 879.69 GB with unchanged final counts. A 15% exception rate alone
+gives 879.77 GB. These optimistic prices omit stable inverse routing, current writes
+during compaction, crash recovery and additional indexes. Reject this placement until
+a bounded representation pays for all of them. An active-pair count does not bound
+the number of accepted command keys.
+
+## Can more Search shards carry a rebuild?
+
+Keep one authoritative PostgreSQL database for this comparison. The [command fence](../../../services/kernel/src/command/fence.sql)
+commits position, events, basis and receipt together. [Book publication](../../../services/kernel/src/search/discovery-candidate-coverage.sql#L100-L131)
+joins all 4,096 active homes and their enrollments, checkpoints and privacy evidence
+in one database. Independent databases lack that proof. [Multiple Search primaries](../../../services/kernel/src/search/README.md#L1775-L1783)
+are supported through ordinary rebuild. Use the same count for both indexes and keep
+[global scoring and complete shard responses](../../../services/kernel/src/search/public-filter-consumer.ts#L2990-L3007).
+The optional single-primary receiver cannot supply the multi-shard price.
+
+| Objects | Selected PostgreSQL floor, TB | PostgreSQL estimate, raw TiB | Busiest of four Search nodes, GB, even / skewed | Cold replay heap, GB | Prior locator drain, hours |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1B | 2.22 | 5.51 | 73 / 157 | 137 | 27.8 |
+| 3B | 6.67 | 16.49 | 212 / 461 | 430 | 83.4 |
+| 10B | 22.24 | 54.78 | 696 / 1,526 | 1,452 | 277.8 |
+
+The [PostgreSQL floor](models/fleet_placement.csv) uses the pending compound rows and unique
+bodies above. Replace the 128 B actor slot with the 1,207 B two-sign case. Charge
+each Book one 120 B receipt, 18 separate event rows at 104 B and four
+[History](../../../services/kernel/db/schema.sql#L2507-L2521) locator and
+[copy](../../../services/kernel/db/schema.sql#L3232-L3244) pairs at 132 + 104 B.
+Give each Discovery root an old and new [locator](../../../services/kernel/db/search/schema.sql#L3718-L3739)
+at 46 fixed bytes, 28 heap overhead and two 44 B leaves. These are conditional
+minimums before unused space or logs.
+
+Separately, replace the 320 B vote allowance in the compound estimate with 1,207 B.
+Allow one extra locator set, 10% primary maintenance, WAL, temporary space and 20%
+free space. Price both Search generations together at 2.75 times the active paired
+store including pins and merges, with 4 GiB translogs per node. Place one shard of
+each index and generation per node. Concentrating 40% of slots and bytes on one node
+and spreading the rest evenly raises its share from 25% to 55%. At 10B the busiest
+node exceeds one TiB even though the even split fits. This prices no replicas and
+establishes no deployment or [single-A qualification](../../goals/performance.md#large-data-acceptance).
+
+A fresh [Subject replay](../../../services/kernel/src/search/README.md#rebuild-replay-and-activation)
+starts at zero. Even unrelated votes must pass [envelope validation](../../../services/kernel/src/events/log.ts#L106-L177).
+The [replay calculation](models/fleet_replay.csv) gives each present vote event 160
+heap bytes and each Book event 76. Subtract an ideal 8 GiB already resident. At
+10B, finishing 14.8B rows inside the [default one-hour observation](../../../services/kernel/src/search/generations.ts#L484-L505)
+needs 4.11M rows/s before concurrent arrivals. The native CLI polls activation. Measure checkpoint drain separately and
+preserve resumable work after timeout.
+[Discovery](../../../services/kernel/src/search/generations.ts#L947-L972) starts from
+current heads and owes a separate population and catch-up.
+
+At `00ffd8fb4aabb`, after grace and confirmed removal, retirement deleted up to 100 individual
+locators per turn. With one active and one retiring generation, a 100 ms delay and no extra
+calls, even zero SQL time gives the [prior drain times](models/fleet_retirement.csv) above.
+Old rows occupy a [generation place](../../../services/kernel/src/search/generations.ts#L875-L941)
+until cleanup finishes.
+
+The [worker](../../../services/kernel/src/search/runner.ts) now deletes a non-Account page as a
+set under physical custody. Such a full page takes five SQL submissions including the initial
+eligibility check and unlock, down from 105. An Account anywhere in the page keeps all
+ordered steps. The default timer can start up to 24 pages within 100 ms. Each page still
+pays for a new lock, current proof and an observation of the physical index.
+
+Run `python3 fleet_placement.py` in [models](models/fleet_placement.py). The
+[dispatch model](models/fleet_dispatch.csv) charges the 100 ms timer delay between
+turns, a final delay before confirming empty, and 15 minutes of grace. With no Accounts,
+zero competing maintenance and a uniform page price of 4 ms, the Discovery roots of the
+10B object mix need 22.94 hours. At 5 ms the dispatch window fits 20 pages and the time
+rises to 28.03 hours. Only 9.18 ms per turn remains for other work at 4 ms per page
+on a daily cutover. These are conditional prices. Measure mixed pages, actual engine
+time, WAL, locks, restart and competing foreground work. Reject a changed rank, lost
+receipt, missed withdrawal, unfinished erasure or growing backlog.
+
+## Locality and catch-up
+
+For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.
+At 1B this is 47.68 GiB over the four paths. Give them an effective 8 GiB cache. Uniform
+independent accesses have an ideal hit fraction of only 16.78%. When 90% of visits target
+a densely packed top 1%, first cover the hot fraction, then spend any remainder uniformly
+on the rest. This gives an ideal 91.59%. The same controls at 3B give 5.59% and 90.46%.
+Shared memory, other readers and fragmentation can reduce both.
+
+At 1,000/s the [provisional device model](unified-capacity.md#a-falsifiable-budget-for-the-replacement)
+needs 665 of 800 budgeted ms/s at 35 µs per miss. As a sensitivity, add a second search shard
+with two extra misses per page and 25 extra list visits/s with a 20+2 candidate merge
+at one miss per candidate. The remaining 94.75 ms/s buys 3.008 additional misses per Detail
+at 900 Detail calls/s. Four extra paths must hit at least 24.80%. Forced non-resident traffic
+alone adds 126 ms/s. The per-device prices are hypotheses. Shard-local ranking cannot
+replace an exact global result. At two shards, 150 independent retained visits/s with the
+[assumed lifetime](unified-capacity.md#independent-publication-storage-and-visibility-limits)
+would already consume 300 contexts on one node.
+
+At 100 Creates/s and two Discovery grants of 14 ms each, a 30-second outage leaves 3,000
+obligations. With at most 40% of work on one serial home, modeled capacity at 80% is
+114.29/s. Clearing that debt with new work arriving needs at least 210 seconds.
+At 80% on one home the same ceiling drops to 71.43/s and the queue grows.
+These estimates retain every acknowledged Create on each projection.
+
+Reproduce in [physical_placement.py](models/physical_placement.py). Select
+`--table rejections`, `per100`, `placement_budget`, `populations`, `frontier`, `locality`,
+`retained_growth`, `shard_pressure`, `device`, `wal` or `recovery`.
+Use `--catalogue` for the JSON result of the measured basket. At a changed schema or
+object mix, update the per-relation path counts first. For a replacement, start with the
+measured 1B pair budget on actual retained records. Keep a design only if it fits with
+both projections and reserve and preserves ordered lookup, replay, current disclosure and
+erasure. Then measure hot and cold fixed-result visits across the memory boundary during
+normal ingestion, maintenance and recovery. The larger populations still need their own
+measured placement.

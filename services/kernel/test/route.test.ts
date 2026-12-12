@@ -42,6 +42,18 @@ test('routeOf reads only canonical version 7 and 8 ids', () => {
   }
 });
 
+test('the route uses the full network-order word without reading adjacent digits', () => {
+  for (const version of [7, 8]) {
+    for (const route of [0, 1, 15, 16, 255, 256, 0x1abc, 0xace0, 0xff00, 0xffff]) {
+      const hex = route.toString(16).padStart(4, '0');
+      expect(routeOf(`01234567-89ab-${version}cde-8fed-${hex}12345678`)).toBe(route);
+    }
+  }
+  for (const word of ['0g00', '0x12', '0A01', '012-', '123 ']) {
+    expect(routeOf(`01234567-89ab-7cde-8fed-${word}12345678`)).toBeNull();
+  }
+});
+
 test('an idempotency key routes a create to a fixed partition under a route key', () => {
   const key = new Uint8Array(32).fill(7);
   expect(anchorRoute(key, 'order-1')).toBe(45_021);

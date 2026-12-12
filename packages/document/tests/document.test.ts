@@ -598,7 +598,7 @@ test('serialization is canonical JSON of the normalized snapshot, and its text r
 
 test('the runtime node checker accepts exactly what the published schema accepts', async () => {
   const { Compile } = await import('typebox/compile');
-  const { DocumentSnapshotSchema, topLevelNodeNames, wireNodeChecker } = await import('../src/schema.ts');
+  const { DocumentSnapshotSchema, topLevelNodeNames, wireNodeChecker } = await import('../src/snapshot.ts');
   const compiledSchema = Compile(DocumentSnapshotSchema);
   const rich: DocumentNode[] = [
     {

@@ -8,6 +8,7 @@ import { type LibraryEntryStateWrite } from './entries-read';
 import { libraryStateLabel, libraryStateOptions, type LibraryStateChoice } from './profiles';
 import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
+import { operationIsAdmitted } from '../kernel/exposure';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import { libraryFullQuery, readLibraryResult, StaleCursorError } from './reads';
 import { readSubjectLabelAssignments, type SubjectLabel } from './subject-labels.ts';
@@ -223,11 +224,30 @@ export async function loadSubjectPublicCollections(
   }
 }
 
-async function readSlotLabels(client: KernelClient, subjectId: string, authorization: string) {
-  const admitted = await client.platform.exposure
-    .get({ headers: { authorization } })
-    .then((result) => (Array.isArray(result.data?.admitted) ? result.data.admitted : []))
-    .catch((): string[] => []);
+async function readSlotExposure(client: KernelClient, authorization: string) {
+  try {
+    const result = await client.platform.exposure.get({ headers: { authorization } });
+    const groups = result.data?.admitted;
+    // Only an explicit omission can save the point read. A failed discovery still takes the native path.
+    const entryClosed =
+      !result.error &&
+      result.status === 200 &&
+      Array.isArray(groups) &&
+      groups.every((group) => typeof group === 'string') &&
+      !operationIsAdmitted('library_entry.get', groups);
+    return { admitted: Array.isArray(groups) ? groups : [], entryClosed };
+  } catch {
+    return { admitted: [] as string[], entryClosed: false };
+  }
+}
+
+async function readSlotLabels(
+  client: KernelClient,
+  subjectId: string,
+  authorization: string,
+  exposure = readSlotExposure(client, authorization),
+) {
+  const { admitted } = await exposure;
   const labels = admitted.includes('library_label.assignment_list')
     ? await readSubjectLabelAssignments(client, subjectId, authorization).catch(() => null)
     : null;
@@ -307,7 +327,11 @@ export async function loadSubjectLibrarySlot(
   labelUndo?: SubjectLabelUndo,
   subjectType?: string,
 ): Promise<SubjectLibrarySlotData> {
-  const identityPromise = readSubjectSlotSession(request, sessionEnv);
+  const identityPromise = readSubjectSlotSession(request, sessionEnv).then((identity) =>
+    identity.state === 'signed-in'
+      ? { ...identity, exposure: readSlotExposure(client, identity.authorization) }
+      : identity,
+  );
   const publicPromise = readPublicCollections(client, subjectId).then(
     (page) => ({ available: true as const, ...page }),
     () => ({
@@ -328,9 +352,13 @@ export async function loadSubjectLibrarySlot(
   let collectionsLoaded = false;
   let labels: SubjectLabel[] | null = null;
   if (identity.state === 'signed-in') {
-    const entryPromise = readEntry(client, subjectId, identity.authorization).then(
-      (value) => ({ available: true as const, value }),
-      () => ({ available: false as const, value: null }),
+    const entryPromise = identity.exposure.then(({ entryClosed }) =>
+      entryClosed
+        ? { available: false as const, value: null }
+        : readEntry(client, subjectId, identity.authorization).then(
+            (value) => ({ available: true as const, value }),
+            () => ({ available: false as const, value: null }),
+          ),
     );
     const collectionPromise =
       loadCollections && identity.subject
@@ -339,7 +367,7 @@ export async function loadSubjectLibrarySlot(
             () => ({ loaded: false as const, value: null }),
           )
         : Promise.resolve({ loaded: false as const, value: null });
-    const labelsPromise = readSlotLabels(client, subjectId, identity.authorization);
+    const labelsPromise = readSlotLabels(client, subjectId, identity.authorization, identity.exposure);
     const [entryResult, collectionResult, labelsResult] = await Promise.all([
       entryPromise,
       collectionPromise,

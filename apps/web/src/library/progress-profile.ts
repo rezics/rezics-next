@@ -1,7 +1,7 @@
 import { progressView } from './progress-label';
 import type { LibraryProgressMode } from '@rezics/definitions';
 import type { Release } from '../subject/definitions.ts';
-import { libraryChoices, libraryUnitLabel, libraryUnitPresentation } from './profiles.ts';
+import { libraryChoices, libraryUnitLabel, libraryUnitPresentation, type LibraryUnitPresentation } from './profiles.ts';
 
 export type ProgressPair = { mode: LibraryProgressMode; unit: string };
 
@@ -83,10 +83,16 @@ export function progressSessionProfile(
   const unitPresentation = libraryUnitPresentation(release, type, mode, unit, locale);
   const inputRules = progressInputRules(release, type, mode, unit);
   return {
+    ...progressUnitFields(unitPresentation),
+    ...(inputRules === undefined ? {} : { inputRules }),
+  };
+}
+
+export function progressUnitFields(unitPresentation: LibraryUnitPresentation | undefined) {
+  return {
     ...(unitPresentation?.label === undefined ? {} : { unitLabel: unitPresentation.label.text }),
     ...(unitPresentation?.labelLanguage === undefined ? {} : { unitLabelLanguage: unitPresentation.labelLanguage }),
     ...(unitPresentation?.countForms === undefined ? {} : { unitCountForms: unitPresentation.countForms }),
     ...(unitPresentation?.dimension === undefined ? {} : { dimension: unitPresentation.dimension }),
-    ...(inputRules === undefined ? {} : { inputRules }),
   };
 }

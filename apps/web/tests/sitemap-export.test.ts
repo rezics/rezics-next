@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { gunzipSync } from 'node:zlib';
 import {
+  exportSitemapFeedSegment,
   exportSitemaps,
   publishSitemapExport,
   sitemapR2Store,
@@ -179,6 +180,110 @@ async function listedFamilies(store: MemoryStore, type: string): Promise<string[
   }
   return found;
 }
+
+function subjectShard(index: number) {
+  return {
+    key: `shards/subjects-${index.toString(16).padStart(24, '0')}.xml.gz`,
+    uploaded: new Date(startTime).toISOString(),
+  };
+}
+
+test('an oversized provisional segment retains one excess key and can still restart', async () => {
+  const store = new MemoryStore();
+  const feed = pagesFeed('subjects', [{ items: [], next: null }]);
+  const config = options(store, new MemorySteps(), [feed]);
+  const part = `runs/${config.runId}/parts/subjects/0000.json`;
+  const replay = {
+    async do<T>(): Promise<T> {
+      return {
+        next: 'expired',
+        files: Array.from({ length: 50_003 }, (_, index) => subjectShard(index)),
+        previousIds: [],
+        cursorRejected: false,
+      } as T;
+    },
+  };
+  expect(await exportSitemapFeedSegment(config.runId, feed, { ...config, runner: replay }, 0, 1)).toBe(false);
+  expect(JSON.parse(store.text(part))).toHaveLength(50_001);
+  const restarted = {
+    ...feed,
+    async read(cursor: string | null) {
+      if (cursor === 'expired') throw Object.assign(new Error('expired cursor'), { status: 400 });
+      return feed.read(cursor);
+    },
+  };
+  expect(await exportSitemapFeedSegment(config.runId, restarted, config, 1)).toBe(true);
+  expect(store.objects.has(part)).toBe(false);
+  expect(store.text(`runs/${config.runId}/subjects.json`)).toBe('[]');
+});
+
+test('terminal assembly refuses excess parts before persisting or cleaning up the feed', async () => {
+  const store = new MemoryStore();
+  const feed = pagesFeed('subjects', [
+    { items: [], next: 'resume' },
+    { items: [], next: null },
+  ]);
+  const config = options(store, new MemorySteps(), [feed]);
+  const base = `runs/${config.runId}`;
+  const state = `${base}/state/subjects.json`;
+  const part = `${base}/parts/subjects/0000.json`;
+  await store.put(state, JSON.stringify({ segment: 1, cursor: 'resume', restarted: false }));
+  await store.put(part, JSON.stringify(Array.from({ length: 50_001 }, (_, index) => subjectShard(index))));
+  await expect(exportSitemapFeedSegment(config.runId, feed, config, 1)).rejects.toThrow(/50,?000/);
+  expect(feed.cursors).toEqual(['resume']);
+  expect(store.objects.has(`${base}/subjects.json`)).toBe(false);
+  expect(store.objects.has(state)).toBe(true);
+  expect(store.objects.has(part)).toBe(true);
+});
+
+test('an oversized union stops at the first excess key and keeps the previous index', async () => {
+  const store = new MemoryStore();
+  const indexSnapshot = await store.put('index.xml', 'prior');
+  const subjects = Array.from({ length: 50_000 }, (_, index) => subjectShard(index));
+  const first = { ...subjectShard(0), key: 'shards/agents-000000000000000000000000.xml.gz' };
+  const agents = [first];
+  Object.defineProperty(agents, 1, {
+    get() {
+      throw new Error('examined another key');
+    },
+  });
+  await expect(
+    publishSitemapExport({
+      runId: 'oversize',
+      origin,
+      store,
+      indexSnapshot,
+      filesByFeed: new Map([
+        ['subjects', subjects],
+        ['agents', agents],
+      ]),
+      now: new Date(startTime),
+    }),
+  ).rejects.toThrow(/50,?000/);
+  expect(store.counts.head).toBe(0);
+  expect(store.putKeys).toEqual(['index.xml']);
+  expect(store.text('index.xml')).toBe('prior');
+});
+
+test('replayed shard keys occupy one entry with the last upload time', async () => {
+  const store = new MemoryStore();
+  const file = subjectShard(1);
+  await store.put(file.key, 'present');
+  const prior = { ...file, uploaded: '2026-10-19T00:00:00.000Z' };
+  const files = Array.from({ length: 50_000 }, () => prior);
+  files.push(file);
+  await publishSitemapExport({
+    runId: 'repeat',
+    origin,
+    store,
+    indexSnapshot: null,
+    filesByFeed: new Map([['subjects', files]]),
+    now: new Date(startTime),
+  });
+  expect(store.counts.head).toBe(1);
+  expect(listedPaths(store.text('index.xml'))).toHaveLength(1);
+  expect(store.text('index.xml')).toContain('<lastmod>2026-10-20T03:00:00Z</lastmod>');
+});
 
 test('an export reads short and empty pages from three feeds until next is null and publishes each family once', async () => {
   const store = new MemoryStore();

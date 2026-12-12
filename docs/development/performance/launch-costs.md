@@ -1,0 +1,270 @@
+# Costs on the first public paths
+
+The [historical inventory](../../research/performance-cost-audit.md#inventory) grouped related
+operations at one source revision. Its counts remain historical. The rows below identify the
+current operations behind the 39 Content and Commerce families selected for C3. They overlap
+with [the proposal decisions](neon-proposals.md#phase-3-and-parallel-work). A source inspection
+can establish a limit or find a missing case. It cannot supply a runtime receipt.
+Use [product scope](../../scope.md) for admission and the [growth contract](../../goals/performance.md#large-data-acceptance)
+for the cost of a successful, denied or unavailable visit.
+
+## A reader encounters an image or a cited field
+
+The 23 selected Content rows contained 17 matches, five partial matches and one mismatch.
+Keep the [Content owner](../../../services/kernel/src/content/README.md) responsible for
+the current cost of each operation. The numbers in the first column refer to the original
+audit lines. The last column identifies the limit of the evidence.
+
+| Rows | Current operation and source | What the evidence covers |
+| --- | --- | --- |
+| 140–148, 150 | [Media lifecycle, claim, exact cover, image publication, collection and source fence](../../../services/kernel/test/content/growth-media.test.ts) | Fixed pages, bounded input and changed set. A cover on a public page does not open a general upload or import capability. Charge image processing and retries to their own owner. |
+| 149, 151–152, 171–172 | [Imported fields, author erasure, fence transition and purge](../../../services/kernel/test/content/growth-lifecycle.test.ts) and [initiation authority](../../../services/kernel/test/content/erasure-initiation-provenance.test.ts) | The local SQL boundary excludes external object enumeration, workflow history, redelivery and the total cost of retiring all of an author's records. |
+| 169–170 | [URL reservation and status](../../../services/kernel/src/content/media-import-routes.ts) | The two [native growth cases](../../../services/kernel/test/content/growth-lifecycle.test.ts) have distinct owner rows. Each has 1, 4 and 16 scale units. A mounted reservation also records ownership and reads current status even on replay. A status poll rereads the source fence. Price the worker and any repeated polls separately. |
+| 173–175 | [Authored append and read](../../../services/kernel/test/content/authored-fields.test.ts), [erasure](../../../services/kernel/test/content/authored-field-erasure.test.ts), [document read](../../../services/kernel/test/content/document-http.test.ts) | The missing owner rows now exist. The [HTTP authored read](../../../services/kernel/test/content/authored-document-http.test.ts) and the native tuple operation have distinct costs. A bounded page does not cap the sum of all viewer requests. |
+| 176 | [Avatar selection and owner check](../../../services/kernel/test/content/avatar-media.test.ts) | The two owner rows now cite independent 64, 512 and 4,096 populations. The summary case uses 64 present and 192 missing keys. The separate 256-hit case spans two partitions. Neither measures every caller's identity fanout. |
+| 196 | [Delivery, enqueue, status and registered steps](../../../services/kernel/test/content/work.test.ts) | The collection series holds its page fixed and separately grows actual changes. Reachable enqueue, status, image and cleanup jobs also have behavioral cases. Growth and recovery under unrelated workflow histories remain open for those paths. |
+| 200 | [HTTP source fence](../../../services/kernel/test/content/source-fence-http.test.ts) | The owner now has a separate row for real HTTP authorization, both roots and current tuple evidence. The selected source scope is fixed. This does not qualify the importer. |
+
+On a populated notice list with 50 distinct eligible avatars, each media pass can use
+50 home submissions and up to 600 live variant rows. The [Media query](../../../services/kernel/src/content/read-avatar-summaries.sql)
+aggregates before application validation. The database enforces the twelve-slot bound via
+the format, width and unique slot constraints, including sub-320 images. Another limit in
+the aggregate would not reduce that bound. Measure the occupied connections and physical
+page reads at fixed visible authors, including recent deletions. Preserve the second
+identity and media observations where the caller requires them.
+
+## An entitlement check on a discussion
+
+[Selling and purchasing remain closed](../../scope.md). The presence of a mounted route or an
+old receipt grants no new sale. A signed reader can still incur
+[exact Post benefit checks](posts-and-reactions.md#reusing-plans-on-a-long-discussion).
+These are charged to the discussion even when no grant exists. Do not charge an ordinary
+reader for the entire seller lifecycle or omit the cost of current benefit evidence.
+
+The 16 selected Commerce rows contained nine matches, six mismatches and one missing
+growth case. Keep the [current Commerce inventory](../../research/commerce-cost-lifecycle-quality.md#current-suite-inventory)
+and [domain contracts](../../../services/kernel/src/commerce/README.md) authoritative.
+
+| Rows | Present evidence | Remaining scope |
+| --- | --- | --- |
+| 122–129, 136–137 | [Orders and Access](../../../services/kernel/test/commerce/growth-orders.test.ts) and [entitlement paging](../../../services/kernel/test/commerce/entitlement-page-growth.test.ts) | Command envelope and authorization both exercise offer creation. They are not independent measurements of every caller. Keep temporal overlap, settlement dependencies and retries separate. |
+| 130–133 | [Payouts](../../../services/kernel/test/commerce/growth-payouts.test.ts), [transactions](../../../services/kernel/test/commerce/growth-transactions.test.ts) and [payout pagination](../../../services/kernel/test/commerce/payout-page-growth.test.ts) | Recording eight new transaction keys with a fixed anchor bounds one change set. Price larger affected sets, provider completeness and retained history independently. |
+| 134–135 | [Payment paths](../../../services/kernel/test/commerce/payment-path-growth.test.ts) now include signed ingress, reconciliation, settlement and the previously missing price revision. | Four independent populations at 1, 8 and 64 units use a local provider. Preserve the [reconciliation evidence](neon-qualification.md) for R09. General provider and recovery ceilings remain separate. |
+
+R10 concerns configured money units and amount policy. Keep the
+[current writer](../../../services/kernel/src/commerce/money.ts) in charge. R11 remains a
+contract gap behind the selling grant. The [request](../../../services/kernel/src/commerce/routes.ts)
+admits up to 1,024 characters, while [storage](../../../services/kernel/db/commerce/schema.sql)
+allows 200 on the offer and captured order. Resolve with the seller form, command, wire
+schema and uncertain replay before enabling the feature. Test exact Unicode boundaries
+without truncation. Neither issue justifies opening the gate for a capacity experiment.
+
+## A reader follows a credit
+
+For a Person's works or a Character's voice credits, inspect the two directions
+separately. The [Global link reader](../../../services/kernel/src/semantic/links.ts)
+admits 20 incoming rows by default and at most 100. For page width `s` it
+requests up to `s+1` primary keys or `4s+1` with a type. The special qualifier
+path admits 20 with a sentinel. Forward relations require a property and
+default to 25. Neither limit prices pending changes, foreign disclosure,
+Context overlays or per-source authorization. The [measured credit
+prefix](character-journeys.md) still lacks the full three-scale physical proof.
+
+The [graph](../../../services/kernel/src/semantic/graph.ts) has a deliberate
+limit of eight properties, two directions, depth two and at most 25 entries
+per branch. With 400 different first neighbours the potential descriptors
+reach `16 + 400 × 16` before the shared limit of 500 selected edges. Keep
+the two summary chunks, current reachability, branch lookahead and terminal
+checks in the cost. See [relation cost](../../../services/kernel/src/semantic/current-relations-cost.md).
+One author panel requests a typed inverse row hoping for a total. The current
+route can omit it. Never replace a [missing total](../../../services/kernel/src/semantic/aggregate-disclosure.md)
+with the returned length or use the viewer's private follower count as proof.
+
+Global adoption uses one registry existence lookup and an origin in the
+same command. Subsequent repair of `d > 0` dirty keys takes at most
+`max(1, min(64, floor(64/d)))` Contexts per page. The [adoption evidence](audit-side-effects.md)
+does not cover [withdrawal and restoration](../../../services/kernel/src/semantic/contribution-lifecycle.ts),
+[moderation](../../../services/kernel/src/semantic/moderation.ts) or
+[disclosure](../../../services/kernel/src/semantic/statement-disclosure.ts).
+These still enumerate [all registered Contexts](../../../services/kernel/src/semantic/relation-context-list.sql)
+for an affected slot. Keep the current visibility cuts and compare a single
+withdrawal at fixed work width as registrations grow.
+
+### A credited creator changes
+
+The [outgoing credit projection](../../../services/kernel/src/semantic/credit-search.ts)
+has four raw windows of 32 plus lookahead and a closing seek of at most 129.
+Limits on names, bytes, witnesses and qualifiers can bind earlier. A role stays
+on its own statement. Preserve missing evidence. The [search gate](../../../services/kernel/src/search/request.ts)
+excludes qualifier queries from the narrow public Book exception. Keep the
+grant checks even where the Web can construct such a request.
+
+[Reverse publication](../../../services/kernel/src/search/account-discovery.ts)
+runs when a cited Subject changes even when advanced search is closed.
+For a stable population of `D_i` matching works per 256-creator chunk the
+ordinary nonempty path needs `Σ(floor(D_i / 500) + 1)` search requests plus
+mapping and any speculative [absence lookup](../../../services/kernel/src/search/credit-dependent-batch.ts).
+One creator with 4,096 works takes nine requests. At a million it takes
+2,001. The distinct works remain live through enumeration and the updates
+are serial within a home. Publishing each page during an unstable search
+can change later membership and reveal a partial walk after a shard error.
+An incremental design needs a stable cut or equivalent reconciliation,
+durable continuation work and the existing failure barrier. Keep N152 open.
+
+### Holding credited works before the first write
+
+A `mxke5pzs-03dcb1d2` compared `6a8dd5fb1332c` with the binary representation
+in `254d9298de3d6`. Each of the [84 processes](models/credit_ledger.csv) was
+issued and closed. The 92 attempts include four second-page faults, four
+second-write faults and all eight fresh replays. All outcomes, input and
+request fingerprints, exact order and completed rows matched their independent
+expectations. Count all 2,536 requests including mapping, 2,420 continuation
+requests, 1,218,056 hits and 329,739,176 input bytes. The sink completed 125,016
+of 125,020 calls. The four missing completions are the injected write failures.
+
+This isolates native decoding, registry validation, the ordered walk, joining
+local work and chunk construction on replayed responses. The sink records
+writer order and cardinality. There is no live index, publication or durability
+measurement. Each primary cell has two observations per representation, ordered
+control, binary, binary, control. Timing includes the work through the last sink
+call. Report both paired differences. Two samples do not establish a tail.
+
+| Hits and home distribution | Elapsed ms, binary minus control | Process CPU ms change | Peak RSS growth change, MiB |
+| --- | --- | --- | --- |
+| 65,536 on one home | +156.4 / +133.8 | +153.3 / +131.1 | −13.5 / −13.8 |
+| 65,536 on 4,096 homes | +97.9 / +129.5 | +125.5 / +168.0 | −8.0 / −2.9 |
+
+At 4,096 hits the [primary comparison](models/credit_price.csv) also got
+slower in both directions, by 14.7–27.0 ms across distributions. The binary
+format packed each validated UUID and kind index in 20 bytes, doubling blocks
+up to 256 records per home. Its 65,536-hit distributed case needed 20,480
+buffers. In [separate samples](models/credit_retained.csv) with collection
+forced at the live scan boundary, JavaScript heap growth fell by 5.4 MiB
+on one home and 2.7 MiB on many. Do not sum these counters with process RSS.
+The price rejects this form as a general speed improvement. Reproduce with
+[credit_walk.py](models/credit_walk.py), the returned reverse-credits directory
+and `--table ledger|price|retained`.
+
+The next [representation](../../../services/kernel/src/search/credit-dependent-run.ts)
+keeps existing canonical UUID strings grouped by home and kind. A million distinct
+addresses still need a million retained IDs and 3,907 writer batches on one home,
+plus local work. Grouping saves two conversions per address. Independently,
+[route extraction](../../../services/kernel/src/route/contract.ts) can parse the
+four relevant hex digits after validating the whole ID. Measure both changes
+against the original walk. Reject a change to home floors, exact ordering,
+creator coverage, failed-page suppression or fresh replay.
+
+## Sitemap assembly
+
+The [SEO contract](../../seo.md) publishes a single index. Google's
+[index format](https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps)
+allows 50,000 locations per index. Each family occupies eight URL records
+with 64 alternate links. The [packer](../../../apps/web/src/sitemap/pack.ts)
+limits a file to 3,000 families and 40,000,000 uncompressed bytes. The
+[export](../../../apps/web/src/sitemap/export.ts) finishes a source page
+before testing its step limit of 2,000 families or 20 reads. At 1,000
+eligible items per page, one family each and no byte pressure, two pages
+fit one file and exhaust an otherwise empty index at 100 million items.
+At four families each, a page produces two files of 3,000 and 1,000 and
+the same index fits 25 million items. Other feeds and byte limits compete
+for that space. These are packing examples, not catalogue size forecasts.
+
+While the cursor can be rejected, keep at most 50,001 distinct file keys
+per accumulated feed or segment. One real excess key is sufficient proof.
+A restart clears it with the prefix. On completion a single feed is a
+subset of the final union, so its 50,001st distinct file already precludes
+publication. Bound both the completed-feed and final maps at 50,000 and
+avoid a flattened copy of every feed. Repetition retains the last upload
+time at the first key position. An overflow leaves the prior index live.
+[Regression cases](../../../apps/web/tests/sitemap-export.test.ts) cover
+restart, excess parts, duplicate keys, and refusal before shard verification.
+This bounds those maps only. Count page reads, uploads, metadata decoding,
+segment storage, verification and cleanup separately. A single flat index
+still cannot serve an arbitrary number of families.
+
+## Cited imports
+
+The [on-demand importer](../../../services/importer/src/on-demand/index.ts)
+acquires one record, can inspect up to nine distinct ISBN originals to admit
+eight possible editions, then [prepares a proposal](../../../services/importer/src/on-demand/proposal.ts).
+It validates the JSON including the newline within 1 MiB. A 201 records a
+candidate. Selection, public readback and dependent freshness are separate.
+
+| Finding | Reachable cost and boundary |
+| --- | --- |
+| M36, O18 | [Statement validation](../../../packages/definitions/src/validate.ts) admits 16 qualifiers, 16 reference groups and 16 parts per group. The [transport](../../../services/importer/src/api/import-fetch.ts) admits 1 MiB responses, up to five attempts, at most 30 seconds per wait, 60 seconds of waits and a 120-second deadline. Acquisition, lookup and proposal use one ordinary attempt. Count a renewed authenticated send after a 401 separately, preserving the command identity. |
+| M23, O16, O19 | Provider converters, alias registration and dump acquisition have separate input limits. The [registry](../../../services/importer/src/providers/source-registry.ts) selects Bangumi, VNDB, Wikidata or Open Library. A cited edit does not execute the dump reader. Its 256 KiB default and 1 MiB maximum chunks cannot establish the cost of that edit. |
+| O14, O15, O20, O27 | The operator's comparison truncates after 4,096 parts per record. Preview and comparison stores default to configurable 256 MiB quotas. Batch manifests admit 16 jobs and 64 KiB. Progress clamps at the largest safe integer. These are operator limits. Keep [imports](../../goals/imports.md) and public request capacity separate. |
+| O17 | The development Bangumi episode planner retains a gap for each otherwise valid row above 64. This grows linearly with fixture size. It is outside the [ordinary contributor path](../../../services/importer/tests/on-demand.test.ts). |
+| O28, O29 | [Goal operator defaults](../../../tools/goal/README.md) and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
+
+No reviewed input bound proves constant end-to-end work. Measure externally
+rejected, renewed, proposed, approved and withdrawn edits separately with
+fixed payloads as unrelated catalogue and revision history grow. Keep the
+[existing component decisions](neon-proposals.md) for N137–145 and N148.
+Their adoption does not authorize closed products or replace missing
+cross-owner receipts for N153.
+
+## An author removes their own posts
+
+The [author workflow](../../../services/kernel/src/content/erasure-workflow.ts)
+and the [Work retention budget](../../../services/kernel/src/work/contract/bounds.ts)
+meet at the native execution ID. Work prices 64 operation outputs, eight
+event keys and 64 history rows plus one status, input and output, or 139
+rows in these families and 10 MiB total. A page-size bound alone cannot
+establish this. Both a registered step and an event write consume an output.
+The [SDK patch marker](https://docs.dbos.dev/typescript/tutorials/upgrading-workflows)
+also consumes an entry for a new nonempty cleanup.
+
+For a successful run with stable ordering let `P` count nonempty 100-post
+pages, `E` the final empty seek after a full page, and `M` the actual prefix
+purges. Each post with `r` retained revisions costs `floor(r/100) + 1` revision
+commands and `r` media commands, even if none own media. Let `C` be their sum.
+Selection, the logical command, progress and cleanup selection cost four
+entries per page. Source and final progress cost two. Individual checkpoints
+therefore use `2 + 4P + E + C + M` outputs. For one revision per post and
+no media, 29 posts fill the allowance and 30 exceed it.
+
+With [bounded cleanup](../../../services/kernel/src/content/README.md#reads-and-author-erasure),
+split commands at post-page ends and after each nonempty media result.
+Sum the ceiling of each run length divided by 32 to obtain `B`. New nonempty
+executions use `3 + 4P + E + B + M` outputs and pay `C − B` additional active
+status reads on fault-free paths. Neither the cleanup receipt count nor the
+number of purges falls. The [model](models/erasure_work.py) and [cases](models/erasure_work.csv)
+predict 68 to 9 outputs for 31 posts, with 62 receipts and 60 additional
+status reads. Retry can shorten a block and add entries. A lost checkpoint
+can replay up to 32 commands. Inspect the original receipt, current authority
+and terminal outcome independently.
+
+Two posts with 32 independently owned objects each can still require 73
+outputs. 533 posts with a single revision and no media require 65. R2
+[prefix cleanup](../../../services/kernel/src/content/r2-storage.ts) admits
+at most 2 MiB and 1,000 entries per list, 10,000 pages and 100,000 distinct
+keys. It validates the complete prefix before deletion. One workflow step
+can therefore contain many storage operations. Track retries and sweep work
+separately. O11, O13 and M25 remain open for full-operation qualification.
+
+The first [four A attempts](models/erasure_a.csv) at 31 posts on
+`mxk9umqm-ecc9a017` failed during population with HTTP 403. None submitted
+the operation. The fixture asked the erasing author to revise the surviving
+author's post. `5ab7fddb90ad6` uses that post's author for the revision.
+Retain the surviving post and its history as positive controls. No runtime
+saving or production permission change follows from these four attempts.
+
+On [the next four](models/erasure_own.csv), `mxkh35sv-49af3c8f`, both controls
+and both grouped runs populated the independent authors and acknowledged
+submission in 26–68 ms. None reached a serving worker or a verified removal.
+The fixture's generic three-digit match in the child exception is a source line,
+outside the HTTP operation. Only record HTTP status for an actual request.
+The [child entry](../../../services/kernel/test/content/author-erasure-native-operation-fixture.ts)
+now installs the native domain bindings before creating Content Access. Bun's
+parent test preload does not run in the standalone process. Measure again with
+the original operation, workflow, checkpoints, status and surviving author.
+
+The [operation view](../../../services/kernel/src/content/operations.ts)
+can show an empty pending state when the content binding survives removal
+of the native execution. An absent record alone cannot distinguish that case
+from a not-yet-enqueued workflow. Preserve the original operation identity
+and never infer success. Content and Work need terminal evidence that lasts
+as long as the authorized operation view, and recovery across retention,
+before qualifying Cost 196.

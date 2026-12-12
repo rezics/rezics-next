@@ -1,0 +1,3 @@
+mode,comparisons,positions,terminals,eligible,only_eligible,mixed,unsupported
+baseline,13,22,12,4,4,0,0
+joint,10,11,8,6,6,0,0

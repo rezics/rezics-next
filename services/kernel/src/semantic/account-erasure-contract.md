@@ -99,6 +99,16 @@ Copying an open-fence locator page into the account inbox commits one
 Replaying a fully received page reuses those rows. The receiver copies locator keys and leaves canonical Subject
 generations unchanged. Payload minimization continues to publish `com.rezics.semantic.erasure.progress.v1`.
 
+The dedicated Subject page reverse dependency command writes one membership tuple without an actor,
+retained copy, native role, deferred capture or callback. When it would emit only the dependency work
+marker, the same serializable command may insert its empty delivery receipt for the position it
+fences. The marker stays first. A second event in that envelope records terminal advancement only
+on a successful insertion. The original effect still runs and observes the durable cursor. A prior
+receipt, role, source commit or repair request retains the ordinary path. This rule is private to
+that command. Any new role capture or source write there must remove this early insertion.
+Forward dependency changes, payload operations and scheduled locator pages retain separate checkpoints.
+Search cannot use a mixed envelope as a single-event maintenance proof.
+
 Canonical generation announcements and delivery scheduling continuations only change delivery counters
 and schedule the next receive. The locator effect registers the receiving events and the ordinary
 Semantic source mutations that can commit locators.

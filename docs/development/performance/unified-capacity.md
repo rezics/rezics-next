@@ -254,6 +254,76 @@ rechecks the selected inputs inside the closing repeatable-read snapshot after a
 A different selection, authority, media proof or release still has to prevent stale disclosure.
 The model gives the exposure, not how often a recheck will succeed.
 
+### The cost of an additional independent read
+
+The [four restored Detail offers](shared-subject-journeys.md#reading-an-unchanged-work-with-its-current-references)
+expose a feedback effect. With the same 24 works, a shorter initial read leaves fewer coincident
+requests waiting on that work. Count the fraction `f` of successful listener starts holding a Normal
+permit. The remainder are a proxy for requests that joined another read. Let `B` be seconds held by
+visibility work starting in the 20 s window through drain. Holding prices and sharing fixed, 750
+correct originals/s need mean paid occupancy at most `1000 × (32 − B/20) / (750 f)` ms.
+Reserve 20% by replacing 32 with 25.6. This necessary estimate ignores failure work, burstiness,
+queueing and the final completion boundary. A joined request retains its original deadline.
+
+| Arm | Paid / successful starts | SQL per paid start | Hold ms | Probe s | Limit / at 20% reserve ms | All SQL | Listener CPU s / peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bounded | 10,267 / 14,121 | 10.28 | 60.42 | 6.57 | 58.08 / 46.34 | 106,382 | 24.80 / 859 |
+| Original | 7,076 / 13,360 | 13.02 | 89.37 | 8.99 | 79.43 / 63.31 | 93,265 | 24.42 / 782 |
+| Original | 6,547 / 12,760 | 13.06 | 97.26 | 6.69 | 82.29 / 65.66 | 86,268 | 24.72 / 792 |
+| Bounded | 8,733 / 13,874 | 10.15 | 72.65 | 6.88 | 67.06 / 53.50 | 89,425 | 25.16 / 836 |
+
+Listener starts use the server clock and can cross the issuer window. Score only issuer outcomes.
+The independent probe calls, including failures, cost 793 / 1,136 / 750 / 774 SQL submissions.
+The shorter paid path still issued more total statements in both pairs. Its paid share rose to
+72.71% / 62.95%. With entirely distinct keys even a zero-probe budget allows only 42.67 ms.
+The old scalar and preview exposure, charging shared calls to every participating holder, was
+155.59 / 156.84 permit-seconds. That exposure cannot be added to the measured hold reduction.
+
+We priced an independently current target snapshot on the same checkout for an eligible
+published root without a cover. [PostgreSQL COMMIT AND CHAIN](https://www.postgresql.org/docs/19/sql-commit.html)
+starts a new transaction with the previous characteristics. Reapply the remaining timeout and
+use a different transaction identity for all evidence. Saving one standalone commit per eligible
+paid start at the measured mean gives 3.69 / 4.49 ms against gaps of 2.34 / 5.60 ms. This assumes
+the replacement submission costs as much as the old setup, all starts qualify, and no extra wait
+or loss of sharing. Neither price funds the reserve. Reject a stale reference after intervening
+withdrawal, any digest change, extended deadline or lower useful throughput in either order.
+
+Run `python3 -B detail_holders.py ARTIFACTS` from the models directory for
+[issuer and resource totals](models/detail_arms.csv) and add `--charges` for
+[status, permit and branch costs](models/detail_charges.csv). A branch mark covers the invoking
+request context, which may serve multiple holders. These marks cannot count property resolutions.
+
+#### Reusing the checkout lost one comparison
+
+A `mxk8ls22-7424218c` repeated the 20 s Detail-only offer against the same bounded holder.
+The outer arms added `fb9e3fb02991f`. All four attempted 15,000 original visits with 5,000
+unused Search and Create slots and the independent publisher probes. The exact scheduled
+percentiles include late successes. The budget count requires correct completion inside both
+the 20 s window and the first 100 ms from the original slot.
+
+| Checkout in order | In window | Late exact | Overload | Within budget | Scheduled exact p50 / p95 / p99 ms | SQL per paid start | Mean Normal ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Retained | 13,657 | 92 | 1,251 | 5,238 | 110 / 187 / 320 | 9.56 | 75.63 |
+| Separate | 13,702 | 80 | 1,218 | 4,981 | 111 / 189 / 241 | 10.56 | 76.52 |
+| Separate | 13,725 | 58 | 1,217 | 5,908 | 106 / 188 / 261 | 10.48 | 73.02 |
+| Retained | 14,048 | 76 | 876 | 7,243 | 98 / 177 / 240 | 9.59 | 67.02 |
+
+The native fixture completed. All k6 exits were 99 and all-offered p95 and p99 remain
+unavailable. The 24 English probes agreed across arms. Each intervening tag withdrawal
+removed the visible tag both in flight and on the next request. All arms observed three
+publisher probes despite 4 / 7 / 4 / 3 failed visibility requests. One fewer submission
+per paid start failed the first useful-rate comparison by 45 originals, with a 79 ms
+increase in scheduled exact p99. We withdrew this change even though the reverse comparison
+gained 323 completions. Keep the independently qualified narrower holder.
+
+Use `--chain` for [these arms](models/chain_arms.csv) and
+`--chain --charges` for [work through drain](models/chain_charges.csv). The
+[readiness census](models/chain_waves.csv), using `--waves`, groups at most four eligible
+Summary signals observed together. At zero added delay the two separate-checkout controls
+have 4,188 and 4,566 potential duplicate transaction setups. These are upper bounds.
+Any grouping still owes current source and authorization decisions, deadline handling
+and individual fallback. A longer window changes the observed arrival process.
+
 ### Repricing on different processes
 
 The [six independent arms](shared-subject-journeys.md#process-count-at-fixed-total-resources)
@@ -404,6 +474,230 @@ publisher. Discard a gain limited to moving the error site or reducing client pr
 Keep PostgreSQL's [complete transaction retry](https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html)
 and charge every failed attempt.
 
+The [new paired offer](shared-subject-journeys.md#initial-resource-roles-and-competing-searches)
+rejects this change. Grant-stage reports decreased but the other stages and leases did not
+improve consistently. Direct insertion also lost successful births in the reverse pair.
+
+#### Can a narrower writer queue fix the losses?
+
+The [listener overlap counts](models/role_overlap.csv) include every Create HTTP start inside
+the same four offers, including probes and replay. A peer is another Create active on the
+same listener at the instant the request enters. Count HTTP intervals on the monotonic clock,
+including those crossing the window. A single request can receive many serialization errors.
+
+| Other Creates at entry | Requests | Saw 40001 | Reports | HTTP failures |
+| --- | ---: | ---: | ---: | ---: |
+| None | 182 | 70 | 137 | 0 |
+| One | 90 | 48 | 148 | 1 |
+| At least two | 230 | 204 | 1,145 | 63 |
+
+In forward order 16/84 entries with at least two peers failed, rising to 47/146 in reverse.
+The other groups lost 0/168 and 1/104. Admission sees a congested system. These counts cannot
+tell whether delaying the third writer will release the system or just consume its deadline.
+Even 45 of 146 requests with **no overlapping Create throughout** saw 56 reports. Only nine
+of these 146 had no overlap with a tracked Discovery birth relay, allowing two milliseconds
+of clock uncertainty at each edge. None of those nine saw a report. This is a duration-biased
+subset. A long request has more opportunities to overlap. The relay interval covers one part
+of the workers. At entry, 185/302 with an active relay and 131/191 without one saw a report,
+with nine ambiguous entries. Neither measure identifies the dependency behind an abort.
+
+The 170 first-pass successful requests witnessing the combined birth took a mean 65.86 ms in
+pool wait, transaction body and commit. [The reducer](models/writer_overlap.py) excludes the
+home gate, time mint and Access preparation. It does not isolate the native lock. At that fixed
+price one serial lane with 20% reserve would allow only 12.15 successes/s before retries.
+At 105 births/s the demand is 6.92 lanes, requiring at least nine after reserve.
+Keep independent home admission. The next experiment should remove work inside the write
+transaction and observe both publishers. A general two-writer limit fails this screen.
+
+**How much work would a cap have to remove?** Replay the
+[measured offers](models/create_queue_population.csv) in order of first Normal queue
+entry. Hold other traffic's permit intervals fixed, including overlap at the edges.
+Charge each Create continuously from first grant to response, including backoff.
+Find the earliest start after release and the previous start that respects both the
+Create cap and 32 total permits over the whole span. Shift issuer completion by the
+change in listener completion. Require both arrival plus two seconds and the original
+end of offer. Continuous charging overprices backoff, and the real deadline starts
+slightly later. This replay uses future intervals to price a proposal.
+
+| Arm | Completed in offer / original slots | Still credited at eight places, charge until expiry | Work removed at expiry, s | Reduction needed to keep all winners and add one |
+| --- | ---: | ---: | ---: | ---: |
+| Role A | 110 / 120 | 109 | 1.35 | 17.6% |
+| Role A reversed | 101 / 120 | 100 | 2.95 | 12.7% |
+| Role B | 114 / 120 | 114 | 0.22 | 5.1% |
+| Role B reversed | 91 / 120 | 85 | 13.13 | 36.1% |
+| H60 | 104 / 120 | 103 | 0.25 | 17.0% |
+| H120 | 43 / 240 | 19 | 156.14 | 82.1% |
+
+The [price ledger](models/create_queue_prices.csv) includes caps 1, 2, 4 and 8. The
+19 at H120 already require 41 waiting positions against a budget of 30 plus two
+reserved returns. All four fixed-cost caps exceed that budget on H120. Dropped
+work never contributes a completion.
+
+For the last column, keep the full offered demand. Use the first six seconds and
+the remaining fourteen separately. Let m be the mean span of successful first
+passes with more than 30 statements, no rollback and, where instrumented, combined
+birth without a serialization report or contention retry. In Role A and its reverse
+only two qualify per opening window. For a request of length h, find the first
+[congested entry](models/create_queue_entry.csv) in its lifetime with at least k
+other Creates. Let p be elapsed time since first grant then, floored at zero.
+Leave unexposed requests, probes, replay and clean passes unchanged.
+
+At relief x charge a retrying winner h − x max(0, h − min(h,m) − p). A failed
+original needs h + m − x max(0, h − p) to fund a successful completion. Search for
+the first x that preserves every winner and gains another, rounded up to 0.1%.
+Role A requires saving 3.90 s and buying 2.90 s of completion work. H120 needs
+236.79 s and 70.66 s. Even before retry costs an eight-place cap with 20% reserve
+allows only 64 ms per success at 100/s. Keep the existing independent homes.
+
+#### Can unrelated homes stop sharing an index page?
+
+The [four Role arms](models/role_homes.csv) recorded 80 one-second samples with
+507 page-level predicate locks on the primary index of `core.partition`. In at
+least 34 samples distinct holder processes outnumbered the distinct index pages
+in this group. This proves co-residence only. A committed transaction may still
+contribute to a predicate lock, a process can read several pages, and a reader
+need not conflict with a writer. The top-96 limit applied on 47 samples. None of
+the 17 absent page groups disappeared behind this limit. Keep unknown groups
+separate in every follow-up.
+
+For a uniform writer choose one of 4,096 homes. Draw k other independent homes,
+each excluding the writer's own home. A leaf holding m keys is selected with
+probability m/4,096, then avoids all other selections with probability
+`((4096 − m) / 4095)^k`. Weight each leaf before averaging. With eight other
+draws and [even leaf occupancy](models/home_prices.csv), sharing falls from
+50.05% at 12 leaves to 7.86% at 96. For 8 KiB pages, one root and one metapage,
+that costs 112 → 784 KiB. This excludes splits, page churn, predicate promotion,
+reads of more than one key and additional dirty writes. With all readers and
+writers on the same home, changing leaf occupancy cannot separate their keys.
+
+Use PostgreSQL's [B-tree fillfactor](https://www.postgresql.org/docs/19/sql-createindex.html)
+to vary the initial spacing on disposable, fully restored clones. Rebuild the
+same primary index in **both** arms at 90 and 10, then reverse the order. Hold
+the complete serializable command, History, projection, 60/s offer and both
+publishers fixed. Measure the actual index bytes, access plans, retries,
+Normal cost per timely durable original, Detail, Search and both drain states.
+Reject a result confined to lock counts, or a rollback reduction that displaces
+completed visits. A [serialization failure](https://www.postgresql.org/docs/19/transaction-iso.html)
+still requires the full retry. Changing isolation is outside this experiment.
+
+Reproduce the counterfactual with `python3 models/home_pages.py`. Supply the
+four-arm artifacts directory to recover the separate lock samples and the total
+installed index bytes of the home table at both ends.
+
+### When two search attempts see a pending copy
+
+A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
+In A `mxjwf7b0-b98fa742`, 457 of 720 first pages were correct. Of those, 109 second pages
+found the index unavailable and 120 required a restart. All 228 remaining visits returned
+the correct Detail, three after cutoff. Even cost-free recovery of all 119 pre-cutoff restarts
+can raise 225 timely visits to at most 344/720 with the other outcomes held fixed.
+The quickest first page in those restart cases already took 109 ms.
+
+[Passive measurements](models/role_births.csv) observed 1,222 Discovery requests that
+started in the four 20-second windows. This includes probes. Of 673 unambiguous requests
+reaching capture, 215 needed a second claim, 122 recovered and 93 were still pending.
+Another 81 lost retention, and 103 had a pending result later, including 80 without a
+scoped cut. Those 277 requests alone used 8,547 SQL submissions, 37.18 database lease
+seconds and 54.09 Normal permit seconds. This is work exposed to the failure, with no
+assurance of an equivalent saving. A successful visit still has to read and check its hits.
+
+**Measure exposure without a distribution assumption.** The publisher logged 416 complete
+attempts ready inside the offer. The 418 user acknowledgements have a different clock.
+Use the positive retention response through settlement submission as the inner interval and
+retention submission through settlement response as the outer interval. Include carry-in
+and clip to the window. The [reducer](models/birth_intervals.py) finds 23.263 and 26.874
+seconds of union over 80 seconds. For a uniform instant, the probability of landing in a
+union is 29.08–33.59%. For two instants 60 ms apart, intersect each union with itself
+translated back by 60 ms and exclude the final 60 ms of each arm. Both instants fall in
+the union for 8.679–11.011 seconds of 79.760, or **10.88–13.81%**. The observed 215/673
+and 93/673 are 31.95% and 13.82%. Rounding to one decimal hides the slight difference.
+The server can wait more than 60 ms and request times can correlate with writes.
+These are comparisons on one recording, not independent validation or bounds on success.
+
+**Vary publication pressure.** As a sensitivity, assume Poisson starts at rate λ/s
+with independent durations T in seconds. For one check the starts that would cover it
+span T. For two checks the forbidden start sets have union length T + min(T, 0.060).
+Using the [Poisson interval coverage formula](https://stoch.math.kit.edu/img/Last/lastpenrose2017.pdf#page=180),
+the probability that the first instant is clear is p = exp(−λ E[T]). At least one is
+clear with probability p × (2 − exp(−λ E[min(T, 0.060)])). This preserves the dependence
+between checks that can land in the same interval.
+
+The [rate model](models/proof_pressure.py) holds the measured inner/outer means
+60.75/71.03 ms and the truncated means 49.02/54.25 ms fixed. All starts in this
+hypothesis affect the proof. The two columns are the fraction with a clear opportunity
+on at least one check, before authorization, retention, serving or continuation.
+
+| Relevant starts/s | Inner duration | Outer duration |
+| ---: | ---: | ---: |
+| 5.2 observed | 89.32% | 86.11% |
+| 10 | 75.58% | 69.73% |
+| 25 | 37.37% | 29.51% |
+| 50 | 9.18% | 5.55% |
+| 100 | 0.46% | 0.16% |
+
+At 100 relevant starts/s even the illustrative 95% first-clear goal requires
+E[T] ≤ 0.513 ms. For either check, E[min(T, 0.060)] ≤ E[T] gives a necessary
+E[T] ≤ 2.531 ms. Equivalently, keeping the observed durations requires far fewer
+independent relevant publications. A group changes both rate and duration.
+Hidden writers, bursts, common refreshes and interference can invalidate these
+numbers. Keep the original single-A floor separate.
+
+**Reverse the order.** Fit only the forward pair, which had 226 attempts in 40 s
+with mean inner/outer durations of 61.58/71.12 ms. At that rate the predicted
+first and double pending shares are 29.38–33.09% and 12.53–15.72%. The reversed
+pair had 97/328 (29.57%) retried and 41/328 (12.50%) still pending. Using the
+reverse pair's actual lower rate of 190/40 s shifts the estimates to 25.36–28.67%
+and 10.07–12.74%. The first falls short by at least 0.90 percentage points.
+The screen locates an important window in this experiment. It misses individual
+outcomes and has no calibration at 100 writes/s.
+
+**Decline a pacing change.** On 369 eligible singletons, defer intent by the lesser
+of 40 ms or positive residual refresh spacing minus the proposed lead. Budget 2 ms
+jitter and pad each SQL check by 2 ms per side. With an illustrative 20 ms lead,
+83 attempts move, 35 would risk missing the original refresh and only five terminal
+pending claim windows, zero empty retentions and two absent cuts lie wholly in an
+exclusive displaced interval. With 41 ms (the first arm's 37 ms p95 plus 4 ms),
+58 move and four risk missing refresh. The corresponding counts become 4/0/0.
+Even ignoring all misses, displaced union time falls from 1.923 s to 0.929 s
+out of 80. These listener windows cannot be joined one-to-one to issuer visits.
+The earlier pair varied by four successful searches per 180 before changing the
+writer. A timer cannot justify the new visibility risk.
+
+The current births share the facet and word-count filter with the named search but
+their generated labels differ. Price first admission and continuation separately.
+Even an unmatched label can change corpus-level BM25 statistics. Keep fresh scoring
+for each new search. A continuation needs the original score order, exact cursor,
+and a current proof of membership, visibility and withdrawal for every relevant
+change. An unknown copy keeps the existing refusal.
+
+#### Can an unrelated new title explain the mixed-offer shortfall?
+
+On A `mxjnjfj8-d75cfc2e` and the two controls of `mxjlwgls-932d7d82`, all 60,000
+original actions were issued. The 9,000 planned named queries used Han characters.
+The 6,000 generated titles contained ASCII letters and digits. This difference alone
+proves neither what the deployed analyzer indexed nor the absence of an older eligible
+version. The [offer reducer](models/full_offer.py) charges the separate indexing probes
+to the listener and keeps them outside the user numerator.
+
+The [three controls](models/full_offer.csv) issued 214 leader requests with opening
+claims. Twenty repeated their claim. Six leaders never reached retention SQL and
+42 more failed after reaching it. With the observed eight-seat cap and admission held
+fixed, recovering every seat from the first six can add at most 48/60 = 0.80 first
+pages/s. Even recovering all 48 failed leaders gives at most 384/60 = 6.40 first
+pages/s. Neither bound promises a second page or a linked Detail. Successful
+requests can also benefit from shorter waits, and freeing permits can change who is
+admitted. Those effects require another measurement.
+
+The two claim and retention steps used 5.81 and 8.28 aggregate SQL seconds. The 48
+failed leaders occupied 49.09 Normal permit seconds. No immutable per-copy proof was
+recorded. Do not bypass an unknown copy or spend a run on a title heuristic. Prioritize
+the work paid on every page. The separate `mxjioohb-d6bbea69` row preserves the
+earlier mixed result and is excluded from these 60-second calculations.
+
+The [two-page cost model](search-service.md) separates first-page work that can be shared
+from the fresh evidence each visitor needs to continue. It includes publisher and retirement
+costs and gives a rejection condition for a replacement.
+
 ### Sharing a verified population across name orders
 
 Consider a visitor looking for a Character before a new community exists. The proposed
@@ -481,6 +775,185 @@ member retires. The last owner needs the actual native deletion receipt. An ambi
 commit or deletion stays with an inventoried owner. Never reclaim a valid cursor to make
 the offer fit.
 
+#### Retirement while cursors are still young
+
+One occupied engine context can still hold hundreds of independent obligations. Let `N`
+members retire together with no use references outstanding. A per-observation close can
+submit a fence, inventory, five transaction commands and a settlement. The last owner
+must also obtain a positive native deletion receipt. An already closed observation needs
+only the fence lookup. Price both kinds separately.
+
+Consider a synchronized wave of transaction checkouts after inventory. If all `P`
+clients serialize on one reader, each lock holder keeps the client for at least `s` ms
+while exclusive, and there is no other work, the last of `N > P` checkouts waits at least
+`(N − P)s` before entry. The [pool](https://node-postgres.com/apis/pool) queues a full
+checkout FIFO and the [transaction lock](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS)
+lasts through commit. At 724 fresh members and 40 clients, a 2,000 ms checkout allowance
+breaks above 2.924 ms per holder. The ordinary 200 ms default would break above 0.292 ms.
+Spread-out arrivals, other readers and competing work change those bounds. The observed
+inventory and a generic owner error alone cannot identify the failing statement.
+
+The [retirement window](../../../services/kernel/src/search/observation-retirement.ts)
+limits whole concurrent attempts across consumers on one pool. It can prevent the
+checkout wave, but still owes all 5,792 commands for this shape. Even if each observation
+does only one serial transaction, the 10 s retirement deadline requires its mean
+exclusive cost below 13.812 ms before the other work. Measure the first and last
+dispatch, peak in flight, outcome and checkout phase, complete process exit and both
+inventories with [the shutdown reducer](models/observation_retirement.py). Reject a
+hidden failure, wider deadline, missing observation, residual owned member, double
+delete or successful claim without the corresponding transfer or receipt.
+
+#### A donor that may close before enrollment
+
+A matching native reader alone cannot finish an opening. The donor must still be
+open, own the same locator and cover the unexpired reservation in the retention
+transaction. For each matching comparison, ask whether the preceding comparison's
+request also stopped a member and was still running when this comparison started.
+The [fresh reader experiment](shared-subject-journeys.md#fresh-readers-at-shutdown-and-failures-at-first-use)
+shows 179/904 and 189/912 such adjacent pairs. The [screen](models/reader_sponsors.py)
+skips ambiguous request clocks. Only one enrollment in each arm both rolled back and
+reported observation loss. Removing that overlap could restore at most one visit per
+arm at frozen prices.
+
+The newest expiry favors a request that has just arrived and may be about to close.
+Consider two single-entry probes on the existing scope and expiry index, one in each
+direction. Always use the newest physical identity. When the earliest eligible
+expiry has that same identity, prefer its older observation if still open. Recheck
+both the durable use and the exact physical locator at enrollment. A different
+identity must keep the newer choice. Never continue by accepting a closing sponsor.
+With two candidates instead of one, price at most three more point reads and seven
+more input keys per reservation with no extra round trip. At 913 comparisons this
+costs up to 2,739 more points and 6,391 more keys for the chance to recover one
+failed visit. Retain only with evidence of fewer losses and bounded contention. A
+change to the comparison outcome, claim expiry or final release disqualifies it.
+
+### Which Discovery stages can close the latency gap?
+
+The [phase reducer](models/discovery_phases.py) prices individual HTTP legs. Let each
+observed duration be `t = e + c + q + f + x`. The boundaries are listener entry, active
+allocation, capture, query receipt, FINAL receipt and return. Continuations have no
+separate capture marker. Their query interval includes restoration. These are elapsed
+spans between milestones. They include waiting and work by several owners. SQL timers
+can overlap. Count all HTTP requests separately and report full sequences only where
+one request matches each marker. A valid journey can include a different route through
+the service. A successful HTTP status can also carry an unusable Home response.
+
+Removing a span in a fixed-price model sets it to zero for **each request**, then ranks
+the resulting times. Subtracting two p95s can select different requests. With all three
+inner spans reduced by fraction `r`, the strict sub-100 ms condition for a slow request is
+`r > (t - 100) / (c + q + f)`. Zero inner cost and a slow outer path makes that request
+unreachable. Take the nearest-rank p95 over those shares, counting a zero for a request
+already below 100 ms. Changed contention can move other spans in either direction.
+This screen cannot admit a request, predict a new queue or validate a result.
+
+In the [earlier saturated offer](shared-subject-journeys.md#physical-pressure-after-population-reuse)
+98 Kind HTTP requests had all four receipts and status 200. The other 142 remain in the
+outcome ledger. Deleting capture and query from those 98 would still leave a 485.065 ms
+listener p95. Cutting all three inner spans by half leaves 583.565 ms. A common reduction
+would need to exceed approximately 96.1% at these prices. Resolve admission first and
+reprice the full span on a catalogue whose successful operations continue past 50 s.
+
+On the [shared arm](shared-subject-journeys.md#exact-native-reader-comparison-on-a)
+the [per-leg ledger](models/reader_phases.csv) gives the following elapsed lower screens.
+The Home set includes one HTTP success that failed the user outcome. Thirty-eight Text
+and two pagination HTTP requests lack the measured complete sequence.
+
+| HTTP leg | Matched | Actual p95 ms | Capture and query free | FINAL free | All three half price | Required common reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 241 | 358.1 | 197.1 | 199.6 | 182.1 | 75.7% |
+| Kind | 240 | 399.1 | 150.6 | 262.4 | 207.4 | 80.9% |
+| Text | 202 | 428.0 | 209.4 | 273.1 | 233.1 | 86.6% |
+| ID first | 238 | 490.5 | 297.5 | 178.3 | 252.0 | 81.8% |
+| ID next | 238 | 312.8 | 165.8 | 173.8 | 161.9 | 72.3% |
+
+The terminal checks alone consume too much even if opening and querying are free. An
+optimization confined to FINAL also leaves every leg above target. Preserve fresh START,
+FINAL and owner observations. Price a reduction across the full path and measure competing
+work and the undelivered cold visits separately. A 2 ms median native comparison cannot
+account for the remaining gap.
+
+### What preparing a composed page can save
+
+A public page can redirect from a Subject to an account page. Price the original arrival
+once and retain both HTTP calls. In the earlier name-order offer, 200 of 240 page visits
+redirected. The 200 redirected final calls had 28 Normal intervals, including a median
+21.29 ms in the second interval. A redirect itself spent 21.79 ms there. The 440
+activation SQL statements summed to only 820 ms. The application loaded, copied,
+validated, froze and hashed the profile again before each hit. A separate interval
+between the fourth and fifth admissions on final calls includes type-dependent planning.
+Its median was 16.72 ms on the 28-interval cohort versus 5.47 ms on the 34-interval cohort.
+These timings include other work. An interval cannot identify the CPU cost of one function.
+
+The [screen](models/page_preparation.py) holds other clocks fixed. Reserve recorded
+activation and release SQL plus 5 ms in the second interval. Cap potential savings at
+20 ms per later call. For account-shaped visits reserve the 34-interval median planning
+gap and cap potential savings at 12 ms. Skip the first occurrence of each. Match calls
+by status and unique start within 2 ms, also reporting 5 and 30 ms. Match the final HTTP
+completion to a visit within 12 ms and a redirect to its start within 20 ms. Ambiguous
+or absent pairs save zero. This is a sensitivity calculation on measured starts.
+
+| Original page visits | Joined HTTP at 2 ms | Measured p50 / p95 | Profile only | Type only | Both | Both intervals free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier public | 418/440 | 168 / 257 | 137 / 243 | 157 / 246 | 128 / 231 | 109 / 195 |
+| Shared reader | 414/437 | 195 / 346 | 168 / 319 | 185 / 334 | 159 / 319 | 136 / 265 |
+
+[Predicted times](models/page_predictions.csv) are nearest-rank milliseconds. With a
+30 ms match the latter combined p95 is 296 ms. Even at zero cost for both intervals it
+is 262 ms. The two [Presentation](../../../services/kernel/src/presentation/README.md)
+changes keep the fresh database join and selected immutable release. A hit can save
+revalidation of exactly identical JSONB text and a separate reconstruction of the
+same type closure. Charge string comparison, eviction, cloning, every authorization
+and all child reads. Reject an invalid digest, changed permissions, mutated metadata,
+lost redirect, wrong body or a gain confined to a counter with slower real visits.
+Time the original, profile and combined arms on the same restored data. A stable
+100 ms result also requires less work outside both intervals.
+
+### Repeated Account identity during mixed discovery
+
+In the [shared offer](shared-subject-journeys.md#exact-native-reader-comparison-on-a), the 238
+successful pagination legs with eight reciprocal link reads each used 16 home mapping statements.
+Each mapping needed a timeout change and restoration on its checked-out connection. Four binding
+observations are required across two separate hydrations. Each can still compare two complete
+mapping observations when the original and control homes share one physical pool. Two homes
+per binding then cost eight page queries and sixteen timeout operations per leg. Preserve the
+separate canonicalization read and charge all eight link reads.
+
+The [recorded prices](models/reader_identity.csv) include 6.876 s of single-home mapping plus
+3.551 s of timeout calls. Price each replacement at that leg's own page query time and half the
+old timeout total. Holding all other work fixed predicts 59,501 → 53,789 submissions on this
+cohort, with listener p50 / p95 / p99 of 230 / 490 / 1,556 → 216 / 463 / 1,514 ms. Even making
+the whole interval free leaves 195 / 420 / 1,368 ms. Timers can overlap. The two failed first
+legs and 238 successful continuations earn no saving in this sensitivity. There is no inferred
+gain for text or Kind. Measure complete journeys on the restored data and reject any lost owner
+check, pending or mismatched link disclosure, altered cursor, or worse visitor latency.
+
+Use `python3 -B account_identity.py ARM` to reproduce the grouped ledger from the models
+directory. It matches the SQL of the [native home](../../../services/kernel/src/semantic/identity-epoch-home-mappings.sql),
+[physical page](../../../services/kernel/src/semantic/identity-epoch-page-mappings.sql), link
+and timeout statements by recorded text hash. It does not assign costs by the order in which
+the listener first encountered a statement.
+
+#### Native Account and spelling observations
+
+On the [first shared reader](shared-subject-journeys.md#exact-native-reader-comparison-on-a),
+195 successful Text requests and 238 successful first ID pages included the same seven
+independent Account observations. For the occupied, claimed shape, three source reads
+each submitted position, Account home, Account, claim home and claim statements. Four
+summary observations submitted the same set without a separate position. The
+[Account owner](../../../services/kernel/src/access/account-discovery-contract.md)
+can transport those facts in one statement per snapshot. This cuts `3 × 5 + 4 × 4 = 31`
+submissions to seven per applicable request. It leaves transaction control, foreign owners,
+both evidence collections and their deadlines in place. Keep the original query count
+for all other traffic. On this fixed cohort the predicted saving is 10,392 submissions.
+It excludes the different identity mapping change above.
+
+Check the full two-page visit, including account-only and mixed ID ordering. Confirm
+at least two real source homes before crediting a paired mapping. Price the three source
+and four summary snapshots individually. Reject missing owner evidence on absent Accounts,
+stale or cross-Account handles, changed ordering or disclosure, wider native reads,
+missing cost charges or slower complete visits. The later 72-Subject run has a different
+population, so its ID pages cannot confirm the prediction.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
@@ -511,11 +984,12 @@ keeps the reader until the last live reference is gone. Retain separate cursor s
 limits, replay, coverage, current authorization and withdrawals on every visit. Never infer a
 common cut from a shared title, Realm, query or time interval alone.
 
-The [mixed placement floor](shared-subject-journeys.md#placement-rejection) alone rejects the current
-ten-billion-object layout on a nominal 1 TiB. Even a 20% free-space reserve would leave just 87.96
-bytes per logical object at that population, before secondary indexes, both search copies, payloads
-and maintenance. The fixed fields already require 208.04. Neither the warm model nor the 1B and
-3B lower bounds establish any physical deployment result.
+The [physical placement model](shared-placement.md) rejects the 3B and 10B mixed layouts
+on one nominal TiB. At 10B a 20% reserve leaves 87.96 bytes per logical object. Fixed
+fields already require 208.04. At 1B, preserving the single-label inventory and the
+other primary keys leaves at most 663.39 bytes per Book erasure pair. The measured
+sample cost 958.03. Price the active inventory, history, two search projections and peak
+rebuild together. The 1B replacement still needs physical evidence.
 
 ## Decisions to verify
 
@@ -542,6 +1016,8 @@ Run from the repository root with standard Python 3.11 or later. The tools are o
 cd docs/development/performance/models
 python3 -B shared_demand.py
 python3 -B discovery_scope.py
+python3 -B proof_pressure.py
+python3 -B proof_pressure.py --reversal
 python3 -B offer_screen.py
 python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000

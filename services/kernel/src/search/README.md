@@ -380,6 +380,12 @@ generation with exactly its configured kinds, the immutable mixed mapping/compar
 The native [Source binding](../semantic/public-filter-source-binding.ts) checks the original population and current
 whole-query disclosure, including excluded rows, order and counts. Missing owner composition returns readiness.
 
+During factory retirement, consumers on one pool [limit simultaneous observation closes](observation-retirement.ts)
+to the configured pool width. An observation waits outside checkout under the original absolute deadline.
+The limit covers the entire operation, including the shared reader lock and terminal settlement. Every
+observation still owes its own admission fence and custody decision. The factory waits for all attempts
+and reports failures in ownership order. A failed close leaves its durable obligation intact.
+
 [discovery-documents.ts](discovery-documents.ts) constructs bounded actions from an already authorized source
 snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
 current released kind together with retained `discovery_copy` kinds for the same ID: the matching kind indexes at
@@ -438,7 +444,8 @@ is used only by the page factory, bound through the existing kernel Access compo
 `stepRetainedObservationErasure(pool, {partition,registration,observation,incarnation}, search, context)`
 is the native finite cleanup primitive for inventory-located observations. It validates the original retained
 UUID, closes observation admission, yields while a use lease remains, then removes one lease, PIT or execution
-per step. PIT removal requires its exact native successful receipt; missing configuration or ambiguous cleanup
+per step. A shared PIT can transfer custody to another inventoried member on the exact same target.
+Only the last member removes the PIT. It needs the exact native receipt. Missing configuration or ambiguous cleanup
 retains custody. Prepared generations enter `erasing` before their duplicate payload is scrubbed, preventing
 late recapture of that immutable generation. The observation's own payload is removed child-first, including retained repair effects and page intents
 before their execution parent. Reusable
@@ -2191,6 +2198,12 @@ Confidential continuations retain actual observation, execution/consumed and roo
 existing principal/query/language and generation/comparator guards. Public kind
 metadata carries no inferred counts. Aggregate facets retain readiness until their native aggregate proof exists.
 
+Ordinary mixed PIT serving checks the sole public alias, physical name, UUID, incarnation and
+calendar format in one filtered index response per checkpoint. The target set stays complete
+even for an empty alias descriptor because each physical target still contributes its UUID.
+Every check makes a fresh request. No earlier result is evidence for a later page or seal.
+Repair, Book publication checks, historical reads and generation transitions keep their own protocols.
+
 ### Request handle disclosure and Cost
 
 - Touches: the existing shared consumer's capture, raw-window traversal and native final Source observation;
@@ -2295,6 +2308,42 @@ custody before moving the durable Book pointer. The new copy must be ready or ac
 can renew its proof for that same allocation. The opt-in finalization trace also observes the candidate before the
 shared alias moves and on recovery of an observed alias move.
 
+Only the [background Book population](discovery-candidate-coverage.ts) requests
+`populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
+name-order and physical `name_sort` dependencies alongside type, text, ID, keyword and word
+count. A visitor's relevance query still requests its own narrow set. On the active mixed
+allocation a name-ordered Home or Kind page can use an original only after the ordinary
+[domain and coverage proof](../../db/semantic/schema.sql) confirms its release, registered
+kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
+the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
+verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
+keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
+
+Ordinary mixed Discovery can share a **physical reader** for independent public pages. Only a
+fresh, funded claim on an eligible single-primary target can request this. Book ranking, published
+Home readers, repair, preparation and withdrawal have their own custody. Search still resolves the
+physical target and incarnation before and after admission. The original and the borrowing pages
+retain separate observations, predicates, cutoffs, positions, authority and execution budgets.
+
+The [native comparison](../../db/search/opensearch/book-rank-receiver/src/DiscoveryPitLease.java)
+requires the stored locator, native session, concrete index UUID, live local allocation, primary
+term and the exact external Lucene reader acquired inside the new request. A pending idle refresh,
+replica, different reader or unsupported allocation cannot establish equality. Only an explicit
+negative reply permits a new opening after a probe. An ambiguous comparison grants no membership.
+Successful comparison renews native keep-alive. Every logical member still expires 300 seconds
+from its own conservative dispatch time. A search response must identify the identical PIT and
+one complete shard. No successor spelling can acquire ownership outside that group.
+
+The [membership statements](discovery-reader-lease.ts) reserve a donor with a durable, expiring
+reference. Retention validates that reference against the original observation, open state and
+locator in the same transaction that enrolls the member. First-window handoff schedules its claim
+for its own deadline. The latest unspent execution owns continuation. A consumed position requires
+restart and cannot close the winner. Search closes admission before draining references, serializes
+transfer by locator digest and rechecks ownership in a fresh snapshot. A transferred row records
+only the change in responsibility. The final owner retains the deletion duty until the engine
+acknowledges that exact locator. Account erasure walks every registration under the
+[retained target directory](erasure.ts) and rechecks its revision before completion.
+
 Book readers use that pointer and the original mixed ranking corpus. Native START and FINAL preserve the
 existing Source, authorization and disclosure checks. A non-global copy can attach only the exact named Book
 parent for a qualifying compound capture. While Book still selects its predecessor, that copy remains in the
@@ -2302,6 +2351,20 @@ ordinary relay and erasure custody and is excluded from physical retirement. Ret
 under physical custody before deletion. A continuation can resume on its own copy while the shared alias changes.
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
+
+After grace, [Discovery retirement](runner.ts) holds the physical writer lock through confirmation
+of removal and one ordered 100-key locator page. It locks the matching, still unbound retiring row
+for the statement. A busy row yields no progress. A page free of Accounts uses one keyed delete.
+A page with an Account keeps the ordered per-key erasure protocol outside the physical lock.
+Retirement still needs a new empty observation and a final transaction that proves no copies remain.
+
+Only default timer turns with one active and one retiring generation may start additional full
+pages, up to 24 pages within a 100 ms dispatch window. Every page reacquires the lock, verifies
+the allocation, Book binding and physical identity, and releases its connection. Stop on pause,
+changed eligibility, an Account, an incomplete page or the enclosing deadline. Explicit refresh,
+custom timers, concurrent retirements and rebuilds retain one page per turn.
+[Placement and catch-up costs](../../../../docs/development/performance/shared-placement.md#locality-and-catch-up)
+remain conditional on current foreground load and the mix of locators.
 
 Identical anonymous first pages can share an ordinary complete Book rank. The group queues one native dispatch.
 Followers waiting for that permit reserve positions under the normal and shared waiting limits. Dispatch releases
@@ -2967,6 +3030,26 @@ omitted, and incomplete or unavailable producer evidence stays at readiness. Cre
 older generations and without `discovery-v1`.
 Creator name, merge and concealment changes re-project every indexed work that cites the creator,
 in any partition; an activated release re-projects works with stale release stamps.
+
+For a single creator chunk or one stale-release lookup that fills the first
+500-hit page, `credit-dependent-run.ts` retains addresses by home in the
+strict ascending identity order supplied by the index. Reject a repeated,
+misrouted or malformed address. No projection starts before the last page
+and the local read have completed. The origin's local keys take precedence.
+Project at most 256 Semantic addresses together, followed by Accounts on
+the origin. Other homes keep first-seen order and their own position floor.
+Re-read all ordinary projection evidence before writing. Separate walks
+can overlap and still require the ordinary union. Failure leaves the relay
+position pending for an independent walk.
+
+Retain one validated UUID string per address and one group per nonempty
+home and kind. Each tagged address is validated before grouping. A local key
+suppresses its exact kind and UUID only. At `D` addresses over `H` homes and
+`K` kinds, charge `D` UUIDs, up to `min(D, H × K)` groups, the home directory,
+the 500-hit page, local prefix and writer work. These are logical counts.
+The [memory comparison](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
+shows why representation matters. The retained set still grows with fanout.
+Cross-page snapshot consistency remains open.
 
 Decision: facets and kind refinements preserve credited name text and same-credit qualifiers in generation, cursor
 and query bindings. Facet preparation evaluates the complete nested predicate in its retained PIT, then verifies the

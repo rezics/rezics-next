@@ -1,0 +1,9 @@
+surface,arm,scope,phase,complete,offered,unissued,unfinished,failed,correct,timely,priced,paired,identical,changed,p50_ms,p95_ms,p99_ms,sql,combined,custody,receiver,late_sql,outside_sql,cpu_ms,sql_p50,cpu_p50_ms,signed_ms,paired_p50_ms,paired_sql,faster
+page,combined,global,accepted,0,8,0,0,0,8,2,8,8,0,0,135.799,208.967,208.967,2116,0,0,40,0,0,926.017,225,110.184,-515.65,-7.074,-16,5
+page,combined,global,selected,0,8,0,0,2,6,4,8,6,0,8,89.116,,,2153,0,0,46,0,0,601.27,227,56.649,-88.885,1.764,-14,2
+page,combined,realm,accepted,0,64,0,0,1,63,0,64,63,63,0,188.432,279.441,,31927,640,1344,1092,0,0,7667.225,452,111.496,-80.886,-3.791,-2511,37
+page,combined,realm,selected,0,64,0,0,0,64,0,64,64,64,48,185.872,242.823,280.49,32004,640,1344,1088,0,0,6380.337,443,99.891,-158.716,-0.76,-2568,32
+page,reference,global,accepted,0,8,0,0,0,8,2,8,8,0,0,123.695,744.83,744.83,2132,0,0,40,0,0,1526.47,241,97.663,515.65,6.998,16,3
+page,reference,global,selected,0,8,0,0,1,7,3,8,6,0,8,117.322,,,2159,0,0,48,0,0,533.996,241,61.458,88.885,-2.998,14,4
+page,reference,realm,accepted,0,64,0,0,0,64,0,64,63,63,0,194.806,267.626,298.198,34466,0,1344,1088,0,0,7550.868,480,109.653,80.886,3.791,2511,26
+page,reference,realm,selected,0,64,0,0,0,64,0,64,64,64,48,189.668,264.957,278.221,34572,0,1344,1088,0,0,6557.02,484,96.42,158.716,-1.21,2568,32
