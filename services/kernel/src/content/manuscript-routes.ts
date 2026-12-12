@@ -9,7 +9,15 @@ import type { AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { verifiedBearerExpiry } from './access-port.ts';
 import { DocumentTooLargeError, InvalidDocumentError, MAX_DOCUMENT_BYTES } from './document.ts';
-import { commandContext, failures, headers, operation, responseHeaders } from './hosted-chapter-http.ts';
+import {
+  commandContext,
+  failures,
+  headers,
+  operation,
+  params,
+  readDetail,
+  responseHeaders,
+} from './hosted-chapter-http.ts';
 import type { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import { HostedDocumentTargetSchema } from './hosted-chapters-schemas.ts';
@@ -19,6 +27,7 @@ import {
   reviseManuscriptDocument,
   setManuscriptVisibility,
 } from './manuscript-commands.ts';
+import { readPublicManuscriptOpening } from './manuscript-disclosure.ts';
 import { listManuscriptPage, readManuscriptDocument } from './manuscript-reads.ts';
 import {
   ManuscriptCatalogueParams,
@@ -29,6 +38,7 @@ import {
   ManuscriptSelectionSchema,
   ManuscriptViewSchema,
   ManuscriptVisibilitySchema,
+  PublicManuscriptOpeningSchema,
 } from './manuscript-schemas.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import type { AnchoredPosition } from './model.ts';
@@ -105,6 +115,31 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
   const pageQuery = strictContentSchema(ManuscriptPageQuerySchema);
   const page = withHeaders(strictContentSchema(ManuscriptPageSchema), responseHeaders);
   return app
+    .get(
+      '/v1/hostedCatalogues/:id/opening',
+      {
+        params: params(),
+        query: noQuery,
+        response: { 200: withHeaders(strictContentSchema(PublicManuscriptOpeningSchema), responseHeaders), ...failures() },
+        detail: {
+          'x-exposure': 'public',
+          'x-resource-types': ['content.manuscript'],
+          'x-action': 'manuscript:read',
+          'x-private-response': true,
+          security: readDetail.security,
+          operationId: 'hosted_catalogue.opening',
+        },
+      },
+      async ({ params: { id }, request, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (new URL(request.url).searchParams.size) throw new ProblemError('invalid_request');
+        const result = await operation(() =>
+          admission.run('normal', job, () => readPublicManuscriptOpening(deps, id, { actor, deadline: job.deadline })),
+        );
+        session.record(sessionPosition(result.anchor));
+        return result.value;
+      },
+    )
     .post(
       '/v1/manuscripts',
       {
