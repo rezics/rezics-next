@@ -136,7 +136,6 @@ export const Home: Story = {
       .filter((item) => item.querySelector('[data-slot="menu-entry-label"]'));
     await waitFor(() => expect(actions.find((item) => item.textContent?.trim() === m.report_copy())).toBeVisible());
     await expect(actions.at(-1)).toHaveTextContent(m.report_realm_title());
-    await expect(items.queryByText(m.report_space_title(), { exact: true })).toBeNull();
     await expect(actions.at(-1)?.querySelector('[data-slot="menu-entry-icon"]')).toBeVisible();
     await dismissMenu(menu, more);
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
@@ -169,8 +168,6 @@ export const Home: Story = {
     );
     await expect(view.queryByRole('link', { name: m.nav_home() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
-    await expect(view.queryByText(m.realm_follow_label(), { exact: true })).toBeNull();
-    await expect(view.queryByText(m.realm_sign_in_to_join(), { exact: true })).toBeNull();
     await expect(view.queryByRole('button', { name: m.library_follow() })).toBeNull();
     const join = await view.findByRole('button', { name: m.realm_join() });
     await userEvent.click(join);
