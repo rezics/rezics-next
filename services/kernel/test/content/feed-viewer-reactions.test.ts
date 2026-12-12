@@ -8,7 +8,7 @@ test('only thread and post votes are writable across the retained reaction vocab
   expect(ENABLED_CONTENT_VOTES).toEqual(['upvote', 'downvote']);
   for (const target of ['thread', 'post', 'subject'] as const) {
     expect(REACTION_KINDS.filter((kind) => isReactionSetEnabled(target, kind))).toEqual(
-      target === 'subject' ? [] : ENABLED_CONTENT_VOTES,
+      target === 'subject' ? [] : [...ENABLED_CONTENT_VOTES],
     );
   }
 });
