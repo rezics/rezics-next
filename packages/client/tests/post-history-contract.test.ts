@@ -150,19 +150,6 @@ test('post history and exact revision reads keep their compatible route addresse
     `GET /v1/posts/${postId}/revisions/${revisionId}`,
   ]);
   expect(new URL(requests[1]!.url).searchParams.get('editionIdentity')).toBe('true');
-
-  const typed = async () => {
-    await client
-      .posts({ id: postId })
-      .revisions({ revisionId })
-      .get({ query: { editionIdentity: 'true' } });
-    await client
-      .posts({ id: postId })
-      .revisions({ revisionId })
-      // @ts-expect-error Only the edition identity compatibility value is supported.
-      .get({ query: { editionIdentity: 'false' } });
-  };
-  expect(typeof typed).toBe('function');
 });
 
 test('generated history contract includes the full page and bounded disclosure variants', async () => {

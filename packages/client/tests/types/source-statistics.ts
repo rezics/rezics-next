@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import type { Assert, Equal } from './assert.ts';
 import type {
   Kernel,
   SourceStatistic,
@@ -8,12 +8,10 @@ import type {
   SourceStatisticListResponse,
   SourceStatisticWriteInput,
   SourceStatisticWriteResult,
-} from '../src/index.ts';
+} from '../../src/index.ts';
 
 type Mounted = Kernel['~Routes']['v1']['subjects'][':id']['source-statistics'];
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-type Assert<T extends true> = T;
-const routes: Assert<
+export type Routes = Assert<
   Equal<
     [
       SourceStatisticListResponse,
@@ -32,11 +30,7 @@ const routes: Assert<
       Mounted[':source']['$clear']['post']['response'][204],
     ]
   >
-> = true;
-const figures: Assert<
+>;
+export type Figures = Assert<
   Equal<[SourceStatistic['source'], SourceStatisticFigures['schemaVersion']], ['vndb' | 'bangumi', 1]>
-> = true;
-
-test('source statistic aliases follow the mounted API declaration', () => {
-  expect([routes, figures]).toEqual([true, true]);
-});
+>;
