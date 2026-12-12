@@ -649,16 +649,15 @@ replacement index and shards removed its localized URL family and retained the o
 timestamps. Source, remote cleanup, transport reaping and frozen checkout removal were verified. A reachable
 live deployment remains necessary for public qualification.
 
-### CI-HOME-01 · Restore an older Following window on a cold return · P1
+### CI-HOME-01 · Restore an older Following window on a cold return · verified
 
-Home Web published `4cbcbe930d1f5` in `b2b8beb7751cc`. With the browser session unresolved, Home
-keeps the prior Following selection and withholds private rows. When the same reader is admitted, it fetches the
-exact older window, and confirmed sign-out clears that selection. The mounted Home suite passed nine cases and
-1,027 assertions, including the exact older row and cursor.
-`444aed3aa6892` binds the cold return to the original reader. `7141bebd9ccda` updated Realm selectors.
-The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) stopped during
-preparation on the earlier attempts. Physical Back and the later reader-isolation cases remain
-unverified. W12 Continue and account chronology are separate outcomes.
+The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) passed on
+`1502678032df0` in managed run A `mxka8qk1-9b970de0`. It visited the exact older item link as a
+document navigation, then used browser Back. A new document, HTTP 200 and `back_forward` confirmed
+the cold return. Home kept the history key and descriptor without exposing private rows or requesting
+Following while the session was unresolved. The original reader recovered the same cursor and item.
+After sign-out and a reader change, Home showed neither private rows nor requests for the prior window.
+W12 Continue and account chronology remain separate outcomes.
 
 ### CI-LIBRARY-PROGRESS-BACK · Return to the selected reading record · routed verified
 
