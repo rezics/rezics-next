@@ -224,15 +224,15 @@ test('own-contribution family preserves independent panels, exact recovery and r
     );
     expect(host.textContent).not.toContain(m.contribution_withdraw());
     expect(host.textContent).not.toContain(m.ctxw_actions_unavailable());
-    // A tombstone alone cannot establish recovery. Settings already owns the list and deadline.
-    for (const mode of ['unavailable', 'no-restore', 'eligible', 'settings'] as const) {
+    // A tombstone alone cannot establish recovery. The directory must never link back to itself.
+    for (const mode of ['unavailable', 'no-restore', 'eligible', 'directory'] as const) {
       const before = initialReads;
       await render(
         <ContributionLifecycle
           key={mode}
           address={first.address}
           locale="de"
-          restoreOnly={mode === 'settings'}
+          restoreOnly={mode === 'directory'}
           transport={initial}
           onClear={() => {}}
         />,
@@ -253,15 +253,16 @@ test('own-contribution family preserves independent panels, exact recovery and r
       expect(host.textContent).toContain(m.contribution_tombstone({}, de));
       const link = host.querySelector('a');
       if (mode === 'eligible') {
-        expect(link?.getAttribute('href')).toBe('/de/settings#account');
-        expect(link?.textContent).toBe(m.rwproposallife_settings({}, de));
-        expect(host.textContent).toContain(m.proposal_recovery_find({}, de));
+        expect(link?.getAttribute('href')).toBe('/de/my/withdrawn-proposals');
+        expect(link?.textContent).toBe(m.proposal_recovery_find({}, de));
+        expect(host.textContent).toContain(m.rwlifecyclepath_match({}, de));
         expect(host.querySelector('details code')?.textContent).toBe(first.address.candidate);
       } else {
         expect(link).toBeNull();
+        expect(host.textContent).not.toContain(m.rwlifecyclepath_match({}, de));
         expect(host.textContent).not.toContain(first.address.candidate);
       }
-      if (mode === 'settings') expect(button(host, m.contribution_restore({}, de)).disabled).toBe(false);
+      if (mode === 'directory') expect(button(host, m.contribution_restore({}, de)).disabled).toBe(false);
     }
     expect(initialEffects).toBe(0);
     await render(pair());
@@ -314,6 +315,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     });
     expect(panel('first').querySelector('[role="alert"]')?.textContent).toBe(m.contribution_unavailable());
     expect(panel('first').textContent).not.toContain(m.contribution_deleted());
+    expect(panel('first').querySelector('a')).toBeNull();
     expect(panel('first').textContent).not.toContain(m.contribution_refresh());
     expect(panel('first').querySelector('[data-private]')).not.toBeNull();
     expect(cleared.size).toBe(0);
@@ -337,6 +339,9 @@ test('own-contribution family preserves independent panels, exact recovery and r
       m.contribution_tombstone(),
     ]);
     const beforeRestore = first.calls.length;
+    expect(panel('first').querySelector('a')?.getAttribute('href')).toBe('/en/my/withdrawn-proposals');
+    expect(panel('first').querySelector('details code')?.textContent).toBe(first.address.candidate);
+    expect(panel('second').querySelector('a')).toBeNull();
     await click(button(panel('first'), m.contribution_restore()));
     await until(() => !!dialog());
     expect(dialog().textContent).toContain(m.contribution_confirm_restore());
@@ -664,6 +669,8 @@ test('own-contribution family preserves independent panels, exact recovery and r
       await until(() => panel(scenario).textContent!.includes(copy));
       expect(panel(scenario).querySelector('[role="alert"]')?.textContent).toBe(copy);
       expect(panel(scenario).textContent).not.toContain(m.contribution_retry());
+      expect(panel(scenario).querySelector('a')).toBeNull();
+      expect(panel(scenario).textContent).not.toContain(m.rwlifecyclepath_match());
       if (scenario === 'invalid') {
         expect(panel(scenario).querySelector('[data-private]')).not.toBeNull();
         expect(button(panel(scenario), m.contribution_withdraw()).disabled).toBe(false);
