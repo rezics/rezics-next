@@ -7,6 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/session-source';
 import type { Days } from './activity';
 import type { Result, Scope } from './contract';
+import { useRecordVisit } from './navigation';
 import { loadInsights } from './server';
 import { InsightsView } from './view';
 import { observeInsights, sameInsightsSource } from './visit';
@@ -19,21 +20,24 @@ export function InsightsPage(props: Props) {
   const source = readerSessionSource(client);
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const admitted = source.read()?.state === 'signed-in';
-  const identity = JSON.stringify([privateReaderSessionSource(client).id, revision, getLocale(), props.scope]);
+  const session = privateReaderSessionSource(client);
+  const reader = JSON.stringify([session.id, session.snapshot(), revision, getLocale()]);
+  const identity = JSON.stringify([reader, props.scope]);
   return admitted ? (
-    <Visit key={identity} {...props} />
+    <Visit key={identity} {...props} reader={reader} />
   ) : (
     <InsightsView {...props} busy={false} result={{ kind: 'denied' }} onRead={() => {}} />
   );
 }
 
-function Visit({ scope, days, onDays }: Props) {
+function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const locale = getLocale();
   const [request, setRequest] = useState({ scope });
   const [state, setState] = useState<{ request: typeof request; result: Result }>();
   const busy = state?.request !== request;
+  const visit = useRecordVisit(reader, days, state?.result ?? null);
   useLoadingFeedback(busy, state ? 'activity' : 'cover');
 
   useEffect(() => {
@@ -76,6 +80,7 @@ function Visit({ scope, days, onDays }: Props) {
 
   return (
     <InsightsView
+      visit={visit}
       scope={request.scope}
       days={days}
       onDays={onDays}

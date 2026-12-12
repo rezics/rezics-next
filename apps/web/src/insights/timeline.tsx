@@ -46,7 +46,9 @@ type Props = {
 
 export function Timeline({ days, peak, book, partial, selected, onSelect, listId }: Props) {
   const titleId = useId();
-  const [focus, setFocus] = useState(() => days.find((day) => day.events.length)?.from ?? days[0]!.from);
+  const [focus, setFocus] = useState(
+    () => selected?.from ?? days.find((day) => day.events.length)?.from ?? days[0]!.from,
+  );
   const locale = getLocale();
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });

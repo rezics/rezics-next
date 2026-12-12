@@ -176,3 +176,40 @@ test('a known change with an unclassified outline preserves its date, link and u
   expect(page).toContain(m.rw_studio_overview());
   expect(page).not.toContain('≥1');
 });
+
+test('a returning Studio day follows UTC rollover and shows only freshly disclosed revisions for that date', () => {
+  const day = Date.parse('2026-12-05T00:00:00Z');
+  const other = '01934567-80ac-7e78-9161-000000000113';
+  const page = renderToStaticMarkup(
+    <InsightsView
+      scope={{ kind: 'book', id }}
+      days="7"
+      busy={false}
+      onDays={() => {}}
+      onRead={() => {}}
+      visit={{
+        root: { current: null },
+        selection: { range: 'current', day, action: 'publication:' + report },
+        open() {},
+        back() {},
+      }}
+      result={{
+        kind: 'book',
+        id,
+        title: 'Workshop notes',
+        observedAt: '2026-12-13T00:01:00Z',
+        more: true,
+        changes: [
+          { id: other, change: 'release', createdAt: '2026-12-11T09:00:00Z' },
+          { id: report, change: 'unclassified', createdAt: '2026-12-05T09:00:00Z' },
+        ],
+      }}
+    />,
+  );
+  expect(page).toContain(dates({ from: day, until: day + 86_400_000 }) + ' · UTC');
+  expect(page).toContain('revisionId=' + report);
+  expect(page).not.toContain('revisionId=' + other);
+  expect(page).toContain(m.rw_insights_unknown());
+  expect(page).toContain(m.rw_insights_partial());
+  expect(page).toContain(m.rw_insights_unclassified());
+});
