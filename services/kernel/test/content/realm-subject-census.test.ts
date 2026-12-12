@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { createBoard } from '../../src/content/board-create.ts';
 import { createThread, createPost } from '../../src/content/commands.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
@@ -50,43 +49,29 @@ test.serial(
       idempotencyKey: crypto.randomUUID(),
       requestId: crypto.randomUUID(),
     });
-    const board = await world.directBoard(world.conceptId);
-    const reviewConcept = await world.subject('skos:Concept', world.schemeId);
-    const reviews = await createBoard(
-      dependencies,
-      actor,
-      {
-        realmId: world.realm.realmId,
-        conceptId: reviewConcept,
-        title: 'Reviews',
-        visibility: 'published',
-        purpose: 'reviews',
-      },
-      context(),
-    );
     const first = await world.subject('skos:Concept', world.schemeId);
     const second = await world.subject('skos:Concept', world.schemeId);
     const replyOnly = await world.subject('skos:Concept', world.schemeId);
-    async function thread(boardId: string, kind: 'discussion' | 'review', subjectIds: string[]) {
+    async function thread(kind: 'discussion' | 'review', subjectIds: string[]) {
       return (
         await createThread(
           dependencies,
           actor,
           {
-            boardId,
+            placeId: world.realm.realmId,
             kind,
             title: 'Native structural provenance',
             body: fromPlainText('An opening.'),
             licence: 'MIT',
             visibility: 'published',
-            subjectIds,
+            ...(kind === 'review' ? { subjectId: subjectIds[0]! } : { subjectIds }),
           },
           context(),
         )
       ).value;
     }
-    const discussion = await thread(board.value.boardId, 'discussion', [first, second]);
-    const review = await thread(reviews.value.boardId, 'review', [first]);
+    const discussion = await thread('discussion', [first, second]);
+    const review = await thread('review', [first]);
     await createPost(
       dependencies,
       actor,

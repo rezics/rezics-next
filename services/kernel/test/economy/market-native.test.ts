@@ -453,7 +453,7 @@ test('a retained test trade replays its original protected allocation through wo
   );
   expect(expiry.rowCount).toBe(1);
   await f.balance(buyerId, '60', '60', '0');
-  const retained = { kind: 'ok', value: { tradeId } };
+  const retained = { kind: 'ok' as const, value: { tradeId } };
   expect(await Promise.all([runtime.market.retainTrade(input), runtime.market.retainTrade(input)])).toEqual([
     retained,
     retained,

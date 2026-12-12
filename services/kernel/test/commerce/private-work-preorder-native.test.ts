@@ -305,7 +305,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     if (!settlement.changed) throw new Error('Expected the original paid settlement command receipt');
     const firstPaid = { firstPaidAt: paid.observedAt, transactionId: settlement.transactionId };
     expect(await readFirstPaid()).toEqual(firstPaid);
-    const confirmed = { ...firstPaid, disposition: { state: 'confirmed', observedAt: paid.observedAt } };
+    const confirmed = { ...firstPaid, disposition: { state: 'confirmed' as const, observedAt: paid.observedAt } };
     expect(await readPaidDisposition()).toEqual(confirmed);
     const supportContext = { pool, deadline: deadlineFor(8_000) };
     const supportTime = await readNativeAccessTime(supportContext);
@@ -587,11 +587,11 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(await read(translation, 'fr')).toBeNull();
     expect(await read(later, 'ja')).toBeNull();
 
-    const boardPartition = partitionOf(routeOf(native.board.id)!);
+    const placePartition = partitionOf(routeOf(native.realm.realmId)!);
     const sourceKey = Array.from({ length: 16 }, key).find(
-      (candidate) => partitionOf(threadTarget(system.routeKey, sellerAccountId, candidate).route) !== boardPartition,
+      (candidate) => partitionOf(threadTarget(system.routeKey, sellerAccountId, candidate).route) !== placePartition,
     );
-    if (!sourceKey) throw new Error('Could not choose a chapter in a separate partition from its Board');
+    if (!sourceKey) throw new Error('Could not choose a chapter in a separate partition from its publication place');
     const sourceCreation = await native.call(
       'POST',
       '/v1/threads',
@@ -600,7 +600,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
         body: fromPlainText('Previously purchased chapter'),
         licence: 'CC0-1.0',
         subjectIds: [workId],
-        boardId: native.board.id,
+        placeId: native.realm.realmId,
         visibility: 'published',
       },
       { key: sourceKey },
@@ -608,7 +608,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(sourceCreation.status).toBe(201);
     const sourceTarget = fixture.target(sourceCreation.value.thread);
     const sourcePostId = sourceTarget.postId;
-    expect(partitionOf(routeOf(sourcePostId)!)).not.toBe(boardPartition);
+    expect(partitionOf(routeOf(sourcePostId)!)).not.toBe(placePartition);
     await seedGovernanceAuthority(pool, routeOf(sourcePostId)!, sourcePostId, sellerAccountId, ['post:sell']);
     const sourceOffer = (
       await write(() =>

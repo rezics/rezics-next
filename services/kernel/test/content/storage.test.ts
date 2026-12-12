@@ -10,7 +10,7 @@ const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 afterAll(() => pool.end());
 const route = 0x1234;
 const author = newId(0x5678);
-const board = newId(0x9abc);
+let board: string;
 const subject = newId(0xdef0);
 const transaction = randomUUID();
 const bytes = (text: string) =>
@@ -27,12 +27,10 @@ async function fixture(work: (client: pg.PoolClient) => Promise<void>): Promise<
   const client = await pool.connect();
   await client.query('BEGIN');
   try {
-    // The board, account and subject references need no rows in another module.
-    await client.query(
-      `INSERT INTO content.board (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, 'Books', 'published', 1, $4)`,
-      [0x9abc, board, subject, transaction],
+    const policy = await client.query<{ board_id: string }>(
+      "SELECT board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='discussion'",
     );
+    board = policy.rows[0]!.board_id;
     await work(client);
     await client.query('SET CONSTRAINTS ALL IMMEDIATE');
   } finally {
@@ -57,7 +55,6 @@ async function thread(client: pg.PoolClient, thread_id = newId(route)) {
     author_account_id: author,
     board_id: board,
     publication_place_id: '00000000-0000-8000-8000-000000000000',
-    publication_audience_id: board,
     title: 'Kokoro',
     visibility: 'published',
     security_revision: 1,

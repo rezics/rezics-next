@@ -4,6 +4,7 @@ import {
   SPATIAL_POSITION_LIMIT,
   SpatialGeometryError,
   type SpatialFrameDefinition,
+  type SpatialGeometry,
   validateSpatialFrameDefinition,
   validateSpatialSelector,
 } from '../../src/geo/spatial-geometry.ts';
@@ -25,15 +26,15 @@ const cartesian = {
   unit: 'blocks',
 } as const satisfies SpatialFrameDefinition;
 
-const point = { type: 'Point', coordinates: [121.4917890434, 31.23809878432] } as const;
-const exterior = [
+const point: SpatialGeometry = { type: 'Point', coordinates: [121.4917890434, 31.23809878432] };
+const exterior: [number, number][] = [
   [0, 0],
   [10, 0],
   [10, 10],
   [0, 10],
   [0, 0],
 ];
-const hole = [
+const hole: [number, number][] = [
   [1, 1],
   [1, 2],
   [2, 2],
@@ -82,7 +83,7 @@ describe('spatial selectors', () => {
         validateSpatialSelector(earth, { geometry: { type: 'Point', coordinates }, uncertainty: null }),
       ).toThrow(SpatialGeometryError);
     }
-    const coordinates = [321, -512, 42];
+    const coordinates: [number, number, number] = [321, -512, 42];
     const threeDimensions = { ...cartesian, dimensions: 3 } as const;
     expect(
       validateSpatialSelector(threeDimensions, {
@@ -102,19 +103,19 @@ describe('spatial selectors', () => {
   });
 
   test('validates point sets, paths, polygon rings and multipart geometries', () => {
-    const crossing = [
+    const crossing: [number, number][] = [
       [170, 45],
       [-170, 45],
     ];
-    const east = [
+    const east: [number, number][] = [
       [170, 45],
       [180, 45],
     ];
-    const west = [
+    const west: [number, number][] = [
       [-180, 45],
       [-170, 45],
     ];
-    const shapes = [
+    const shapes: SpatialGeometry[] = [
       {
         type: 'MultiPoint',
         coordinates: [
@@ -209,8 +210,8 @@ describe('spatial selectors', () => {
   });
 
   test('bounds the combined number of points across multi-part components', () => {
-    const line = Array.from({ length: SPATIAL_POSITION_LIMIT / 2 }, (_, index) => [index, 0]);
-    const geometry = { type: 'MultiLineString', coordinates: [line, line] };
+    const line: [number, number][] = Array.from({ length: SPATIAL_POSITION_LIMIT / 2 }, (_, index) => [index, 0]);
+    const geometry: SpatialGeometry = { type: 'MultiLineString', coordinates: [line, line] };
     expect(validateSpatialSelector(cartesian, { geometry, uncertainty: null }).geometry).toEqual(geometry);
     expect(() =>
       validateSpatialSelector(cartesian, {

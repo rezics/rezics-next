@@ -41,6 +41,7 @@ export async function exerciseSubjectWatches(
     if (viewer) expect(result.response.headers.get('cache-control')).toBe('private, no-store');
     const items = result.value!.threads as readonly SubjectThreadCardEntry[];
     for (const { card } of items) {
+      if (card.watch.state === 'withheld') throw new Error('Public subject thread watch was withheld');
       expect(card.currentness.watch).toBe(card.watch.state);
       expect(card.currentness.source).toBe('current');
       expect(card.presentation.state).toBe('current');
@@ -48,14 +49,14 @@ export async function exerciseSubjectWatches(
     return items;
   };
   const verify = (items: readonly SubjectThreadCardEntry[], ids: readonly string[], own?: string) => {
-    expect(items.map(({ id }) => id)).toEqual(ids);
+    expect(items.map(({ id }) => id)).toEqual([...ids]);
     for (const { id, card } of items)
       expect(card.watch).toEqual(
         own === undefined ? { state: 'sign_in_required' } : { state: 'current', watching: id === own },
       );
   };
   const unavailable = (items: readonly SubjectThreadCardEntry[], original: readonly SubjectThreadCardEntry[]) => {
-    expect(items.map(({ id }) => id)).toEqual(ordered);
+    expect(items.map(({ id }) => id)).toEqual([...ordered]);
     expect(items.map(({ firstPost }) => firstPost)).toEqual(original.map(({ firstPost }) => firstPost));
     for (const { card } of items) expect(card.watch).toEqual({ state: 'unavailable', retryable: true });
   };

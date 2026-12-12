@@ -79,7 +79,7 @@ async function fixture() {
     amount: number;
     paid: boolean;
     post?: object;
-    workBuyout?: WorkBuyoutTerms;
+    workBuyout?: WorkBuyoutTerms | null;
     creatorAccountId?: string;
   }) {
     const account = input.buyer ?? buyer;
@@ -239,7 +239,7 @@ test('same-route foreign buyer and stale source revisions fail closed without pa
   const second = await f.chapter();
   const quote = f.quote(first, second);
   const foreign = await f.destination(quote, { buyer: newId(buyerRoute) });
-  const ordinary = await f.destination(quote, { workBuyout: undefined });
+  const ordinary = await f.destination(quote, { workBuyout: null });
   const foreignSeller = await f.destination(quote, { creatorAccountId: newId(119) });
   const terms = {
     kind: 'work-buyout-v1',

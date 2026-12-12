@@ -21,7 +21,6 @@ test('Realm Thread tags require their exact gate and count only current public o
     };
     expect((await world.call('GET', path)).value.code).toBe('platform_closed');
     await world.checked('POST', '/v1/grants', grant);
-    const { boardId } = (await world.directBoard(world.conceptId)).value;
     const nonConcepts: string[] = [];
     for (let index = 0; index < 9; index++) nonConcepts.push(await world.subject('wd:Q95074'));
     const tag = await world.subject('skos:Concept', world.schemeId);
@@ -34,7 +33,7 @@ test('Realm Thread tags require their exact gate and count only current public o
     const publish = async (title: string, subjectIds: string[], visibility: 'published' | 'protected') => {
       const { thread } = await world.checked('POST', '/v1/threads', {
         title,
-        boardId,
+        placeId: world.realm.realmId,
         visibility,
         subjectIds,
         body: fromPlainText(title),

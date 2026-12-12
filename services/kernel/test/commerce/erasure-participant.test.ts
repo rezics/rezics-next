@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands, GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { readErasureStatus, resolveRetention } from '../../src/access/erasure.ts';
@@ -308,24 +307,20 @@ describe('native genuine-order retention', () => {
     buyer = { accountId: native.actors.other.actor.accountId, bearer: native.actors.other.bearer };
     living = { accountId: native.actors.moderator.actor.accountId, bearer: native.actors.moderator.bearer };
     unused = await accountDeletionRuntime(native).person();
-    await bootstrapLocalShowcaseBoardCreation(pool, governance.actor.accountId);
     for (const group of ['personal_library', 'purchases', 'selling'])
       await accepted(governance, `/v1/platform/exposure/${group}:open`, {});
     grants = createGrantCommands({ pool, access, managementAction: 'access:grant' });
     expect(KERNEL_WORK_MODULES.some((module) => module.name === 'commerce')).toBe(true);
-    await grantAccess(seller.accountId, GLOBAL, ['board:create', 'offer:create']);
-    const editions = await createNativeEditionFixture(
-      async (method, path, body, headers = {}) => {
-        return kernel.handle(
-          new Request(`http://kernel.test${path}`, {
-            method,
-            headers: { authorization: `Bearer ${seller.bearer}`, ...headers },
-            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          }),
-        );
-      },
-      { home: 'realm' },
-    );
+    await grantAccess(seller.accountId, GLOBAL, ['offer:create']);
+    const editions = await createNativeEditionFixture(async (method, path, body, headers = {}) => {
+      return kernel.handle(
+        new Request(`http://kernel.test${path}`, {
+          method,
+          headers: { authorization: `Bearer ${seller.bearer}`, ...headers },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+    });
     paidEdition = await editions.publish({
       title: 'Native erasure book',
       subjectTitle: 'Native erasure source',

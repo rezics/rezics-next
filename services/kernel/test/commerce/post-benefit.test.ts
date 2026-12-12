@@ -8,7 +8,6 @@ import {
   usesPostListingBuyerPlan,
   withPostListingBuyerPlan,
 } from '../../src/access/authenticated-benefit.ts';
-import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
@@ -159,15 +158,11 @@ beforeAll(async () => {
     scopes: native.auth.ordinaryScopes,
   });
   grant = createGrantCommands({ pool: native.database.pool, access: native.access, managementAction: 'access:grant' });
-  await bootstrapLocalShowcaseBoardCreation(native.database.pool, governance.actor.accountId);
-  await grantAccess(native.actors.author.actor.accountId, { route: 0, id: GLOBAL_CONTEXT }, [
-    'board:create',
-    'offer:create',
-  ]);
+  await grantAccess(native.actors.author.actor.accountId, { route: 0, id: GLOBAL_CONTEXT }, ['offer:create']);
   for (const group of ['purchases', 'selling']) {
     await json(await requestAs(governance.bearer)('POST', `/v1/platform/exposure/${group}:open`, {}), 200);
   }
-  fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer), { home: 'realm' });
+  fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer));
   fake = startFakeStripe();
   stripe = createStripePort({
     apiKey: 'sk_test_post_benefit',
