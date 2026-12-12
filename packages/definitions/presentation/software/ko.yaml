@@ -1,4 +1,5 @@
 types:
+  schema:SoftwareApplication: '소프트웨어 애플리케이션'
   rezics:SoftwareRelease: '소프트웨어 출시판'
 properties:
   rezics:releaseOfSoftware: '애플리케이션'
@@ -7,3 +8,5 @@ properties:
   rezics:softwareLicense: '소프트웨어 라이선스'
 inverseProperties:
   rezics:releaseOfSoftware: '출시 기록'
+typeDescriptions:
+  schema:SoftwareApplication: '독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.'
