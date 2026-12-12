@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 // Snapshot from schema_vndbid.sql in https://dl.vndb.org/dump/vndb-db-2026-10-25.tar.zst
 // schema_vndbid.sql SHA-256: d608ec4022029bdb65a5c780bbf8ca46e3348f16eaa7b88290efde35e2dd4758
@@ -196,7 +196,7 @@ type Inventory = {
   table_types: Record<string, { term?: string; inverse?: true; mapping?: string }>;
 };
 
-const inventory = Bun.YAML.parse(readFileSync(new URL('../sources/vndb.yaml', import.meta.url), 'utf8')) as Inventory;
+const inventory = readInventory<Inventory>('vndb');
 
 test('reverse VNDB relations are statements on the related subject', () => {
   for (const [value, term, mapping] of [
