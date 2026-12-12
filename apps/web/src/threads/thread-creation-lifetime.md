@@ -18,9 +18,10 @@ the caller and any immutable uncertain intent; Leave unmounts the old editor and
 selected board/subject with a fresh key even when loader data is reused. Confirming Leave retires the original caller
 before awaiting replacement route reads. Display-title changes and refreshed loader
 keys alone preserve the original visit and key.
-Other caller retirement leaves the composer mounted until its own account/session privacy rules clear it. Route
-submit and success callbacks use the original caller; an obsolete success cannot write the draft cookie or navigate.
+A locale-only change leaves the original title and body visible in an inert composer while the same reader,
+session revision, provider and publication scope remain admitted. Returning to the old locale cannot reactivate
+the metadata or commands. Losing that admission clears the writing. Route submit and success callbacks use the
+original caller. An obsolete success cannot write the draft cookie or navigate.
 
 `tests/thread-creation-lifetime.test.tsx` covers the real route composition, private vote read, both metadata fields,
-and `PostComposer` against the existing session cache and deferred server-function seams. Those composed assertions
-are authored but **UNRUN** pending controller verification; scoped web typing does not establish their completion.
+and `PostComposer` against the existing session cache and deferred server-function seams.

@@ -110,14 +110,14 @@ test('Composer retries known uploads and shows unknown native media state withou
 test('retry never crosses original target, future-thread key or actual author session; abort releases the file', async () => {
   for (const change of [
     { target: id(21), session },
-    { target: { newThread: { boardId: id(22), idempotencyKey: id(32) } }, session },
-    { target: { newThread: { boardId: id(22), idempotencyKey: id(31) } }, session: { ...session, subject: id(91) } },
+    { target: { newThread: { placeId: id(22), idempotencyKey: id(32) } }, session },
+    { target: { newThread: { placeId: id(22), idempotencyKey: id(31) } }, session: { ...session, subject: id(91) } },
     {
-      target: { newThread: { boardId: id(22), idempotencyKey: id(31) } },
+      target: { newThread: { placeId: id(22), idempotencyKey: id(31) } },
       session: { ...session, csrfToken: 'another-session' },
     },
   ]) {
-    let context: ReplyUploadContext = { target: { newThread: { boardId: id(22), idempotencyKey: id(31) } }, session };
+    let context: ReplyUploadContext = { target: { newThread: { placeId: id(22), idempotencyKey: id(31) } }, session };
     const fresh = mock(async () => {
       throw uncertain();
     });
@@ -163,20 +163,20 @@ test('rejected uploads need a fresh selection; an absent resume producer keeps t
   }
 });
 
-test('an opening reservation cannot resume in another audience with the same Subject and command key', async () => {
-  const scope = { placeId: id(20), subjectId: id(21), idempotencyKey: id(31) };
-  let audienceId = id(41);
+test('an opening reservation cannot resume at another publication place with the same Subject and command key', async () => {
+  const scope = { subjectId: id(21), idempotencyKey: id(31) };
+  let placeId = id(41);
   const fresh = mock(async () => {
     throw uncertain();
   });
   const resume = mock(async () => ({ src: id(1) }));
-  const recovery = new ReplyImageUploadRecovery(() => ({ target: { newThread: { ...scope, audienceId } }, session }), {
+  const recovery = new ReplyImageUploadRecovery(() => ({ target: { newThread: { ...scope, placeId } }, session }), {
     uploadReplyImage: fresh,
     resumeReplyImageUpload: resume,
   });
   const original = file();
   await expect(recovery.upload(original, signal())).rejects.toBeInstanceOf(UploadRefusal);
-  audienceId = id(42);
+  placeId = id(42);
   await expect(recovery.upload(original, signal())).rejects.toMatchObject({ recovery: 'target-changed' });
   expect(fresh).toHaveBeenCalledTimes(1);
   expect(resume).not.toHaveBeenCalled();

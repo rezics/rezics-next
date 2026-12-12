@@ -49,26 +49,30 @@ test('subject navigation follows current admission and retires replaced or withd
       followed.push(anchor.getAttribute('href')!);
     }
   });
+  const destinations = (id: string, slug: string) => {
+    const subject = `/en/subjects/${id}/${slug}`;
+    return [subject, `${subject}/questions`];
+  };
   const follow = () => host.querySelectorAll('a').forEach((anchor) => anchor.click());
   try {
     setLocale('en', { reload: false });
     await render([covered, missing]);
     follow();
     expect(followed.splice(0)).toEqual([
-      `/en/subjects/${covered.id}/original-subject`,
-      `/en/subjects/${missing.id}/other-subject`,
+      ...destinations(covered.id, 'original-subject'),
+      ...destinations(missing.id, 'other-subject'),
     ]);
     expect(host.querySelectorAll('button')).toHaveLength(1);
     await render([{ ...covered, labels: { en: 'Current subject' } }, missing]);
     follow();
     expect(followed.splice(0)).toEqual([
-      `/en/subjects/${covered.id}/current-subject`,
-      `/en/subjects/${missing.id}/other-subject`,
+      ...destinations(covered.id, 'current-subject'),
+      ...destinations(missing.id, 'other-subject'),
     ]);
     expect(host.textContent).not.toContain('Original subject');
     await render([missing]);
     follow();
-    expect(followed.splice(0)).toEqual([`/en/subjects/${missing.id}/other-subject`]);
+    expect(followed.splice(0)).toEqual(destinations(missing.id, 'other-subject'));
     expect(host.textContent).not.toContain('Current subject');
     expect(host.querySelectorAll('button, img, source')).toHaveLength(0);
     await render([]);
