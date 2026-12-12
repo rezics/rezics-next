@@ -1,4 +1,5 @@
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
+import { settleObservationCloses } from './observation-retirement.ts';
 import {
   PUBLIC_FILTER_PREPARATION_BYTE_LIMIT,
   PUBLIC_FILTER_PREPARATION_INPUT_LIMIT,
@@ -6230,15 +6231,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const retirement = disposal && Object.freeze({ deadline: disposal.deadline });
       return (closing = (async () => {
         await Promise.allSettled([...pending]);
-        const results = await Promise.allSettled(
-          [...owned.values()].map(async ({ queried, context, m }) => {
+        const results = await settleObservationCloses(
+          config.pool,
+          [...owned.values()],
+          async ({ queried, context, m }) => {
             // An explicit factory retirement owns cleanup after the serving request ends.
             // This deadline funds only exact native close, never a read or PIT renewal.
             const result = await custody.closeObservation(queried, config.search, retirement ?? context);
             m.add(result.cost);
             if (result.status === 'closed') owned.delete(queried.snapshot.observation);
             return result;
-          }),
+          },
         );
         await custody.close();
         for (const result of results) {

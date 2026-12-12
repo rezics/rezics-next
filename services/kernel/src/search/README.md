@@ -380,6 +380,12 @@ generation with exactly its configured kinds, the immutable mixed mapping/compar
 The native [Source binding](../semantic/public-filter-source-binding.ts) checks the original population and current
 whole-query disclosure, including excluded rows, order and counts. Missing owner composition returns readiness.
 
+During factory retirement, consumers on one pool [limit simultaneous observation closes](observation-retirement.ts)
+to the configured pool width. An observation waits outside checkout under the original absolute deadline.
+The limit covers the entire operation, including the shared reader lock and terminal settlement. Every
+observation still owes its own admission fence and custody decision. The factory waits for all attempts
+and reports failures in ownership order. A failed close leaves its durable obligation intact.
+
 [discovery-documents.ts](discovery-documents.ts) constructs bounded actions from an already authorized source
 snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
 current released kind together with retained `discovery_copy` kinds for the same ID: the matching kind indexes at
