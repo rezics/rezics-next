@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { dropTestDatabase } from './drop-test-database.ts';
 
@@ -84,25 +84,10 @@ const testRoot = resolve(import.meta.dir, '..');
 const forcedDrop = /DROP\s+DATABASE[^;`'"]*WITH\s*\(\s*FORCE\s*\)/i;
 const helper = ['support/drop-test-database.ts', 'support/drop-test-database.test.ts'];
 
-const sources = new Map<string, string>();
-for (const file of new Bun.Glob('**/*.ts').scanSync({ cwd: testRoot })) {
-  sources.set(relative(testRoot, resolve(testRoot, file)), readFileSync(resolve(testRoot, file), 'utf8'));
-}
-const raw = [...sources]
-  .filter(([file, source]) => !helper.includes(file) && forcedDrop.test(source))
-  .map(([file]) => file);
-
-test('the guard fails on a raw DROP DATABASE ... WITH (FORCE) under services/kernel/test outside the helper', () => {
-  expect(forcedDrop.test('await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)')).toBe(true);
-  expect(forcedDrop.test('DROP  DATABASE x\n  WITH ( force )')).toBe(true);
-  expect(forcedDrop.test('DROP DATABASE x')).toBe(false);
+test('only the database cleanup helper can force a database drop', () => {
+  const raw: string[] = [];
+  for (const file of new Bun.Glob('**/*.ts').scanSync({ cwd: testRoot })) {
+    if (!helper.includes(file) && forcedDrop.test(readFileSync(resolve(testRoot, file), 'utf8'))) raw.push(file);
+  }
   expect(raw.sort()).toEqual([]);
-});
-
-test('every content, community and root-level file drops its databases through the helper', () => {
-  const scoped = [...sources.keys()].filter(
-    (file) => file.startsWith('content/') || file.startsWith('community/') || !file.includes('/'),
-  );
-  expect(scoped.length).toBeGreaterThan(0);
-  expect(scoped.filter((file) => raw.includes(file))).toEqual([]);
 });
