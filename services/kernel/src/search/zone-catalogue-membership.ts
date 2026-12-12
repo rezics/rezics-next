@@ -46,6 +46,7 @@ type Input = {
   deadline: number;
   releaseDigest: string;
   filter: FilterDocument;
+  selection?: FilterDocument;
   ids: readonly string[];
   allowance: WorkAllowance;
 };
@@ -382,12 +383,17 @@ async function evaluate(
   ids: string[],
   work: LeafNativeWork,
   ledger: ScopeWork,
-): Promise<RelationFacetMatch[]> {
-  const unproved = () => ids.map(() => notProven);
+): Promise<{ values: RelationFacetMatch[]; selected: RelationFacetMatch[] }> {
+  const uniform = (value: RelationFacetMatch) => {
+    const values = ids.map(() => value);
+    return { values, selected: values };
+  };
+  const unproved = () => uniform(notProven);
   if (!ids.length || ids.length > maxSubjects || !/^sha256:[0-9a-f]{64}$/.test(input.releaseDigest)) return unproved();
   const { pool, access } = deps;
   const { actor, deadline, at, releaseDigest } = input;
-  const parsed = parseFilter(input.filter);
+  const filters = [parseFilter(input.filter)];
+  if (input.selection) filters.push(parseFilter(input.selection));
   // Native authority preparation finishes before the repeatable-read source checkout.
   const decisions = await prepareReadDecisions(access, {
     actor,
@@ -398,9 +404,15 @@ async function evaluate(
   return withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
     const release = await pinnedRelease(client, work, releaseDigest);
     if (!release) return unproved();
-    const plan = compileCurrentOwnerFilter(admitFilter(parsed, release));
-    if (plan.leaves.some((leaf) => leaf.kind !== 'catalogue')) return unproved();
-    const clauses = plan.leaves.flatMap((leaf) => (leaf.kind === 'catalogue' ? [leaf.clause] : []));
+    // The unfiltered menu and the selected list must see the very same
+    // grants, identities and facts. Compile separately to preserve each
+    // expression's three-valued logic, then deduplicate the native seeks.
+    const plans = filters.map((filter) => {
+      const plan = compileCurrentOwnerFilter(admitFilter(filter, release));
+      return { plan, clauses: plan.leaves.flatMap((leaf) => (leaf.kind === 'catalogue' ? [leaf.clause] : [])) };
+    });
+    if (plans.some(({ plan }) => plan.leaves.some((leaf) => leaf.kind !== 'catalogue'))) return unproved();
+    const clauses = plans.flatMap((entry) => entry.clauses);
     const subjects = new Set(ids);
     for (const clause of clauses) {
       if (!selectedClause(clause)) continue;
@@ -412,7 +424,7 @@ async function evaluate(
       const route = routeOf(id);
       return route === null ? [] : [{ id, route, home: partitionOf(route) }];
     });
-    if (!keys.length) return ids.map(() => false);
+    if (!keys.length) return uniform(false);
     const headers = await batch<Header>(
       client,
       work,
@@ -479,42 +491,46 @@ async function evaluate(
     }
     // Use the admitted three-valued plan. For example, a type can settle a saved
     // union while an unrelated date predicate is still unknown.
-    const expressions = ids.map((id) => {
-      const visible = disclosed(id);
-      if (visible !== true) return () => visible;
-      const subject = current.get(id)!;
-      const terms: RelationFacetMatch[] = clauses.map((clause) =>
-        clause.facet === 'type' ? holdsCurrentType(subject.type!, clause) : notProven,
-      );
-      const initial = plan.evaluate(terms);
-      if (initial !== notProven || subject.current_release !== releaseDigest) return () => initial;
-      const pending = clauses.flatMap((clause, ordinal) => {
-        if (!selectedClause(clause)) return [];
-        const selected = selections.get(clause);
-        if (!selected) return [];
-        const links = selected.map(({ concept, scheme, eligible }) => {
-          if (eligible !== true) return () => ({ membership: eligible, witness: notProven });
-          const schemeKey = add(concept, schemeProperty, scheme);
-          const factKey = add(id, clause.property, concept);
-          return (matches: Map<string, RelationFacetMatch>) => ({
-            membership: matches.get(schemeKey) ?? notProven,
-            witness: matches.get(factKey) ?? notProven,
+    const expressions = plans.map(({ plan, clauses }) =>
+      ids.map((id) => {
+        const visible = disclosed(id);
+        if (visible !== true) return () => visible;
+        const subject = current.get(id)!;
+        const terms: RelationFacetMatch[] = clauses.map((clause) =>
+          clause.facet === 'type' ? holdsCurrentType(subject.type!, clause) : notProven,
+        );
+        const initial = plan.evaluate(terms);
+        if (initial !== notProven || subject.current_release !== releaseDigest) return () => initial;
+        const pending = clauses.flatMap((clause, ordinal) => {
+          if (!selectedClause(clause)) return [];
+          const selected = selections.get(clause);
+          if (!selected) return [];
+          const links = selected.map(({ concept, scheme, eligible }) => {
+            if (eligible !== true) return () => ({ membership: eligible, witness: notProven });
+            const schemeKey = add(concept, schemeProperty, scheme);
+            const factKey = add(id, clause.property, concept);
+            return (matches: Map<string, RelationFacetMatch>) => ({
+              membership: matches.get(schemeKey) ?? notProven,
+              witness: matches.get(factKey) ?? notProven,
+            });
           });
+          return [{ ordinal, links }];
         });
-        return [{ ordinal, links }];
-      });
-      return (matches: Map<string, RelationFacetMatch>) => {
-        for (const { ordinal, links } of pending) {
-          terms[ordinal] = currentConceptStatementsMatch(
-            links.map((resolve) => resolve(matches)),
-            true,
-          );
-        }
-        return plan.evaluate(terms);
-      };
-    });
+        return (matches: Map<string, RelationFacetMatch>) => {
+          for (const { ordinal, links } of pending) {
+            terms[ordinal] = currentConceptStatementsMatch(
+              links.map((resolve) => resolve(matches)),
+              true,
+            );
+          }
+          return plan.evaluate(terms);
+        };
+      }),
+    );
     const matches = await readPairs(client, work, [...pairs.values()], release, releaseDigest, deps.routeKey);
-    return expressions.map((resolve) => resolve(matches));
+    const values = expressions[0]!.map((resolve) => resolve(matches));
+    const selected = expressions[1]?.map((resolve) => resolve(matches)) ?? values;
+    return { values, selected };
   });
 }
 
@@ -551,7 +567,7 @@ function leafBudget(ledger: ScopeWork, authority: boolean, other: () => AccessWo
 export async function evaluateZoneCatalogue(
   deps: Dependencies,
   input: Input,
-): Promise<{ values: readonly RelationFacetMatch[]; work: WorkReceipt }> {
+): Promise<{ values: readonly RelationFacetMatch[]; selected: readonly RelationFacetMatch[]; work: WorkReceipt }> {
   const ledger = new ScopeWork(input.allowance);
   let work: LeafNativeWork;
   const authorization =
@@ -615,8 +631,10 @@ export async function evaluateZoneCatalogue(
       Object.defineProperty(result.error, 'work', { value: receipt, configurable: true });
       throw result.error;
     }
-    return { values: ids.map(() => notProven), work: receipt };
+    const unknown = ids.map(() => notProven);
+    return { values: unknown, selected: unknown, work: receipt };
   }
-  const byId = new Map(distinct.map((id, i) => [id, result.value[i]!]));
-  return { values: ids.map((id) => byId.get(id) ?? notProven), work: receipt };
+  const order = new Map(distinct.map((id, i) => [id, i]));
+  const restore = (values: RelationFacetMatch[]) => ids.map((id) => values[order.get(id)!] ?? notProven);
+  return { values: restore(result.value.values), selected: restore(result.value.selected), work: receipt };
 }

@@ -17,7 +17,13 @@ import {
 
 type Base = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | 'deadline' | 'sources' | 'work'>;
 
-function match(dependencies: ZoneSourceDependencies, input: Base, filter: FilterDocument, ids: readonly string[]) {
+function match(
+  dependencies: ZoneSourceDependencies,
+  input: Base,
+  filter: FilterDocument,
+  ids: readonly string[],
+  selection?: FilterDocument,
+) {
   const { actor, at, deadline, work, sources } = input;
   return work.run((allowance) =>
     evaluateZoneCatalogue(dependencies, {
@@ -26,6 +32,7 @@ function match(dependencies: ZoneSourceDependencies, input: Base, filter: Filter
       deadline,
       releaseDigest: sources.releaseDigest,
       filter,
+      ...(selection ? { selection } : {}),
       ids,
       allowance,
     }),
@@ -102,7 +109,7 @@ export async function prepareCompleteBookWindow(
   if (!('rows' in window)) return;
   work.orderedCost(1);
   const ids = window.rows.map(({ id }) => id);
-  if (ids.length > pageSize || new Set(ids).size !== ids.length) return zoneUnavailable();
+  if (new Set(ids).size !== ids.length) return zoneUnavailable();
   // Each selected value adds at most two term identities and one scheme lookup
   // plus one association per work. Larger cohorts belong to the streaming path.
   if (ids.length + 2 * input.selectionCount > 32 || (ids.length + 1) * input.selectionCount > 32) return;
@@ -114,13 +121,18 @@ export async function prepareCompleteBookWindow(
 
   const same = isDeepStrictEqual(source, selected);
   async function observe() {
-    // The catalogue menu already has a structural read reservation. Account for every
-    // key and both predicate observations here, even when the result is empty.
+    // The catalogue menu owns the structural read. Resolve both predicates
+    // in one snapshot and charge their shared native observations once.
     work.select('book-classification', 'id', 16);
     try {
       if (!ids.length) return { included: [], visible: [] };
-      const included = (await match(dependencies, input, source!, ids)).values;
-      const visible = same ? included : (await match(dependencies, input, selected!, ids)).values;
+      const { values: included, selected: visible } = await match(
+        dependencies,
+        input,
+        source!,
+        ids,
+        same ? undefined : selected!,
+      );
       if (
         included.length !== ids.length ||
         visible.length !== ids.length ||

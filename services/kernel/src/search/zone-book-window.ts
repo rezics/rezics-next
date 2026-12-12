@@ -124,6 +124,11 @@ export async function readZoneBookWindow(
   )
     return { work: start.receipt() };
 
+  // A render page is not the proof limit. START pays for the rank,
+  // Subject anchors and NAME hits. FINAL rereads the rank and anchors.
+  // Keep both phases in this slot, including the actual NAME lookahead.
+  const proofLimit = Math.min(32, 2 * pageSize, Math.floor(allowance.remaining.candidateKeys / 5));
+  if (proofLimit < 1) return { work: start.receipt() };
   const result = await start.run(async (): Promise<Window | undefined> => {
     if (!runtime.publicFilters?.().publication) return;
     const { active } = await subjectGenerations(start.search, prefix);
@@ -136,7 +141,7 @@ export async function readZoneBookWindow(
 
     const snapshot = (meter: ReturnType<typeof phase>) =>
       withBoundedReadOnlyTransaction(pool, deadline, async (db) => {
-        const rank = await readSingleTypePublication(db, target, incarnation, consumer, type, pageSize);
+        const rank = await readSingleTypePublication(db, target, incarnation, consumer, type, proofLimit);
         if (!rank) return;
         meter.charge({ candidateKeys: rank.examined });
         if (!rank.exhausted || rank.cut.release !== releaseDigest) return;
@@ -213,7 +218,7 @@ export async function readZoneBookWindow(
     const response = await searchSubjectHits(start.search, prefix, {
       generation: active,
       sort: 'name',
-      size: pageSize + 1,
+      size: proofLimit + 1,
       filter: filter.query,
     });
     const { hits } = response;

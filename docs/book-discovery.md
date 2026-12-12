@@ -429,6 +429,19 @@ or serial-start orders. [Reviews](../services/kernel/src/zones/book-reviews.ts) 
 candidate and preparation limits. Refuse an unsupported population. Never rank a visible prefix
 as if it represented the entire Zone.
 
+The [configured name list](../services/kernel/src/zones/complete-book-window.ts) has a direct plan for
+a small published Book population without Collection mounts. Search must exhaust the published type
+keys and actual name order in the same generation. It checks the rank and native Subject anchors again
+on final use. These five candidate observations per Book share the existing ordered slot. A twelve-row
+page has at most 75 keys, so this proof can cover at most fifteen Books, including a later page. Other
+limits on bytes, identities, pairs and classification work can stop it earlier. This is a bound on the
+whole indexed type before applying any saved filter.
+
+The menu predicate and the selected predicate run over the same current grants, identities and
+statement witnesses. Only the selected predicate narrows the ordered results. A retained cursor
+carries no permission. If the direct proof cannot cover the entire type, the general source still
+needs its own bounded evidence. An unproved read must retain progress or report unavailability.
+
 Use existing direct indexes where affordable. Otherwise prepare ordered results with the
 [shared work limits](filtered-lists.md#preparation-and-index-maintenance). Required logical keys
 for new projections, within each owning partition, are as follows.
