@@ -1,29 +1,29 @@
 # Rebuilding Web around the next action
 
-This proposal applies the [placement rule](../../docs/development/feature-design.md#information-placement)
-to [four observed pages](reference-structure.md) and the journeys around them. It proposes routes, layout
-and data work for review. It changes no [release gates](../../docs/scope.md), APIs or application behavior.
-The [product overview](../../docs/README.md) explains which objects people work with.
+This guide applies the [placement rule](../../docs/development/feature-design.md#information-placement)
+to the [observed pages](reference-structure.md). The [journey inventory](route-inventory.md) maps the wider
+Web surface to the people who use it. The [product overview](../../docs/README.md) describes the objects they
+work with. Each feature owns its read and action rules. The [release gates](../../docs/scope.md) still apply.
 
 ## The first review
 
 Open the same Realm as a reader, a moderator and an organizer. The reader can reach discussion four.
 The moderator can open an assigned queue without passing through appearance settings. The organizer can
 change a rule, check the result on the public page, then return to unfinished work. Those three walks test
-placement, discovery, authority and return. A visual refresh of the existing row would leave all four unresolved.
+placement, discovery, authority and return. Check each walk before changing the navigation.
 
 ### Page layout
 
 | Entry | First screen on desktop | First screen on a phone |
 | --- | --- | --- |
 | Account menu → Accounts | Current identity and personal settings, then a directory of organizations and operated accounts. Each row gives identity, relationship and an explicit destination when permitted. | Compact identity and settings link, then the first actionable row. Keep the relationship with the row. Move exceptional explanations next to the affected account. |
-| Account menu → Settings | Current account, section rail and one focused form. Keep Reading, Display, Notifications, Privacy, Profile, Public activity, Verification and Account deep links. Security opens the existing Auth destination. | Current section title opens the section menu. Reopening a visited section restores the same viewer's draft. |
+| Account menu → Settings | Current account, section rail and one focused form. Keep Reading, Display, Notifications, Privacy, Profile, Public activity, Verification and Account deep links. Security opens the existing Auth destination. | The section menu opens beside the current heading. Reopening a visited section restores the same viewer's draft. |
 | Realm home | Compact public identity, join/follow and start discussion, then a readable discussion list. About and rules sit beside it. Show useful catalogue and publication previews with links to their full pages. | Put the discussion list directly after the identity and actions. Offer rules and discovery from named links. Keep first participation possible without hover. |
 | Realm → Manage Realm | Replace the banner and public links with a small Realm identity, return link, dedicated navigation rail and the selected task. Overview starts with actionable work. | Show the Realm, section menu, return and first action. Closing the menu preserves the current form. |
 | Create or account menu → Studio | Resume an exact draft or start a work, then recent works with publication state, last change when known and next action. The editor takes over the main canvas when opened. | Start with Resume or Create. Open the outline from the workspace menu and return to the same chapter. |
 
-Use one [shell navigation host](../../apps/web/src/shell/README.md#current-workspace-navigation). Give it a
-workspace mode in which the local rail replaces the browsing list. Keep a short way out and a consistent
+Use one [shell navigation host](../../apps/web/src/shell/README.md#current-workspace-navigation). In a dedicated
+workspace the local rail replaces the browsing list. Keep a short way out and a consistent
 account control. Avoid two competing sidebars. Preserve the current shell in reading mode. Use the
 [shared rows, menus, forms and disclosures](../../packages/ui/README.md#navigation-selection-and-working-context).
 The route owns unsaved state above the responsive navigation. Only the selected section starts its detailed read.
@@ -42,11 +42,10 @@ Leave credentials, connected applications and automation management with their o
 
 ### Realm operations
 
-Both public Realm addresses should lead to one management hierarchy, proposed as
-`/realms/{id}/manage` with addressable sections (locale prefix omitted). Remove the old `?view=settings`
-contract from producers, return helpers, fixtures and tests together. Keep ordinary public view URLs for reader
-tasks. Use an explicit Manage Realm link for managers and a direct moderation link for narrower roles.
-An account with both can enter either task. Keep the member's ability to report a problem on the public page.
+Both public Realm addresses open the same signed-in workspace at `/realms/$id/manage`. Its `section`
+parameter selects the task. [Management navigation](../../apps/web/src/community/realm-page-lifetime.md)
+rechecks each grant on entry. Managers can use Manage Realm. A reviewer who can only act on reports can
+open the relevant queue directly. A reader can still report a problem from the public page.
 
 | Section | Decision and destination |
 | --- | --- |
@@ -63,9 +62,18 @@ Return to the original address, locale, list and opener if still valid. Direct v
 when readable. My Realms lists memberships. An exhaustive managed-Realm switcher needs a separate authorized
 inventory that includes non-member operators. Until then enter from each eligible Realm.
 
+### Two uses of Questions
+
+A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/subject-pages.md#subject-discussion-and-questions).
+The link opens the questions in that Subject's feed. The reader can still share the filtered address.
+A Realm manager who sets a scoring criterion uses Publishing and opens `/realms/$id/questions`. Returning
+to the editor after a refusal must preserve the proposed wording for the same authorized manager.
+Test the [reader feed](../../apps/web/tests/subject-community.test.ts) and the
+[editor lifetime](../../apps/web/tests/question-management-lifetime.test.tsx) separately.
+
 ### Studio
 
-Make the creator center the entrance to the existing [Studio](../../apps/web/src/studio/README.md#writing-workbench).
+Authors enter the creator center in [Studio](../../apps/web/src/studio/README.md#writing-workbench).
 Group Overview, Works, Drafts, Publication history and Insights. Keep device-only work clearly separate from
 account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/README.md#hosted-author-inventory)
 without implying a partial list covers all homes. Offer creation on a confirmed empty list and a local retry on
@@ -75,12 +83,12 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 
 ## Discovery
 
-1. **Continue a discussion list.** Replace the detour to Characters after the three-item home preview.
-   Offer All discussions in the same Realm, with newest and hot order, continuation, exact thread links and
+1. **Continue a discussion list.** After the three-item home preview,
+   offer All discussions in the same Realm, with newest and hot order, continuation, exact thread links and
    return to the same result. Reuse the row design from [Global](../../apps/web/src/threads/publication-discussions.ts).
    Its loader deliberately accepts only Global. Bind the Realm reader to its own publication place and recheck
    each returned item. A denied or unavailable Realm never falls back to Global.
-2. **Browse by category.** Put a directory next to a separately labelled Latest in this Realm list. Use a name,
+2. **Browse by category.** Place categories beside Latest in this Realm. Use a name,
    brief purpose, representative Subjects and a follow action where supported. The phone stacks the directory
    before Latest. Open a category to browse its Subjects, then a Subject to read or start a discussion here.
    With [Characters alone](../../services/kernel/src/community/realm-categories.ts), link straight to Characters.
@@ -101,42 +109,39 @@ Start with current state. Show a disclosed member total, publication status or r
 Unknown, partial, delayed and withheld values have different meanings. Use zero only for a confirmed zero.
 Keep [private follower counts](../../docs/private-follow-counts.md) separate from membership and readership.
 
-| Proposed measure | Population and action |
+| Question | Available evidence and next action |
 | --- | --- |
-| Realm participation | Count confirmed joins and departures separately. Count new discussions separately from replies. Open the permitted discussions for a period to plan the next event. |
-| Realm moderation | Show cases still open now and age of the oldest eligible case. Count resolutions by decision date separately. Open the matching queue, with access checked again. |
-| Creator publishing | Separate releases from withdrawals and drafts. Open a work to inspect the exact published version. |
-| Creator response | Count permitted replies to the selected work or release using explicit associations. Open the conversations that need a response. Keep general discussion of the same Subject separate. |
+| What did people start discussing here? | [Discussion activity](../../apps/web/src/insights/participation/README.md) counts disclosed opening posts by first publication, including a pin only once on the page. Managers can open the conversations. Replies, private drafts, joins and departures are outside this measure. |
+| What needs a moderator? | [Report insights](../../apps/web/src/insights/README.md) separates filings, decisions and the current pending queue. Each depends on permission to read discussion reports in this Realm. A report about the Realm itself has a different queue. |
+| What did I publish? | Studio opens a work's publication history. Compare releases and withdrawals and open the exact version. Device drafts, incomplete imports and private edits stay in the writing workflow. |
+| Who read it? | The application has no verified audience measurement for this view. Reading progress, Footprints and author visits remain private. A discussion about the same Subject need not address the work or a particular version. |
 
-Propose 7 and 28 complete UTC days with previous equal periods, coverage and refresh time. Define each event's
-owner, deduplication key, handling of corrections and erasure, visibility threshold, retention and scope before
-collection. Use bounded aggregates and authorized drill-downs. Do not infer history by subtracting cached totals.
-Reach, unique readers, completion and retention need a separate audience measurement design. Private progress,
-Footprints, drafts and author visits supply none of these. Keep unavailable features out of live navigation.
+Compare 7 or 28 complete UTC days with the preceding equal period. Show the period bounds, observation
+time and coverage. Each source controls its own continuation. A page of events can establish a lower
+bound. An incomplete read with no events leaves the total unknown. A subsequent read can change following
+a correction, removal, disclosure change or index update.
+
+Before adding readership, completion, retention or membership history, define the population and collection
+authority, deduplication key, corrections, erasure, visibility threshold and retention. Recheck access to
+each detail. Keep unimplemented measures out of live navigation.
 
 ## Delivery and evidence
 
-Begin the rows below in parallel wherever files are independent. One Web integrator owns shared route registration,
-shell changes and the navigation vocabulary. Feature owners work in their modules against the agreed boundaries.
-Recheck the [observations](reference-structure.md) on the implementation base. Each row separates source evidence
-from the checks still required. No proposed journey is marked passed.
+Use the [journey inventory](route-inventory.md) to find the renderer and the first interaction to check.
+Check desktop and phone, full and empty data, long labels and keyboard use. Test through the mounted route
+for Back, reload, departure and loss of access. A Storybook recording exercises the interface. A claim about
+persistence or authorization also needs the owning service and a current native read.
 
-| Outcome and owner | Specified behavior | Backend in source | Interface observed or in source | First decisive check |
-| --- | --- | --- | --- | --- |
-| Shell and UI | One contextual navigation region | Existing session and operation decisions | Context host in Studio, Book and Knowledge | Enter two workspaces. Switch width with a dirty form, dismiss by keyboard and return without losing input. |
-| Accounts and Auth | Directory, settings and review have different audiences | Current inventory, target admission and separate reviewer read | Mixed ready page, other states use a different renderer | Use the real route for every story state. Compare member, operator, pending transfer and reviewer. Return to page two. |
-| Community Web and Access | Scoped Realm workspace | Per-action checks exist. Complete operator inventory missing | Public view list still includes Settings | Exercise both addresses, direct links, moderator-only access, revocation while saving and the public result. |
-| Content and discovery Web | Continue to the next discussion in place | [Place list](../../services/kernel/src/content/routes.ts), Characters and granted tags exist. Broader groups and ranks missing | Preview detour and fixture-only count sort | Seed four discussions and a restricted one. Open the fourth, return, change viewer and check counts and links. |
-| Studio and Content | Resume, publish, read and return | Paged Book inventory, revisions and release reads | Editor and drafts exist separately | Start with a partial page, resume one draft, publish and confirm the exact chapter as a second reader. |
-| Data owners and Web | Time windows and actions above | No matching end-to-end analytics read identified | Current snapshots only | Reconcile duplicate delivery, withdrawal, late changes and an empty period against source records. Revoke access during a read. |
+The public Realm addresses, account profiles and work URLs remain useful direct destinations. Test entry
+from each, then change the viewer and confirm that navigation, previously loaded rows and pending actions
+belong to the new visit. On a management page, open and dismiss the phone menu while a form is dirty.
+Returning to the same admitted section keeps that form. Losing the grant removes it.
 
-Run a wider route review alongside these changes. Map each reachable destination to its audience, first action,
-return path, real renderer and Storybook coverage. Start with [Library](../../apps/web/src/library/library-nav.tsx)
-where state filters, pins and tools compete, then [Subject views](../../apps/web/src/features/pages/view-tabs.tsx)
-and profiles, followed by search, Collections, Zones, editing and moderation. Keep legitimate local switches such
-as volumes and chapters. Log a disposition per journey, including those kept unchanged.
+For discovery, seed more than three discussions and an item the reader cannot see. Continue from Home,
+open the fourth readable item, then return to the same list. Check that a second Realm cannot see the first
+one's rows and that unrelated Realm growth adds no per-Realm reads. For publishing, start with a partial
+inventory, resume a draft, publish and confirm the exact chapter as a different eligible reader.
 
-For each replacement compare desktop and phone, sparse and full accounts, long translated labels, keyboard,
-slow reads, failure and recovery. Test through the mounted application for permissions, persistence, Back and
-reload. Check that unrelated Realm growth adds no per-Realm reads. Remove the replaced paths and assertions
-in the same increment. Track completed journeys and regressions separately from the number of stories.
+Keep [source integration and acceptance](../../docs/development/delivery.md#implementation-and-acceptance)
+separate. Track completed journeys, known failures and the revision used for checks. A story count alone says
+nothing about how far a person can get.

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ArrowRight, Globe, LockKeyhole, RefreshCw } from 'lucide-react';
@@ -239,7 +240,7 @@ function ExposureView({
         <footer className="max-w-prose space-y-1">
           <a
             className="inline-flex min-h-11 items-center gap-2 rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            href={localizeHref('/access/00000000-0000-0000-0000-000000000000')}
+            href={localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`)}
           >
             {m.exposure_grants_link()}
             <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />

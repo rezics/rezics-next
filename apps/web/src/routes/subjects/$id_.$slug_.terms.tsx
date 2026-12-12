@@ -18,8 +18,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/terms')({
 });
 
 function TermsRoute() {
-  const { id } = Route.useParams();
-  const { slug } = Route.useParams();
+  const { id, slug } = Route.useParams();
   const { returnToChanges, via } = Route.useSearch();
   const locale = getLocale();
   const location = useLocation();
@@ -41,6 +40,10 @@ function TermsRoute() {
   const returnHref =
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
   const showGeneralReturn = returnHref !== undefined && !(visit.kind !== 'legacy' && visit.via);
+  const legacySearch = new URLSearchParams();
+  if (via) legacySearch.set('via', via);
+  if (returnToChanges) legacySearch.set('returnTo', 'changes');
+  const signInSearch = visit.kind === 'legacy' ? legacySearch.toString() : location.searchStr.slice(1);
   const freshSessionKey =
     visit.kind === 'origin'
       ? JSON.stringify(['origin', visit.origin])
@@ -51,15 +54,19 @@ function TermsRoute() {
     <>
       {showGeneralReturn && (
         <div className="mx-auto w-full max-w-4xl px-6 pt-4">
-          <a className="text-primary underline underline-offset-4" href={returnHref}>
+          <a
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href={returnHref}
+          >
             {m.subject_terms_public_return({}, { locale: locale as never })}
           </a>
         </div>
       )}
       <SubjectTermsSession
-        key={freshSessionKey}
+        key={JSON.stringify([id, locale, freshSessionKey, returnToChanges, via])}
         id={id}
         locale={locale}
+        signInSearch={signInSearch}
         returnToChanges={returnToChanges === true}
         via={via}
       />

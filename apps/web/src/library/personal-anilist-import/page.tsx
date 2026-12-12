@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +15,7 @@ import { useAniListImportPort } from './port';
 import { AniListResultPage } from './results';
 import { AniListReviewPage } from './review';
 import type { RowDraft } from './row';
-import { ImportDetails, ImportReturn } from '../personal-list-import/presentation';
+import { ImportDetails, ImportReturn, ReviewedChoices } from '../personal-list-import/presentation';
 import { AniListApplying, AniListCancelledNotice, AniListRemovedNotice, AniListSignedOut } from './states';
 import { AniListUploadForm } from './upload';
 import { useAniListVisit, type AniListVisit } from './visit';
@@ -88,19 +89,23 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
     previousStage.current = snap.stage;
   }, [snap.stage]);
   const locked = snap.busy || snap.notice?.kind === 'unknown' || snap.cleanupPending;
+  useLoadingFeedback(snap.busy);
   const reviewedRows = snap.meta.filter((row) => row.reviewId);
   const reviewedCount = reviewedRows.length;
   const canRetry = snap.outcomes.some((item) => item.status === 'failed');
 
   const primaryAction =
     snap.stage === 'review' ? (
-      <ImportAction
-        type="button"
-        disabled={locked || snap.cancelled || reviewedCount === 0}
-        onClick={() => void act((current) => current.openConfirm())}
-      >
-        {m.library_anilist_continue_confirm()}
-      </ImportAction>
+      <>
+        <ReviewedChoices count={reviewedCount} />
+        <ImportAction
+          type="button"
+          disabled={locked || snap.cancelled || reviewedCount === 0}
+          onClick={() => void act((current) => current.openConfirm())}
+        >
+          {m.library_anilist_continue_confirm()}
+        </ImportAction>
+      </>
     ) : snap.stage === 'confirm' ? (
       <ImportAction
         type="button"
@@ -208,6 +213,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
   return (
     <AniListWorkspace
       stage={snap.stage}
+      allowSourceChange={!locked && !snap.importId}
       focusRef={stageFocus}
       completeness={snap.completeness}
       primaryAction={primaryAction}

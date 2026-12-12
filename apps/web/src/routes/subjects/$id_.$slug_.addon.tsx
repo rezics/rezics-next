@@ -1,3 +1,4 @@
+import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -59,12 +60,14 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/addon')({
 function AddonRoute() {
   const { work, classificationHandoff } = Route.useSearch();
   return (
-    <AddonProfileSession
-      id={Route.useLoaderData().id}
-      locale={getLocale()}
-      work={work}
-      visit={Route.useLoaderData().visit}
-      {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
-    />
+    <SpecialistVisit>
+      <AddonProfileSession
+        id={Route.useLoaderData().id}
+        locale={getLocale()}
+        work={work}
+        visit={Route.useLoaderData().visit}
+        {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
+      />
+    </SpecialistVisit>
   );
 }

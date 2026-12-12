@@ -704,7 +704,7 @@ function OccurrenceControls({
   }
 
   return (
-    <section className="space-y-4 border-t pt-4">
+    <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
       <div>
         <h2 className="text-lg font-semibold">{m.library_occurrence_heading()}</h2>
         <p className="text-sm text-muted-foreground">{m.library_occurrence_private_help()}</p>
@@ -732,36 +732,31 @@ function OccurrenceControls({
         </div>
       ) : null}
 
-      {journal ? (
-        <>
-          <JournalSavedReadout journal={journal} observedOnly={journalCommand !== null} />
-          {!editing ? (
-            <Button
-              ref={editButton}
-              type="button"
-              variant="outline"
-              className="w-full sm:w-auto"
-              disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
-              onClick={() => {
-                if (enabled && isCurrent()) setEditing(true);
-              }}
-            >
-              {m.library_journal_edit_entry()}
-            </Button>
-          ) : null}
-        </>
+      {journal && !editing ? (
+        <Button
+          ref={editButton}
+          type="button"
+          variant="outline"
+          className="w-full sm:w-auto"
+          disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
+          onClick={() => {
+            if (enabled && isCurrent()) setEditing(true);
+          }}
+        >
+          {m.library_journal_edit_entry()}
+        </Button>
       ) : null}
       {journal && editing ? (
         <form className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
           <h3 className="text-lg font-semibold">{m.library_journal_edit_entry()}</h3>
           <p className="text-sm text-muted-foreground">{m.library_occurrence_date_help()}</p>
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
             {(['reflection', 'startDate', 'finishDate', 'assessment'] as const).map((field) => (
               <div
                 key={field}
                 ref={field === 'reflection' ? reflectionField : undefined}
-                className={field === 'reflection' ? 'min-w-0 md:col-span-2' : 'min-w-0'}
+                className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0'}
               >
                 <JournalFieldEditor
                   field={field}
@@ -929,6 +924,7 @@ function OccurrenceControls({
           ) : null}
         </form>
       ) : null}
+      {journal ? <JournalSavedReadout journal={journal} observedOnly={journalCommand !== null} /> : null}
 
       {reopenAllowed || retireAllowed ? (
         <div className="min-w-0 space-y-3">
@@ -1139,7 +1135,7 @@ function JournalFieldEditor({
       ? m.library_occurrence_clear_reflection()
       : m.library_occurrence_clear_assessment();
   return (
-    <div className={field === 'reflection' ? 'space-y-2 md:col-span-2' : 'space-y-2'}>
+    <div className={field === 'reflection' ? 'space-y-2 @min-[32rem]/journal:col-span-2' : 'space-y-2'}>
       <label htmlFor={id} className="block text-sm font-medium">
         {journalFieldLabel(field)}
       </label>
@@ -1253,7 +1249,7 @@ function JournalDraftReview({
             <dd className="space-y-2">
               <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
               {field.kind !== 'untouched' ? (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 @min-[32rem]/journal:grid-cols-2">
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm text-muted-foreground">{m.library_journal_original_value()}</p>
                     <JournalValue value={field.before} />
@@ -1271,7 +1267,7 @@ function JournalDraftReview({
         ))}
       </dl>
       {children ? (
-        <div className="h-auto sticky bottom-0 -mx-4 flex flex-col gap-2 border-t bg-card px-4 py-3 sm:flex-row [&_button]:whitespace-normal">
+        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3 [&_button]:whitespace-normal">
           {children}
         </div>
       ) : null}
@@ -1302,7 +1298,7 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
           </p>
         ) : null}
       </div>
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="grid min-w-0 grid-cols-2 gap-4">
         {(['startDate', 'finishDate'] as const).map((field) => (
           <div key={field} className="space-y-1">
             <dt className="text-sm text-muted-foreground">{journalFieldLabel(field)}</dt>
@@ -1314,7 +1310,7 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
             </dd>
           </div>
         ))}
-        <div className="space-y-1">
+        <div className="col-span-2 space-y-1">
           <dt className="text-sm text-muted-foreground">{m.library_occurrence_assessment()}</dt>
           <dd>
             <JournalValue
@@ -1323,7 +1319,7 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
           </dd>
           <dd className="text-sm text-muted-foreground">{m.library_occurrence_assessment_help()}</dd>
         </div>
-        <div className="min-w-0 space-y-1 sm:col-span-2">
+        <div className="min-w-0 space-y-1 col-span-2">
           <dt className="text-sm text-muted-foreground">{m.library_occurrence_reflection()}</dt>
           <dd>
             <JournalValue value={journal.reflection} />

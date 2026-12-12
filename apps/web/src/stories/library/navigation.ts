@@ -10,7 +10,9 @@ export async function openLibraryMenu(canvas: HTMLElement, current: string) {
   trigger.focus();
   await expect(trigger).toHaveFocus();
   await userEvent.keyboard('{Enter}');
-  return within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_nav_selector() });
+  const dialog = await within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_nav_selector() });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
 }
 
 export async function libraryShortcuts(canvas: HTMLElement, current: string) {

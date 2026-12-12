@@ -328,9 +328,15 @@ test('spoiler gating hides the complete association and withheld targets disclos
     expect(host.innerHTML).not.toContain(id(8));
     expect(host.innerHTML).not.toContain(withheld);
     const reveal = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Show hidden'))!;
+    reveal.focus();
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret identity, must stay hidden');
     expect(host.innerHTML).not.toContain(withheld);
+    expect(reveal.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => reveal.click());
+    expect(host.ownerDocument.activeElement).toBe(reveal);
+    expect(reveal.getAttribute('aria-expanded')).toBe('false');
+    expect(host.innerHTML).not.toContain(id(8));
   });
 });
 

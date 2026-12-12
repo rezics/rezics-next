@@ -194,17 +194,25 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
     history: createMemoryHistory({ initialEntries: ['/en/library'] }),
   });
   let retired = false;
+  let dispatch = 0;
   let calls = 0;
   let pending = deferred<ShelfSummaryCurrentRead>();
   const read = spyOn(reads, 'readShelfSummaryCurrent').mockImplementation(() => {
     calls++;
     return pending.promise;
   });
-  const origin = {
+  const origin: ShelfOrigin = {
     current: () => !retired,
-    capture: () => () => !retired,
+    viewer: () => (retired ? null : binding.subject),
+    capture: () => {
+      const captured = dispatch;
+      return () => !retired && captured > 0 && dispatch === captured;
+    },
     version: () => '1',
-  } as unknown as ShelfOrigin;
+    epoch: () => String(dispatch),
+    watch: () => () => {},
+    headers: () => new Headers(),
+  };
   let observed!: ReturnType<typeof useShelfSummaryCurrent>;
   function Page() {
     observed = useShelfSummaryCurrent(origin, 'owner', null, 'en', true);
@@ -220,6 +228,11 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
     );
   try {
     await act(async () => render());
+    expect(observed.page.state).toBe('denied');
+    expect(calls).toBe(0);
+    // The viewer's first grant changes dispatch without creating a new intent episode.
+    dispatch++;
+    await act(async () => render());
     expect(calls).toBe(1);
     await act(async () => {
       pending.resolve(response(4096));
@@ -233,6 +246,15 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
       void observed.retry();
     });
     expect(calls).toBe(2);
+    const stale = pending;
+    pending = deferred<ShelfSummaryCurrentRead>();
+    dispatch++;
+    await act(async () => render());
+    expect(calls).toBe(3);
+    await act(async () => {
+      stale.resolve(response(17));
+    });
+    expect(observed.page.state).toBe('preparing');
     retired = true;
     await act(async () => {
       pending.resolve(response(9999));
