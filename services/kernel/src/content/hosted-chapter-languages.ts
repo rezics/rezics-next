@@ -8,7 +8,7 @@ import { sameHostedSource, validateHostedTarget } from './hosted-target.ts';
 import { hostedCursorBinding } from './hosted-chapters-cursor.ts';
 import { readHostedOccurrenceSelection } from './hosted-chapters-reads.ts';
 import { prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
-import { prepareHostedBookTargetMetadata } from './hosted-book-revision-disclosure.ts';
+import { prepareHostedBookTargetMetadata, type HostedPostConsents } from './hosted-book-revision-disclosure.ts';
 import {
   pageHostedLanguageBindings,
   readHostedLanguageBinding,
@@ -70,6 +70,7 @@ async function bodyMetadata(
   view: HostedRevisionView,
   body: HostedSelectedBody,
   context: ReadContext,
+  consents?: HostedPostConsents,
 ) {
   const { occurrenceId, target, selectedLanguage } = body;
   if (view.kind === 'structure') return prepareHostedTargetMetadata(deps, target, context);
@@ -88,6 +89,7 @@ async function bodyMetadata(
     },
     context,
     selectedLanguage,
+    consents,
   );
 }
 
@@ -204,7 +206,7 @@ export async function listHostedChapterLanguages(
     const body = bindingBody(chapter, row);
     return {
       body,
-      guard: body ? await bodyMetadata(deps, admitted.selected.view, body, context) : null,
+      guard: body ? await bodyMetadata(deps, admitted.selected.view, body, context, admitted.selected.consents) : null,
     };
   });
   const items: Array<{ language: string; title: string; target: HostedChapterTarget; isDefault: boolean }> = [];
@@ -222,7 +224,7 @@ export async function listHostedChapterLanguages(
     }
   }
   const final = await admitted.selected.finishChapters(items.map((item) => item.target));
-  anchors.push(final.anchor);
+  anchors.push(...final.anchors);
   const last = rows.slice(0, limit).at(-1);
   const nextCursor =
     rows.length > limit && last
