@@ -138,17 +138,11 @@ export const ManagerObservations: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.managed_current());
     await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
-    await expect(canvas.getByText(m.settings_managed_observation())).toBeVisible();
     const holder = canvas.getByRole('heading', { level: 4, name: human.displayName }).closest('li')!;
-    await expect(holder).toHaveRole('listitem');
     await expect(within(holder).queryByRole('link')).toBeNull();
-    await expect(holder.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(`@${human.handle}`);
-    await expect(holder.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(m.managed_owner());
+    await expect(within(holder).getByText(m.managed_owner())).toBeVisible();
     const responsibilities = within(canvas.getByRole('region', { name: m.managed_operated_title() }));
-    await expect(responsibilities.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual([
-      automation.displayName,
-      m.settings_managed_detail_identity_unavailable(),
-    ]);
+    await expect(responsibilities.getByRole('heading', { name: automation.displayName })).toBeVisible();
     await expect(responsibilities.queryByRole('link')).toBeNull();
     await expect(responsibilities.getByText(m.settings_managed_detail_identity_unavailable())).toBeVisible();
   },

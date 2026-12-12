@@ -1,3 +1,4 @@
+import { needsImageCredit } from '@rezics/ui/cover';
 import { useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { realmRulesAnchor } from './realm-destination';
@@ -79,11 +80,6 @@ export function RealmHomeHeader({
       {showDetails && description ? (
         <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
       ) : null}
-      {showDetails && !community ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.board_community_source_unavailable()}
-        </p>
-      ) : null}
       {showDetails ? <RealmHomeDetails realm={realm} headingLevel="h2" /> : null}
     </section>
   );
@@ -108,12 +104,8 @@ export function RealmHomeDetails({
   const avatar = community?.avatar.state === 'available' ? community.avatar.value : null;
   const banner = community?.banner.state === 'available' ? community.banner.value : null;
   const description = community ? community.description : realm.summary;
-  const hasPresentationDetails =
-    community &&
-    (community.avatar.state !== 'available' ||
-      community.banner.state !== 'available' ||
-      avatar?.credit ||
-      banner?.credit);
+  const avatarCredit = avatar && needsImageCredit(avatar.credit);
+  const bannerCredit = banner && needsImageCredit(banner.credit);
   return (
     <div className="grid min-w-0 gap-5">
       {showBanner && banner ? (
@@ -121,17 +113,8 @@ export function RealmHomeDetails({
           <CommunityBanner banner={banner} realmId={realm.id} />
         </div>
       ) : null}
-      {summary && (description || !community) ? (
-        <div className="grid min-w-0 gap-2">
-          {description ? (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>
-          ) : null}
-          {!community ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {m.board_community_source_unavailable()}
-            </p>
-          ) : null}
-        </div>
+      {summary && description ? (
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
       <section
         className="min-w-0 space-y-3 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
@@ -146,26 +129,10 @@ export function RealmHomeDetails({
         </RulesHeading>
         <CommunityRules rules={community?.rules} />
       </section>
-      {community && hasPresentationDetails ? (
+      {avatarCredit || bannerCredit ? (
         <aside className="min-w-0 space-y-3 [&_a]:max-w-full [&_a]:whitespace-normal">
-          <dl className="flex min-w-0 flex-col gap-2 text-xs text-muted-foreground [&>div]:min-w-0 [&>div]:max-w-full">
-            {(['avatar', 'banner'] as const).map((slot) =>
-              community[slot].state !== 'available' ? (
-                <div key={slot}>
-                  <dt className="inline font-medium">
-                    {slot === 'avatar' ? m.realm_appearance_icon() : m.realm_appearance_banner()}:{' '}
-                  </dt>
-                  <dd className="inline">
-                    {community[slot].state === 'none'
-                      ? m.realm_appearance_no_image()
-                      : m.realm_appearance_image_unavailable()}
-                  </dd>
-                </div>
-              ) : null,
-            )}
-          </dl>
-          {avatar ? <ImageCredit image={avatar} /> : null}
-          {banner ? <ImageCredit image={banner} /> : null}
+          {avatarCredit ? <ImageCredit image={avatar} /> : null}
+          {bannerCredit ? <ImageCredit image={banner} /> : null}
         </aside>
       ) : null}
     </div>

@@ -427,7 +427,6 @@ export function ManagedAccountDetailCard({
                     ) : null}
                   </>
                 ) : null}
-                <p className="border-t pt-3 text-sm text-muted-foreground">{m.settings_managed_observation()}</p>
               </section>
             </div>
             <div className="min-w-0 space-y-4 border-t border-border pt-4">

@@ -184,12 +184,14 @@ the lifetime proof limits above.
 
 ## Public page composition
 
-On the ID and named routes, lead with the disclosed avatar, Realm name, member count and About link.
+On the ID and named routes, lead with the disclosed avatar, Realm name, current member count if known and About link.
 The name is the page heading and marks Home as current. On an interior page it links to this Realm's
 localized Home, clearing the previous selection. Starting a discussion, joining and managing a
 subscription stay in the header. Keep Report in the member's actions and authorized management links
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
-Other public destinations reserve no banner space.
+Show image credits there when the supplied licence imposes obligations. A missing count, avatar or
+banner leaves no status message. Keep actionable retries for failed images. Show the actual rules or
+their availability at the rules link target. Other public destinations reserve no banner space.
 
 Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
