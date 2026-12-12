@@ -1,5 +1,13 @@
 # Studio
 
+In **My Books**, choose **New book** to [write an original Book](manuscript-workspace.md).
+The opening and chapters are private documents. Saving a chapter, choosing a version for the outline
+and releasing that version are separate steps. None requires a discussion.
+
+An author can also [start from a discussion or include a Post](#hosted-author-inventory).
+The Post keeps its own author and access rules, including when it appears beside original chapters.
+The device drafts and discussion composer below apply to Post drafts.
+
 ## Device drafts
 
 An invited author can unlock device recovery for a private, editable Studio draft. Studio verifies the explicit
@@ -49,12 +57,10 @@ The preview allows one ZIP-based EPUB of up to 32 MiB and 2,048 entries, at most
 selected source document. Expanded selected input and canonical draft documents have separate 16 MiB totals.
 Each Text snapshot must fit the native 2 MiB body limit. Invalid, unsupported and over-limit input fail before writing.
 
-Studio creates regular private chapter Posts with the Book's selected board, licence and Subjects, then appends the
-confirmed exact Post revisions to the current structure. Each step keeps its own native idempotency key. A lost
-response retries that same step during the visit. A definitive head change requires the author to continue from the
-current draft, retaining chapters already saved. Completed steps stay visible in progress. A failed placement can
-leave its created Post in the account's private draft inventory. The import adds no release or publication consent.
-The existing Hosted publication review selects and reads the exact imported chapter revisions.
+For an original Book, Studio saves each chapter in that Book's private drafts. For a Book started from
+a discussion, it saves a private Post in the discussion's home. The author can recover a saved chapter
+even if placement fails. See [chapter sources, placement and recovery](hosted-import-write.md).
+Import leaves publication and reuse consent unchanged.
 
 [Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
 [Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
@@ -99,6 +105,9 @@ draft row and offers publication review with the new title after the current Thr
 agree with the submitted edit. A title change keeps the Thread ID.
 
 ## Structured initial drafts
+
+This section describes the Post composer. [Original Book operations](manuscript-contract.md)
+use the author's own manuscript and outline.
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
 keystroke. Write and private preview retain one editor lifetime; pending or invalid snapshots cannot create or preview
