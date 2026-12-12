@@ -5,6 +5,7 @@ marks fixed and varies only the rate of relevant publication starts. It does not
 simulate throughput, causal dependence, rank continuity or retries of a visit.
 """
 import csv
+import argparse
 import math
 from pathlib import Path
 import sys
@@ -54,9 +55,35 @@ def price(rows):
             }
 
 
+def reversal(rows):
+    """Keep forward duration marks fixed when pricing the reversed pair."""
+    if [r['arm'] for r in rows] != ['1', '2', '3', '4']:
+        raise ValueError('Expected the four ordered arms')
+    before, after = rows[:2], rows[2:]
+    def total(group, key):
+        return math.fsum(float(r[key]) for r in group)
+    attempts = total(before, 'attempts')
+    captures = total(after, 'captures')
+    for side, cohort in [('forward', before), ('reverse', after)]:
+        rate = total(cohort, 'attempts') / total(cohort, 'seconds')
+        for cut in ('inner', 'outer'):
+            first, either = opportunities(rate, total(before, cut + '_sum_ms') / attempts,
+                                          total(before, cut + '_min60_ms') / attempts)
+            yield dict(rate_source=side, rate=rate, duration=cut,
+                       estimated_pending=1-first, estimated_both=1-either,
+                       observed_retry=total(after, 'retried') / captures,
+                       observed_both=total(after, 'lost_pending_twice') / captures)
+
+
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reversal', action='store_true')
+    options = parser.parse_args()
     with Path(__file__).with_name('role_births.csv').open() as handle:
-        result = list(price(list(csv.DictReader(handle))))
+        rows = list(csv.DictReader(handle))
+    result = list(price(rows))
+    if options.reversal:
+        result = list(reversal(rows))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(result[0]), lineterminator='\n')
     writer.writeheader()
     for row in result:

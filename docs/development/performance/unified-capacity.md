@@ -466,6 +466,15 @@ independent relevant publications. A group changes both rate and duration.
 Hidden writers, bursts, common refreshes and interference can invalidate these
 numbers. Keep the original single-A floor separate.
 
+**Reverse the order.** Fit only the forward pair, which had 226 attempts in 40 s
+with mean inner/outer durations of 61.58/71.12 ms. At that rate the predicted
+first and double pending shares are 29.38–33.09% and 12.53–15.72%. The reversed
+pair had 97/328 (29.57%) retried and 41/328 (12.50%) still pending. Using the
+reverse pair's actual lower rate of 190/40 s shifts the estimates to 25.36–28.67%
+and 10.07–12.74%. The first falls short by at least 0.90 percentage points.
+The screen locates an important window in this experiment. It misses individual
+outcomes and has no calibration at 100 writes/s.
+
 **Decline a pacing change.** On 369 eligible singletons, defer intent by the lesser
 of 40 ms or positive residual refresh spacing minus the proposed lead. Budget 2 ms
 jitter and pad each SQL check by 2 ms per side. With an illustrative 20 ms lead,
@@ -624,6 +633,7 @@ cd docs/development/performance/models
 python3 -B shared_demand.py
 python3 -B discovery_scope.py
 python3 -B proof_pressure.py
+python3 -B proof_pressure.py --reversal
 python3 -B offer_screen.py
 python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000
