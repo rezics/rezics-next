@@ -172,12 +172,13 @@ test('Context rejection can leave display history while the effective selection 
     const { route, subject, property, expansionTransaction, statements } = await createCompactSlot(client);
     const context = newId(route);
     const slot = slotId(subject, property);
-    const original = statements[0]!.statement_id!;
-    const corrected = statements[1]!.statement_id!;
+    const original = statements[0]?.statement_id;
+    const corrected = statements[1]?.statement_id;
+    if (!original || !corrected) throw new Error('Expected both compact statement IDs');
     const defaults = { [property]: 'suppress' } as const;
     const display = () => slotView(client, subject, property, context, defaults);
     const effective = () => effectiveSlotFacts(client, subject, property, context, defaults);
-    const suppressed = { facts: [], resolution: 'suppressed' };
+    const suppressed = { facts: [], resolution: 'suppressed' as const };
     expect(await display()).toEqual(suppressed);
     expect(await effective()).toEqual(suppressed);
 
@@ -193,8 +194,10 @@ test('Context rejection can leave display history while the effective selection 
     const history = { statement_id: original, body: { rank: 'deprecated' }, fact_revision: 1 };
     const displayed = await display();
     expect(displayed.facts).toMatchObject([current, history]);
+    const [selected] = displayed.facts;
+    if (!selected) throw new Error('Expected the corrected fact before rejected history');
     const inherited = await effective();
-    expect(inherited).toEqual({ facts: [displayed.facts[0]] });
+    expect(inherited).toEqual({ facts: [selected] });
     const locked = await effectiveGlobalSlotFacts(client, subject, property, slot, true);
     expect(locked.facts).toEqual(inherited.facts);
     expect(locked.basis).toMatchObject({ head: 3, selection });
