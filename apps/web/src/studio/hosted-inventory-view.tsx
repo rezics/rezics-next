@@ -152,6 +152,7 @@ export function HostedBookInventory(props: InventoryProps) {
   const options = { locale };
   const overview = section === 'overview';
   const viewer = section === 'works' ? visit.authorViewer() : undefined;
+  const restart = visit.canRestart();
   const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
   const empty =
     page?.scope.crossHome === 'complete' &&
@@ -184,11 +185,15 @@ export function HostedBookInventory(props: InventoryProps) {
       ) : state.kind === 'failed' ? (
         <div className="studio-stack" role="alert">
           <p>
-            {state.error.kind === 'unavailable' ? m.studio_books_service_unavailable({}, options) : state.error.message}
+            {restart
+              ? m.arc_entry_books_page_stale({}, options)
+              : state.error.kind === 'unavailable'
+                ? m.studio_books_service_unavailable({}, options)
+                : state.error.message}
           </p>
-          {state.error.kind === 'unavailable' ? (
+          {restart || state.error.kind === 'unavailable' ? (
             <Button type="button" variant="outline" onClick={() => void visit.load()}>
-              {m.studio_books_retry({}, options)}
+              {restart ? m.arc_entry_books_restart({}, options) : m.studio_books_retry({}, options)}
             </Button>
           ) : null}
         </div>
@@ -232,6 +237,7 @@ export function HostedBookInventory(props: InventoryProps) {
         </>
       ) : null}
       {!overview &&
+      !restart &&
       (state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete')) ? (
         <a className={`${bookActionClass} border-t pt-3 text-sm font-medium text-primary`} href={reopen}>
           {m.studio_books_reopen({}, options)}

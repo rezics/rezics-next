@@ -239,7 +239,8 @@ export function createHostedBookNative(
     }
   }
   async function listOwn(accountId: string, cursor: string | null, signal: AbortSignal, expected?: HostedOwnerBinding) {
-    if (signal.aborted) return unavailable();
+    const listUnavailable = () => hostedFailure('unavailable', m.studio_books_service_unavailable({}, options));
+    if (signal.aborted) return listUnavailable();
     try {
       const response = await client.accounts({ accountId }).hostedCatalogues.get(
         queryOptions(signal, {
@@ -248,20 +249,24 @@ export function createHostedBookNative(
           ...(cursor === null ? {} : { cursor }),
         }),
       );
-      if (signal.aborted) return unavailable();
-      if (response.status === 400)
-        return hostedFailure('stale', 'This book page is no longer available. Reopen your books.');
-      if (response.error || response.status !== 200) return failure(response.status, false);
+      if (signal.aborted) return listUnavailable();
+      if (response.status === 401 || response.status === 403 || response.status === 404)
+        return hostedFailure('denied', m.arc_entry_books_denied({}, options));
+      if (cursor !== null && (response.status === 400 || response.status === 409))
+        return hostedFailure('stale', m.arc_entry_books_page_stale({}, options));
+      if ([400, 409, 412, 413, 422].includes(response.status))
+        return hostedFailure('invalid', m.studio_books_service_unavailable({}, options));
+      if (response.error || response.status !== 200) return listUnavailable();
       const parsed = v.safeParse(hostedOwnerInventoryResponse, response.data);
-      if (!parsed.success) return unavailable();
+      if (!parsed.success) return listUnavailable();
       const page = parsed.output;
       if (page.viewer.accountId !== accountId || (expected && !sameHostedViewer(page.viewer, expected.viewer)))
-        return hostedFailure('denied', 'The author session changed. Reopen your books.');
+        return hostedFailure('denied', m.studio_books_ended({}, options));
       if (expected && (page.scope.kind !== expected.scope.kind || page.scope.route !== expected.scope.route))
-        return hostedFailure('stale', 'The inventory scope changed. Reopen your books.');
+        return hostedFailure('denied', m.arc_entry_books_scope_changed({}, options));
       return { ok: true as const, value: page };
     } catch {
-      return unavailable();
+      return listUnavailable();
     }
   }
   async function readOwn(
