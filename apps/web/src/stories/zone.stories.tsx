@@ -1,5 +1,6 @@
+import { slug } from '@rezics/definitions/slug';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -9,7 +10,7 @@ import {
 } from '../zones/static-fakes';
 import staticSubject from '../kernel/recorded/subject.json';
 import { PageStory, pageReady } from './page';
-import { followZoneMenu } from './zone-navigation';
+import { followZoneHome, followZoneMenu } from './zone-navigation';
 
 const zone = staticHome.zone.id;
 const privateZone = staticOwnerHome.zone.id;
@@ -45,38 +46,61 @@ const sourcePreviewDocs = {
 
 type RecordedTextPage = { document: { content: { props: Record<string, unknown> }[] } };
 
-function recordedText(page: RecordedTextPage, id: string): string {
+function recordedText(page: RecordedTextPage, id: string, field: 'text' | 'title' = 'text'): string {
   const node = page.document.content.find((item) => item.props.id === id);
-  const value = node?.props.text;
+  const value = node?.props[field];
   if (typeof value === 'string') return value;
-  if (typeof value === 'object' && value !== null && !Array.isArray(value))
-    return (value as Record<string, string>)[getLocale()] ?? '';
-  return '';
+  const locale = getLocale();
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    for (const [language, text] of Object.entries(value)) {
+      if (language === locale && typeof text === 'string') return text;
+    }
+  }
+  throw new Error(`Missing ${field} for ${id} in ${locale}.`);
+}
+
+function mountedBooks(canvasElement: HTMLElement) {
+  const view = within(within(canvasElement).getByRole('main'));
+  const name = recordedText(staticHome, 'books', 'title');
+  const region = view.getByRole('region', { name });
+  const books = within(region);
+  const list = books.getByRole('list', { name });
+  const member = within(list).getByRole('link', {
+    name: `${staticSubject.subject.labels[getLocale()]} — ${m.catalogue_context_new_tab()}`,
+  });
+  const more = books.getByRole('link', { name: m.library_more() });
+  return { region, member, more };
+}
+
+function booksWindowHref() {
+  return `/${getLocale()}/zones/${zone}?${new URLSearchParams({ cursor: staticHome.reads.r0.body.next })}`;
 }
 
 async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await pageReady({ canvasElement });
   const view = within(canvasElement);
-  await view.findByRole('heading', { name: staticHome.zone.labels[getLocale()] });
+  await view.findByRole('heading', { name: staticHome.zone.labels[getLocale()], level: 1 });
   await view.findByText(recordedText(staticHome, 'zone-copy'));
   const navigation = await view.findByRole('navigation', { name: m.zone_navigation() });
   const destinations = within(navigation);
   const guide = destinations.queryByRole('link', { name: 'Guide' });
   if (guide) expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
   else await expect(await destinations.findByRole('button', { name: m.zone_navigation() })).toBeVisible();
-  const subjectLabel = staticSubject.subject.labels[getLocale()];
-  const subjectLinks = view.getAllByRole('link', { name: subjectLabel });
-  expect(subjectLinks.some((link) => link.getAttribute('href')?.includes(`/subjects/${subject}/`))).toBe(true);
-  expect(subjectLinks.some((link) => link.getAttribute('href')?.includes(`/zones/${zone}/subjects/${subject}`))).toBe(
-    true,
+  const globalSubject = await view.findByRole('link', { name: staticSubject.subject.labels[getLocale()] });
+  expect(globalSubject).toHaveAttribute(
+    'href',
+    `/${getLocale()}/subjects/${subject}/${slug(staticSubject.subject.labels.en)}`,
   );
-  expect(canvasElement.querySelector('[data-zone-type-list]')).not.toBeNull();
-  const seeAll = await view.findByRole('link', { name: m.home_see_all() });
-  expect(seeAll).toHaveAttribute('href', `/${getLocale()}/zones/${zone}?list=books`);
-  const more = await view.findByRole('link', { name: m.library_more() });
-  expect(more.getAttribute('href')).toContain(`/zones/${zone}`);
-  expect(more.getAttribute('href')).toContain('list=books');
-  expect(more.getAttribute('href')).not.toContain('/search/list');
+  expect(globalSubject).not.toHaveAttribute('target', '_blank');
+
+  // A routed Zone already displays the native list. Only its cursor advances the window.
+  const { region, member, more } = await waitFor(() => mountedBooks(canvasElement));
+  expect(region).toHaveAttribute('data-slot', 'type-list');
+  expect(within(region).queryByRole('link', { name: m.home_see_all() })).toBeNull();
+  expect(member).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/subjects/${subject}`);
+  expect(member).toHaveAttribute('target', '_blank');
+  expect(member).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(more).toHaveAttribute('href', booksWindowHref());
 }
 
 async function configuredPageReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -219,23 +243,31 @@ export const KeyboardNavigation: Story = {
 };
 
 async function typeListFullReady({ canvasElement }: { canvasElement: HTMLElement }) {
-  await pageReady({ canvasElement });
-  const view = within(canvasElement);
-  await view.findByRole('heading', { level: 1 });
-  expect(view.queryByRole('link', { name: m.home_see_all() })).toBeNull();
-  const subjectLabel = staticSubject.subject.labels[getLocale()];
-  expect(
-    view
-      .getAllByRole('link', { name: subjectLabel })
-      .some((link) => link.getAttribute('href')?.includes(`/zones/${zone}/subjects/`)),
-  ).toBe(true);
+  await staticHomeReady({ canvasElement });
+  const { member, more } = mountedBooks(canvasElement);
+  member.focus();
+  await userEvent.tab();
+  await expect(more).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+
+  const home = `/${getLocale()}/zones/${zone}`;
+  const memberHref = `${home}/subjects/${subject}`;
+  const via = new URLSearchParams({ via: booksWindowHref() });
+  await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', `${memberHref}?${via}`));
+  expect(within(canvasElement).queryByRole('link', { name: m.home_see_all() })).toBeNull();
+  await followZoneHome(canvasElement, async (link) => {
+    expect(link).toHaveAttribute('href', home);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+  });
+  await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', memberHref));
 }
 
 export const TypeListFull: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-type-list-full-page-on-route' },
-  name: 'Preview/deferred: TypeList full page stays on the Zone route',
+  name: 'Preview/deferred: Continue the native list and return to Zone home',
   play: typeListFullReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}?list=books`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
 
 export const HomeLocales: Story = {

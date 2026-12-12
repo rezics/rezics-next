@@ -24,9 +24,8 @@ export class ProviderSessionSource {
     const data = query?.state.data as
       | { state?: string; subject?: string | null; csrfToken?: string | null }
       | undefined;
-    if (!query || data?.state !== 'signed-in' || !data.subject) return (this.value = null);
-    // Fetch/error/invalidation notifications alone do not destroy an already healthy admission.
-    if (!this.value && query.state.status !== 'success') return null;
+    // Refetch and invalidation retain a successful observation. A failed read can still carry stale data.
+    if (query?.state.status !== 'success' || data?.state !== 'signed-in' || !data.subject) return (this.value = null);
     if (
       this.value?.query !== query ||
       this.value.updates !== query.state.dataUpdateCount ||

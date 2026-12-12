@@ -21,6 +21,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - When designing, building or reviewing UI, look for the whole interaction across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls
   and follow the [interactive browser setup](docs/development/README.md#interactive-browser) for hands-on review.
+- Delegated workers send questions, decisions, approval requests and blockers to their dispatching manager.
+  Never prompt the user directly from a worker chat. Only the top-level manager asks the user when needed.
+  Include the [manager contact and return path](docs/development/delivery.md#worker-questions) in every brief.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
   [development workflow](docs/development/README.md) for repository procedures. Use
   [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.

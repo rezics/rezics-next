@@ -629,6 +629,8 @@
   "book_feed_completed": "Abgeschlossen",
   "book_feed_listed": "Erstmals im Katalog",
   "book_feed_started": "Serienstart",
+  "book_filter_remove_genre": "Genrefilter {position} entfernen",
+  "book_filter_remove_tag": "Schlagwortfilter {position} entfernen",
   "book_reader_bookmarks": "Lesezeichen für Textstellen",
   "book_reader_bookmarks_device_only": "Auf diesem Gerät gespeichert.",
   "book_reader_bookmarks_empty": "Noch keine Lesezeichen für Textstellen.",
