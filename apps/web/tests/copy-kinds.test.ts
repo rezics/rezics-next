@@ -270,23 +270,21 @@ test('a 422 unsupported profile response is shown by the page without retrying o
   expect(before.copies).toHaveLength(1);
 });
 
-test('without JavaScript each kind form posts its own statuses and the server action forwards the pair; form CSRF is scoped', async () => {
+test('the fallback action forwards the digital pair and accepts form CSRF only on eligible routes', async () => {
   const html = markup(views.CopiesFallback, { page: page(), csrfToken: 'token' });
   const forms = [...html.matchAll(/<form[^>]*method="post"[^>]*>[\s\S]*?<\/form>/g)].map(([form]) => form);
-  expect(forms).toHaveLength(2);
-  expect(options(forms[0]!, 'status')).toEqual(['shelf', 'loan']);
-  expect(options(forms[1]!, 'status')).toEqual(['available']);
+  const digital = forms.find((form) => form.includes('name="kind" value="digital"'))!;
   const { client, calls } = transport();
-  const req = posted(forms[1]!);
+  const req = posted(digital);
+  expect(await csrfTokenFromRequest(req.clone())).toBe('token');
   expect((await actions.postCopyForm(client, req, {})).ok).toBe(true);
   expect(calls).toHaveLength(1);
   expect(calls[0]?.body).toMatchObject({ kind: 'digital', status: 'available' });
-  const csrfRequest = new Request('https://site.test/en/library/copies', {
+  const unrelated = new Request('https://site.test/en/orders', {
     method: 'POST',
     body: new URLSearchParams({ csrf_token: 'token' }),
   });
-  expect(await csrfTokenFromRequest(csrfRequest)).toBe('token');
-  expect(await csrfTokenFromRequest(new Request('https://site.test/en/settings', csrfRequest))).toBeNull();
+  expect(await csrfTokenFromRequest(unrelated)).toBeNull();
 });
 
 test('ordinary Copy forms omit unchanged condition fields and preserve explicit unknown and clear independently', async () => {

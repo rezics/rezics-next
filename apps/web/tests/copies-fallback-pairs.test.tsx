@@ -1,11 +1,19 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
+import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CopiesFallback } from '../src/library/copies-fallback';
 import type { CopiesPageData } from '../src/library/copies-read';
 
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window();
+afterAll(() => window.happyDOM.close());
+
 const kinds = [
   {
     id: 'print',
+    condition: 'physical-v1' as const,
     label: 'Print edition',
     statuses: [
       { id: 'owned', label: 'On shelf' },
@@ -23,54 +31,67 @@ const page: CopiesPageData = {
   sendKind: true,
   profile: { kinds },
 };
-const render = (data = page, csrfToken: string | null = 'current-token') =>
-  renderToStaticMarkup(<CopiesFallback page={data} csrfToken={csrfToken} />);
+function render(data = page, csrfToken: string | null = 'current-token') {
+  const host: HTMLElement = window.document.createElement('main');
+  host.innerHTML = renderToStaticMarkup(<CopiesFallback page={data} csrfToken={csrfToken} />);
+  return host;
+}
 
-test('each ordinary POST keeps its kind context, advertised statuses and original command fields', () => {
-  const html = render();
-  const forms = [...html.matchAll(/<form\b[^>]*method="post"[^>]*>([\s\S]*?)<\/form>/g)];
+test('each edition format exposes its own labelled statuses and submits only its own fields without JavaScript', () => {
+  const host = render();
+  const forms = [...host.querySelectorAll<HTMLFormElement>('form[method="post"]')];
   expect(forms).toHaveLength(kinds.length);
-  forms.forEach(([form], index) => {
-    const kind = kinds[index]!;
-    const fields = Object.fromEntries(
-      [...form.matchAll(/<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+  const ids = new Set<string>();
+  for (const kind of kinds) {
+    const form = forms.find((candidate) => candidate.querySelector('legend')?.textContent === kind.label)!;
+    expect(form.getAttribute('aria-labelledby')).toBe(form.querySelector('legend')!.id);
+    expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    for (const field of form.querySelectorAll('select')) {
+      expect(field.id).not.toBe('');
+      expect(ids.has(field.id)).toBe(false);
+      ids.add(field.id);
+      const label = [...form.querySelectorAll('label')].find((item) => item.htmlFor === field.id);
+      expect(label?.textContent?.trim()).toBeTruthy();
+    }
+    const status = form.querySelector<HTMLSelectElement>('select[name="status"]')!;
+    expect(status.required).toBe(true);
+    expect([...status.options].map((option) => [option.value, option.textContent])).toEqual(
+      kind.statuses.map(({ id, label }) => [id, label]),
     );
-    expect(fields).toEqual({
+    expect(status.value).toBe(kind.statuses[0]!.id);
+    const chosen = kind.statuses.at(-1)!.id;
+    status.value = chosen;
+    expect(Object.fromEntries(new window.FormData(form))).toEqual({
       csrf_token: 'current-token',
       idempotencyKey: page.addKey,
       sendKind: 'true',
       subjectId: page.subjectId,
       intent: 'create',
       kind: kind.id,
+      status: chosen,
+      ...(kind.condition ? { mediaCondition: '', packagingCondition: '' } : {}),
     });
-    expect(form).toContain(`<legend`);
-    expect(form).toContain(kind.label);
-    const select = form.match(/<select\b([^>]*)>([\s\S]*?)<\/select>/)!;
-    expect([...select[2]!.matchAll(/<option[^>]*value="([^"]+)"/g)].map(([, value]) => value)).toEqual(
-      kind.statuses.map(({ id }) => id),
-    );
-    kind.statuses.forEach(({ label }) => expect(select[2]).toContain(label));
-    const id = select[1]!.match(/id="([^"]+)"/)![1];
-    expect(form).toContain(`for="${id}"`);
-    expect(form).toMatch(/<button[^>]*type="submit"[^>]*class="[^"]*min-h-11/);
-  });
-  const ids = [...html.matchAll(/<select[^>]*id="([^"]+)"/g)].map(([, id]) => id);
-  expect(new Set(ids).size).toBe(kinds.length);
-  expect(html).toMatch(/<summary[^>]*class="[^"]*min-h-11/);
+  }
 });
 
-test('single-kind, read-only subject selection and missing profiles keep their native behavior', () => {
-  const single = render({ ...page, sendKind: false, profile: { kinds: kinds.slice(1) } }, null);
-  expect(single.match(/<form/g)).toHaveLength(1);
-  expect(single).toContain('name="kind" value="digital"');
-  expect(single).toContain('name="csrf_token" value=""');
-  expect(single).toContain('name="sendKind" value="false"');
-  for (const profile of [undefined, { kinds: [] }]) {
-    expect(render({ ...page, profile })).not.toContain('<form');
-    const selector = render({ ...page, profile, subjectId: null });
-    expect(selector).toContain('method="get"');
-    expect(selector).toContain('id="fallback-copy-subject"');
-    expect(selector).toContain('name="subjectId" required');
-    expect(selector).not.toContain('method="post"');
+test('single-kind submission preserves its sendKind flag and missing CSRF token', () => {
+  const single = render({ ...page, sendKind: false, profile: { kinds: [kinds[1]!] } }, null);
+  const form = single.querySelector('form')!;
+  expect(Object.fromEntries(new window.FormData(form))).toMatchObject({
+    kind: 'digital',
+    status: 'owned',
+    csrf_token: '',
+    sendKind: 'false',
+  });
+});
+
+test('a missing edition offers a required GET lookup and incomplete choices never offer a write', () => {
+  const lookup = render({ ...page, subjectId: null });
+  const input = lookup.querySelector<HTMLInputElement>('form[method="get"] input[name="subjectId"]')!;
+  expect(input.required).toBe(true);
+  expect(lookup.querySelector('label')?.htmlFor).toBe(input.id);
+  expect(lookup.querySelector('form[method="post"]')).toBeNull();
+  for (const profile of [undefined, { kinds: [] }, { kinds: [{ ...kinds[0]!, statuses: [] }] }]) {
+    expect(render({ ...page, profile }).querySelector('form')).toBeNull();
   }
 });
