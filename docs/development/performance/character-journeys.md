@@ -33,6 +33,23 @@ The [joint growth check](../../../services/kernel/test/semantic/growth-inverse-p
 500 unrelated Books per credit. B `mxjoi8mr-b06d8afb` exceeded 60 seconds on both attempts. Preparing
 the first 32,000 Books alone took 46.90 and 43.32 seconds. Large-data qualification remains open.
 
+B `mxjqkax0-bb4b21fa` then selected the ordered index, returned the correct pages and held at
+525 rows and 26 calls at every scale in both attempts. First-page blocks were 1,559/1,560/1,588
+and 1,552/1,554/1,582. Midpoint blocks were 1,619/1,671/1,775 and 1,605/1,664/1,775. Both midpoint
+series failed the constant-block bound. The first attempt spent 114 additional blocks in
+`semantic.fact`. There were no sequential scans of that table.
+
+**Decision before changing the fact reads.** A 3% interval at each endpoint allows differences
+of 101.82 and 101.4 blocks. The 156 and 170 observed differences exceed those by 54.18 and 68.6.
+Here 28 image and 25 date slots are empty. Their descriptive index does not grow with incoming
+credits. Both page validation and final reread also probe 25 identical slot and candidate heads.
+If the wider index adds one level, eliminating these descents saves `53 + 2m` blocks of growth
+for `m` matching heads, with separate proofs in the two snapshots. At `m = 25`, predict gaps
+of 53 and 67, at most 475 examined rows and 26 calls. Recompute the interval from measured blocks.
+At equal probe cost, reuse pays only when the saved descents exceed the extra cost of reading
+the head fields. Require the older same-slot candidate to survive, an expanded slot to retain
+editorial control and current cover withdrawal to remain immediate. Retain the original bound.
+
 ## What changes when a community forms?
 
 [Create the cited Character](../../../services/kernel/test/community/character-reuse-http.test.ts)
