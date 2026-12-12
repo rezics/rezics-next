@@ -279,6 +279,10 @@ async function settleIntervals() {
   }
   for (const [group, count] of feed)
     console.info('linked-reading-feed', JSON.stringify({ ...JSON.parse(group), count }));
+  console.info(
+    'linked-reading-feed-total',
+    JSON.stringify({ groups: feed.size, calls: [...feed.values()].reduce((total, n) => total + n, 0) }),
+  );
   const outside = requests.filter((r, index) => !r.fixtureRequest && !covered.has(index));
   console.info(
     'linked-reading-outside',
