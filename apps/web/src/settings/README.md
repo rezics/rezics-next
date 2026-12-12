@@ -19,7 +19,7 @@ An admitted fragment selects one panel. Reading is the default for unknown or un
 An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
 forms when available, Auth security and POST sign-out work with the existing script-free constraints.
-Hydration applies the fragment without router scrolling. The delivery guide's Watches link and the section rail
+Hydration applies the fragment without router scrolling. The notification panel's Watches link and the section rail
 use the same selection, preserving the query. A keyboard activation returns to the last usable field or the
 section heading. Pointer selection, history and access changes do not replay an earlier focus request. An
 addressed notification still focuses its own switch on direct entry.
@@ -119,6 +119,8 @@ an original retry, the server rereads the selected immutable account's private n
 captured body or key. Advice preflight and PATCH share one ten-second deadline. Failed current reads after receipt
 remain read-only recovery; current values never manufacture command acknowledgement. The local preview labels a
 clean, confirmed current profile as saved and retains its draft label while command readback is unresolved.
+Show the publishing guidance on draft previews only. During recovery put Reload with the affected panel's
+alert, keeping the other panel independently usable when Settings shows one section at a time.
 
 The preflight adds one exact-account private GET per dispatch; there is no directory, watch or profile-history
 scan. Profile editing retains one bounded profile, one draft and one original command; public-view admission examines

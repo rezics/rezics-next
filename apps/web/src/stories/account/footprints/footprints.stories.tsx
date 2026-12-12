@@ -51,6 +51,15 @@ export const Empty: Story = {
   render: () => (
     <PageStory visitor="Signed In" path="/my/footprints" credentialMode="session" prepareFixture={emptyFixture} />
   ),
+  play: async ({ canvas }) => {
+    const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
+    await expect(timeline.getByRole('status')).toHaveTextContent(m.footprint_empty());
+    await expect(canvas.queryByRole('region', { name: m.footprint_all_time() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.footprint_add() }));
+    await expect(await canvas.findByRole('heading', { name: m.footprint_add() })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.footprint_cancel() }));
+    await expect(await canvas.findByRole('button', { name: m.footprint_add() })).toHaveFocus();
+  },
 };
 
 export const RetryRead: Story = {

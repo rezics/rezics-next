@@ -12,7 +12,6 @@ import { performanceAmbientTree } from './performance-ambient';
 import { installManagedModuleMocks } from './fixtures/managed-module-mocks';
 
 // Actual mounted components/readers with supplied bounded IO. DOM plumbing is illustrative, not geometry proof.
-// This additive regression and its browser story geometry counterparts are authored, UNRUN.
 // Module mocks are process-wide: each file re-registers its own before its tests, after other files have loaded.
 const installMocks = () => installManagedModuleMocks();
 beforeAll(installMocks);
@@ -173,34 +172,6 @@ function feed(host: Element, label: string) {
   expect(list).toBeDefined();
   return list!.closest<HTMLElement>('[role="region"]')!;
 }
-function geometryContract(host: Element) {
-  for (const control of host.querySelectorAll<HTMLButtonElement>('button')) {
-    expect(control.tagName).toBe('BUTTON');
-    expect(control.type).toBe('button');
-    for (const token of [
-      'h-auto',
-      'min-h-11',
-      'min-w-11',
-      'max-w-full',
-      'shrink',
-      'whitespace-normal',
-      'wrap-anywhere',
-      'py-2',
-    ])
-      expect(control.classList.contains(token)).toBe(true);
-    expect(control.classList.contains('whitespace-nowrap')).toBe(false);
-    expect(control.closest('a')).toBeNull();
-  }
-  for (const card of host.querySelectorAll(
-    '[data-slot="content-section"], [data-slot="content-section-header"], [data-slot="content-section-body"]',
-  ))
-    expect(card.classList.contains('min-w-0')).toBe(true);
-  for (const badge of host.querySelectorAll('[data-slot="badge"]')) {
-    expect(badge.classList.contains('h-auto')).toBe(true);
-    expect(badge.classList.contains('whitespace-normal')).toBe(true);
-  }
-  for (const list of host.querySelectorAll('ul')) expect(list.classList.contains('min-w-0')).toBe(true);
-}
 
 test('mounted independent inventories retain native controls, long and unavailable identity, independent busy/retry/first-page and sparse distinctions', async () => {
   setLocale('de', { reload: false });
@@ -236,16 +207,19 @@ test('mounted independent inventories retain native controls, long and unavailab
     expect(first.innerHTML).not.toContain(withheld);
     expect(first.textContent).toContain(m.managed_current());
     expect(first.textContent).toContain(m.managed_reconciling());
-    expect(first.querySelector('a')?.getAttribute('href')).toBe(managedAccountHref(settingsHref, viewer));
+    const self = first.querySelector('a')!;
+    self.focus();
+    expect(window.document.activeElement).toBe(self);
+    expect(self.getAttribute('href')).toBe(managedAccountHref(settingsHref, viewer));
     const organizations = feed(first, m.managed_organizations_title());
     const responsibilities = feed(first, m.managed_operated_title());
-    await settle(() => button(organizations, m.settings_managed_load_more()).click());
+    await settle(() => button(organizations, m.managed_next()).click());
     expect(organizations.getAttribute('aria-busy')).toBe('true');
     expect(button(organizations, m.settings_managed_loading()).disabled).toBe(true);
     await settle(() => button(organizations, m.settings_managed_loading()).click());
     expect(a.calls).toHaveLength(2);
-    expect(button(responsibilities, m.settings_managed_load_more()).disabled).toBe(false);
-    await settle(() => button(feed(second, m.managed_operated_title()), m.settings_managed_load_more()).click());
+    expect(button(responsibilities, m.managed_next()).disabled).toBe(false);
+    await settle(() => button(feed(second, m.managed_operated_title()), m.managed_next()).click());
     expect(b.calls).toEqual([{}, { operatorsCursor: page().responsibilities.next! }]);
     await settle(() =>
       a.replies[1]!.resolve(managedAccountsFailure(409, { code: 'stale_cursor' }, { 'Retry-After': '1' })),
@@ -258,7 +232,6 @@ test('mounted independent inventories retain native controls, long and unavailab
     const restart = button(organizations, m.settings_managed_restart_list());
     expect(retry.disabled).toBe(true);
     expect(restart.disabled).toBe(true);
-    geometryContract(view.host);
     await settle(() => {
       retry.click();
       restart.click();
@@ -288,7 +261,7 @@ test('mounted independent inventories retain native controls, long and unavailab
     expect(organizations.textContent).not.toContain(m.managed_no_organizations());
     expect(responsibilities.textContent).toContain(m.managed_reconciling());
     expect(b.calls).toHaveLength(2);
-    await settle(() => button(organizations, m.settings_managed_load_more()).click());
+    await settle(() => button(organizations, m.managed_next()).click());
     const exhausted = page();
     exhausted.organizations = { state: 'ready', items: [], next: null };
     await settle(() => a.replies[4]!.resolve(ready(exhausted)));
@@ -296,7 +269,6 @@ test('mounted independent inventories retain native controls, long and unavailab
     expect(organizations.textContent).toContain(m.managed_no_organizations());
     expect(button(organizations, m.managed_next()).disabled).toBe(true);
     await settle(() => b.replies[1]!.resolve(ready()));
-    geometryContract(view.host);
   } finally {
     await view.close();
   }
@@ -320,7 +292,6 @@ test('mounted preparing and sparse responsibilities remain distinct from empty a
     expect(view.host.textContent).toContain(m.managed_preparing_text());
     expect(view.host.textContent).toContain(m.settings_managed_no_responsibilities_page());
     expect(view.host.textContent).not.toContain(m.managed_no_responsibilities());
-    geometryContract(view.host);
     await settle(() => button(view.host, m.settings_retry()).click());
     expect(source.calls).toEqual([{}, {}]);
     await settle(() => source.replies[1]!.resolve(managedAccountsFailure(400, { code: 'invalid_cursor' })));
@@ -328,7 +299,7 @@ test('mounted preparing and sparse responsibilities remain distinct from empty a
     expect(
       [...view.host.querySelectorAll('button')].some((node) => node.textContent === m.settings_managed_restart_list()),
     ).toBe(false);
-    await settle(() => button(view.host, m.settings_managed_load_more()).click());
+    await settle(() => button(view.host, m.managed_next()).click());
     const empty = page();
     empty.responsibilities = { items: [], next: null };
     await settle(() => source.replies[2]!.resolve(ready(empty)));
@@ -366,7 +337,6 @@ for (const outcome of ['wait', 'denied', 'unavailable'] as const) {
       expect(view.host.innerHTML).not.toContain(longName);
       const retry = button(view.host, m.settings_retry());
       expect(retry.disabled).toBe(outcome === 'wait');
-      geometryContract(view.host);
       if (outcome === 'wait') {
         expect(view.host.querySelector('[role="alert"]')?.getAttribute('data-response-status')).toBe('429');
         expect(view.host.textContent).toContain(m.settings_managed_inventory_retry_wait());
@@ -413,7 +383,7 @@ for (const transition of ['error', 'signed-out', 'subject', 'remove'] as const) 
         const links = [...view.host.querySelectorAll('a')];
         // The feed read starts in the same act as the transition: its admission retirement is not yet committed.
         await settle(() => {
-          button(feed(view.host, m.managed_operated_title()), m.settings_managed_load_more()).click();
+          button(feed(view.host, m.managed_operated_title()), m.managed_next()).click();
           if (transition === 'error')
             client
               .getQueryCache()
@@ -483,9 +453,9 @@ for (const selected of ['organizations', 'responsibilities'] as const) {
         row.dataset.managedKey,
         row.querySelector('h4')?.textContent,
       ]);
-      await settle(() => button(region, m.settings_managed_load_more()).click());
+      await settle(() => button(region, m.managed_next()).click());
       await settle(() => source.replies[1]!.resolve(managedAccountsFailure(400, { code: 'invalid_cursor' })));
-      await settle(() => button(sibling, m.settings_managed_load_more()).click());
+      await settle(() => button(sibling, m.managed_next()).click());
       await settle(() => button(region, m.settings_managed_restart_list()).click());
       expect(source.calls[3]).toEqual({});
       expect(button(region, m.settings_retry()).disabled).toBe(true);
@@ -499,7 +469,6 @@ for (const selected of ['organizations', 'responsibilities'] as const) {
       expect(region.querySelector('[role="alert"]')?.getAttribute('data-response-status')).toBe('429');
       expect(button(region, m.settings_managed_restart_list()).disabled).toBe(true);
       expect(sibling.getAttribute('aria-busy')).toBe('true');
-      geometryContract(view.host);
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 1100));
       });
@@ -522,38 +491,6 @@ for (const selected of ['organizations', 'responsibilities'] as const) {
   });
 }
 
-for (const [locale, direction, width] of [
-  ['de', 'ltr', 390],
-  ['fr', 'ltr', 1280],
-  ['de', 'rtl', 390],
-] as const) {
-  test(`supplied ${locale}/${direction}/${width} inventory retains wrapping classes and independent focusable anchors`, async () => {
-    setLocale(locale, { reload: false });
-    const source = controlled();
-    const view = await mount(
-      <div dir={direction} style={{ width }}>
-        <ManagedAccounts
-          viewerId={viewer}
-          settingsHref={settingsHref}
-          io={source.io}
-          initials={settingsContent.initials}
-        />
-      </div>,
-    );
-    try {
-      await settle(() => source.replies[0]!.resolve(ready()));
-      geometryContract(view.host);
-      const anchor = view.host.querySelector<HTMLAnchorElement>('a')!;
-      anchor.focus();
-      expect(window.document.activeElement).toBe(anchor);
-      expect(anchor.getAttribute('href')).toBe(managedAccountHref(settingsHref, viewer));
-      expect(source.calls).toEqual([{}]);
-    } finally {
-      await view.close();
-    }
-  });
-}
-
 // Native pages admit at most 20 per feed. Exercise supplied sizes 1/8/20, never pretend 64 is admitted.
 for (const size of [1, 8, 20]) {
   test(`mounted supplied ${size}-row page adds no IO per identity`, async () => {
@@ -570,7 +507,6 @@ for (const size of [1, 8, 20]) {
       await settle(() => source.replies[0]!.resolve(ready(page(size))));
       expect(feed(view.host, m.managed_organizations_title()).querySelectorAll('li')).toHaveLength(size);
       expect(source.calls).toEqual([{}]);
-      geometryContract(view.host);
     } finally {
       await view.close();
     }

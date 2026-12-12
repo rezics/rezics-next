@@ -180,16 +180,13 @@ function SettingsRecoveryStory() {
 function expectPhoneTarget(target: HTMLElement, boundary: HTMLElement) {
   const rect = target.getBoundingClientRect();
   const bounds = boundary.getBoundingClientRect();
-  const style = getComputedStyle(target);
   expect(rect.height).toBeGreaterThanOrEqual(44);
   expect(rect.width).toBeGreaterThanOrEqual(44);
   expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
   expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
   expect(rect.right).toBeLessThanOrEqual(boundary.ownerDocument.documentElement.clientWidth + 1);
-  expect(style.maxWidth).not.toBe('none');
-  expect(style.whiteSpace).toBe('normal');
   expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
-  expect(target).toHaveClass('min-h-11', 'max-w-full', 'whitespace-normal');
+  expect(target.scrollHeight).toBeLessThanOrEqual(target.clientHeight + 1);
   return rect;
 }
 

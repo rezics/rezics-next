@@ -439,7 +439,7 @@ test('profile and activity failure controls honor native delay/date headers whil
       const retry = controls.filter((control) => control[2]?.includes(retryLabel));
       const reload = controls.filter((control) => control[2]?.includes(reloadLabel));
       expect(retry).toHaveLength(1);
-      expect(reload).toHaveLength(2);
+      expect(reload).toHaveLength(scope === 'profile' ? 1 : 2);
       for (const control of retry) expect(/(?:^|\s)disabled(?:=|\s|$)/.test(control[1] ?? '')).toBe(!!waiting);
       for (const control of reload) expect(/(?:^|\s)disabled(?:=|\s|$)/.test(control[1] ?? '')).toBe(false);
       expect(html.includes(m.settings_retry_wait())).toBe(!!waiting);

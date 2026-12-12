@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { LiveAchievementNoticeProofPage } from '../features/achievement-live/notice-proof';
 import { LiveAchievementsPage } from '../features/achievement-live/pages';
 import { achievementNoticeProofSearch, isAchievementNoticeProofTarget } from '../features/achievements/contracts';
+import { m } from '../paraglide/messages.js';
 import { preparePrivatePage } from '../kernel/client';
 import { requireSignedIn } from '../session/guard';
 import { pageHead } from '../shell/head';
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/achievements')({
   validateSearch: achievementNoticeProofSearch,
   staticData: { publicCache: false },
   head: ({ match }) =>
-    pageHead({ title: 'Achievements', robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+    pageHead({ title: m.rwearned_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: AchievementRoute,
 });
 
