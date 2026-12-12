@@ -13,8 +13,10 @@ and `/slug` also support browser use. Publication validation/admission (`validat
 and `bundledSources` remain native operations; they are not exposed by the browser
 root or bundled entry. Browser publication callers use the ordinary Definitions API
 so the native validator retains its isolated checker and exact analysis limits.
-`/bundled-display` serves generated Type descriptions, Library entry state labels and fixed legacy copy status
-labels. Entry state labels prefer the accepting Type's profile and fall back to the fixed vocabulary.
+`/bundled-display` serves generated Type descriptions, Library entry state labels, completed-unit
+descriptors and fixed legacy copy status labels. Entry states and completed units prefer the accepting
+Type's profile and fall back to the fixed vocabulary by ID. A count uses the label, count forms and
+dimension from one completed unit. The projection contains no write rules.
 Use the full pinned release when evaluating current Definitions meaning or Library capabilities.
 Portable publication workspace helpers (`classifyImportedDocument`, `compareReleases`,
 `compareExtensions`, `reconcileActivation` and imported-file diagnostics) live on both root and

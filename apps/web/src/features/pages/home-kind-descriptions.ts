@@ -1,4 +1,4 @@
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import type { DiscoveryKinds } from '../../search/discovery';
 import type { HomeKinds } from './home-feed-kinds';
 
@@ -7,9 +7,7 @@ export function homeKindDescriptions(kinds: DiscoveryKinds): HomeKinds {
   return {
     ...kinds,
     values: kinds.values.map((kind) => {
-      const descriptions = Object.hasOwn(bundledRelease.types, kind.id)
-        ? bundledRelease.types[kind.id]?.descriptions
-        : undefined;
+      const descriptions = bundledTypeDescriptions(kind.id);
       return descriptions ? { ...kind, descriptions } : kind;
     }),
   };

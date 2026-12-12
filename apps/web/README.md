@@ -1383,6 +1383,9 @@ on demand. A feed card's language tag, spoiler control and vote read have no dep
 The kind picker requests at most eight admitted kinds at a time. The Worker attaches descriptions only for those
 kinds, so changing the locale within the window preserves language selection without transferring a definitions
 release to every visitor.
+For a completed count without a supplied label, Home resolves the stored unit in
+`@rezics/definitions/bundled-display`. The label language selects the plural forms from that same
+descriptor. Unknown units keep the numeric fallback. Only the full current profile can enable an edit.
 
 One ordered list preserves the producer's stable item identities, deduplication, source order and original
 signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing

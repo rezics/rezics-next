@@ -1,8 +1,9 @@
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledCompletedUnit } from '@rezics/definitions/bundled-display';
 import { cn } from '@rezics/ui/utils';
 import { continueProgress } from '../../library/continue-source';
 import { progressView } from '../../library/progress-label';
-import { progressSessionProfile } from '../../library/progress-profile';
+import { localizedUnitPresentation } from '../../library/profiles';
+import { progressUnitFields } from '../../library/progress-profile';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PostImageGallery } from '../../threads/post-image-gallery';
@@ -26,7 +27,8 @@ function readingProgress(item: Extract<FeedItem, { source: 'continue' }>, locale
   const session = continueProgress(item.continue.activeProgressSession);
   if (!session || session.mode !== 'completed_units' || session.unitLabel) return progressView(session, locale);
   // Supply the localized noun for the stored pair. A count never implies a chapter position or a total.
-  const profile = progressSessionProfile(bundledRelease, item.summary.type, session.mode, session.unit, locale);
+  const unit = bundledCompletedUnit(item.summary.type, session.unit);
+  const profile = progressUnitFields(localizedUnitPresentation(unit, locale));
   return progressView({ ...profile, ...session }, locale);
 }
 
