@@ -3,7 +3,7 @@ import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collec
 import { cn } from '@rezics/ui/utils';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
-import { CollectionEditReview } from './showcase-collection/edit-review';
+import { CollectionSaveReview } from './collection-save-review/review';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
@@ -1120,13 +1120,8 @@ function CollectionPageLifetime({
     if (!result.ok) {
       const status = collectionSaveOutcomeStatus(result.reason);
       setConflict(status !== 'unknown');
-      setFailure(
-        status === 'unknown'
-          ? m.collection_save_unknown_help()
-          : status === 'conflict'
-            ? m.library_collection_conflict()
-            : writeMessage(result),
-      );
+      // The review carries the uncertain step and the editor owns the conflict notice.
+      setFailure(status === 'unknown' || status === 'conflict' ? '' : writeMessage(result));
       if (result.reason === 'closed' || result.reason === 'unavailable') setBulkUnavailable(true);
       if (step.kind === 'transfer') setTransferState(status === 'unknown' ? 'unknown' : 'refused');
       if (status !== 'unknown' && !run.transfer) {
@@ -2458,7 +2453,7 @@ function CollectionPageLifetime({
           }
           review={
             editing && ownerCurrent && (draftChanged || transfer || activeSave) ? (
-              <CollectionEditReview
+              <CollectionSaveReview
                 plan={activePlan}
                 initial={activeInitial}
                 desired={activeDesired}
@@ -2515,7 +2510,7 @@ function CollectionPageLifetime({
           }
         />
         {!editing && ownerCurrent && confirmedSave ? (
-          <CollectionEditReview
+          <CollectionSaveReview
             plan={confirmedSave.plan}
             initial={confirmedSave.initial}
             desired={confirmedSave.desired}
