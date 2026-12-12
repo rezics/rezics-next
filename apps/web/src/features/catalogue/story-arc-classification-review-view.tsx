@@ -1,3 +1,5 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { workSectionTarget } from './work-sections';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { m } from '../../paraglide/messages.js';
 import type { CandidateTransport } from '../../subject/candidate-review';
@@ -14,6 +16,7 @@ export function StoryArcClassificationReview({
   transport,
   review,
   observe,
+  headingId,
   handoffToken,
   handoffReader,
   handoffReaderLive,
@@ -24,6 +27,7 @@ export function StoryArcClassificationReview({
   transport: FactsTransport;
   review: (property: string, session?: string) => CandidateTransport;
   observe: (next: EditorRead) => void;
+  headingId?: string;
   handoffToken?: string;
   handoffReader?: string;
   handoffReaderLive?: () => boolean;
@@ -34,11 +38,21 @@ export function StoryArcClassificationReview({
   const facts = storyArcClassificationTransport(transport, active, observe);
   return (
     <section className="min-w-0 space-y-4" aria-label={m.story_arc_classification({}, o)}>
-      <h2 className="text-xl font-semibold">{m.story_arc_classification({}, o)}</h2>
+      <h2
+        id={headingId}
+        tabIndex={-1}
+        className={`${workSectionTarget} border-t border-border pt-5 text-xl font-semibold`}
+      >
+        {m.story_arc_classification({}, o)}
+      </h2>
       <p className="text-sm text-muted-foreground">{m.story_arc_classification_help({}, o)}</p>
-      <p className="text-sm text-muted-foreground">{m.story_arc_classification_work({}, o)}</p>
-      <p className="text-sm text-muted-foreground">{m.story_arc_classification_independent({}, o)}</p>
-      <p className="text-sm text-muted-foreground">{m.story_arc_classification_copy({}, o)}</p>
+      <NativeDisclosure label={m.rw_works_scope({}, o)}>
+        <div className="max-w-prose space-y-2">
+          <p className="text-sm text-muted-foreground">{m.story_arc_classification_work({}, o)}</p>
+          <p className="text-sm text-muted-foreground">{m.story_arc_classification_independent({}, o)}</p>
+          <p className="text-sm text-muted-foreground">{m.story_arc_classification_copy({}, o)}</p>
+        </div>
+      </NativeDisclosure>
       <CharacterClassifications
         changedSetReview
         properties={properties}

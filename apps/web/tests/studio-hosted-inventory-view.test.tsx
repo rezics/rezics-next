@@ -6,7 +6,8 @@ import { historicalReaderSource } from '../src/threads/historical-reader-provena
 import { HostedInventoryVisit } from '../src/studio/hosted-inventory';
 import { HostedBookInventory } from '../src/studio/workspace';
 import type { HostedOwnerInventory } from '../src/studio/hosted-contract';
-import { setLocale } from '../src/paraglide/runtime.js';
+import { m } from '../src/paraglide/messages.js';
+import { setLocale, type Locale } from '../src/paraglide/runtime.js';
 
 const accountId = '00000000-0000-8000-8000-000100000001';
 async function view(
@@ -32,11 +33,11 @@ async function view(
   );
   await visit.load();
   setLocale('en', { reload: false });
-  const html = (section: 'works' | 'overview' | 'history' = 'works') =>
+  const html = (section: 'works' | 'overview' | 'history' = 'works', locale: Locale = 'en') =>
     renderToStaticMarkup(
       createElement(HostedBookInventory, {
         visit,
-        locale: 'en',
+        locale,
         section,
         historyNative: {
           listHistory: async () => {
@@ -93,12 +94,25 @@ test('native titles and absent-title labels open the same exact Book with unchan
         ...(title === undefined ? {} : { title }),
       },
     ]);
-    const html = screen.html();
-    expect(html).toContain(`>${title ?? `Book · ${catalogueId}`}</a>`);
-    expect(html).toContain(`href="/studio?catalogueId=${catalogueId}&amp;ownerAccount=${accountId}&amp;ownerEpoch=1"`);
-    expect(html).toContain('Private draft');
-    expect(html).toContain('<time dateTime="2026-11-12T12:34:56.123456Z">11/12/2026</time>');
-    screen.finish();
+    try {
+      const query = `catalogueId=${catalogueId}&amp;ownerAccount=${accountId}&amp;ownerEpoch=1`;
+      for (const locale of ['en', 'zh-Hant'] as const) {
+        const html = screen.html('works', locale);
+        const href = `/${locale}/studio?${query}`;
+        const fallback =
+          locale === 'en' ? `Book · ${catalogueId}` : m.studio_books_open({ id: catalogueId }, { locale });
+        expect(html).toContain(`href="${href}">${title ?? fallback}</a>`);
+        if (title === '') expect(html).toContain(`aria-label="${fallback}"`);
+        expect(html).toContain(`href="${href}&amp;append=1"`);
+        expect(html).toContain(`href="${href}&amp;points=1"`);
+        expect(html).toContain(`href="/${locale}/insights/studio?catalogueId=${catalogueId}"`);
+      }
+      const html = screen.html();
+      expect(html).toContain('Private draft');
+      expect(html).toContain('<time dateTime="2026-11-12T12:34:56.123456Z">11/12/2026</time>');
+    } finally {
+      screen.finish();
+    }
   }
 });
 

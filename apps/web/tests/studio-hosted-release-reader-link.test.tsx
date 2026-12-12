@@ -160,18 +160,34 @@ test('owner-only reads, missing publications and empty withdrawal manifests do n
   }
 });
 
+async function reviewReplacement(controller: StudioController) {
+  controller.toggleOccurrence(occurrenceId, true);
+  await controller.reviewPublication();
+  const review = controller.snapshot().review;
+  expect(review?.expectedPublicationRevision).toBe(releaseId);
+  expect(review?.target).toEqual({
+    kind: 'book',
+    catalogueId,
+    structureRevision: structureId,
+    chapters: [{ occurrenceId, document: { postId: id(7), revisionId: id(8), sha256: 'a'.repeat(64) } }],
+  });
+  expect(review?.withdrawal).toBeUndefined();
+}
+
 test('a confirmed replacement advances the exact href; failed and uncertain commands withhold it until reconfirmed', async () => {
   for (const failure of ['stale', 'uncertain', null] as const) {
     const f = await fixture();
-    f.controller.toggleOccurrence(occurrenceId, true);
-    expect(await f.controller.reviewPublication()).toBe(true);
+    await reviewReplacement(f.controller);
+    expect(f.commands).toEqual([]);
     f.state.failure = failure;
     expect(await f.controller.publish()).toBe(failure === null);
+    expect(f.commands).toHaveLength(1);
     if (failure === null) expect(f.html()).toContain(`?release=${nextId}`);
     else expect(f.html()).toBe('');
     if (failure === 'uncertain') {
       f.state.failure = null;
       expect(await f.controller.publish()).toBe(true);
+      expect(f.commands).toHaveLength(2);
       expect(f.commands[1]).toBe(f.commands[0]);
       expect(f.html()).toContain(`?release=${nextId}`);
     }
@@ -182,7 +198,14 @@ test('a confirmed replacement advances the exact href; failed and uncertain comm
 
 test('withdrawal removes the action while preserving the draft', async () => {
   const f = await fixture();
-  expect(await f.controller.reviewWithdrawal()).toBe(true);
+  await f.controller.reviewWithdrawal();
+  const review = f.controller.snapshot().review;
+  expect(review?.expectedPublicationRevision).toBe(releaseId);
+  expect(review?.withdrawal).toEqual({ publicationId: releaseId, revision: releaseId });
+  expect(review?.target).toEqual({ kind: 'book', catalogueId, structureRevision: structureId, chapters: [] });
+  expect(review?.entries).toEqual([]);
+  expect(f.html()).toContain(`?release=${releaseId}`);
+  expect(f.commands).toEqual([]);
   expect(await f.controller.publish()).toBe(true);
   expect(f.html()).toBe('');
   expect(f.controller.snapshot().structure?.placements).toHaveLength(1);
@@ -190,8 +213,7 @@ test('withdrawal removes the action while preserving the draft', async () => {
 
 test('late anonymous admission cannot expose a release after the author visit retires', async () => {
   const f = await fixture();
-  f.controller.toggleOccurrence(occurrenceId, true);
-  expect(await f.controller.reviewPublication()).toBe(true);
+  await reviewReplacement(f.controller);
   const started = Promise.withResolvers<void>(),
     finish = Promise.withResolvers<void>();
   f.state.beforePublic = () => {

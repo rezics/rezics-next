@@ -1,3 +1,5 @@
+import { SpecialistSignIn, specialistPage, specialistHeading, specialistLink } from '../specialist-profile';
+import { ViewHeading } from '../../pages/view-heading';
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -56,14 +58,30 @@ function CatalogueFileProfileSessionLive({
         globalHref={catalogueFileGlobalHref(id, locale, returnSourceId, returnHref)}
       />
     );
-  if (state !== 'signed-in')
+  if (state !== 'signed-in') {
+    const o = { locale: locale as never };
+    const back = returnHref ?? (returnSourceId ? catalogueFileSourceReturnHref(returnSourceId, locale) : undefined);
     return (
-      <p role="status">
-        {state === 'signed-out'
-          ? m.catalogue_create_signed_out({}, { locale: locale as never })
-          : m.candidate_loading({}, { locale: locale as never })}
-      </p>
+      <section className={specialistPage}>
+        <ViewHeading label={m.catalogue_file_title({}, o)} headingClassName={specialistHeading} />
+        <p role="status">
+          {state === 'signed-out'
+            ? m.catalogue_create_signed_out({}, o)
+            : state === 'unavailable'
+              ? m.candidate_unavailable({}, o)
+              : m.candidate_loading({}, o)}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-4">
+          {state === 'signed-out' && <SpecialistSignIn locale={locale} />}
+          {back && (
+            <a href={back} className={specialistLink}>
+              {m.catalogue_file_reader_return({}, o)}
+            </a>
+          )}
+        </div>
+      </section>
     );
+  }
   return (
     <CatalogueFileProfilePage
       id={id}

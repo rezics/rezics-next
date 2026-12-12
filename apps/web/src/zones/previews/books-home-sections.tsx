@@ -9,7 +9,7 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { useRouter } from '@tanstack/react-router';
+import { ClientOnly, useRouter } from '@tanstack/react-router';
 import { ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SampleChapter, SampleSerial } from './books-fixtures';
@@ -62,22 +62,39 @@ export function BookChapterActivity({
   visit: SampleVisit;
 }) {
   const router = useRouter();
-  const tab = visit.query.get('serial') === 'chapters' ? 'chapters' : 'new';
+  const tab = visit.homeQuery.get('serial') === 'chapters' ? 'chapters' : 'new';
+  function serialHref(value: string) {
+    const query = new URLSearchParams(visit.homeQuery);
+    if (value === 'chapters') query.set('serial', 'chapters');
+    else query.delete('serial');
+    return visit.href('', query);
+  }
   return (
     <Tabs
       value={tab}
       className="zone-discovery-tabs books-serial-tabs"
       onValueChange={(value) => {
-        const query = new URLSearchParams(visit.query);
-        if (value === 'chapters') query.set('serial', 'chapters');
-        else query.delete('serial');
-        void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
+        if (value === 'chapters' || value === 'new')
+          void router.navigate({ href: serialHref(value), resetScroll: false, hashScrollIntoView: false });
       }}
     >
-      <TabsList aria-label="Serial fiction" variant="line">
-        <TabsTrigger value="new">New Serials</TabsTrigger>
-        <TabsTrigger value="chapters">Latest Chapters</TabsTrigger>
-      </TabsList>
+      <ClientOnly
+        fallback={
+          <nav className="zone-sample-chips" aria-label="Serial fiction">
+            <a href={serialHref('new')} aria-current={tab === 'new' ? 'page' : undefined}>
+              New Serials
+            </a>
+            <a href={serialHref('chapters')} aria-current={tab === 'chapters' ? 'page' : undefined}>
+              Latest Chapters
+            </a>
+          </nav>
+        }
+      >
+        <TabsList aria-label="Serial fiction" variant="line">
+          <TabsTrigger value="new">New Serials</TabsTrigger>
+          <TabsTrigger value="chapters">Latest Chapters</TabsTrigger>
+        </TabsList>
+      </ClientOnly>
       <TabsContent value="new">
         <ul role="list" className="books-serial-rows">
           {serials.map(({ work, serial }) => (
@@ -101,32 +118,45 @@ export function BookChapterActivity({
           {chapters.map(({ work, chapter }) => (
             <li key={`${work.id}-${chapter.number}`} className="books-serial-row">
               <div className="min-w-0">
-                <Dialog>
-                  <DialogTrigger render={<Button type="button" variant="link" className="books-chapter-trigger" />}>
-                    <span className="line-clamp-2 wrap-anywhere">
-                      Ch. {chapter.number} · {chapter.title}
-                    </span>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-xl">
-                    <DialogHeader className="pe-7">
-                      <DialogTitle>{chapter.title}</DialogTitle>
-                      <DialogDescription>
-                        {work.title} · Chapter {chapter.number}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3 font-serif text-base leading-relaxed">
+                <ClientOnly
+                  fallback={
+                    <details>
+                      <summary>
+                        Ch. {chapter.number} · {chapter.title}
+                      </summary>
                       {chapter.text.map((paragraph) => (
                         <p key={paragraph}>{paragraph}</p>
                       ))}
-                    </div>
-                    <a
-                      href={hrefFor(work)}
-                      className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
-                    >
-                      Book details <ArrowUpRight className="size-4" aria-hidden="true" />
-                    </a>
-                  </DialogContent>
-                </Dialog>
+                    </details>
+                  }
+                >
+                  <Dialog>
+                    <DialogTrigger render={<Button type="button" variant="link" className="books-chapter-trigger" />}>
+                      <span className="line-clamp-2 wrap-anywhere">
+                        Ch. {chapter.number} · {chapter.title}
+                      </span>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-xl">
+                      <DialogHeader className="pe-7">
+                        <DialogTitle>{chapter.title}</DialogTitle>
+                        <DialogDescription>
+                          {work.title} · Chapter {chapter.number}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-3 font-serif text-base leading-relaxed">
+                        {chapter.text.map((paragraph) => (
+                          <p key={paragraph}>{paragraph}</p>
+                        ))}
+                      </div>
+                      <a
+                        href={hrefFor(work)}
+                        className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+                      >
+                        Book details <ArrowUpRight className="size-4" aria-hidden="true" />
+                      </a>
+                    </DialogContent>
+                  </Dialog>
+                </ClientOnly>
                 <a href={hrefFor(work)} className="books-row-meta line-clamp-2 wrap-anywhere hover:underline">
                   {work.title}
                 </a>

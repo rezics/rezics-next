@@ -1,3 +1,7 @@
+import { useCallback, useRef } from 'react';
+import { pickText } from '@rezics/composition';
+import definitions from '../../../kernel/recorded/definitions-release.json';
+import typedSearch from '../../../kernel/recorded/search-typed.json';
 import { chooseSelectValue, expectSelectValue } from '../../select-option';
 import { mixedResultKindNavigation, searchStoryPath, searchStoryResults } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -7,6 +11,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
   PageStory,
+  type PageStoryContext,
   pagePaths,
   pageReady,
   searchEmptyReady,
@@ -33,11 +38,16 @@ async function openFilters(canvasElement: HTMLElement) {
   return within(await searchStoryResults(canvasElement));
 }
 
-async function openFacetControls(context: { canvasElement: HTMLElement }) {
+async function openFacetControls(context: { canvasElement: HTMLElement }, source: 'on-demand' | 'selected') {
   const results = await openFilters(context.canvasElement);
-  return results.findByRole('checkbox', {
-    name: getLocale() === 'zh-Hans' ? '寓言' : 'Fable',
-  });
+  const locale = getLocale();
+  const name = pickText(definitions.release.properties['schema:genre'].labels, locale).text;
+  const genre = within(await results.findByRole('group', { name }));
+  if (source === 'on-demand') {
+    await userEvent.click(await genre.findByRole('button', { name: m.refinement_load_values() }));
+  }
+  const fable = typedSearch.subjects[0]!.facts['schema:genre'][0]!;
+  return genre.findByRole('checkbox', { name: pickText(fable.labels, locale).text });
 }
 
 export const SignedOut: Story = {
@@ -56,6 +66,49 @@ export const Typed: Story = {
   name: 'Typed query',
   play: searchTypedReady,
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-typed']} />,
+};
+
+const memberVisits = new WeakMap<HTMLDivElement, PageStoryContext>();
+
+function MemberSearch() {
+  const host = useRef<HTMLDivElement>(null);
+  const onReady = useCallback((visit: PageStoryContext) => {
+    const element = host.current;
+    if (!element) return;
+    memberVisits.set(element, visit);
+    return () => {
+      memberVisits.delete(element);
+    };
+  }, []);
+  return (
+    <div ref={host} data-member-search>
+      <PageStory visitor="Signed In" path={searchStoryPath(pagePaths['search-typed'])} onReady={onReady} />
+    </div>
+  );
+}
+
+export const MemberBookReturn: Story = {
+  render: () => <MemberSearch />,
+  play: async (context) => {
+    await searchTypedReady(context);
+    const { canvasElement, userEvent } = context;
+    const host = canvasElement.querySelector<HTMLDivElement>('[data-member-search]')!;
+    const { router } = memberVisits.get(host)!;
+    const origin = router.state.location.publicHref;
+    const name = pickText(typedSearch.subjects[0]!.labels, getLocale()).text;
+    const results = within(await searchStoryResults(canvasElement));
+    const title = results.getByRole('link', { name });
+    const href = title.getAttribute('href')!;
+    title.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(canvasElement).findByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(decodeURI(router.state.location.publicHref)).toBe(decodeURI(href));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    await searchTypedReady(context);
+    const dialog = within(canvasElement).getByRole('dialog', { name: m.search_label() });
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: m.search_label() })).toHaveFocus());
+  },
 };
 
 export const EmptyQuery: Story = {
@@ -79,7 +132,7 @@ export const Facets: Story = {
   name: 'Results with facets',
   play: async (context) => {
     await searchTypedReady(context);
-    await expect(await openFacetControls(context)).not.toBeChecked();
+    await expect(await openFacetControls(context, 'on-demand')).not.toBeChecked();
   },
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-facets']} />,
 };
@@ -88,7 +141,7 @@ export const ActiveFacet: Story = {
   name: 'Fable facet selected',
   play: async (context) => {
     await searchTypedReady(context);
-    await expect(await openFacetControls(context)).toBeChecked();
+    await expect(await openFacetControls(context, 'selected')).toBeChecked();
   },
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-facet-active']} />,
 };

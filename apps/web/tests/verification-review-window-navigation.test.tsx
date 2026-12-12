@@ -1,8 +1,8 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
+import './verification-review-dom';
 import { createRequire } from 'node:module';
 import { act } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { createIsomorphicFn } from '../.storybook/react-start';
 import type { ReviewPage, ReadState } from '../src/account-verification/transport';
 
 type ReviewRead = {
@@ -14,38 +14,18 @@ type PendingRead = { cursor?: string; resolve: (value: ReviewRead) => void };
 const reads: PendingRead[] = [];
 const reviewerA = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const reviewerB = '0192f3a0-6c1e-7b2a-9d4e-000000000102';
-let currentSession = { state: 'signed-in', subject: reviewerA, csrfToken: 'token-a1' };
-let currentObservation: {
-  state: 'signed-in';
-  observation: { subject: string; id: number };
-} = { state: 'signed-in', observation: { subject: reviewerA, id: 1 } };
-let nextObservationId = 1;
-const observationListeners = new Set<() => void>();
-const reviewObservation = {
-  subscribe: (listener: () => void) => {
-    observationListeners.add(listener);
-    return () => observationListeners.delete(listener);
-  },
-  getSnapshot: () => currentObservation,
-  getServerSnapshot: () => currentObservation,
-};
+
 const readReviewPage = (input: { data: { cursor?: string } }) =>
   new Promise<ReviewRead>((resolve) => reads.push({ cursor: input.data.cursor, resolve }));
 
+// Use the browser session hook with the same seeded session as the reader observation.
+const start = await import('@tanstack/react-start');
+mock.module('@tanstack/react-start', () => ({ ...start, createIsomorphicFn }));
 mock.module('../src/account-verification/actions', () => ({
   readReviewPage,
   readAccountVerificationPage: async () => ({ viewerId: 'reviewer-a', page: { state: 'denied' } }),
   decideVerification: async () => ({ state: 'accepted' }),
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
-mock.module('../src/session/query', () => ({
-  useSession: () => {
-    const { data } = useQuery({ queryKey: ['session'], queryFn: async () => currentSession, enabled: false });
-    return data ?? { state: 'unknown', csrfToken: null };
-  },
-  sessionQuery: { queryKey: ['session'] },
-}));
-mock.module('../src/session/observation', () => ({ browserObservation: () => reviewObservation }));
 afterAll(() => mock.restore());
 
 const ready = (viewerId: string, next: string | null, requests: ReviewPage['requests'] = []): ReviewRead => ({
@@ -60,34 +40,6 @@ const unavailable = (viewerId: string): ReviewRead => ({
 });
 
 test('review windows browse only admitted targets, retry exact failures, cap history, and retire by reader and locale', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/review/account-verifications' });
-  window.scrollTo = () => {};
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previousGlobals = new Map(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { ReviewJourney } = await import('../src/account-verification/journeys');
@@ -104,12 +56,9 @@ test('review windows browse only admitted targets, retry exact failures, cap his
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const setSession = (subject: string, csrfToken: string) => {
-    currentSession = { state: 'signed-in', subject, csrfToken };
-    currentObservation = { state: 'signed-in', observation: { subject, id: ++nextObservationId } };
-    queryClient.setQueryData(sessionQueryKey, currentSession);
-    for (const listener of observationListeners) listener();
+    queryClient.setQueryData(sessionQueryKey, { state: 'signed-in', subject, csrfToken });
   };
   setSession(reviewerA, 'token-a1');
   const render = async () =>
@@ -144,14 +93,15 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     const index = lastReadIndex + 1;
     return { index, read: await startRead(index) };
   };
-  const resolveRead = async (index: number, result: ReviewRead) => {
+  const settleRead = async (index: number, result: ReviewRead) => {
+    const queries = queryClient.getQueryCache().findAll({ queryKey: ['account-verification', 'review'] });
+    expect(queries).toHaveLength(1);
     await act(async () => {
       reads[index]!.resolve(result);
+      await queries[0]!.promise;
+      // React Query schedules the mounted observer after the read settles.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
-  };
-  const settleRead = async (index: number, result: ReviewRead) => {
-    await resolveRead(index, result);
     await waitFor(() => expect(host.querySelector('[role="region"]')?.getAttribute('aria-busy')).toBe('false'));
     await waitFor(() => expect(queryClient.isFetching({ queryKey: ['account-verification', 'review'] })).toBe(0));
     await flush();
@@ -251,7 +201,10 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     await flush();
     const { index: replacementIndex, read: replacementRead } = await nextRead();
     expect(replacementRead.cursor).toBeUndefined();
-    await resolveRead(detachedIndex, ready(reviewerA, 'cursor-obsolete', [pageRow('Obsolete reader data')]));
+    await act(async () =>
+      reads[detachedIndex]!.resolve(ready(reviewerA, 'cursor-obsolete', [pageRow('Obsolete reader data')])),
+    );
+    await flush();
     expect(host.textContent).not.toContain('Obsolete reader data');
     await settleRead(replacementIndex, ready(reviewerB, 'cursor-b1'));
     expect(host.textContent).not.toContain('Obsolete reader data');
@@ -279,10 +232,5 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     await act(async () => root.unmount());
     queryClient.clear();
     overwriteGetLocale(oldLocale);
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previousGlobals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

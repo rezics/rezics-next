@@ -228,12 +228,24 @@ test('independent visits associate only their own localized starter label/help a
     expect(document.activeElement).toBe(b.control);
     expect(b.control.getAttribute('aria-invalid')).toBe('true');
     expect(a.control.getAttribute('aria-invalid')).toBe('false');
+    const preview = within(first.host).getByText(m.zones_create_intro()).closest('[aria-live="polite"]')!;
+    expect(preview.getAttribute('aria-atomic')).toBe('true');
     await choose(first.host);
+    expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
+      m.zone_home(),
+      '/editions',
+      '/works',
+    ]);
+    expect(preview.querySelector('a')).toBeNull();
+    expect(first.host.textContent!.indexOf('/editions')).toBeLessThan(
+      first.host.textContent!.indexOf(m.zone_name_primary()),
+    );
     await name(first.host, 'My own notes');
     await choose(second.host, 'visual-novel', 'de');
     await name(second.host, 'Meine eigenen langen Aufzeichnungen', 'de');
     await choose(first.host, 'game');
-    expect(first.host.textContent).toContain('/add-ons');
+    expect(preview.textContent).toContain('/add-ons');
+    expect(association(first.host, 'en').help).toBe(a.help);
     expect(first.host.textContent).not.toContain('/editions');
     expect(second.host.textContent).toContain('/releases');
     expect(second.host.textContent).not.toContain('/add-ons');

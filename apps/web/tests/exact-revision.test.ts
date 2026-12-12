@@ -22,6 +22,19 @@ function client(handler: (request: Request) => Response) {
 const markup = (page: ExactRevisionState, revisionId = selected.revisionId) =>
   renderToStaticMarkup(createElement(ExactRevisionView, { identity: { ...identity, revisionId }, page }));
 
+test('only a lost history selection prompts recovery, even when the exact post is unavailable', () => {
+  const page = { state: 'unavailable', status: 404 } as const;
+  const direct = markup(page);
+  const lost = renderToStaticMarkup(createElement(ExactRevisionView, { identity, page, historyReturn: null }));
+  const message = renderToStaticMarkup(m.revision_return_unavailable());
+  expect(direct).not.toContain(message);
+  expect(lost).toContain(message);
+  for (const result of [direct, lost]) {
+    expect(result).not.toContain('href=');
+    expect(result).not.toContain(selected.revisionId);
+  }
+});
+
 test('two exact revisions retain their original document/block identity, licence and references within fixed request bounds', async () => {
   const requests: Request[] = [];
   const kernel = client((call) => {
@@ -47,6 +60,10 @@ test('two exact revisions retain their original document/block identity, licence
     const html = markup(page, revision.revisionId);
     expect(html).toContain(`href="${threadLocation('en', page.thread, undefined, revision.id)}"`);
     expect(html).toContain(revision.licence);
+    expect(html).toContain(page.thread.title!);
+    expect(html.indexOf(revision.licence)).toBeLessThan(html.indexOf('data-slot="document-body"'));
+    expect(html.includes(m.exact_revision_different_head())).toBe(page.thread.differentHead);
+    expect(html.includes(m.exact_revision_read_only())).toBe(!page.thread.differentHead);
     expect(html).toContain(revision.subjectIds[0]!);
     expect(html).toContain(
       m.thread_provenance_vote({
