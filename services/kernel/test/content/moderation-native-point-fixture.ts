@@ -1,4 +1,6 @@
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
@@ -216,8 +218,9 @@ export async function partitionHeads(pool: Pool) {
 }
 
 export async function storedTarget(pool: Pool, kind: PointKind, id: string) {
-  return (await pool.query(`SELECT * FROM content.${kind} WHERE route=$1 AND ${kind}_id=$2`, [routeOf(id), id]))
-    .rows[0];
+  const table = kind === 'board' ? 'publication_policy' : kind;
+  const result = await pool.query(`SELECT * FROM content.${table} WHERE route=$1 AND ${kind}_id=$2`, [routeOf(id), id]);
+  return result.rows[0];
 }
 
 /** Full retained canonical fields, including references, licence and history; never a substring comparison. */
@@ -232,12 +235,15 @@ export async function retainedRevisions(pool: Pool, postId: string) {
 }
 
 export async function commandEvidence(pool: Pool, principalId: string, key: string, id: string) {
+  const keys = ['content.moderation:takedown', 'content.post:erase'].map((kind) =>
+    encodeReceiptKey(testReceiptKeys(), kind, { kind: 'account', id: principalId }, key),
+  );
   const receipts = (
     await pool.query(
       `SELECT partition_no,principal_kind,principal_id,command_kind,idempotency_key,request_digest,
             epoch,position::text AS position,transaction_id,response FROM core.receipt
-      WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2 AND idempotency_key=$3`,
-      [partitionOf(routeOf(id)!), principalId, key],
+      WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2 AND idempotency_key=ANY($3::text[])`,
+      [partitionOf(routeOf(id)!), principalId, keys],
     )
   ).rows;
   const events =

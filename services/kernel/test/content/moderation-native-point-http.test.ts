@@ -4,6 +4,7 @@ import { SESSION_HEADER } from '../../src/http/request.ts';
 import { CommandUnavailableError } from '../../src/command/command.ts';
 import nativeTakedown from '../../src/content/takedown.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { discussionThreadsPath, replayDiscussionEvents } from './support/discussion-place-seed.ts';
 import { observeSql } from './support/sql-observer.ts';
 import {
   capturePointEvent,
@@ -17,7 +18,6 @@ import {
   storedTarget,
   targetId,
   type NativePointFixture,
-  type PointKind,
 } from './moderation-native-point-fixture.ts';
 import type { CallResult } from './reaction-relay-convergence-fixture.ts';
 
@@ -46,13 +46,19 @@ function assertProblem(result: CallResult, status: number, code: string, effect 
   expect(result.value).not.toHaveProperty('thread');
 }
 
-for (const kind of ['board', 'thread', 'post'] as const) {
+for (const kind of ['thread', 'post'] as const) {
   test(`Native ${kind} takedown changes only its home, preserves evidence and conceals current exact reads`, async () => {
-    const target = await fixture.fresh(`Native ${kind} target`, kind === 'board');
+    const target = await fixture.fresh(`Native ${kind} target`);
     const control = await fixture.fresh(`Surviving ${kind} control`);
     const pool = fixture.system.database.pool;
     const id = targetId(target, kind);
     await fixture.grant(id, ['moderation:takedown']);
+    const listPath = discussionThreadsPath(fixture.mainTarget, { limit: '20' });
+    if (kind === 'thread') {
+      await replayDiscussionEvents(pool, target.threadRoute, target.threadId);
+      const listed = await fixture.call('GET', listPath);
+      expect(listed.value?.threads).toContainEqual(expect.objectContaining({ id: target.threadId }));
+    }
     const before = await storedTarget(pool, kind, id);
     const untouched = await Promise.all(
       (['board', 'thread', 'post'] as const)
@@ -171,12 +177,9 @@ for (const kind of ['board', 'thread', 'post'] as const) {
           'not_found',
           'not_applicable',
         );
-        const boardList = await fixture.call('GET', `/v1/audiences/${target.boardId}/threads?limit=20`, options);
-        if (kind === 'board') assertProblem(boardList, 404, 'not_found', 'not_applicable');
-        else {
-          expect(boardList.response.status).toBe(200);
-          expect(boardList.value!.threads.map((thread: { id: string }) => thread.id)).not.toContain(target.threadId);
-        }
+        const list = await fixture.call('GET', listPath, options);
+        expect(list.response.status).toBe(200);
+        expect(list.value!.threads.map((thread: { id: string }) => thread.id)).not.toContain(target.threadId);
       }
     }
     expect((await fixture.call('GET', `/v1/posts/${control.postId}`)).value).toEqual(controlRead.value);
@@ -212,7 +215,7 @@ test('Native authority revocation denies replay before the stored receipt withou
 test('Native strangers and a real suspended prior bearer disclose no command payload for any target kind', async () => {
   const target = await fixture.fresh('Denial control');
   const pool = fixture.system.database.pool;
-  for (const kind of ['board', 'thread', 'post'] as PointKind[]) {
+  for (const kind of ['thread', 'post'] as const) {
     const id = targetId(target, kind);
     await fixture.grant(id, ['moderation:takedown'], fixture.system.actors.suspended.actor.accountId);
     const before = await storedTarget(pool, kind, id);
@@ -250,7 +253,7 @@ test('Malformed and unknown identities and deadline-unavailable commands leave n
   const target = await fixture.fresh('Failure control');
   const pool = fixture.system.database.pool;
   await fixture.grant(target.postId, ['moderation:takedown']);
-  for (const kind of ['board', 'thread', 'post'] as const) {
+  for (const kind of ['thread', 'post'] as const) {
     for (const id of ['not-an-id', newId(routeOf(targetId(target, kind))!)]) {
       const response = await fixture.call('POST', pointPath(kind, id), {
         body: pointReason,

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { bundledRelease } from '@rezics/definitions/bundled';
 import { normalizeCommandKey } from '../../src/command/key.ts';
 import { principalCommandIdentity } from '../../src/command/command.ts';
 import { createReport, type ReportTarget } from '../../src/content/reports.ts';
@@ -8,7 +7,6 @@ import { applyReportEffect } from '../../src/content/report-effect.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   assertGrowthAccessPaths,
   checkGrowth,
@@ -17,10 +15,7 @@ import {
   type GrowthDatabase,
   type Population,
 } from '../support/growth.ts';
-import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
-
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
+import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
 const scales = [32, 256, 2048] as const;
 const repetitions = 3;
@@ -29,74 +24,22 @@ const runsPerScale = repetitions + warmups;
 const sourceType = 'com.rezics.content.report.created.v1';
 const projectedType = 'com.rezics.content.report-target.projected.v1';
 
-let system: NativeContentSystem;
+let system: ReactionRelayBase['system'];
 let db: GrowthDatabase;
 let target: ReportTarget;
 let authorActor: AccountActor;
 
 beforeAll(async () => {
-  system = await createNativeContentSystem({ databaseUrl });
+  const base = await createReactionRelayBase();
+  system = base.system;
+  target = { kind: 'thread', id: base.mainTarget.threadId };
   db = await openGrowthDatabase(system.database.pool.options.connectionString);
-  await bootstrapRelease(system.database.pool, bundledRelease);
   const authenticatedAuthor = await system.access.authenticate(system.actors.author.bearer, {
     pool: db.pool,
     deadline: Date.now() + 600_000,
   });
   if (authenticatedAuthor.kind !== 'account') throw new Error('Fixture credential must authenticate an account');
   authorActor = authenticatedAuthor;
-  const command = async <T>(
-    method: string,
-    path: string,
-    body: unknown,
-    bearer = system.actors.moderator.bearer,
-    extraHeaders: Record<string, string> = {},
-  ) => {
-    const { response } = await system.transport.capture(
-      new Request(`https://content.test${path}`, {
-        method,
-        headers: {
-          authorization: `Bearer ${bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(randomUUID()),
-          ...extraHeaders,
-        },
-        body: JSON.stringify(body),
-      }),
-    );
-    if (!response.ok) throw new Error(`Fixture command ${method} ${path}: ${response.status} ${await response.text()}`);
-    return (await response.json()) as T;
-  };
-  const scheme = await command<{ subject: { id: string } }>('POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Report effect fixture scheme' },
-  });
-  const concept = await command<{ subject: { id: string } }>('POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Report effect fixture concept' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-    },
-  });
-  const realm = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-
-    title: 'Report effect fixture realm',
-    summary: 'Report effect fixture realm',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  await command(
-    'PUT',
-    `/v1/realms/${realm.realm.realmId}/boardScheme`,
-    { schemeId: scheme.subject.id },
-    system.actors.moderator.bearer,
-    { 'if-match': JSON.stringify(realm.realm.headRevisionId) },
-  );
-  const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realm.realm.realmId}/audiences`, {
-    conceptId: concept.subject.id,
-    title: 'Report effect fixture board',
-    visibility: 'published',
-  });
-  target = { kind: 'board', id: board.board.id };
 }, 120_000);
 
 afterAll(async () => {
@@ -216,6 +159,21 @@ async function createReportEvents(
   return { events, route: sourceRoute };
 }
 
+async function projectionState(database: GrowthDatabase, reportId: string) {
+  const targetRoute = routeOf(target.id)!;
+  // The policy candidate emits the same event type and may share the thread partition.
+  const result = await database.admin.query<{ rows: number; events: number; position: string; created_at: string }>(
+    `SELECT count(*)::int AS rows, min(created_at)::text AS created_at,
+            (SELECT count(*)::int FROM core.outbox WHERE partition_no=$6 AND type=$7
+             AND subject=$3::uuid::text AND data->>'reportId'=$5::uuid::text) AS events,
+            (SELECT position::text FROM core.partition WHERE partition_no=$6) AS position
+     FROM content.report_target
+     WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_route=$4 AND report_id=$5`,
+    [targetRoute, target.kind, target.id, routeOf(reportId), reportId, partitionOf(targetRoute), projectedType],
+  );
+  return result.rows[0]!;
+}
+
 test('Report effect projection stays within its bound as source reports and target reverse-index history grow', async () => {
   const eventsByRun = new Map<number, CloudEvent>();
   const appliedReportIds: string[] = [];
@@ -257,29 +215,17 @@ test('Report effect projection stays within its bound as source reports and targ
     'SELECT created_at::text FROM content.report WHERE route=$1 AND report_id=$2',
     [routeOf(appliedReportId), appliedReportId],
   );
-  const projection = await db.admin.query<{ rows: number; events: number; created_at: string }>(
-    `SELECT (SELECT count(*)::int FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_route=$4 AND report_id=$5) AS rows,
-            (SELECT count(*)::int FROM core.outbox WHERE partition_no=$6 AND type=$7 AND data->>'reportId'=$5::text) AS events,
-            (SELECT created_at::text FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_route=$4 AND report_id=$5) AS created_at`,
-    [
-      routeOf(target.id),
-      target.kind,
-      target.id,
-      routeOf(appliedReportId),
-      appliedReportId,
-      partitionOf(routeOf(target.id)!),
-      projectedType,
-    ],
-  );
-  expect(projection.rows[0]).toEqual({ rows: 1, events: 1, created_at: reportTime.rows[0]!.created_at });
+  expect(await projectionState(db, appliedReportId)).toMatchObject({
+    rows: 1,
+    events: 1,
+    created_at: reportTime.rows[0]!.created_at,
+  });
 });
 
 test('Report effect replay stays within its bound and changes nothing as history grows', async () => {
   const eventsByRun = new Map<number, CloudEvent>();
-  const replayResults: {
-    before: { rows: number; events: number; position: string };
-    after: { rows: number; events: number; position: string };
-  }[] = [];
+  type Projection = Awaited<ReturnType<typeof projectionState>>;
+  const replayResults: { before: Projection; after: Projection }[] = [];
   let runOffset = 0;
   let sourceRoute: number | undefined;
   const report = await checkGrowth(db, {
@@ -302,21 +248,9 @@ test('Report effect replay stays within its bound and changes nothing as history
       const event = eventsByRun.get(repetition);
       if (!event) throw new Error(`Missing projected report event ${repetition}`);
       const reportId = event.subject!;
-      const targetPartition = partitionOf(routeOf(target.id)!);
-      const before = await observed.admin.query<{ rows: number; events: number; position: string }>(
-        `SELECT (SELECT count(*)::int FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_route=$4 AND report_id=$5) AS rows,
-                (SELECT count(*)::int FROM core.outbox WHERE partition_no=$6 AND type=$7 AND data->>'reportId'=$5::text) AS events,
-                (SELECT position::text FROM core.partition WHERE partition_no=$6) AS position`,
-        [routeOf(target.id), target.kind, target.id, routeOf(reportId), reportId, targetPartition, projectedType],
-      );
+      const before = await projectionState(observed, reportId);
       await applyReportEffect(observed.pool, event);
-      const after = await observed.admin.query<{ rows: number; events: number; position: string }>(
-        `SELECT (SELECT count(*)::int FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_route=$4 AND report_id=$5) AS rows,
-                (SELECT count(*)::int FROM core.outbox WHERE partition_no=$6 AND type=$7 AND data->>'reportId'=$5::text) AS events,
-                (SELECT position::text FROM core.partition WHERE partition_no=$6) AS position`,
-        [routeOf(target.id), target.kind, target.id, routeOf(reportId), reportId, targetPartition, projectedType],
-      );
-      replayResults.push({ before: before.rows[0]!, after: after.rows[0]! });
+      replayResults.push({ before, after: await projectionState(observed, reportId) });
     },
     async warmup(observed, _scale, repetition) {
       const event = eventsByRun.get(repetition);
