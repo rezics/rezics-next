@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import type { SyntheticEvent } from 'react';
 import { usePrivateReportOrigin, usePrivateReportPayload } from './private-report-current-origin';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { ArrowRightIcon, RefreshCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, RefreshCwIcon } from 'lucide-react';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { personalToolLink, PersonalToolReturn } from './personal-tool-return';
 import { PageHeading } from '../shell/page-heading';
@@ -88,12 +89,19 @@ export function PrivateFollowCountsPageView({
   page,
   busy = false,
   onReload,
+  targetCurrent,
 }: {
   page: FollowCountsRead;
   busy?: boolean;
   onReload?: () => void;
+  targetCurrent?: () => boolean;
 }) {
   const context = page.context;
+  const readyTarget = !busy && page.target?.state === 'ready' && targetCurrent?.();
+  const realm = readyTarget && context.targetType === 'realm';
+  function guardReturn(event: SyntheticEvent<HTMLAnchorElement>) {
+    if (!targetCurrent?.()) event.preventDefault();
+  }
   return (
     <article className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground wrap-anywhere">
       <header className="space-y-2">
@@ -130,7 +138,7 @@ export function PrivateFollowCountsPageView({
         </section>
         <section className="min-w-0 space-y-2 py-5 md:ps-6" aria-labelledby="target-count-heading" aria-busy={busy}>
           <h2 id="target-count-heading" className="font-medium">
-            {m.library_follow_counts_target()}
+            {realm ? m.rwrealmcounts_followers() : m.library_follow_counts_target()}
           </h2>
           {context.invalidContext ? (
             <FollowCountContextRecovery />
@@ -141,6 +149,27 @@ export function PrivateFollowCountsPageView({
                 context={context}
                 headingId="target-count-heading"
               />
+              {realm ? (
+                <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {m.rwcountback_membership()}
+                </p>
+              ) : null}
+              {realm || (readyTarget && context.targetType === 'collection') ? (
+                <a
+                  href={
+                    realm
+                      ? `/${getLocale()}/realms/${encodeURIComponent(context.targetId)}/manage`
+                      : `/${getLocale()}/collections/${encodeURIComponent(context.targetId)}`
+                  }
+                  className={countLinkClass}
+                  onClick={guardReturn}
+                  onAuxClick={guardReturn}
+                  onContextMenu={guardReturn}
+                >
+                  <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                  {realm ? m.rw_realm_manage() : m.rw_collections_back()}
+                </a>
+              ) : null}
               {page.target?.state === 'ready' ? (
                 <details className="text-sm text-muted-foreground">
                   <LibraryDisclosureSummary className="min-h-11 cursor-pointer">
@@ -245,6 +274,12 @@ export function PrivateFollowCountsPage({
       ? candidate.outgoing.state !== 'ready' && candidate.target?.state !== 'ready'
       : candidate.viewer.subject === value.subject);
   const accepted = hydrated && current() && sameRead() && !query.isFetching && matches ? candidate : undefined;
+  // Recheck the exact read on activation, including the gap before a reload or invalidation repaints.
+  function targetCurrent() {
+    if (!accepted || !current() || !sameRead()) return false;
+    const state = client.getQueryState(options.queryKey);
+    return state?.fetchStatus === 'idle' && !state.isInvalidated;
+  }
   const page: FollowCountsRead = accepted ?? {
     context,
     outgoing: outcome,
@@ -252,8 +287,10 @@ export function PrivateFollowCountsPage({
   };
   return (
     <PrivateFollowCountsPageView
+      key={lifetime.key}
       page={page}
       busy={busy}
+      {...(query.isFetchedAfterMount && !query.isStale ? { targetCurrent } : {})}
       {...(hydrated && current()
         ? {
             onReload: () => {

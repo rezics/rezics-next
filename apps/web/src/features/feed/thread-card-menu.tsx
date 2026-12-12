@@ -15,6 +15,7 @@ import { ThreadWatch } from '../../threads/thread-watch';
 type Props = {
   threadId: string;
   postId?: string;
+  revisionId?: string;
   title: string;
   href: string;
   shareHref?: string;
@@ -102,6 +103,7 @@ export function ThreadCardSave({ threadId, postId, title, href, reader, origin }
 export function ThreadCardMenu({
   threadId,
   postId,
+  revisionId,
   title,
   href,
   shareHref,
@@ -134,6 +136,7 @@ export function ThreadCardMenu({
     <div ref={host} data-slot="thread-card-menu" className="contents">
       <ResourceMoreActions
         target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
+        {...(revisionId ? { revisionId } : {})}
         verification={verification}
         extraEntries={entries}
         shareTitle={title}

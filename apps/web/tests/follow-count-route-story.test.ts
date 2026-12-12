@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import {
+  prepareRealmCountStory,
   privateFollowCountsStoryTarget as target,
+  realmCountTarget,
   setPrivateFollowCountsStoryMode,
 } from '../src/kernel/fake/private-follow-counts-stories';
 import { followCountsSearch, readFollowCounts } from '../src/library/private-follow-counts';
@@ -28,6 +30,9 @@ test('private follow-count page stories enter the signed-in route instead of inj
     'ReadyNonzero',
     'ContextualZero',
     'DeniedContext',
+    'RealmContext',
+    'DeniedRealmContext',
+    'MismatchedRealmContext',
     'Unavailable',
     'Loading',
     'InvalidContext',
@@ -43,6 +48,8 @@ test('private follow-count page stories enter the signed-in route instead of inj
   expect(story).toContain('mode="unavailable"');
   expect(story).toContain('mode="loading"');
   expect(story).toContain(`path={contextPath}`);
+  expect(story).toContain('path={realmPath}');
+  expect(story).toContain('prepareFixture={prepareFixture}');
   expect(story).toContain('?targetType=collection');
   expect(followCountsSearch({ targetType: 'collection' })).toEqual({ invalidContext: true });
 });
@@ -78,4 +85,47 @@ test('story kernel follow-count responses keep private no-store counts, conceale
   expect(missing.outgoing.state).toBe('unavailable');
   expect(missing.target?.state).toBe('denied');
   expect(JSON.stringify(missing)).not.toContain('"count":');
+});
+
+test('only the mounted Realm visit answers the matching private count request', async () => {
+  const fetch = createStoryRecordedKernelFetch();
+  const client = createKernelClient('http://kernel.local', { fetch });
+  const authorization = 'Bearer recorded-story-token';
+  const read = () => readFollowCounts(client, authorization, realmCountTarget);
+  const outgoing = { state: 'ready', count: 24 };
+  const denied = { state: 'denied', status: 404, code: 'not_found' };
+  setPrivateFollowCountsStoryMode('context');
+  expect((await read()).target).toEqual(denied);
+
+  const release = prepareRealmCountStory('ready');
+  try {
+    const response = await fetch(`http://kernel.local/v1/followCounts/realm/${realmCountTarget.targetId}`, {
+      headers: { authorization },
+    });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await read()).toEqual({ context: realmCountTarget, outgoing, target: { state: 'ready', count: 0 } });
+    const other = await readFollowCounts(client, authorization, { ...realmCountTarget, targetId: target.targetId });
+    expect(other.target).toEqual(denied);
+    expect((await readFollowCounts(client, 'Bearer other', realmCountTarget)).target).toEqual(denied);
+    expect((await readFollowCounts(client, authorization, target)).target).toEqual({ state: 'ready', count: 0 });
+  } finally {
+    release();
+  }
+  expect((await read()).target).toEqual(denied);
+
+  setPrivateFollowCountsStoryMode('absent');
+  const releaseDenied = prepareRealmCountStory('denied');
+  try {
+    expect(await read()).toEqual({ context: realmCountTarget, outgoing, target: denied });
+    const releaseMismatch = prepareRealmCountStory('mismatched');
+    try {
+      releaseDenied();
+      expect(await read()).toEqual({ context: realmCountTarget, outgoing, target: { state: 'unavailable' } });
+    } finally {
+      releaseMismatch();
+    }
+  } finally {
+    releaseDenied();
+  }
+  expect((await read()).outgoing.state).toBe('unavailable');
 });

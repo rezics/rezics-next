@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
+import { DiscussionRowActions } from '../../threads/discussion-row-actions';
+import type { VerificationConfig } from '../../report/turnstile';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
@@ -145,8 +147,15 @@ function WindowStatus({
   );
 }
 
+type RowActions = {
+  reader: string | null;
+  origin: { key: string; isCurrent(): boolean };
+  verification?: VerificationConfig | undefined;
+};
+
 function DiscussionRow({
   item,
+  rowActions,
   authors,
   now,
   locale,
@@ -154,6 +163,7 @@ function DiscussionRow({
   questionAnchor,
 }: {
   item: DiscussionItem;
+  rowActions?: RowActions | undefined;
   authors: SubjectDiscussionRead['authors'];
   now: string;
   locale: string;
@@ -177,7 +187,18 @@ function DiscussionRow({
   }
   const { kind, thread, place } = item;
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
-  const author = authors?.[thread.authorId];
+  const author = thread.nativeCard?.author === null ? undefined : authors?.[thread.authorId];
+  const watch = thread.actions?.watch;
+  const actions = rowActions ? (
+    <DiscussionRowActions
+      thread={{ id: thread.id, title: thread.title, revisionId: thread.postRevisionId ?? null }}
+      href={href}
+      reader={rowActions.reader}
+      origin={rowActions.origin}
+      verification={thread.postRevisionId && thread.actions?.overflow ? rowActions.verification : undefined}
+      watch={!thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required'}
+    />
+  ) : null;
   const kindLabel =
     kind === 'review'
       ? m.conversation_review({}, options)
@@ -207,7 +228,7 @@ function DiscussionRow({
           locale={locale}
           now={now}
           details={source}
-          actions={null}
+          actions={actions}
           headingLevel={2}
         />
       </li>
@@ -216,6 +237,7 @@ function DiscussionRow({
     <ContentItem
       data-feed-kind={kind}
       id={questionAnchor}
+      actions={actions}
       {...(questionAnchor ? { primaryLinkDataSlot: 'subject-question' } : {})}
       className={
         questionAnchor
@@ -253,6 +275,7 @@ function DiscussionRow({
 
 export function SubjectDiscussionView({
   read,
+  rowActions,
   view,
   base,
   visitHref,
@@ -264,6 +287,7 @@ export function SubjectDiscussionView({
   onRetry,
 }: {
   read: SubjectDiscussionRead;
+  rowActions?: RowActions | undefined;
   view: SubjectDiscussionView;
   base: string;
   visitHref: string;
@@ -415,6 +439,7 @@ export function SubjectDiscussionView({
                     key={item.kind === 'quotation' ? item.id : item.thread.id}
                     item={item}
                     authors={read.authors}
+                    rowActions={rowActions}
                     now={read.now}
                     locale={locale}
                     questionAnchor={anchor}
