@@ -1,0 +1,273 @@
+import type { LibraryImportGame, LibraryImportSource } from '@rezics/launcher-contract';
+import { constants, type BigIntStats } from 'node:fs';
+import { lstat, open, opendir, realpath, statfs } from 'node:fs/promises';
+import { basename, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import { parseSteamManifest } from './library-import-steam.ts';
+
+const windows = process.platform === 'win32';
+const limits = { depth: 4, entries: 8192, folders: 512, candidates: 256, manifests: 128, bytes: 2 * 1024 * 1024 };
+const unsafe = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u;
+const privateName =
+  /(?:password|passwd|credential|secret|token|loginusers|ssfn|privatekey|id_rsa|id_ed25519|wallet|keychain|\.vault|\.ssh|\.gnupg)/i;
+const ignoredFolder =
+  /^(?:_?redist(?:ributables?)?|_commonredist|installer|installers|support|prereqs|directx|vcredist|userdata|config|cache|logs|node_modules|__macosx|saves?|launcher|crashreporter)$/i;
+const helper =
+  /(?:unins|setup|install|launch|crash|reporter|helper|bootstrap|updat|patcher|redist|vcredist|directx|prereq|diagnostic|anti.?cheat|battleye|feedback|benchmark|editor|dedicatedserver|webview|unityplayer|cefsubprocess|repair|configur|configtool|steamservice|steamerror)/i;
+
+export function libraryExecutableKey(path: string) {
+  return windows ? resolve(path).toLowerCase() : resolve(path);
+}
+
+function segment(name: string, ancestor = false) {
+  return (
+    name.length > 0 &&
+    name.length <= 255 &&
+    !unsafe.test(name) &&
+    !privateName.test(name) &&
+    (ancestor || !name.startsWith('.')) &&
+    !/^ |[. ]$|[\\/:*?"<>|]/u.test(name) &&
+    !/^(?:nul|prn|con|aux|com\d|lpt\d)(?:\.|$)/i.test(name)
+  );
+}
+
+export function validLibraryName(name: string) {
+  return name.length <= 120 && !!name.trim() && !unsafe.test(name);
+}
+
+function executable(name: string) {
+  const extension = extname(name).toLowerCase();
+  const stem = basename(name, extname(name));
+  if (
+    !segment(name) ||
+    helper.test(stem) ||
+    /^(steam|steamcmd|start|launch|cmd|powershell|rundll32|msiexec|regedit|wscript|cscript|javaw?|python\d*|node)$/i.test(
+      stem,
+    )
+  )
+    return false;
+  return windows ? extension === '.exe' : ['', '.appimage', '.x86_64', '.x86', '.aarch64'].includes(extension);
+}
+
+type Boundary = { root: string; device: bigint; dataDir: string };
+
+function inside(folder: string, file: string) {
+  const path = relative(folder, file);
+  return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
+}
+
+function unavailable(): never {
+  throw new Error('Choose a local game folder without links, outside Launcher storage.');
+}
+
+// Check each component before descending, including ancestors of the picker selection.
+async function directory(path: string, boundary?: Boundary) {
+  const stats = await lstat(path, { bigint: true });
+  if (
+    !stats.isDirectory() ||
+    (boundary && stats.dev !== boundary.device) ||
+    libraryExecutableKey(await realpath(path)) !== libraryExecutableKey(path)
+  )
+    unavailable();
+  return stats;
+}
+
+export async function boundaryFor(root: string, dataDir: string): Promise<Boundary> {
+  if (
+    !isAbsolute(root) ||
+    root.length > 1024 ||
+    /^[\\/]{2}/.test(root) ||
+    (windows && !/^[a-z]:[\\/]/i.test(root)) ||
+    root.split(/[\\/]/).includes('..')
+  )
+    unavailable();
+  const absolute = resolve(root);
+  const drive = parse(absolute).root;
+  if (drive === absolute || inside(dataDir, absolute)) unavailable();
+  const parts = absolute.slice(drive.length).split(sep);
+  if (parts.length > 64 || !parts.every((part) => segment(part, true))) unavailable();
+  let current = drive;
+  let info = await directory(drive);
+  for (const part of parts) {
+    current = join(current, part);
+    info = await directory(current);
+  }
+  // Restrict Linux scans to common local filesystems. FUSE may be backed by a remote share.
+  if (process.platform === 'linux') {
+    const local = [
+      0xef53,
+      0x9123683e,
+      0x58465342,
+      0xf2f52010, // ext, Btrfs, XFS, F2FS
+      0x5346544e,
+      0x7366746e,
+      0x4d44,
+      0x2011bab0, // NTFS, NTFS3, FAT, exFAT
+      0x2fc12fc1,
+      0x01021994,
+      0x794c7630, // ZFS, tmpfs, overlayfs
+    ];
+    if (!local.includes((await statfs(absolute)).type >>> 0)) unavailable();
+  }
+  return { root: absolute, dataDir, device: info.dev };
+}
+
+export async function checkedFolder(boundary: Boundary, path: string) {
+  if (!inside(boundary.root, path) || inside(boundary.dataDir, path)) unavailable();
+  let current = boundary.root;
+  await directory(current, boundary);
+  for (const part of relative(current, path).split(sep)) {
+    if (!part) continue;
+    if (!segment(part)) unavailable();
+    current = join(current, part);
+    await directory(current, boundary);
+  }
+}
+
+function fingerprint(stats: BigIntStats) {
+  return [stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(':');
+}
+
+async function regularFile(boundary: Boundary, path: string) {
+  const info = await lstat(path, { bigint: true });
+  if (
+    !info.isFile() ||
+    info.nlink !== 1n ||
+    info.dev !== boundary.device ||
+    info.size < 1n ||
+    libraryExecutableKey(await realpath(path)) !== libraryExecutableKey(path)
+  )
+    unavailable();
+  return info;
+}
+
+export async function recheckExecutable(boundary: Boundary, path: string, revision: string) {
+  const fresh = await boundaryFor(boundary.root, boundary.dataDir);
+  if (fresh.device !== boundary.device || !executable(basename(path))) unavailable();
+  await checkedFolder(fresh, parse(path).dir);
+  if (fingerprint(await regularFile(fresh, path)) !== revision) unavailable();
+}
+
+export async function readLibraryFile(
+  boundary: Boundary,
+  file: string,
+  max: number,
+  reserve: (size: number) => boolean,
+) {
+  const info = await regularFile(boundary, file);
+  const size = Number(info.size);
+  if (size > max || !reserve(size)) throw new Error('File size limit.');
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    if (fingerprint(await handle.stat({ bigint: true })) !== fingerprint(info)) unavailable();
+    const buffer = Buffer.alloc(size);
+    const { bytesRead } = await handle.read(buffer, 0, size, 0);
+    if (bytesRead !== size || fingerprint(await handle.stat({ bigint: true })) !== fingerprint(info)) unavailable();
+    return buffer;
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function scanLibrary(root: string, source: LibraryImportSource, dataDir: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (source === 'steam' && basename(root).toLowerCase() !== 'steamapps') {
+    throw new Error('Choose the steamapps folder that contains appmanifest files.');
+  }
+  const boundary = await boundaryFor(root, dataDir).catch(unavailable);
+  const games: LibraryImportGame[] = [];
+  const revisions = new Map<number, string>();
+  const warnings = new Set<string>();
+  const folders: { path: string; depth: number; game?: LibraryImportGame }[] = [];
+  let entries = 0;
+  let bytes = 0;
+  let manifests = 0;
+  let limited = false;
+  const visited = new Set<string>();
+
+  function enqueue(path: string, depth: number, game?: LibraryImportGame) {
+    if (depth > limits.depth || folders.length >= limits.folders || path.length > 1536) {
+      limited = true;
+      return;
+    }
+    folders.push({ path, depth, ...(game && { game }) });
+  }
+
+  async function steam(name: string, id: string) {
+    if (++manifests > limits.manifests || bytes >= limits.bytes) {
+      limited = true;
+      return;
+    }
+    try {
+      const buffer = await readLibraryFile(boundary, join(boundary.root, name), 65536, (size) => {
+        if (bytes + size > limits.bytes) {
+          limited = true;
+          return false;
+        }
+        bytes += size;
+        return true;
+      });
+      const app = parseSteamManifest(new TextDecoder('utf-8', { fatal: true }).decode(buffer), id);
+      if (!segment(app.directory) || ignoredFolder.test(app.directory) || !validLibraryName(app.name)) unavailable();
+      const directory = join(boundary.root, 'common', app.directory);
+      const key = libraryExecutableKey(directory);
+      if (visited.has(key)) return;
+      visited.add(key);
+      const game = { directory, name: app.name, steamAppId: id, candidates: [] };
+      games.push(game);
+      enqueue(directory, 0, game);
+    } catch {
+      warnings.add('Some Steam manifests were unreadable, unsafe or too large. Check the installation in Steam.');
+    }
+  }
+
+  enqueue(boundary.root, 0);
+  for (const { path, depth, game } of folders) {
+    signal.throwIfAborted();
+    const index = source === 'steam' && !game;
+    const row: LibraryImportGame = game ?? { directory: path, name: basename(path).slice(0, 120), candidates: [] };
+    try {
+      await checkedFolder(boundary, path);
+      const directory = await opendir(path);
+      for await (const entry of directory) {
+        signal.throwIfAborted();
+        if (++entries > limits.entries || revisions.size >= limits.candidates) {
+          limited = true;
+          break;
+        }
+        const { name } = entry;
+        if (entry.isSymbolicLink() || !segment(name)) continue;
+        if (index) {
+          const match = /^appmanifest_([1-9]\d{0,9})\.acf$/i.exec(name);
+          if (entry.isFile() && match) await steam(name, match[1]!);
+          continue;
+        }
+        const file = join(path, name);
+        if (entry.isDirectory() && !ignoredFolder.test(name)) enqueue(file, depth + 1, game);
+        if (!entry.isFile() || !executable(name)) continue;
+        try {
+          const info = await regularFile(boundary, file);
+          if (!windows && (info.mode & 0o111n) === 0n) continue;
+          const id = revisions.size + 1;
+          revisions.set(id, fingerprint(info));
+          row.candidates.push({ id, executable: file });
+        } catch {
+          warnings.add('Skipped inaccessible or linked files.');
+        }
+      }
+    } catch {
+      signal.throwIfAborted();
+      if (path === boundary.root) unavailable();
+      warnings.add('Some game folders are missing, inaccessible or linked.');
+    }
+    if (!game && row.candidates.length) games.push(row);
+    if (entries > limits.entries || revisions.size >= limits.candidates) {
+      limited = true;
+      break;
+    }
+  }
+  signal.throwIfAborted();
+  if (limited) warnings.add('Scan limit reached. Choose a smaller game folder to check the rest.');
+  for (const game of games) game.candidates.sort((a, b) => a.executable.localeCompare(b.executable));
+  games.sort((a, b) => a.name.localeCompare(b.name));
+  return { boundary, games, revisions, warnings: [...warnings] };
+}

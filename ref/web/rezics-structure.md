@@ -86,7 +86,9 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 **Find an encyclopedia entry.** In Discover, open [Encyclopedia](../../apps/web/src/features/catalogue/README.md#encyclopedia).
 Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
 Contributors can check the history against current proposals, inspect a cited field and compare Global with
-the selection in a particular Context. The import queue is scoped to a source and a Context. Don't use its
+the selection in a particular Context. From the encyclopedia an author can also review
+[withdrawn proposals](../../docs/catalogue-editing.md#prepare-and-recover-an-authored-contribution)
+and check the restore deadline for each one. The import queue is scoped to a source and a Context. Don't use its
 counts as an estimate of pending contributions across the encyclopedia.
 
 1. **Continue a discussion list.** After the three-item home preview,
@@ -120,6 +122,7 @@ Keep [private follower counts](../../docs/private-follow-counts.md) separate fro
 | Question | Available evidence and next action |
 | --- | --- |
 | What did people start discussing here? | [Discussion activity](../../apps/web/src/insights/participation/README.md) counts disclosed opening posts by first publication, including a pin only once on the page. Managers can open the conversations. Replies, private drafts, joins and departures are outside this measure. |
+| How many people follow the Realm? | Manage Realm → Insights → Realm followers opens a private total for this Realm. Library checks access again and keeps the manager's own following count separate. |
 | What needs a moderator? | [Report insights](../../apps/web/src/insights/README.md) separates filings, decisions and the current pending queue. Each depends on permission to read discussion reports in this Realm. A report about the Realm itself has a different queue. |
 | What did I publish? | Studio opens a work's publication history. Compare releases and withdrawals and open the exact version. Device drafts, incomplete imports and private edits stay in the writing workflow. |
 | Which of my posts have replies? | [Replies to my writing](../../apps/web/src/insights/README.md#replies-to-my-writing) filters one page of discussions or reviews by public reply status. Open a conversation to read it. This snapshot has no period filter. |

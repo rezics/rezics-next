@@ -1,6 +1,8 @@
 import type { Config, CustomField } from '@puckeditor/core';
+import { useId, useRef } from 'react';
 import {
   BOOK_EDITORIAL_LIMITS,
+  BOOK_GUIDE_LIMITS,
   UI_LOCALES,
   type BookEditorialEntry,
   type BookEditorialSection,
@@ -14,21 +16,55 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { BookEditorialChapter } from './book-editorial-chapter';
 import { BookEditorialCollection } from './book-editorial-collection';
+import { bookEditorialNames as names } from './book-editorial-names';
+import { BookEditorialPlan, BookScheduleDay, otherEditorialDays } from './book-editorial-plan';
 import { BookEditorialWork } from './book-editorial-work';
 import { isZoneSubjectId } from './destinations';
 
-const names: Record<ZoneLanguage, Record<BookEditorialSection, string>> = {
-  en: { featured: 'Featured works', daily: 'Daily pick', themed: 'Themed lists', guide: 'Reading guide' },
-  'zh-Hant': { featured: '精選作品', daily: '每日一書', themed: '主題書單', guide: '閱讀指南' },
-  'zh-Hans': { featured: '精选作品', daily: '每日一书', themed: '主题书单', guide: '阅读指南' },
-  ja: { featured: '注目の作品', daily: '今日の一冊', themed: 'テーマ別リスト', guide: '読書ガイド' },
-  ko: { featured: '추천 작품', daily: '오늘의 책', themed: '주제별 목록', guide: '독서 안내' },
-  de: { featured: 'Empfohlene Werke', daily: 'Buch des Tages', themed: 'Themenlisten', guide: 'Leseführer' },
-  fr: { featured: 'Œuvres à la une', daily: 'Livre du jour', themed: 'Listes thématiques', guide: 'Guide de lecture' },
-  es: { featured: 'Obras destacadas', daily: 'Libro del día', themed: 'Listas temáticas', guide: 'Guía de lectura' },
-};
+function GuideCounts({ entries, locale }: { entries: BookEditorialEntry[]; locale: ZoneLanguage }) {
+  const options = { locale };
+  // Composition counts even an incomplete reference by the presence of the chapter ID.
+  const chapters = entries.filter((entry) => entry.chapterId !== undefined).length;
+  const classics = entries.length - chapters;
+  const canAdd = entries.length < BOOK_EDITORIAL_LIMITS.guide;
+  return (
+    <div role="status" className="space-y-1 text-sm">
+      <p>
+        {m.bd_guidelimit_chapters({}, options)} ({chapters}/{BOOK_GUIDE_LIMITS.chapters}) ·{' '}
+        {m.bd_guidelimit_classics({}, options)} ({classics}/{BOOK_GUIDE_LIMITS.classics})
+      </p>
+      {entries.length === BOOK_EDITORIAL_LIMITS.guide && (
+        <p>{m.bd_desk_full({ limit: BOOK_EDITORIAL_LIMITS.guide }, options)}</p>
+      )}
+      {chapters > BOOK_GUIDE_LIMITS.chapters ? (
+        <FieldError>{m.bd_guidelimit_chapters_over({}, options)}</FieldError>
+      ) : canAdd && chapters === BOOK_GUIDE_LIMITS.chapters ? (
+        <p>{m.bd_guidelimit_chapters_full({}, options)}</p>
+      ) : null}
+      {classics > BOOK_GUIDE_LIMITS.classics ? (
+        <FieldError>{m.bd_guidelimit_classics_over({}, options)}</FieldError>
+      ) : canAdd && classics === BOOK_GUIDE_LIMITS.classics ? (
+        <p>{m.bd_guidelimit_classics_full({}, options)}</p>
+      ) : null}
+    </div>
+  );
+}
 
 type EntriesField = CustomField<BookEditorialEntry[]>;
+type EditorialField = EntriesField & {
+  target: string;
+  section: BookEditorialSection;
+  locale: ZoneLanguage;
+  otherDays: string[];
+};
+
+// Puck retains the custom renderer when a selection changes. Read the current draft from the resolved field.
+const renderEntries: EntriesField['render'] = (field) => {
+  const { target, section, locale, otherDays } = field.field as EditorialField;
+  return (
+    <BookEditorialEntries key={target} {...field} section={section} locale={locale} occupied={new Set(otherDays)} />
+  );
+};
 
 export function BookEditorialEntries({
   section,
@@ -37,10 +73,25 @@ export function BookEditorialEntries({
   onChange,
   readOnly,
   id,
-}: Parameters<EntriesField['render']>[0] & { section: BookEditorialSection; locale: ZoneLanguage }) {
+  occupied,
+}: Parameters<EntriesField['render']>[0] & {
+  section: BookEditorialSection;
+  locale: ZoneLanguage;
+  occupied?: ReadonlySet<string> | undefined;
+}) {
   const options = { locale };
+  const panel = useId();
+  const rows = useRef(new Map<string, HTMLFieldSetElement>());
+  const inserted = useRef<{ id: string; from: Element | null } | null>(null);
   const languages = new Intl.DisplayNames([locale], { type: 'language' });
   const limit = BOOK_EDITORIAL_LIMITS[section];
+  function add(day?: string) {
+    if (readOnly || value.length >= limit) return;
+    if (day && (occupied?.has(day) || value.some((entry) => entry.day === day))) return;
+    const id = crypto.randomUUID();
+    inserted.current = { id, from: document.activeElement };
+    onChange([...value, { id, note: {}, ...(day ? { day } : {}) }]);
+  }
   function move(index: number, offset: number) {
     const next = [...value];
     next.splice(index + offset, 0, ...next.splice(index, 1));
@@ -52,6 +103,16 @@ export function BookEditorialEntries({
       <legend>
         {names[locale][section]} ({value.length}/{limit})
       </legend>
+      {section === 'guide' && <GuideCounts entries={value} locale={locale} />}
+      {section === 'daily' && !readOnly && (
+        <BookScheduleDay
+          locale={locale}
+          entries={value}
+          occupied={occupied}
+          onAdd={add}
+          onEdit={(entryId) => rows.current.get(entryId)?.focus()}
+        />
+      )}
       {value.map((entry, index) => {
         const pairedWork = !!(
           section === 'guide' &&
@@ -68,14 +129,20 @@ export function BookEditorialEntries({
           label: string,
           required: boolean,
         ) {
-          const fieldId = `${id}-${entry.id}-${key}`;
+          const fieldId = `${panel}-${id}-${entry.id}-${key}`;
+          const otherDay = key === 'day' && !!entry.day && !!occupied?.has(entry.day);
           const duplicate =
             (key === 'day' || (key === 'workId' && section === 'featured')) &&
             !!entry[key] &&
-            value.some((item) => item.id !== entry.id && item[key] === entry[key]);
+            (otherDay || value.some((item) => item.id !== entry.id && item[key] === entry[key]));
+          const invalidPair =
+            (key === 'catalogueId' || key === 'chapterId') &&
+            (required || entry[key] !== undefined) &&
+            !isZoneSubjectId(entry[key] ?? '');
           const locked = key === 'workId' && pairedWork;
+          const description = invalidPair ? 'pair' : duplicate ? 'overlap' : locked ? 'locked' : undefined;
           return (
-            <Field data-invalid={duplicate}>
+            <Field data-invalid={duplicate || invalidPair}>
               <FieldLabel htmlFor={fieldId}>
                 {label}
                 {required && ' *'}
@@ -86,8 +153,8 @@ export function BookEditorialEntries({
                 value={entry[key] ?? ''}
                 readOnly={locked}
                 aria-required={required}
-                aria-invalid={duplicate}
-                aria-describedby={duplicate ? `${fieldId}-overlap` : locked ? `${fieldId}-locked` : undefined}
+                aria-invalid={duplicate || invalidPair}
+                aria-describedby={description ? `${fieldId}-${description}` : undefined}
                 onChange={(event) => {
                   if (locked) return;
                   const next = { ...entry };
@@ -96,6 +163,7 @@ export function BookEditorialEntries({
                   replace(next);
                 }}
               />
+              {invalidPair && <FieldError id={`${fieldId}-pair`}>{m.bd_guidelimit_pair({}, options)}</FieldError>}
               {locked && (
                 <p id={`${fieldId}-locked`} className="text-sm text-muted-foreground">
                   {m.book_curate_locked({}, options)}
@@ -103,14 +171,18 @@ export function BookEditorialEntries({
               )}
               {duplicate && (
                 <FieldError id={`${fieldId}-overlap`}>
-                  {key === 'day' ? m.book_curate_duplicate_day({}, options) : m.book_curate_duplicate_work({}, options)}
+                  {otherDay
+                    ? m.bd_desk_other({}, options)
+                    : key === 'day'
+                      ? m.book_curate_duplicate_day({}, options)
+                      : m.book_curate_duplicate_work({}, options)}
                 </FieldError>
               )}
             </Field>
           );
         }
         function note(language: string) {
-          const fieldId = `${id}-${entry.id}-note-${language}`;
+          const fieldId = `${panel}-${id}-${entry.id}-note-${language}`;
           return (
             <Field key={language}>
               <FieldLabel htmlFor={fieldId}>
@@ -134,9 +206,31 @@ export function BookEditorialEntries({
           );
         }
         return (
-          <fieldset key={entry.id} className="min-w-0 space-y-3 border-t pt-3">
+          <fieldset
+            key={entry.id}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-4 space-y-3 border-t pt-3 focus-visible:outline-2 focus-visible:outline-ring"
+            ref={(row) => {
+              if (!row) {
+                rows.current.delete(entry.id);
+                return;
+              }
+              rows.current.set(entry.id, row);
+              const pending = inserted.current;
+              if (pending?.id !== entry.id) return;
+              inserted.current = null;
+              const doc = row.ownerDocument;
+              if (doc.activeElement === pending.from || doc.activeElement === doc.body) row.focus();
+            }}
+          >
             <legend>
               {names[locale][section]} {index + 1}
+              {section === 'guide' && (
+                <>
+                  {' · '}
+                  {entry.chapterId !== undefined ? m.book_reader_chapter({}, options) : m.bd_guidelimit_classic({}, options)}
+                </>
+              )}
             </legend>
             {section === 'daily' && target('day', `${m.correction_date({}, options)} (UTC)`, true)}
             {section !== 'themed' && !readOnly && (
@@ -190,11 +284,11 @@ export function BookEditorialEntries({
                     replace(next);
                   }}
                 />
-                {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, !!entry.chapterId)}
+                {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, entry.chapterId !== undefined)}
                 {target(
                   'chapterId',
                   `${m.book_reader_chapter({}, options)} · ${m.library_diary_occurrence_id({}, options)}`,
-                  !!entry.catalogueId,
+                  entry.catalogueId !== undefined,
                 )}
               </>
             )}
@@ -228,12 +322,7 @@ export function BookEditorialEntries({
           </fieldset>
         );
       })}
-      <Button
-        type="button"
-        variant="outline"
-        disabled={value.length >= limit}
-        onClick={() => onChange([...value, { id: crypto.randomUUID(), note: {} }])}
-      >
+      <Button type="button" variant="outline" disabled={value.length >= limit} onClick={() => add()}>
         {m.correction_add({}, options)}
       </Button>
     </fieldset>
@@ -249,18 +338,30 @@ export function withBookEditorialEditor(config: Config, language: string): Confi
       ...config.components,
       BookEditorial: {
         ...component,
-        label: m.candidate_editorial({}, { locale }),
-        resolveFields({ props }) {
+        label: m.bd_desk_block({}, { locale }),
+        render: ({ section, entries }) => (
+          <BookEditorialPlan
+            section={section}
+            title={names[locale][section as BookEditorialSection]}
+            locale={locale}
+            entries={entries}
+          />
+        ),
+        resolveFields({ props }, { appState }) {
           const section = props.section as BookEditorialSection;
-          const entries: EntriesField = {
+          const entries: EditorialField = {
             type: 'custom',
-            render: (field) => <BookEditorialEntries {...field} locale={locale} section={section} />,
+            target: props.id,
+            section,
+            locale,
+            otherDays: section === 'daily' ? [...otherEditorialDays(appState.data.content, props.id)] : [],
+            render: renderEntries,
           };
           // Changing a populated section would silently reinterpret its targets.
           return {
             section: {
               type: 'select',
-              label: m.changes_adoption({}, { locale }),
+              label: m.bd_desk_section({}, { locale }),
               options: Object.entries(names[locale])
                 .filter(([key]) => !props.entries.length || key === section)
                 .map(([value, label]) => ({ label, value })),

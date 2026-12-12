@@ -14,6 +14,9 @@ import {
   type Picker,
 } from '../shared/desktop';
 import { workbenchRpc } from './workbench-rpc';
+import { libraryImportDesktop } from './library-import';
+import { createRezicsShelf, type RezicsShelfOptions } from './rezics-shelf';
+import { localGameDesktop } from './plugins/local-game';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
 import { createPackageInstallations } from './package-installations';
@@ -54,6 +57,7 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 export function createDesktopRpc(
   { core, overlay, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'importVisualNovels'>,
   getWindow: () => BrowserWindow | null,
+  shelfOptions: RezicsShelfOptions,
 ) {
   const selected = new Map<Picker, string>();
   const packageInstalls = createPackageInstallations((attemptId, progress) => {
@@ -119,8 +123,14 @@ export function createDesktopRpc(
       if (contents && !contents.isDestroyed()) contents.send(modFolderChangedChannel, id);
     },
   );
+  const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
+  const shelf = createRezicsShelf(shelfOptions, () => core.listInstances());
   const host: HostRpcHandlers = {
+    ...shelf.handlers,
+    ...gameImport.handlers,
     ...workbench.handlers,
+    readGameLibrary: () => core.library.list(),
+    editGameLibrary: (change) => core.library.edit(change),
     listInstances: () => core.listInstances(),
     listArchivedInstances: () => core.listArchivedInstances(),
     setLocalGameArchived(id, archived) {
@@ -260,6 +270,7 @@ export function createDesktopRpc(
     },
   };
   const plugins: DesktopPluginEntries = {
+    'local-game': localGameDesktop(core, chosen, () => selected.clear(), publishInstalled),
     minecraft: {
       handlers: minecraftDesktop(
         core,
@@ -271,7 +282,7 @@ export function createDesktopRpc(
       ),
     },
     'launch-diagnostics': { handlers: launchDiagnosticsDesktop(core, (value) => clipboard.writeText(value)) },
-    'visual-novel': visualNovelDesktop(core, chosen, () => selected.clear(), pick, importVisualNovels),
+    'visual-novel': visualNovelDesktop(core, chosen, () => selected.clear(), pick, importVisualNovels, savePath),
     'game-footprints': { handlers: gameFootprintsDesktop(core, savePath) },
   };
 
@@ -284,8 +295,9 @@ export function createDesktopRpc(
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
       workbench.abandon();
+      gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
-      return packageInstalls.abandon();
+      return Promise.all([packageInstalls.abandon(), shelf.abandonRendererRequests()]).then(() => undefined);
     },
   };
 }

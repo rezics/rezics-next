@@ -16,6 +16,7 @@ import {
   ShieldAlertIcon,
   ShieldBanIcon,
   TriangleAlertIcon,
+  UserRoundCheckIcon,
   UsersIcon,
 } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
@@ -220,6 +221,22 @@ export function RealmManagement({
           >
             <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             {m.rw_activity_title()}
+          </Link>
+        </ListRow>
+      )}
+      {manage && (
+        <ListRow>
+          <Link
+            className={insightLink}
+            to="/library/follow-counts"
+            search={{ targetType: 'realm', targetId: realm.id }}
+            preload={false}
+            onClick={(event) => {
+              if (!authority.isCurrent()) event.preventDefault();
+            }}
+          >
+            <UserRoundCheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            {m.rwrealmcounts_followers()}
           </Link>
         </ListRow>
       )}

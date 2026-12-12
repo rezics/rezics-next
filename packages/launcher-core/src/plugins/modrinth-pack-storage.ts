@@ -19,10 +19,8 @@ import {
   parsePackManifest,
   requireClientPath,
   requiredResources,
-  type PackFile,
   type PackFingerprint,
   type PackManifest,
-  type PackOverride,
 } from './modrinth-pack-format.ts';
 
 const transactionId = v.pipe(v.string(), v.uuid());

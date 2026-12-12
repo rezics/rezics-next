@@ -1,6 +1,7 @@
 import type { VisualNovelInspection, VisualNovelLaunchEvidence } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileInfo } from './storage.ts';
 
 export const metadataByteLimit = 65_536;
@@ -30,16 +31,23 @@ export function displayMetadata(input: unknown) {
 export async function withMetadataReader<T>(
   path: string,
   inspect: (reader: MetadataReader) => Promise<T>,
+  policy?: 'single-link',
 ): Promise<T | undefined> {
   try {
     const item = await fileInfo(path);
-    if (!item?.isFile()) return;
+    if (!item?.isFile() || (policy && item.nlink !== 1)) return;
 
     const flags = constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NONBLOCK | constants.O_NOFOLLOW);
     const file = await open(path, flags);
     try {
       const opened = await file.stat();
-      if (!opened.isFile() || opened.dev !== item.dev || opened.ino !== item.ino || !Number.isSafeInteger(opened.size))
+      if (
+        !opened.isFile() ||
+        (policy && opened.nlink !== 1) ||
+        opened.dev !== item.dev ||
+        opened.ino !== item.ino ||
+        !Number.isSafeInteger(opened.size)
+      )
         return;
       return await inspect({
         size: opened.size,
@@ -64,12 +72,16 @@ export async function withMetadataReader<T>(
   }
 }
 
-export function readMetadataBytes(path: string) {
-  return withMetadataReader(path, async (reader) => {
-    if (reader.size > metadataByteLimit) return;
-    const bytes = await reader.read(0, reader.size);
-    if (bytes.length === reader.size) return { bytes, size: reader.size };
-  });
+export function readMetadataBytes(path: string, policy?: 'single-link') {
+  return withMetadataReader(
+    path,
+    async (reader) => {
+      if (reader.size > metadataByteLimit) return;
+      const bytes = await reader.read(0, reader.size);
+      if (bytes.length === reader.size) return { bytes, size: reader.size };
+    },
+    policy,
+  );
 }
 
 export function metadataText(bytes: Buffer, encoding: string) {
@@ -78,4 +90,23 @@ export function metadataText(bytes: Buffer, encoding: string) {
   } catch (error) {
     if (!(error instanceof TypeError)) throw error;
   }
+}
+
+// Walk each fixed part separately. A regular file below a linked folder is still outside the package.
+export async function metadataDirectory(root: string, ...parts: string[]) {
+  let current = root;
+  for (const part of parts) {
+    current = join(current, part);
+    if (!(await fileInfo(current))?.isDirectory()) return;
+  }
+  return current;
+}
+
+export async function hasMetadataFile(path: string) {
+  const item = await fileInfo(path);
+  return Boolean(item?.isFile() && item.nlink === 1 && item.size > 0);
+}
+
+export function engineLiteral(value: string | undefined) {
+  if (value && !/[\p{Bidi_Control}\ufffd]/u.test(value)) return displayMetadata(value);
 }

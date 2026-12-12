@@ -175,6 +175,9 @@ test('duplicates independent Minecraft settings, modpack and mods, and selected 
   await put(home, 'modrinth-pack-exports/stale', 'pending export');
   await put(home, 'modrinth-pack-content/obsolete/unrelated', 'old generation');
   await put(game, 'config/options.ini', 'user settings');
+  await put(game, 'config/yes_steve_model/auth/local.ysm', 'local private bytes');
+  const originalPack = await packs.export(home, game, join(directory, 'original.mrpack'));
+  expect((await packs.inspect(originalPack)).preview).toEqual(preview.preview);
   await put(game, 'config/hard-link-source.ini', 'hard links copied as ordinary files');
   await link(join(game, 'config/hard-link-source.ini'), join(game, 'config/ordinary-copy.ini'));
   const outside = await put(directory, 'outside/private.ini', 'external data');
@@ -197,6 +200,7 @@ test('duplicates independent Minecraft settings, modpack and mods, and selected 
       installation,
     });
     expect(await contents(copyGame, 'config/options.ini')).toBe('user settings');
+    expect(await fileInfo(join(copyGame, 'config/yes_steve_model/auth'))).toBeUndefined();
     expect(await contents(copyGame, 'config/pack.ini')).toBe('pack override');
     expect(await fileInfo(join(copyGame, 'config/external'))).toBeUndefined();
     expect(await fileInfo(join(copyHome, 'minecraft-resources'))).toBeUndefined();
@@ -229,6 +233,94 @@ test('duplicates independent Minecraft settings, modpack and mods, and selected 
   expect(await contents(game, world)).toBe('world contents');
   expect(await contents(game, 'config/ordinary-copy.ini')).toBe('hard links copied as ordinary files');
   expect(await contents(directory, 'outside/private.ini')).toBe('external data');
+});
+
+test('duplicates only custom YSM resources without protected state, regardless of case or world selection', async () => {
+  const { instances } = await fixture();
+  for (const [config, mod, custom, copyWorlds] of [
+    ['config', 'yes_steve_model', 'custom', false],
+    ['CoNfIG', 'YeS_StEve_MODel', 'CuStOm', true],
+  ] as const) {
+    const original = await instances.minecraft({ name: 'Original', loader: selection.loader }, selection);
+    const game = instances.gamePath(original.id);
+    const root = join(config, mod);
+    const resources = join(root, custom);
+    const excluded = [
+      ...[
+        'AuTh/hidden.ysm',
+        'builtin/standard.zip',
+        'CACHE/data.json',
+        'export/out.ysm',
+        'settings.json',
+        'client.toml',
+        'unknown/new.bin',
+      ].map((path) => join(root, path)),
+      ...[
+        'AUTH/sub.ysm',
+        'team/CaChe/entry.zip',
+        'team/.hidden/key',
+        'team/Settings.JSON',
+        'team/tokens/keys',
+        'team/credentials.ini',
+      ].map((path) => join(resources, path)),
+      join(config, mod + '-client.TOML'),
+      join(config, mod + '.json.bak'),
+    ];
+    const kept = [
+      ...[
+        '星空.ysm',
+        'team/_sun.ysm.disabled',
+        'team/summer.zip',
+        'winter.ZIP.DISABLED',
+        'project/ysm.json',
+        'project/texture.png',
+        'legacy/main.json',
+        'legacy/arm.json',
+        'legacy/body.png',
+      ].map((path) => join(resources, path)),
+      join(config, 'ordinary/settings.json'),
+      join(config, 'other_mod/auth/normal.ini'),
+      join(config, 'yes_steve_model_extra/settings.json'),
+      'resourcepacks/other.zip',
+    ];
+    for (const path of excluded) await put(game, path, 'protected fixture');
+    for (const path of kept) await put(game, path, 'custom data');
+    await put(game, world, 'world');
+    const hidden = join(game, root, 'AuTh/hidden.ysm');
+    await link(hidden, join(game, resources, 'alias.ysm'));
+    await symlink(dirname(hidden), join(game, resources, 'redirect'), 'junction');
+    const copy = await instances.duplicateMinecraft(original.id, 'Copy', copyWorlds);
+    const target = instances.gamePath(copy.id);
+    for (const path of excluded) {
+      expect(await fileInfo(join(target, path))).toBeUndefined();
+      expect(await contents(game, path)).toBe('protected fixture');
+    }
+    for (const path of kept) expect(await contents(target, path)).toBe('custom data');
+    expect(await fileInfo(join(target, root, 'AuTh'))).toBeUndefined();
+    expect(await fileInfo(join(target, resources, 'alias.ysm'))).toBeUndefined();
+    expect(await fileInfo(join(target, resources, 'redirect'))).toBeUndefined();
+    expect(Boolean(await fileInfo(join(target, world)))).toBe(copyWorlds);
+    await put(target, join(resources, '星空.ysm'), 'new content');
+    expect(await contents(game, join(resources, '星空.ysm'))).toBe('custom data');
+  }
+});
+
+test('protected YSM originals in retained pack or rollback files stop duplication before publishing a broken ledger', async () => {
+  for (const prefix of ['', '.rollback/files/']) {
+    const { instances } = await fixture();
+    const original = await instances.minecraft({ name: 'Original', loader: selection.loader }, selection);
+    const home = instances.directory(original.id);
+    const transaction = randomUUID();
+    await writeJson(join(home, 'modrinth-pack.json'), { transaction });
+    const entry = await put(
+      home,
+      'modrinth-pack-content/' + transaction + '/' + prefix + 'config/YES_STEVE_MODEL/Auth/item.ysm',
+      'retained',
+    );
+    await expect(instances.duplicateMinecraft(original.id, 'Copy', false)).rejects.toThrow('private Yes Steve Model');
+    expect(await instances.list()).toEqual([original]);
+    expect(await readFile(entry, 'utf8')).toBe('retained');
+  }
 });
 
 test('archives the whole managed instance, restores the same identity, and only permanently deletes archived Minecraft', async () => {

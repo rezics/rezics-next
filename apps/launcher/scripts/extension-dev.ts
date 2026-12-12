@@ -1,5 +1,5 @@
 import {
-  type ExtensionManifest,
+  reviewExtensionPermissions,
   type ExtensionReview,
   type WorkbenchState,
   validateExtensionManifest,
@@ -12,38 +12,10 @@ import type { AutomationResult } from '../src/main/automation-types';
 
 type Automate = (request: AutomationRequest, signal?: AbortSignal) => Promise<AutomationResult>;
 
-// Bind authority to the section and target. Scripts can change inside their original guest capabilities.
-function capabilities({ contributes }: ExtensionManifest) {
-  const scopes = new Set<string>();
-  const add = (...parts: string[]) => scopes.add(JSON.stringify(parts));
-  for (const kind of Object.keys(contributes)) {
-    switch (kind) {
-      case 'games':
-        for (const game of contributes.games ?? []) add(kind, game.id, game.executable);
-        break;
-      case 'views':
-        for (const view of contributes.views ?? []) add(kind, view.id, view.location, view.game ?? '');
-        break;
-      case 'commands':
-        for (const command of contributes.commands ?? []) add(kind, command.id, command.game ?? '');
-        break;
-      case 'libraries':
-      case 'settings':
-        for (const item of contributes[kind] ?? []) add(kind, item.id);
-        break;
-      case 'loaders':
-        for (const loader of contributes.loaders ?? []) {
-          const file = loader.strategy === 'rename' ? '' : loader.stateFile;
-          for (const suffix of loader.extensions) {
-            add(kind, loader.id, loader.game, loader.directory, loader.strategy, file, suffix);
-          }
-        }
-        break;
-      default:
-        throw new Error('Review this new contribution type before using dev-extension.');
-    }
-  }
-  return scopes;
+function needsDependencyReview({ replaces, dependencyPlan }: ExtensionReview) {
+  if (!replaces || !dependencyPlan) return false;
+  const { changes, affected } = dependencyPlan;
+  return Boolean(affected.length || changes?.added.length || changes?.removed.length);
 }
 
 // Poll the chosen path, not the containing tree. Editors can replace the underlying file on save.
@@ -91,24 +63,47 @@ export async function developExtension(file: string, automate: Automate, signal:
       },
       signal,
     );
-    if (result.partial) throw new Error('Incomplete installation.');
+    const receipt = result.value as ExtensionReview;
+    if (
+      result.partial ||
+      receipt.revision !== review.revision ||
+      receipt.source.kind !== 'file' ||
+      receipt.source.sha256 !== review.source.sha256 ||
+      receipt.manifest.id !== review.manifest.id ||
+      !receipt.installationRevision
+    )
+      throw new Error('Incomplete installation.');
+    return receipt;
   };
 
   if (signal.aborted) return;
   let previous: ExtensionReview;
-  let allowed: Set<string>;
+  const expanded = new Error('Review and install expanded permissions before starting dev-extension.');
+  const dependencyChange = new Error('Review and install dependency changes before starting dev-extension.');
   let seen = await stamp(path);
   try {
     if (!seen) throw new Error('Missing manifest.');
     previous = await preview();
-    allowed = capabilities(previous.manifest);
-    await install(previous);
-  } catch {
+    if (previous.replaces && previous.permissions?.added.length !== 0) throw expanded;
+    if (needsDependencyReview(previous)) throw dependencyChange;
+    previous = await install(previous);
+  } catch (error) {
     if (signal.aborted) return;
+    if (error === expanded || error === dependencyChange) throw error;
     throw new Error('Cannot start dev-extension. Validate the local manifest and check its installed source.');
   }
 
   const { id } = previous.manifest;
+  async function matchesInstallation() {
+    const result = await automate({ command: 'list-extensions' }, signal);
+    if (result.partial) return false;
+    const current = (result.value as WorkbenchState).extensions.find((item) => item.manifest.id === id);
+    return (
+      current?.source.kind === 'file' &&
+      current.source.sha256 === previous.source.sha256 &&
+      current.installationRevision === previous.installationRevision
+    );
+  }
   function report(status: string, reason?: string) {
     console.log(
       JSON.stringify({ status, id, version: previous.manifest.version, sha256: previous.source.sha256, reason }),
@@ -129,25 +124,29 @@ export async function developExtension(file: string, automate: Automate, signal:
       }
       const next = await preview();
       if (next.manifest.id !== id) return report('review-required', 'identity');
-      if ([...capabilities(next.manifest)].some((scope) => !allowed.has(scope))) {
+      // Reinstall and rollback can restore the exact same bytes under a new installation.
+      if (next.installationRevision !== previous.installationRevision || !(await matchesInstallation())) {
+        return report('review-required', 'installation');
+      }
+      if (
+        reviewExtensionPermissions(next.manifest, previous.manifest).added.length ||
+        (next.replaces && next.permissions?.added.length !== 0)
+      ) {
         return report('review-required', 'capabilities');
       }
+      if (needsDependencyReview(next)) return report('review-required', 'dependencies');
       if (next.source.sha256 === previous.source.sha256) {
         report('unchanged');
         continue;
       }
-      // Do not undo an uninstall or overwrite another editor's local replacement.
-      const result = await automate({ command: 'list-extensions' }, signal);
-      const state = result.value as WorkbenchState;
-      const current = state.extensions.find((item) => item.manifest.id === id);
-      if (result.partial || current?.source.kind !== 'file' || current.source.sha256 !== previous.source.sha256) {
-        return report('review-required', 'installation');
-      }
-      await install(next);
-      previous = next;
+      previous = await install(next);
       report('reloaded');
     } catch {
       if (signal.aborted) return;
+      // A competing install can invalidate the preview while the host is applying it.
+      const matches = await matchesInstallation().catch(() => undefined);
+      if (signal.aborted) return;
+      if (matches === false) return report('review-required', 'installation');
       // Host and filesystem errors can include paths or source text. Keep the live copy and wait for the next save.
       report('skipped', 'invalid-or-stale');
     }

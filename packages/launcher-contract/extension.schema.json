@@ -26,6 +26,39 @@
       "type": "string",
       "pattern": "^(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})$"
     },
+    "dependencies": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "description": "Package requirements. IDs must be unique and different from this extension. Required dependencies suspend all contributions while unavailable.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version"],
+        "properties": {
+          "id": {
+            "$ref": "#/properties/id"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^(?:[~^]?(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})|[<>]=?(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})(?: [<>]=?(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8})\\.(?:0|[1-9][0-9]{0,8}))?)$",
+            "description": "Stable version, caret, tilde or one or two comparisons, for example >=1.2.0 <2.0.0."
+          },
+          "optional": {
+            "type": "boolean",
+            "default": false
+          },
+          "github": {
+            "type": "string",
+            "maxLength": 140,
+            "pattern": "^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/(?!\\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$",
+            "description": "Unverified public GitHub owner/repo suggestion only."
+          }
+        }
+      }
+    },
     "contributes": {
       "type": "object",
       "minProperties": 1,
@@ -58,6 +91,13 @@
             "$ref": "#/$defs/command"
           }
         },
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/resource" }
+        },
         "loaders": {
           "type": "array",
           "minItems": 1,
@@ -83,6 +123,15 @@
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/library"
+          }
+        },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/surface"
           }
         }
       }
@@ -138,6 +187,10 @@
         },
         "executable": {
           "$ref": "#/$defs/filename"
+        },
+        "collection": {
+          "type": "boolean",
+          "description": "Offer a detachable library collection for matching installations."
         }
       }
     },
@@ -231,6 +284,24 @@
         "default": {
           "type": "boolean"
         }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "game", "modId", "folder", "format"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "title": { "$ref": "#/$defs/label" },
+        "game": { "const": "rezics.minecraft" },
+        "modId": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{1,63}$" },
+        "folder": {
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^config/[a-z][a-z0-9_-]{1,63}(/[a-z0-9][a-z0-9_-]{0,63}){1,4}$",
+          "description": "Use config/<modId>/<data folder>. Launcher rejects protected paths and overlapping scopes."
+        },
+        "format": { "const": "zip" }
       }
     },
     "loader": {
@@ -339,6 +410,206 @@
           "type": "boolean"
         }
       }
+    },
+    "surface": {
+      "type": "object",
+      "description": "Extend an existing panel or offer a player-selected replacement. Downloads and REZICS online have no game target. An online replacement must include the default block once.",
+      "additionalProperties": false,
+      "required": ["id", "title", "slot", "mode", "blocks"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "title": {
+          "$ref": "#/$defs/label"
+        },
+        "slot": {
+          "enum": [
+            "overview",
+            "mods",
+            "models",
+            "packs",
+            "content",
+            "journal",
+            "catalog",
+            "presets",
+            "settings",
+            "saves",
+            "logs",
+            "downloads",
+            "online"
+          ]
+        },
+        "game": {
+          "$ref": "#/$defs/gameTarget"
+        },
+        "mode": {
+          "enum": ["extend", "replace"]
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/surfaceBlock"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "slot": {
+                "enum": ["downloads", "online"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "game": false,
+              "blocks": {
+                "items": {
+                  "properties": {
+                    "kind": {
+                      "enum": ["default", "text", "command"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "required": ["game"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "slot": { "const": "online" },
+              "mode": { "const": "replace" }
+            }
+          },
+          "then": {
+            "properties": {
+              "blocks": {
+                "contains": { "properties": { "kind": { "const": "default" } } },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "extend"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blocks": {
+                "items": {
+                  "properties": {
+                    "kind": {
+                      "enum": ["text", "open", "command"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "surfaceBlock": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "text"],
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "slot"],
+          "properties": {
+            "kind": {
+              "const": "open"
+            },
+            "slot": {
+              "enum": [
+                "overview",
+                "mods",
+                "models",
+                "packs",
+                "content",
+                "journal",
+                "catalog",
+                "presets",
+                "settings",
+                "saves",
+                "logs"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "command"],
+          "properties": {
+            "kind": {
+              "const": "command"
+            },
+            "command": {
+              "$ref": "#/$defs/localId",
+              "description": "Local command on exactly the same target."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "const": "default"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": {
+              "const": "widget"
+            },
+            "id": {
+              "enum": [
+                "minecraft.installation",
+                "minecraft.accounts",
+                "minecraft.mod-files",
+                "visual-novel.installation",
+                "saves.history"
+              ],
+              "description": "Host controls available only in their registered game and slot."
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -162,7 +162,7 @@ const settle = (work: () => void) =>
     work();
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
-async function mounted(kind: 'page' | 'occurrence' = 'page') {
+async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
   exposures.length = 0;
   menu = undefined;
   memberList = undefined;
@@ -174,14 +174,14 @@ async function mounted(kind: 'page' | 'occurrence' = 'page') {
   client.setQueryData(sessionQuery.queryKey, session());
   const router = createRouter({
     routeTree: createRootRoute(),
-    history: createMemoryHistory({ initialEntries: ['/en/collections/alpha'] }),
+    history: createMemoryHistory({ initialEntries: [`/en/collections/${id}`] }),
   });
   await router.load();
   const invalidate = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const refresh = mock(async (): Promise<EditableCollectionPage> => props.page);
   let props: ComponentProps<typeof CollectionPage> = {
-    page: page(),
-    queryKey: ['collection-page', 'owned', 'alpha'],
+    page: { ...page(), id },
+    queryKey: ['collection-page', 'owned', id],
     cursor: undefined,
     readEditorPage: mock(async () => props.page),
     refreshPage: refresh,
@@ -400,6 +400,31 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
         await ui.close();
       }
     });
+
+  test('the collection follower count needs the current edit grant and links only to this collection', async () => {
+    const id = collection.collection.id;
+    const ui = await mounted('page', id);
+    const count = () =>
+      menu?.entries?.find((entry) => entry.type === 'link' && entry.label === m.rwcountshelf_followers());
+    try {
+      await ui.expose('foreign-viewer');
+      expect(count()).toBeUndefined();
+      await ui.expose();
+      const href = `/en/library/follow-counts?targetType=collection&targetId=${id}`;
+      expect(count()).toMatchObject({ type: 'link', href });
+      await ui.show({ isCurrent: () => false });
+      expect(count()).toBeUndefined();
+      await ui.show({ isCurrent: () => true });
+      expect(count()).toMatchObject({ type: 'link', href });
+      const memberOnly = { ...page('alice', ['collection_member.create']), id };
+      await settle(() => ui.client.setQueryData(ui.props().queryKey, memberOnly));
+      expect(count()).toBeUndefined();
+      await ui.show({ page: memberOnly });
+      expect(count()).toBeUndefined();
+    } finally {
+      await ui.close();
+    }
+  });
 
   test('healthy subject-scoped exposure opens the actual editor without a global key; foreign global data cannot supply authority or a native action', async () => {
     const ui = await mounted();

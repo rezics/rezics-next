@@ -58,7 +58,11 @@ export const launchIssues = {
   },
 } as const satisfies Record<LaunchIssue['kind'], LaunchIssue>;
 
-export const visualNovelExecutableIssue = { ...launchIssues.executable, action: 'settings' } as const;
+export const visualNovelExecutableIssue = {
+  ...launchIssues.executable,
+  summary: 'Check the game executable in Settings and the selected launch preset.',
+  action: 'settings',
+} as const;
 
 export class LaunchFailure extends Error {
   constructor(readonly issue: LaunchIssue) {

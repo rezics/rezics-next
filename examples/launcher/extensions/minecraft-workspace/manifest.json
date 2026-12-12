@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "id": "example.minecraft-workspace",
+  "version": "1.0.0",
+  "name": "Minecraft field kit",
+  "description": "Choose a local-only Mods view or put preparation and troubleshooting links together on Overview.",
+  "contributes": {
+    "surfaces": [
+      {
+        "id": "files",
+        "title": "Local mod files",
+        "game": "rezics.minecraft",
+        "slot": "mods",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "widget",
+            "id": "minecraft.mod-files"
+          },
+          {
+            "kind": "open",
+            "slot": "packs"
+          },
+          {
+            "kind": "open",
+            "slot": "saves"
+          }
+        ]
+      },
+      {
+        "id": "diagnostics",
+        "title": "Installation and diagnostics",
+        "game": "rezics.minecraft",
+        "slot": "overview",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "widget",
+            "id": "minecraft.installation"
+          },
+          {
+            "kind": "open",
+            "slot": "logs"
+          },
+          {
+            "kind": "command",
+            "command": "release"
+          },
+          {
+            "kind": "widget",
+            "id": "minecraft.accounts"
+          }
+        ]
+      },
+      {
+        "id": "backup",
+        "title": "Before changing modpacks",
+        "game": "rezics.minecraft",
+        "slot": "packs",
+        "mode": "extend",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Back up your worlds before changing the pack."
+          },
+          {
+            "kind": "open",
+            "slot": "saves"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "release",
+        "title": "Show game and loader",
+        "game": "rezics.minecraft",
+        "script": "({ instance }) => [instance.name, instance.minecraft.version, instance.minecraft.loader].join(' · ')"
+      }
+    ]
+  }
+}

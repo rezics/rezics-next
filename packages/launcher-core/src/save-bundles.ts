@@ -1,7 +1,7 @@
 import type { Snapshot } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, opendir, realpath, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import * as v from 'valibot';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
 import { copySaveTree, matchesSaveTree, portableSaveLimits, type SnapshotRoot } from './save-tree.ts';

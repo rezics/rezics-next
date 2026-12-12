@@ -72,6 +72,8 @@ import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
 import { ThreadPageError } from './thread-page-error';
 import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
+import { PostAuthorFollow } from './post-author-follow';
+import { isMentionHandle } from '../kernel/mention-handles';
 import { ThreadMuteEntry } from './thread-mute-entry';
 import { ThreadWatch } from './thread-watch';
 import { PageHeading } from '../shell/page-heading';
@@ -1279,19 +1281,38 @@ export function ThreadReadingPost({
     );
   }
 
+  const author = authorId === undefined ? undefined : authors?.[authorId];
   return (
     <PostReadingFrame
       anchorId={anchorId}
       itemRef={itemElement}
       byline={
         <Byline
-          author={authorId === undefined ? undefined : authors?.[authorId]}
+          author={author}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
           now={now}
           showAuthor={authors !== null && authorId !== undefined}
           className="min-h-8 min-w-0 flex-1 basis-40"
-        />
+        >
+          {signedIn &&
+          personalReady &&
+          !editing &&
+          viewerId &&
+          authorId &&
+          !ownsPost &&
+          author?.id === authorId &&
+          author.state !== 'deleted' &&
+          isMentionHandle(author.handle) ? (
+            <PostAuthorFollow
+              key={lifetime.id}
+              authorId={authorId}
+              handle={author.handle}
+              viewerId={viewerId}
+              isCurrent={() => commandReady()}
+            />
+          ) : null}
+        </Byline>
       }
       details={
         editing ? null : (
@@ -1357,7 +1378,7 @@ export function ThreadReadingPost({
       actions={
         <FeedActionBar
           locale={getLocale()}
-          {...(signedIn ? { publicShareHref: shareHref } : {})}
+          {...(sessionKnown ? { publicShareHref: shareHref } : {})}
           href={actionHref}
           title={threadTitle ?? m.threads_untitled()}
           signedIn={signedIn}
@@ -1411,6 +1432,7 @@ export function ThreadReadingPost({
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                 canonicalHref={shareHref}
+                sourceIsCurrent={() => current()}
                 verification={verification}
               />
             )

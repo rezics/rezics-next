@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useBlocker, useRouter, useRouterState } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
@@ -102,7 +102,15 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
   useLoadingFeedback(query.isPlaceholderData);
   const result = query.data?.value;
   const page = result?.kind === 'list' ? result.page : null;
-  const command = useFavoriteCommand(reader, ({ kind }) => !!page && (kind === 'remove' ? canRemove : canUpdate));
+  const historyKey = useRouterState({ select: (state) => state.location.state.__TSR_key });
+  // A transient list failure pauses recovery without retiring the same visit's command key.
+  const manual = canUpdate && sort === 'manual' && result?.kind !== 'closed' && result?.kind !== 'missing';
+  const moveVisit = useMemo(() => (manual ? {} : undefined), [manual, reader, historyKey, cursor]);
+  const command = useFavoriteCommand(
+    reader,
+    ({ kind }) => !!page && !query.isError && !query.isPlaceholderData && (kind === 'remove' ? canRemove : canUpdate),
+    moveVisit,
+  );
   if (!reader.current() || result?.kind === 'closed') return <RouteState kind="closed" />;
   if (query.isError || (query.data !== undefined && !page))
     return (
@@ -149,7 +157,27 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
       entries={page?.entries ?? []}
       sort={query.data?.sort ?? sort}
       loading={query.isFetching || !page}
-      updating={command.busy}
+      updating={command.busy || !!command.batch}
+      moves={
+        moveVisit && page && !query.isPlaceholderData
+          ? {
+              visit: moveVisit,
+              progress: command.batch,
+              dismiss: command.dismissBatch,
+              submit: (ids, done) => {
+                if (editing || query.isFetching || command.busy) return;
+                const selected = page.entries
+                  .filter((entry, index) => (cursor || index > 0) && ids.includes(entry.id))
+                  .map((entry) => entry.id);
+                if (!command.batch && (!ids.length || selected.length !== ids.length)) return;
+                command.moveFirst(selected, () => {
+                  done();
+                  first();
+                });
+              },
+            }
+          : undefined
+      }
       failed={command.failed}
       hasPrevious={!!query.data?.cursor}
       previousIsFirst={!pages.length}

@@ -48,6 +48,7 @@ import {
 } from './release-activation';
 import { createDesktopRpc } from './rpc';
 import { liveRenderer } from './live-renderer';
+import { minecraftSecretStorage } from './minecraft-secret-storage';
 
 declare const __REZICS_LAUNCHER_DEBUG__: boolean;
 const development = __REZICS_LAUNCHER_DEBUG__ && !app.isPackaged;
@@ -116,9 +117,6 @@ async function start() {
     : process.env.REZICS_MINECRAFT_CLIENT_ID;
   const webOrigin = new URL(webUrl).origin;
   const dataDir = app.getPath('userData');
-  const canStoreSecrets =
-    safeStorage.isEncryptionAvailable() &&
-    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
   let launcher: BrowserWindow | null = null;
   function refuseTestNetwork(): never {
     process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT = '1';
@@ -133,12 +131,7 @@ async function start() {
     locale: app.getLocale(),
     ...(process.platform === 'linux' && { linuxRenameDirectory }),
     ...(minecraftClientId && { minecraftClientId }),
-    ...(canStoreSecrets && {
-      secretStorage: {
-        encrypt: (plain: string) => safeStorage.encryptString(plain).toString('base64'),
-        decrypt: (encrypted: string) => safeStorage.decryptString(Buffer.from(encrypted, 'base64')),
-      },
-    }),
+    secretStorage: minecraftSecretStorage(safeStorage),
     overlayExecutable: overlayPath(),
     automation: {
       onInstalledChanged(archivedInstanceIds) {
@@ -185,11 +178,20 @@ async function start() {
       await shell.openExternal(url.href);
     },
   });
-  const { core, overlay } = host;
+  const { core } = host;
   let closing = false;
   let quitting = false;
   let quitRequest: { confirmed: boolean } | undefined;
-  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => launcher);
+  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => launcher, {
+    catalogUrl,
+    issuer: process.env.REZICS_AUTH_URL,
+    locale: app.getLocale(),
+    ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
+    openExternal: async (url) => {
+      if (hiddenCheck) refuseTestNetwork();
+      await shell.openExternal(url);
+    },
+  });
   const stopSession = core.subscribe((value) => {
     if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(sessionChannel, value);
   });

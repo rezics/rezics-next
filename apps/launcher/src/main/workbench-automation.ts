@@ -11,6 +11,16 @@ function request(argument: unknown) {
 }
 
 export const workbenchCommands = {
+  'game-library': {
+    input: 'none',
+    description: 'Read installed games, provider collections, favorites and saved local filters.',
+    run: async ({ library }) => ({ value: await library.list() }),
+  },
+  'edit-game-library': {
+    input: 'json',
+    description: 'Edit a local collection using the revision from game-library. Game files stay in place.',
+    run: async ({ library }, argument) => ({ value: await library.edit(argument), installedChanged: true }),
+  },
   'validate-extension': {
     input: 'path',
     argument: 'manifest',

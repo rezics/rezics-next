@@ -15,8 +15,10 @@ import {
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
+import { FileArchive, Globe } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
+import { useConnection } from '../renderer/launcher-mode';
 import type { DesktopApi, DesktopPackPreview, PackDestination } from '../shared/desktop';
 import { MinecraftJavaChoice } from './minecraft-java-choice';
 import {
@@ -58,8 +60,9 @@ function packLane(selection: MinecraftSelection) {
 
 function PackContents({ pack }: { pack: ModrinthPackPreview }) {
   const [showFiles, setShowFiles] = useState(false);
-  const required = pack.files.filter((file) => file.client === 'required').length;
-  const skipped = pack.files.length - required;
+  const required = pack.files.filter((file) => file.client === 'required');
+  const bytes = required.reduce((sum, file) => sum + file.bytes, 0);
+  const skipped = pack.files.length - required.length;
   return (
     <div className="grid min-w-0 gap-2 rounded-lg bg-muted/40 p-3">
       <h3 className="wrap-anywhere text-sm font-semibold">{pack.name}</h3>
@@ -67,10 +70,11 @@ function PackContents({ pack }: { pack: ModrinthPackPreview }) {
       {pack.summary && <p className="wrap-anywhere text-sm text-muted-foreground">{pack.summary}</p>}
       <div className="text-sm">
         <p>
-          {required} downloads · {pack.overrides.length} overrides{skipped > 0 && ` · ${skipped} skipped`}
+          {required.length} required · {packNumbers.format(bytes)} bytes · {pack.overrides.length} overrides
+          {skipped > 0 && ` · ${skipped} skipped`}
         </p>
         <details onToggle={(event) => setShowFiles(event.currentTarget.open)}>
-          <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+          <NativeDisclosureSummary moreLabel="Show pack files" lessLabel="Hide pack files" />
           {showFiles && (
             <ul
               className="mt-2 grid max-h-56 divide-y divide-border overflow-y-auto pe-1 text-sm"
@@ -172,6 +176,8 @@ export function PackImport({
   const [selected, setSelected] = useState<DesktopPackPreview | null>(null);
   const [phase, setPhase] = useState<PackPhase>();
   const [browsing, setBrowsing] = useState(false);
+  const online = useConnection();
+  if (browsing && !online) setBrowsing(false);
   const [separate, setSeparate] = useState(false);
   const [worldIds, setWorldIds] = useState<string[]>([]);
   const [java, setJava] = useState<MinecraftCustomJava>();
@@ -275,11 +281,63 @@ export function PackImport({
     });
   }
 
+  function browse() {
+    discard();
+    setSelected(null);
+    setCancelled(false);
+    setSeparate(false);
+    setWorldIds([]);
+    setJava(undefined);
+    setBrowsing(true);
+  }
+
   const Heading = instance ? 'h2' : 'h1';
   return (
-    <section className="form-panel grid gap-3" aria-label="Import Modrinth pack">
+    <section className="form-panel mc-journey grid gap-3" aria-label="Import Modrinth pack">
       <Heading>{instance ? 'Apply a Modrinth pack' : 'Import Modrinth pack'}</Heading>
-      {browsing && <ModrinthPackBrowser api={api} disabled={action.pending} select={choose} />}
+      {!selected && !browsing && (
+        <div className="mc-pack-sources">
+          <div>
+            <FileArchive aria-hidden="true" />
+            <div>
+              <h3>Local archive</h3>
+              <p className="muted">
+                Review the versions and files before installing. Missing files may need a connection.
+              </p>
+            </div>
+            <Button type="button" disabled={action.pending} onClick={() => choose()}>
+              Choose .mrpack file
+            </Button>
+          </div>
+          <div>
+            <Globe aria-hidden="true" />
+            <div>
+              <h3>Modrinth catalogue</h3>
+              <p className="muted">
+                {online ? 'Find a pack online and preview a specific release.' : 'Connect to search for packs online.'}
+              </p>
+            </div>
+            <Button type="button" variant="outline" disabled={action.pending || !online} onClick={browse}>
+              Browse Modrinth
+            </Button>
+          </div>
+        </div>
+      )}
+      {browsing && online && (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="justify-self-start"
+            disabled={action.pending}
+            onClick={() => setBrowsing(false)}
+          >
+            Back to pack sources
+          </Button>
+          <ModrinthPackBrowser api={api} disabled={action.pending} select={choose} />
+        </>
+      )}
       {selected && <PackContents key={selected.token} pack={selected.preview} />}
       {selected?.preview.update && !separateInstance && (
         <PackUpdateContents key={selected.token} update={selected.preview.update} />
@@ -292,6 +350,12 @@ export function PackImport({
       )}
       {!compatible && (
         <Failure error="This pack requires a different Minecraft or loader version. Import it as a new instance." />
+      )}
+      {selected && separateInstance && (
+        <p className="muted">
+          This creates a separate instance with the versions above. Missing files and runtime checks may need a
+          connection.
+        </p>
       )}
       {selected && separateInstance && (
         <MinecraftJavaChoice
@@ -339,31 +403,15 @@ export function PackImport({
         </Pending>
       )}
       <div className="actions">
-        <Button
-          type="button"
-          variant={selected ? 'outline' : 'default'}
-          disabled={action.pending}
-          onClick={() => choose()}
-        >
-          {selected ? 'Choose another pack' : 'Choose .mrpack file'}
-        </Button>
-        {!browsing && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={action.pending}
-            onClick={() => {
-              discard();
-              setSelected(null);
-              setCancelled(false);
-              setSeparate(false);
-              setWorldIds([]);
-              setJava(undefined);
-              setBrowsing(true);
-            }}
-          >
-            Browse Modrinth
-          </Button>
+        {selected && (
+          <>
+            <Button type="button" variant="outline" disabled={action.pending} onClick={() => choose()}>
+              Choose another pack
+            </Button>
+            <Button type="button" variant="outline" disabled={action.pending || !online} onClick={browse}>
+              Browse Modrinth
+            </Button>
+          </>
         )}
         {instance && selected && compatible && (
           <Button

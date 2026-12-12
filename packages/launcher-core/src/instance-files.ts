@@ -3,6 +3,7 @@ import { constants, createWriteStream } from 'node:fs';
 import { lstat, mkdir, open, opendir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { customModels, isPrivateYsmPath } from './plugins/minecraft-models-privacy.ts';
 import { isPortableSaveName, listMinecraftWorlds, minecraftWorldRoot } from './saved-worlds.ts';
 import { fileInfo, isMissing, readJson, reclaimLocalTree } from './storage.ts';
 
@@ -30,15 +31,20 @@ export async function reclaimInstanceStages(path: string) {
   }
 }
 
-type Filter = (name: string, depth: number) => boolean;
-type CopyOptions = { accept?: Filter; signal?: AbortSignal; requireSafeContent?: true };
+type Filter = (name: string, relativePath: string, directory: boolean) => boolean;
+type CopyOptions = {
+  accept?: Filter;
+  skipHardLinks?: (path: string) => boolean;
+  signal?: AbortSignal;
+  requireSafeContent?: true;
+};
 
 function copyableEntry(name: string) {
   const key = name.toLowerCase();
   return key !== 'session.lock' && !key.startsWith('.rezics-restore-');
 }
 
-async function copyTree(source: string, target: string, device: number, options: CopyOptions = {}, depth = 0) {
+async function copyTree(source: string, target: string, device: number, options: CopyOptions = {}, parent = '') {
   const { accept, signal, requireSafeContent } = options;
   signal?.throwIfAborted();
   const info = await fileInfo(source);
@@ -50,16 +56,19 @@ async function copyTree(source: string, target: string, device: number, options:
     await mkdir(target, { recursive: true });
     const entries = await opendir(source);
     for await (const entry of entries) {
-      if ((requireSafeContent || entry.isFile() || entry.isDirectory()) && (!accept || accept(entry.name, depth))) {
-        await copyTree(join(source, entry.name), join(target, entry.name), device, options, depth + 1);
-      }
+      if (!requireSafeContent && !entry.isFile() && !entry.isDirectory()) continue;
+      const path = parent ? parent + '/' + entry.name : entry.name;
+      if (accept && !accept(entry.name, path, entry.isDirectory())) continue;
+      await copyTree(join(source, entry.name), join(target, entry.name), device, options, path);
     }
     return;
   }
+  const unlinked = options.skipHardLinks?.(parent);
+  if (unlinked && info.nlink !== 1) return;
   const handle = await open(source, fileFlags);
   try {
     const actual = await handle.stat();
-    if (!actual.isFile() || info.ino !== actual.ino || info.dev !== actual.dev) {
+    if (!actual.isFile() || info.ino !== actual.ino || info.dev !== actual.dev || (unlinked && actual.nlink !== 1)) {
       throw new Error('A file changed while Launcher was copying the instance.');
     }
     await mkdir(dirname(target), { recursive: true });
@@ -77,10 +86,12 @@ export async function copyMinecraftFiles(source: string, destination: string, co
   const game = join(source, 'game');
   if ((await fileInfo(game))?.isDirectory()) {
     await copyTree(game, join(destination, 'game'), home.dev, {
-      accept(name, depth) {
+      accept(name, path, directory) {
         const key = name.toLowerCase();
-        return copyableEntry(name) && (depth > 0 || (!gameTransient.has(key) && (copyWorlds || key !== 'saves')));
+        if (path === name && (gameTransient.has(key) || (!copyWorlds && key === 'saves'))) return false;
+        return copyableEntry(name) && !isPrivateYsmPath(path, directory);
       },
+      skipHardLinks: (path) => customModels.test(path),
     });
   }
 
@@ -109,7 +120,18 @@ export async function copyMinecraftFiles(source: string, destination: string, co
     throw new Error('The original instance’s modpack history could not be copied.');
   }
   await copyTree(packLedger, join(destination, 'modrinth-pack.json'), home.dev);
-  await copyTree(generation, join(destination, 'modrinth-pack-content', id), home.dev);
+  await copyTree(generation, join(destination, 'modrinth-pack-content', id), home.dev, {
+    accept(_name, path, directory) {
+      // Removing originals behind the pack ledger would leave a broken repair or rollback.
+      const original = path.replace(/^\.rollback\/files\//iu, '');
+      if (isPrivateYsmPath(original, directory)) {
+        throw new Error(
+          'This modpack retains private Yes Steve Model configuration. Create a separate instance with a pack that omits those files.',
+        );
+      }
+      return true;
+    },
+  });
 }
 
 export async function copyMinecraftUpgradeWorlds(source: string, destination: string, signal: AbortSignal) {

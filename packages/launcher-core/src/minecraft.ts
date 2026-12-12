@@ -26,6 +26,7 @@ import { javaEnvironment, probeJavaRuntime } from './java-runtime.ts';
 import { LaunchFailure, launchIssues } from './launch-issues.ts';
 import { materializeVirtualAssets, readMinecraftAssetIndex, uniqueMinecraftAssets } from './minecraft-assets.ts';
 import { AuthFailure } from './minecraft-auth-provider.ts';
+import { minecraftLaunchOptions, MinecraftOfflineError } from './minecraft-accounts.ts';
 import type { MinecraftAuth } from './minecraft-auth.ts';
 import { checkResourceFiles } from './minecraft-files.ts';
 import { prepareForgeLoader, verifyGeneratedLoaderFiles } from './minecraft-forge.ts';
@@ -40,7 +41,7 @@ import { installMinecraftLibraries } from './minecraft-libraries.ts';
 import { extractMinecraftNatives } from './minecraft-natives.ts';
 import type { MinecraftVersions } from './minecraft-versions.ts';
 import type { MinecraftPreparationJob } from './plugins/minecraft-preparation.ts';
-import { fileInfo, readJson, writeJson } from './storage.ts';
+import { fileInfo, writeJson } from './storage.ts';
 
 type TransferDispatcher = NonNullable<NonNullable<Parameters<typeof installVersionTask>[2]>['dispatcher']>;
 
@@ -443,7 +444,9 @@ export class Minecraft {
     }
     const credentials = await this.auth.launchCredentials(settings?.accountId).catch((error: unknown) => {
       throw new LaunchFailure(
-        error instanceof AuthFailure ? { ...launchIssues.account, summary: error.message } : launchIssues.account,
+        error instanceof AuthFailure || error instanceof MinecraftOfflineError
+          ? { ...launchIssues.account, summary: error.message }
+          : launchIssues.account,
       );
     });
     await mkdir(gamePath, { recursive: true }).catch(() => {
@@ -468,8 +471,7 @@ export class Minecraft {
       const child = await launch({
         ...options,
         nativeRoot,
-        accessToken: credentials.token,
-        gameProfile: credentials.profile,
+        ...minecraftLaunchOptions(credentials),
         extraExecOption: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: javaEnvironment() },
         prechecks: [],
         spawn(command, args, options) {
@@ -479,6 +481,7 @@ export class Minecraft {
           return child;
         },
       });
+      this.auth.trackSession(credentials, child);
       return { child, accessToken: credentials.token };
     } catch (error) {
       await discardNatives();

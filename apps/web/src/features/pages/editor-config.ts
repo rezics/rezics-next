@@ -6,8 +6,12 @@ import {
   validateComposition,
   walkStructuralContent,
 } from '@rezics/composition';
-import type { CompositionDocument, CompositionRegistry } from '@rezics/composition';
+import type { BookFeedRead, CompositionDocument, CompositionRegistry } from '@rezics/composition';
 import type { ComponentConfig, Config, Field } from '@puckeditor/core';
+import { m } from '../../paraglide/messages.js';
+import { bookReference } from './book-reference-field';
+import { presentationMessageOptions } from './curate-view-editor-messages';
+import { typeListItems } from './type-list-field';
 
 type Schema = {
   '~kind'?: string;
@@ -151,7 +155,9 @@ function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'
   if (curieArray(schema)) {
     return {
       type: 'array',
-      arrayFields: { value: { type: 'text' } },
+      ...(component === 'TypeList' && prop === 'types'
+        ? typeListItems(locale)
+        : { arrayFields: { value: { type: 'text' } } }),
       ...(schema.minItems !== undefined ? { min: schema.minItems } : {}),
       ...(schema.maxItems !== undefined ? { max: schema.maxItems } : {}),
       defaultItemProps: { value: 'schema:name' },
@@ -376,7 +382,7 @@ function transformNode(
 }
 
 function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
-  return nodes.map(({ props }) => {
+  return nodes.filter(({ props }) => props.id).map(({ props }) => {
     const title = props.title as string | Record<string, string>;
     const value = props.id as string;
     const label = title && pickText(title, locale).text;
@@ -405,14 +411,20 @@ type EditorComponent = Omit<ComponentConfig, 'render'> & { render: () => null };
 
 function bookTabs(locale: string): EditorComponent {
   const language = UI_LOCALES.find((item) => item === locale) ?? 'en';
+  const options = presentationMessageOptions(locale);
+  const active = bookReference(
+    m.bd_order_active({}, options),
+    m.bd_order_choose_tab({}, options),
+    m.bd_order_add_tab({}, options),
+  );
   const list = (sort: 'name' | 'collections') => ({
     type: 'TypeList',
     props: { id: crypto.randomUUID(), title: { [language]: '' }, types: [{ value: 'schema:Book' }], sort, limit: 6 },
   });
   return {
     fields: {
-      title: localizedField(),
-      active: { type: 'select', options: [] },
+      title: { ...localizedField(), label: m.bd_order_title({}, options) },
+      active,
       children: { type: 'slot', allow: ['TypeList', 'BookFeed'] },
     },
     // Puck preserves supplied child IDs on insertion. Issue a fresh pair for every group.
@@ -421,7 +433,12 @@ function bookTabs(locale: string): EditorComponent {
       return { title: { [language]: '' }, active: first.props.id, children: [first, list('collections')] };
     },
     resolveFields({ props }, { fields }) {
-      return { ...fields, active: { type: 'select', options: bookChoices(props.children, locale) } };
+      const tabs = (props.children as EditorNode[]).filter(({ type, props }) => {
+        if (type === 'BookFeed') return true;
+        const types = props.types;
+        return type === 'TypeList' && Array.isArray(types) && types.length === 1 && types[0]?.value === 'schema:Book';
+      });
+      return { ...fields, active: { ...active, options: bookChoices(tabs, locale) } };
     },
     permissions: { duplicate: false },
     render: () => null,
@@ -455,11 +472,36 @@ export function editorConfig(
 
     const config: EditorComponent = { fields: fields as Record<string, Field>, defaultProps, render: () => null };
     if (component.type === 'BookFeed') {
-      config.fields!.source = { type: 'select', options: [] };
+      const options = presentationMessageOptions(locale);
+      const source = bookReference(
+        m.bd_order_source({}, options),
+        m.bd_order_choose_source({}, options),
+        m.bd_order_add_source({}, options),
+      );
+      const labels: Record<BookFeedRead['order'], string> = {
+        new: m.bd_order_new({}, options),
+        newSerials: m.bd_order_serials({}, options),
+        recentlyCompleted: m.bd_order_completed({}, options),
+        topRatedCompleted: m.bd_order_rated({}, options),
+        updated: m.bd_order_updated({}, options),
+        latestChapters: m.bd_order_chapters({}, options),
+        recentReviews: m.bd_order_reviews({}, options),
+      };
+      const feed = config.fields!;
+      feed.source = source;
+      feed.title!.label = m.bd_order_title({}, options);
+      feed.limit!.label = m.bd_order_limit({}, options);
+      if (feed.order?.type === 'select') {
+        feed.order.label = m.bd_order_sort({}, options);
+        feed.order.options = feed.order.options.map(({ value }) => ({
+          value,
+          label: labels[value as BookFeedRead['order']],
+        }));
+      }
       config.resolveFields = (_, { fields, appState }) => ({
         ...fields,
         source: {
-          type: 'select',
+          ...source,
           options: bookSources(registry, toComposition(appState.data as PageEditorData, registry), locale),
         },
       });

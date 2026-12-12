@@ -20,6 +20,12 @@ Show the last observed question status beside a dated opening only when supplied
 An absent or malformed list leaves the general active link and the comparison intact. Neither the links
 nor the labels count replies, measure response time or describe question status at the end of a period.
 
+The selector above the dated rows offers only question statuses present on this page in the selected
+period. Choosing one narrows the list in place and preserves native order, comparison counts and coverage.
+All discussions restores the full list. Changing page or period clears the filter. Back from a thread
+restores the filter only for the same reader, history entry and UTC period when the fresh read still
+shows that thread with the same status. Otherwise the full list lets the organizer find its new status.
+
 ## What counts
 
 Use the [Insights periods](../README.md#decisions-and-coverage). A manager selects 7 or 28 completed UTC

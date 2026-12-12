@@ -228,6 +228,7 @@ test('direct member and narrower visits never mount setup or appearance, includi
   await show(source, 'moderation');
   expect(workspaceLinks()).toEqual(['overview', 'moderation', `/insights/realms/${realmId}`]);
   expect(host.querySelector('a[href*="/insights/participation/"]')).toBeNull();
+  expect(host.querySelector('a[href*="/library/follow-counts"]')).toBeNull();
   expect(host.querySelector(`a[href*="place=${realmId}"]`)).not.toBeNull();
   advice = { ...none, banRealmId: realmId };
   await show(source, 'bans');
@@ -269,6 +270,13 @@ test('a manager keeps a draft across sections but loses it on an equal session r
     'appearance',
     'lifecycle',
     `/insights/participation/${realmId}`,
+    '/library/follow-counts',
+  ]);
+  const followers = host.querySelector<HTMLAnchorElement>('a[href*="/library/follow-counts"]')!;
+  expect(followers.textContent).toContain(m.rwrealmcounts_followers());
+  expect([...new URL(followers.href).searchParams]).toEqual([
+    ['targetType', 'realm'],
+    ['targetId', realmId],
   ]);
   expect(host.querySelector('a[href*="/insights/realms/"]')).toBeNull();
   expect(appearanceVisits).toBe(0);

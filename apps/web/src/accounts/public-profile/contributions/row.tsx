@@ -246,6 +246,11 @@ function ContributionVisit({
                 </a>
               </span>
             ) : null}
+            {kind === 'reply' && exact ? (
+              <a href={exact} className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}>
+                {m.rwprofilereply_revision({}, options)}
+              </a>
+            ) : null}
           </span>
           {kind === 'review' ? (
             <>
@@ -299,17 +304,21 @@ function ContributionVisit({
           ) : null}
           {kind === 'reply' && key(item.threadId) ? (
             parent ? (
-              <PublicReplyParent
-                key={disclosure}
-                context={parent}
-                locale={locale}
-                thread={threadAddress(item.threadId, thread.title)}
-              />
-            ) : item.parentId !== null ? (
-              <ContextUnavailable locale={locale} />
+              <div className="min-w-0 border-s-2 ps-3 text-sm text-muted-foreground empty:hidden">
+                <PublicReplyParent
+                  key={disclosure}
+                  context={parent}
+                  locale={locale}
+                  thread={threadAddress(item.threadId, thread.title)}
+                />
+              </div>
+            ) : key(item.parentId) ? (
+              <p data-profile-context="unavailable" className="text-sm text-muted-foreground">
+                {m.rwprofilereply_parent({}, options)}
+              </p>
             ) : null
           ) : null}
-          {exact ? (
+          {kind !== 'reply' && exact ? (
             <a href={exact} className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}>
               {m.exact_revision_heading({}, options)}
             </a>

@@ -6,16 +6,23 @@ import type {
   LaunchIssue,
   LocalInstanceInput,
   MinecraftPreparation,
+  WorkbenchContext,
 } from '@rezics/launcher-contract';
 import type { ComponentType, SVGProps } from 'react';
 import type { DesktopApi, Picker } from '../shared/desktop';
+import type { LibraryState } from '../renderer/library-state';
+import type { ImportCollection } from '../renderer/import-collection';
 import type { PluginDesktopApi } from '../shared/desktop-commands';
 import { gameFootprintsFrontend } from './game-footprints';
 import { launchDiagnosticsFrontend } from './launch-diagnostics';
 import { minecraftFrontend } from './minecraft';
+import { localGameFrontend } from './local-game';
 import { visualNovelFrontend } from './visual-novel';
 
 type GamePanelProps<Api> = {
+  instances?: readonly Instance[];
+  openPanel?: (instance: Instance, panel: string, focusId?: string) => void;
+  context?: WorkbenchContext | undefined;
   api: Api;
   instance: Instance;
   running: boolean;
@@ -30,6 +37,29 @@ type GamePanelProps<Api> = {
 
 type GamePanel<Api = DesktopApi> = { label: string; Component: ComponentType<GamePanelProps<Api>> };
 type LibraryPanel<Api = DesktopApi> = ComponentType<{ api: Api }>;
+export type CollectionPageProps = {
+  api: DesktopApi;
+  instances: readonly Instance[];
+  openPanel: (instance: Instance, panel: string, focusId?: string) => void;
+  done: (instance: Instance) => void;
+  cancel: () => void;
+};
+type CollectionAction = {
+  id: string;
+  label: string;
+  action: 'create' | 'import' | 'tool';
+  Component: ComponentType<CollectionPageProps>;
+};
+type CollectionEntry = {
+  collection: string;
+  id: string;
+  label: string;
+  action: CollectionAction['action'];
+  Component?: ComponentType<CollectionPageProps>;
+  importKind?: LocalInstanceInput['kind'];
+  batch?: boolean;
+};
+
 type Creator<Api> = {
   label: string;
   Component: ComponentType<{
@@ -57,7 +87,10 @@ export type LocalImportFieldProps<Api> = {
 export type LocalImportContribution<Api> = {
   label: string;
   Fields: ComponentType<LocalImportFieldProps<Api>>;
-  batch?: { label: string; Component: ComponentType<{ api: Api; back: () => void; done: () => void }> };
+  batch?: {
+    label: string;
+    Component: ComponentType<{ api: Api; collection?: ImportCollection; back: () => void; done: () => void }>;
+  };
   instanceOptions: (options: LocalImportOptions, paths: LocalImportPaths) => LocalImportOptions;
 };
 
@@ -67,8 +100,11 @@ type InstancePresentation = {
   metadata: (instance: Instance) => (string | false)[];
 };
 
+type CollectionSummary = ComponentType<{ games: Instance[]; library: LibraryState; open: (game: Instance) => void }>;
 type BundledFrontendEntries = {
   readonly [Id in BundledPluginId]: BundledPluginEntries[Id] & {
+    readonly collectionSummary?: CollectionSummary;
+    readonly collectionActions?: readonly CollectionAction[];
     readonly panels: {
       readonly [Panel in keyof BundledPluginEntries[Id]['manifest']['gamePanels']]: GamePanel<PluginDesktopApi<Id>>;
     };
@@ -94,13 +130,48 @@ type BundledFrontendEntries = {
 
 export const bundledFrontendPlugins = {
   minecraft: minecraftFrontend,
+  'local-game': localGameFrontend,
   'launch-diagnostics': launchDiagnosticsFrontend,
   'visual-novel': visualNovelFrontend,
   'game-footprints': gameFootprintsFrontend,
 } satisfies BundledFrontendEntries;
 
-export const bundledInstanceCreators = Object.values(bundledFrontendPlugins).flatMap((entry) =>
-  'create' in entry ? [{ id: entry.manifest.id, ...entry.create }] : [],
+export const collectionSummaries = new Map<string, CollectionSummary>();
+for (const entry of Object.values(bundledFrontendPlugins)) {
+  if ('collectionSummary' in entry) collectionSummaries.set(entry.manifest.collection.id, entry.collectionSummary);
+}
+
+export const collectionCreators: CollectionEntry[] = Object.values(bundledFrontendPlugins).flatMap<CollectionEntry>(
+  (entry) => {
+    if (!('collection' in entry.manifest)) return [];
+    const collection = entry.manifest.collection.id;
+    const prefix = entry.manifest.id + '/';
+    const actions: CollectionEntry[] = [];
+    if ('create' in entry) actions.push({ id: prefix + 'create', collection, action: 'create', ...entry.create });
+    if ('localImport' in entry) {
+      const importKind = entry.manifest.instanceKind;
+      actions.push({
+        id: prefix + 'file',
+        collection,
+        action: 'import',
+        importKind,
+        label: 'Import a ' + entry.localImport.label.toLowerCase(),
+      });
+      if (entry.localImport.batch)
+        actions.push({
+          id: prefix + 'scan',
+          collection,
+          action: 'import',
+          importKind,
+          batch: true,
+          label: entry.localImport.batch.label,
+        });
+    }
+    if ('collectionActions' in entry) {
+      for (const action of entry.collectionActions) actions.push({ ...action, collection, id: prefix + action.id });
+    }
+    return actions;
+  },
 );
 
 export const bundledLocalImports = Object.values(bundledFrontendPlugins).flatMap((entry) =>
@@ -126,6 +197,7 @@ export function bundledGamePanels(instance: Instance): RegisteredPanel[] {
     const placements: Readonly<Record<string, BundledGamePanelPlacement>> = manifest.gamePanels;
     for (const [id, panel] of Object.entries<GamePanel>(panels)) {
       const placement = placements[id];
+      if (manifest.id === 'local-game' && instance.openSource && id === 'settings') continue;
       if (!placement || result.has(id) || (placement === 'overview' && hasOverview)) {
         throw new Error(`Invalid bundled game panel: ${id}`);
       }

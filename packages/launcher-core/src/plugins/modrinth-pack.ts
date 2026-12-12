@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { downloadArtifact, hashArtifactFile } from '../artifact.ts';
 import { fileInfo, Locks } from '../storage.ts';
+import { isPrivateYsmPath } from './minecraft-models-privacy.ts';
 import { copyPackArchive, inspectPackArchive, withPackArchive, writePackArchive } from './modrinth-pack-archive.ts';
 import {
   comparePaths,
@@ -310,6 +311,10 @@ export class ModrinthPacks {
       await store.recover();
       const current = await store.read();
       if (!current) throw new Error('Import a Modrinth pack before exporting it.');
+      // Exports use retained originals even when a player has already removed the live copy.
+      if (current.overrides.some(({ path }) => isPrivateYsmPath(path))) {
+        throw new Error('This pack contains private YSM settings. Choose a pack without them before sharing.');
+      }
       const sources = await originalOverrides(store, current);
       try {
         return await writePackArchive(

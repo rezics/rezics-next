@@ -1,4 +1,5 @@
 import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
@@ -9,9 +10,15 @@ import { Failure, Pending, useAction, useRemote } from './actions';
 type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
   'title' | 'version' | 'installedVersion' | 'action' | 'enables'
-> & { key: string; releaseId: string };
+> & {
+  key: string;
+  releaseId: string;
+  size?: number;
+  sha256?: string;
+  requires?: CatalogInstallPreview['changes'][number]['requires'];
+};
 type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
-type ReviewControls = { locked: boolean; cancel: () => void; done: () => void };
+type ReviewControls = { locked: boolean; cancel: () => void; done: () => void; target?: string | undefined };
 type InstallNotifications = Pick<DesktopApi, 'cancelPackageInstall' | 'onPackageInstallProgress'>;
 
 const packageInstallAction: Record<PackageReviewChange['action'], string> = {
@@ -36,6 +43,15 @@ export function CatalogInstallReview({
 }) {
   const load = useCallback(async (): Promise<PackageReview> => {
     const plan = await api.previewCatalogInstall({ packageId, releaseId }, instanceId);
+    if (
+      instanceId &&
+      (plan.instanceId !== instanceId ||
+        plan.packageId !== packageId ||
+        plan.releaseId !== releaseId ||
+        !plan.changes.some((change) => change.packageId === packageId && change.releaseId === releaseId))
+    ) {
+      throw new Error('The review does not match this instance and release. Choose the version again.');
+    }
     return {
       revision: plan.revision,
       changes: plan.changes.map((change) => ({ ...change, key: change.packageId })),
@@ -46,6 +62,8 @@ export function CatalogInstallReview({
     <PackageInstallReview
       {...controls}
       title={instanceId ? 'Review mod installation' : 'Review extension installation'}
+      provider="REZICS"
+      root={packageId}
       load={load}
       install={(revision, attemptId) =>
         api.installReviewedCatalogPackage({ packageId, releaseId }, revision, attemptId, instanceId)
@@ -60,16 +78,25 @@ export function ModrinthInstallReview({
   api,
   instanceId,
   versionId,
+  projectId,
   projectTitle,
   ...controls
 }: ReviewControls & {
   api: Pick<DesktopApi, 'previewModInstall' | 'installMod'> & InstallNotifications;
   instanceId: string;
   versionId: string;
+  projectId: string;
   projectTitle: string;
 }) {
   const load = useCallback(async (): Promise<PackageReview> => {
     const plan = await api.previewModInstall(instanceId, versionId);
+    if (
+      plan.release.id !== versionId ||
+      plan.release.projectId !== projectId ||
+      !plan.changes.some((change) => change.id === versionId && change.projectId === projectId)
+    ) {
+      throw new Error('Modrinth returned a different project or release. Choose the version again.');
+    }
     return {
       revision: plan.revision,
       ...(plan.space && { space: plan.space }),
@@ -80,11 +107,13 @@ export function ModrinthInstallReview({
         title: change.id === versionId ? projectTitle : change.title,
       })),
     };
-  }, [api, instanceId, versionId, projectTitle]);
+  }, [api, instanceId, versionId, projectTitle, projectId]);
   return (
     <PackageInstallReview
       {...controls}
       title="Review mod installation"
+      provider="Modrinth"
+      root={projectId}
       load={load}
       install={(revision, attemptId) => api.installMod(instanceId, versionId, revision, attemptId)}
       stopInstall={api.cancelPackageInstall}
@@ -148,6 +177,9 @@ function InstallProgress({ progress }: { progress: PackageInstallProgress | unde
 
 function PackageInstallReview({
   title,
+  provider,
+  root,
+  target,
   load,
   install,
   stopInstall,
@@ -157,6 +189,8 @@ function PackageInstallReview({
   done,
 }: ReviewControls & {
   title: string;
+  provider: string;
+  root: string;
   load: () => Promise<PackageReview>;
   install: (revision: string, attemptId: string) => Promise<boolean>;
   stopInstall: (attemptId: string) => Promise<boolean>;
@@ -170,6 +204,14 @@ function PackageInstallReview({
       <h4 className="text-sm font-semibold" id={heading}>
         {title}
       </h4>
+      {target && (
+        <div className="grid gap-1 rounded-md bg-muted/60 p-3 text-sm wrap-anywhere">
+          <strong>
+            {provider} → <bdi>{target}</bdi>
+          </strong>
+          <p>Check the exact releases before installing. Mods run code when you play.</p>
+        </div>
+      )}
       {preview.pending && <Pending>Checking required packages…</Pending>}
       <Failure error={preview.error} retry={preview.reload} />
       {reviewed && (
@@ -186,9 +228,31 @@ function PackageInstallReview({
             return (
               <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
                 <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
+                {target && <Badge variant="outline">{change.key === root ? 'Selected mod' : 'Required mod'}</Badge>}
                 <span className="wrap-anywhere">{change.title}</span>
                 {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
                 {change.enables && <span className="text-muted-foreground">Enables this package</span>}
+                {target && (
+                  <div className="w-full text-xs text-muted-foreground wrap-anywhere">
+                    <code className="select-text">
+                      {change.key} · {change.releaseId}
+                    </code>
+                    {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
+                    {!!change.requires?.length && (
+                      <p>
+                        Requires{' '}
+                        {change.requires
+                          .map((dependency) => dependency.packageId + ' · ' + dependency.releaseId)
+                          .join(', ')}
+                      </p>
+                    )}
+                    {change.sha256 && (
+                      <NativeDisclosure label="SHA-256">
+                        <code className="select-text text-xs">{change.sha256}</code>
+                      </NativeDisclosure>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
