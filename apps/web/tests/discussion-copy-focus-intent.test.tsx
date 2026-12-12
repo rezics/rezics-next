@@ -5,7 +5,9 @@ import { act } from 'react';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/audiences/reading' });
+const window = new Window({ url: 'https://site.test/en/discussions?sort=hot' });
+const firstThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b2/letters-from-b-612';
+const otherThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b3/another-post';
 const globals = {
   window,
   document: window.document,
@@ -78,7 +80,7 @@ beforeEach(async () => {
     },
   });
   root = createRoot(host);
-  await act(async () => root.render(<CopyDiscussionLink href="/threads/one" />));
+  await act(async () => root.render(<CopyDiscussionLink href={firstThread} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -96,7 +98,7 @@ test('keyboard rejection selects recovery, while pointer activation keeps the sa
   await copy(true);
   await reject();
   const input = host.querySelector('input')!;
-  expect(input.value).toBe('https://site.test/threads/one');
+  expect(input.value).toBe(`https://site.test${firstThread}`);
   expect(document.activeElement).toBe(input);
   expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe(input.value);
   expect(host.querySelector('[role="status"]')?.textContent).toBe(m.board_feed_copy_failed());
@@ -111,20 +113,20 @@ test('focus movement or pointer activity during a pending keyboard copy cancels 
   await copy(true);
   await act(async () => outside.focus());
   await reject();
-  expect(host.querySelector('input')?.value).toBe('https://site.test/threads/one');
+  expect(host.querySelector('input')?.value).toBe(`https://site.test${firstThread}`);
   expect(document.activeElement).toBe(outside);
 
   await copy(true);
   await act(async () => outside.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true })));
   await reject(1);
-  expect(host.querySelector('input')?.value).toBe('https://site.test/threads/one');
+  expect(host.querySelector('input')?.value).toBe(`https://site.test${firstThread}`);
   expect(document.activeElement).not.toBe(host.querySelector('input'));
 });
 
 test('a retired href caller cannot focus or reveal recovery in its ABA replacement', async () => {
   await copy(true);
-  await act(async () => root.render(<CopyDiscussionLink href="/threads/two" />));
-  await act(async () => root.render(<CopyDiscussionLink href="/threads/one" />));
+  await act(async () => root.render(<CopyDiscussionLink href={otherThread} />));
+  await act(async () => root.render(<CopyDiscussionLink href={firstThread} />));
   await reject();
   expect(host.querySelector('input, [role="status"]')).toBeNull();
   expect(document.activeElement).not.toBe(action(m.thread_content_more_actions()));

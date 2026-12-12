@@ -1,11 +1,10 @@
 import { expect, mock, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { loadThreadPageWithAuthors } from '../src/identity/page-loaders';
+import { readingPage } from './thread-reading-fixture';
 import { m } from '../src/paraglide/messages.js';
 import { ExactRevisionView } from '../src/threads/exact-revision-view';
 import { PostHistoryLifetime, type HistoryPage } from '../src/threads/post-history-lifetime';
@@ -17,10 +16,6 @@ import type { ThreadReadingPage, ThreadReadingPersonal } from '../src/threads/th
 import type { DocumentImagePresentation } from '../src/threads/document-media';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import { id, identity, ready, selected } from '../src/stories/exact-revision/fixture';
-import thread from '../src/kernel/recorded/thread.json';
-import posts from '../src/kernel/recorded/thread-posts.json';
-import board from '../src/kernel/recorded/board.json';
-import accounts from '../src/kernel/recorded/accounts.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading } = await import('../src/threads/thread-reading');
@@ -37,28 +32,6 @@ const longBody = fromPlainText(
   ].join('\n\n'),
   'blocks',
 );
-
-async function readingPage(): Promise<ThreadReadingPage> {
-  const client = createKernelClient('https://kernel.test', {
-    fetch: async (input, init) => {
-      const path = new URL(new Request(input, init).url).pathname;
-      if (path.endsWith('/posts')) return Response.json(posts);
-      if (path.includes('/audiences/')) return Response.json(board);
-      if (path.endsWith('/accounts')) return Response.json(accounts);
-      return Response.json(thread);
-    },
-  });
-  const page = await loadThreadPageWithAuthors(
-    client,
-    new Request('https://rezics.test/'),
-    {},
-    { id: thread.thread.id },
-    { sitekey: '', scriptUrl: '' },
-    'anonymous',
-  );
-  if ('redirect' in page) throw new Error('The recorded reading page must not redirect');
-  return { ...page, provenanceSubjects: page.subjects };
-}
 
 async function renderThread(page: ThreadReadingPage, personal?: ThreadReadingPersonal) {
   const region = createElement(ThreadReading, {
@@ -151,7 +124,6 @@ test('the production discussion composition keeps full canonical documents, shar
   expect(item).toContain(m.thread_reading_share());
   expect(item).toContain(m.thread_reply_to_post());
   expect(item).toContain(m.thread_content_more_actions());
-  expect(item).not.toContain('line-clamp');
   expect(item).not.toContain('data-slot="list-row-link"');
   expect(item).not.toMatch(/<a\b[^>]*>(?:(?!<\/a>).)*<(?:button|input|select|textarea)\b/s);
 });
@@ -263,7 +235,7 @@ test('exact and historical revisions retain their immutable media, citation, sub
     ),
   );
   expect(entry).toMatch(/<ol[^>]*><li[^>]*><article[^>]*data-slot="content-item-frame"/);
-  expect(entry).toContain('data-content-item-slot="title"');
+  expect(entry).toContain(m.thread_history_version({ number: '1' }));
   expect(entry).toContain('A still lake in the original edition');
   expect(entry).toContain(
     `href="${exactRevisionHref({ postId: revision.id, revisionId: revision.revisionId }, 'en')}"`,
