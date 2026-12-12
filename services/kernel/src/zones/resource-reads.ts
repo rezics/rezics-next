@@ -50,12 +50,19 @@ export function zoneOwned(row: ZoneHead): ZoneOwned {
 }
 
 // Compare the disclosed, saved lists before any request refinements. Only the link identity leaves this read.
-function bookContinuation(row: ZoneHead, zone: ZonePublic, document: CompositionDocument, route: string) {
+function bookContinuation(
+  row: ZoneHead,
+  zone: ZonePublic,
+  document: CompositionDocument,
+  route: string,
+  selection?: ZonePageRequest['selection'],
+) {
   const nodes = [...walkStructuralContent(platformRegistry, document.content)];
   const [preview, duplicate] = nodes.filter(({ props }) => props.id === 'works');
   if (
     duplicate ||
     preview?.type !== 'TypeList' ||
+    (!preview.props.statisticLabel && !selection?.filters?.some(({ node }) => node === 'works')) ||
     preview.props.paged === true ||
     preview.props.geo !== undefined ||
     !isDeepStrictEqual(preview.props.types, ['schema:Book'])
@@ -63,7 +70,10 @@ function bookContinuation(row: ZoneHead, zone: ZonePublic, document: Composition
     return;
   const section = nodes.find(
     ({ type, props }) =>
-      type === 'Section' && Array.isArray(props.children) && props.children.length === 1 && props.children[0] === preview,
+      type === 'Section' &&
+      Array.isArray(props.children) &&
+      props.children.length === 1 &&
+      props.children[0] === preview,
   );
   const moreRoute = section?.props.moreRoute;
   if (
@@ -377,9 +387,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
           zone,
           document,
           bookContinuation:
-            document && route !== null && selection?.filters?.some(({ node }) => node === 'works')
-              ? bookContinuation(row, zone, document, route)
-              : undefined,
+            document && route !== null ? bookContinuation(row, zone, document, route, selection) : undefined,
           // INTERNAL descriptors from the same authorized native head. Never put these in the shell.
           sources: {
             scopes: row.configuration.scope.filter((_, index) => !zoneWithheld(row, `/scope/${index}`)),

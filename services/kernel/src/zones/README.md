@@ -47,7 +47,7 @@ menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key
 must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
 cannot cover the next operation yields readiness without a partial document.
 
-After final confirmation, a TypeList search body can carry `zoneStatistic: { count, relation: 'exact' }`.
+After final confirmation, the [configured Hero list](../../../../docs/zones.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
 Books count the whole authorized selection across the complete NAME population, even when only a preview
 is displayed. Editions require a saved disjunct covering the type, an exhausted rank and a current canonical
 summary for every original. Each response obtains fresh proof. Streaming unions, page lengths and retained

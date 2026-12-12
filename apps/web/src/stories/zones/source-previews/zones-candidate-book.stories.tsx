@@ -34,6 +34,7 @@ async function routeAndReturn({ canvasElement }: { canvasElement: HTMLElement })
   await pageReady({ canvasElement });
   await within(within(canvasElement).getByRole('main')).findByRole('heading', { name: 'Editions', level: 1 });
   await within(within(canvasElement).getByRole('main')).findByText(/does not publish an edition list/i);
+  expect(canvasElement.querySelector('[data-zone-statistic]')).toBeNull();
 
   await followZoneHome(canvasElement);
   await within(within(canvasElement).getByRole('main')).findByRole('heading', { name: 'Books', level: 1 });
@@ -68,6 +69,9 @@ export const BookReturn: Story = {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
     await within(main).findByRole('heading', { name: 'Books', level: 1 });
+    const statistic = await within(main).findByRole('link', { name: '3 Books' });
+    await expect(statistic.getAttribute('href')).toMatch(/#works-title$/);
+    await userEvent.click(statistic);
     await within(main).findByRole('link', {
       name: /^The Archive of Quiet Stars/,
     });
@@ -124,6 +128,7 @@ export const ReadyEmpty: Story = {
     const main = within(canvasElement).getByRole('main');
     await within(main).findByRole('heading', { name: 'Books', level: 1 });
     await within(main).findByText(/source response is ready and has no matching book works/i);
+    await expect(within(main).getByRole('link', { name: '0 Books' })).toBeVisible();
   },
 };
 

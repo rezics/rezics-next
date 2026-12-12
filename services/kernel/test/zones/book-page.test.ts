@@ -153,6 +153,7 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
     expect(preview.subjects).toHaveLength(6);
     expect(preview.next).toEqual(expect.any(String));
     expect(preview).toHaveProperty('zoneStatistic', { count: 7, relation: 'exact' });
+    expect(preview).toHaveProperty('bookContinuation', { section: 'browse-works', node: 'works', route: 'works' });
     const refined = await read({ ...home, target: { route: 'works' }, selection: { filters: [filter] } });
     const works = list(refined, 'works');
     const ids = works.subjects.map((row) => row.id);

@@ -61,6 +61,7 @@ import type { ReceivedZonePage } from './receive';
 import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext } from './book-page';
 import { projectZoneSlots } from './slots';
+import { ZoneStatistic, type ZoneStatisticData } from './zone-statistic';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
@@ -81,7 +82,7 @@ export function ZoneShell({
   zone,
   locale,
   route = '',
-  mastheadSummary,
+  statistic,
   subjectTitle,
   returnTo,
   menu,
@@ -94,7 +95,7 @@ export function ZoneShell({
   zone: ZonePublic;
   locale: string;
   route?: string;
-  mastheadSummary?: ReactNode;
+  statistic?: ZoneStatisticData | undefined;
   subjectTitle?: string;
   returnTo?: { href: string; label: string };
   menu?: SecondaryMenu;
@@ -169,7 +170,10 @@ export function ZoneShell({
   ];
   if (subjectTitle || route) trail.push({ label: subjectTitle ?? zoneRouteHeading(route, locale) });
   return (
-    <div data-zone-shell className="min-w-0">
+    <div
+      data-zone-shell
+      className="min-w-0 [&_[data-slot=type-list]_h2]:scroll-mt-[calc(var(--shell-header-height)+1rem)]"
+    >
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
         showBreadcrumbs={!authoredTrail && !subjectTitle && trail.length > 2}
@@ -180,7 +184,7 @@ export function ZoneShell({
         actions={
           !subjectTitle && home ? (
             <>
-              {mastheadSummary}
+              <ZoneStatistic statistic={statistic} />
               <a
                 href={atlasListHref({ scope: 'public' })}
                 aria-label={m.atlas_entry_public()}
@@ -655,6 +659,7 @@ export function ZoneComposedPage({
   link?: PageLink;
 }) {
   const slots = projectZoneSlots(page, visit);
+  const withdrawn = useZoneWithdrawal(slots.statistic && page);
   const books = bookPageContext(page, visit);
   const returnTo = zoneReturnTo(visit);
   const memberLink: PageLink = (props) => {
@@ -677,8 +682,16 @@ export function ZoneComposedPage({
   const reading = routed && !books ? document : undefined;
   const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
   const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
+  if (withdrawn)
+    return (
+      <RouteState
+        heading={m.zone_preparing_heading()}
+        message={m.zone_preparing_message()}
+        onRetry={() => window.location.reload()}
+      />
+    );
   return (
-    <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
+    <ZoneShell zone={page.zone} locale={visit.locale} route={route} statistic={slots.statistic}>
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const content = (

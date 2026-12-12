@@ -12,6 +12,7 @@ import type { ZonePageRouteOutcome } from '../../../../zones/zone-read';
 import type { SecondaryCrumb } from '../../../../shell/secondary-navigation';
 import { ZoneShell } from '../../../../zones/zone-shell';
 import {
+  archiveIndex,
   archiveName,
   archivePath,
   archiveRecord,
@@ -36,6 +37,7 @@ import {
   groupPath,
   groups,
   groupsIn,
+  indexHeading,
   orderedCharacters,
   readSiltglassPage,
   readingOrder,
@@ -66,8 +68,6 @@ import './siltglass.css';
 
 const categoryIcons = { works: BookOpen, characters: Users, world: Compass };
 const noOrganization = 'No organization listed';
-// Every configured page, each article and the linked series page share this masthead.
-const archivePageCount = configuredViews.size + records.length + 1;
 const archiveHome = { label: archiveName, href: archivePath };
 const directoryIndex = { label: directoryTitle, href: cataloguePath };
 const referenceLinks = [
@@ -206,12 +206,12 @@ function SiltglassPresentation({ children }: { children: ReactNode }) {
         locale="en"
         menu={menu}
         branding={{ avatar: northSill, artwork: headerArtwork }}
-        mastheadSummary={
-          <span className="hidden shrink-0 text-end text-xs font-semibold uppercase leading-tight @min-[36rem]:block">
-            <strong className="block text-base leading-tight">{archivePageCount}</strong>
-            Pages
-          </span>
-        }
+        statistic={{
+          count: archiveIndex.length,
+          label: 'Entries',
+          href: localizeHref(cataloguePath) + '#' + indexHeading.id,
+          locale: 'en',
+        }}
         trail={archiveTrail(path)}
         trailLabel="Archive location"
         {...(catalogueSearch
@@ -335,8 +335,25 @@ function WikiDirectory() {
           <p>{directorySummary}</p>
         </div>
       </header>
-      <SectionLinks label="Wiki directory contents" items={directorySections} />
+      <SectionLinks label="Wiki directory contents" items={[indexHeading, ...directorySections]} />
       <div className="siltglass-index-sections">
+        <section
+          id={indexHeading.id}
+          aria-labelledby="all-entries-heading"
+          className="siltglass-index-full scroll-mt-[calc(var(--shell-header-height)+1rem)]"
+        >
+          <h2 id="all-entries-heading">{indexHeading.title}</h2>
+          <ul className="siltglass-entry-index">
+            {archiveIndex.map((record) => (
+              <li key={record.id}>
+                <ArchiveLink to={entryPath(record.id)}>
+                  <span>{record.title}</span>
+                  <small>{'year' in record ? 'Event' : record.kind}</small>
+                </ArchiveLink>
+              </li>
+            ))}
+          </ul>
+        </section>
         {directorySections.map(({ id, title, summary, href, links }) => (
           <section key={id} id={id} aria-labelledby={`${id}-heading`}>
             <h2 id={`${id}-heading`}>{title}</h2>

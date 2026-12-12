@@ -14,7 +14,7 @@ export const editingPath = `${archivePath}/editing-guide`;
 export const workshopPath = `${archivePath}/wiki-workshop`;
 export const cataloguePath = `${archivePath}/catalogue`;
 export const directoryTitle = 'Wiki directory';
-export const directorySummary = 'Find editions, character articles, and references to the world of the trilogy.';
+export const directorySummary = 'Browse the books, people, places and events of the trilogy.';
 export const characterSummary =
   'The Coast Survey measures the tides. The Tidemark Assembly hears disputes about the readings. Look up a first appearance or find a character by name or organization.';
 
@@ -548,6 +548,10 @@ export const timeline: readonly TimelineEvent[] = [
 ];
 
 export const records = [...entries, ...timeline];
+export const archiveIndex = [...new Map(records.map((record) => [record.id, record])).values()].sort((a, b) =>
+  a.title.localeCompare(b.title, 'en'),
+);
+export const indexHeading = { id: 'all-entries', title: 'All entries' };
 
 export function archiveRecord(id: string) {
   const record = records.find((item) => item.id === id);
@@ -782,11 +786,17 @@ const configuredPages = [
     cataloguePath,
     directoryTitle,
     directorySummary,
-    directorySections.flatMap(({ id, title, summary, href, links }) => [
-      heading(id, title, 2),
-      { type: 'Text', props: { id: `${id}-summary`, text: summary } },
-      linkGrid(`${id}-links`, href ? [{ href, label: `Browse ${title.toLowerCase()}` }, ...links] : links),
-    ]),
+    [
+      heading(indexHeading.id, indexHeading.title, 2),
+      ...Array.from({ length: Math.ceil(archiveIndex.length / 12) }, (_, i) =>
+        linkGrid(`entries-${i}`, archiveIndex.slice(i * 12, i * 12 + 12).map(recordLink)),
+      ),
+      ...directorySections.flatMap(({ id, title, summary, href, links }) => [
+        heading(id, title, 2),
+        { type: 'Text', props: { id: `${id}-summary`, text: summary } },
+        linkGrid(`${id}-links`, href ? [{ href, label: `Browse ${title.toLowerCase()}` }, ...links] : links),
+      ]),
+    ],
     { kind: 'catalogue' },
   ),
   configuredPage(

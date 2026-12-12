@@ -660,6 +660,7 @@ export const platformRegistry = defineRegistry({
       props: Type.Object(
         {
           title: localizedText({ maxLength: 120 }),
+          statisticLabel: Type.Optional(localizedText({ maxLength: 40 })),
           types: Type.Array(curie(), { minItems: 1, maxItems: 8, uniqueItems: true }),
           filter: publicFilterProp,
           geo: geoTypeListProp,

@@ -38,6 +38,7 @@ export {
   type SubjectOverviewAddressRequest,
 } from './language.ts';
 export { parseTypeDirectoryFrame, type TypeDirectoryFrame } from './type-directory-frame.ts';
+export { zoneStatisticSource } from './zone-statistic.ts';
 export { compositionSchema } from './schema.ts';
 export { validateComposition } from './validate.ts';
 export {

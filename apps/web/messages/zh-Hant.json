@@ -15487,6 +15487,8 @@
   "zone_recovery_write_unknown": "變更尚未確認，且可能已經生效。你的編輯仍在。決定是否再次送出前，請先查看最新版本。",
   "zone_return": "返回此專區",
   "zone_search_no_pages": "找不到符合的頁面。",
+  "zone_statistic_applications": "應用程式",
+  "zone_statistic_label": "Zone 統計名稱（選填）",
   "zone_subject_return": "返回{name}",
   "zone_unavailable_heading": "此專區頁面暫時無法使用",
   "zone_unavailable_message": "暫時無法載入此專區頁面，請稍後再試。",

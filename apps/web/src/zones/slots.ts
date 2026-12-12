@@ -3,10 +3,12 @@ import { planReads, platformRegistry } from '@rezics/composition';
 import { slug } from '@rezics/definitions/slug';
 import type { ReceivedRead, ReceivedZonePage } from './receive.ts';
 import { receiveSlotContinuation, withheldSlotRow } from './receive.ts';
+import { catalogueStatistic } from './catalogue-statistic.ts';
 import { zoneListHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit.ts';
 
 export type ZoneSlotProjection = {
   currentHref: string;
+  statistic: ReturnType<typeof catalogueStatistic>;
   readableLists: ReadonlySet<string>;
   listHref: (node: string, cursor?: string) => string | undefined;
   memberHref: (subject: { id: string; label: string }) => string;
@@ -93,6 +95,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
   const currentHref = zoneVisitHref(visit);
   return {
     currentHref,
+    statistic: catalogueStatistic(page, visit, plan),
     readableLists,
     listHref: (node, cursor) => {
       if (visit.target.kind !== 'route') return undefined;

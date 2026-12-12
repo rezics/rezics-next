@@ -15487,6 +15487,8 @@
   "zone_recovery_write_unknown": "La modification n’est pas confirmée et peut déjà avoir pris effet. Vos modifications sont toujours là. Vérifiez la dernière version avant de décider d’envoyer de nouveau.",
   "zone_return": "Retour à cette Zone",
   "zone_search_no_pages": "Aucune page correspondante.",
+  "zone_statistic_applications": "Applications",
+  "zone_statistic_label": "Libellé du total de la Zone (facultatif)",
   "zone_subject_return": "Retour à {name}",
   "zone_unavailable_heading": "Cette page de Zone est temporairement indisponible",
   "zone_unavailable_message": "Cette page de Zone n’a pas pu être chargée. Réessayez dans un instant.",

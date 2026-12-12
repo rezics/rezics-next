@@ -14,7 +14,9 @@ import {
   directoryTitle,
   entryPath,
   groupPath,
+  indexHeading,
   readingPath,
+  records,
   seriesPath,
   seriesTitle,
   timelinePath,
@@ -107,6 +109,28 @@ export const FollowFromHero: Story = {
 export const WikiDirectory: Story = {
   name: 'Wiki directory',
   args: { initialPath: cataloguePath },
+};
+
+export const EntriesFromHero: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Open every indexed entry from the archive count',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: seriesTitle });
+    const addresses = new Set(records.map(({ id }) => appPath(entryPath(id))));
+    const statistic = canvas.getByRole('link', { name: `${addresses.size} Entries` });
+    await expect(statistic).toHaveAttribute('href', appPath(cataloguePath) + '#' + indexHeading.id);
+    statistic.focus();
+    await userEvent.keyboard('{Enter}');
+    const index = within(await canvas.findByRole('region', { name: indexHeading.title }));
+    const links = index.getAllByRole('link');
+    await expect(links).toHaveLength(addresses.size);
+    await expect(new Set(links.map((link) => link.getAttribute('href')))).toEqual(addresses);
+    await userEvent.click(index.getByRole('link', { name: /^The winter hearing Event$/ }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'The winter hearing' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: `${addresses.size} Entries` }));
+    await expect(await canvas.findByRole('region', { name: indexHeading.title })).toBeVisible();
+  },
 };
 
 export const ReadingOrder: Story = {
@@ -451,8 +475,8 @@ export const ArchiveNavigationOnScroll: Story = {
 
     const checkInlineMasthead = () => {
       expect(header).toHaveAttribute('data-zone-header-state', 'normal');
-      if (desktop) expect(within(header).getByRole('link', { name: 'REZICS' })).toBeVisible();
-      else expect(within(header).getByRole('button', { name: m.shell_open_navigation() })).toBeVisible();
+      expect(within(header).getByRole('link', { name: 'REZICS' })).toBeVisible();
+      if (!desktop) expect(within(header).getByRole('button', { name: m.shell_open_navigation() })).toBeVisible();
       expect(header.querySelector('[data-zone-header-title]')).toBeNull();
       expect(masthead).toContainElement(canvas.getByRole('navigation', { name: 'Browse archive' }));
     };
@@ -468,20 +492,36 @@ export const ArchiveNavigationOnScroll: Story = {
       view.scrollTo({ top: handoff + 64, behavior: 'instant' });
       await waitFor(() => {
         expect(header).toHaveAttribute('data-zone-header-state', 'replaced');
-        expect(within(header).queryByRole('link', { name: 'REZICS' })).toBeNull();
+        expect(within(header).getByRole('link', { name: 'REZICS' })).toBeVisible();
         expect(within(header).queryByRole('button', { name: m.report_more() })).toBeNull();
         expect(within(header).getByRole('button', { name: m.account_menu() })).toBeVisible();
         const artwork = header.querySelector('[data-zone-header-artwork]')!;
         const title = within(header).getByRole('link', { name: archiveName });
         const menu = canvas.getByRole('navigation', { name: 'Browse archive' });
-        expect(artwork).toBeVisible();
+        if (desktop) expect(artwork).toBeVisible();
         expect(header).toContainElement(menu);
         expect(masthead).toContainElement(toolbar);
         expect(header.querySelectorAll('[data-header-search]')).toHaveLength(1);
         expect(header.querySelector('[data-header-search]')).toBe(search);
-        expect(search.querySelector('.header-search-trigger')).toBeVisible();
+        const searchMode = header.querySelector<HTMLElement>('[data-shell-header-search]')?.dataset.searchPresentation;
+        const items = [...menu.querySelectorAll('[data-zone-menu-item]')];
+        const labels = ['World', 'Series', 'Formats', 'Editing guide', 'Wiki workshop', 'Reading order'];
+        expect(items.map((item) => item.textContent)).toEqual(labels.slice(0, items.length));
+        const overflow = within(menu).queryByRole('button', { name: 'Browse archive' });
+        if (items.length < labels.length) {
+          expect(overflow).toBeVisible();
+          expect(overflow).toHaveTextContent(/^$/);
+        } else expect(overflow).toBeNull();
+        if (searchMode === 'field') {
+          expect(overflow).toBeNull();
+          expect(within(header).getByRole('combobox', { name: m.search_label() })).toBeVisible();
+        } else {
+          expect(searchMode).toBe('icon');
+          expect(search.querySelector('.header-search-trigger')).toBeVisible();
+        }
         expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1);
-        expect(artwork.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
+        if (desktop)
+          expect(artwork.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
         expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(menu.getBoundingClientRect().left);
         expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(search.getBoundingClientRect().left);
       });
