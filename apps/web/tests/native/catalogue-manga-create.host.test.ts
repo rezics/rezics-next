@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -103,20 +104,27 @@ async function grantCreate(accountId: string) {
   expect([200, 201, 204, 409]).toContain(response.status);
 }
 
+async function expectGrains(page: Page) {
+  const list = await openBrowserSelect(page.getByRole('combobox', { name: m.manga_grain() }));
+  expect((await list.getByRole('option').allTextContents()).sort()).toEqual(['manga series', 'volume']);
+  await page.keyboard.press('Escape');
+}
+
 test('Manga creation uses current parent authority, exact identity review and native acknowledgement recovery', async () => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await guest.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
-  const type = guest.getByRole('combobox', { name: m.manga_grain() });
-  await type.waitFor({ state: 'visible' });
-  expect(await type.locator('option').count()).toBe(2);
-  expect(await subjectPosts('Guest manga')).toHaveLength(0);
+  await guest
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_guest() })
+    .waitFor({ state: 'visible' });
+  await expectGrains(guest);
   await guest.getByRole('textbox', { name: m.catalogue_create_label() }).fill('Guest manga');
   await guest.getByRole('button', { name: m.identity_intake_search() }).click();
   await guest.getByRole('button', { name: m.identity_intake_unverified() }).click();
   await review(guest);
   expect(await guest.locator('#create-subject-submit').isDisabled()).toBe(true);
+  expect(await subjectPosts('Guest manga')).toHaveLength(0);
   await guest.close();
 
   const { page, journey } = await signedInPage();
@@ -127,15 +135,24 @@ test('Manga creation uses current parent authority, exact identity review and na
     body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
   });
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
-  expect(await page.getByRole('combobox', { name: m.manga_grain() }).locator('option').count()).toBe(2);
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
+  await expectGrains(page);
   await page.getByRole('button', { name: m.identity_intake_authority_retry() }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
   await revokeCreate(alice.accountId);
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   const refusedLabel = `Refused manga ${crypto.randomUUID()}`;
   await identity(page, refusedLabel);
   await review(page);
@@ -145,7 +162,10 @@ test('Manga creation uses current parent authority, exact identity review and na
 
   // Revoke after the page's current observation and after fresh eligibility, immediately before the native create.
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   const staleLabel = `Revoked after review ${crypto.randomUUID()}`;
   await identity(page, staleLabel);
   await review(page);
@@ -162,8 +182,10 @@ test('Manga creation uses current parent authority, exact identity review and na
     await route.continue();
   });
   await page.locator('#create-subject-submit').click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   expect(revokedDuringSubmit).toBe(true);
   const stalePosts = await subjectPosts(staleLabel);
   expect(stalePosts).toHaveLength(1);
@@ -176,8 +198,8 @@ test('Manga creation uses current parent authority, exact identity review and na
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   const seriesLabel = `Native Manga series ${crypto.randomUUID()}`;
   const seriesText = `An independently authored account for ${seriesLabel}.`;
-  await page.getByRole('combobox', { name: m.authored_title() }).selectOption('schema:abstract');
-  await page.getByRole('button', { name: m.correction_add() }).last().click();
+  await chooseBrowserSelect(page.getByRole('combobox', { name: m.authored_title() }), 'abstract');
+  await page.getByRole('button', { name: m.correction_add(), exact: true, disabled: false }).click();
   await page.getByRole('textbox', { name: m.authored_language() }).fill('en');
   await page.getByRole('textbox', { name: m.authored_licence() }).fill('CC-BY-4.0');
   await page.locator('[contenteditable="true"]').last().fill(seriesText);
@@ -206,8 +228,10 @@ test('Manga creation uses current parent authority, exact identity review and na
   await page.getByRole('alert').waitFor({ state: 'visible' });
   await page.locator('#create-subject-submit').click();
   await page.getByText(m.manga_created(), { exact: true }).waitFor({ state: 'visible' });
-  const seriesId = (await page.locator('p.font-mono').last().innerText()).trim();
-  expect(seriesId).toMatch(/^[0-9a-f-]{36}$/i);
+  const seriesId = (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+  const openSeries = page.getByRole('link', { name: m.candidate_view_public() });
+  await openSeries.waitFor({ state: 'visible' });
+  expect(await openSeries.getAttribute('href')).toContain(`/subjects/${seriesId}`);
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const seriesAttempts = await subjectPosts(seriesLabel);
   expect(dropped?.status).toBe(200);
@@ -229,14 +253,14 @@ test('Manga creation uses current parent authority, exact identity review and na
 
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   const volumeLabel = `Native independent volume ${crypto.randomUUID()}`;
-  await page.getByRole('combobox', { name: m.manga_grain() }).selectOption('schema:PublicationVolume');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: m.manga_grain() }), 'volume');
   await page.getByRole('checkbox', { name: m.manga_independent() }).check();
-  await page.getByRole('combobox', { name: m.manga_membership() }).selectOption('wdt:P179');
-  await page.getByRole('button', { name: m.correction_add() }).last().click();
+  await chooseBrowserSelect(page.getByRole('combobox', { name: m.manga_membership() }), 'part of the series');
+  await page.getByRole('button', { name: m.correction_add(), exact: true, disabled: false }).click();
   const picker = page.locator('[data-manga-picker] input[role="combobox"]').first();
   await picker.fill(seriesLabel);
   await page.getByRole('option', { name: new RegExp(seriesLabel) }).click();
-  await page.getByRole('combobox', { name: m.correction_add_qualifier() }).selectOption('schema:position');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: m.correction_add_qualifier() }), 'position');
   await page.getByRole('button', { name: m.relation_add_qualifier() }).click();
   await page.getByRole('textbox', { name: m.correction_value() }).fill('2');
   await page.getByRole('textbox', { name: m.relation_citation() }).fill('https://example.org/native-volume-membership');
@@ -250,10 +274,13 @@ test('Manga creation uses current parent authority, exact identity review and na
   });
   await page.locator('#create-subject-submit').click();
   await page.getByText(m.manga_created(), { exact: true }).waitFor({ state: 'visible' });
-  const volumeId = (await page.locator('p.font-mono').last().innerText()).trim();
-  expect(await page.getByRole('button', { name: m.correction_retry() }).isVisible()).toBe(true);
-  await page.getByRole('button', { name: m.correction_retry() }).click();
-  await page.getByRole('link', { name: m.candidate_view_public() }).waitFor({ state: 'visible' });
+  const volumeId = (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+  const retryRead = page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true });
+  expect(await retryRead.isVisible()).toBe(true);
+  await retryRead.click();
+  const openVolume = page.getByRole('link', { name: m.candidate_view_public() });
+  await openVolume.waitFor({ state: 'visible' });
+  expect(await openVolume.getAttribute('href')).toContain(`/subjects/${volumeId}`);
   expect(await subjectPosts(volumeLabel)).toHaveLength(1);
   const volume = await readCreated(volumeId);
   expect(volume.subject.type).toBe('schema:PublicationVolume');

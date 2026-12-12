@@ -1,5 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { launchPrivateBrowser, type PrivateBrowser } from './private-browser.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
@@ -136,13 +138,13 @@ test('the production route creates Book and Anime releases, then retries only th
   await page.getByRole('textbox', { name: 'Data language', exact: true }).nth(1).fill('ja');
   await page.getByRole('textbox', { name: 'Name', exact: true }).nth(1).fill('ネイティブ文庫');
   const factChoice = page.getByRole('combobox', { name: 'Add a publication fact', exact: true });
-  await factChoice.selectOption('schema:isbn');
+  await chooseBrowserSelect(factChoice, 'ISBN-13');
   await factChoice.locator('xpath=ancestor::fieldset[1]').getByRole('button', { name: 'Add', exact: true }).click();
   const isbn = page.locator('[data-publication-property="schema:isbn"]');
   await isbn.getByRole('textbox', { name: 'Value', exact: true }).fill('9780306406157');
   await isbn.getByRole('textbox', { name: 'URL', exact: true }).fill(bookIsbnCitation);
   await page.locator('[id$="-work-link"]').getByRole('textbox', { name: 'URL', exact: true }).fill(bookWorkCitation);
-  const independent = page.getByRole('checkbox', { name: /independently identified publication/ });
+  const independent = page.getByRole('checkbox', { name: m.publication_independent() });
   const reviewButton = page.getByRole('button', { name: 'Review publication', exact: true });
   await reviewButton.click();
   expect(await independent.getAttribute('aria-invalid')).toBe('true');
@@ -158,11 +160,7 @@ test('the production route creates Book and Anime releases, then retries only th
   await reviewButton.click();
   await page.getByRole('button', { name: 'Create publication', exact: true }).click();
   await page.getByRole('status').filter({ hasText: 'Subject created.' }).waitFor({ state: 'visible' });
-  expect(
-    await page
-      .getByText('The subject was created, but its ordinary reader is unavailable. Retry opening it.')
-      .isVisible(),
-  ).toBe(true);
+  await page.getByText(m.catalogue_create_reader_unavailable()).waitFor({ state: 'visible' });
   requests = (await currentRequests()).slice(start).filter(({ fixtureRequest }) => !fixtureRequest);
   const bookPost = requests.find(({ method, url }) => method === 'POST' && url === '/v1/subjects');
   expect(bookPost).toBeDefined();
@@ -217,7 +215,7 @@ test('the production route creates Book and Anime releases, then retries only th
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Native animated release');
   await page.locator('[id$="-work-link"]').getByRole('textbox', { name: 'URL', exact: true }).fill(movieCitation);
-  await page.getByRole('checkbox', { name: /independently identified publication/ }).click();
+  await page.getByRole('checkbox', { name: m.publication_independent() }).click();
   await page.getByRole('button', { name: 'Review publication', exact: true }).click();
   await page.getByRole('button', { name: 'Create publication', exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
@@ -261,7 +259,10 @@ test('publication eligibility stays independent of the disclosed work', async ()
   await guest.page.getByRole('heading', { name: 'Eligibility publication work', exact: true }).waitFor({
     state: 'visible',
   });
-  await guest.page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await guest.page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   expect(await guest.page.getByRole('button', { name: 'Review publication', exact: true }).isDisabled()).toBe(true);
   await guest.page.getByRole('textbox', { name: 'Name', exact: true }).fill('Should not create');
   expect(
@@ -281,13 +282,19 @@ test('publication eligibility stays independent of the disclosed work', async ()
   await unknown.page.getByRole('heading', { name: 'Eligibility publication work', exact: true }).waitFor({
     state: 'visible',
   });
-  await unknown.page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
-  await unknown.page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await unknown.page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await unknown.page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
+  await unknown.page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await unknown.page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   await unknown.context.close();
 
   const concealed = await open('editor', '00000000-0000-4000-8000-00000000c0ff');
-  await concealed.page.getByText('This subject is not available.').waitFor({ state: 'visible' });
+  await concealed.page.getByRole('alert', { name: m.catalogue_create_concealed() }).waitFor({ state: 'visible' });
   expect(await concealed.page.locator('form').count()).toBe(0);
   await concealed.context.close();
 
@@ -311,7 +318,10 @@ test('publication eligibility stays independent of the disclosed work', async ()
   await afterRevoke.page.getByRole('heading', { name: 'Eligibility publication work', exact: true }).waitFor({
     state: 'visible',
   });
-  await afterRevoke.page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await afterRevoke.page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   expect(await afterRevoke.page.getByRole('button', { name: 'Review publication', exact: true }).isDisabled()).toBe(
     true,
   );

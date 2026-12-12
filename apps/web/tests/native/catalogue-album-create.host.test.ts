@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -23,12 +25,17 @@ async function confirmAlbum(page: Page) {
   await page.getByRole('button', { name: 'Create album', exact: true }).click();
 }
 
-async function subjectPosts(label: string) {
+async function createdAlbumId(page: Page) {
+  await page.getByRole('status').filter({ hasText: m.catalogue_create_created() }).waitFor({ state: 'visible' });
+  return (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+}
+
+async function subjectPosts(label?: string) {
   await stack.syncKernelRequests();
   return stack.kernelRequests().filter((request) => {
     if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
-    return body.type === 'schema:MusicAlbum' && body.labels?.en === label;
+    return body.type === 'schema:MusicAlbum' && (label === undefined || body.labels?.en === label);
   });
 }
 
@@ -52,13 +59,17 @@ async function readCreated(id: string) {
 }
 
 test('guest eligibility keeps album reading useful and does not create', async () => {
+  const before = await subjectPosts();
   const page = await (await auth.context('anonymous')).newPage();
   page.setDefaultTimeout(30_000);
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
-  await page.getByText(/describe the album as a creative work/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_guest() })
+    .waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: m.album_title() }).waitFor({ state: 'visible' });
   expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
-  expect(await subjectPosts('guest')).toHaveLength(0);
+  expect(await subjectPosts()).toHaveLength(before.length);
   await page.close();
 }, 300_000);
 
@@ -67,17 +78,19 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   const label = `Native album ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
-  await page.getByLabel('Add fact').selectOption('schema:inLanguage');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Add fact', exact: true }), 'language');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('textbox', { name: 'Value', exact: true }).fill('en');
   await confirmAlbum(page);
-  const createdCode = page.locator('code').first();
-  await createdCode.waitFor({ state: 'visible' });
-  const createdId = (await createdCode.innerText()).trim();
-  expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
+  const createdId = await createdAlbumId(page);
+  const open = page.getByRole('link', { name: m.catalogue_create_open(), exact: true });
+  expect(await open.getAttribute('href')).toContain(`/subjects/${createdId}`);
   expect(await subjectPosts(label)).toHaveLength(1);
   const created = await readCreated(createdId);
   expect(created.subject.id).toBe(createdId);
@@ -104,7 +117,10 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   const refusedLabel = `Refused album ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
   expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
@@ -129,7 +145,10 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   );
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   const uncertainLabel = `Uncertain album ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(uncertainLabel);
   let droppedResponse: { status: number; body: string } | undefined;
@@ -145,11 +164,11 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await confirmAlbum(page);
   await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: /retry/i }).click();
-  await page.locator('code').first().waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await createdAlbumId(page);
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const uncertainPosts = await subjectPosts(uncertainLabel);
-  expect(uncertainPosts.length).toBeGreaterThanOrEqual(2);
+  expect(uncertainPosts).toHaveLength(2);
   expect(uncertainPosts[1]?.idempotencyKey).toBe(uncertainPosts[0]?.idempotencyKey);
   expect(uncertainPosts[1]?.body).toBe(uncertainPosts[0]?.body);
 
@@ -158,17 +177,12 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(recoveredLabel);
   await stack.injectCreatedSubjectReadFailureOnce({ status: 503, body: '{"title":"Reader temporarily unavailable"}' });
   await confirmAlbum(page);
-  const outcome = page
-    .locator('section')
-    .filter({ has: page.locator('code') })
-    .first();
-  await outcome.waitFor({ state: 'visible' });
-  const recoveredId = (await outcome.locator('code').innerText()).trim();
-  expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
+  const recoveredId = await createdAlbumId(page);
+  await page.getByText(m.catalogue_create_reader_unavailable()).waitFor({ state: 'visible' });
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
-  await page.getByRole('button', { name: /retry/i }).click();
-  await page.getByRole('link', { name: /open/i }).waitFor({ state: 'visible' });
-  expect(await page.getByRole('link', { name: /open/i }).getAttribute('href')).toContain(`/subjects/${recoveredId}`);
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await open.waitFor({ state: 'visible' });
+  expect(await open.getAttribute('href')).toContain(`/subjects/${recoveredId}`);
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
 }, 900_000);
 
@@ -183,8 +197,14 @@ test('temporarily unknown album eligibility keeps the draft and stays separate f
     body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
   });
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
-  await page.getByText(/describe the album as a creative work/i).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: m.album_title() }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
 }, 300_000);

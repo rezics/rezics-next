@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -31,15 +33,8 @@ function posts(label: string) {
   });
 }
 
-async function admittedType(page: Page) {
-  const type = page.getByLabel('Type', { exact: true });
-  const options = await type
-    .locator('option')
-    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value).filter((value) => value.length > 0));
-  expect(options.length).toBeGreaterThan(0);
-  const selected = options.includes('schema:Place') ? 'schema:Place' : options[0]!;
-  await type.selectOption(selected);
-  return selected;
+async function choosePlace(page: Page) {
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'place');
 }
 
 async function confirmCreate(page: Page) {
@@ -49,34 +44,26 @@ async function confirmCreate(page: Page) {
   await submit.click();
 }
 
-test('an admitted music-context Type is created once and independently readable with its initial facts', async () => {
+test('a place is created once and independently readable with its initial URL', async () => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/music-context' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/music-context`);
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  const selected = await admittedType(page);
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
+  await choosePlace(page);
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native music context ${token}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(label);
-  const addFact = page.getByLabel('Add an initial fact', { exact: true });
-  let fact: string | undefined;
-  if (await addFact.count()) {
-    const properties = await addFact
-      .locator('option')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLOptionElement).value).filter((value) => value.length > 0),
-      );
-    fact = properties.find((id) => id === 'schema:sameAs' || id === 'schema:url');
-    if (fact) {
-      await addFact.selectOption(fact);
-      await page.getByRole('button', { name: 'Add an initial fact', exact: true }).click();
-      const row = page.locator('[data-slot="music-context-initial-fact"]').first();
-      await row.getByRole('textbox').first().fill(`https://example.org/place/${token}`);
-    }
-  }
+  const addFact = page.getByRole('combobox', { name: 'Add an initial fact', exact: true });
+  await chooseBrowserSelect(addFact, 'URL');
+  await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+  const row = page.locator('[data-slot="music-context-initial-fact"]');
+  await row.getByRole('textbox', { name: 'URL', exact: true }).first().fill(`https://example.org/place/${token}`);
   await confirmCreate(page);
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && !url.pathname.endsWith('/music-context'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
@@ -88,21 +75,26 @@ test('an admitted music-context Type is created once and independently readable 
     type: string;
     statements?: Record<string, { rank?: string; value?: { content?: unknown } }[]>;
   };
-  expect(body.type).toBe(selected);
-  if (fact) expect(body.statements?.[fact]?.[0]?.rank).toBe('normal');
+  expect(body.type).toBe('schema:Place');
+  expect(body.statements?.['schema:url']?.[0]?.rank).toBe('normal');
   const native = await json<{
     subject: { id: string; type: string; statements?: Record<string, { value?: { content?: unknown } }[]> };
   }>(await stack.kernel(`/v1/subjects/${createdId}`), 'read created music context');
   expect(native.subject.id).toBe(createdId);
-  expect(native.subject.type).toBe(selected);
-  if (fact) expect(native.subject.statements?.[fact]?.[0]?.value?.content).toBe(`https://example.org/place/${token}`);
+  expect(native.subject.type).toBe('schema:Place');
+  expect(native.subject.statements?.['schema:url']?.[0]?.value?.content).toBe(
+    `https://example.org/place/${token}`,
+  );
 });
 
 test('guest, unavailable observation, revoked grant, and a stale sealed command stay distinct', async () => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await guest.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
+  await guest
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_guest() })
+    .waitFor({ state: 'visible' });
   expect(await guest.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);
   expect(await guest.locator('#create-subject-submit').isDisabled()).toBe(true);
   await guest.close();
@@ -117,11 +109,17 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
     body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
   });
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
   expect(await page.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
   const revoked = await stack.kernel(
@@ -140,8 +138,11 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   );
   expect([200, 201, 204, 409]).toContain(revoked.status);
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
-  await admittedType(page);
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
+  await choosePlace(page);
   const refusedLabel = `Refused music context ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(refusedLabel);
@@ -167,8 +168,11 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   );
 
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  await admittedType(page);
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
+  await choosePlace(page);
   const staleLabel = `Stale music context ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(staleLabel);
@@ -232,8 +236,11 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  await admittedType(page);
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
+  await choosePlace(page);
   const token = crypto.randomUUID().slice(0, 8);
   const uncertainLabel = `Uncertain music context ${token}`;
   await page.locator('#create-language-0').fill('en');
@@ -262,7 +269,7 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
   expect(uncertain[1]?.body).toBe(uncertain[0]?.body);
 
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await admittedType(page);
+  await choosePlace(page);
   const recoveredLabel = `Recovered music context ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(recoveredLabel);

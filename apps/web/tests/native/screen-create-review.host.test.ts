@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -18,16 +19,19 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addFact(page: Page, property: string) {
+async function addFact(page: Page, label: string) {
   const facts = page.getByRole('group', { name: 'Optional initial facts' });
-  await facts.getByLabel('Add fact', { exact: true }).selectOption(property);
-  await facts.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await chooseBrowserSelect(facts.getByRole('combobox', { name: 'Add fact', exact: true }), label);
+  await facts.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+  return facts.locator('section').filter({ has: page.getByRole('heading', { name: label, exact: true }) });
 }
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
+  const part = group.locator('div[data-statement-addition]').filter({
+    has: group.page().getByText(label, { exact: true }),
+  });
   await part.getByRole('textbox').fill(value);
 }
 
@@ -51,23 +55,21 @@ test('Screen creation reviews grouped evidence, copies a reference, and retries 
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption('schema:Movie');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'film');
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced film ${token}`;
   await page.locator('#create-label-0').fill(label);
-  await addFact(page, 'schema:url');
-  await addFact(page, 'schema:inLanguage');
-  const urlRow = page.locator('section[id^="screen-fact-schema%3Aurl-"]');
-  const languageRow = page.locator('section[id^="screen-fact-schema%3AinLanguage-"]');
+  const urlRow = await addFact(page, 'URL');
+  const languageRow = await addFact(page, 'language');
   await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/film/${token}`);
   const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
   await urlRefs.getByLabel('URL', { exact: true }).fill(`https://example.org/film-source/${token}`);
-  await addPart(urlRefs, 'schema:inLanguage', /language/i, 'en');
-  await languageRow.getByRole('textbox').first().fill('ja');
+  await addPart(urlRefs, 'language', 'en');
+  await languageRow.getByRole('textbox', { name: 'Value', exact: true }).fill('ja');
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
-  await panel.getByRole('checkbox').first().click();
+  await panel.getByRole('checkbox', { name: /language/ }).check();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
   await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
 

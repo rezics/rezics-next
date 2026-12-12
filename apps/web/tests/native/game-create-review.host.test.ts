@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -18,10 +19,12 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
+  const part = group.locator('div[data-statement-addition]').filter({
+    has: group.page().getByText(label, { exact: true }),
+  });
   await part.getByRole('textbox').fill(value);
 }
 
@@ -45,26 +48,28 @@ test('Game creation reviews grouped evidence, copies a reference, and retries un
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption('schema:VideoGame');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'video game');
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced game ${token}`;
   await page.locator('#create-label-0').fill(label);
-  await page.getByLabel('Add fact', { exact: true }).selectOption('schema:url');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByLabel('Add fact', { exact: true }).selectOption('schema:inLanguage');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  const urlRow = page.locator('[data-slot="game-initial-fact"]').filter({ hasText: 'URL' }).first();
-  const languageRow = page.locator('[data-slot="game-initial-fact"]').filter({ hasText: 'language' }).last();
-  await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/game/${token}`);
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Add fact', exact: true }), 'URL');
+  await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Add fact', exact: true }), 'language');
+  await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
+  const fact = (name: string) =>
+    page.locator('[data-slot="game-initial-fact"]').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const urlRow = fact('URL');
+  const languageRow = fact('language');
+  await urlRow.getByRole('textbox', { name: 'URL', exact: true }).fill(`https://example.org/game/${token}`);
   await languageRow.getByLabel('Value', { exact: true }).fill('ja');
   await urlRow.getByRole('button', { name: 'Add citation', exact: true }).click();
   const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
-  await addPart(urlRefs, 'schema:url', /URL/i, `https://example.org/game-source/${token}`);
-  await addPart(urlRefs, 'schema:inLanguage', /language/i, 'en');
+  await addPart(urlRefs, 'URL', `https://example.org/game-source/${token}`);
+  await addPart(urlRefs, 'language', 'en');
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
-  await panel.getByRole('checkbox').first().click();
+  await panel.getByRole('checkbox', { name: /language/ }).check();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
   await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
 

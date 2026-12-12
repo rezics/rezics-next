@@ -3,6 +3,8 @@ import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
@@ -64,8 +66,8 @@ async function confirmNamed(page: Page, action: string): Promise<void> {
   await group.getByRole('button', { name: action, exact: true }).click();
 }
 
-async function addQualifier(work: Locator, id: string, label: string, value: string) {
-  await work.getByLabel('Qualifier', { exact: true }).selectOption(id);
+async function addQualifier(work: Locator, label: string, value: string) {
+  await chooseBrowserSelect(work.getByRole('combobox', { name: 'Qualifier', exact: true }), label);
   await work.getByRole('button', { name: 'Add a qualifier', exact: true }).click();
   await work.getByRole('textbox', { name: label, exact: true }).fill(value);
 }
@@ -82,7 +84,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
   expect(new URL(page.url()).pathname).toBe('/en/catalogue/story-arc');
   await playExpect(page.getByRole('heading', { name: fixture.parent.label })).toBeVisible();
-  await playExpect(page.getByText(/you can create a new catalogue identity/i)).toBeVisible();
+  await playExpect(page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() })).toBeVisible();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(arcLabel);
   await fixture.stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
@@ -93,9 +95,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
   await create.click();
   await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  await playExpect(
-    page.getByText('The subject was created, but its ordinary reader is unavailable. Retry opening it.'),
-  ).toBeVisible();
+  await playExpect(page.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
 
   await fixture.stack.syncKernelRequests();
   const created = subjectPosts(arcLabel);
@@ -138,20 +138,18 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   ).toBeVisible();
   const work = page.getByRole('region', { name: 'Work and arc order' });
   await work.getByRole('button', { name: 'Open relation editor', exact: true }).click();
-  await playExpect(work.getByLabel('Relation', { exact: true })).toBeVisible();
-  const offered = await work
-    .getByLabel('Relation', { exact: true })
-    .locator('option')
-    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value).filter(Boolean));
-  expect(offered).toEqual([storyArcProperty]);
-  await work.getByLabel('Relation', { exact: true }).selectOption(storyArcProperty);
+  const relation = work.getByRole('combobox', { name: 'Relation', exact: true });
+  const list = await openBrowserSelect(relation);
+  const offered = await list.getByRole('option').allTextContents();
+  expect(offered.filter((label) => label !== m.candidate_choose_field())).toEqual(['Story arcs']);
+  await list.getByRole('option', { name: 'Story arcs', exact: true }).click();
   const target = work.getByRole('combobox', { name: 'Target subject', exact: true });
   await target.fill(arcLabel);
   await playExpect(page.getByRole('option', { name: arcLabel })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('option', { name: arcLabel }).click();
-  await addQualifier(work, 'schema:position', 'position', '1');
-  await addQualifier(work, 'rezics:firstPart', 'First part', '1');
-  await addQualifier(work, 'rezics:lastPart', 'Last part', '8');
+  await addQualifier(work, 'position', '1');
+  await addQualifier(work, 'First part', '1');
+  await addQualifier(work, 'Last part', '8');
   await work.getByLabel('Citation URL', { exact: true }).fill(citation);
   await work.getByRole('button', { name: 'Add citation', exact: true }).click();
   await confirmNamed(page, 'Propose relation');
@@ -228,9 +226,11 @@ test('a Realm address stays unavailable, and a volume, season or release is not 
   });
   expect(realmOpened?.status()).toBe(200);
   await hydrate(page);
-  await playExpect(
-    page.getByText('Relation contributions are available from the canonical Global reading.'),
-  ).toBeVisible();
+  await playExpect(page.getByRole('status').filter({ hasText: m.story_arc_context_unsupported() })).toBeVisible();
+  await playExpect(page.getByRole('link', { name: m.story_arc_choose_global() })).toHaveAttribute(
+    'href',
+    '/en/catalogue/story-arc',
+  );
   expect(await page.getByRole('button', { name: 'Create subject', exact: true }).count()).toBe(0);
 
   for (const subject of [fixture.volume, fixture.season, fixture.release]) {
@@ -259,7 +259,10 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   await guest.goto(`${fixture.stack.web}${createPath}`, { waitUntil: 'domcontentloaded' });
   await hydrate(guest);
   await playExpect(guest.getByRole('heading', { name: fixture.parent.label })).toBeVisible();
-  await guest.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
+  await guest
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_guest() })
+    .waitFor({ state: 'visible' });
   expect(await guest.getByRole('textbox', { name: 'Name', exact: true }).count()).toBeGreaterThan(0);
   expect(await guest.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
   await guest.close();
@@ -269,7 +272,10 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   bobPage.setDefaultTimeout(30_000);
   await hydrate(bobPage);
   await playExpect(bobPage.getByRole('heading', { name: fixture.parent.label })).toBeVisible();
-  await bobPage.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await bobPage
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   const bobLabel = `Unsigned story arc ${crypto.randomUUID()}`;
   await bobPage.getByRole('textbox', { name: 'Name', exact: true }).fill(bobLabel);
   expect(await bobPage.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
@@ -288,11 +294,17 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   await page.goto(`${fixture.stack.web}${createPath}`, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   await playExpect(page.getByRole('heading', { name: fixture.parent.label })).toBeVisible();
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
   expect(await page.getByRole('textbox', { name: 'Name', exact: true }).count()).toBeGreaterThan(0);
   expect(await page.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   await page.close();
 }, 300_000);
 
@@ -304,7 +316,10 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   const createPath = `/en/catalogue/story-arc?work=${fixture.parent.id}`;
   await page.goto(`${fixture.stack.web}${createPath}`, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(arcLabel);
   const create = page.getByRole('button', { name: 'Create subject', exact: true });
   await create.click();
@@ -327,7 +342,10 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   );
   expect([200, 201, 204, 409]).toContain(revoked.status);
   await create.click();
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_refused_permission() })
+    .waitFor({ state: 'visible' });
   await fixture.stack.syncKernelRequests();
   expect(subjectPosts(arcLabel)).toHaveLength(0);
 
@@ -346,8 +364,11 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     'governor',
   );
   expect([200, 201, 204, 409]).toContain(restored.status);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
 
   let droppedResponse: { status: number; body: string } | undefined;
   const dropFirstCreateResponse = async (route: import('playwright').Route) => {
