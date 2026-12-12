@@ -1962,6 +1962,47 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 };
                             } | {
                                 key: {
+                                    owner: "templates";
+                                    kind: "template";
+                                    route: number;
+                                    id: string;
+                                };
+                                summary: {
+                                    kind: "template";
+                                    value: {
+                                        id: string;
+                                        title: string;
+                                        description: string;
+                                        language: string;
+                                        tags: string[];
+                                        templateKind: "board" | "document";
+                                    };
+                                };
+                                matchEvidence: {
+                                    state: "absent";
+                                } | {
+                                    state: "unsupported";
+                                } | {
+                                    state: "unavailable";
+                                } | {
+                                    state: "current";
+                                    source: {
+                                        id: string;
+                                        revision: number;
+                                    };
+                                    query: string;
+                                    reasons: {
+                                        field: "alias" | "description" | "title";
+                                        language: string;
+                                        text: string;
+                                        spans: {
+                                            start: number;
+                                            end: number;
+                                        }[];
+                                    }[];
+                                };
+                            } | {
+                                key: {
                                     owner: "community";
                                     kind: "realm";
                                     route: number;

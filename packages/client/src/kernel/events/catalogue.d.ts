@@ -4,6 +4,12 @@ import { type Validator } from 'typebox/compile';
 export declare function initializeEventTypes(): void;
 /** Schema view retained for consumers that inspect event contracts. */
 export declare function EVENT_TYPES(): Readonly<{
+    readonly 'com.rezics.template.changed.v1': Type.TObject<{
+        templateId: Type.TString;
+    }>;
+    readonly 'com.rezics.template.participated.v1': Type.TObject<{
+        templateId: Type.TString;
+    }>;
     readonly "com.rezics.geo.place.import-proposed.v1": Type.TObject<{
         subjectId: Type.TString;
         candidateId: Type.TString;

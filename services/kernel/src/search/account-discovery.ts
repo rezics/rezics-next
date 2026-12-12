@@ -1456,7 +1456,7 @@ export function createDiscoveryProjection(options: {
         `SELECT owner FROM search.discovery_population
         WHERE partition_no=0 AND prefix=$1 AND generation=$2
         AND owner=ANY($3::text[])`,
-        [target.prefix, target.generation, ['collection', 'review', 'realm']],
+        [target.prefix, target.generation, ['collection', 'review', 'realm', 'template']],
       );
       return new Set(result.rows.map(({ owner }) => owner));
     }).catch((error) => {

@@ -102,7 +102,7 @@ export type SecondScopeIndexedDiscoveryDocument = {
   document_format: typeof DISCOVERY_DOCUMENT_FORMAT;
   identity: string;
   owner: 'commerce' | 'content';
-  kind: 'collection' | 'review' | 'realm';
+  kind: DiscoveryOwnerKey['kind'];
   id: string;
   route: number;
   partition: number;
@@ -137,7 +137,12 @@ function validSourceVersion(value: unknown): value is string {
 }
 function validSecondScopeSourceVersion(kind: SecondScopeDiscoveryKey['kind'], value: unknown): value is string | null {
   if (value === null) return kind !== 'review';
-  return kind !== 'collection' && validSourceVersion(value) && (kind !== 'realm' || routeOf(value) !== null);
+  return (
+    kind !== 'collection' &&
+    kind !== 'template' &&
+    validSourceVersion(value) &&
+    (kind !== 'realm' || routeOf(value) !== null)
+  );
 }
 function texts(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.isWellFormed());
@@ -152,7 +157,7 @@ function exactFields(value: Record<string, unknown>, fields: readonly string[]):
 
 function secondScopeOwner(kind: string): 'commerce' | 'content' | undefined {
   if (kind === 'collection') return 'commerce';
-  if (kind === 'review' || kind === 'realm') return 'content';
+  if (kind === 'review' || kind === 'realm' || kind === 'template') return 'content';
   return undefined;
 }
 
@@ -173,7 +178,7 @@ function canonicalSecondScopeKey(registry: DiscoveryRegistry, value: unknown): S
   if (route === null || route !== value.route) throw new RangeError('Invalid second-scope discovery route');
   return value.owner === 'commerce'
     ? { owner: 'commerce', kind: 'collection', route, id: value.id }
-    : { owner: 'content', kind: value.kind as 'review' | 'realm', route, id: value.id };
+    : { owner: 'content', kind: value.kind as 'review' | 'realm' | 'template', route, id: value.id };
 }
 
 function canonicalDocumentKey(registry: DiscoveryRegistry, value: DiscoveryDocumentKey): DiscoveryDocumentKey {
@@ -225,7 +230,7 @@ export function parseDiscoveryDocumentKey(registry: DiscoveryRegistry, id: strin
         : { owner: 'semantic', kind, route, id: nativeId }
       : ({
           owner: secondOwner,
-          kind: kind as 'collection' | 'review' | 'realm',
+          kind: kind as DiscoveryOwnerKey['kind'],
           route,
           id: nativeId,
         } as SecondScopeDiscoveryKey);
@@ -233,7 +238,7 @@ export function parseDiscoveryDocumentKey(registry: DiscoveryRegistry, id: strin
   return key;
 }
 
-/** One strict writer for Collection, review and Realm records supplied by their owner adapters. */
+/** One strict writer for Collection, review, Realm and template records supplied by their owner adapters. */
 export function secondScopeDiscoveryDocumentActions(
   registry: DiscoveryRegistry,
   observation: SecondScopeDiscoveryObservation,
@@ -461,9 +466,10 @@ function validateSecondScopeDiscoveryDocument(
     throw new TypeError('Invalid second-scope discovery document');
   if (
     (key.kind === 'collection' && (value.names.length !== 1 || value.descriptions.length !== 0)) ||
-    (key.kind === 'realm' && (value.names.length !== 1 || value.descriptions.length !== 1))
+    (key.kind === 'realm' && (value.names.length !== 1 || value.descriptions.length !== 1)) ||
+    (key.kind === 'template' && (value.names.length !== 1 || value.descriptions.length !== 2))
   )
-    throw new TypeError('Invalid public Collection or Realm metadata');
+    throw new TypeError('Invalid public discovery metadata');
   if (!validSecondScopeSourceVersion(key.kind, value.source_version))
     throw new TypeError('Invalid owner discovery source version');
   return value as unknown as SecondScopeIndexedDiscoveryDocument;

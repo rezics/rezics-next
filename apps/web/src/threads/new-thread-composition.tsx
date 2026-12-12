@@ -15,6 +15,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { startThread } from './actions';
 import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
+import { NewPostTemplate } from '../templates/insert-launch';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewFields } from './review-fields';
 import type { StartedThread, VoteCitation } from './post-writes';
@@ -78,7 +79,11 @@ export function NewThreadComposition(props: NewThreadCompositionProps) {
     setEditor({ context, key: crypto.randomUUID() });
     return null;
   }
-  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />;
+  return (
+    <NewPostTemplate key={editor.context} placeId={props.publication.placeId}>
+      <NewThreadEditor {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />
+    </NewPostTemplate>
+  );
 }
 
 function NewThreadEditor({

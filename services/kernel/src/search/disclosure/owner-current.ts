@@ -65,6 +65,28 @@ function validOwnerSummary(
 ): value is DiscoveryOwnerMetadataSummary {
   if (!object(value) || value.id !== id || !validText(value.sourcePosition) || !decimal(value.sourcePosition))
     return false;
+  if (kind === 'template') {
+    return (
+      Object.keys(value).length === 8 &&
+      ['id', 'title', 'description', 'language', 'templateKind', 'tags', 'revision', 'sourcePosition'].every((key) =>
+        Object.hasOwn(value, key),
+      ) &&
+      validText(value.title) &&
+      value.title.length > 0 &&
+      [...value.title].length <= 120 &&
+      validText(value.description) &&
+      [...value.description].length <= 2000 &&
+      validText(value.language) &&
+      value.language.length <= 35 &&
+      /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(value.language) &&
+      (value.templateKind === 'board' || value.templateKind === 'document') &&
+      Array.isArray(value.tags) &&
+      value.tags.length <= 12 &&
+      value.tags.every((tag) => validText(tag) && tag.length > 0 && [...tag].length <= 48) &&
+      decimal(value.revision) &&
+      value.revision !== '0'
+    );
+  }
   if (kind === 'collection') {
     return (
       Object.keys(value).length === 8 &&
@@ -122,6 +144,8 @@ function validOwnerSummary(
 
 function publicKey(key: DiscoveryOwnerKey): DiscoveryOwnerHit['key'] {
   switch (key.kind) {
+    case 'template':
+      return { owner: 'templates', kind: 'template', route: key.route, id: key.id };
     case 'collection':
       return { owner: 'library', kind: 'collection', route: key.route, id: key.id };
     case 'review':
@@ -239,8 +263,9 @@ export async function readOwnerCandidates(
     if (!value) return undefined;
     if (BigInt(candidate.sourcePosition) > BigInt(value.sourcePosition))
       throw new TypeError('Owner discovery source position exceeds its current observation');
-    if (key.kind === 'collection') {
-      if ((value as DiscoveryOwnerMetadataSummary<'collection'>).revision !== candidate.revision) return undefined;
+    if (key.kind === 'collection' || key.kind === 'template') {
+      if ((value as DiscoveryOwnerMetadataSummary<'collection' | 'template'>).revision !== candidate.revision)
+        return undefined;
     } else if (key.kind === 'realm') {
       const realm = value as DiscoveryOwnerMetadataSummary<'realm'>;
       // Older physical documents carried only the partition position. Their exact native
@@ -305,6 +330,14 @@ export function projectOwnerHits(
               ...(subject ? { subject: { id: subject.id, title: subject.label?.value ?? null } } : {}),
             },
           },
+        };
+      }
+      case 'template': {
+        const { id, title, description, templateKind, language, tags } =
+          value as DiscoveryOwnerMetadataSummary<'template'>;
+        return {
+          key: key as Extract<typeof key, { kind: 'template' }>,
+          summary: { kind: 'template', value: { id, title, description, templateKind, language, tags: [...tags] } },
         };
       }
       case 'realm': {

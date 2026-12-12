@@ -13,7 +13,7 @@ export type DiscoveryProducerOmission = Readonly<{
 }>;
 
 /** Required public metadata kinds for a complete second-scope discovery generation. */
-export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', 'review', 'realm'] as const);
+export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', 'review', 'realm', 'template'] as const);
 
 /** Classify each native metadata producer without turning one absent source into global unavailability. */
 export async function classifyDiscoveryMetadataProducers(

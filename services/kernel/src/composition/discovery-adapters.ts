@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { createTemplateDiscovery } from './template-discovery.ts';
+import { templatesEnabled } from '../templates/availability.ts';
 import {
   CollectionDiscoveryReadinessError,
   createNativeCollectionDiscoveryAdapter,
@@ -482,7 +484,9 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
       },
     },
   };
+  const template = createTemplateDiscovery(config.pool, templatesEnabled);
   const metadataProducers: Readonly<Record<DiscoveryMetadataKind, DiscoveryMetadataProducer>> = Object.freeze({
+    template: template.producer,
     collection: createCollectionPopulationProducer(collection),
     review: createReviewPopulationProducer(
       reviewSource,
@@ -494,6 +498,7 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
     collection: collection.registration,
     review: reviewSlot,
     realm: realmSlot,
+    template: { readiness: 'ready' as const, adapter: template.adapter },
     metadataProducers,
   });
 }

@@ -9,7 +9,7 @@ export type DiscoveryProducerOmission = Readonly<{
     state: 'preparing' | 'unavailable';
 }>;
 /** Required public metadata kinds for a complete second-scope discovery generation. */
-export declare const SECOND_SCOPE_PUBLIC_METADATA_KINDS: readonly ["collection", "review", "realm"];
+export declare const SECOND_SCOPE_PUBLIC_METADATA_KINDS: readonly ["collection", "review", "realm", "template"];
 /** Classify each native metadata producer without turning one absent source into global unavailability. */
 export declare function classifyDiscoveryMetadataProducers(producers: DiscoveryMetadataProducers, purpose?: 'population', kinds?: readonly DiscoveryMetadataKind[], schedule?: DiscoveryReadinessSchedule): Promise<{
     availableKinds: DiscoveryMetadataKind[];

@@ -28,7 +28,7 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   // Match only the primary link of a currently rendered row. A handle alone can change owners.
   const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
   if (!row) return;
-  for (const kind of ['account', 'collection', 'review', 'realm']) {
+  for (const kind of ['account', 'collection', 'review', 'realm', 'template']) {
     const id = row.getAttribute(`data-discovery-${kind}`);
     if (id) return JSON.stringify([kind, id]);
   }
