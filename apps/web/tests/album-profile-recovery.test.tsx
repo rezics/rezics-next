@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, Profiler } from 'react';
@@ -436,8 +437,9 @@ test('Album recovery retires every current surface and retains private drafts an
     await act(async () => removedTermEdit({ target: { value: 'Removed row edit' } }));
     expect(holderCommits).toBe(beforeRemovedEdit);
     const addFact = async (id: string) => {
-      await act(async () =>
-        user.selectOptions(within(host).getByRole('combobox', { name: m.character_add_fact() }), id),
+      await chooseSelect(
+        within(host).getByRole('combobox', { name: m.character_add_fact() }),
+        creation.release.properties[id]!.labels.en!,
       );
       await click(m.correction_add());
       return [...host.querySelectorAll<HTMLElement>('fieldset[id^="album-row-"]')].at(-1)!;
