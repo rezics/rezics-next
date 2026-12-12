@@ -14,7 +14,9 @@ The composition descriptor continues to supply only the initial window. Native o
 The publicViews.collections publication gate and account.collections exposure remain required; detail links use their
 existing destinations and collection.get exposure. Private reader preference retirement remains independent.
 
-Only admitted responses commit movement. Failure preserves the exact target and admitted coordinates; invalid cursors
+Only admitted responses commit movement. A failed list or profile read preserves the exact target and admitted
+coordinates. Retry reloads the current address unchanged, including how its cursor is escaped, and commits a
+coordinate at most once. A failed later list can also return directly to the first page. Invalid cursors
 retain deliberate restart. Empty final windows retain backward controls. Direct entry invents no predecessor.
 First removes cursor fields only, preserving unrelated query bytes and hash. The shell withdraws the reading during
 navigation. Only the exact pending route address can carry coordinates across that unmount to the equivalent
