@@ -89,6 +89,14 @@ export type NativeKernelRequest = {
   session: string | null;
   body?: string;
   responseStatus?: number;
+  /** A browser action may start a second lookup before Back completes. Never export the request. */
+  discoveryAttempt?: {
+    received: number;
+    actor?: 'anonymous' | 'account';
+    repeat?: boolean;
+    hasText?: boolean;
+    continuation?: boolean;
+  };
   discovery?: {
     elapsedMs?: number;
     stages: Pick<
@@ -895,6 +903,7 @@ async function startStack(): Promise<
   let commerceWorkClient: Promise<WorkClient> | undefined;
   let search: OpenSearch | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
+  let previousDiscovery: string | undefined;
   const searchPrefix = `native-web-${randomBytes(12).toString('hex')}-`;
   const originalDatabaseUrl = process.env.DATABASE_URL;
   const postgresAttemptsDirectory = originalDatabaseUrl
@@ -1474,6 +1483,15 @@ async function startStack(): Promise<
           ...(discoveryModules && {
             discovery: (...args) => {
               if (!discovery) throw new Error('Native mixed Discovery has not composed Access');
+              const attempt = observeDiscovery && accessRequest.getStore()?.discoveryAttempt;
+              if (attempt) {
+                const identity = JSON.stringify([args[0], args[1]]);
+                attempt.actor = args[0] === 'anonymous' ? 'anonymous' : 'account';
+                attempt.hasText = args[1].text !== undefined;
+                attempt.continuation = args[1].cursor !== undefined;
+                attempt.repeat = previousDiscovery === identity;
+                previousDiscovery = identity;
+              }
               return discovery.search(...args);
             },
           }),
@@ -1715,7 +1733,10 @@ async function startStack(): Promise<
           });
         }
         const handling = (async () => {
-          if (observeDiscovery && url.pathname === '/v1/subjects:search') observed.discovery = { stages: [] };
+          if (observeDiscovery && url.pathname === '/v1/subjects:search') {
+            observed.discovery = { stages: [] };
+            if (!observed.fixtureRequest) observed.discoveryAttempt = { received: Date.now() };
+          }
           const start = observed.discovery ? performance.now() : 0;
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
           if (observed.discovery) observed.discovery.elapsedMs = performance.now() - start;
