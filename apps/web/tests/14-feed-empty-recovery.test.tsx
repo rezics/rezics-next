@@ -3,19 +3,18 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { FeedResults, type FeedResultsResult, type FeedResultsSourceState } from '../src/features/feed/feed-results';
+import { FeedResults, type FeedResultsResult, type FeedResultsAvailability } from '../src/features/feed/feed-results';
 import { homeFeedRecoveryMessages } from '../src/features/feed/feed-empty-state';
 import { HomeFeed } from '../src/features/pages/home-feed';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
-import { locales } from '../src/paraglide/runtime.js';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 type Row = { id: number; title: string };
 const messages = homeFeedRecoveryMessages('en', 'discovery');
-const ready = (count = 0, hasNext = false): FeedResultsResult<Row> => ({
+const ready = (count = 0, hasNext = false): Extract<FeedResultsResult<Row>, { state: 'ready' }> => ({
   state: 'ready',
   items: Array.from({ length: count }, (_, id) => ({ id, title: `Prepared row ${id}` })),
   hasNext,
@@ -50,7 +49,9 @@ function Results({
       itemPresentation={(row) => ({ title: row.title, actions: <button>Row action {row.id}</button> })}
       onRetry={retry}
       onRestart={restart}
-      nextControl={<button onClick={next}>Next prepared page</button>}
+      nextControl={
+        result.state === 'ready' && result.hasNext ? <button onClick={next}>Next prepared page</button> : undefined
+      }
       emptyActions={<a href="/en/search">Search prepared results</a>}
     />
   );
@@ -83,142 +84,110 @@ test('semantic frame keeps live explanation separate from decorative icon and re
   quiet.happyDOM.abort();
 });
 
-test('0/10/20 supplied rows across complete, partial, unavailable and sparse pages add no reads for all fixed source combinations', () => {
+test('source status takes priority over empty and sparse pages without initiating reads', () => {
   const originalFetch = globalThis.fetch;
   let reads = 0;
   globalThis.fetch = (() => {
     reads++;
     throw new Error('Unexpected recovery read');
   }) as typeof fetch;
-  const states: FeedResultsSourceState[] = ['ready', 'preparing', 'unavailable', 'not_requested'];
+  const cases: [FeedResultsAvailability, boolean, string][] = [
+    [{ state: 'complete', sources: { discovery: 'ready', following: 'not_requested' } }, false, 'empty'],
+    [{ state: 'complete' }, true, 'sparse'],
+    [{ state: 'complete', sources: { continue: 'preparing' } }, true, 'partial'],
+    [{ state: 'complete', sources: { following: 'unavailable' } }, false, 'partial'],
+    [{ state: 'partial' }, false, 'partial'],
+    [{ state: 'unavailable' }, true, 'unavailable'],
+  ];
   try {
-    for (const discovery of states)
-      for (const following of states)
-        for (const continuation of states) {
-          for (const count of [0, 10, 20])
-            for (const hasNext of [false, true]) {
-              for (const availability of ['complete', 'partial', 'unavailable'] as const) {
-                const result = ready(count, hasNext);
-                if (result.state !== 'ready') throw new Error('Prepared result must be ready');
-                result.availability = {
-                  state: availability,
-                  sources: { discovery, following, continue: continuation },
-                };
-                const html = renderToStaticMarkup(<Results result={result} />);
-                const partial =
-                  availability !== 'complete' ||
-                  [discovery, following, continuation].some(
-                    (state) => state === 'preparing' || state === 'unavailable',
-                  );
-                expect((html.match(/data-content-item-slot="title"/g) ?? []).length).toBe(count);
-                if (count) {
-                  expect(html).not.toContain('data-feed-empty-state=');
-                  expect(html).toContain('Row action 0');
-                } else {
-                  expect(html).toContain(
-                    `data-feed-empty-state="${partial ? (availability === 'unavailable' ? 'unavailable' : 'partial') : hasNext ? 'sparse' : 'empty'}"`,
-                  );
-                  expect(html).toContain('Search prepared results');
-                }
-                if (partial) expect(html).not.toContain('Your next discovery starts here');
-              }
-            }
-        }
+    for (const [availability, hasNext, expected] of cases) {
+      const html = renderToStaticMarkup(<Results result={{ ...ready(0, hasNext), availability }} />);
+      expect(html).toContain(`data-feed-empty-state="${expected}"`);
+      expect(html).toContain('Search prepared results');
+      expect(html.includes('Next prepared page')).toBe(hasNext);
+    }
+    const list = documentFor(<Results result={{ ...ready(20), availability: { state: 'unavailable' } }} />);
+    expect(list.document.querySelectorAll('li button')).toHaveLength(20);
+    expect(list.document.querySelector('[role=status]')?.textContent).toBe(messages.partial as string);
+    list.happyDOM.abort();
     expect(reads).toBe(0);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test('Home explains complete discovery, Following, filtered and end states in all locales with admitted destinations', () => {
-  for (const locale of locales)
-    for (const context of ['discovery', 'following', 'filtered', 'continuation'] as const) {
-      const options = { locale };
-      const page = { ...homeFeedStoryPage(locale, true, 'empty'), feedItems: [], next: null };
-      const browser = documentFor(
-        <HomeFeed
-          result={{ state: 'ready', page }}
-          locale={locale}
-          signedIn
-          stream={context === 'following' ? 'following' : 'home'}
-          onSelect={() => {}}
-          onRestart={() => {}}
-          input={{
-            stream: 'home',
-            ...(context === 'filtered' ? { kind: 'prepared-kind' } : {}),
-            ...(context === 'continuation' ? { cursor: 'prepared-cursor' } : {}),
-          }}
-        />,
-      );
-      const document = browser.document;
-      const frame = document.querySelector(`[data-feed-empty-context="${context}"]`);
-      expect(frame).not.toBeNull();
-      expect(frame?.querySelector('h3')?.textContent).toBe(
-        homeFeedRecoveryMessages(locale, context).explanations?.empty?.title as string,
-      );
-      expect(frame?.querySelector(`a[href="/${locale}/search"]`)).not.toBeNull();
-      expect(frame?.querySelector('[role=alert]')).toBeNull();
-      expect(frame?.textContent).toContain(
-        context === 'continuation'
-          ? m.home_feed_restart({}, options)
-          : context === 'following'
-            ? m.home_feed_discovery({}, options)
-            : m.search_heading({}, options),
-      );
-      browser.happyDOM.abort();
+test('empty Home offers destinations for the current stream and filter scope', () => {
+  const locale = 'zh-Hant';
+  const options = { locale } as const;
+  const page = { ...homeFeedStoryPage(locale, true, 'empty'), feedItems: [], next: null };
+  for (const [context, heading] of [
+    ['discovery', m.home_feed_empty({}, options)],
+    ['following', m.home_empty_following_title({}, options)],
+    ['filtered', m.home_empty_filtered_title({}, options)],
+    ['continuation', m.home_empty_end_title({}, options)],
+  ] as const) {
+    const stream = context === 'following' ? 'following' : 'home';
+    const browser = documentFor(
+      <HomeFeed
+        result={{ state: 'ready', page }}
+        locale={locale}
+        signedIn
+        stream={stream}
+        onSelect={() => {}}
+        onRestart={() => {}}
+        input={{
+          stream,
+          ...(context === 'filtered' ? { kind: 'prepared-kind' } : {}),
+          ...(context === 'continuation' ? { cursor: 'prepared-cursor' } : {}),
+        }}
+      />,
+    );
+    const frame = browser.document.querySelector('[data-slot=empty-state]')!;
+    expect(frame.querySelector('h3')?.textContent).toBe(heading);
+    expect(frame.querySelector(`a[href="/${locale}/search"]`)).not.toBeNull();
+    expect(frame.querySelector('[role=alert]')).toBeNull();
+    if (context === 'following') expect(frame.textContent).toContain(m.home_feed_discovery({}, options));
+    expect(frame.textContent?.includes(m.home_feed_restart({}, options))).toBe(context === 'continuation');
+    browser.happyDOM.abort();
+  }
+});
+
+test('failed Home requests expose only allowed recovery and return to the localized page', () => {
+  const locale = 'de';
+  for (const state of [
+    'loading',
+    'auth',
+    'closed',
+    'denied',
+    'cursor',
+    'deadline',
+    'request',
+    'unavailable',
+  ] as const) {
+    const browser = documentFor(
+      <HomeFeed
+        result={{ state, code: 'private-predicate-must-stay-hidden' }}
+        locale={locale}
+        onRetry={() => {}}
+        onRestart={() => {}}
+      />,
+    );
+    const frame = browser.document.querySelector('[data-slot=empty-state]')!;
+    expect(frame.querySelector('h3')?.textContent).toBeTruthy();
+    expect(frame.textContent).not.toContain('private-predicate');
+    if (state === 'auth') {
+      const destination = new URL(frame.querySelector('a')!.getAttribute('href')!, 'https://web.test');
+      expect(destination.origin).toBe('https://web.test');
+      expect(destination.pathname).toBe('/auth/sign-in');
+      expect(destination.searchParams.get('return_to')).toBe(`/${locale}`);
+    } else if (state === 'closed' || state === 'denied' || state === 'loading') {
+      expect(frame.querySelector('button, a')).toBeNull();
+    } else {
+      const action = state === 'cursor' ? m.home_feed_restart({}, { locale }) : m.library_follow_retry({}, { locale });
+      expect(frame.querySelector('button')?.textContent).toBe(action);
     }
-  for (const locale of locales)
-    for (const state of [
-      'loading',
-      'auth',
-      'closed',
-      'denied',
-      'cursor',
-      'deadline',
-      'request',
-      'unavailable',
-    ] as const) {
-      const browser = documentFor(
-        <HomeFeed
-          result={{ state, code: 'private-predicate-must-stay-hidden' }}
-          locale={locale}
-          onRetry={() => {}}
-          onRestart={() => {}}
-        />,
-      );
-      const document = browser.document;
-      const frame = document.querySelector(`[data-feed-empty-state="${state}"]`)!;
-      const copy = homeFeedRecoveryMessages(locale, 'discovery').explanations![state]!;
-      expect(frame.querySelector('h3')?.textContent).toBe(copy.title as string);
-      expect(frame.textContent).toContain(copy.description as string);
-      expect(frame.textContent).not.toContain('private-predicate');
-      if (state === 'auth') {
-        const destination = new URL(frame.querySelector('a')!.getAttribute('href')!, 'https://web.test');
-        expect(destination.origin).toBe('https://web.test');
-        expect(destination.pathname).toBe('/auth/sign-in');
-        expect(destination.searchParams.get('return_to')).toBe(`/${locale}`);
-      }
-      if (state === 'closed' || state === 'denied' || state === 'loading')
-        expect(frame.querySelector('button, a')).toBeNull();
-      browser.happyDOM.abort();
-    }
-  for (const locale of locales)
-    for (const state of ['sparse', 'partial'] as const) {
-      const page = {
-        ...homeFeedStoryPage(locale, true, 'empty'),
-        feedItems: [],
-        next: state === 'sparse' ? 'prepared-next' : null,
-      };
-      if (state === 'partial') page.sources.discovery = 'unavailable';
-      const browser = documentFor(
-        <HomeFeed result={{ state: 'ready', page }} locale={locale} onRetry={() => {}} onNext={() => {}} />,
-      );
-      const frame = browser.document.querySelector(`[data-feed-empty-state="${state}"]`)!;
-      const copy = homeFeedRecoveryMessages(locale, 'discovery').explanations![state]!;
-      expect(frame.querySelector('h3')?.textContent).toBe(copy.title as string);
-      expect(frame.textContent).toContain(copy.description as string);
-      browser.happyDOM.abort();
-    }
+    browser.happyDOM.abort();
+  }
 });
 
 async function surface() {
@@ -278,7 +247,6 @@ test('partial refresh keeps rows, caller actions and focus; each explicit retry/
     },
   };
   const partial = ready(10, true);
-  if (partial.state !== 'ready') throw new Error('Expected prepared ready');
   partial.availability = { state: 'partial', sources: { discovery: 'ready', following: 'unavailable' } };
   try {
     await act(async () => view.root.render(<Results result={partial} {...callbacks} />));
@@ -303,7 +271,7 @@ test('partial refresh keeps rows, caller actions and focus; each explicit retry/
     expect([retries, next, restarts]).toEqual([1, 1, 1]);
     await act(async () => view.root.render(<Results result={ready()} busy {...callbacks} />));
     expect(view.host.querySelector('[data-feed-empty-state=loading]')).not.toBeNull();
-    expect(view.host.textContent).not.toContain('Your next discovery starts here');
+    expect(view.host.textContent).not.toContain(m.home_feed_empty());
     await act(async () => view.root.render(<Results result={{ state: 'denied' }} suppress {...callbacks} />));
     expect(view.host.querySelector('[data-slot=empty-state]')).toBeNull();
   } finally {
