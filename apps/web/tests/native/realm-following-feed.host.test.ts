@@ -175,6 +175,31 @@ nativeTest(
     const home = await openFollowing();
     await home.getByRole('link', { name: title, exact: true }).waitFor({ state: 'visible' });
 
+    // First use and reopen must work with a single keyboard gesture. No Save or Watch is submitted.
+    const row = home.locator('[data-feed-source="following"]').filter({
+      has: home.getByRole('link', { name: title, exact: true }),
+    });
+    const save = row.locator('button[data-slot="feed-save"]');
+    const cardMenu = row.getByRole('button', { name: 'More actions', exact: true });
+    const favorites = home.getByRole('dialog', { name: 'Favorites', exact: true });
+    const watch = home.getByRole('dialog', { name: 'Watch', exact: true });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await save.press('Enter');
+      await browserExpect(favorites).toBeVisible();
+      await browserExpect(favorites).toContainText(title);
+      await home.keyboard.press('Escape');
+      await browserExpect(favorites).toBeHidden();
+      await browserExpect(save).toBeFocused();
+
+      await cardMenu.press('Enter');
+      await home.getByRole('menuitem', { name: 'Watch', exact: true }).press('Enter');
+      await browserExpect(watch).toBeVisible();
+      await browserExpect(watch).toContainText(title);
+      await home.keyboard.press('Escape');
+      await browserExpect(watch).toBeHidden();
+      await browserExpect(cardMenu).toBeFocused();
+    }
+
     // Establish a fresh native read only after the item was positively observed.
     await bell.click();
     await realmPage.getByRole('menuitem', { name: 'Unfollow', exact: true }).click();

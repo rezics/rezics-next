@@ -564,6 +564,153 @@ the companion cost file beside the slot ledger. Next price an entire page transi
 including the membership, publication and title work, all returned Posts and the
 next signed action.
 
+### What can be late on a forum?
+
+Separate eligibility, ordering and display. [X's published design](https://github.com/xai-org/x-algorithm)
+separates post ranking from visibility. [Mastodon's experimental refresh protocol](https://docs.joinmastodon.org/methods/async_refreshes/)
+can report timeline work in progress, without promising that a particular reader will
+see an item. [Reddit](https://support.reddithelp.com/hc/en-us/articles/204511579-Why-can-t-I-see-how-many-upvotes-a-post-or-comment-has-sometimes)
+can withhold new scores by design. That last example is a presentation policy. None of
+these sources specifies a numerical consistency threshold for REZICS.
+
+* A Post or change needs a durable, replayable acknowledgement. Read back the exact
+  accepted revision for its author under current permissions. Time its first eligible
+  appearance in a board, index, recommendation and notification separately.
+* The ranking of candidates and public vote projection can trail a write. Keep the
+  native position and page contract, including the original sort order within a
+  selected interval. A position is not proof that a viewer may see any of its rows.
+  Do not wait for every unrelated projection to drain before serving a discussion.
+* Each visible body still needs its current Thread, Board, Realm, parent chain and
+  personal permission. Never serve a withdrawn reply, private vote or lost grant
+  from a stale candidate. Recheck actions on execution. Preserve the distinct
+  [Following retry](../../feeds.md) and discussion degradation policies. A missing
+  counter is unknown. An explicit zero needs positive coverage.
+
+For a workload screen only, vary public total refresh windows W independently of page
+and command rates. With Poisson demand at r reads/s on a hot key and a renewal on
+the first read after expiry, each cycle consists of W seconds plus a mean wait 1/r.
+Expected reads reaching the total owner per second are r/(1+rW), before retries and
+across one cache instance. Invalidation, independent caches, page batches, kind changes,
+readback and worker traffic must all be charged separately. At r = 10 and W = 1 the
+idealized owner sees about 0.91/s on this one key. An additional visible delay of up to
+W stacks on top of projection lag. Neither a cache nor a new freshness guarantee is
+introduced here.
+
+#### How much of a public count could be reused?
+
+[Replay](models/forum_totals.py) the [active count schedule](#r1-active-public-counts)
+with one cold total per target at the start of each window. Require all 624 calls,
+all 96 private confirmations and all 288 exact, stable guest observations. Require
+each first wave around +250 ms to include all acknowledged changes to its target
+before considering the second wave around +700 ms. No third party changes the
+tally in between. A hit never extends its expiry. Charge commands, projections
+and visits at their original times. No permission, body or personal choice is reused.
+
+| Hold after response | Possible hits / 288 | Of which on inactive targets | Different totals | First wave behind / 72 changed target rounds | Both waves behind |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 250 ms | 0 | 0 | 0 | 0 | 0 |
+| 500 ms | 144 | 72 | 0 | 0 | 0 |
+| 1,000 ms | 192 | 96 | 72 | 48 | 24 |
+| 2,000 ms | 216 | 114 | 80 | 50 | 30 |
+| 5,000 ms | 248 | 126 | 94 | 52 | 50 |
+
+The final row conceals eight more old events whose numbers happen to agree.
+[Moving the clock](models/forum_totals.csv) to request start changes the one-second
+result to 167 hits and 45 different totals. The half-second result depends on this
+specific cadence and assumes one cache and immutable eligibility within a target.
+Hits count potential single-target lookups. A batch still issues its statement if
+any target misses. On the member discussion below, even perfect public coverage
+would remove at most one statement. Retain the aggregate read. Reconsider a bounded
+public snapshot if a hot total consumes material time under independent arrivals,
+including cold starts, changes of allowed kinds, isolation and relay disruption.
+
+### Two independent page disclosures
+
+In the combined member trace above, removing **all** vote reading would free just
+2.611 ms including the following scheduling gaps. The public total alone occupied
+1.101 ms. The [frozen screen](models/forum_disclosure.py) prices the whole route,
+including overlapping work once. It conservatively keeps every original personal
+probe. Run with the original F2 cost ledger to reproduce the
+[sensitivities](models/forum_disclosure.csv).
+
+The raw list admits the selected candidates and rechecks survivors after enrichment.
+On the composed page the outer reader itself selects, discloses, hydrates, reselects
+and discloses again. For one completely visible published interval, nothing is
+enriched inside either individual selection. The [reader](../../../services/kernel/src/content/reads.ts)
+uses the two outside observations as the disclosure pair. Each retains current
+Commerce, Access, ancestry, publication and an independent Thread close. The
+[composer](../../../services/kernel/src/content/reading-page.ts) still compares
+source, candidate, frontier, cursor and policy. There is no additional grace
+period on a permission. A denial observed in either selection cannot be undone by
+a later grant on the same page. Sparse intervals, citations, caller enrichment,
+page barriers, delegation and standalone lists retain the previous checks.
+
+On 21 visible targets this predicts 1,085 → 773 submissions and 84 → 42 buyer
+probes. The removed groups occupied 96.162 ms in a 538.995 ms trace. Scaling that
+fraction to the independently timed 477.773 ms median gives 392.534 ms even if
+both groups were free. Avoiding the two redundant Thread reads before personal
+watch points could bring the model to 673 submissions and 347.283 ms. This is a
+sensitivity, not a measured gain. Reject a changed cursor, any missed withdrawal,
+a visible private field or a repeatable loss for other readers. Repeat the same
+signed and guest pages with idle, concentrated and distributed voting.
+
+#### Paired reading on A
+
+A `mxkmf89l-1cf47741` compared the same published opening and twenty replies.
+Use `783e7f6b722d2` as the reference for this offer. Enable the
+[paired interval](../../../services/kernel/src/content/reads.ts) at `6ef27c04333ac`,
+the [two Watch points](../../../services/kernel/src/content/reading-page.ts)
+at `51db94626def9`, or both. All four arms keep the prepared direct permission
+and buyer queries. The Watch change uses the already authorized Thread on each
+side of enrichment. It keeps two current independent points for the same account.
+The standalone Watch operation continues to establish its own authority.
+
+All [144 timed individual visits](models/forum_visits.csv) and
+[160 simultaneous visits](models/forum_simultaneous.csv) returned the expected result.
+The SQL observer ran on 20 other calls. The table shows median / p95 / p99 in ms.
+Each joint release has four members and one guest. Charge the complete response to
+each intended arrival, including dispatch. There were eight such releases per arm.
+
+| Change | Single member, 12 | Single guest, 12 | Joint member, 32 | Joint guest, 8 |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 393 / 557 / 557 | 151 / 197 / 197 | 641 / 795 / 798 | 237 / 306 / 306 |
+| Interval | 332 / 458 / 458 | 144 / 193 / 193 | 490 / 570 / 578 | 183 / 250 / 250 |
+| Watch | 392 / 477 / 477 | 156 / 251 / 251 | 622 / 778 / 783 | 264 / 348 / 348 |
+| Both | 278 / 382 / 382 | 127 / 179 / 179 | 407 / 488 / 528 | 196 / 235 / 235 |
+
+For the two endpoints of that comparison, the full 127,762-byte member response took
+1,089 → 677 submissions, with 84 → 42 buyer points and 88 → 44 direct decisions.
+Each arm still read one personal reaction batch, one total batch and both Watch points.
+The 412 saved submissions match the model, with four more in each measured plan.
+The measured median ratio was 0.706 versus the sensitivity of 0.727 on the older trace.
+The two reductions together beat the corresponding member in all 12 individual and
+32 shared positions, but only 3/12 and 0/32 completed within 250 ms.
+Watch alone lost 20/32 shared member comparisons. Joint guest misses changed from
+3/8 to 0/8 with both changes. The interval alone missed one by 0.223 ms.
+On the separate edited return, 12/12 completed in each arm. With both changes
+p50/p95/p99 moved from 283/412/412 to 262/364/364. Nine still missed 250 ms.
+
+Across the [eight simultaneous releases](models/forum_resources.csv), pool peak held
+at five of ten. Checkouts fell from 15,240 to 9,144, database hold time from 21.517 to
+14.212 s and measured process CPU from 5.743 to 3.578 s. No scheduled work disappeared.
+In the [separate member trace](models/forum_sql.csv) with both changes, calls classified
+by the first relation `access.principal_assignment` occupied 63.938 ms exclusively.
+Public counts took 0.615 ms. Even making public totals free buys little here.
+A budget of 250 ms at the joint median would require saving another 157 ms.
+Compare permission work and the effect of active voting on the same visits before
+changing a visible contract. The [browser timings](web-visits.md#text-and-actions-after-connection)
+use an earlier source and cannot establish the Web gain from this comparison.
+
+The [private Watch case](../../../services/kernel/test/content/thread-reading-watch.test.ts)
+completed. A separate [ancestor case](../../../services/kernel/test/content/post-page-batch.test.ts)
+stopped before the withdrawal interleaving. Its observer recognized only the general
+permission statement. The revised assertion binds each statement's own resource and
+requires one exact decision on each side of hydration. Its result remains open.
+Keep the failed enclosing run with the [separate credit comparison](launch-costs.md#one-validated-key-per-credit).
+For the returned directory run `thread_preparation.py --forum` on `f2-windows.jsonl`
+with `--table visits`, `simultaneous` or `resources`. Use `thread_sql_cost.py --forum`
+on the directory for the clock partition.
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct

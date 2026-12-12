@@ -1,0 +1,5 @@
+arm,planned_search,issued_second,matched_1ms,polls,prestart,after_start,after_end,offer_sql,affected,affected_200,affected_503,affected_sql,serial,repair_trigger,witness_calls,witness_serial,install_calls,install_serial,roots,selections,identity_points,rollbacks,possible_1ms,possible_50ms,possible_350ms,min_required_ms_floor
+writerA,180,115,295,15,5,310,2,12791,2,2,0,1891,33,27,101,32,69,1,68,68,101,33,0,0,0,359
+writerB,180,123,303,14,4,317,0,17583,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+writerBr,180,133,313,15,5,328,0,12692,1,1,0,864,3,0,37,0,37,3,34,34,37,3,0,0,0,556
+writerAr,180,120,300,11,5,311,1,13627,3,2,1,3112,124,106,215,121,93,3,93,93,216,124,0,0,0,784

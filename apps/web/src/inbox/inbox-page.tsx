@@ -51,6 +51,7 @@ import {
   armInboxReturn,
   completeInboxReturn,
   inboxReturnFor,
+  restoreInboxRow,
   retireInboxReturn,
   subscribeInboxReturn,
   type InboxReturnReceipt,
@@ -419,6 +420,14 @@ export function InboxRows({
                       conversationMute
                     )}
                   </ListRowControl>
+                ) : null}
+                {item.id === returnNoticeId ? (
+                  <p
+                    role="status"
+                    className="col-span-2 text-sm text-muted-foreground wrap-anywhere sm:col-span-1 sm:col-start-2"
+                  >
+                    {m.inbox_return_notice_restored()}
+                  </p>
                 ) : null}
               </article>
             </ListRow>
@@ -929,7 +938,7 @@ export function ViewerInboxPage({
     resolvedReturnId.current = receipt.id;
     returnDataUpdateCount.current = queryState.dataUpdateCount;
     setReturnNoticeState(item ? 'found' : 'missing');
-    setReturnNoticeId(item ? item.id : null);
+    setReturnNoticeId(null);
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
     const preferences = completed.receipt.source === 'preferences';
     const detail = completed.receipt.source === 'detail';
@@ -944,7 +953,10 @@ export function ViewerInboxPage({
           : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
       const reason = action?.closest<HTMLDetailsElement>('details[data-inbox-reason]');
       if (reason) reason.open = true;
-      (action ?? boundary.current)?.focus();
+      if (row && action) {
+        setReturnNoticeId(item.id);
+        restoreInboxRow(row, action, completed.receipt.rowTop);
+      } else boundary.current?.focus();
     } else {
       boundary.current?.focus();
     }
@@ -1141,8 +1153,10 @@ export function ViewerInboxPage({
     ) {
       const responseVersion = read.dataUpdateCount;
       const currentLocale = getLocale();
+      const row = noticeRow(noticeId);
       let departed = false;
       armInboxReturn(router, {
+        ...(row && { rowTop: row.getBoundingClientRect().top }),
         historyKey,
         selection,
         ...(kind === undefined ? {} : { kind }),
@@ -1631,7 +1645,7 @@ export function ViewerInboxPage({
       <p role="status" aria-atomic="true" className="sr-only">
         {continuationMessage}
       </p>
-      {returnNoticeState === 'found' ? (
+      {returnNoticeState === 'found' && !visibleItems.some((item) => item.id === returnNoticeId) ? (
         <p role="status" className="mt-4 text-sm text-muted-foreground">
           {m.inbox_return_notice_restored()}
         </p>

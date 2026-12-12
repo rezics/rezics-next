@@ -11,7 +11,8 @@ import type { Static } from 'typebox';
 import { MAX_DOCUMENT_BYTES } from './document.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { BoardSlowAdmissionUnavailableError, readBoardSlowMode } from './board-slow.ts';
-import { readSubjectThreadWatchStates, readThreadWatchState } from './watch.ts';
+import { ownThreadWatchPoint, readSubjectThreadWatchStates, readThreadWatchState } from './watch.ts';
+import { withReadConnection } from './read-connection.ts';
 import {
   ContentNotFoundError,
   withThreadReadAdmission,
@@ -1430,24 +1431,8 @@ export async function readContentReadingPage(
   const firstPolicy = await observeReadingPolicy(dependencies, firstThread.value, deadline);
   const selected = await readReplyPage(firstThread);
   const thread = firstThread.value;
-  const activity = await selectReadingPageActivity(
-    createConversationActivityBatch(dependencies.pool),
-    {
-      threadId: thread.id,
-      boardId: thread.boardId,
-      threadSecurityRevision: thread.securityRevision,
-      boardSecurityRevision: firstPolicy.value?.security_revision ?? thread.securityRevision,
-      realmId: thread.placeId === GLOBAL_CONTEXT ? null : thread.placeId,
-    },
-    deadline,
-  );
   const replies = selected.replies;
   requireSelectedLimit(thread, replies);
-  const mentions = await readReadingPageMentions(dependencies.pool, [thread.firstPost, ...replies], deadline);
-  const reviewContextPreparation = await prepareReadingPageReviewContext(dependencies, thread, replies, {
-    actor,
-    deadline,
-  });
   const identityIds = authorIds(thread.firstPost, replies);
   const actionRefs = [
     { type: 'content.thread' as const, id: thread.id },
@@ -1529,6 +1514,47 @@ export async function readContentReadingPage(
     throw new ProblemError('content_too_large');
   if (!(actionRuntime && catalogueReady)) actionState = 'unavailable';
 
+  // The selected page closed its Thread after the last Post check. Keep only the
+  // synchronous envelope checks between that disclosure and the first private point.
+  let watch:
+    | { state: 'current'; watching: boolean }
+    | { state: 'sign_in_required' }
+    | { state: 'unavailable'; retryable: true };
+  let watchAnchor: AnchoredPosition | undefined;
+  const readOwnWatch = async (anchor: AnchoredPosition) => {
+    if (actor.kind !== 'account') throw new ProblemError('forbidden');
+    const point = ownThreadWatchPoint(actor, threadId);
+    const result = await withReadConnection(dependencies.pool, deadline, ({ client }) => client.query(...point));
+    watchAnchor = anchor;
+    return result.rowCount === 1;
+  };
+  if (actor.kind === 'anonymous') watch = { state: 'sign_in_required' };
+  else {
+    try {
+      watch = { state: 'current', watching: await readOwnWatch(selected.page.anchor) };
+    } catch (error) {
+      if (classifyUnavailability(error) === undefined) throw error;
+      watch = { state: 'unavailable', retryable: true };
+    }
+  }
+
+  const activity = await selectReadingPageActivity(
+    createConversationActivityBatch(dependencies.pool),
+    {
+      threadId: thread.id,
+      boardId: thread.boardId,
+      threadSecurityRevision: thread.securityRevision,
+      boardSecurityRevision: firstPolicy.value?.security_revision ?? thread.securityRevision,
+      realmId: thread.placeId === GLOBAL_CONTEXT ? null : thread.placeId,
+    },
+    deadline,
+  );
+  const mentions = await readReadingPageMentions(dependencies.pool, [thread.firstPost, ...replies], deadline);
+  const reviewContextPreparation = await prepareReadingPageReviewContext(dependencies, thread, replies, {
+    actor,
+    deadline,
+  });
+
   const authors: AuthorView[] = [];
   let authorState: 'current' | 'unavailable' = 'current';
   if (identityIds.length) {
@@ -1550,23 +1576,6 @@ export async function readContentReadingPage(
         throw error;
       authorState = 'unavailable';
       authors.length = 0;
-    }
-  }
-
-  let watch:
-    | { state: 'current'; watching: boolean }
-    | { state: 'sign_in_required' }
-    | { state: 'unavailable'; retryable: true };
-  let watchAnchor: AnchoredPosition | undefined;
-  if (actor.kind === 'anonymous') watch = { state: 'sign_in_required' };
-  else {
-    try {
-      const observed = await readThreadWatchState(dependencies, actor, threadId, deadline);
-      watch = { state: 'current', watching: observed.watching };
-      watchAnchor = observed.anchor;
-    } catch (error) {
-      if (classifyUnavailability(error) === undefined) throw error;
-      watch = { state: 'unavailable', retryable: true };
     }
   }
 
@@ -1631,16 +1640,6 @@ export async function readContentReadingPage(
   const countedReplies = replies.map((entry) => (reactionsById.get(entry.id) ?? entry) as EntryWithReaction);
   const displayThread = { ...countedThread, firstPost: opening };
 
-  if (actor.kind === 'account' && watch.state === 'current') {
-    try {
-      const finalWatch = await readThreadWatchState(dependencies, actor, threadId, deadline);
-      watchAnchor = finalWatch.anchor;
-      if (finalWatch.watching !== watch.watching) watch = { state: 'unavailable', retryable: true };
-    } catch (error) {
-      if (classifyUnavailability(error) === undefined) throw error;
-      watch = { state: 'unavailable', retryable: true };
-    }
-  }
   const reviewContext = await reviewContextPreparation.finish();
   const confirmedActivity = await activity.confirm();
   const documentMedia = await readReadingPageDocumentMedia(
@@ -1662,6 +1661,17 @@ export async function readContentReadingPage(
       : undefined;
   const finalThread = await open();
   if (finalThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
+  // The fresh open includes author erasure admission. Probe again before the
+  // last Post selection, whose independent Thread close still gates the response.
+  if (actor.kind === 'account' && watch.state === 'current') {
+    try {
+      if ((await readOwnWatch(finalThread.anchor)) !== watch.watching)
+        watch = { state: 'unavailable', retryable: true };
+    } catch (error) {
+      if (classifyUnavailability(error) === undefined) throw error;
+      watch = { state: 'unavailable', retryable: true };
+    }
+  }
   const finalSelection = await readReplyPage(finalThread);
   const finalPolicy = await observeReadingPolicy(dependencies, finalThread.value, deadline);
   if (

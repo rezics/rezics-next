@@ -160,8 +160,8 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           ).length;
           if (op === 'reading-member') {
             expect(current.value?.replies.items).toHaveLength(20);
-            // Two list observations, each with initial and final proofs for all 21 selected posts.
-            expect(buyerReads).toBe(84);
+            // One admission of all 21 visible targets on either side of hydration.
+            expect(buyerReads).toBe(42);
           }
           if (op === 'reading-guest') {
             expect(current.value?.replies.items).toHaveLength(20);

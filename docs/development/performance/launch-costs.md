@@ -118,8 +118,8 @@ in `254d9298de3d6`. Each of the [84 processes](models/credit_ledger.csv) was
 issued and closed. The 92 attempts include four second-page faults, four
 second-write faults and all eight fresh replays. All outcomes, input and
 request fingerprints, exact order and completed rows matched their independent
-expectations. Count all 2,536 requests including mapping, 2,420 continuation
-requests, 1,218,056 hits and 329,739,176 input bytes. The sink completed 125,016
+expectations. Count 84 setup mapping reads and 2,536 search requests, including
+2,420 continuations, 1,218,056 hits and 329,739,176 input bytes. The sink completed 125,016
 of 125,020 calls. The four missing completions are the injected write failures.
 
 This isolates native decoding, registry validation, the ordered walk, joining
@@ -145,14 +145,87 @@ The price rejects this form as a general speed improvement. Reproduce with
 [credit_walk.py](models/credit_walk.py), the returned reverse-credits directory
 and `--table ledger|price|retained`.
 
-The next [representation](../../../services/kernel/src/search/credit-dependent-run.ts)
-keeps existing canonical UUID strings grouped by home and kind. A million distinct
-addresses still need a million retained IDs and 3,907 writer batches on one home,
-plus local work. Grouping saves two conversions per address. Independently,
-[route extraction](../../../services/kernel/src/route/contract.ts) can parse the
-four relevant hex digits after validating the whole ID. Measure both changes
-against the original walk. Reject a change to home floors, exact ordering,
-creator coverage, failed-page suppression or fresh replay.
+### Separating route extraction from credit storage
+
+The second comparison on A used the original array walk, the same walk with
+[direct route extraction](../../../services/kernel/src/route/contract.ts)
+after whole-ID validation, then that extraction with the
+[grouped walk](../../../services/kernel/src/search/account-discovery.ts).
+Each block ran in that order and then in reverse. The [ledger](models/credit_routes_ledger.csv)
+closed 126 children and 138 attempts. The 126 successes include 12 fresh replays.
+Six incomplete shards stopped before any write. Six second writes failed as intended.
+Inputs, order and completed rows matched. Charge 126 setup mapping reads,
+3,804 search requests including 3,630 continuations,
+1,827,084 hits and 494,608,764 input bytes. The sink completed 187,524 of 187,530 calls.
+The enclosing W1 case failed. Its host resource record was absent. These are isolated
+process measurements on replayed pages, without live search or durable publication.
+
+| 65,536 hits, forward / reverse | Elapsed change, ms | Process CPU change, ms |
+| --- | ---: | ---: |
+| Route minus original, one home | −70.2 / −58.2 | −95.1 / −77.4 |
+| Route minus original, 4,096 homes | −88.3 / −82.9 | −93.5 / −95.9 |
+| Grouped minus route, one home | −9.8 / +3.1 | +4.6 / +17.0 |
+| Grouped minus route, 4,096 homes | +22.6 / +8.9 | +48.1 / +49.1 |
+
+Keep direct extraction in the shared route parser. It reduced [elapsed time](models/credit_routes_price.csv) in
+18 of 20 primary pairs. The separate Library parser was outside this offer.
+Grouping added CPU in all 16 primary pairs that exercised it.
+Grouping also changes order validation and batching, so this comparison cannot
+isolate string storage. At 65,536 hits on one home it reached the first sink 55.5 / 37.2 ms earlier.
+With 4,096 homes the first sink came 21.2 / 8.0 ms later. At that distributed size
+grouping reduced ordinary peak RSS growth by 7.7 / 6.3 MiB. In [separate forced collections](models/credit_routes_live.csv)
+at first sink, live heap growth fell 3.1 MiB both ways while RSS growth rose 6.3 / 5.2 MiB.
+Two observations per cell establish neither a tail nor a general speed gain for grouping.
+
+Reproduce with [credit_routes.py](models/credit_routes.py), the returned credit-routes
+directory and `--table ledger|price|live`. Compare each row's original, word and run
+columns. The shared counts apply once per arm. A million distinct addresses still
+need a million retained IDs and 3,907 Semantic batches on one home before local work.
+Next compare arrays of validated keys by home under the same strict page, identity and
+sort checks. Preserve the complete walk before writing, local precedence, home floors,
+cross-walk union and fresh replay.
+
+### One validated key per credit
+
+A `mxkmf89l-1cf47741` compared the grouped walk with retaining the four validated key fields
+in arrays of up to 256 entries per home. An accepted key no longer needs a second UUID
+decode at dispatch. Each walk still checks full UUID and canonical document identity,
+strictly increasing sort keys, complete pages, local priority and the union of multiple
+walks. Nothing writes before an entire survey succeeds. Each paired observation ran
+grouped, arrays, arrays, grouped in fresh processes with identical recorded inputs.
+
+The [ledger](models/credit_array_ledger.csv) closed all 84 children and accounted for
+92 attempts. Both arms produced the same order and accepted rows. There were 84
+successes including eight fresh replays, four incomplete shards with no writes and
+four failed second submissions after 256 completed rows. Count 84 mapping reads,
+2,536 searches including 2,420 continuations, 1,218,056 hits, 329,739,176 bytes and
+125,016 of 125,020 sink completions. Of 590,644 accepted appends per representation,
+589,616 otherwise reached a second decode. This is an operation count from the input
+and failure schedule. The timed process includes response decoding and the ordered
+sink, with no live index, native database, durable writer or checkpoint.
+
+| [Array minus grouped](models/credit_array_price.csv), forward / reverse | Elapsed ms | Process CPU ms | First write ms |
+| --- | ---: | ---: | ---: |
+| 4,096 keys, one home | +0.6 / −1.0 | −6.9 / −3.1 | +1.8 / −0.5 |
+| 4,096 keys, many homes | −5.2 / −3.0 | −11.0 / −6.7 | +1.1 / −1.4 |
+| 65,536 keys, one home | +14.9 / −26.0 | −3.2 / −61.7 | +9.8 / −16.7 |
+| 65,536 keys, many homes | −28.8 / −6.9 | −92.6 / −27.0 | −7.5 / −0.5 |
+
+Elapsed time fell in 16/20 primary pairs. Their total fell from 829.1 to 765.4 ms,
+and process CPU from 1,586.7 to 1,362.3 ms. Whole child CPU including startup and
+all other cases was 36.293 versus 36.277 s. The controller used another 9.918 CPU s
+over 45.339 s. The [enclosing run](posts-and-reactions.md#paired-reading-on-a)
+failed the separate ancestor observation. Its 892.991 CPU s, 1,145.490 s wall and
+6,226 MiB peak cover all selections, retries and setup.
+
+At 65,536 keys spread over 4,096 homes the [forced collections](models/credit_array_live.csv)
+showed 2.81 MiB more live heap at the first sink in both orders. Resident growth there
+increased by 5.62 / 7.77 MiB. A linear sensitivity at 45 extra bytes per key would
+consume another 42.9 MiB per million keys before concurrency. Keep the grouped storage.
+Compare avoiding the second parse without retaining a second full representation.
+Two observations per cell cannot establish tail latency. Use
+`credit_routes.py RETURNED_DIRECTORY --arrays --table ledger`, `price` or `live`
+on the credit-array return. Require the original 23 input and outcome proofs.
 
 ## Sitemap assembly
 

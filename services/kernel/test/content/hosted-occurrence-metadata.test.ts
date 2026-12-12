@@ -271,6 +271,76 @@ test('a target removed after byte selection cannot escape its final chapter chec
   }
 });
 
+test('a current description detects withdrawal and replacement while an exact release remains readable', async () => {
+  const f = await hostedChaptersFixture();
+  const observer = observeSql(f.native.pool);
+  try {
+    const path = '/v1/hostedCatalogues/' + f.catalogueId;
+    const occurrenceId = f.newOccurrenceId();
+    const target = f.target(await f.native.thread());
+    const created = await f.native.command('/v1/hostedCatalogues', {
+      postId: f.catalogueId,
+      threadId: f.threadId,
+      placements: [{ occurrenceId, parentId: null, position: 0, title: 'Chapter', kind: 'chapter', target }],
+    });
+    const publish = (expectedPublicationId: string | null, occurrenceIds: string[]) =>
+      f.native.command(path + ':publish', {
+        expectedRevisionId: created.revisionId, expectedPublicationId, occurrenceIds,
+      }, 200);
+    const get = (query: string) => f.native.call('GET', path + query, undefined, { anonymous: true });
+    const first = await publish(null, [occurrenceId]);
+    const head = '?kind=publication';
+    const frozen = head + '&revisionId=' + first.revisionId;
+    const start = observer.records.length;
+    expect((await get(head)).value.revisionId).toBe(first.revisionId);
+    const descriptor = observer.records.slice(start).find(({ statement, parameters }) =>
+      statement.includes('content.hosted_structure_revision') && statement.includes('content.hosted_version_revision') &&
+      parameters.includes(first.revisionId),
+    );
+    if (!descriptor) throw new Error('Missing immutable descriptor');
+    let current = first.revisionId;
+    // Every publication uses the same source draft. The release pointer alone changes.
+    for (const [query, expected, next] of [
+      [head, 412, []],
+      [frozen, 200, [occurrenceId]],
+      [head + '&includeTitle=1', 412, []],
+      ['', 412, [occurrenceId]],
+    ] as const) {
+      const held = observer.hold({ statement: descriptor.statement }, 'after');
+      const pending = get(query);
+      try {
+        const row = await Promise.race([
+          held.entered,
+          pending.then(() => { throw new Error('The requested release was never selected'); }),
+        ]);
+        expect(row.parameters).toContain(query === frozen ? first.revisionId : current);
+        const replacement = await publish(current, [...next]);
+        expect(replacement.revisionId).not.toBe(current);
+        current = replacement.revisionId;
+      } finally {
+        held.release();
+      }
+      const observed = await pending;
+      expect(observed.status).toBe(expected);
+      if (expected === 200) expect(observed.value.revisionId).toBe(first.revisionId);
+      else {
+        expect(observed.value).not.toHaveProperty('revisionId');
+        expect(observed.value).not.toHaveProperty('title');
+      }
+      const fresh = await get(head);
+      expect(fresh.status).toBe(200);
+      expect(fresh.value.revisionId).toBe(current);
+      expect(fresh.value.sourceRevisionId).toBe(created.revisionId);
+      const exact = await get('/occurrences/' + occurrenceId + '/metadata' + frozen);
+      expect(exact.status).toBe(200);
+      expect(exact.value.occurrence.target).toEqual(target);
+    }
+  } finally {
+    await observer.close();
+    await f.close();
+  }
+});
+
 test('public Post descriptions close the retained opening once after selecting the exact release', async () => {
   const f = await hostedChaptersFixture();
   const observer = observeSql(f.native.pool);

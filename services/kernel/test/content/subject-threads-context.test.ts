@@ -1,47 +1,180 @@
 import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import type { Pool } from 'pg';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
+import { SESSION_HEADER } from '../../src/http/request.ts';
+import readRelated from '../../src/semantic/read-related.sql';
+import { decodeSession } from '../../src/tokens/session.ts';
+import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import pageSubjectThreads from '../../src/content/page-subject-threads.sql';
 import { prepareSubjectThreadContext } from '../../src/content/subject-threads-context.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { subjectPagePublicationFor } from '../../src/semantic/subject-page-publication.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
-test('a Global discussion rejects position-only churn and a fresh request observes the new source', async () => {
+const openingEvent = 'com.rezics.content.thread.created.v1';
+
+async function projectOpening(pool: Pool, postId: string) {
+  const result = await pool.query<{
+    id: string;
+    partition_no: number;
+    epoch: number;
+    position: string;
+    recorded_at: Date;
+    data: unknown;
+  }>(
+    `SELECT id, partition_no, epoch, position::text, recorded_at, data
+     FROM core.outbox WHERE subject=$1 AND type=$2 ORDER BY position DESC LIMIT 1`,
+    [postId, openingEvent],
+  );
+  const event = result.rows[0];
+  if (!event) throw new Error('Missing native opening event');
+  await createSubjectThreadEffect(pool).run({
+    specversion: '1.0',
+    id: event.id,
+    source: `urn:rezics:log:${event.partition_no}.${event.epoch}`,
+    sequence: event.position.padStart(19, '0'),
+    type: openingEvent,
+    subject: postId,
+    time: event.recorded_at.toISOString(),
+    datacontenttype: 'application/json',
+    data: event.data,
+  });
+}
+
+test('an empty Global first page proves the same range on the later Subject cut or fails closed', async () => {
   const world = await createReactionRelayBase();
-  const observer = observeSql(world.system.database.pool);
+  const pool = world.system.database.pool;
+  const observer = observeSql(pool);
   let pending: ReturnType<typeof world.call> | undefined;
   try {
-    const path = `/v1/subjects/${world.conceptId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion`;
+    const boardId = await readPublicationPolicy(pool, { placeId: GLOBAL_CONTEXT, kind: 'discussion' }, Date.now() + 5_000);
+    if (!boardId) throw new Error('Global policy missing');
+    // A repair on the Board home can legitimately invalidate the independent entry.
+    const subjectId = [world.conceptId, world.schemeId].find(
+      (id) => partitionOf(routeOf(id)!) !== partitionOf(routeOf(boardId)!),
+    );
+    if (!subjectId) throw new Error('Need a separate Subject home');
+    const route = routeOf(subjectId)!;
+    const path = `/v1/subjects/${subjectId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion&limit=1`;
+    const rebuild = () => subjectPagePublicationFor(world.system.kernel).requestRebuild({ route, id: subjectId });
+    const during = async (target: string, change: () => Promise<void>, bearer?: string) => {
+      const mark = observer.records.length;
+      const gate = observer.hold({ statement: pageSubjectThreads.sql }, 'after');
+      const response = world.call('GET', target, bearer ? { bearer } : {});
+      pending = response;
+      try {
+        expect(await Promise.race([gate.entered.then(() => true), response.then(() => false)])).toBeTrue();
+        await change();
+      } finally {
+        gate.release();
+      }
+      const result = await response;
+      const records = observer.records.slice(mark);
+      const ranges = records.filter((r) => r.statement === pageSubjectThreads.sql);
+      return { result, ranges, records };
+    };
+    const rejected = (
+      { result, ranges }: Awaited<ReturnType<typeof during>>,
+      count: number,
+      code = 'dependency_unavailable',
+    ) => {
+      expect(result.response.status, result.text).toBe(503);
+      expect(result.value).toMatchObject({ code });
+      for (const key of ['context', 'entry', 'threads', 'next']) expect(result.value).not.toHaveProperty(key);
+      expect(ranges).toHaveLength(count);
+    };
+
     const prior = await world.call('GET', path);
     expect(prior.response.status, prior.text).toBe(200);
-    expect(prior.value?.threads).toEqual([]);
-    const before = prior.value!.context;
-    const mark = observer.records.length;
-    const gate = observer.hold({ statement: pageSubjectThreads.sql }, 'after');
-    pending = world.call('GET', path);
-    expect(await Promise.race([gate.entered.then(() => true), pending.then(() => false)])).toBeTrue();
-    // Commit a real same-home repair request while the candidate page is in flight.
-    await subjectPagePublicationFor(world.system.kernel).requestRebuild({
-      route: routeOf(world.conceptId)!,
-      id: world.conceptId,
+    expect(prior.value).toMatchObject({ threads: [], next: null, entry: { state: 'current' } });
+    expect(observer.records.filter((r) => r.statement === pageSubjectThreads.sql)).toHaveLength(1);
+    const { result, ranges, records } = await during(path, rebuild);
+    expect(result.response.status, result.text).toBe(200);
+    expect(result.value).toMatchObject({ threads: [], next: null, reactionsAsOf: null });
+    const current = result.value!.context.subject.source;
+    expect(BigInt(current.position)).toBeGreaterThan(BigInt(prior.value!.context.subject.source.position));
+    expect(result.value!.context).toEqual({
+      ...prior.value!.context,
+      subject: { ...prior.value!.context.subject, source: current },
     });
-    gate.release();
-    const stale = await pending;
-    expect(stale.response.status, stale.text).toBe(503);
-    expect(stale.value).toMatchObject({ code: 'dependency_unavailable' });
-    for (const key of ['context', 'threads', 'next']) expect(stale.value).not.toHaveProperty(key);
-    expect(observer.records.slice(mark).filter(({ statement }) => statement === pageSubjectThreads.sql)).toHaveLength(1);
+    expect(result.value!.entry).toEqual({
+      ...prior.value!.entry,
+      observations: { ...prior.value!.entry.observations, subject: current },
+    });
+    const session = decodeSession(world.system.tokenKeys, 'anonymous', result.response.headers.get(SESSION_HEADER)!);
+    expect(session).toContainEqual({ ...current, position: BigInt(current.position) });
+    expect(ranges).toHaveLength(2);
+    expect(ranges[1]!.parameters).toEqual(ranges[0]!.parameters);
+    const connection = records.filter((r) => r.connectionId === ranges[1]!.connectionId);
+    const second = connection.indexOf(ranges[1]!);
+    expect(connection[second - 1]?.statement).toBe(readRelated.sql);
+    expect(connection[second + 1]?.statement).toBe('COMMIT');
 
-    const fresh = await world.call('GET', path);
-    expect(fresh.response.status, fresh.text).toBe(200);
-    const position = fresh.value!.context.subject.source.position;
-    expect(BigInt(position)).toBeGreaterThan(BigInt(before.subject.source.position));
-    expect(fresh.value!.context).toEqual({
-      ...before,
-      subject: { ...before.subject, source: { ...before.subject.source, position } },
+    const signed = await during(path, rebuild, world.author.bearer);
+    expect(signed.result.response.status, signed.result.text).toBe(200);
+    expect(signed.result.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(signed.ranges).toHaveLength(2);
+    expect(signed.result.value!.entry.observations.subject).toEqual(signed.result.value!.context.subject.source);
+
+    observer.armFault({
+      match: { statement: pageSubjectThreads.sql, occurrence: 2 },
+      boundary: 'after',
+      error: new AccessUnavailableError('overloaded'),
     });
+    rejected(await during(path, rebuild), 2, 'overloaded');
+    rejected(await during(path.replace('kind=discussion', 'kind=review'), rebuild), 1);
+    rejected(
+      await during(path, async () => {
+        await pool.query(
+          'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
+          [route, subjectId],
+        );
+        await rebuild();
+      }),
+      1,
+    );
+    rejected(
+      await during(path, async () => {
+        await pool.query(
+          'UPDATE content.publication_policy SET security_revision=security_revision+1 WHERE route=$1 AND board_id=$2',
+          [routeOf(boardId), boardId],
+        );
+        await rebuild();
+      }),
+      1,
+    );
+
+    const opening = async () => {
+      const created = await world.command('POST', '/v1/threads', {
+        title: 'Unpublished discussion',
+        subjectId,
+        placeId: GLOBAL_CONTEXT,
+        visibility: 'draft',
+        licence: 'MIT',
+        body: fromPlainText('Unpublished opening'),
+      });
+      return created.thread.firstPost.id as string;
+    };
+    const firstPost = await opening();
+    // Even a newly indexed key the viewer cannot see invalidates the empty cut.
+    rejected(await during(path, () => projectOpening(pool, firstPost)), 2);
+    // The next request starts with a concealed key. It must never use the empty exception.
+    rejected(await during(path, rebuild), 1);
+    for (let n = 1; n < 4; n++) await projectOpening(pool, await opening());
+    const full = await world.call('GET', path);
+    expect(full.response.status, full.text).toBe(200);
+    expect(full.value!.threads).toEqual([]);
+    expect(full.value!.next).toBeString();
+    const continued = `${path}&cursor=${encodeURIComponent(full.value!.next)}`;
+    rejected(await during(continued, rebuild), 1);
+    const retry = await world.call('GET', continued);
+    expect(retry.response.status, retry.text).toBe(200);
+    expect(retry.value).toMatchObject({ threads: [], next: null });
   } finally {
     await observer.close();
     await pending?.catch(() => {});

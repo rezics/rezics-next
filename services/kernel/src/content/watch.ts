@@ -1,7 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { readAccount } from './access-port.ts';
-import type { Access } from '../request/access.ts';
-import type { Actor } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -28,6 +27,16 @@ async function requireLiveAccount(client: Pick<PoolClient, 'query'>, accountId: 
   if (!account || account.state === 'deleted' || account.state === 'pending') throw new ProblemError('not_found');
 }
 
+/** Bind the authenticated viewer's only edge. This constructs SQL arguments only.
+ * Each caller must finish a fresh native Thread disclosure before dispatch. */
+export function ownThreadWatchPoint(actor: AccountActor, threadId: string): [string, (string | number)[]] {
+  return [
+    `SELECT 1 FROM content.thread_watch
+       WHERE route=$1 AND thread_id=$2 AND watcher_account_id=$3`,
+    [routeOf(actor.accountId)!, threadId, actor.accountId],
+  ];
+}
+
 /** Read only the caller's own current watch state, after the normal thread disclosure check. */
 export async function readThreadWatchState(
   dependencies: Dependencies,
@@ -37,14 +46,8 @@ export async function readThreadWatchState(
 ): Promise<{ watching: boolean; anchor: ThreadAnchor }> {
   if (actor.kind !== 'account') throw new ProblemError('forbidden');
   const thread = await readableThread(dependencies, actor, threadId, deadline);
-  const route = routeOf(actor.accountId)!;
-  const result = await withConnection(dependencies.pool, (client) =>
-    client.query(
-      `SELECT 1 FROM content.thread_watch
-       WHERE route=$1 AND thread_id=$2 AND watcher_account_id=$3`,
-      [route, threadId, actor.accountId],
-    ),
-  );
+  const point = ownThreadWatchPoint(actor, threadId);
+  const result = await withConnection(dependencies.pool, (client) => client.query(...point));
   return { watching: result.rowCount === 1, anchor: thread.anchor };
 }
 

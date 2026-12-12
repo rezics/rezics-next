@@ -2773,9 +2773,23 @@ Subject/place observation captured before foreign-home work; `finish()` repeats 
 all page or action work is complete.
 Preparation releases the Subject home before opening the Realm home. After bounded native candidate disclosure,
 `finish` repeats ordinary Realm/Subject reads and compares the actual observations, including the Semantic source
-component and Realm head. A current denial returns 404; a changed observation returns the ordinary 503
+component and Realm head. A current denial returns 404. A changed observation normally returns the ordinary 503
 `dependency_unavailable` problem, preserving the caller's input cursor for retry. Operational failures propagate;
 they cannot become a missing label or a successful empty page. The Author list keeps its existing response schema.
+
+A raw empty, unfiltered first Global discussion can establish a new empty result at the final Subject
+position. This applies only after both posting entries are current with matching authority. The original
+and final Subject, selected label, visibility, security revision and place must still agree. Initial
+context, candidate and final context must show one active home and epoch in nondecreasing order.
+Only a strict advance can trigger the additional lookup. Confirm the identical native first range once
+on the fresh authorized final Subject snapshot. A single new raw key, even a concealed one, fails the
+page. The first lookup returned no rows, so both lookups together still return at most four times the
+requested limit in raw keys. No second checkout, cursor advance or candidate disclosure is allowed.
+
+The final partition row anchors the result and session. Use its actual Subject source in both context
+and entry, retaining the original policy and Access observations. A conflicting observation on that
+home still fails the page. Never apply this rule to a filtered or continued page, a review, a Realm,
+a combined community feed, or an empty response produced by suppressing candidates.
 
 For example, a readable unlabeled empty Global review page has
 `{threads:[],next:null,reactionsAsOf:null,context:{subject:{id,label:null,source:{partition,epoch,position}},place:{kind:"global",id},kind:"review"}}`.
@@ -5062,10 +5076,17 @@ each authorization. Realm-root and metered reads keep their existing query proto
 
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
 author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
-and 20 replies); the opening's post reaction remains distinct from the thread reaction. Watch state uses the native
-thread-watch reader. The current board slow-mode summary is included as context; reply eligibility comes only from the
-mounted parent-thread action, and the command remains authoritative for admission. Author review citation remains the
-existing disclosed `readThread` value; no extra vote or provenance reader is introduced.
+and 20 replies). The opening's post reaction remains distinct from the thread reaction. The current board slow-mode
+summary gives context. Reply eligibility comes only from the mounted parent-thread action, and the command remains
+authoritative for admission. Author review citation retains the existing disclosed `readThread` value.
+
+Only the mounted page places the native [Watch point](watch.ts) directly after a Thread disclosure it already
+needs. For a signed reader, close the first selected page's Thread and complete the synchronous envelope bounds
+before querying that reader's exact edge. After hydration, open the same Thread afresh and probe the edge again
+before selecting Posts and closing the Thread one last time. Keep the anchor of the last successful disclosure
+paired with a point. Either edge failure or a changed value makes Watch retryable. A lost Thread still conceals
+the page. Charge up to two viewer-home seeks. Guests issue none. The standalone Watch read and selected-card
+paths retain their own authority checks.
 
 The page reads personal choices independently of public totals. A successful signed-in slot read supplies
 `viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
@@ -5214,6 +5235,16 @@ after hydration. Each round owns one initial Thread observation, bound to its ac
 It retains the matching final Thread check until all selected Posts have been revalidated. The initial and
 post-hydration rounds have independent erasure admission, policy checks and root observations.
 
+On the mounted reading page, a single completely visible published interval needs one
+disclosure in each of those rounds. All keys must match in order, with no refill, citation
+or intervening enrichment inside the interval. The second round starts after hydration,
+selects the raw interval again and repeats the disclosure with fresh evidence. A lost
+reply or a different raw frontier invalidates the entire response. Both Thread closes
+remain. This path is limited to direct members and guests on an unmetered page.
+Delegation, a pending page barrier, any sparse or extended interval, and standalone
+Post lists retain the separate check of the initial survivors. No permission or
+personal choice is cached between the observations.
+
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling and a Commerce failure. It changes client, account and authentication epoch,
 withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
@@ -5228,7 +5259,7 @@ run separately.
   invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
-  retained recheck independently. Each successful disclosure phase adds a body batch, fresh selected Post and
+  retained recheck independently when present. Each successful disclosure phase adds a body batch, fresh selected Post and
   ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
   for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from journey_stages import distribution
 from thread_preparation import (
-    CLOCK_ARMS, CLOCK_ORDERS, DIRECT_ARMS, DIRECT_ORDERS,
+    CLOCK_ARMS, CLOCK_ORDERS, DIRECT_ARMS, DIRECT_ORDERS, FORUM_ARMS, FORUM_ORDERS,
     PLAN_ARMS, PLAN_ORDERS, ROOT_ARMS, ROOT_ORDERS, SHAPES, decode,
 )
 
@@ -77,12 +77,14 @@ def price(item, reference):
                    **distribution("call_ms", values))
 
 
-def costs(path, plans=False, roots=False, direct=False):
+def costs(path, plans=False, roots=False, direct=False, forum=False):
     arms, orders = (PLAN_ARMS, PLAN_ORDERS) if plans else (CLOCK_ARMS, CLOCK_ORDERS)
     if roots:
         arms, orders = ROOT_ARMS, ROOT_ORDERS
     if direct:
         arms, orders = DIRECT_ARMS, DIRECT_ORDERS
+    if forum:
+        arms, orders = FORUM_ARMS, FORUM_ORDERS
     calls = decode(path / "f2-windows.jsonl", arms, orders)
     traces = [json.loads(s) for s in (path / "f2-costs.jsonl").read_text().splitlines()]
     keys = Counter((t["shape"], t["arm"]) for t in traces)
@@ -99,8 +101,9 @@ if __name__ == "__main__":
     mode.add_argument("--plans", action="store_true")
     mode.add_argument("--roots", action="store_true")
     mode.add_argument("--direct", action="store_true")
+    mode.add_argument("--forum", action="store_true")
     args = parser.parse_args()
-    rows = list(costs(args.artifacts, args.plans, args.roots, args.direct))
+    rows = list(costs(args.artifacts, args.plans, args.roots, args.direct, args.forum))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
