@@ -302,6 +302,7 @@
   "arc_history_check_reader": "Check reader access",
   "arc_history_checking": "Checking the public release…",
   "arc_history_reader_unconfirmed": "Reader access could not be confirmed. Refresh the book history or try again.",
+  "arc_import_outline_more": "More outline entries remain. Check the next page to continue. Studio will add the saved chapter only if it is missing from the entire outline.",
   "arc_point_publish_manuscript": "Confirming makes this exact chapter version public together with all attached language alternatives.",
   "arc_point_renew_consent": "Renew permission for this version and Book",
   "arc_point_replace_help": "Replacement keeps the public title, parent and order. It uses the draft’s pinned text, default language and attached language alternatives.",

@@ -16,9 +16,12 @@ import { hostedOccurrenceId } from './hosted-structure';
 
 export type HostedImportDraft = Readonly<{ title: string; document: DocumentSnapshot }>;
 export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer: HostedOwnerViewer }>;
-export type HostedImportRead = HostedImportAddress & Readonly<{ resume?: HostedDocumentTarget }>;
+type OutlineContinuation = Readonly<{ headRevisionId: string; cursor: string }>;
+export type HostedImportRead = HostedImportAddress &
+  Readonly<{ resume?: { target: HostedDocumentTarget; page: OutlineContinuation | null } }>;
 export type HostedImportDestination = Readonly<{
   pinned?: Readonly<{ target: HostedDocumentTarget; title: string }>;
+  nextCursor?: string;
   headRevisionId: string;
   /** Only an explicit discussion origin has a destination board. */
   placeId: string | null;
@@ -46,7 +49,7 @@ export type HostedImportTransport = {
 type Progress = Readonly<{ completed: number; total: number }>;
 export type HostedImportState = Progress &
   (
-    | Readonly<{ kind: 'idle' | 'preparing' | 'creating' | 'placing' | 'ended' }>
+    | Readonly<{ kind: 'idle' | 'preparing' | 'more' | 'creating' | 'placing' | 'ended' }>
     | Readonly<{ kind: 'ready'; revisionId: string }>
     | Readonly<{ kind: 'failed'; error: StudioFailure; recovery: 'retry' | 'refresh' | 'none' }>
   );
@@ -76,7 +79,7 @@ type ImportIntent = {
   next: number;
   head: string;
   destination?: HostedImportDestination;
-  pending?: { createKey: string; target?: HostedTarget; placement?: HostedImportPlace };
+  pending?: { createKey: string; target?: HostedTarget; placement?: HostedImportPlace; page?: OutlineContinuation };
 };
 
 /** Keeps known writes, ambiguous writes and refreshed head observations distinct. */
@@ -157,7 +160,8 @@ export class HostedImportVisit {
   };
 
   continueAtCurrentHead = async () => {
-    if (this.state.kind === 'failed' && this.state.recovery === 'refresh') await this.run(true);
+    if (this.state.kind === 'more' || (this.state.kind === 'failed' && this.state.recovery === 'refresh'))
+      await this.run(true);
   };
 
   private async run(refresh: boolean) {
@@ -194,9 +198,21 @@ export class HostedImportVisit {
         this.update({ kind: 'preparing', ...progress() });
         const saved = refresh ? intent.pending?.target : undefined;
         const resume = saved && 'documentId' in saved ? saved : null;
-        const destination = await transport.destination(resume ? { ...this.address, resume } : this.address, signal);
+        const page = intent.pending?.page ?? null;
+        const destination = await transport.destination(
+          resume ? { ...this.address, resume: { target: resume, page } } : this.address,
+          signal,
+        );
         if (!current()) return;
-        if (!destination.ok) return fail(destination.error);
+        if (!destination.ok) {
+          if (destination.error.kind === 'stale' && intent.pending) delete intent.pending.page;
+          return fail(destination.error);
+        }
+        const { headRevisionId, nextCursor } = destination.value;
+        if (page && page.headRevisionId !== headRevisionId) {
+          if (intent.pending) delete intent.pending.page;
+          return fail({ kind: 'stale', message: 'The Book changed while checking the outline.' });
+        }
         if ((destination.value.placeId === null) !== (this.options.owner.item.threadId === null)) return this.dispose();
         if (!refresh && destination.value.headRevisionId !== intent.head)
           return fail({ kind: 'stale', message: 'This Book changed. Review the current draft before continuing.' });
@@ -209,8 +225,13 @@ export class HostedImportVisit {
             return fail({ kind: 'invalid', message: 'Review the chapter already in the outline.' });
           intent.next += 1;
           delete intent.pending;
+        } else if (nextCursor !== undefined) {
+          if (!resume || !intent.pending || !nextCursor || nextCursor === page?.cursor) return this.dispose();
+          intent.pending.page = { headRevisionId, cursor: nextCursor };
+          return this.update({ kind: 'more', ...progress() });
         } else if (refresh && intent.pending) {
-          // Only a definitive append precondition failure can retire the old placement key.
+          // The full refreshed outline has no matching pin. Keep the already saved chapter.
+          delete intent.pending.page;
           delete intent.pending.placement;
         }
         refresh = false;

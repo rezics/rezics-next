@@ -18,9 +18,11 @@ confirmed placements. A new visit can reopen saved chapters through **Chapter dr
 for a new import creates new chapters, even if some titles match.
 
 If the outline changed after saving an original chapter, **Continue from current draft** checks the new
-outline for that document. An existing root placement with the reviewed revision, digest and title counts
-once. An unplaced draft keeps its saved revision and gets a new placement request. A conflicting placement
-or an incomplete read stops the import for review. Equal titles on different documents remain distinct.
+outline for that document, one page of up to 20 entries per request. Choose **Next outline page** to
+continue checking the same outline revision. If the draft changes again, restart the check from the new
+head. An existing root placement with the reviewed revision, digest and title counts once. Only reaching
+the end without a match allows Studio to append the saved revision. A conflicting placement or a withheld
+chapter stops the import for review. Equal titles on different documents remain distinct.
 
 Import leaves publication and reuse consent unchanged. Review the draft and select exact revisions separately
 when preparing a release.

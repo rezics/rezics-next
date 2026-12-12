@@ -302,6 +302,7 @@
   "arc_history_check_reader": "독자 열람 권한 확인",
   "arc_history_checking": "공개 버전을 확인하는 중…",
   "arc_history_reader_unconfirmed": "독자의 열람 권한을 확인할 수 없습니다. 책 기록을 새로 고치거나 다시 시도하세요.",
+  "arc_import_outline_more": "목차에 확인할 항목이 더 있습니다. 다음 페이지를 확인해 계속하세요. 저장한 장이 목차 전체에 없을 때만 Studio에서 해당 장을 추가합니다.",
   "arc_point_publish_manuscript": "확인하면 이 장의 해당 버전과 연결된 모든 언어판이 공개됩니다.",
   "arc_point_renew_consent": "이 버전을 이 책에 사용할 권한 갱신",
   "arc_point_replace_help": "교체해도 공개된 장의 제목, 상위 항목, 순서는 유지됩니다. 초안에 고정한 본문, 기본 언어, 연결된 모든 언어판이 적용됩니다.",

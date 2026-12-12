@@ -100,7 +100,23 @@ async function currentDestination(
 
 const readDestination = createServerFn({ method: 'GET' })
   .validator((input: unknown) =>
-    v.parse(v.strictObject({ ...address, resume: v.exactOptional(hostedDocumentTarget) }), input),
+    v.parse(
+      v.strictObject({
+        ...address,
+        resume: v.exactOptional(
+          v.strictObject({
+            target: hostedDocumentTarget,
+            page: v.nullable(
+              v.strictObject({
+                headRevisionId: hostedId,
+                cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)),
+              }),
+            ),
+          }),
+        ),
+      }),
+      input,
+    ),
   )
   .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> => {
     try {
