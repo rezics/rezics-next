@@ -1,3 +1,5 @@
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import { installRealmMember } from './support/native-board-host.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import canonicalize from 'canonicalize';
 import { createHash, randomUUID } from 'node:crypto';
@@ -7,7 +9,7 @@ import { threadTarget } from '../../src/content/commands.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import {
   call,
-  createGlobalBoard,
+  createDiscussionPlace,
   createReply,
   createThreadAtomicityWorld,
   documentBytes,
@@ -65,7 +67,15 @@ test('rejected openings roll back content and author grants; the key remains reu
   const { system, kernel, board } = world;
   const author = system.actors.author;
   const body = fromPlainText('Complete opening');
-  const input = { boardId: board.id, title: 'Retry', visibility: 'published', body, licence: 'MIT', subjectIds: [] };
+  const input = {
+    placeId: board.placeId,
+    kind: 'discussion',
+    title: 'Retry',
+    visibility: 'published',
+    body,
+    licence: 'MIT',
+    subjectIds: [],
+  };
   for (const failure of ['document', 'media']) {
     const key = randomUUID();
     const target = threadTarget(system.routeKey, author.actor.accountId, key);
@@ -75,12 +85,44 @@ test('rejected openings roll back content and author grants; the key remains reu
     const rejected = await create({ ...input, ...invalid });
     expect(rejected.response.status).toBe(failure === 'document' ? 400 : 409);
     expect(await atomicSnapshot(target.id, [], key)).toEqual(before);
+    const postingState = async (command?: Buffer) =>
+      system.database.pool.query<{
+        command_key: Buffer;
+        request_digest: Buffer;
+        generation: string;
+        permit: string;
+        ticket: string;
+      }>(
+        `SELECT p.command_key, p.request_digest, p.generation::text, p.state AS permit, t.state AS ticket
+       FROM content.publication_slow_permit p
+       JOIN content.publication_slow_ticket t ON t.route=p.thread_route AND t.command_key=p.command_key
+         AND t.generation=p.generation AND t.request_digest=p.request_digest
+       WHERE p.route=$1 AND p.board_id=$2 AND p.thread_route=$3 AND p.command_kind='content.thread.create'
+         AND (($4::bytea IS NULL AND p.state='cancelled') OR p.command_key=$4)`,
+        [board.route, board.id, target.route, command ?? null],
+      );
+    const cancelled = failure === 'media' ? (await postingState()).rows : [];
+    if (failure === 'media') {
+      expect(cancelled).toHaveLength(1);
+      expect(cancelled[0]).toMatchObject({ permit: 'cancelled', ticket: 'cancelled' });
+    }
     const committed = await create(input);
     expect(committed.response.status).toBe(201);
     expect(committed.body.thread.id).toBe(target.id);
     const { firstPost } = committed.body.thread;
     expect((await revisionRow(firstPost.id, firstPost.revisionId)).licence).toBe('MIT');
+    if (cancelled[0]) {
+      const { rows } = await postingState(cancelled[0].command_key);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ permit: 'complete', ticket: 'committed' });
+      expect(BigInt(rows[0]!.generation)).toBeGreaterThan(BigInt(cancelled[0].generation));
+      expect(rows[0]!.request_digest).not.toEqual(cancelled[0].request_digest);
+    }
     const beforeReplay = await atomicSnapshot(target.id, [], key);
+    const conflict = await create({ ...input, title: 'Changed after commit' });
+    expect(conflict.response.status).toBe(422);
+    expect(conflict.body).toMatchObject({ code: 'idempotency_conflict' });
+    expect(await atomicSnapshot(target.id, [], key)).toEqual(beforeReplay);
     const replay = await create(input);
     expect(replay.response.status).toBe(201);
     expect(replay.body.thread).toEqual(committed.body.thread);
@@ -327,7 +369,7 @@ async function invalidMediaRollbacksAndPositiveControl(): Promise<void> {
 }
 
 async function concurrentRevisionRace(): Promise<void> {
-  const { system, kernel, conceptId, thread } = world;
+  const { system, kernel, conceptId, thread, board } = world;
   const racePost = await createReply(system, kernel, system.actors.author, thread, {
     body: fromPlainText('Initial race post'),
     licence: 'MIT',
@@ -335,6 +377,10 @@ async function concurrentRevisionRace(): Promise<void> {
     parentId: thread.firstPost.id,
   });
   const storage = createMediaStorage();
+  // Exempt only this race from the single active posting permit. Both requests
+  // must reach the revision precondition under the same authenticated author.
+  const place = { id: board.placeId, route: routeOf(board.placeId)! };
+  await fixtureGrant(system, place, system.actors.author.actor.accountId, ['moderation:takedown']);
   try {
     const firstMedia = await reserveAvailableImage(
       system,
@@ -463,12 +509,13 @@ async function concurrentRevisionRace(): Promise<void> {
     expect(replay.response.headers.get(SESSION_HEADER)).toBe(winner.response.headers.get(SESSION_HEADER));
     expect(await atomicSnapshot(racePost.id, [firstMedia.id, secondMedia.id], winningKey)).toEqual(beforeReplay);
   } finally {
+    await revokeFixtureGrant(system, place, system.actors.author.actor.accountId, ['moderation:takedown']);
     storage.close();
   }
 }
 
 async function nativeDenialsAndControl(): Promise<void> {
-  const { system, kernel, governance, conceptId, reply, board } = world;
+  const { system, kernel, conceptId, reply, board } = world;
   const publicHead = await currentPost(reply.id);
   const deniedBody = {
     body: fromPlainText('A well-formed denied edit with 正しい文書構造.'),
@@ -532,13 +579,14 @@ async function nativeDenialsAndControl(): Promise<void> {
   });
   expect(protectedConceptResult.response.status).toBe(201);
   const protectedConceptId = protectedConceptResult.body.subject.id;
-  const protectedBoard = await createGlobalBoard(system, kernel, governance, system.actors.other, protectedConceptId, {
+  const protectedBoard = await createDiscussionPlace(system, kernel, system.actors.other, {
     title: `Protected parent ${randomUUID()}`,
     visibility: 'protected',
   });
   const authorId = system.actors.author.actor.accountId;
-  const protectedResource = { route: protectedBoard.route, id: protectedBoard.id };
-  await fixtureGrant(system, protectedResource, authorId, ['board:read', 'thread:create']);
+  const protectedResource = { route: protectedBoard.route, id: protectedBoard.placeId };
+  await installRealmMember(system.database.pool, protectedBoard.placeId, authorId);
+  await fixtureGrant(system, protectedResource, authorId, ['realm:read', 'thread:create']);
   const protectedThreadKey = randomUUID();
   const protectedTarget = await call<ThreadResponse>(
     kernel,
@@ -550,14 +598,20 @@ async function nativeDenialsAndControl(): Promise<void> {
       body: fromPlainText('Protected board opening post'),
       licence: 'MIT',
       subjectIds: [protectedConceptId],
-      boardId: protectedBoard.id,
+      placeId: protectedBoard.placeId,
+      kind: 'discussion',
       visibility: 'published',
     },
     protectedThreadKey,
   );
   expect(protectedTarget.response.status).toBe(201);
   const protectedPost = protectedTarget.body.thread.firstPost;
-  await revokeFixtureGrant(system, protectedResource, authorId, ['board:read']);
+  await revokeFixtureGrant(system, protectedResource, authorId, ['realm:read']);
+  const left = await system.database.pool.query(
+    `UPDATE community.realm_member SET valid=tstzrange(lower(valid),statement_timestamp(),'[)') WHERE route=$1 AND realm_id=$2 AND account_id=$3 AND upper_inf(valid)`,
+    [protectedResource.route, protectedResource.id, authorId],
+  );
+  expect(left.rowCount).toBe(1);
 
   const parentKey = randomUUID();
   const parentBefore = await atomicSnapshot(protectedPost.id, [], parentKey);
@@ -648,8 +702,12 @@ async function atomicSnapshot(postId: string, mediaIds: readonly string[], idemp
       system.database.pool.query(
         `SELECT principal_kind,principal_id::text,command_kind,idempotency_key,epoch,position::text,transaction_id::text
        FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-         AND command_kind='content.post.revise' AND idempotency_key=$3`,
-        [partition, authorId, idempotencyKey],
+         AND command_kind='content.post.revise' AND idempotency_key=ANY($3::text[])`,
+        [
+          partition,
+          authorId,
+          nativeReceiptKeyCandidates(system.database.pool, 'content.post.revise', authorId, idempotencyKey),
+        ],
       ),
       system.database.pool.query(
         `SELECT principal_kind,principal_id::text,command_kind,idempotency_key,epoch,position::text,transaction_id::text
@@ -698,8 +756,17 @@ async function receiptFor(postId: string, idempotencyKey: string) {
   const result = await world.system.database.pool.query<{ position: string; transaction_id: string }>(
     `SELECT position::text,transaction_id::text FROM core.receipt
      WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-       AND command_kind='content.post.revise' AND idempotency_key=$3`,
-    [partitionOf(routeOf(postId)!), world.system.actors.author.actor.accountId, idempotencyKey],
+       AND command_kind='content.post.revise' AND idempotency_key=ANY($3::text[])`,
+    [
+      partitionOf(routeOf(postId)!),
+      world.system.actors.author.actor.accountId,
+      nativeReceiptKeyCandidates(
+        world.system.database.pool,
+        'content.post.revise',
+        world.system.actors.author.actor.accountId,
+        idempotencyKey,
+      ),
+    ],
   );
   return result.rows[0] ?? null;
 }
