@@ -11337,6 +11337,7 @@
   "relation_public_invalid": "Dieser Link zu den Beziehungen ist ungültig oder steht im Konflikt mit einer anderen Auswahl. Kehre zum öffentlichen Eintrag zurück und öffne Beziehungen erneut.",
   "relation_public_return": "Zum öffentlichen Eintrag zurückkehren",
   "relation_public_unsupported": "Der Global-Beziehungseditor unterstützt diesen Kontext oder Realm nicht.",
+  "relation_purchase_url_hint": "Gib eine vollständige HTTPS-Produkt-URL mit höchstens 1.500 Zeichen ohne Leerzeichen oder Anmeldedaten ein.",
   "relation_qualifier": "Qualifikator",
   "relation_rank": "Ausgewählter Rang",
   "relation_reject": "Vorschlag ablehnen",

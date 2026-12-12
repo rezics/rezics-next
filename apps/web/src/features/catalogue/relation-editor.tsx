@@ -13,7 +13,7 @@ import { RelationEditorNavigation } from './relation-editor-navigation';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { EntityPicker, type EntityPickerSubject, type EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -21,6 +21,7 @@ import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionGuideLink } from './definition-guide-view';
+import { purchaseDestination } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { candidateContext, type Candidate, type CandidateFailure } from '../../subject/candidates';
 import {
@@ -449,9 +450,20 @@ function RelationEditorLive({
   useLayoutEffect(() => {
     if (createdRelatedWork && draft.value.type === 'somevalue') chooseRelatedWork.current?.focus();
   }, [createdRelatedWork, draft.value.type]);
+  const listingQualifiers =
+    draft.property.id === 'rezics:distributedOn' ? new Set(draft.qualifiers.map((part) => part.property.id)) : undefined;
+  const invalidListing =
+    !!listingQualifiers &&
+    (listingQualifiers.size !== draft.qualifiers.length ||
+      draft.qualifiers.some(
+        (part) =>
+          part.property.id === 'rezics:purchaseUrl' &&
+          (part.value.type !== 'value' || !purchaseDestination(part.value.content)),
+      ));
   const qualifierAvailable = (definition: RelationQualifier) =>
     ['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) &&
     draft.qualifiers.length < 16 &&
+    !listingQualifiers?.has(definition.id) &&
     (!composition ||
       (composition.qualifiersEditable && definition.id !== field?.slotKey) ||
       (composition.positionEditable &&
@@ -1157,7 +1169,7 @@ function RelationEditorLive({
   }
   async function prepareProposal() {
     const address = draftSlot();
-    if (!relationDraftWithinBounds(draft)) {
+    if (invalidListing || !relationDraftWithinBounds(draft)) {
       setTargetFailure('invalid');
       return;
     }
@@ -1746,6 +1758,11 @@ function RelationEditorLive({
                                       snak={snak}
                                       index={identity}
                                       label={name(snak.property.id)}
+                                      purchaseUrlHint={
+                                        listingQualifiers && snak.property.id === 'rezics:purchaseUrl'
+                                          ? m.relation_purchase_url_hint({}, options)
+                                          : undefined
+                                      }
                                       scope={formId}
                                       search={search}
                                       target={target}
@@ -1912,6 +1929,7 @@ function RelationEditorLive({
                           <Button
                             disabled={
                               !draftSlot() ||
+                              invalidListing ||
                               (!draft.references.length && !(field.disclosure === 'sourceOrConsent' && ownConsent)) ||
                               proposed ||
                               !hasOperation('propose')
@@ -2281,6 +2299,7 @@ function QualifierInput({
   snak,
   index,
   label,
+  purchaseUrlHint,
   scope,
   search,
   target,
@@ -2292,6 +2311,7 @@ function QualifierInput({
   snak: Snak;
   index: number;
   label: string;
+  purchaseUrlHint?: string | undefined;
   scope?: string | undefined;
   search: EntityPickerSearch;
   target: (value: unknown) => EntityPickerSubject[];
@@ -2324,11 +2344,16 @@ function QualifierInput({
       <FieldLabel htmlFor={controlId}>{label}</FieldLabel>
       <Input
         id={controlId}
+        type={purchaseUrlHint ? 'url' : undefined}
+        placeholder={purchaseUrlHint ? 'https://…' : undefined}
+        aria-invalid={purchaseUrlHint && !purchaseDestination(value) ? true : undefined}
+        aria-describedby={purchaseUrlHint ? `${controlId}-hint` : undefined}
         disabled={disabled}
         value={typeof value === 'string' ? value : ''}
         readOnly={typeof value !== 'string'}
         onChange={(event) => onChange({ type: 'value', content: event.target.value })}
       />
+      {purchaseUrlHint && <FieldDescription id={`${controlId}-hint`}>{purchaseUrlHint}</FieldDescription>}
     </Field>
   );
 }

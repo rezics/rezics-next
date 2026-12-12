@@ -11337,6 +11337,7 @@
   "relation_public_invalid": "Este enlace de relaciones no es válido o entra en conflicto con otra opción. Vuelve al tema público y abre Relaciones de nuevo.",
   "relation_public_return": "Volver al tema público",
   "relation_public_unsupported": "El editor de relaciones Global no admite este Context ni este Realm.",
+  "relation_purchase_url_hint": "Escribe la URL HTTPS completa del producto con un máximo de 1500 caracteres, sin espacios ni credenciales.",
   "relation_qualifier": "Calificador",
   "relation_rank": "Rango seleccionado",
   "relation_reject": "Rechazar sugerencia",

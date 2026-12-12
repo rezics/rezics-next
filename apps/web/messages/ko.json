@@ -11337,6 +11337,7 @@
   "relation_public_invalid": "이 관계 링크는 올바르지 않거나 다른 선택과 충돌합니다. 공개 주제로 돌아간 뒤 관계를 다시 여세요.",
   "relation_public_return": "공개 주제로 돌아가기",
   "relation_public_unsupported": "전역 관계 편집기는 이 컨텍스트나 Realm을 지원하지 않습니다.",
+  "relation_purchase_url_hint": "공백이나 로그인 정보 없이 전체 상품 HTTPS URL을 1,500자 이내로 입력하세요.",
   "relation_qualifier": "한정자",
   "relation_rank": "선택 순위",
   "relation_reject": "제안 거절",
