@@ -3,6 +3,7 @@ import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import readEndpoints from '../../src/content/read-first-erasure-post.sql';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId } from '../../src/route/route.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
@@ -80,19 +81,25 @@ test('A currently readable thread supplies native acting-author erasure admissio
       expect(unavailable.value).not.toHaveProperty('authorErasure');
       expect(unavailable.value).not.toHaveProperty('thread');
       expect((await f.call('GET', path)).response.status).toBe(200);
-      // Pause admission after its actual prefix seek, then revoke the containing
-      // board through the native command before final disclosure.
+      const realmId = anonymous.value!.thread.placeId as string;
+      const realm = `/v1/realms/${realmId}`;
+      const lifecycle = await f.call('GET', `${realm}/lifecycle`, { bearer: f.author.bearer });
+      expect(lifecycle.response.status).toBe(200);
+      const { headRevisionId, version } = lifecycle.value!.container;
+      // Remove the containing Realm after the actual prefix seek and before final disclosure.
       const barrier = observer.hold({ statement: readEndpoints.sql }, 'after');
       const reading = f.call('GET', path, { bearer: f.author.bearer });
       try {
         await barrier.entered;
-        const boardId = anonymous.value!.thread.boardId as string;
-        await f.command(
-          `/v1/audiences/${boardId}:takeDown`,
-          { reason: 'Current containing board is hidden' },
-          f.governance,
+        const removed = await f.command(
+          `${realm}/removal`,
+          { expectedVersion: version, reason: 'Hide the containing Realm' },
+          f.author,
           200,
+          'POST',
+          { 'if-match': JSON.stringify(headRevisionId) },
         );
+        expect(removed.container).toMatchObject({ id: realmId, state: 'removed' });
       } finally {
         barrier.release();
       }
@@ -192,7 +199,9 @@ test('author erasure read admission keeps actual statements and rows constant at
       { post_id: endpoints.rows[0]!.post_id, upper_post_id: endpoints.rows[1]!.post_id },
     ]);
   } finally {
-    await db?.close();
-    await f.close();
+    await closeDatabaseResources(
+      () => db?.close(),
+      () => f.close(),
+    );
   }
 }, 120_000);
