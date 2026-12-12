@@ -541,6 +541,29 @@ test('acknowledgement survives failed readback; explicit refresh never resends t
   }
 });
 
+test('a denied goal readback keeps the receipt without offering another read or write', async () => {
+  const native = nativeApi();
+  let reads = 0;
+  const page = await mountPage({
+    read: async (year) => (++reads === 1 ? native.api.read(year) : { state: 'denied' as const }),
+    write: native.api.write,
+  });
+  try {
+    await click(page.container, m.library_yearly_goal_edit());
+    await setTargetInput(page.container, '8');
+    await submitTarget(page.container);
+    expect(page.container.textContent).toContain(m.library_yearly_goal_saved());
+    expect(page.container.textContent).toContain(m.ctxw_denied());
+    expect(page.container.textContent).not.toContain(m.library_yearly_goal_refresh());
+    expect(page.container.textContent).not.toContain(m.library_yearly_goal_edit());
+    expect(page.container.textContent).not.toContain(m.library_yearly_goal_retry_exact());
+    expect(native.calls).toHaveLength(1);
+    expect(reads).toBe(2);
+  } finally {
+    await page.dispose();
+  }
+});
+
 test('source, locale and same-account reader replacement retire drafts and late write acknowledgements', async () => {
   const writing = deferred<YearlyGoalWriteResult>();
   let oldReads = 0;

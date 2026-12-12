@@ -232,6 +232,10 @@ function YearlyGoalScreen({
     if (generation.current !== current || !live()) return;
     inFlight.current = false;
     setLoaded(result);
+    if (result.state === 'denied' || result.state === 'retired') {
+      setOperation(null);
+      return;
+    }
     setOperation(
       result.state === 'ready'
         ? purpose === 'conflict' || mode !== 'view'
@@ -267,7 +271,7 @@ function YearlyGoalScreen({
       if (generation.current !== current || !live()) return;
       inFlight.current = false;
       setLoaded(readback);
-      setOperation(readback.state === 'ready' ? null : 'unavailable');
+      setOperation(readback.state === 'unavailable' ? 'unavailable' : null);
       return;
     }
     inFlight.current = false;

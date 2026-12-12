@@ -117,6 +117,7 @@ export function PrivateDiaryPage({
     authorizedLoad?.diary.kind === 'denied' || authorizedLoad?.diary.kind === 'closed'
       ? authorizedLoad.diary.kind
       : null;
+  const periodRead = address.year === undefined ? authorizedLoad?.summary : yearSummary;
   const pageUnavailable = authorizedLoad?.diary.kind === 'unavailable' || authorizedLoad?.diary.kind === 'conflict';
   const admitted = authenticated && !retired && authorizedLoad?.diary.kind === 'ready' && page !== null && currentPage;
   const activeCloseRetry = closeRetry?.source === sourceKey ? closeRetry : null;
@@ -448,7 +449,7 @@ export function PrivateDiaryPage({
                   {m.library_diary_restart()}
                 </Link>
               </section>
-            ) : pageRefusal ? (
+            ) : pageRefusal && (!routeNavigationAvailable || pageRefusal !== periodRead?.kind) ? (
               <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
                 {pageRefusal === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}
               </p>

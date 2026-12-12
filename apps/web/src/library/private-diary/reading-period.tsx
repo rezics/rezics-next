@@ -23,7 +23,7 @@ function SummaryReading({
         {Object.values(presentation.counts).map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            <dd className="break-all text-xl font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
