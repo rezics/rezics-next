@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "已發布，但公開頁面沒有確認兩個識別碼。請重新整理以查看目前的事實。",
   "platform_closed_heading": "尚未開放",
   "platform_closed_message": "REZICS 的這個部分尚未開放。",
+  "post_author_follow_options": "@{handle} 的追蹤選項",
   "post_history_author_concealed": "部分目前的作者詳細資料不予公開。",
   "post_history_board": "討論區",
   "post_history_citation_identity": "已記錄的問題／版本",

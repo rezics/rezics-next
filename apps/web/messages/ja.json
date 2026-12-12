@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "公開されましたが、公開ページでは両方の識別子を確認できません。更新して、現在の事実を見てください。",
   "platform_closed_heading": "まだ公開されていません",
   "platform_closed_message": "REZICSのこの部分は、まだ公開されていません。",
+  "post_author_follow_options": "@{handle} のフォロー設定",
   "post_history_author_concealed": "現在の作者情報の一部は非公開です。",
   "post_history_board": "掲示板",
   "post_history_citation_identity": "記録された質問 / 版",

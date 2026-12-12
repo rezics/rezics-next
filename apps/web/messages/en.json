@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "Published, but the public pages do not confirm both identifiers. Refresh to see the current facts.",
   "platform_closed_heading": "Not open yet",
   "platform_closed_message": "This part of REZICS is not open yet.",
+  "post_author_follow_options": "Follow options for @{handle}",
   "post_history_author_concealed": "Some current author details are withheld.",
   "post_history_board": "Board",
   "post_history_citation_identity": "Recorded question / revision",

@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "Veröffentlicht, aber die öffentlichen Seiten bestätigen beide Kennungen nicht. Aktualisiere, um die aktuellen Fakten zu sehen.",
   "platform_closed_heading": "Noch nicht geöffnet",
   "platform_closed_message": "Dieser Teil von REZICS ist noch nicht geöffnet.",
+  "post_author_follow_options": "Folgeoptionen für @{handle}",
   "post_history_author_concealed": "Einige aktuelle Autorenangaben werden zurückgehalten.",
   "post_history_board": "Forum",
   "post_history_citation_identity": "Erfasste Frage / Fassung",

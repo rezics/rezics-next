@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "已发布，但公开页面并未同时确认两个标识。请刷新以查看当前事实。",
   "platform_closed_heading": "尚未开放",
   "platform_closed_message": "REZICS 的这部分尚未开放。",
+  "post_author_follow_options": "@{handle} 的关注选项",
   "post_history_author_concealed": "部分当前作者详情不予公开。",
   "post_history_board": "讨论区",
   "post_history_citation_identity": "已记录的问题 / 修订",

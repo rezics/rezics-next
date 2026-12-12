@@ -10369,6 +10369,7 @@
   "person_review_unconfirmed": "게시되었지만 공개 페이지에서 두 식별자가 모두 확인되지는 않습니다. 새로고침하면 현재 사실을 볼 수 있습니다.",
   "platform_closed_heading": "아직 공개되지 않았습니다",
   "platform_closed_message": "REZICS의 이 부분은 아직 공개되지 않았습니다.",
+  "post_author_follow_options": "@{handle} 팔로우 설정",
   "post_history_author_concealed": "현재 작성자 정보 중 일부는 제공되지 않습니다.",
   "post_history_board": "게시판",
   "post_history_citation_identity": "기록된 질문 / 버전",
