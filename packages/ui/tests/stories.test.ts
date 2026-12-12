@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { test } from 'bun:test';
+import { join } from 'node:path';
+import { checkStories } from '../scripts/check-stories.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -114,67 +114,14 @@ const primitives = [
   'trace',
 ].map((name) => `src/components/shadcn-${name}.stories.tsx`);
 
-type StoryResult = {
-  name: string;
-  assertionResults: { status: string; title: string; failureMessages: string[] }[];
-};
-
-async function runStories(files: string[], probe = false) {
-  const temp = join(root, '../../.temp');
-  mkdirSync(temp, { recursive: true });
-  const directory = mkdtempSync(join(temp, 'ui-stories-'));
-  const report = join(directory, 'stories.json');
-  try {
-    const child = Bun.spawn(['bun', 'x', 'vitest', 'run', ...files, '--reporter=json', `--outputFile=${report}`], {
-      cwd: root,
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: { ...process.env, CI: '1', REZICS_UI_ACCESSIBILITY_PROBE: probe ? '1' : '0' },
-    });
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    const diagnostics = `${stdout.slice(-3000)}\n${stderr.slice(-5000)}`;
-    expect(existsSync(report), diagnostics).toBe(true);
-    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as { testResults: StoryResult[] };
-    const covered = new Set(
-      testResults.filter((file) => file.assertionResults.length).map((file) => resolve(root, file.name)),
-    );
-    expect(files.filter((file) => !covered.has(resolve(root, file))), diagnostics).toEqual([]);
-    const failures = testResults.flatMap((file) =>
-      file.assertionResults
-        .filter(({ status }) => status !== 'passed')
-        .map(({ title, status, failureMessages }) => ({
-          file: file.name,
-          title,
-          status,
-          detail: failureMessages.join('\n').slice(0, 2000),
-        })),
-    );
-    if (probe) {
-      expect(code, diagnostics).toBe(1);
-      expect(failures).toHaveLength(1);
-      expect(failures[0]!.status).toBe('failed');
-      expect(failures[0]!.detail).toMatch(/button-name|Buttons must have discernible text/i);
-    } else {
-      expect(failures).toEqual([]);
-      expect(code, diagnostics).toBe(0);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-test('component stories pass interactions and accessibility checks', () => runStories(compositions), 1_800_000);
+test('component stories pass interactions and accessibility checks', () => checkStories(root, compositions), 1_800_000);
 test(
   'shadcn stories pass interactions and accessibility checks',
-  () => runStories([...primitives, 'src/shadcn-drawer.stories.tsx']),
+  () => checkStories(root, [...primitives, 'src/shadcn-drawer.stories.tsx']),
   1_800_000,
 );
 test(
   'accessibility checks reject an unnamed button',
-  () => runStories(['tests/fixtures/accessibility-probe.stories.tsx'], true),
+  () => checkStories(root, ['tests/fixtures/accessibility-probe.stories.tsx'], true),
   300_000,
 );

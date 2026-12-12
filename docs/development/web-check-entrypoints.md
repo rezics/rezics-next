@@ -333,30 +333,4 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/worker-persistence-isolation.test.ts`        | 29, 40, 168, 214, 466                                   | vite-dev-preview                   |
 | `apps/web/tests/zone-shell.test.ts`                          | 27, 47, 71                                              | vite-dev-preview                   |
 | `packages/ui/tests/consumer-types.test.ts`                   | 36                                                      | inspect                            |
-| `packages/ui/tests/content-actions.test.ts`                  | 14                                                      | vitest-indirect                    |
-| `packages/ui/tests/cover-card.test.ts`                       | 54                                                      | vitest-indirect                    |
-| `packages/ui/tests/cover-status.test.ts`                     | 71                                                      | vitest-indirect                    |
-| `packages/ui/tests/cover.test.ts`                            | 80                                                      | vitest-indirect                    |
-| `packages/editor/tests/document-body.test.ts`                    | 18                                                      | vitest-indirect                    |
-| `packages/editor/tests/document-spoiler.test.ts`                 | 14                                                      | vitest-indirect                    |
-| `packages/editor/tests/editor-images.test.ts`                    | 14                                                      | vitest-indirect                    |
-| `packages/editor/tests/editor-mention.test.ts`                   | 84                                                      | vitest-indirect                    |
-| `packages/editor/tests/editor-menus.test.ts`                     | 14                                                      | vitest-indirect                    |
-| `packages/editor/tests/editor-slash-menu.test.ts`                | 14                                                      | vitest-indirect                    |
-| `packages/editor/tests/editor-touch-bar.test.ts`                 | 14                                                      | vitest-indirect                    |
-| `packages/ui/tests/entity-picker.test.ts`                    | 35                                                      | vitest-indirect                    |
-| `packages/ui/tests/foundation.test.ts`                       | 158                                                     | vitest-indirect                    |
-| `packages/ui/tests/media-image.test.ts`                      | 14                                                      | vitest-indirect                    |
-| `packages/ui/tests/rating.test.ts`                           | 21                                                      | vitest-indirect                    |
-| `packages/ui/tests/reactions.test.ts`                        | 14                                                      | vitest-indirect                    |
-| `packages/editor/tests/rich-text-editor.test.ts`                 | 14                                                      | vitest-indirect                    |
-| `packages/ui/tests/shadcn-base.test.ts`                      | 361                                                     | vitest-indirect                    |
-| `packages/ui/tests/shadcn-stories-a-c.test.ts`               | 41                                                      | vitest-indirect                    |
-| `packages/ui/tests/shadcn-stories-d-m.test.ts`               | 38                                                      | vitest-indirect                    |
-| `packages/ui/tests/shadcn-stories-n-z.test.ts`               | 47                                                      | vitest-indirect                    |
-| `packages/ui/tests/shelf-selection-menu.test.ts`             | 15                                                      | vitest-indirect                    |
-| `packages/ui/tests/shelf-toolbar.test.ts`                    | 92                                                      | vitest-indirect                    |
-| `packages/ui/tests/story-waits.test.ts`                      | 16                                                      | vitest-indirect                    |
-| `packages/ui/tests/toast-composition.test.tsx`               | 46                                                      | vitest-indirect                    |
-| `packages/ui/tests/tombstone.test.ts`                        | 106                                                     | vitest-indirect                    |
-| `packages/ui/tests/withheld.test.ts`                         | 94                                                      | vitest-indirect                    |
+| `packages/ui/scripts/check-stories.ts`                       | Shared by the UI and Editor story selections           | vitest-indirect                    |

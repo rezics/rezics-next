@@ -11,6 +11,11 @@ UI exposes `/mcp` and `/manifests/components.json` on its own dev server, using 
 configuration as Web. Discover canonical component and story IDs with the installed documentation tools after the
 index and manifest are ready. Set Web's `STORYBOOK_UI_URL` to this UI server's origin when composing both catalogues.
 
+[UI browser checks](tests/stories.test.ts) group shared components and shadcn primitives separately. The
+[Editor selection](../editor/tests/editor-stories.test.ts) uses the same runner in the Editor package. Each selected
+file must have passing results. An isolated unnamed-button fixture must fail its accessibility check.
+Add interactions to the relevant story and extend the selection when a new file owns that behavior.
+
 Tests run in a private network namespace that holds only loopback, so changes to the host's network interfaces cannot interrupt browser requests. Run one test file with `bun run test <file>` to use the same isolation. Run `bun run test:stories:slow-frames` after changing a story or an editor or overlay component: it delays every animation frame by 400 ms, which reproduces the failures a loaded host causes.
 
 The logo red (`--brand`) marks identity and never colors text or controls. Colored text and actions use the official Neutral `--primary`. Source Serif 4 sets the cover placeholder's title and Work titles marked inside documents; titles in rows, cards and page headings use Manrope. Fonts are self-hosted, with locale CJK fallbacks, and theme selection belongs on `<html>` without a script: `.dark` or `.light` is explicit, and no class follows the system preference. Mark the logo with `fill-brand` or `stroke-brand`, never `text-brand`.
