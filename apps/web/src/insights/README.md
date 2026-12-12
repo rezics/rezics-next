@@ -7,11 +7,24 @@ They store no new events, audience measurements, draft activity, progress or vis
 
 ## Decisions and coverage
 
-Both addresses take `days=7` (default) or `days=28`. The server records the start of the read. The selected
-period ends at midnight UTC on that date, exclusive. The preceding period is equally long and ends at the
-selected start. Both starts are inclusive. The server projects at most 56 complete days of relevant rows.
-Changing the period reuses this observation. Refresh rereads the selected scope. The dated list opens exact
-items in the selected period. The clock and pending queue are independent of the period filter.
+Both addresses take `days=7` (default) or `days=28`. The most recent period ends at midnight UTC on the server
+observation date, exclusive. The preceding period is equally long and ends at the most recent start. Both starts
+are inclusive. The server projects at most 56 complete days of relevant rows. Changing the duration or using
+Back between durations keeps the observation and the period controls mounted. Refresh rereads the selected
+scope. The observation time and live pending queue stay independent of the date filters.
+
+Choose either date range to inspect its three measures, the other range's values and the dated records.
+Each column counts dated events. A filing and a decision can contribute two events for one case. Pending
+status never adds an event. A publication revision contributes once, including when its classification is
+unknown. Both ranges share one scale based on their busiest observed day. Patterns and text identify event
+types. A partial column shows ≥ for a lower bound or ? for an unknown value.
+
+The day controls form one keyboard stop. Arrows move by day or visible row, Home and End reach the first and
+last days, and Enter or Space selects a date without moving focus. Select it again or use All days to clear
+the filter. The list opens the exact case or publication behind each event. Selecting a day filters only the
+list. The range choice and day filter live in this visit. Changing range or duration resets the day filter.
+The workspace rail and phone menu mark the current destination. The page has one return to Realm moderation,
+the Book picker, Studio or the chosen Book, according to its scope.
 
 A measure with a continuation is a lower bound on currently disclosed records. An empty partial result displays
 Unknown. Only a terminal, successfully checked population can display zero. Coverage describes records visible to
@@ -35,7 +48,7 @@ observation. No history is inferred by differencing counts. The two native Realm
   outline read pinned to the exact catalogue, publication and source revision. A nonempty outline confirms a
   release. Only an empty terminal initial page confirms withdrawal. Other changes count toward publication
   changes and make each affected breakdown partial. `revisionId` opens the exact author outline with independently
-  checked metadata, one read-only page and a way back to the same Book and period. Withheld slots have no title
+  checked metadata, one read-only page and a way back to the same Book and duration. Withheld slots have no title
   or target. Studio owns editing. New releases and withdrawals do not relabel old immutable revisions.
 
 ## Lifetime and cost
@@ -64,7 +77,11 @@ the analytics result.
 
 Run `bun run --cwd apps/web test src/insights/activity.test.ts src/insights/native.test.ts src/insights/visit.test.ts src/insights/view.test.tsx`
 after integrating the workspace navigation host, entry points and generated routes and messages. In Storybook,
-use Studio → Insights → Operational activity at phone390 and desktop1280. Check sparse and confirmed empty
-results, both period controls, exact links, withdrawal and a withheld chapter. On the integrated routes, delay a
+use Studio → Insights → Operational activity at 390 and 1366 pixels. `ReleaseAndWithdrawal` exercises date and
+range selection by keyboard and exact revision links. `DiscussionReports` opens a decision on an older filing
+and checks that the pending queue stays independent. `SparsePendingQueue` and `OlderPublicationChanges`
+cover unknown days and unclassified revisions. These stories use illustrative observations. `RoutedPeriodSwitch`
+uses the generated route, a signed-in story session and illustrative native report responses to check focus,
+Back and read counts. Check confirmed empty results and a withheld chapter. On the integrated routes, delay a
 refresh, switch accounts, revoke access and use Back. Only an admitted current reader can see the rows, titles
 and private actions. Verify queue return, Book selection and explicit Studio and Realm workspace returns.

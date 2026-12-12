@@ -1,5 +1,5 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
@@ -40,6 +40,7 @@ export function ClassificationEditor({
   locale: string;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const fieldId = useId();
   const [assessment, setAssessment] = useState(row.own.assessment);
   const [falsePositive, setFalsePositive] = useState(row.own.falsePositive);
   const [feedback, setFeedback] = useState<ClassificationCommandResult['kind'] | null>(null);
@@ -129,16 +130,17 @@ export function ClassificationEditor({
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-3 [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal sm:[&_button:not([role=checkbox])]:min-h-9">
       {commands.departure?.(dirty, busy || feedback === 'uncertain', current, () => {
         abort.current.abort();
         commands.retire?.();
       })}
       {setAllowed ? (
-        <fieldset disabled={locked || !isCurrent()} className="space-y-3">
-          <legend>{m.subject_classification_assessment_select({}, options)}</legend>
-          <label className="grid gap-2">
-            <span>{m.subject_classification_assessment_select({}, options)}</span>
+        <fieldset disabled={locked || !isCurrent()} className="min-w-0 max-w-xl space-y-3">
+          <legend id={fieldId} className="pb-2 font-medium">
+            {m.subject_classification_assessment_select({}, options)}
+          </legend>
+          <div className="min-w-0">
             <SharedSelect.Select
               value={assessment}
               items={[
@@ -149,7 +151,11 @@ export function ClassificationEditor({
                 value !== null && current() && setAssessment(value === 'oppose' ? 'oppose' : 'support')
               }
             >
-              <SharedSelect.SelectTrigger className="w-full max-w-full">
+              <SharedSelect.SelectTrigger
+                aria-labelledby={fieldId}
+                disabled={locked || !isCurrent()}
+                className="min-h-11 w-full max-w-full sm:min-h-9"
+              >
                 <SharedSelect.SelectValue />
               </SharedSelect.SelectTrigger>
               <SharedSelect.SelectContent>
@@ -163,42 +169,36 @@ export function ClassificationEditor({
                 </SharedSelect.SelectGroup>
               </SharedSelect.SelectContent>
             </SharedSelect.Select>
-          </label>
-          <label className="flex items-center gap-2">
+          </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
             <Checkbox
               checked={falsePositive}
               onCheckedChange={(checked) => current() && setFalsePositive(checked === true)}
             />
             {m.subject_classification_assessment_lie({}, options)}
           </label>
-          <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal"
-            disabled={!dirty}
-            onClick={() => void send('PUT')}
-          >
-            {m.subject_classification_assessment_change({}, options)}
-          </Button>
-          {dirty ? (
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (current()) {
-                  setAssessment(row.own.assessment);
-                  setFalsePositive(row.own.falsePositive);
-                }
-              }}
-            >
-              {m.library_my_ratings_cancel({}, options)}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!dirty} onClick={() => void send('PUT')}>
+              {m.subject_classification_assessment_change({}, options)}
             </Button>
-          ) : null}
+            {dirty ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (current()) {
+                    setAssessment(row.own.assessment);
+                    setFalsePositive(row.own.falsePositive);
+                  }
+                }}
+              >
+                {m.library_my_ratings_cancel({}, options)}
+              </Button>
+            ) : null}
+          </div>
         </fieldset>
       ) : null}
       {clearAllowed && !locked ? (
-        <Button
-          className="h-auto min-h-7 max-w-full whitespace-normal"
-          variant="outline"
-          onClick={() => current() && setConfirm(true)}
-        >
+        <Button variant="outline" onClick={() => current() && setConfirm(true)}>
           {m.subject_classification_assessment_withdraw({}, options)}
         </Button>
       ) : null}
@@ -208,7 +208,9 @@ export function ClassificationEditor({
           aria-label={m.subject_classification_assessment_withdraw({}, options)}
           className="flex flex-wrap items-center gap-2"
         >
-          <Button onClick={() => void send('DELETE')}>{m.library_my_ratings_confirm_clear({}, options)}</Button>
+          <Button variant="destructive" onClick={() => void send('DELETE')}>
+            {m.library_my_ratings_confirm_clear({}, options)}
+          </Button>
           <Button variant="outline" onClick={() => current() && setConfirm(false)}>
             {m.library_my_ratings_cancel({}, options)}
           </Button>
@@ -256,7 +258,9 @@ export function ClassificationEditor({
       {feedback && feedback !== 'uncertain' ? (
         <Button onClick={() => current() && void refresh()}>{m.own_classifications_refresh({}, options)}</Button>
       ) : null}
-      {!setAllowed && !clearAllowed ? <p>{m.own_classifications_read_only({}, options)}</p> : null}
+      {!setAllowed && !clearAllowed && row.actions.state === 'editable' ? (
+        <p>{m.own_classifications_read_only({}, options)}</p>
+      ) : null}
     </div>
   );
 }

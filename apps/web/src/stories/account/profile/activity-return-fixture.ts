@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { isRecord } from '../../../features/pages/shared';
@@ -41,28 +42,43 @@ export function installActivityReturnFixture() {
       read.body = { posts: [first], next: activityReturnCursor };
   }
 
+  const replySource = recordedPosts.posts[1];
+  if (!replySource) throw new Error('The Activity return conversation needs a recorded reply');
   const thread = {
     ...recordedThread.thread,
+    kind: 'discussion',
+    placeId: PAGE_GLOBAL_CONTEXT,
+    visibility: 'published',
+    availability: 'available',
+    createdAt: first.createdAt,
     id: activityReturnPost.threadId,
     title: activityReturnPost.title,
     authorId: account.id,
     subjectIds: [],
     firstPost: {
       ...recordedThread.thread.firstPost,
+      visibility: 'published',
+      availability: 'available',
+      createdAt: first.createdAt,
+      revisedAt: null,
+      body: fromPlainText('Where did you read this week’s chapters?', 'text'),
       threadId: activityReturnPost.threadId,
       authorId: account.id,
       subjectIds: [],
     },
-  } as ReadingPage['thread'];
+  } satisfies ReadingPage['thread'];
   const reply = {
-    ...recordedPosts.posts[1],
+    ...replySource,
+    visibility: 'published',
+    availability: 'available',
+    revisedAt: null,
     id: activityReturnPost.id,
     threadId: activityReturnPost.threadId,
     authorId: account.id,
     createdAt: later.createdAt,
     body: fromPlainText(activityReturnPost.text, 'text'),
     subjectIds: [],
-  } as ReadingPage['replies']['items'][number];
+  } satisfies ReadingPage['replies']['items'][number];
   const author = { id: account.id, displayName: account.displayName, handle: account.handle, avatar: null };
   const threadPath = `/v1/threads/${activityReturnPost.threadId}`;
   const feedPath = `/v1/accounts/${account.id}/posts`;

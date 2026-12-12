@@ -1,5 +1,6 @@
 import type { HostCommandDeclaration, Instance } from '@rezics/launcher-contract';
-import { createRezicsLibraryReader } from '@rezics/launcher-core';
+import { createRezicsLibraryReader, syncPreferences } from '@rezics/launcher-core';
+import { developExtension } from './extension-dev';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { addAbortSignal } from 'node:stream';
@@ -28,6 +29,15 @@ const catalogUrl = process.env.REZICS_CATALOG_URL ?? 'https://api.rezics.com';
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 
 const localCommands = {
+  'dev-extension': {
+    input: 'path',
+    argument: 'manifest',
+    description: 'Watch a local extension manifest and reload reviewed capabilities.',
+  },
+  'sync-preferences': {
+    input: 'json',
+    description: 'Preview or sync preferences using a REZICS credential on standard input.',
+  },
   'read-library': { input: 'json', description: 'Read a REZICS shelf using a credential from standard input.' },
   'read-library-device': {
     input: 'json',
@@ -48,7 +58,7 @@ function describeCommand(declaration: CommandDescription) {
   const argument = declaration.argument ?? (declaration.input === 'text' ? 'value' : 'file');
   if (declaration.name === 'read-library-device') return { ...declaration, argument };
   const stdin =
-    declaration.name === 'read-library'
+    declaration.name === 'read-library' || declaration.name === 'sync-preferences'
       ? 'credential'
       : declaration.input === 'json' || declaration.input === 'json-with-base'
         ? 'json'
@@ -70,7 +80,7 @@ function usage() {
     'host --help | --commands',
     ...commands,
     'read-library-device accepts --revoke after the query file.',
-    'Use - for piped JSON in place of a JSON file. read-library reserves standard input for the credential.',
+    'Use - for piped JSON. read-library and sync-preferences reserve standard input for the credential.',
   ].join('\n');
 }
 
@@ -106,6 +116,41 @@ if (flag === '--help') {
 }
 
 async function invoke(dataDir: string, command: string, input: string, revokeDevice: boolean) {
+  if (command === 'dev-extension') {
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    try {
+      await developExtension(
+        resolve(input),
+        (request, signal) => localAutomation(dataDir, request, signal),
+        controller.signal,
+      );
+    } finally {
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+    }
+    return;
+  }
+  if (command === 'sync-preferences') {
+    if (input === '-')
+      throw new Error('Supply a sync request file. Standard input is reserved for the REZICS credential.');
+    const request = record(await readJson(resolve(input)));
+    const result = await syncPreferences(catalogUrl, request, {
+      readCredential: readToken,
+      readLocal: async () => (await localAutomation(dataDir, { command: 'read-portable-preferences' })).value,
+      applyLocal: async (patch, expected) =>
+        (
+          await localAutomation(dataDir, {
+            command: 'apply-portable-preference',
+            argument: { patch, expected },
+          })
+        ).value,
+    });
+    console.log(JSON.stringify(result));
+    return;
+  }
   if (command === 'read-library' || command === 'read-library-device') {
     await readLibrary(dataDir, input, command === 'read-library-device' ? { revoke: revokeDevice } : undefined);
     return;

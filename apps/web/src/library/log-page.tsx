@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from './disclosure-summary';
+import { fullDateTime } from '../threads/byline-time';
 import { Exposure } from '../kernel/exposure';
 import { RelativeTime } from './logs-relative-time';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -24,10 +24,12 @@ function stateLabel(state: PublishedLog['sessionState']): string {
 
 function SnapshotTime({ label, value }: { label: string; value: string }) {
   return (
-    <p>
-      <span className="font-medium">{label}: </span>
-      <RelativeTime value={value} />
-    </p>
+    <div className="min-w-0 space-y-1">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="tabular-nums">
+        <time dateTime={value}>{fullDateTime(value, getLocale())}</time>
+      </dd>
+    </div>
   );
 }
 
@@ -47,7 +49,7 @@ function PublishedLogBack({
       href={href}
       className={cn(
         buttonVariants({ variant: 'link', size: 'sm' }),
-        'h-auto min-h-6 max-w-full whitespace-normal px-0',
+        'h-auto min-h-11 max-w-full whitespace-normal px-0',
       )}
       onClick={(event) => logsReturnBackClick(event, logId, locale, sessionSubject ?? null)}
     >
@@ -451,7 +453,7 @@ export function PublishedLogPageView({
   });
 
   return (
-    <article className="max-w-4xl space-y-6 text-foreground">
+    <article className="mx-auto min-w-0 max-w-3xl space-y-6 text-foreground [overflow-wrap:anywhere]">
       <header
         ref={(node) => {
           if (presentationTargets.current === targets) targets.readingContext = node;
@@ -461,39 +463,45 @@ export function PublishedLogPageView({
         tabIndex={-1}
         className="space-y-3 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <PageHeading>{m.library_logs_page_heading()}</PageHeading>
-        <p className="max-w-prose text-muted-foreground">{m.library_logs_description()}</p>
-        <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
-        <PublishedLogBack logId={log.id} locale={locale} sessionSubject={sessionSubject} />
+        <div className="flex flex-wrap items-center justify-between gap-x-5 border-b pb-3">
+          <PageHeading className="text-xl sm:text-2xl">{m.library_logs_page_heading()}</PageHeading>
+          <PublishedLogBack logId={log.id} locale={locale} sessionSubject={sessionSubject} />
+        </div>
       </header>
       <section className="space-y-4">
-        <SubjectIdentity subject={log.subject} ratio={rowRatio([log.subject])} size="md" />
+        <div className="[&_p.font-medium]:text-2xl [&_p.font-medium]:font-semibold [&_p.font-medium]:tracking-tight">
+          <SubjectIdentity subject={log.subject} ratio={rowRatio([log.subject])} size="md" />
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           <LogContributor attribution={log.attribution} account={log.account} locale={getLocale()} />
-          <span>{stateLabel(log.sessionState)}</span>
+          <span>
+            {m.library_logs_session_state()} · {stateLabel(log.sessionState)}
+          </span>
           <RelativeTime value={log.publishedAt} />
         </div>
         {log.note ? (
-          <div className="space-y-2 border-t pt-5">
+          <div className="space-y-2 pt-2">
             <h2 className="text-sm font-medium text-muted-foreground">{m.library_logs_note()}</h2>
             <p
               dir="auto"
-              className="max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+              className="max-w-prose whitespace-pre-wrap text-base leading-relaxed sm:text-lg sm:leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
             >
               {log.note}
             </p>
           </div>
         ) : null}
       </section>
-      <details className="border-t border-border pt-3">
-        <LibraryDisclosureSummary className="text-sm">{m.library_logs_dates()}</LibraryDisclosureSummary>
-        <section aria-label={m.library_logs_dates()} className="space-y-2 border-t py-4 text-sm">
+      <section aria-label={m.library_logs_dates()} className="space-y-3 border-t pt-5">
+        <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-3">
           <SnapshotTime label={m.library_logs_started()} value={log.startedAt} />
           {log.completedAt ? <SnapshotTime label={m.library_logs_completed()} value={log.completedAt} /> : null}
           <SnapshotTime label={m.library_logs_published()} value={log.publishedAt} />
-          <p className="text-muted-foreground">{m.library_history_published_snapshot()}</p>
-        </section>
-      </details>
+        </dl>
+        <p className="max-w-prose text-sm text-muted-foreground">{m.library_history_published_snapshot()}</p>
+        {isOwner ? (
+          <p className="max-w-prose text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
+        ) : null}
+      </section>
       {deleted ? (
         <section
           ref={(node) => {
@@ -524,7 +532,7 @@ export function PublishedLogPageView({
             aria-label={m.library_logs_delete()}
             aria-busy={pending || undefined}
             tabIndex={-1}
-            className="space-y-3 rounded-xl border bg-card p-4 sm:p-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="space-y-3 border-t pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {error ? (
               <p id={deleteErrorId} role="alert" className="rounded-lg border border-border p-3">
@@ -540,7 +548,7 @@ export function PublishedLogPageView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                  className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
                   onClick={(event) => {
                     if (isCurrent('remove')) {
                       const origin = originPresentation(originating);
@@ -566,7 +574,7 @@ export function PublishedLogPageView({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    className="h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
                     disabled={pending}
                     aria-describedby={error ? deleteErrorId : undefined}
                     onClick={() => void remove()}
@@ -577,7 +585,7 @@ export function PublishedLogPageView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
                     disabled={pending}
                     onClick={() => {
                       if (isCurrent('remove')) {

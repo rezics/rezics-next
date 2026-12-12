@@ -1,4 +1,26 @@
-# Resource access recovery
+# Resource access
+
+## Review and return
+
+A resource link needs a fresh, matching read for the signed-in caller and session revision. The route reads
+again. Accept a return only for the same language and resource, either the Community section of Realm management
+or the originating Collection window. The destination checks its own admission and search. Direct visits return
+to the known resource, platform exposure for the global resource, or Accounts when scope is unavailable.
+Use ordinary routed navigation so a draft or unresolved command can still interrupt departure.
+
+Lead with resource and acting authority. The authority disclosure lists the current client's grantable actions,
+separate from a recipient's grant or an installed role's expansion. A grant is one source of access.
+Filter just the returned window by recipient, status, role or permission. Show management controls only for
+a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
+Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
+Revocation reviews the exact grant. The page cannot determine the last owner from a window of grants.
+
+The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md#who-manages-what)
+records SMF's independent moderation checks and XenForo's separate staff powers. Apply the same distinction to
+roster access, membership commands and grant review. The [2026-12-12 phone review](../../../../../ref/web/reference-structure.md#observed-pages)
+found stacked navigation pushing work off screen. Keep the return beside the scope and the filter beside
+the results. The [Community journey](../../stories/account/account-access/resource-access.stories.tsx)
+exercises a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
 
 ## Recognizable and exact identity
 
@@ -10,8 +32,7 @@ belong in labeled technical details; exact transfer operands remain inspectable 
 This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the ready resource/acting-as area and
 `owner-transfer.tsx`, with consistent stories and regressions. It consumes only the existing 20-grant/22-identity
 DTO, adds no identity lookup or I/O and preserves the explicit transfer lookup. Adapters, native/API authorization,
-session/credentials, mutations and uncertain retry retain their existing contracts. New locale keys for this
-identity presentation are confined to `access_identity_*`.
+session/credentials, mutations and uncertain retry retain their existing contracts.
 
 The [quality findings](../../../../../docs/research/quality-round3-backlog.md#resource-access-separate-recognizable-roles-from-exact-machine-identity)
 are supporting source/visual evidence with the report's capture limits; they do not establish this journey's native,

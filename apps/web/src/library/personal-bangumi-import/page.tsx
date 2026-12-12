@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
 import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
@@ -91,7 +92,9 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
   }
 
   const [inspectCancelled, setInspectCancelled] = useState(false);
-  const visibleStage = snap.stage === 'cancelled' && inspectCancelled ? 'review' : snap.stage;
+  const expired = snap.stage === 'removed' && snap.notice?.kind === 'not-found';
+  const visibleStage = expired ? 'upload' : snap.stage === 'cancelled' && inspectCancelled ? 'review' : snap.stage;
+  useLoadingFeedback(snap.busy);
   const stageFocus = useRef<StageFocusTracker>(createStageFocusTracker());
   const uploadFocus = useRef<HTMLDivElement>(null);
   const reviewFocus = useRef<HTMLDivElement>(null);
@@ -161,7 +164,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       onClickCapture={(event) => captureStageAction(event.target)}
     >
       <PageHeading>{m.library_bangumi_title()}</PageHeading>
-      <ImportJourney stage={visibleStage} />
+      <ImportJourney stage={visibleStage} allowSourceChange={!locked && !snap.uploadId} />
       {noticeText(snap.notice) ? (
         <p role="status" aria-live="polite">
           {noticeText(snap.notice)}
@@ -184,7 +187,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           onDiscardReplacement={() => void act((current) => current.discard())}
         />
       ) : null}
-      {snap.stage === 'upload' || snap.stage === 'cleanup' ? (
+      {visibleStage === 'upload' || visibleStage === 'cleanup' ? (
         <div ref={uploadFocus} tabIndex={-1} role="region" aria-label={m.library_import_upload()}>
           <BangumiUploadForm
             busy={snap.cleanupPending ? false : snap.busy}
@@ -273,7 +276,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           />
         </div>
       ) : null}
-      {snap.stage === 'removed' ? (
+      {visibleStage === 'removed' ? (
         <div ref={removedFocus} tabIndex={-1} role="region" aria-label={m.library_bangumi_removed()}>
           <BangumiRemovedNotice />
         </div>
@@ -338,7 +341,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           {m.library_bangumi_discard()}
         </ImportAction>
       ) : null}
-      {snap.stage !== 'results' && (snap.stage !== 'cancelled' || inspectCancelled) && snap.stage !== 'removed' ? (
+      {visibleStage !== 'results' && visibleStage !== 'cancelled' && visibleStage !== 'removed' ? (
         <ImportReturn />
       ) : null}
       <ImportDeparture

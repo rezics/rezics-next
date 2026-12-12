@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { SubjectRead } from '@rezics/client';
 import type { GraphBrowserRouteState, GraphRead } from '../features/pages/graph-browser';
 import { GraphBrowserPage, type GraphBrowserTransport } from '../features/pages/graph-browser/view';
@@ -40,7 +40,7 @@ function subject(id: string, label: string): SubjectRead {
       release: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       context: '00000000-0000-4000-8000-000000000001',
       labels: { en: label },
-      descriptions: { en: 'An illustrative catalogue work used to explore directed influences.' },
+      descriptions: { en: 'A coastal novel told through letters between two island keepers.' },
       aliases: {},
       statements: {},
       resolution: {},
@@ -58,12 +58,12 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
   const long = state === 'long';
   const labelOf = (id: string) =>
     id === anchor
-      ? 'Anchor'
+      ? 'Letters from the Inland Sea'
       : id === neighbour
         ? long
           ? longLabels[locale as keyof typeof longLabels]
-          : 'Neighbour'
-        : 'Second neighbour';
+          : 'The Lighthouse Keeper'
+        : 'A Winter Crossing';
   const selectedEdge = query.edge
     ? { from: query.from!, property: query.edgeProperty!, to: query.to!, statement: query.edge }
     : undefined;
@@ -80,7 +80,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
             property: { id: 'schema:description', data_type: 'string' },
             value: {
               type: 'value' as const,
-              content: 'Influence through correspondence, rather than a direct adaptation.',
+              content: 'The author cited the keeper’s letters in the 1932 preface.',
             },
           },
         ],
@@ -100,9 +100,21 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
   const detailSubject = detailId ? subject(detailId, labelOf(detailId)) : undefined;
   if (detailSubject && detailStatement) detailSubject.subject.statements[property] = [detailStatement];
   const sparse = state === 'sparse' && !query.expansion;
+  const empty = query.property === 'wdt:P101';
+  const incoming = { from: second, property, to: anchor, statement: '00000000-0000-4000-8000-00000000e003' };
+  const outgoing = { from: anchor, property, to: neighbour, statement };
+  const edges =
+    sparse || empty
+      ? []
+      : [
+          ...(query.direction === 'in' ? [] : [outgoing]),
+          ...(query.depth === 1 ? [] : [{ from: neighbour, property, to: second, statement: secondStatement }]),
+          ...(query.direction === 'out' ? [] : [incoming]),
+        ];
+  const nodeIds = new Set([anchor, ...edges.flatMap(({ from, to }) => [from, to])]);
   return {
     ok: true,
-    public: subject(anchor, 'Anchor'),
+    public: subject(anchor, 'Letters from the Inland Sea'),
     relations: [
       {
         id: property,
@@ -123,22 +135,17 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
       depth: query.depth === 1 ? 1 : 2,
     },
     graph: {
-      nodes: (sparse ? [anchor] : [anchor, neighbour, second]).map((id) => ({
+      nodes: [...nodeIds].map((id) => ({
         id,
         type: 'schema:Book',
         label: labelOf(id),
         summary: { id, type: 'schema:Book', label: null },
       })),
-      edges: sparse
-        ? []
-        : [
-            { from: anchor, property, to: neighbour, statement },
-            { from: neighbour, property, to: second, statement: secondStatement },
-            { from: second, property, to: anchor, statement: '00000000-0000-4000-8000-00000000e003' },
-          ],
-      truncated: query.expansion
-        ? []
-        : [{ node: anchor, property, direction: 'out', cursor: 'illustrative-native-page-cursor' }],
+      edges,
+      truncated:
+        query.expansion || empty || query.direction === 'in'
+          ? []
+          : [{ node: anchor, property, direction: 'out', cursor: 'illustrative-native-page-cursor' }],
     },
     detail: detailSubject
       ? {
@@ -184,20 +191,16 @@ function GraphBrowserFixture({ state, locale }: { state: StoryState; locale: str
     if (state === 'failure') return { ok: false as const, reason: 'unavailable' as const };
     return reading(initialRouteFor(state), state, locale);
   }, [state, locale]);
-  const path = `/subjects/${anchor}/anchor/graph`;
+  const path = `/subjects/${anchor}/letters-from-the-inland-sea/graph`;
   return (
     <PatternStory path={path}>
       <AppShell>
-        <p className="mx-auto mb-4 max-w-5xl text-sm text-muted-foreground">
-          Illustrative contract-shaped fixtures. Choose list or diagram and viewport manually. Links use the native
-          route shapes; these identities are illustrative.
-        </p>
         <GraphBrowserPage
           id={anchor}
           locale={locale}
           {...route}
           graphPath={`/${locale}${path}`}
-          publicReturnHref={`/${locale}/subjects/${anchor}/anchor#subject-heading`}
+          publicReturnHref={`/${locale}/subjects/${anchor}/letters-from-the-inland-sea#subject-heading`}
           transport={transport}
           initial={initial}
           onNavigate={setRoute}
@@ -222,7 +225,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative contract-shaped fixtures rendered by the default GraphBrowserPage. Opening performs no scripted interaction. Manually choose a viewport, locale, list or diagram, exact statement, continuation or retry. Source assertions and fixtures establish caller rendering only; native and visual acceptance remain separate.',
+          'Illustrative contract-shaped fixtures rendered by the default GraphBrowserPage. The first story follows a statement and returns to the table. Compare phone and desktop layouts across locales. Source assertions and fixtures establish caller rendering only; native and visual acceptance remain separate.',
       },
     },
   },
@@ -233,7 +236,40 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const MeaningfulRelations: Story = { args: { state: 'relations' } };
+export const MeaningfulRelations: Story = {
+  args: { state: 'relations' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('table');
+    const diagram = canvas.getByRole('button', { name: m.graph_explore_diagram() });
+    await userEvent.click(diagram);
+    await expect(table).not.toBeVisible();
+    const region = await canvas.findByRole('region', { name: m.graph_explore_diagram() });
+    const start = within(region).getByRole('button', { name: 'Letters from the Inland Sea' });
+    start.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    const edge = region.querySelector(`[data-graph-selection="edge:${statement}"]`);
+    await expect(edge).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(edge).toHaveAttribute('aria-pressed', 'true'));
+    await userEvent.click(canvas.getByRole('button', { name: m.graph_explore_inspect() }));
+    await expect(canvas.getByRole('heading', { name: m.graph_explore_inspect() })).toHaveFocus();
+    await expect(canvas.getByRole('link', { name: m.graph_explore_correct() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(statement),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_relations_back_selection() }));
+    await expect(edge).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(within(region).getByRole('button', { name: 'The Lighthouse Keeper' })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.graph_explore_list() }));
+    await expect(table).toBeVisible();
+    await expect(table.querySelector(`[data-graph-selection="edge:${statement}"]`)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  },
+};
 export const LongMultilingualLabels: Story = { args: { state: 'long' } };
 
 export const ExactEdgeInspection: Story = {
@@ -241,7 +277,7 @@ export const ExactEdgeInspection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.graph_explore_inspect() })).toBeVisible();
-    await expect(canvas.getByText('Influence through correspondence, rather than a direct adaptation.')).toBeVisible();
+    await expect(canvas.getByText('The author cited the keeper’s letters in the 1932 preface.')).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.graph_explore_correct() })).toBeVisible();
   },
 };
@@ -261,7 +297,8 @@ export const FailureRecovery: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.graph_explore_unavailable());
-    await expect(canvas.getByRole('button', { name: m.graph_explore_retry() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.graph_explore_retry() }));
+    await expect(await canvas.findByRole('heading', { name: 'The Lighthouse Keeper' })).toBeVisible();
   },
 };
 
@@ -270,6 +307,6 @@ export const ReturnedSelection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.graph_explore_inspect() })).toBeVisible();
-    await expect(canvas.getByRole('heading', { name: 'Neighbour' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'The Lighthouse Keeper' })).toBeVisible();
   },
 };

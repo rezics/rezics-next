@@ -3,7 +3,7 @@ import { deferred, follow, mountFollowing, page, realmId, spaceId } from './help
 import { m } from '../src/paraglide/messages.js';
 import { followingReturnFrontier, followingReturnLocationState } from '../src/library/following-reading/return-context';
 
-const zone = { ...follow('zone'), destination: { kind: 'zone' as const, zoneId: realmId } };
+const zone = { ...follow('zone'), destination: { kind: 'zone' as const, zoneId: spaceId } };
 
 test('Zone continuation and return keep the kind and suspend opening until a fresh native page', async () => {
   const h = await mountFollowing({ ...page(zone), next: 'native/next+' });
@@ -15,7 +15,7 @@ test('Zone continuation and return keep the kind and suspend opening until a fre
     expect(h.host.querySelector('a[href*="native%2Fnext"]')?.getAttribute('href')).toContain('kind=zone');
     const trigger = await h.inspect(spaceId);
     const link = h.host.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
-    expect(link.getAttribute('href')).toBe(`/en/zones/${realmId}`);
+    expect(link.getAttribute('href')).toBe(`/en/zones/${spaceId}`);
     await h.settle(() => link.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true })));
     expect(h.window.history.state.followingReturn).toEqual({
       locale: 'en',
@@ -36,7 +36,7 @@ test('Zone continuation and return keep the kind and suspend opening until a fre
     expect(h.host.querySelector('[data-follow-target-type="zone"] a')).toBeNull();
     await h.replace({ ...page(zone), next: 'native/next+' });
     expect(h.host.querySelector('[data-follow-target-type="zone"] a')?.getAttribute('href')).toBe(
-      `/en/zones/${realmId}`,
+      `/en/zones/${spaceId}`,
     );
   } finally {
     await h.dispose();
@@ -62,7 +62,7 @@ test.each(['native replacement', 'locale', 'exposure', 'account'] as const)(
         expect(h.host.querySelector('[data-follow-target-type="zone"] a')).toBeNull();
       if (change === 'locale')
         expect(h.host.querySelector('[data-follow-target-type="zone"] a')?.getAttribute('href')).toBe(
-          `/ja/zones/${realmId}`,
+          `/ja/zones/${spaceId}`,
         );
     } finally {
       setLocale('en', { reload: false });
@@ -103,6 +103,9 @@ test('keyboard close restores only the current trigger; ordinary links keep the 
     expect(h.window.history.state.followingReturn.kind).toBe('all');
     const trigger = await h.inspect(spaceId);
     expect(h.window.document.activeElement?.id).toBe('following-inspection-title');
+    expect(h.host.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(h.host.querySelector('aside')?.nextElementSibling?.contains(trigger)).toBe(true);
+    expect(h.host.querySelector('a[href="/en/library/follow-counts"]')).not.toBeNull();
     const link = h.host.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
     expect(link.getAttribute('href')).toContain('/en/subjects/');
     expect(link.target).toBe('');
@@ -125,7 +128,7 @@ test('keyboard close restores only the current trigger; ordinary links keep the 
     await h.settle(() => h.window.dispatchEvent(show));
     expect(h.refreshes).toBe(1);
     expect(h.window.document.activeElement).toBe(trigger);
-    expect(h.host.textContent).toContain('Updating this page before opening another target');
+    expect(h.host.textContent).toContain(m.following_reading_return_preparing());
     expect(h.host.querySelector('[data-follow-target-type="subject"] a')).toBeNull();
     await h.inspect(spaceId);
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
@@ -178,8 +181,8 @@ test('clipboard refusal is honest and delayed success cannot restore feedback or
 
 test('supplied Realm membership navigation suspends the private journey until a fresh Following page returns', async () => {
   const supplied = {
-    ...follow('realm'),
-    destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet / reading' },
+    ...follow('realm', realmId),
+    destination: { kind: 'realm' as const, realmId, address: 'quiet / reading' },
     actions: {
       status: 'available' as const,
       resourceType: 'community.realm' as const,
@@ -191,11 +194,11 @@ test('supplied Realm membership navigation suspends the private journey until a 
     ...input,
     result: {
       state: 'ready',
-      space: { spaceId, title: 'Current', summary: '', address: 'quiet / reading', realmId },
+      realm: { title: 'Current', summary: '', address: 'quiet / reading', realmId },
     },
   }));
   try {
-    await h.inspect(spaceId);
+    await h.inspect(realmId);
     const action = [...h.host.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')].find((link) =>
       link.href.endsWith(`/realms/${realmId}`),
     )!;
@@ -204,14 +207,14 @@ test('supplied Realm membership navigation suspends the private journey until a 
     expect(action.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(true);
     await h.settle(() => h.window.dispatchEvent(new h.window.Event('pagehide')));
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
-    expect(h.host.querySelector('[data-follow-target-type="space"] a')).toBeNull();
+    expect(h.host.querySelector('[data-follow-target-type="realm"] a')).toBeNull();
     const show = new h.window.Event('pageshow');
     Object.defineProperty(show, 'persisted', { value: true });
     await h.settle(() => h.window.dispatchEvent(show));
     expect(h.refreshes).toBe(1);
-    expect(h.host.textContent).toContain('Updating this page before opening another target');
+    expect(h.host.textContent).toContain(m.following_reading_return_preparing());
     await h.replace(page(supplied));
-    await h.inspect(spaceId);
+    await h.inspect(realmId);
     expect(h.host.querySelector('[role="dialog"] a')).not.toBeNull();
   } finally {
     await h.dispose();

@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
-import { interfaceRealmHome, interfaceRealmAddress } from '../kernel/fake/realm-home-interface';
+import {
+  interfaceCursors,
+  interfaceInventory,
+  interfaceRealmHome,
+  interfaceRealmAddress,
+} from '../kernel/fake/realm-home-interface';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref, websiteSignUpHref } from '../session/return-target';
@@ -45,7 +50,7 @@ const activeRealm = {
 /** Preview-only responses. The destination uses the existing Realm home fixture. */
 function prepareDirectory(
   respond: (query: URLSearchParams) => Response,
-  readDestination?: (pathname: string) => Response | undefined,
+  readDestination?: (pathname: string, request: Request) => Response | undefined,
 ) {
   return () => {
     const previous = globalThis.fetch;
@@ -53,7 +58,8 @@ function prepareDirectory(
       const request = new Request(input, init);
       const url = new URL(request.url);
       if (url.origin !== storyKernelOrigin) return previous(input, init);
-      if (url.pathname !== '/v1/realms/discovery') return readDestination?.(url.pathname) ?? previous(input, init);
+      if (url.pathname !== '/v1/realms/discovery')
+        return readDestination?.(url.pathname, request) ?? previous(input, init);
       if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
         return Response.json({ code: 'invalid_request' }, { status: 400 });
       return respond(url.searchParams);
@@ -218,6 +224,56 @@ export const SignedInDirectory: Story = {
     await userEvent.click(create);
     await expect(await canvas.findByRole('textbox', { name: m.realm_setup_title() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
+  },
+};
+
+// This visit pairs the first membership window with the same native Realm as its public directory row.
+const prepareMemberDirectory = prepareDirectory(browseResponse, (pathname, request) => {
+  if (pathname !== '/v1/me/realms' || request.method !== 'GET' || new URL(request.url).searchParams.has('cursor'))
+    return;
+  return Response.json(interfaceInventory(interfaceCursors.member));
+});
+
+export const DirectoryMembership: Story = {
+  name: 'Your Realms · first membership and return',
+  globals: { locale: 'zh-Hant' },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={path}
+      prepareFixture={prepareMemberDirectory}
+      onReady={captureBrowsePage}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const directory = within(canvas.getByRole('main'));
+    const label = m.realms_heading({}, { locale: 'zh-Hant' });
+    await expect(await directory.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    const memberships = directory.getByRole('link', { name: label });
+    await expect(memberships).toHaveAttribute('href', '/zh-Hant/realms');
+    await userEvent.click(memberships);
+    await expect(await canvas.findByRole('heading', { level: 1, name: label })).toBeVisible();
+    const view = within(canvas.getByRole('main'));
+    const row = within(await view.findByRole('article', { name: quietRealm.name }));
+    const open = row.getByRole('link', { name: m.my_realms_open() });
+    await expect(open).toHaveAttribute('href', `/zh-Hant/realms/${quietRealm.realmId}`);
+    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.realms_first_page() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.realms_more() })).toBeNull();
+    if (!browsePage) throw new Error('The Realm directory router did not mount.');
+    const { router } = browsePage;
+    await userEvent.click(open);
+    await expect(await canvas.findByRole('heading', { level: 1, name: quietRealm.name })).toBeVisible();
+    router.history.back();
+    const restored = within(await canvas.findByRole('article', { name: quietRealm.name }));
+    await waitFor(() => expect(restored.getByRole('link', { name: m.my_realms_open() })).toHaveFocus());
+    await expect(router.state.location.publicHref).toBe('/zh-Hant/realms');
+    await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name: m.realm_directory_heading() }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
+    await expect(await within(canvas.getByRole('main')).findByRole('link', { name: quietRealm.name })).toBeVisible();
   },
 };
 

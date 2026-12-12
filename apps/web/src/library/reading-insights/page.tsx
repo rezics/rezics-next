@@ -5,7 +5,9 @@ import { PageHeading } from '../../shell/page-heading';
 import { insightsDiaryHref, insightsHref, insightsSearch } from './address';
 import { useInsightsReading, type InsightsReader, type InsightsState } from './current';
 import { InsightsWorkspace } from './insights-workspace';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { monthName } from '../reported-months';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
   AllTimePanel,
@@ -15,16 +17,16 @@ import {
   ProgressPanel,
   YearPanel,
   insightLink,
-  monthName,
 } from './panels';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
 export function ReadingInsightsView({
   year,
   state,
   onRefresh,
   canRefresh = true,
+  refreshing = false,
   current = () => true,
   onYear,
 }: {
@@ -32,20 +34,23 @@ export function ReadingInsightsView({
   state: InsightsState;
   onRefresh: () => void;
   canRefresh?: boolean;
+  refreshing?: boolean;
   current?: () => boolean;
   onYear: (year: number) => void;
 }) {
   const locale = getLocale();
+  useLoadingFeedback(refreshing);
   const [draft, setDraft] = useState(year === undefined ? '' : String(year));
   const [invalid, setInvalid] = useState(false);
-  const value = state.kind === 'ready' && current() ? state.value : null;
+  const value = state.kind === 'ready' && state.value.year === year && current() ? state.value : null;
   function selectYear(event: FormEvent) {
     event.preventDefault();
     const selected = insightsSearch({ year: draft }).year;
     setInvalid(typeof selected !== 'number');
     if (typeof selected === 'number') {
-      if (selected === year) onRefresh();
-      else onYear(selected);
+      if (selected === year) {
+        if (canRefresh && !refreshing && state.kind !== 'loading') onRefresh();
+      } else onYear(selected);
     }
   }
   const notice =
@@ -63,17 +68,21 @@ export function ReadingInsightsView({
                 ? m.library_insights_loading()
                 : m.library_insights_changed();
   const intro = (
-    <div className="space-y-3">
+    <div className="min-w-0">
       <a href={`/${locale}/library`} className={insightLink}>
         {m.nav_library()}
       </a>
       <PageHeading>{m.library_insights_title()}</PageHeading>
-      <p className="max-w-prose text-muted-foreground">{m.library_insights_intro()}</p>
     </div>
   );
   const actions = (
     <div className="min-w-0 space-y-2">
-      <form onSubmit={selectYear} className="flex flex-wrap items-end gap-3">
+      <form
+        action={`/${locale}/library/insights`}
+        method="get"
+        onSubmit={selectYear}
+        className="flex flex-wrap items-end gap-2"
+      >
         <div className="space-y-1">
           <label htmlFor="insights-year" className="block text-sm font-medium">
             {m.library_insights_year()}
@@ -86,17 +95,20 @@ export function ReadingInsightsView({
             onChange={(event) => setDraft(event.target.value)}
             aria-invalid={invalid || state.kind === 'invalid'}
             aria-describedby={invalid || state.kind === 'invalid' ? 'insights-year-error' : undefined}
-            className="w-28"
+            className="min-h-11 w-24"
           />
         </div>
-        <Button type="submit" variant="outline" className={control}>
+        <Button type="submit" className={control}>
           {m.library_insights_open_year()}
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className={control}
-          onClick={onRefresh}
+          aria-disabled={refreshing}
+          onClick={() => {
+            if (!refreshing) onRefresh();
+          }}
           disabled={!canRefresh || state.kind === 'loading' || year === undefined}
         >
           {m.library_insights_refresh()}
@@ -110,7 +122,9 @@ export function ReadingInsightsView({
     </div>
   );
   const status = value ? (
-    <p className="text-sm text-muted-foreground">{m.library_insights_independent()}</p>
+    <p role="status" className="text-sm text-muted-foreground">
+      {refreshing ? m.library_insights_loading() : m.library_insights_independent()}
+    </p>
   ) : (
     <div role="status" className="space-y-3">
       <p>{notice}</p>
@@ -132,7 +146,6 @@ export function ReadingInsightsView({
   return (
     <InsightsWorkspace
       intro={intro}
-      year={year}
       actions={actions}
       status={status}
       allTime={
@@ -190,7 +203,7 @@ export function ReadingInsightsView({
             title={m.library_insights_current_progress()}
             value={value.panels.currentProgress}
           >
-            {(panel) => <ProgressPanel value={panel} />}
+            {(panel) => <ProgressPanel value={panel} current={current} />}
           </InsightsPanel>
         ) : null
       }
@@ -232,6 +245,7 @@ function CurrentInsightsPage({
       year={year}
       state={reading.result}
       canRefresh={reading.canRefresh}
+      refreshing={reading.refreshing}
       current={reading.current}
       onRefresh={reading.refresh}
       onYear={onYear}

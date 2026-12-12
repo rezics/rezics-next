@@ -10,6 +10,15 @@ The shared [ContentItem](../../../../../packages/ui/src/components/content-item.
 reference disclosure. `following-reading-return.test.tsx` covers kind-bound return suspension and retirement.
 Illustrative stories do not establish native admission or browser acceptance.
 
+Following keeps the current kind above the matching rows, applying the
+[2026-12-12 GitHub Discussions observation](../../../../../ref/web/reference-structure.md#outside-references)
+so narrowing the list leaves the active choice in view. One inspection precedes the list on phones and sits
+beside it on wide screens. Closing it restores the surviving row's Inspect control.
+
+For an agent Subject, FULL may supply a live account name and kind. Show that attribution but open the followed
+Subject by its original target ID and a neutral slug. Never substitute the account ID. Deleted attribution
+supplies no destination. The account presentation requires no additional read.
+
 Following renders one native FULL page in supplied order, at most twenty rows. Its summary identities and exact target
 index are prepared once per page in O(N); inspection selects by exact target ID in O(1). Local confirmed removal
 leaves a sparse page. Next uses the opaque cursor and replaces the page; a stale continuation retains the existing

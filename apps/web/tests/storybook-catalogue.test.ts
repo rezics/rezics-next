@@ -487,11 +487,12 @@ describe('Storybook catalogue', () => {
       {
         title: 'Discover/Search/Header Results',
         id: 'pages-discovery-search',
-        file: 'search-rating.stories.tsx',
+        file: 'discover/search/search-rating.stories.tsx',
         states: [
           'signed-out',
           'signed-in',
           'typed',
+          'member-book-return',
           'empty-query',
           'no-results',
           'facets',
@@ -504,6 +505,8 @@ describe('Storybook catalogue', () => {
           'restart-required',
           'continued-results',
           'more-kind-metadata',
+          'sort-navigation',
+          'result-filters',
         ],
       },
       {

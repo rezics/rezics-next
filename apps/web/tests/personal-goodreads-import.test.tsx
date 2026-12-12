@@ -408,3 +408,93 @@ test('the installed transport sends the private source only in the cancellable P
     value: firstPage,
   });
 });
+
+test('an oversized source cannot reach the decoder or the private preview', async () => {
+  const preview = mock(fixturePort().preview);
+  const file = new window.File(['too big'], 'large.csv', { type: 'text/csv' });
+  const read = mock(file.arrayBuffer.bind(file));
+  Object.defineProperties(file, {
+    size: { value: 2 * 1024 * 1024 + 1 },
+    arrayBuffer: { value: read },
+  });
+  await mount(fixturePort({ preview }), session());
+  await upload(file);
+  expect(read).not.toHaveBeenCalled();
+  expect(preview).not.toHaveBeenCalled();
+  expect(host().querySelector('[role=alert]')?.textContent).toBe(m.library_goodreads_file_size());
+  expect(host().querySelector('input[type=file]')?.getAttribute('aria-invalid')).toBe('true');
+  await upload();
+  expect(preview).toHaveBeenCalledTimes(1);
+});
+
+test('only a complete matching receipt settles a confirmation and a failed return keeps results readable', async () => {
+  const base = fixturePort();
+  let attempts = 0;
+  let reads = 0;
+  const apply = mock<GoodreadsPort['apply']>(async (body, visit) => {
+    attempts++;
+    if (attempts === 1) return { kind: 'ok', value: { rows: [] } };
+    if (attempts === 2)
+      return {
+        kind: 'ok',
+        value: {
+          rows: [{ ordinal: 0, targetId: editionOne, state: 'reading', outcome: 'applied' }],
+        },
+      };
+    return base.apply(body, visit);
+  });
+  await mount(
+    fixturePort({
+      apply,
+      preview: async (body, visit) => (++reads === 2 ? { kind: 'uncertain' } : base.preview(body, visit)),
+    }),
+    session(),
+  );
+  await upload();
+  const row = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
+  await select(row.querySelector('select')!, editionTwo);
+  await select(row.querySelectorAll('select')[1]!, 'reading');
+  await click(m.library_goodreads_review_choice(), row);
+  expect(host().textContent).toContain(m.rw_portability_reviewed({ count: 1 }));
+  await click(m.library_anilist_continue_confirm());
+  await click(m.library_goodreads_apply());
+  for (let index = 0; index < 2; index++) {
+    expect(host().textContent).toContain(m.library_goodreads_apply_uncertain());
+    expect(host().textContent).not.toContain(m.library_goodreads_applied());
+    expect(host().querySelector('footer')).toBeNull();
+    await click(m.library_anilist_retry_command());
+  }
+  expect(apply.mock.calls.every(([command]) => command === apply.mock.calls[0]![0])).toBe(true);
+  const summary = m.rw_portability_results({ applied: 1, total: 1 });
+  expect(host().textContent).toContain(summary);
+  await click(m.library_anilist_return_review());
+  expect(host().textContent).toContain(summary);
+  await click(m.library_import_page_retry());
+  expect(host().textContent).not.toContain(summary);
+  expect(button(m.library_anilist_continue_confirm()).disabled).toBe(true);
+  expect(apply).toHaveBeenCalledTimes(3);
+});
+
+test('a refused private preview retires the file and the chooser for this visit', async () => {
+  await mount(fixturePort({ preview: async () => ({ kind: 'refused', status: 403 }) }), session());
+  await upload();
+  expect(host().textContent).toContain(m.library_goodreads_unavailable());
+  expect(host().querySelector('input[type=file]')).toBeNull();
+  expect(host().querySelector('li[aria-labelledby]')).toBeNull();
+});
+
+test('source selection excludes the current provider and unadmitted destinations', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { ImportSourceChoices } = await import('../src/library/personal-list-import/sources');
+  const admitted = { goodreads: true, anilist: false, vndb: false, mal: false, bangumi: false };
+  const choices = (allowMal: boolean) =>
+    renderToStaticMarkup(<ImportSourceChoices current="goodreads" admitted={{ ...admitted, mal: allowMal }} />);
+  expect(choices(false)).toBe('');
+  const html = choices(true);
+  expect(html).toContain('/library/import-mal');
+  expect(html).toContain('XML');
+  expect(html).not.toContain('import-goodreads');
+  expect(html).not.toContain('import-vndb');
+  expect(html).not.toContain('import-anilist');
+  expect(html).not.toContain('import-bangumi');
+});

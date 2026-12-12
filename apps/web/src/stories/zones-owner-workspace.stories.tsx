@@ -1,58 +1,16 @@
+import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
-import { ZonesOwnerWorkspace } from '../features/zones/manage/workspace';
-import { fixtureZone, zonesFixture, type Scenario } from '../features/zones/manage/fixtures';
-import type { ListOutcome } from '../features/zones/manage/model';
-import { zonesNavigation } from '../features/zones/manage/navigation';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import type { Scenario } from '../features/zones/manage/fixtures';
+import { starterChoices } from '../features/zones/manage/starters';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { selectSharedOption } from './shared-select-interaction';
+import { ZoneOwnerStory } from './zones/owner-visit';
 
 function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' }) {
-  const locale = getLocale();
-  const fixture = useMemo(() => zonesFixture(scenario === 'loading' ? 'list' : scenario), [scenario]);
   const deleted = scenario === 'trash' || scenario === 'expired';
-  const [outcome, setOutcome] = useState<ListOutcome | null>(() => {
-    if (scenario === 'loading') return null;
-    if (['denied', 'actor', 'closed', 'missing', 'stale', 'unavailable'].includes(scenario))
-      return { kind: scenario as Exclude<ListOutcome['kind'], 'ready'> };
-    const supplied = fixture.initial();
-    if (scenario === 'list') {
-      const [first, second] = supplied.page.zones;
-      first!.labels = { en: 'Night Train · Editions and translations', ja: '夜行列車の版と翻訳' };
-      second!.labels = { en: 'A guide to winter reading', 'zh-Hant': '冬季閱讀指南' };
-      second!.navigation = [{ route: '' }];
-    }
-    return supplied;
-  });
-  return (
-    <PatternStory path={`/my/zones?deleted=${deleted}`} visitor="Signed In">
-      <AppShell navigation={zonesNavigation}>
-        <ZonesOwnerWorkspace
-          locale={locale}
-          input={{ deleted }}
-          outcome={outcome}
-          duplicateLayout={{
-            submit: async (command) => ({
-              kind: 'saved',
-              zone: {
-                ...fixtureZone(),
-                id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88',
-                revision: '1',
-                labels: command.labels,
-                primaryLanguage: command.primaryLanguage,
-              },
-            }),
-            navigate: () => {},
-          }}
-          onChange={fixture.change}
-          onReload={async () => setOutcome(await fixture.list({ deleted }))}
-        />
-      </AppShell>
-    </PatternStory>
-  );
+  return <ZoneOwnerStory path={`/my/zones?deleted=${deleted}`} scenario={scenario} />;
 }
 
 const meta = {
@@ -93,6 +51,46 @@ export const List: Story = {
     await expect(
       row.getByText(m.rw_curation_visible_pages({ count: new Intl.NumberFormat(getLocale()).format(2) })),
     ).toBeVisible();
+  },
+};
+
+export const DirectoryReturn: Story = {
+  args: { scenario: 'empty' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const directory = `/${locale}/my/zones`;
+    await canvas.findByText(m.zones_owner_empty());
+    const create = canvas.getByRole('link', { name: m.zones_owner_create() });
+    await expect(create).toHaveAttribute('href', `${directory}/new`);
+    await expect(create).not.toHaveAttribute('aria-current');
+    create.focus();
+    await userEvent.keyboard('{Enter}');
+
+    const starter = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    const back = canvas.getByRole('link', { name: m.zones_owner_title() });
+    await expect(back).toHaveAttribute('href', directory);
+    const book = starterChoices.find((choice) => choice.id === 'book')!;
+    await selectSharedOption(starter, pickText(book.labels, locale).text);
+    const title = 'Night Train · Translations';
+    await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), title);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const stay = await canvas.findByRole('button', { name: m.zone_editor_stay() });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(back).toHaveFocus());
+    await expect(canvas.getByRole('textbox', { name: m.zone_name_primary() })).toHaveValue(title);
+    await expect(canvas.getByText('/editions')).toBeVisible();
+
+    await userEvent.click(back);
+    await userEvent.click(await canvas.findByRole('button', { name: m.zone_editor_discard() }));
+    await expect(await canvas.findByText(m.zones_owner_empty())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.zones_owner_create() })).toHaveAttribute(
+      'href',
+      `${directory}/new`,
+    );
+    await expect(canvas.queryByRole('combobox', { name: m.zones_create_starter() })).toBeNull();
   },
 };
 

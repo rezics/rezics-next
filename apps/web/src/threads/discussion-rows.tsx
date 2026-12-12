@@ -51,7 +51,7 @@ export function DiscussionRows({
         headingLevel={pinned ? 3 : 2}
         title={thread.title ?? m.threads_untitled()}
         href={threadLocation(locale, thread, undefined, undefined, undefined, returnHref)}
-        className="scroll-mt-24 py-3 [overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]"
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]"
         metadata={
           <>
             <Byline

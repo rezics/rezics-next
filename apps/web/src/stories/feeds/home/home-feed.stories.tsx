@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
+import { progressView } from '../../../library/progress-label';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { websiteSignInHref } from '../../../session/return-target';
+import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import {
   holdHomeFeedContinuation,
@@ -99,7 +102,14 @@ async function checkReadingPage(canvasElement: HTMLElement, long = false) {
 
 export const SignedIn: Story = {
   name: 'Member, one in-progress title',
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const { canvasElement } = context;
@@ -117,8 +127,13 @@ export const SignedIn: Story = {
       'discovery',
       'discovery',
     ]);
-    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')?.getAttribute('href')).toContain(
-      `/${getLocale()}/library/progress/`,
+    const session = recordedContinueSessions(getLocale())[0]!;
+    const progress = progressView(session, getLocale());
+    if (!progress || !session.unitLabel) throw new Error('Expected the recorded progress with its localized unit');
+    await expect(rows[0]!.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(progress.text);
+    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/progress/${session.id}`,
     );
     await expect(rows[0]!.querySelector('[data-slot="home-work-collections"]')).toBeNull();
     await waitFor(() =>
@@ -136,14 +151,67 @@ export const SignedIn: Story = {
       expect(rows[3]!.querySelector('[data-slot="follow-control"]')).toHaveTextContent(m.library_following()),
     );
     await expect(rows[3]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
+    await expect(rows[5]!.querySelector('[data-slot="follow-control"]')).not.toHaveTextContent(m.library_following());
+    await expect(rows[5]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
     await expect(canvasElement.querySelector('main main')).toBeNull();
+  },
+};
+
+export const MemberStreamReturn: Story = {
+  name: 'Interaction · Following and back to reading',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
+    const initial = [...feed.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
+    const resume = feed.querySelector('[data-slot="home-resume"]')?.getAttribute('href');
+    if (!resume) throw new Error('Expected a current reading session before changing streams');
+    const following = canvas.getByRole('button', { name: m.home_feed_following() });
+    await userEvent.click(following);
+    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    await expect(following).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvasElement.querySelector('[data-slot="home-resume"]')).toBeNull();
+    const toolbar = following.closest('nav');
+    if (!toolbar) throw new Error('Expected the Home stream switcher');
+    const home = within(toolbar).getByRole('button', { name: m.nav_home() });
+    await userEvent.click(home);
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    await expect(home).toHaveAttribute('aria-pressed', 'true');
+    const restored = canvas.getByRole('list', { name: m.home_feed_discovery() });
+    await expect(
+      [...restored.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
+    ).toEqual(initial);
+    await expect(restored.querySelector('[data-slot="home-resume"]')).toHaveAttribute('href', resume);
+    await waitFor(() =>
+      expect(restored.querySelector('[data-feed-source="following"] [data-slot="follow-control"]')).toHaveTextContent(
+        m.library_following(),
+      ),
+    );
   },
 };
 
 export const OutlineInteraction: Story = {
   name: 'Interaction · jump to a conversation',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -185,7 +253,14 @@ export const ContinuationInteraction: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed out',
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     await checkReadingPage(context.canvasElement);
@@ -199,7 +274,14 @@ export const SignedOut: Story = {
 };
 
 export const LongTitle: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="long-reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="long-reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     await checkReadingPage(context.canvasElement, true);
@@ -209,12 +291,21 @@ export const LongTitle: Story = {
 export const GuestLibrary: Story = {
   name: 'Interaction · guest Library return',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const row = await checkReadingPage(context.canvasElement);
     const button = within(row).getByRole('button', { name: m.feed_action_library() });
-    const destination = row.querySelector('[data-slot="list-row-link"]')!.getAttribute('href');
+    const destination = row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href');
+    if (!destination) throw new Error('A guest Library action requires the work destination');
+    const before = window.location.href;
     button.focus();
     await userEvent.keyboard('{Enter}');
     const account = await within(row.ownerDocument.body).findByRole('dialog', {
@@ -224,8 +315,14 @@ export const GuestLibrary: Story = {
       'href',
       websiteSignInHref(`${destination}?slot=collections`),
     );
+    await expect(within(account).getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
+      'href',
+      websiteSignUpHref(`${destination}?slot=collections`),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(button).toHaveFocus());
+    await expect(window.location.href).toBe(before);
+    await expect(row.querySelector('[data-slot="list-row-link"]')).toHaveAttribute('href', destination);
   },
 };
 

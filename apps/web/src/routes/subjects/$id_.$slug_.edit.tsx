@@ -1,10 +1,12 @@
+import { websiteSignInHref } from '../../session/return-target';
+import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession, useCandidateWork } from '../../subject/candidate-lifetime';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../../features/pages/curate-actions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore, type ReactElement } from 'react';
-import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { StatementEditor, EditorFailure } from '../../features/catalogue/statement-editor-view';
@@ -90,7 +92,7 @@ const canonicalEditor = createServerFn({ method: 'GET', strict: false })
         ),
       );
     }
-    return { id: canonical.value.id };
+    return { id: canonical.value.id, label: canonical.value.label };
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
@@ -119,6 +121,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
           ? input.context
           : undefined;
     const validExact = !!reviewProperty && !!candidate && !!context && !property && !statement;
+    const invalidField =
+      (input.property !== undefined && !property) ||
+      (input.statement !== undefined && (!statement || !uuid.test(statement) || !property));
     return {
       origin,
       publicReturn,
@@ -133,7 +138,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
           : input.returnTo === undefined
             ? undefined
             : (subjectGraphVisitReturn(input.returnTo, getLocale()) ?? '!'),
-      ...(hasExact && !validExact ? { reviewInvalid: true } : {}),
+      ...(invalidField || (hasExact && !validExact) ? { reviewInvalid: true } : {}),
     };
   },
   loaderDeps: ({ search }) => ({
@@ -142,6 +147,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
     returnTo: search.returnTo,
     property: search.property,
     statement: search.statement,
+    reviewProperty: search.reviewProperty,
+    candidate: search.candidate,
+    context: search.context,
+    reviewInvalid: search.reviewInvalid,
   }),
   loader: async ({ params, location }) => {
     const locale = getLocale();
@@ -160,7 +169,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
 
 function CorrectionRoute(): ReactElement {
   const queryClient = useQueryClient();
-  const { id, visit } = Route.useLoaderData();
+  const { id, label, visit } = Route.useLoaderData();
+  const searchStr = useLocation({ select: (location) => location.searchStr });
   const { slug } = Route.useParams();
   const { property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } = Route.useSearch();
   const locale = getLocale();
@@ -171,18 +181,25 @@ function CorrectionRoute(): ReactElement {
         ? JSON.stringify([visit.kind, visit.returnHref])
         : visit.kind;
   const unsupportedVisit = factsPublicVisitUnsupported(visit);
-  const generalSubjectHref = `${subjectHref({ id, label: slug }, locale).href}#connections`;
+  const generalSubjectHref = `${subjectHref({ id, label }, locale).href}#connections`;
   const freshGlobalHref =
     visit.kind === 'origin'
-      ? factsGlobalVisitHref(
-          `${subjectHref({ id, label: slug }, locale).href}/edit`,
-          id,
-          locale,
-          visit.origin.returnHref,
-        )
+      ? factsGlobalVisitHref(`${subjectHref({ id, label }, locale).href}/edit`, id, locale, visit.origin.returnHref)
       : undefined;
-  const candidateWork = useCandidateWork(JSON.stringify([id, locale, visitIdentity]));
-  const editorWork = useCatalogueLifetime(JSON.stringify([id, locale, property, statement, visitIdentity]));
+  const visitKey = JSON.stringify([
+    id,
+    locale,
+    visitIdentity,
+    reviewInvalid,
+    property,
+    statement,
+    reviewProperty,
+    candidate,
+    context,
+    returnTo,
+  ]);
+  const candidateWork = useCandidateWork(visitKey);
+  const editorWork = useCatalogueLifetime(visitKey);
   const { state, subject: reader } = useSession();
   const queueSource = useMemo(() => providerSessionSource(queryClient), [queryClient]);
   const admission = useSyncExternalStore(queueSource.subscribe, queueSource.snapshot, () => null);
@@ -204,15 +221,17 @@ function CorrectionRoute(): ReactElement {
       ? subjectChangesReturnForReview(
           { subject: id, property: reviewProperty, candidate, context },
           candidateLease.reader,
+          locale,
         )
       : undefined;
   const correctionReturn =
-    returnTo === 'changes' && !reviewProperty && candidateLease
+    returnTo === 'changes' && !reviewProperty && !statement && candidateLease
       ? subjectChangesReturnForCorrection(
           property
             ? { kind: 'property', subject: id, property, context: candidateContext }
             : { kind: 'subject', subject: id },
           candidateLease.reader,
+          locale,
         )
       : undefined;
   const returnHref = providerReturn ? '/imports/review' : (changesReturn?.href ?? correctionReturn?.href);
@@ -283,18 +302,50 @@ function CorrectionRoute(): ReactElement {
         <FactsPublicVisitNotice state="invalid" returnHref={generalSubjectHref} locale={locale} />
       </div>
     );
-  if (state === 'signed-out')
+  if (reviewInvalid)
+    return (
+      <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        <SubjectEditHeading
+          title={m.facts_title()}
+          identity={{ href: subjectHref({ id, label }, locale).href, label }}
+        />
+        <p role="alert">{m.candidate_unavailable()}</p>
+      </article>
+    );
+  if (state === 'signed-out') {
+    const href = subjectHref({ id, label }, locale).href;
+    // Keep only admitted operands on the sign-in round trip.
+    const resumeQuery = new URLSearchParams();
+    if (property) resumeQuery.set('property', property);
+    if (statement) resumeQuery.set('statement', statement);
+    if (reviewProperty && candidate && context) {
+      resumeQuery.set('reviewProperty', reviewProperty);
+      resumeQuery.set('candidate', candidate);
+      resumeQuery.set('context', context);
+    }
+    if (returnTo) resumeQuery.set('returnTo', returnTo);
+    const resume = visit.kind === 'legacy' ? (resumeQuery.size ? `?${resumeQuery}` : '') : searchStr;
+    return (
+      <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        {publicVisitReturn}
+        <SubjectEditHeading title={property ? m.correction_title() : m.facts_title()} identity={{ href, label }}>
+          <p>{property ? m.correction_intro() : m.facts_intro()}</p>
+        </SubjectEditHeading>
+        <a
+          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          href={websiteSignInHref(`${href}/edit${resume}`)}
+        >
+          {m.account_sign_in()}
+        </a>
+      </article>
+    );
+  }
+  if (state === 'unavailable')
     return (
       <div className="p-6">
         {publicVisitReturn}
-        <EditorFailure reason="denied" locale={locale} />
+        <EditorFailure reason="unavailable" locale={locale} />
       </div>
-    );
-  if (reviewInvalid)
-    return (
-      <p role="alert" className="p-6">
-        {m.candidate_unavailable()}
-      </p>
     );
   if (query.isError)
     return (
@@ -313,13 +364,14 @@ function CorrectionRoute(): ReactElement {
         <p role="status">{m.candidate_loading()}</p>
       </div>
     );
-  if (!property)
+  if (!statement)
     return (
-      <>
+      <div className="mx-auto w-full min-w-0 max-w-4xl">
         {publicVisitReturn}
         {correctionReturnLink}
         <SubjectFacts
-          key={`${id}:${locale}`}
+          key={visitKey}
+          onlyProperty={property}
           initial={query.data}
           locale={locale}
           transport={{
@@ -381,21 +433,22 @@ function CorrectionRoute(): ReactElement {
             };
           }}
         />
-      </>
+      </div>
     );
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full min-w-0 max-w-4xl">
+      {publicVisitReturn}
       {correctionReturnLink}
       {returnTo === 'sources' && (
         <a
-          className="underline underline-offset-4"
-          href={`${`/${locale}/subjects/${id}/${encodeURIComponent(slug)}`}/sources#subject-sources-heading`}
+          className="inline-flex min-h-11 items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
+          href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
         >
           {m.subject_sources()}
         </a>
       )}
       <StatementEditor
-        key={`${id}:${property}:${statement}:${locale}`}
+        key={visitKey}
         initial={query.data}
         locale={locale}
         transport={{
