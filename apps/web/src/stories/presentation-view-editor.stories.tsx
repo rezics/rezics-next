@@ -411,9 +411,7 @@ export const LongKeysFocus: Story = {
     const canvas = within(canvasElement);
     await selectSharedOption(templateControls(canvasElement).template, templateLabel('route', longRoute));
     await expect(templateControls(canvasElement).view).toHaveTextContent(viewLabel('overview'));
-    const selected = canvasElement.ownerDocument.getElementById(
-      templateControls(canvasElement).template.getAttribute('aria-describedby')!,
-    )!;
+    const selected = templateControls(canvasElement).template;
     await expect(selected).toHaveTextContent(`${m.curation_route()}: ${longRoute}`);
     await expect(selected).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.curation_close() }));
@@ -438,10 +436,7 @@ export const LongKeysFocus: Story = {
     const key = canvas.getByRole('textbox', { name: m.curation_key() });
     await userEvent.type(key, longRoute);
     await expect(key).toHaveValue(longRoute);
-    const exactKey = canvasElement.ownerDocument.getElementById(
-      key.getAttribute('aria-describedby')!.split(' ').at(-1)!,
-    )!;
-    await expect(exactKey).toHaveTextContent(longRoute);
+    await expect(key).toHaveAccessibleDescription(m.curation_add_help());
     const editor = key.closest('article')!;
     await expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
     for (const control of editor.querySelectorAll<HTMLElement>('select, input, button, summary')) {

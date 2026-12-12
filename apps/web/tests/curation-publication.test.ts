@@ -445,7 +445,7 @@ test('production recovery distinguishes refused, unknown, inspected matching and
   expect(notApplied).toContain(m.curation_unavailable());
   expect(notApplied).not.toContain(m.curation_unknown());
   expect(notApplied).not.toContain(m.curation_partial());
-  expect(notApplied).toContain(m.curation_review_no_active());
+  expect(notApplied).toContain(m.curation_reload_head());
   expect(notApplied).toContain(m.curation_retry_original());
   let readFails = false;
   const unknown = new CurationPublication(reader, {
@@ -459,7 +459,7 @@ test('production recovery distinguishes refused, unknown, inspected matching and
   let html = render(unknown);
   expect(html).toContain(m.curation_unknown());
   expect(html).toContain(m.curation_partial());
-  expect(html).toContain(m.curation_review_no_active());
+  expect(html).toContain(m.curation_reload_head());
   expect(html).not.toContain(`aria-label="${m.curation_compare()}"`);
   expect(html).toContain(m.curation_review_later());
   expect(html).toContain(m.curation_review_retry_help());
@@ -475,7 +475,7 @@ test('production recovery distinguishes refused, unknown, inspected matching and
   await unknown.inspect();
   html = render(unknown);
   expect(html).toContain(m.curation_review_read_failed());
-  expect(html).toContain(m.curation_review_no_active());
+  expect(html).toContain(m.curation_reload_head());
   expect(html).not.toContain(`aria-label="${m.curation_compare()}"`);
   const stale = new CurationPublication(reader, {
     publish: async () => ({ ok: false, reason: 'stale' }),
