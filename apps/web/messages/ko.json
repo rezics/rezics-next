@@ -12345,6 +12345,8 @@
   "rwprofileedits_read_discussion": "토론 읽기",
   "rwprofileedits_read_reply": "답글 읽기",
   "rwprofileedits_read_review": "리뷰 읽기",
+  "rwprofilereply_parent": "상위 게시물 정보를 표시할 수 없습니다",
+  "rwprofilereply_revision": "기록된 답글 버전",
   "rwprofileview_open": "공개 프로필 보기",
   "rwproofreturn_all": "모든 업적",
   "rwproofreturn_correction": "채택된 카탈로그 수정",

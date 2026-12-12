@@ -12345,6 +12345,8 @@
   "rwprofileedits_read_discussion": "ディスカッションを読む",
   "rwprofileedits_read_reply": "返信を読む",
   "rwprofileedits_read_review": "レビューを読む",
+  "rwprofilereply_parent": "返信先の情報は表示できません",
+  "rwprofilereply_revision": "記録された返信の版",
   "rwprofileview_open": "公開プロフィールを見る",
   "rwproofreturn_all": "すべての実績",
   "rwproofreturn_correction": "採用されたカタログの修正",

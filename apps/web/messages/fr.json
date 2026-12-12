@@ -12345,6 +12345,8 @@
   "rwprofileedits_read_discussion": "Lire la discussion",
   "rwprofileedits_read_reply": "Lire la réponse",
   "rwprofileedits_read_review": "Lire l’avis",
+  "rwprofilereply_parent": "Contexte du message parent indisponible",
+  "rwprofilereply_revision": "Version enregistrée de la réponse",
   "rwprofileview_open": "Voir le profil public",
   "rwproofreturn_all": "Toutes les réussites",
   "rwproofreturn_correction": "Correction du catalogue retenue",

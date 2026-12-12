@@ -12345,6 +12345,8 @@
   "rwprofileedits_read_discussion": "Diskussion lesen",
   "rwprofileedits_read_reply": "Antwort lesen",
   "rwprofileedits_read_review": "Rezension lesen",
+  "rwprofilereply_parent": "Kontext des übergeordneten Beitrags nicht verfügbar",
+  "rwprofilereply_revision": "Gespeicherte Antwortversion",
   "rwprofileview_open": "Öffentliches Profil ansehen",
   "rwproofreturn_all": "Alle Erfolge",
   "rwproofreturn_correction": "Übernommene Katalogkorrektur",

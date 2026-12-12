@@ -7,7 +7,9 @@ import { profilePage } from './fixtures';
 import { preparedProfileContributions } from '../../../kernel/fake/profile-contribution-reading';
 import { isRecord } from '../../../features/pages/shared';
 import { subjectPageMessages } from '../../../features/pages/route-support';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { PatternStory } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -88,6 +90,12 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.queryByText('Prepared hidden ending')).toBeNull();
   await expect(canvas.queryByText('Prepared concealed parent ending')).toBeNull();
   const parent = canvasElement.querySelector<HTMLElement>('[data-feed-parent-context="available"]')!;
+  const { reply } = preparedProfileContributions();
+  const parentPost = reply.parentContext.parent;
+  await expect(within(parent).getByRole('link', { name: m.exact_revision_heading() })).toHaveAttribute(
+    'href',
+    exactRevisionHref({ postId: parentPost.id, revisionId: parentPost.revisionId }, getLocale()),
+  );
   const reveal = within(parent).getByRole('button');
   reveal.focus();
   await expect(reveal).toHaveFocus();
@@ -105,6 +113,16 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   primary.focus();
   await userEvent.tab();
   await expect(primary).not.toHaveFocus();
+  const row = primary.closest('li')!;
+  const thread = row.querySelector<HTMLAnchorElement>('[data-profile-conversation] a')!;
+  thread.focus();
+  await userEvent.tab();
+  const version = within(row).getByRole('link', { name: m.rwprofilereply_revision() });
+  await expect(version).toHaveFocus();
+  await expect(version).toHaveAttribute(
+    'href',
+    exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
+  );
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 };
@@ -115,6 +133,19 @@ export const LongKeyboard: Story = {
   args: { state: 'long' },
   play: journey,
 };
-export const UnavailableContext: Story = { args: { state: 'unavailable' } };
+export const UnavailableContext: Story = {
+  args: { state: 'unavailable' },
+  play: async ({ canvasElement }) => {
+    const posts = canvasElement.querySelector<HTMLElement>('[data-slot="account-posts-items"]')!;
+    await expect(within(posts).getByText(m.rwprofilereply_parent())).toBeVisible();
+    await expect(within(posts).queryByText(m.profile_contribution_context_unavailable())).toBeNull();
+    await expect(posts.querySelector('a[href*="prepared-parent"]')).toBeNull();
+    const { reply } = preparedProfileContributions();
+    await expect(posts.querySelector('[data-slot="list-row-link"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining(`?post=${reply.id}#post-${reply.id}`),
+    );
+  },
+};
 export const HiddenCategories: Story = { args: { state: 'concealed' } };
 export const InvalidCursor: Story = { args: { state: 'invalid-cursor' } };
