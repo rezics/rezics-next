@@ -12309,6 +12309,8 @@
   "rwcatfollow_category": "レルムのカテゴリー",
   "rwcatfollow_concepts": "概念",
   "rwcatfollow_name": "{realm}の{category}",
+  "rwcentry_open": "項目を開く",
+  "rwcentry_read": "「{title}」の項目を開く",
   "rwchecklogs_empty_page": "このページには他の Realm はありません。",
   "rwchecklogs_history_denied": "この範囲の XP 履歴は閲覧できません。",
   "rwchecklogs_list_unavailable": "Realm 一覧のこのページを読み込めませんでした。",

@@ -12309,6 +12309,8 @@
   "rwcatfollow_category": "Catégorie de Realm",
   "rwcatfollow_concepts": "Concepts",
   "rwcatfollow_name": "{realm} · {category}",
+  "rwcentry_open": "Ouvrir la fiche",
+  "rwcentry_read": "Ouvrir la fiche « {title} »",
   "rwchecklogs_empty_page": "Cette page ne contient pas d’autres Realms.",
   "rwchecklogs_history_denied": "Vous ne pouvez pas consulter l’activité XP de cet espace.",
   "rwchecklogs_list_unavailable": "Impossible de charger cette page de la liste des Realms.",

@@ -12309,6 +12309,8 @@
   "rwcatfollow_category": "Realm category",
   "rwcatfollow_concepts": "Concepts",
   "rwcatfollow_name": "{realm} · {category}",
+  "rwcentry_open": "Open entry",
+  "rwcentry_read": "Open entry for {title}",
   "rwchecklogs_empty_page": "This page has no additional Realms.",
   "rwchecklogs_history_denied": "You can’t view XP activity for this scope.",
   "rwchecklogs_list_unavailable": "This page of Realms couldn’t be loaded.",
