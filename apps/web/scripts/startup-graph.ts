@@ -13,6 +13,19 @@ const roots = [
 ] as const;
 
 const groups = {
+  myRealmsNavigation: /\/community\/my-realms-navigation\.ts(?:\?|$)/,
+  myRealmsLifetime: /\/community\/my-realms-lifetime\.ts(?:\?|$)/,
+  myRealmsViews: /\/community\/(?:my-realms-(?:caller|page|native)|my-realms-current\/[^/?]+)\.tsx?(?:\?|$)/,
+  myRealmsMembership: /\/community\/(?:realm-membership-lifetime|realm-membership-queries|realm-leave-recovery)\.tsx?(?:\?|$)/,
+  sessionBrowserState: /\/session\/browser-state\.ts(?:\?|$)/,
+  threadComposer: /\/threads\/composer\.tsx(?:\?|$)/,
+  writePrompts: /\/threads\/write-prompts\.tsx(?:\?|$)/,
+  portableWriting: /\/threads\/portable-writing(?:-controls|-preview)?\.tsx?(?:\?|$)/,
+  writingMarkdown: /\/packages\/document\/src\/markdown\.ts(?:\?|$)/,
+  markdownParser: /\/(?:markdown-it|prosemirror-markdown)\//,
+  slider: /\/@base-ui\/react\/slider\//,
+  catalogueReaders: /\/features\/catalogue\/[^/]+-reader\//,
+  graphBrowser: /\/features\/pages\/graph-browser\//,
   presentationEditor: /\/features\/pages\/curate-view-editor\.tsx$/,
   candidateReview: /\/subject\/candidate-review\.tsx$/,
   privateDocument: /\/knowledge\/private-page\.tsx$/,
