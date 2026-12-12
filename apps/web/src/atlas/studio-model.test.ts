@@ -1,0 +1,220 @@
+import { expect, test } from 'bun:test';
+import {
+  atlasTarget,
+  isAtlasDefinition,
+  type AtlasDetail,
+  type AtlasDraft,
+  type AtlasSheet,
+  type AtlasSource,
+} from '@rezics/document/atlas';
+import {
+  availableTargets,
+  branchTaken,
+  draftCommand,
+  moveSheet,
+  newEvent,
+  newSheet,
+  parentChoices,
+  prepareDraft,
+  removeSheet,
+  renameBranch,
+  replaceSource,
+  startDraft,
+  updateBinding,
+  usedBranches,
+  type StudioOrigin,
+} from './studio-model';
+
+const source: AtlasSource = {
+  postId: '019323bb-1156-749d-a908-ef61b9afaa8a',
+  revisionId: '019323bb-1156-749d-a908-ef61b9afaa8b',
+  occurrenceId: 'section/1:quay',
+};
+const other = { ...source, revisionId: '019323bb-1156-749d-a908-ef61b9afaa8c' };
+const origin: StudioOrigin = { atlas: null, realmId: undefined, copy: false, source };
+
+function sheet(key: string, parent?: string): AtlasSheet {
+  return { ...newSheet(source, key), title: key, ...(parent ? { parent } : {}) };
+}
+
+function journey(): AtlasDraft {
+  const draft = startDraft(origin, '夜');
+  const port = updateBinding(sheet('port'), { marker: 'door', target: 'station', to: 'hall', from: 0, branch: 'snow' });
+  const hall = updateBinding(sheet('hall', 'port'), { marker: 'exit', target: 'station', to: 'port' });
+  const attic = { ...sheet('attic', 'hall'), branch: 'snow', floor: '屋頂' };
+  return {
+    ...draft,
+    title: '渡輪',
+    definition: {
+      ...draft.definition,
+      start: -2,
+      end: 9,
+      initial: 0,
+      branches: ['snow', 'sun'],
+      sheets: [port, hall, attic],
+      events: [
+        { key: 'a', title: 'Dawn', sheet: 'port', at: 0 },
+        { key: 'b', title: 'Dusk', sheet: 'hall', marker: 'exit', branch: 'snow', at: 3, choice: 'ride', chapter: 4 },
+      ],
+    },
+  };
+}
+
+test('a promoted map seeds only an exact locator and leaves both titles for the author', () => {
+  const response = { ...source, title: 'Restricted title', markers: [{ label: 'Vault' }], upload: 'file' };
+  const draft = startDraft({ ...origin, source: response }, 'Day');
+  expect(draft.title).toBe('');
+  expect(draft.definition.sheets).toEqual([{ key: 'first', title: '', source, bindings: [] }]);
+  expect(startDraft({ ...origin, source: undefined }, '日').definition.sheets).toEqual([]);
+  expect(prepareDraft({ ...draft, title: 'Atlas' })).toEqual({ issue: { sheet: 'first', reason: 'sheet' } });
+});
+
+test('copy pins the selected revision and home while a historical edit uses the original head version', () => {
+  const draft = journey();
+  const atlas: AtlasDetail = {
+    ...draft,
+    id: '019323bb-1156-749d-a908-ef61b9afaa8d',
+    ownerId: '019323bb-1156-749d-a908-ef61b9afaa8e',
+    realmId: '019323bb-1156-749d-a908-ef61b9afaa8f',
+    version: 10,
+    revision: 2,
+    latest: 7,
+    published: 4,
+    retired: false,
+    editable: true,
+    visibility: 'realm',
+    history: [],
+    nextHistory: null,
+    updatedAt: '',
+    source: null,
+  };
+  const edit = { ...origin, atlas, realmId: 'different' };
+  const copy = { ...edit, copy: true };
+  expect(startDraft(copy, 'Year')).toEqual(draft);
+  expect(draftCommand(copy, draft)).toEqual({
+    action: 'create',
+    source: { id: atlas.id, revision: 2 },
+    realmId: atlas.realmId,
+    draft,
+  });
+  expect(draftCommand({ ...copy, atlas: { ...atlas, realmId: null } }, draft)).not.toHaveProperty('realmId');
+  expect(draftCommand(edit, draft)).toEqual({ action: 'edit', id: atlas.id, version: 10, draft });
+});
+
+test('reordering preserves identities, the first root and an eight-level limit including descendants', () => {
+  const chain = Array.from({ length: 7 }, (_, i) => sheet('s' + i, i ? 's' + (i - 1) : undefined));
+  const top = sheet('top');
+  const child = sheet('child', 'top');
+  const sheets = [...chain, top, child];
+  expect(moveSheet(sheets, 1, -1)).toBe(sheets);
+  const moved = moveSheet(sheets, 7, 1);
+  expect(moved[7]).toBe(child);
+  expect(moved[8]).toBe(top);
+  expect(parentChoices(sheets, top)).toEqual(chain.slice(0, 6));
+  expect(parentChoices(sheets, child)).toContain(chain[6]!);
+  expect(parentChoices(sheets, sheets[0]!)).toEqual([]);
+});
+
+test('removing a sheet drops only its events and incoming portals and retains unrelated progress and visibility', () => {
+  const { definition } = journey();
+  const next = removeSheet(definition, definition.sheets[1]!);
+  expect(next.sheets[1]?.parent).toBe('port');
+  expect(next.events).toEqual([definition.events[0]!]);
+  expect(next.sheets[0]?.bindings).toEqual([{ marker: 'door', target: 'station', from: 0, branch: 'snow' }]);
+  expect(isAtlasDefinition(next)).toBe(true);
+  expect(definition.sheets[0]?.bindings[0]?.to).toBe('hall');
+  const reordered = { ...definition, sheets: moveSheet(definition.sheets, 2, -1) };
+  expect(removeSheet(reordered, reordered.sheets[0]!).sheets[0]?.key).toBe('hall');
+});
+
+test('replacing an exact map rekeys inbound references without binding old marker progress to a reused key', () => {
+  const { definition } = journey();
+  const original = definition.sheets[1]!;
+  expect(replaceSource(definition, original, source, 'unused')).toBe(definition);
+  const replaced = replaceSource(definition, original, other, 'station2');
+  expect(replaced.sheets[1]).toEqual({ ...original, key: 'station2', source: other, bindings: [] });
+  expect(replaced.sheets[0]?.bindings[0]?.to).toBe('station2');
+  expect(replaced.sheets[2]?.parent).toBe('station2');
+  expect(replaced.events[1]).toEqual({
+    key: 'b',
+    sheet: 'station2',
+    at: 3,
+    branch: 'snow',
+    title: 'Dusk',
+    chapter: 4,
+    choice: 'ride',
+  });
+  expect(atlasTarget('station2', 'exit')).not.toBe(atlasTarget('hall', 'exit'));
+  expect(isAtlasDefinition(replaced)).toBe(true);
+});
+
+test('repeated locations can share one target and clearing a marker restores independent progress', () => {
+  const { sheets } = journey().definition;
+  const port = sheets[0]!;
+  const hall = sheets[1]!;
+  const door = port.bindings[0]!;
+  const exit = hall.bindings[0]!;
+  expect(availableTargets(sheets, door)).toEqual(['station']);
+  expect(atlasTarget(port.key, door.marker, door)).toBe(atlasTarget(hall.key, exit.marker, exit));
+  expect(updateBinding(hall, { marker: exit.marker }).bindings).toEqual([]);
+  expect(atlasTarget(hall.key, exit.marker)).not.toBe(atlasTarget(port.key, door.marker, door));
+});
+
+test('branch renames follow exact links throughout the draft and reject canonically equivalent names', () => {
+  const { definition } = journey();
+  const renamed = renameBranch(definition, 'snow', 'Neige d’été');
+  expect(usedBranches(renamed).has('snow')).toBe(false);
+  expect(renamed.sheets[0]?.bindings[0]?.branch).toBe('Neige d’été');
+  expect(renamed.sheets[2]?.branch).toBe('Neige d’été');
+  expect(renamed.events[1]?.branch).toBe('Neige d’été');
+  expect(branchTaken(renamed.branches, null, ' Neige d’e\u0301te\u0301 ')).toBe(true);
+  expect(isAtlasDefinition(renamed)).toBe(true);
+});
+
+test('new events open inside the selected marker’s authored date range and story branch', () => {
+  const sheet = journey().definition.sheets[0]!;
+  const marker = newEvent(sheet, -2, 'door');
+  expect(marker.at).toBe(0);
+  expect(marker.branch).toBe('snow');
+  const general = newEvent(sheet, -2);
+  expect(general.at).toBe(-2);
+  expect(general.branch).toBeUndefined();
+});
+
+test('preview and save validate inclusive zero dates, optional hints and event windows without changing the input', () => {
+  const draft = journey();
+  const event = {
+    ...newEvent(draft.definition.sheets[0]!, 0, 'door'),
+    title: ' Dawn ',
+    from: 0,
+    until: 0,
+    spoiler: true,
+  };
+  const withEvent = { ...draft, definition: { ...draft.definition, events: [event] } };
+  const valid = prepareDraft(withEvent);
+  expect('draft' in valid && valid.draft.definition.events[0]).toEqual({ ...event, title: 'Dawn', at: 0 });
+  expect(event.title).toBe(' Dawn ');
+  for (const at of [NaN, -1, 0.5, 1]) {
+    expect(prepareDraft({ ...draft, definition: { ...draft.definition, events: [{ ...event, at }] } })).toEqual({
+      issue: { reason: 'event', event: event.key, sheet: 'port' },
+    });
+  }
+  const bad = draft.definition.sheets[0]!.bindings[0]!;
+  bad.chapter = 0;
+  expect(prepareDraft(draft)).toEqual({ issue: { reason: 'chapter', sheet: 'port', marker: 'door' } });
+  bad.chapter = 1;
+  bad.target = 'invalid id';
+  expect(prepareDraft(draft)).toEqual({ issue: { reason: 'target', sheet: 'port', marker: 'door' } });
+});
+
+test('the size warning uses UTF-8 bytes even when all individual notes fit', () => {
+  const draft = journey();
+  draft.definition.events = Array.from({ length: 200 }, (_, i) => ({
+    key: 'event' + i,
+    title: '舟',
+    at: 0,
+    sheet: 'port',
+    note: '湖'.repeat(500),
+  }));
+  expect(prepareDraft(draft)).toEqual({ issue: { reason: 'size' } });
+});
