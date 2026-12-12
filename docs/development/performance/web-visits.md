@@ -246,6 +246,23 @@ zero transferred bytes with a nonzero encoded body. Use cold encoded bodies for 
   The addressable cost is at most two page reads and one locator before new coordination overhead.
   Removing the review-only lookup alone cannot remove the separate current title check.
 
+### J1 · Loading code after submission
+
+On the `16833dedf9209` control, the result module started 101–221 ms after the
+overlay on eight repeat visits and 65–90 ms later on eight compressed visits.
+Use nearest rank for this calculation. Subtracting the gap within each visit
+would move the submit-to-frame p50 from 1,273 to 1,149 ms and from 1,099 to
+1,010 ms respectively. That assumes all the lag delays the result and no
+competing work changes. Loading both modules can slow query startup.
+
+The [request for code](../../../apps/web/src/search/search-overlay-code.ts) starts
+both imports on an admitted header navigation. A focus, incomplete composition
+or input correction must never initiate a result read. Leave actual intake,
+session ownership, errors, cancellation and the query with the rendered overlay.
+Compare load starts, result frames, exact targets and Back after submission.
+Reject premature data access, a lost draft, a second submission or a slower
+full visit. The timing prediction remains unverified.
+
 ### F2 · Rendering the opening and twenty replies
 
 Each of the sixteen integrated F2 openings rendered 21 document frames. Median outcome time was
