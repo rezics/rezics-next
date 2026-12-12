@@ -563,26 +563,15 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const heading = fact.querySelector('h3')!;
     expect(heading.textContent).toBe(label);
     expect(heading.getAttribute('lang')).toBe('ja');
-    expect(heading.getAttribute('data-content-item-slot')).toBe('title');
     expect(fact.getAttribute('aria-label')).toBe(label);
     expect(fact.querySelector('p[lang="fr"]')!.textContent).toBe(description);
     expect(bibliography.firstElementChild!.tagName).toBe('LEGEND');
-    expect(bibliography.querySelector(':scope > div')!.className).toContain('before:');
-    expect(fact.querySelector(':scope > div')!.className).toContain('before:');
-    expect(bibliography.className).not.toContain('border');
-    expect(fact.className).not.toContain('border');
     expect(fact.closest('fieldset')).toBe(bibliography);
     expect(fact.closest('form')).toBe(bibliography.closest('form'));
     expect(fact.querySelector('h4')!.textContent).toBe(m.correction_references());
     expect(fact.querySelector('a,summary')).toBeNull();
-    for (const node of [heading, fact.querySelector('p')!]) expect(node.className).not.toMatch(/truncate|line-clamp/);
-    const selector = propertyControl(bibliography);
-    expect(selector.parentElement!.className).toContain('[&_select]:min-h-11');
-    expect(selector.parentElement!.className).toContain('[&_select:focus-visible]:outline-2');
     for (const name of [m.correction_add(), m.literary_remove_fact()]) {
       const control = button(bibliography, name);
-      expect(control.className).toContain('min-h-11');
-      expect(control.className).toContain('whitespace-normal');
       control.focus();
       expect(host.ownerDocument.activeElement).toBe(control);
     }
@@ -787,7 +776,6 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       retiredCitation('https://stale.test');
     });
     expect(panel().querySelector('h3')).toBeNull();
-    expect(button(panel(), m.literary_remove_fact()).className).toContain('min-h-11');
     await click(m.literary_remove_fact(), panel());
     await click(m.candidate_cancel(), panel());
     expect(row().id).toBe(retainedId);

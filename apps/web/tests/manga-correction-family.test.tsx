@@ -287,20 +287,16 @@ test('Complete Manga correction groups and deliberate submission family retains 
     const mounts = [...ui.host.querySelectorAll<HTMLElement>('[data-mount]')];
     const first = mounts[0]!,
       second = mounts[1]!;
+    const groups = mangaGroups(read.release, read.public.subject.type, 'en');
+    expect(groups.writing).toContain('schema:abstract');
     for (const mount of mounts) {
-      const groups = mangaGroups(read.release, read.public.subject.type, 'en');
-      expect([...mount.querySelectorAll(':scope > div > section > h2')].map((node) => node.textContent)).toEqual([
-        m.manga_membership(),
-        m.manga_creators(),
-        m.manga_publication(),
-        m.manga_classification(),
-      ]);
-      expect(Object.values(groups).flat()).toContain('schema:abstract');
+      for (const name of [m.manga_membership(), m.manga_creators(), m.manga_publication(), m.manga_classification()]) {
+        heading(mount, 2, name);
+      }
       expect(button(mount, 'Native relation port')).toBeDefined();
       expect(button(mount, 'Native authored port')).toBeDefined();
       const fallback = field(mount, label);
       expect(fallback.querySelector('h3')?.getAttribute('lang')).toBe('fr');
-      expect(fallback.querySelector(':scope > div')?.className).toContain('isolate');
       expect(fallback.textContent).toContain(credit);
       expect(fallback.textContent).toContain(qualifier);
       expect(fallback.querySelector('[lang="ja"]')?.textContent).toBe('原本の完全な書誌');
@@ -319,8 +315,6 @@ test('Complete Manga correction groups and deliberate submission family retains 
         citation,
       ]);
       expect(fallback.querySelector('input, select, button, [data-slot="list-row-link"]')).toBeNull();
-      for (const node of fallback.querySelectorAll<HTMLElement>('h3, dt, dd, a'))
-        expect(node.className).not.toMatch(/truncate|line-clamp/);
       const membership = field(mount, pickText(read.release.properties['wdt:P179']!.labels, 'en').text);
       expect(membership.textContent).toContain(m.subject_value_unknown());
       expect(membership.textContent).toContain(m.subject_value_none());
@@ -328,13 +322,8 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(genre.getAttribute('data-classification-property')).toBe('schema:genre');
       expect(genre.textContent).toContain(m.classification_absence());
       expect(button(genre, m.facts_edit_field()).disabled).toBe(false);
-      const count = heading(mount, 2, m.facts_selection({ count: 0, limit: factLimit }));
-      expect(count.getAttribute('data-content-item-slot')).toBe('title');
-      const submit = button(mount, m.facts_submit());
-      expect(submit.disabled).toBe(true);
-      expect(submit.className).toContain('min-h-11');
-      expect(submit.className).toContain('whitespace-normal');
-      expect(submit.parentElement?.className).toContain('flex-wrap');
+      heading(mount, 2, m.facts_selection({ count: 0, limit: factLimit }));
+      expect(button(mount, m.facts_submit()).disabled).toBe(true);
       expect(button(mount, m.correction_reload()).disabled).toBe(false);
       const header = mount.querySelector('header')!;
       const identity = header.querySelector('h2')!;

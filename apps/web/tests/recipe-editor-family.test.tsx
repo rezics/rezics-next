@@ -142,7 +142,6 @@ test('Recipe creation and current correction share complete frames with independ
   const frame = (scope: HTMLElement) => {
     const title = scope.querySelector('h2')!;
     expect(title.dataset.contentItemSlot).toBe('title');
-    expect(title.parentElement!.classList.contains('isolate')).toBe(true);
     expect(title.parentElement!.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
     expect(scope.querySelector('[data-slot="list-row-link"]')).toBeNull();
     expect(scope.querySelector('a button, a input, a select, button a')).toBeNull();

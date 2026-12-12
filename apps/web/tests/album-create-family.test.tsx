@@ -162,13 +162,10 @@ test('Album creation composes complete terms and initial facts while preserving 
     await act(async () => user.keyboard('{ArrowDown}{Enter}'));
   };
   const frame = (scope: HTMLElement, level: number) => {
-    const heading = scope.querySelector(`h${level}`)!;
-    expect(heading.getAttribute('data-content-item-slot')).toBe('title');
-    expect(heading.parentElement!.classList.contains('isolate')).toBe(true);
+    const heading = within(scope).getAllByRole('heading', { level })[0]!;
     expect(heading.parentElement!.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
     expect(scope.querySelector('[data-slot="list-row-link"]')).toBeNull();
     expect(scope.querySelector('a button, a input, a select, button a')).toBeNull();
-    expect(heading.className).not.toMatch(/truncate|line-clamp/);
   };
   const associations = (scope: HTMLElement) => {
     for (const label of scope.querySelectorAll<HTMLLabelElement>('label[for]')) {

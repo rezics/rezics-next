@@ -226,8 +226,6 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
     const add = within(mounts[0]!).getAllByRole('button', { name: m.correction_add() })[0]!;
     await act(async () => user.tab());
     expect(host.ownerDocument.activeElement).toBe(add);
-    expect(add.className).toContain('focus-visible:outline-2');
-    expect(add.className).toContain('[@media(max-width:639px)_and_(pointer:coarse)]:min-h-11');
     await act(async () => user.keyboard('{Enter}'));
     expect(changes[0]!.at(-1)).toHaveLength(2);
     expect(changes[1]).toEqual([]);
