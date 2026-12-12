@@ -38,10 +38,11 @@ export async function readCompleteBookWindow(
   releaseDigest: string,
   pageSize: number,
   allowance: WorkAllowance,
+  type: 'schema:Book' | 'bf:Instance' = 'schema:Book',
 ): Promise<CompleteBookWindow> {
   const runtime = runtimes.get(service);
   if (!runtime) throw new SearchOperationError('index_not_ready');
-  return readZoneBookWindow(runtime, options, releaseDigest, pageSize, allowance);
+  return readZoneBookWindow(runtime, options, releaseDigest, pageSize, allowance, type);
 }
 
 /**

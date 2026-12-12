@@ -75,3 +75,22 @@ test('A one-row Books slot charges both rank keys and refuses to treat the first
   expect(result.work.used.candidateKeys).toBe(2);
   expect(result).not.toHaveProperty('rows');
 });
+
+test('only an exact Edition type covered by the pinned saved union admits a direct NAME window', async () => {
+  const { coversEditionList } = await import('../../src/zones/complete-book-window.ts');
+  const sources = {
+    revision: '1',
+    scopes: ['book/all', 'book/editions', 'book/before-2000'],
+    mounts: [],
+    releaseDigest: bundledDigest,
+  };
+  const filter = { type: { in: ['bf:Instance'] } };
+  expect(coversEditionList(sources, filter)).toBe(true);
+  expect(coversEditionList({ ...sources, scopes: ['book/editions'] }, filter)).toBe(true);
+  expect(coversEditionList({ ...sources, scopes: ['book/all', 'book/before-2000'] }, filter)).toBe(false);
+  expect(coversEditionList({ ...sources, scopes: ['book/editions', 'book/missing'] }, filter)).toBe(false);
+  expect(coversEditionList({ ...sources, mounts: [crypto.randomUUID()] }, filter)).toBe(false);
+  expect(coversEditionList({ ...sources, releaseDigest: 'sha256:' + '0'.repeat(64) }, filter)).toBe(false);
+  expect(coversEditionList(sources, { type: { in: ['bf:Instance', 'schema:Book'] } })).toBe(false);
+  expect(coversEditionList(sources, { and: [filter, { saved: 'book/before-2000' }] })).toBe(false);
+});

@@ -15,6 +15,7 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
     const genre = await fixture.createSubject('skos:Concept', 'Expedition', {
       'skos:inScheme': [discoveryStatement('skos:inScheme', scheme.id)],
     });
+    const edition = await fixture.createSubject('bf:Instance', 'Alpine edition');
     const ids: string[] = [];
     for (const name of ['Alps', 'Caucasus', 'Himalayas']) {
       const subject = await fixture.createSubject('schema:Book', name, {
@@ -71,6 +72,12 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
       return { cursor: list.body.next, body: JSON.stringify(read.body) };
     }
     await waitForBookRank(fixture, ids);
+    await waitForBookRank(fixture, [edition.id], 'bf:Instance');
+    const editions = () =>
+      fixture.request('bob', 'POST', url + ':readPage', { target: { route: 'editions' }, languages: ['en'] });
+    const firstEdition = await editions();
+    expect(firstEdition.status, JSON.stringify(firstEdition.body)).toBe(200);
+    expect(JSON.stringify(firstEdition.body)).toContain(edition.id);
     const first = await visible(ids.slice(0, 2));
     expect(first.body).toContain(genre.id);
     expect(first.cursor).toBeTruthy();
@@ -80,6 +87,11 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
     expect(current.cursor).toBeNull();
     expect(current.body).not.toContain(ids[0]!);
     expect(current.body).not.toContain(genre.id);
+    // The Book-specific withdrawal witness never admits an Edition rank.
+    const dirtyEdition = await editions();
+    expect(dirtyEdition.status, JSON.stringify(dirtyEdition.body)).toBe(503);
+    expect(dirtyEdition.body.code).toBe('semantic_not_ready');
+    expect(dirtyEdition.body).not.toHaveProperty('reads');
     const replay = await page(first.cursor!);
     expect(replay.status).toBe(409);
     expect(replay.body).toMatchObject({ code: 'stale_cursor' });
