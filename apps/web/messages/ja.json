@@ -12073,6 +12073,8 @@
   "rw_zones_intro": "公開 Zone を探したり、気になるセクションを直接開いたりできます。",
   "rw_zones_language": "主な言語",
   "rw_zones_preview": "プレビュー",
+  "rwrealmrevision_address": "リビジョンのアドレス",
+  "rwrealmrevision_return": "ブラウザーの「戻る」で、保存済みの Realm の外観とルールに戻れます。",
   "rwshelfspot_page_links": "ページ移動へ",
   "rwstatement_units": "記録された金額の単位と小数点以下の桁数",
   "saved_filter_review_accepted_label": "承認時のラベル：",
