@@ -493,6 +493,14 @@ by the production Collection read. Successful empty grants stay current. Decisio
 controls remain unavailable; undocumented object fields and visible Entry/vote facts never grant navigation or
 dispatch. Preserve occurrence row keys and original Subjects while the producer delivers its typed closure.
 
+## Private label choices on a subject
+
+An existing picker choice opens the same member shelf as its label directory link, using the catalogue ID.
+Proposed names have no shelf. Only a matching received label ID can lead to the existing removal review.
+Keep returns focus to the initiating control. Confirmation still requires the current assignment ID, revision
+and private read. The inline Undo identifies the removed label by its name at confirmation when available.
+That name stays with the private receipt and never selects a restore target.
+
 ## Label catalogue cursor windows
 
 Decision: Labels retains at most eight admitted predecessor cursors plus the current coordinate in the existing

@@ -11,7 +11,7 @@ import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { Menu } from '@rezics/ui/menu';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
@@ -33,6 +33,7 @@ import { PublicCollectionsPanel } from './subject-collection-journey/public';
 import { publicCountOf, type CapturedChooserTarget } from './subject-collection-journey';
 import type {
   SubjectLabelDocument,
+  SubjectLabelUndo,
   SubjectLibraryMutation,
   SubjectLibraryMutationResponse,
   SubjectLibrarySlotData,
@@ -429,7 +430,8 @@ function SubjectLibrarySlotView({
   const labelPickerTrigger = useRef<HTMLElement>(null);
   const [labelPending, setLabelPending] = useState(false);
   const [labelNotice, setLabelNotice] = useState<string | undefined>(data.labelResult);
-  const [labelUndo, setLabelUndo] = useState(data.labelUndo);
+  const labelUndoStatusId = useId();
+  const [labelUndo, setLabelUndo] = useState<(SubjectLabelUndo & { removedName?: string }) | undefined>(data.labelUndo);
   const [labelUnassignmentReview, setLabelUnassignmentReview] = useState<ReviewedSubjectLabel | null>(null);
   const labelUnassignmentAction = useRef<HTMLButtonElement | null>(null);
   const labelUnassignmentTrigger = useRef<HTMLButtonElement | null>(null);
@@ -510,6 +512,8 @@ function SubjectLibrarySlotView({
     labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
     subjectLabelReviewIsCurrent(review, currentLabelReviewOrigin());
   const currentLabelReview = labelReview && isCurrentLabelReview(labelReview) ? labelReview : null;
+  const reviewedLabelId = currentLabelReview?.choice.kind === 'existing' ? currentLabelReview.choice.label.id : null;
+  const reviewedAssignment = labels.find((label) => label.labelId === reviewedLabelId);
   if (labelReview && !currentLabelReview) {
     // Fence callbacks and hide the private choice in this render. State cleanup runs after commit below.
     labelReviewRef.current = null;
@@ -1361,7 +1365,7 @@ function SubjectLibrarySlotView({
         type="button"
         variant="outline"
         disabled={!labelReviewCanApply(review)}
-        className={labelButtonClass}
+        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
         onClick={() => applyLabelReview(review)}
         data-subject-label-review-apply
       >
@@ -1528,7 +1532,12 @@ function SubjectLibrarySlotView({
           setLabelNotice('unavailable');
           return;
         }
-        setLabelUndo({ labelId: removedInput.labelId, assignmentId: removedInput.assignmentId, revision });
+        setLabelUndo({
+          labelId: removedInput.labelId,
+          assignmentId: removedInput.assignmentId,
+          revision,
+          ...(operation.label?.name ? { removedName: operation.label.name } : {}),
+        });
         undoToast(
           m.library_subject_label_removed({ name: operation.label?.name ?? '' }),
           () => {
@@ -1674,10 +1683,14 @@ function SubjectLibrarySlotView({
     );
   }
 
-  function onRemoveForm(event: FormEvent<HTMLFormElement>, label: SubjectLabel) {
-    if (!hydrated) return;
-    event.preventDefault();
-    if (labelActionBlocked || !labelLifetime.current('library_label.assignment_list', 'library_label.unassign')) return;
+  function reviewLabelRemoval(label: SubjectLabel, trigger: HTMLButtonElement | null) {
+    if (
+      !hydrated ||
+      !data.csrfToken ||
+      labelActionBlocked ||
+      !labelLifetime.current('library_label.assignment_list', 'library_label.unassign')
+    )
+      return;
     const received = labels.find(
       (assignment) =>
         assignment.id === label.id && assignment.labelId === label.labelId && assignment.revision === label.revision,
@@ -1694,7 +1707,7 @@ function SubjectLibrarySlotView({
       })
     )
       return;
-    labelUnassignmentTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+    labelUnassignmentTrigger.current = trigger;
     restoreLabelUnassignmentFocus.current = false;
     focusLabelUnassignmentAction.current = true;
     setLabelUnassignmentReview(review);
@@ -1738,6 +1751,11 @@ function SubjectLibrarySlotView({
     focusLabelUnassignmentAction.current = false;
     restoreLabelUnassignmentFocus.current = false;
     labelUnassignmentTrigger.current = null;
+    if (currentLabelReview && reviewedAssignment?.id === review.assignmentId) {
+      updateLabelReview(null);
+      setLabelReviewDraft(null);
+      setLabelReviewNotice(undefined);
+    }
     void removeLabel(review);
   }
 
@@ -2092,7 +2110,7 @@ function SubjectLibrarySlotView({
                     className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border bg-muted/60 px-3 py-1 text-sm"
                   >
                     <a
-                      href={`/${encodeURIComponent(locale)}/library?label=${encodeURIComponent(label.labelId)}`}
+                      href={shelfHref(locale, { label: label.labelId })}
                       className="min-w-0 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline"
                     >
                       {label.name}
@@ -2102,7 +2120,12 @@ function SubjectLibrarySlotView({
                         data-subject-label-remove
                         method="post"
                         action={action}
-                        onSubmit={(event) => onRemoveForm(event, label)}
+                        onSubmit={(event) => {
+                          if (!hydrated) return;
+                          event.preventDefault();
+                          const trigger = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+                          reviewLabelRemoval(label, trigger);
+                        }}
                         className="m-0 shrink-0"
                       >
                         <input type="hidden" name="intent" value="unassign" />
@@ -2169,14 +2192,34 @@ function SubjectLibrarySlotView({
                 {/* Keep the no-script form; hydrated closed pickers have no inactive required controls. */}
                 {(!hydrated || labelPickerOpen) && !uncertainLabel.current ? (
                   currentLabelReview ? (
-                    <SubjectLabelAssignmentReview
-                      review={currentLabelReview}
-                      subjectName={subject.label}
-                      alreadyAssigned={subjectLabelReviewAlreadyAssigned(currentLabelReview, labels)}
-                      applyAction={labelReviewApplyAction(currentLabelReview)}
-                      onEdit={() => editLabelReview(currentLabelReview)}
-                      onDiscard={() => discardLabelReview(currentLabelReview)}
-                    />
+                    <div hidden={currentLabelUnassignmentReview?.labelId === reviewedLabelId}>
+                      <SubjectLabelAssignmentReview
+                        review={currentLabelReview}
+                        subjectName={subject.label}
+                        alreadyAssigned={!!reviewedAssignment}
+                        applyAction={labelReviewApplyAction(currentLabelReview)}
+                        removalAction={
+                          reviewedAssignment ? (
+                            <Exposure operation="library_label.unassign">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={!data.csrfToken || labelActionBlocked}
+                                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                                onClick={(event) => {
+                                  if (labelReviewRef.current === currentLabelReview && isCurrentLabelReview(currentLabelReview))
+                                    reviewLabelRemoval(reviewedAssignment, event.currentTarget);
+                                }}
+                              >
+                                {m.library_subject_label_unassign_review_heading()}
+                              </Button>
+                            </Exposure>
+                          ) : null
+                        }
+                        onEdit={() => editLabelReview(currentLabelReview)}
+                        onDiscard={() => discardLabelReview(currentLabelReview)}
+                      />
+                    </div>
                   ) : (
                     <form
                       data-subject-label-picker
@@ -2415,14 +2458,17 @@ function SubjectLibrarySlotView({
                 />
                 <input type="hidden" name="revision" value={labelUndo.revision} />
                 <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
-                <span role="status" aria-live="polite">
-                  {m.library_subject_label_removed_status()}
+                <span id={labelUndoStatusId} role="status" aria-live="polite" className="min-w-0 wrap-anywhere">
+                  {labelUndo.removedName
+                    ? m.library_subject_label_removed({ name: labelUndo.removedName })
+                    : m.library_subject_label_removed_status()}
                 </span>
                 <Button
                   type="submit"
                   variant="link"
                   disabled={!data.csrfToken || labelActionBlocked}
-                  className="h-auto min-h-7 whitespace-normal"
+                  aria-describedby={labelUndoStatusId}
+                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
                 >
                   {m.library_subject_label_undo()}
                 </Button>

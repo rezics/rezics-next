@@ -713,8 +713,13 @@ export const DeliberateAssignmentAndRemoval: Story = {
     await userEvent.click(remove);
     removal = context.canvasElement.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
     await userEvent.click(within(removal).getByRole('button', { name: m.library_subject_label_review_remove() }));
-    await expect(await view.findByRole('button', { name: m.library_subject_label_undo() })).toBeVisible();
+    const undo = await view.findByRole('button', { name: m.library_subject_label_undo() });
+    await expect(undo).toBeVisible();
     await expect(view.queryByRole('link', { name: 'Quiet weekends' })).toBeNull();
+    await expect(undo).toHaveAccessibleDescription(m.library_subject_label_removed({ name: 'Quiet weekends' }));
+    await userEvent.click(undo);
+    await expect(await view.findByRole('link', { name: 'Quiet weekends' })).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-label-undo]')).toBeNull();
   },
 };
 
