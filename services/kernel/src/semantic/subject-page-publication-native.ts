@@ -1,3 +1,4 @@
+import type { SemanticRecordSourceSet } from './record-source-set.ts';
 import type { Release } from '@rezics/definitions';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
@@ -15,6 +16,7 @@ import {
   readSubjectPageSourceOwners,
   retainSubjectPageSource,
   publicState,
+  recordInitialBookPage,
   recordSubjectPageTransition,
   type ComponentKey,
   type ComponentTransition,
@@ -41,16 +43,10 @@ export async function subjectPageSlot(
     return subjectPageFacts(tx, subject, view.facts, release, routeKey);
   });
 }
-export async function subjectPageFacts(
-  tx: CommandTransaction,
-  subject: string,
-  facts: readonly FactRow[],
-  release: Release,
-  routeKey?: Uint8Array,
-): Promise<PublicComponents> {
+
+function pageTargets(facts: readonly FactRow[], release: Release) {
   if (facts.length > 512) throw new RangeError('Public component input exceeds native write cap');
-  const components: PublicComponents = new Map();
-  const targets = [
+  return [
     ...new Set(
       facts.flatMap((f) => {
         const body = f.body as { value?: { type: string; content?: unknown } };
@@ -64,13 +60,67 @@ export async function subjectPageFacts(
       }),
     ),
   ];
+}
+
+/** Only the bounded, authored birth can close its Source set and open its Page together. */
+export async function publishInitialBookFacts(
+  tx: CommandTransaction,
+  subject: string,
+  facts: readonly FactRow[],
+  release: Release,
+  set: SemanticRecordSourceSet,
+  outbox: CommandEvent[],
+) {
+  const targets = pageTargets(facts, release);
+  const candidates = facts.flatMap(({ statement_id }) => (statement_id ? [statement_id] : []));
+  await recordInitialBookPage(
+    tx,
+    { route: routeOf(subject)!, id: subject },
+    set,
+    targets,
+    candidates,
+    outbox,
+    async (direct) => {
+      const after = await projectPageFacts(tx, subject, facts, release, targets, direct);
+      return [...after.values()].map(({ component, state, dependencies }) => ({
+        component,
+        before: absent,
+        after: state,
+        dependencies,
+      }));
+    },
+  );
+}
+
+export async function subjectPageFacts(
+  tx: CommandTransaction,
+  subject: string,
+  facts: readonly FactRow[],
+  release: Release,
+  routeKey?: Uint8Array,
+): Promise<PublicComponents> {
+  return projectPageFacts(tx, subject, facts, release, pageTargets(facts, release), false, routeKey);
+}
+
+async function projectPageFacts(
+  tx: CommandTransaction,
+  subject: string,
+  facts: readonly FactRow[],
+  release: Release,
+  targets: readonly string[],
+  direct: boolean,
+  routeKey?: Uint8Array,
+): Promise<PublicComponents> {
+  const components: PublicComponents = new Map();
   const owners = new Map<
     string,
     Awaited<ReturnType<typeof loadRelatedIdentities>> extends ReadonlyMap<string, infer R> ? R : never
   >();
-  for (let offset = 0; offset < targets.length; offset += 256)
-    for (const [id, state] of await loadRelatedIdentities(tx, targets.slice(offset, offset + 256)))
-      owners.set(id, state);
+  if (!direct) {
+    for (let offset = 0; offset < targets.length; offset += 256)
+      for (const [id, state] of await loadRelatedIdentities(tx, targets.slice(offset, offset + 256)))
+        owners.set(id, state);
+  }
   const redirected = [...new Set([...owners.values()].flatMap((owner) => (owner.redirect ? [owner.redirect] : [])))];
   for (let offset = 0; offset < redirected.length; offset += 256)
     for (const [id, state] of await loadRelatedIdentities(tx, redirected.slice(offset, offset + 256)))
@@ -125,7 +175,7 @@ export async function subjectPageFacts(
       const target = body.value.content;
       if (typeof target !== 'string' || routeOf(target) === null) continue;
       const state = owners.get(target);
-      shown = state?.visibility === 'visible';
+      shown = direct || state?.visibility === 'visible';
       dependencies.push({ kind: 'subject', route: routeOf(target)!, key: target });
       if (state?.redirect) {
         shown = shown && owners.get(state.redirect)?.visibility === 'visible';
@@ -140,7 +190,7 @@ export async function subjectPageFacts(
   if (!statements.length) return components;
   const key = { route: routeOf(subject)!, id: subject };
   const candidates = [...new Set(statements.map(({ entry }) => entry.component.key))];
-  const sources = await readSubjectPageSourceOwners(tx, key, candidates);
+  const sources = direct ? new Map<string, OwnerKey>() : await readSubjectPageSourceOwners(tx, key, candidates);
   if (routeKey) {
     const missing = candidates.filter((candidate) => !sources.has(candidate));
     for (let offset = 0; offset < missing.length; offset += 256) {

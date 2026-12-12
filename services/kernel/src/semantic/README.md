@@ -1891,6 +1891,13 @@ historic rows are not backfilled. The Global formula remains the create/propose 
 custody records the declared revision UUID while imported summary and cover custody retains the actual Global
 anchor. `MAX_CREATION_RESOURCES` remains 16.
 
+For a directly authored Book with public statements and at most 256 facts, creation can count the Book,
+open its Page and seal the exact Source members in one submission after Fact writes. The same statement
+checks every relation target's current visibility and redirect and probes every candidate for a Page Source
+owner. A missing or redirected target or a retained Source requires ordinary disclosure on the same transaction.
+Existing Page changes and dependencies still use their retained positions. Scoped History verifies the seal
+against the actual receipt and ordered events before the separate durable commit.
+
 The exact candidate lifecycle GET uses the command's original contribution locator in its Subject partition,
 not candidate cursor traversal. It returns only identity, visible lifecycle, independently bounded Global selected
 reading, viewer kind and current mounted operations. Selection reads only the exact compact assertion or the
