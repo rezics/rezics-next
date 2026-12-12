@@ -5,6 +5,7 @@ import { StatementConsentPage } from '../features/catalogue/statement-consent-vi
 import { consentFixture, type ConsentScenario } from '../kernel/fake/statement-consent';
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
+import { subjectHref } from '../subject/subject-href';
 import { AppShell } from '../shell/shell';
 import { PageStory, pagePaths, PatternStory } from './page';
 
@@ -17,14 +18,17 @@ function Example({
 }) {
   const locale = suppliedLocale ?? getLocale();
   const fixture = useMemo(() => consentFixture(scenario === 'loading' ? 'private' : scenario), [scenario, locale]);
-  const { property, candidate, slot } = fixture.address;
+  const { id, property, candidate, slot } = fixture.address;
+  const publicLabel = scenario === 'public' ? 'River Ink' : '';
+  const subject = subjectHref({ id, label: publicLabel }, locale);
   const query = new URLSearchParams({ property, candidate, ...slot });
   return (
-    <PatternStory visitor="Signed In" path={`${pagePaths.subject}/statement-consent?${query}`}>
+    <PatternStory visitor="Signed In" path={`${subject.href}/statement-consent?${query}`}>
       <AppShell>
         <StatementConsentPage
           key={`${scenario}:${locale}`}
           address={fixture.address}
+          publicLabel={publicLabel}
           locale={locale}
           transport={{
             ...fixture.transport,
@@ -87,12 +91,14 @@ export const SignedOutForExactStatement: Story = {
   play: async ({ canvasElement }) => {
     const title = await within(canvasElement).findByRole('heading', { name: m.statement_consent_title(), level: 1 });
     const gate = within(title.closest('article')!);
-    const link = gate.getByRole('link', { name: m.account_sign_in() });
+    const link = await gate.findByRole('link', { name: m.account_sign_in() });
     const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
     const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
     const { property, candidate, slot } = consentFixture().address;
     expect(destination.pathname.endsWith('/statement-consent')).toBe(true);
     expect(Object.fromEntries(destination.searchParams)).toEqual({ property, candidate, ...slot });
+    const back = new URL(title.closest('header')!.querySelector('a')!.getAttribute('href')!, signIn);
+    expect(back.href).toBe(`${destination.origin}${destination.pathname.replace(/\/statement-consent$/, '')}`);
     expect(gate.queryByRole('button')).toBeNull();
     expect(gate.queryByRole('checkbox')).toBeNull();
   },
@@ -129,6 +135,14 @@ export const Shared: Story = {
     const canvas = await confirm(canvasElement);
     await expect(await canvas.findByText(m.statement_consent_shared())).toBeVisible();
     await expect(await canvas.findByText(m.statement_consent_public())).toBeVisible();
+    const links = within(canvas.getByRole('navigation', { name: m.statement_consent_title() }));
+    const why = links.getByRole('link', { name: m.value_why() });
+    const back = links.getByRole('link', { name: m.sources_back() });
+    canvas.getByRole('button', { name: m.statement_consent_refresh_public() }).focus();
+    await userEvent.tab();
+    await expect(why).toHaveFocus();
+    await userEvent.tab();
+    await expect(back).toHaveFocus();
   },
 };
 export const Retracted: Story = {
@@ -136,6 +150,12 @@ export const Retracted: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement, 'retract');
     await expect(await canvas.findByText(m.statement_consent_terminal())).toBeVisible();
+    const links = within(canvas.getByRole('navigation', { name: m.statement_consent_title() }));
+    await expect(links.queryByRole('link', { name: m.value_why() })).not.toBeInTheDocument();
+    await expect(links.getByRole('link', { name: m.sources_back() })).toHaveAttribute(
+      'href',
+      subjectHref({ id: consentFixture().address.id, label: 'River Ink' }, getLocale()).href,
+    );
     await expect(canvas.queryByRole('button', { name: m.statement_consent_share() })).not.toBeInTheDocument();
     await userEvent.click(await canvas.findByRole('button', { name: m.statement_consent_refresh_public() }));
     await expect(await canvas.findByText(m.statement_consent_absent())).toBeVisible();
@@ -175,6 +195,12 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
     await expect(await canvas.findByText(m.statement_consent_denied())).toBeVisible();
+    const links = within(canvas.getByRole('navigation', { name: m.statement_consent_title() }));
+    await expect(links.getAllByRole('link')).toHaveLength(1);
+    await expect(links.getByRole('link', { name: m.sources_back() })).toHaveAttribute(
+      'href',
+      subjectHref({ id: consentFixture().address.id, label: '' }, getLocale()).href,
+    );
   },
 };
 export const Invalid: Story = {

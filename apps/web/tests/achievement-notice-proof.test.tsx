@@ -1,5 +1,5 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { findByRole, findByText, fireEvent, queryByText, waitFor } from '@testing-library/dom';
+import { findByRole, findByText, fireEvent, queryByText, waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
 import type {
   AchievementNoticeProof,
@@ -65,7 +65,12 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     title: notice.title,
     description: notice.description,
     earnedAt: notice.earnedAt,
-    evidence: [evidence],
+    evidence: [
+      { ...evidence, occurredAt: '2026-11-29T23:59:59.999Z' },
+      evidence,
+      evidence,
+      { ...evidence, source: 'adopted-catalogue-correction', occurredAt: '2026-11-30T00:00:00.001Z' },
+    ],
   };
   const ready = { state: 'ready', origin, value: proof } as const;
   const lateOwner = Promise.withResolvers<AchievementReadResult<AchievementNoticeProof>>();
@@ -137,11 +142,28 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     expect(href.href).not.toContain(evidence.reference);
     await click(firstLink);
     await findByRole(host, 'heading', { name: notice.title });
-    await findByText(host, evidence.reference);
+    const contributions = await findByRole(host, 'region', { name: 'Qualifying contributions' });
+    const days = within(contributions).getAllByRole('list', { name: /UTC/ });
+    expect(days).toHaveLength(2);
+    expect(within(days[0]!).getByText(evidence.reference)).toBeDefined();
+    expect(within(days[0]!).getByText('23:59:59.999')).toBeDefined();
+    expect(within(days[1]!).getAllByText(evidence.reference)).toHaveLength(3);
+    expect(within(days[1]!).getAllByText('00:00:00')).toHaveLength(2);
+    expect(within(days[1]!).getByText('00:00:00.001')).toBeDefined();
+    expect(within(days[1]!).getByText('Adopted catalogue correction')).toBeDefined();
+    expect(Array.from(contributions.querySelectorAll('time'), (time) => time.dateTime)).toEqual(
+      proof.evidence.map((entry) => entry.occurredAt),
+    );
+    expect(within(contributions).queryByRole('link')).toBeNull();
+    expect(host.querySelector('header time')?.getAttribute('datetime')).toBe(notice.earnedAt);
     expect(readProof.mock.calls[0]?.[0].data).toEqual(target);
     expect(readMemberPage).not.toHaveBeenCalled();
 
-    await click(await findByRole(host, 'link', { name: 'Back to Inbox' }));
+    const navigation = within(await findByRole(host, 'navigation', { name: 'Achievement proof' }));
+    const back = navigation.getByRole('link', { name: 'Back to inbox' });
+    expect(back.getAttribute('href')).toBe('/inbox?selection=all');
+    expect(navigation.getByRole('link', { name: 'All achievements' }).getAttribute('href')).toBe('/achievements');
+    await click(back);
     await click(await link());
     await waitFor(() => expect(readProof).toHaveBeenCalledTimes(2));
     expect(queryByText(host, evidence.reference)).toBeNull();
@@ -154,6 +176,8 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
       nextAccount.resolve({ state: 'denied', stage: 'kernel-request' });
     });
     await findByText(host, 'This achievement proof is unavailable.');
+    expect(within(host).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(within(host).getByRole('link', { name: 'Back to inbox' }).getAttribute('href')).toBe('/inbox?selection=all');
     expect(queryByText(host, evidence.reference)).toBeNull();
     expect(queryByText(host, notice.title)).toBeNull();
     expect(readMemberPage).not.toHaveBeenCalled();

@@ -221,6 +221,7 @@ export function RevisionSummaryRow({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-describedby={bodyAvailable ? undefined : `${availabilityId}-body`}
                 title={m.revision_history_new_tab()}
                 className={historyAction}
               >
@@ -260,7 +261,7 @@ export function RevisionSummaryRow({
           </Button>
         </header>
         <ul id={availabilityId} className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <li>
+          <li id={`${availabilityId}-body`}>
             {bodyAvailable
               ? m.revision_history_body_available()
               : summary.availability === 'erased'
@@ -376,13 +377,21 @@ export function RevisionSummaryRow({
                 {m.post_history_comparison_from()}: <span dir="ltr">{summary.revisionId}</span>
               </p>
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                {openExactRevision ? (
+                {bodyAvailable && openExactRevision ? (
                   <ExactRevisionInHistoryButton
-                    onOpen={() => openExactRevision(summary.postId, summary.revisionId)}
+                    onOpen={() => {
+                      if (isCurrent()) openExactRevision(summary.postId, summary.revisionId);
+                    }}
                     className={historyAction}
                   />
                 ) : null}
-                <a href={href} target="_blank" rel="noopener noreferrer" className={historyAction}>
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-describedby={bodyAvailable ? undefined : `${availabilityId}-body`}
+                  className={historyAction}
+                >
                   {m.revision_history_open_exact()}
                 </a>
                 <Button

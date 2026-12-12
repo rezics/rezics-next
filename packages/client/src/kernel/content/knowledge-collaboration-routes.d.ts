@@ -15109,6 +15109,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18623,6 +18624,11 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

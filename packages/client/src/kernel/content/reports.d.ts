@@ -106,6 +106,7 @@ export declare function readReporterHistoryCases(dependencies: ReportDependencie
 /** The exact case and reporter history share the same immutable release selection.
  * Only public address components leave this reader, never the stored witness. */
 export declare function observeReportedManuscript(dependencies: ReportDependencies, report: Pick<ReportView, 'id' | 'target' | 'revisionId'>, context: ReadContext): Promise<{
+    opening: boolean;
     catalogueId: string;
     publicationId: string | undefined;
     occurrenceId: string | undefined;

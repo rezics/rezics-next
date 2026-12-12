@@ -126,9 +126,10 @@ export async function readAcceptedAnswer(
   )
     throw new ContentNotFoundError();
 
-  const { value: selected } = await snapshot(dependencies, threadId, context, (client) =>
-    readSelection(client, route, threadId, placeId),
-  );
+  const opening = thread.value.firstPost;
+  const writerOpening = { revisionId: opening.revisionId, securityRevision: opening.securityRevision };
+  const readCurrent = (client: AccessClient) => readSelection(client, route, threadId, placeId, { opening });
+  const { value: selected } = await snapshot(dependencies, threadId, context, readCurrent);
   const answer = selected.answer;
   let retainReply: Parameters<RetainContentRead<NativePostMetadata>>[0] | undefined;
   let visible = false;
@@ -143,34 +144,61 @@ export async function readAcceptedAnswer(
   }
 
   const requireSameSelection = async (client: AccessClient) => {
-    if ((await readSelection(client, route, threadId, placeId)).selectionId !== selected.selectionId)
+    const current = await readCurrent(client);
+    if (
+      current.selectionId !== selected.selectionId ||
+      current.answer?.postId !== answer?.postId ||
+      current.answer?.revisionId !== answer?.revisionId
+    )
       throw new ProblemError('dependency_unavailable');
   };
-  const finalThread = await retainThread(requireSameSelection);
-  if (finalThread.value?.firstPost.availability !== 'available') throw new ContentNotFoundError();
-  if (visible && retainReply) {
-    const finalReply = await retainReply(requireSameSelection).catch((error: unknown) => {
+  // Prepare outside the retained checkout. Advice belongs only to the snapshot
+  // that discloses the final result, even when a visible reply becomes concealed.
+  const withAdvice = async <T>(retain: Parameters<RetainContentRead<T>>[0]) => {
+    const proof =
+      actor.kind === 'account'
+        ? await prepareDiscussionAnswerChange(dependencies, actor, placeId, threadId, null, deadline)
+        : null;
+    let canChange = false;
+    const current = await retain(async (client) => {
+      await requireSameSelection(client);
+      if (proof) {
+        if (!(await proof.readCurrent(client))) throw new ProblemError('dependency_unavailable');
+        canChange = await proof.mayChange(client);
+      }
+    }).catch((error: unknown) => {
       if (error instanceof ContentNotFoundError) return null;
       throw error;
     });
-    if (finalReply?.value?.documentKind === 'reply') return { value: selected, anchor: finalReply.anchor };
-  }
-  // An undisclosed answer has no public decision history. A current writer
-  // still needs the opaque version to clear or replace that exact selection.
-  if (actor.kind === 'account' && selected.selectionId !== null) {
-    const proof = await prepareDiscussionAnswerChange(dependencies, actor, placeId, threadId, null, deadline);
-    const current = await snapshot(dependencies, threadId, context, async (client) => {
-      if (!(await proof.readCurrent(client)) || !(await proof.mayChange(client))) return false;
-      await requireSameSelection(client);
-      return true;
-    });
-    if (current.value)
+    return current?.value ? { ...current, canChange } : null;
+  };
+
+  if (visible && retainReply) {
+    const finalThread = await retainThread(requireSameSelection);
+    if (finalThread.value?.firstPost.availability !== 'available') throw new ContentNotFoundError();
+    const finalReply = await withAdvice<NativePostMetadata>(retainReply);
+    if (finalReply?.value?.documentKind === 'reply')
       return {
-        value: { selectionId: selected.selectionId, answer: null, ...(answer ? { canClear: true as const } : {}) },
-        anchor: current.anchor,
+        value: { ...selected, ...(finalReply.canChange ? { canChange: true as const, writerOpening } : {}) },
+        anchor: finalReply.anchor,
       };
   }
-  return { value: { selectionId: null, answer: null }, anchor: finalThread.anchor };
+
+  const current = await withAdvice<ThreadView>(retainThread);
+  if (current?.value?.firstPost.availability !== 'available') throw new ContentNotFoundError();
+  // Only a current writer may distinguish a concealed or withdrawn selection from an empty one.
+  if (current.canChange)
+    return {
+      value: {
+        selectionId: selected.selectionId,
+        answer: null,
+        canChange: true as const,
+        writerOpening,
+        ...(answer ? { canClear: true as const } : {}),
+      },
+      anchor: current.anchor,
+    };
+  return { value: { selectionId: null, answer: null }, anchor: current.anchor };
 }
 
 export async function setAcceptedAnswer(

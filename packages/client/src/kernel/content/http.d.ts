@@ -15129,6 +15129,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         position: string;
                                     } | null;
                                     hasPoll?: true;
+                                    answerSelectionEnabled?: true;
                                     reviewContext?: {
                                         source: {
                                             threadId: string;
@@ -18643,6 +18644,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         postId: string;
                                         revisionId: string;
                                     } | null;
+                                    canChange?: true;
+                                    writerOpening?: {
+                                        revisionId: string;
+                                        securityRevision: string;
+                                    };
                                     canClear?: true;
                                 };
                                 400: Response | {

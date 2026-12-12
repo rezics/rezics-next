@@ -1,24 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ArrowLeft } from 'lucide-react';
 import { useId } from 'react';
+import { m } from '../../paraglide/messages.js';
 import type { AchievementNoticeProofTarget } from '../achievements/contracts';
 import { AchievementNoticeProofPage, type AchievementNoticeProofState } from '../achievements/notice-proof';
 import { useSession } from '../../session';
 import { readAchievementNoticeProof } from './actions';
 import { AchievementReadError, useAchievementViewer, type AchievementViewer } from './viewer';
 
-function ProofNavigation() {
+const proofLink =
+  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+export function ProofNavigation() {
   return (
-    <nav aria-label="Achievement proof" className="flex flex-wrap gap-x-4 text-sm font-medium text-primary">
-      <Link
-        className="inline-flex min-h-11 items-center underline underline-offset-4"
-        to="/inbox"
-        search={{ selection: 'all' }}
-      >
-        Back to Inbox
+    <nav
+      aria-label={m.rwproofreturn_heading()}
+      className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 flex-wrap items-center justify-between gap-x-4 border-b border-border bg-background text-sm font-medium text-primary"
+    >
+      <Link className={proofLink} to="/inbox" search={{ selection: 'all' }} preload={false}>
+        <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+        {m.inbox_notice_back()}
       </Link>
-      <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to="/achievements" search={{}}>
-        All achievements
+      <Link className={proofLink} to="/achievements" search={{}} activeOptions={{ exact: true }} preload={false}>
+        {m.rwproofreturn_all()}
       </Link>
     </nav>
   );

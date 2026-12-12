@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouterState } from '@tanstack/react-router';
 import { checkInRealmId } from '../features/check-in/address';
 import { CheckInCurrent } from '../features/check-in/current';
 import { preparePrivatePage } from '../kernel/client';
@@ -8,6 +8,8 @@ import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 
 export const Route = createFileRoute('/check-in')({
+  // Keep the picker and the independent Global draft mounted across Realm selections.
+  staticData: { publicCache: false, readingWindowSearch: /^realm$/ },
   validateSearch: (search: Record<string, unknown>): { realm?: string } => {
     const realm = checkInRealmId(search.realm);
     return realm ? { realm } : {};
@@ -23,9 +25,15 @@ export const Route = createFileRoute('/check-in')({
 
 function CheckInRoute() {
   const navigate = Route.useNavigate();
+  const realm = Route.useSearch().realm;
+  const changingRealm = useRouterState({
+    select: (state) =>
+      state.isLoading && checkInRealmId(new URLSearchParams(state.location.searchStr).get('realm')) !== realm,
+  });
   return (
     <CheckInCurrent
-      preselectedRealmId={Route.useSearch().realm}
+      preselectedRealmId={realm}
+      changingRealm={changingRealm}
       onSelectRealm={(realm) => void navigate({ search: realm ? { realm } : {}, replace: true, resetScroll: false })}
     />
   );

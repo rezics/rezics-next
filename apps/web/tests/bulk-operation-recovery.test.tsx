@@ -212,6 +212,34 @@ test('reads only bounded native operation results and keeps later pages on their
   expect(requests[2]?.query.get('cursor')).toBe('native-cursor');
 });
 
+test('a missing count leaves its whole group unknown while reported zeroes and the page stay visible', async () => {
+  const report = operation();
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      return url.pathname.endsWith('/outcomes')
+        ? Response.json({ outcomes: [outcome('applied')], next: null })
+        : Response.json({ operation: { ...report, counts: { ...report.counts, denied: undefined, conflict: null } } });
+    },
+  });
+  const read = await readBulkOperationFromNative(client, operationId, 'Bearer viewer');
+  const html = renderToStaticMarkup(
+    <LibraryBulkOperationRecoveryView
+      addressOperationId={operationId}
+      authorized
+      read={read}
+      readAgain={() => {}}
+      readMore={() => {}}
+    />,
+  );
+  expect(html.split(m.rwmultiresult_unknown())).toHaveLength(3);
+  expect(html.split('>0</dd>')).toHaveLength(3);
+  expect(html).not.toContain('NaN');
+  expect(html).toContain(m.rwmultiresult_shown({ shown: 1, total: 1 }));
+  expect(html).not.toContain(m.rwmultiresult_filter());
+  expect(html).toContain(subjectId);
+});
+
 test('keeps missing results, missing operations and native denial distinct', async () => {
   async function readWith(operationStatus: number, outcomesStatus: number) {
     const client = createKernelClient('https://kernel.test', {

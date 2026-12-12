@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import type { DocumentNode } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
+import { isMentionHandle } from '../kernel/mention-handles';
 import {
   loadRevisionDocumentMedia,
   revisionDocumentImageIds,
@@ -65,7 +66,7 @@ async function readHistoryIdentities(client: KernelClient, revisions: NativeHist
     }
     for (const account of Object.values(accounts)) {
       if (authorIds.has(account.id)) authors[account.id] = account;
-      if (mentionIds.has(account.id) && account.state === 'active' && account.handle)
+      if (mentionIds.has(account.id) && account.state === 'active' && isMentionHandle(account.handle))
         mentions[account.id] = { handle: account.handle };
     }
   }

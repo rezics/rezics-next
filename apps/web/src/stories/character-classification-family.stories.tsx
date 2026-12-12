@@ -2,7 +2,7 @@ import { chooseSelectValue, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CharacterClassification } from '../features/catalogue/character-profile-classification';
+import { CharacterClassification, CharacterClassifications } from '../features/catalogue/character-profile-classification';
 import { CharacterProfile } from '../features/catalogue/character-profile-view';
 import type { FactsCurrent } from '../features/catalogue/subject-facts';
 import {
@@ -27,6 +27,7 @@ function Example({
   rtl = false,
   independent = false,
   parent = false,
+  compare = false,
 }: {
   count?: number;
   property?: string;
@@ -35,6 +36,7 @@ function Example({
   rtl?: boolean;
   independent?: boolean;
   parent?: boolean;
+  compare?: boolean;
 }) {
   const locale = getLocale();
   const { fixture, read, search, review } = useMemo(() => {
@@ -67,6 +69,17 @@ function Example({
         },
       ],
     }));
+    if (compare) {
+      release.properties[property]!.labels = { en: 'Classification' };
+      release.properties['schema:gender']!.labels = { en: 'Classification' };
+      fixture.character.subject.statements['schema:gender'] = [
+        {
+          ...structuredClone(fixture.character.subject.statements[property]![0]!),
+          id: '00000000-0000-4000-8000-000000000901',
+          property: { id: 'schema:gender', data_type: 'wikibase-item' },
+        },
+      ];
+    }
     const read: FactsCurrent = { ok: true, release, public: fixture.character, source: null };
     return {
       fixture,
@@ -96,12 +109,34 @@ function Example({
         };
       },
     };
-  }, [scenario, locale, property, count, long]);
+  }, [scenario, locale, property, count, long, compare]);
   return (
     <PatternStory visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <AppShell>
         {parent ? (
           <CharacterProfile locale={locale} id={characterProfileId} {...fixture.props} />
+        ) : compare ? (
+          <div className="mx-auto w-full max-w-4xl px-4 py-8">
+            <CharacterClassifications
+              changedSetReview
+              requireProfileAdvice
+              properties={[property, 'schema:gender']}
+              read={read}
+              locale={locale}
+              search={search}
+              review={review}
+              transport={{
+                ...fixture.props.facts(characterProfileId),
+                read: async () => {
+                  const next = structuredClone(read);
+                  const selected = next.public.subject.statements[property]![0]!;
+                  selected.id = '00000000-0000-4000-8000-000000000902';
+                  selected.value = { type: 'value', content: otherConcept };
+                  return next;
+                },
+              }}
+            />
+          </div>
         ) : (
           <div className="mx-auto grid w-full max-w-4xl gap-6 px-4 py-8" dir={rtl ? 'rtl' : undefined}>
             {Array.from({ length: independent ? 2 : 1 }, (_, index) => (
@@ -205,6 +240,50 @@ async function readable(canvasElement: HTMLElement, width: number) {
   }
 }
 
+export const ChangedSelection: Story = {
+  args: { compare: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-classification-property="${id}"]`)!;
+    const changeRow = (id: string) =>
+      within(canvasElement.querySelector<HTMLElement>(`[data-classification-change="${id}"]`)!);
+    const activate = async (button: HTMLElement) => {
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    for (const id of ['schema:keywords', 'schema:gender']) {
+      const section = field(id);
+      await userEvent.click(within(section).getByRole('button', { name: m.facts_edit_field() }));
+      const input = section.querySelector<HTMLInputElement>('input[type="url"]')!;
+      await userEvent.clear(input);
+      await userEvent.type(input, `https://archive.example/${id}`);
+    }
+    await userEvent.click(canvas.getByRole('button', { name: m.classification_read_current() }));
+    await expect(await canvas.findByText(m.classification_baseline_withdrawn())).toBeVisible();
+    await activate(canvas.getByRole('button', { name: m.facts_review() }));
+    await expect(canvasElement.querySelector('[data-classification-review]')).toHaveFocus();
+    const keywords = changeRow('schema:keywords');
+    await expect(keywords.getByRole('region', { name: m.facts_review_current() })).toHaveTextContent(otherConcept);
+    await expect(keywords.getByRole('region', { name: m.facts_review_proposed() })).toHaveTextContent(concept);
+    const open = keywords.getByRole('button', { name: m.facts_review_open_field() });
+    await expect(open).toHaveAccessibleDescription(/schema:keywords/);
+    await activate(open);
+    const source = field('schema:keywords');
+    await expect(source.querySelector('[data-fact-holder]')).toHaveFocus();
+    await activate(within(source).getByRole('button', { name: m.facts_reuse_reference() }));
+    await expect(canvasElement.querySelector('[data-classification-reuse]')).toHaveFocus();
+    const choice = changeRow('schema:gender').getByRole('button', { name: m.rwclassfocus_choice() });
+    await expect(choice).toHaveAccessibleDescription(/schema:gender/);
+    await activate(choice);
+    const target = canvas.getByRole('checkbox', { name: /schema:gender/ });
+    await expect(target).toHaveFocus();
+    await expect(target).not.toBeChecked();
+    await expect(field('schema:gender').querySelector('input[type="url"]')).toHaveValue(
+      'https://archive.example/schema:gender',
+    );
+  },
+};
 export const NoSelectedValue: Story = {
   args: { count: 0 },
   play: async ({ canvasElement }) => {
