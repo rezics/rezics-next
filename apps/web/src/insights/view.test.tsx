@@ -5,7 +5,7 @@ import { workbenchScope, workbenchSearch } from '../moderation/workbench-queue/s
 import { m } from '../paraglide/messages.js';
 import type { Result, Scope } from './contract';
 import { bookInsightsHref, caseHref, queueHref } from './links';
-import { periodSearch, studioSearch } from './route';
+import { activityRoute, periodSearch, studioSearch } from './route';
 import { InsightsView } from './view';
 
 const id = '01934567-80ac-7e78-9161-000000000111';
@@ -33,6 +33,14 @@ test('case and queue links preserve the exact place, Realm, status and ordering'
       order: resolved ? 'newest' : 'oldest',
     });
   }
+});
+
+test('the private shell keeps only duration changes within the same observation', () => {
+  const { publicCache, readingWindowSearch } = activityRoute.staticData;
+  expect(publicCache).toBe(false);
+  expect(readingWindowSearch.test('days')).toBe(true);
+  for (const key of ['catalogueId', 'revisionId', 'realmId', 'window', 'cursor', 'daysAfter', 'holidays'])
+    expect(readingWindowSearch.test(key)).toBe(false);
 });
 
 test('scope validation never treats a malformed exact version as author inventory', () => {

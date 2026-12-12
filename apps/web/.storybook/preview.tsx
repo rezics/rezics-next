@@ -25,6 +25,10 @@ overwriteSetLocale((next) => {
   document.documentElement.lang = next;
 });
 
+function setPreviewLocale(locale: unknown) {
+  setLocale(isLocale(locale) ? locale : 'en', { reload: false });
+}
+
 function HydrationMarker({ storyId, children }: { storyId: string; children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.hydrated = '';
@@ -42,6 +46,13 @@ const preview: Preview = {
     locale: { description: 'Locale', toolbar: { title: 'Locale', items: [...locales] } },
   },
   initialGlobals: { theme: 'light', locale: 'en' },
+  // Story loaders can build localized return URLs before any decorator renders.
+  loaders: [
+    ({ globals }) => {
+      setPreviewLocale(globals.locale);
+      return {};
+    },
+  ],
   parameters: {
     a11y: { test: 'error' },
     backgrounds: { disable: true },
@@ -73,8 +84,7 @@ const preview: Preview = {
         ],
       );
       const theme = context.globals.theme === 'dark' ? 'dark' : 'light';
-      const locale = context.globals.locale;
-      setLocale(isLocale(locale) ? locale : 'en', { reload: false });
+      setPreviewLocale(context.globals.locale);
       document.documentElement.classList.remove('light', 'dark');
       document.documentElement.classList.add(theme);
       document.cookie = `rezics_theme=${theme}; Path=/; SameSite=Lax`;

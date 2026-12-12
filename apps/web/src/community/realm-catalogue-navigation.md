@@ -62,23 +62,36 @@ that opener has disappeared. A reader change or a new focus choice cancels resto
 
 The Categories URL (`?view=categories`) opens Characters directly, the only native category. A Character
 opens its Subject discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
-The category follow control requires the shelf's own target. **Latest in this Realm** uses the independent
-Home preview, with public reply counts only. A narrow layout places it after Characters. An empty,
-expired or unavailable category leaves these discussions usable. Neither list hydrates individual rows.
+The category follow control requires the shelf's own target. Show the supplied Subjects in shelf order
+as ordinary rows with one name and one discussion destination. A small image keeps the shared cover's
+disclosure controls. Without a usable image, a character icon occupies the same space. Continuation and
+the return address focus the relevant row. Scrolling belongs to the page.
+
+**Latest in this Realm** uses the independent Home preview, with public reply counts only. A narrow layout
+places it after Characters. An empty, expired or unavailable category leaves these discussions usable.
+Neither list hydrates individual rows.
 
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
 a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
-The flat directory preserves native order and labels each disclosed count as a minimum. A window of up to
-six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching openings
-here. A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
+a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
+up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
+openings here. Show the selected discussions first, with the directory beside them or below on a phone.
+A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+A reader without the grant sees neither a tag label nor any matching discussions.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
-Discussion paging preserves the directory window. The producer reports cursor expiry for the combined
-read. Explicit restart keeps the selected Concept and clears both cursors. An absent selection discloses
-no label or follow target. The Catalogue and its Search return are independent.
+Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
+cursor while keeping the current directory page. Selection and paging focus the corresponding heading
+even when the Realm host remounts. The exact history entry, locale and reader must still match. A new
+navigation or a deliberate change of focus cancels the request.
+
+The producer reports cursor expiry for the combined read. Explicit restart keeps the selected Concept
+and clears both cursors. An absent selection discloses no label or follow target. The Catalogue and
+its Search return are independent.
 
 ## Rating meaning and unavailable seams
 

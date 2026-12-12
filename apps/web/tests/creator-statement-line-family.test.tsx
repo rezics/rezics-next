@@ -323,6 +323,11 @@ test('the statement keeps recorded royalties independent of the line window and 
       m.money_formatted_recorded_minor({ display: '-$3.15', amount: '-315', currency: 'USD', exponent: '2' }),
     );
     expect(field(accounting, m.statements_refunds()).closest('details')).toBe(breakdown);
+    for (const label of [m.statements_lines(), m.statements_payment_heading()]) {
+      const jump = [...host.querySelectorAll('a')].find((anchor) => anchor.textContent === label)!;
+      expect(jump.target).toBe('_self');
+      expect(host.querySelector(jump.hash)?.getAttribute('tabindex')).toBe('-1');
+    }
     expect(link(host, m.statements_lines()).hash).toBe('#statement-lines');
     expect(link(host, m.statements_payment_heading()).hash).toBe('#statement-payment');
     await act(async () => breakdown.querySelector('summary')!.click());
