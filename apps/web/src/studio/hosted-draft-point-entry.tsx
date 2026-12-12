@@ -17,6 +17,7 @@ import { HostedDraftPointConsent } from './hosted-draft-point-consent';
 import { HostedDraftPointView } from './hosted-draft-point-view';
 import { HostedPublicationPointVisit } from './hosted-publication-point';
 import { HostedPublicationPointView } from './hosted-publication-point-view';
+import { readPublicPointPin } from './hosted-publication-point-public';
 import { admitPublicHostedRelease } from './hosted-release-reader-link-public';
 import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
 import { HostedChapterStudio } from './hosted-chapter-studio';
@@ -144,6 +145,7 @@ export function HostedDraftPointEntry(props: Props) {
         <HostedPublicationPointView
           visit={mounted.visit}
           locale={locale}
+          readPublicPin={readPublicPointPin}
           onBack={() => setPublication(false)}
           preparationHref={`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`}
         />
