@@ -39,6 +39,8 @@ test('Book terms round-trip through the Web router, with focus outside the nativ
   const reload = zonePageSearch(parseSearch(stringifySearch({ ...search, focus })));
   expect(zoneReadSearch(reload)).toEqual({ selection: combined.selection, cursor: 'opaque-3' });
   expect(zoneVisitSearch(reload)).toEqual({ ...zoneReadSearch(reload), focus });
+  expect(zoneVisitSearch(reload, true)).toEqual({ selection: combined.selection, focus });
+  expect(zoneVisitSearch(reload).cursor).toBe('opaque-3');
   expect(parseZoneVisit(bookFilterHref(combined, tag.node, tag))?.selection?.filters).toEqual([genre]);
   expect(parseZoneVisit(bookFilterHref(combined, tag.node))?.selection).toBeUndefined();
 });
