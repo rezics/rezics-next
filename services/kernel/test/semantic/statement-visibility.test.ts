@@ -11,6 +11,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { key, semanticRequests } from './support/http.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -70,43 +71,20 @@ async function catchUpLinks(id: string): Promise<void> {
   }
   throw new Error('Semantic link projection did not catch up');
 }
-async function call(method: string, path: string, options: { as?: string; key?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = {};
-  if (options.as) {
-    const credential = Object.hasOwn(accounts, options.as)
-      ? realAccess.bearer(options.as as keyof typeof accounts)
-      : options.as;
-    headers.authorization = `Bearer ${credential}`;
-    const session = sessions[options.as];
-    if (session) headers['rezics-session-token'] = session;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const session = response.headers.get('rezics-session-token');
-  if (options.as && session) sessions[options.as] = session;
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess, sessions);
 const GREGORIAN = 'http://www.wikidata.org/entity/Q1985727';
 const value = (content: unknown) => ({ type: 'value', content });
 const statement = (property: string, content: unknown) => ({ property: { id: property }, value: value(content) });
 const source = { parts: [statement('schema:url', 'https://example.org/record')] };
 async function created(body: unknown): Promise<Record<string, any>> {
-  const answer = await call('POST', '/v1/subjects', { as: 'editor', key: key(), body });
+  const answer = await call('POST', '/v1/subjects', { token: 'editor', key: key(), body });
   expect(answer.response.status).toBe(201);
   await catchUpLinks(answer.body.subject.id as string);
   return answer.body.subject;
 }
 const person = (name: string) => created({ type: 'schema:Person', labels: { en: name } });
 const moderate = (path: string, verb: 'hide' | 'takedown' | 'restore', body: unknown, as = 'moderator', k = key()) =>
-  call('POST', `/v1/subjects/${path}:${verb}`, { as, key: k, body });
+  call('POST', `/v1/subjects/${path}:${verb}`, { token: as, key: k, body });
 const notice = { complaint: 'Rights holder notice for this statement.', received_at: '2026-10-25T09:00:00Z' };
 const ids = (subject: Record<string, any>, property: string) =>
   ((subject.statements[property] ?? []) as { id: string }[]).map(({ id }) => id);
@@ -121,7 +99,7 @@ async function read(id: string) {
   return answer.body;
 }
 async function links(id: string, as = 'moderator') {
-  const answer = await call('GET', `/v1/subjects/${id}/links`, { as });
+  const answer = await call('GET', `/v1/subjects/${id}/links`, { token: as });
   expect(answer.response.status).toBe(200);
   expect(answer.body.freshness.caught_up).toBe(true);
   return (answer.body.links as { subject: string; statement: string }[]).map((link) => link.statement);
@@ -204,7 +182,7 @@ test('statement moderation needs its action and treats hidden statements as unkn
   const author = await person('Mori Ogai');
   const other = await person('Higuchi Ichiyo');
   const proposed = await call('POST', `/v1/subjects/${author.id}/candidates`, {
-    as: 'editor',
+    token: 'editor',
     key: key(),
     body: {
       statement: {
@@ -245,13 +223,13 @@ test('statement moderation needs its action and treats hidden statements as unkn
   expect((await moderate(path, 'takedown', { notice }, 'hider')).response.status).toBe(403);
 
   const accepted = await call('POST', `/v1/subjects/${path}:accept`, {
-    as: 'editor',
+    token: 'editor',
     key: key(),
     body: { context: GLOBAL_CONTEXT, expected_head: null },
   });
   expect([accepted.response.status, accepted.body.code]).toEqual([404, 'not_found']);
   const adopted = await call('POST', `/v1/subjects/${author.id}:adopt`, {
-    as: 'editor',
+    token: 'editor',
     key: key(),
     body: {
       context: GLOBAL_CONTEXT,
