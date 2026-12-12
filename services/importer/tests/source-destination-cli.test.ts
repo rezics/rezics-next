@@ -8,7 +8,7 @@ import { IMPORTER_SCOPES } from '../src/api/credentials.ts';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
-import type { SourceProjection } from '../src/runtime/run-store.ts';
+import { staged } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const origin = 'http://127.0.0.1:43179';
@@ -93,23 +93,6 @@ function importFetch(requests: string[]) {
       }),
     };
     return Response.json(result);
-  };
-}
-
-function staged(source: string, key: string) {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    } satisfies SourceProjection,
   };
 }
 
