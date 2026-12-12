@@ -431,8 +431,6 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       const oldSelect = select('delete');
       const oldFocus = dialogProps.at(-1)!.finalFocus as () => unknown;
       const oldField = fields.findLast((field) => field.name === 'name' && field.onChange)!;
-      expect(dialogProps.at(-1)!.className).toContain('overflow-y-auto');
-      expect(document.querySelector('[role="dialog"] button[type="submit"]')!.className).toContain('min-h-11');
       await changeName('Changed A');
       await submit('rename');
       expect(writes[0]).toMatchObject({

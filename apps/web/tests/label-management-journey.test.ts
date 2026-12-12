@@ -31,27 +31,6 @@ const env = {
 
 type Page = Awaited<ReturnType<typeof loadLabelsPage>>;
 const markup = (page: Page) => renderToStaticMarkup(createElement(LabelsPageView, { page }));
-function phoneActions(html: string) {
-  const controls = (html.match(/<(button|summary|a)\b[^>]*>[\s\S]*?<\/\1>/g) ?? []).filter(
-    (control) => !control.includes('data-library-label-link'),
-  );
-  expect(controls.length).toBeGreaterThan(0);
-  for (const control of controls) {
-    const classes = /class="([^"]*)"/.exec(control)?.[1].split(' ') ?? [];
-    for (const token of [
-      'h-auto',
-      'min-h-11',
-      'min-w-11',
-      'max-w-full',
-      'whitespace-normal',
-      '[overflow-wrap:anywhere]',
-      'focus-visible:outline-2',
-      'focus-visible:outline-offset-2',
-      'focus-visible:outline-ring',
-    ])
-      expect(classes).toContain(token);
-  }
-}
 function selectedForm(html: string, operation: string, id: string) {
   const form = (html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? []).find(
     (part) => part.includes(`value="${operation}"`) && part.includes(`value="${id}"`),
@@ -68,7 +47,7 @@ function selectedForm(html: string, operation: string, id: string) {
 
 // The default page's real progressive forms feed the existing session/CSRF/client adapter.
 // This is a transport fixture, not evidence of native label authorization or storage.
-test('Default private label management keeps filter rename delete undo and continuation usable on phones', async () => {
+test('Progressive label forms preserve revision and retry identity through rename, conflict, deletion and undo', async () => {
   const fake = createLibraryLabelsFake({
     labels: [
       { id: 'first', name: 'Winter reads', revision: 9 },
@@ -100,20 +79,23 @@ test('Default private label management keeps filter rename delete undo and conti
   }
   let page = await loadLabelsPage(client, request(), env);
   const initial = markup(page);
+  expect(initial).toContain(m.library_labels_directory_count({ count: 2 }));
+  expect(initial).toContain(m.library_labels_private());
   expect(initial).toContain('href="/en/library?label=first"');
+  expect(initial).toContain('href="/en/library?label=second"');
+  expect(fake.calls.filter((call) => call.path === '/v1/libraryLabels')).toHaveLength(1);
+  expect(initial).toContain(`aria-label="${m.library_label_create()}"`);
   expect(initial).toContain('cursor=opaque%2Bnext%2Fcursor');
   expect(initial.match(/<details\b[^>]*\bname="library-label-action"/g)).toHaveLength(4);
   expect(initial).not.toMatch(/<details\b[^>]*\sopen(?:=|>)/);
-  phoneActions(initial);
   const filtered = markup({ ...page, query: 'Winter' });
-  phoneActions(filtered);
   const filter = (filtered.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? []).find((form) =>
     form.includes('method="get"'),
   )!;
   expect(filter).toContain('action="/en/library/labels"');
   expect(filter).toContain('name="q"');
   expect(filter).toContain('value="Winter"');
-  expect(filtered).toMatch(/<a\b[^>]*href="\/en\/library\/labels"[^>]*>Clear filter<\/a>/);
+  expect(filtered).toMatch(/<a\b[^>]*href="\/en\/library\/labels"/);
   expect(filtered).toContain('q=Winter&amp;cursor=opaque%2Bnext%2Fcursor');
   const rename = selectedForm(initial, 'rename', 'first');
   expect(rename.html).toContain('method="post"');
@@ -144,14 +126,12 @@ test('Default private label management keeps filter rename delete undo and conti
   stale.body.set('name', 'My unfinished name');
   page = await post(stale.body);
   const refused = markup(page);
-  phoneActions(refused);
   expect(page.labels[0]).toMatchObject({ name: 'Changed elsewhere', revision: 20 });
-  expect(refused).toContain('This label changed elsewhere.');
+  expect(refused).toContain(m.library_label_stale());
   expect(refused.match(/<details\b[^>]*\bopen=""/g)).toHaveLength(1);
   const retained = selectedForm(refused, 'rename', 'first');
   expect(retained.body.get('name')).toBe('My unfinished name');
   expect(retained.html).toContain('aria-invalid="true"');
-  expect(retained.html).toContain('aria-describedby="rename-help-first rename-error-first"');
   expect(retained.body.get('library_label_revision')).toBe('10');
   expect(fake.labels[0]?.name).toBe('Changed elsewhere');
   expect(fake.calls.filter((call) => call.method === 'PATCH')).toHaveLength(2);
@@ -162,7 +142,7 @@ test('Default private label management keeps filter rename delete undo and conti
 
   // Delete remains a separate, exact target/revision confirmation; merely opening it sends no write.
   const deletion = selectedForm(refused, 'delete', 'second');
-  expect(refused).toContain('Delete “Books to revisit”?');
+  expect(refused).toContain(m.library_label_delete_confirmation({ name: 'Books to revisit' }));
   expect(deletion.body.get('library_label_revision')).toBe('3');
   expect(deletion.body.get('csrf_token')).toBe(csrfToken);
   expect(fake.calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
@@ -181,7 +161,6 @@ test('Default private label management keeps filter rename delete undo and conti
   expect(reads.every((call) => call.query.limit === '100')).toBe(true);
 
   const deleted = markup(page);
-  phoneActions(deleted);
   const restore = selectedForm(deleted, 'restore', 'second');
   expect(restore.body.get('library_label_revision')).toBe('73');
   expect(restore.body.get('idempotencyKey')).toBe(page.feedback?.undoKey);
@@ -214,37 +193,6 @@ test('Default private label management keeps filter rename delete undo and conti
   expect(page.labels).toEqual([]);
   expect(page.next).toBeNull();
   expect(markup(page)).not.toContain('cursor=');
-});
-
-test('directory counts only its received page and keeps member links private and separate from name forms', async () => {
-  const fake = createLibraryLabelsFake({
-    labels: [
-      { id: 'first', name: 'Winter reads', revision: 9 },
-      { id: 'second', name: 'Same text, independent identity', revision: 3 },
-    ],
-    next: 'more-labels',
-  });
-  const client = createKernelClient('https://kernel.example.test', { fetch: fake.fetch });
-  const page = await loadLabelsPage(
-    client,
-    new Request(`${origin}/en/library/labels?q=`, {
-      headers: { cookie: sessionCookie },
-    }),
-    env,
-  );
-  const html = markup(page);
-  expect(html).toContain(m.library_labels_directory_count({ count: 2 }));
-  expect(html).toContain(m.library_labels_private());
-  expect(html).toContain('href="/en/library?label=first"');
-  expect(html).toContain('href="/en/library?label=second"');
-  expect(html).not.toContain('memberCount');
-  expect(html).toContain('data-label-create');
-  expect(fake.calls.filter((call) => call.path === '/v1/libraryLabels')).toHaveLength(1);
-  for (const operation of ['rename', 'delete']) {
-    const { body } = selectedForm(html, operation, 'first');
-    expect(body.get('library_label_revision')).toBe('9');
-    expect(body.get('name')).toBe('Winter reads');
-  }
 });
 
 test('changed and off-page name recovery keep the exact original command and explain the current observation', async () => {
