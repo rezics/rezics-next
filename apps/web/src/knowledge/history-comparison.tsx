@@ -1,3 +1,4 @@
+import { compareIndexedBlocks } from './block-comparison';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
@@ -18,43 +19,6 @@ function indexBlocks(body: DocumentSnapshot) {
   return new Map(
     body.doc.content!.map((block, index) => [block.attrs!.id as string, { block, position: index + 1 }] as const),
   );
-}
-
-function compareBlocks(leftBody: DocumentSnapshot, rightBody: DocumentSnapshot) {
-  const leftById = indexBlocks(leftBody);
-  const rightById = indexBlocks(rightBody);
-  const ids = [...leftById.keys(), ...[...rightById.keys()].filter((id) => !leftById.has(id))];
-  const pairs = ids.map((id) => {
-    const left = leftById.get(id);
-    const right = rightById.get(id);
-    const change: BlockChange =
-      !left || !right
-        ? 'only'
-        : JSON.stringify(left.block) === JSON.stringify(right.block)
-          ? 'same'
-          : 'changed';
-    return { id, left, right, change, reordered: false, difference: 0 };
-  });
-
-  // Only a reversed pair of shared IDs proves an order change. Insertions alone shift positions.
-  // In left order, mark both ends of each inversion with a suffix minimum and a prefix maximum.
-  let earliest = Infinity;
-  for (let i = pairs.length - 1; i >= 0; i--) {
-    const pair = pairs[i]!;
-    if (!pair.left || !pair.right) continue;
-    pair.reordered = pair.right.position > earliest;
-    earliest = Math.min(earliest, pair.right.position);
-  }
-  let latest = 0;
-  let total = 0;
-  for (const pair of pairs) {
-    if (pair.left && pair.right) {
-      pair.reordered ||= pair.right.position < latest;
-      latest = Math.max(latest, pair.right.position);
-    }
-    if (pair.change !== 'same' || pair.reordered) pair.difference = ++total;
-  }
-  return { pairs, total };
 }
 
 /** Synchronous, visit-local navigation. No private anchor enters the URL or browser history. */
@@ -232,7 +196,7 @@ export function KnowledgeHistoryComparisonView({
     locale,
   );
   const { pairs, total } = useMemo(
-    () => compareBlocks(comparison.left.body, comparison.right.body),
+    () => compareIndexedBlocks(indexBlocks(comparison.left.body), indexBlocks(comparison.right.body)),
     [comparison.left.body, comparison.right.body],
   );
   const controlsId = `${viewId}-controls`;
