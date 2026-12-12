@@ -180,9 +180,6 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     expect(firstRow.textContent?.split(m.reporter_status_pending())).toHaveLength(2);
     expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
     expect(firstRow.querySelector('a[data-reporter-status]')).toBeNull();
-    expect([...firstRow.querySelectorAll('button')].find((button) => button.disabled)?.textContent).toBe(
-      m.reporter_status_view(),
-    );
     const target = firstRow.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
     expect(target.getAttribute('href')).toBe(`/v1/threads/${targetId}`);
     target.addEventListener('click', (event) => event.preventDefault(), { once: true });

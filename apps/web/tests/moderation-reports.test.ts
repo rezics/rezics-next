@@ -725,7 +725,6 @@ test('default native read maps installed HTTP status to stale, denied and retrya
     );
     expect(markup).toContain(message);
     expect(markup).not.toContain(m.moderation_reports_empty());
-    expect(markup).not.toContain(m.moderation_queue_end());
   }
 });
 

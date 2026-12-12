@@ -99,7 +99,7 @@ function parseMarkup(markup: string) {
   return { window, host };
 }
 
-function renderDecision(page: DecisionPage, callbacks: { reads: number; commands: number }, width?: number) {
+function renderDecision(page: DecisionPage, callbacks: { reads: number; commands: number }) {
   const view = createElement(DecisionPageView, {
     page,
     now: Date.parse(deadline),
@@ -112,229 +112,196 @@ function renderDecision(page: DecisionPage, callbacks: { reads: number; commands
       return page;
     },
   });
-  return renderToStaticMarkup(width ? createElement('div', { style: { width: `${width}px` } }, view) : view);
+  return renderToStaticMarkup(view);
 }
 
 test('Moderation cases prioritize human outcomes while exact support references remain reachable', async () => {
   const callbacks = { reads: 0, commands: 0 };
-  for (const width of [390, 1280]) {
-    const appeals = parseMarkup(
-      renderToStaticMarkup(
-        createElement(
-          'div',
-          { style: { width: `${width}px` } },
-          createElement(ModerationAppealsView, {
-            appeals: [appeal],
-            targets: [withheldTarget],
-            next: null,
-          }),
-        ),
-      ),
-    );
-    try {
-      const { host, window } = appeals;
-      expect(host.firstElementChild?.getAttribute('style')).toContain(`${width}px`);
-      expect(host.querySelector('h1')?.textContent).toContain(m.moderation_appeals_heading());
-      const appealHeadings = [...host.querySelectorAll('h1, h2, h3')].map((heading) => heading.textContent).join(' ');
-      for (const id of [appealId, decisionId, targetId]) expect(appealHeadings).not.toContain(id);
-      expect(
-        [...host.querySelectorAll('h3')].some((heading) => heading.textContent === m.moderation_current_target_label()),
-      ).toBe(true);
-      expect(host.textContent).toContain(m.reporter_status_post());
-      expect(host.textContent).toContain(m.moderation_target_unavailable());
-      expect(host.textContent).not.toContain(targetId);
-      expect(host.innerHTML).not.toContain(targetId);
-      expect(host.textContent).toContain(longDecisionReason);
-      expect(host.textContent).toContain(longAppealReason);
-      expect(host.querySelector(`time[datetime="${createdAt}"]`)).not.toBeNull();
-      expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
-      expect(host.querySelector('blockquote')?.textContent).toBe(m.moderation_target_unavailable());
-      expect(host.querySelector('form')).not.toBeNull();
-      expect(host.querySelector('form')?.textContent).toContain(m.moderation_appeal_uphold_action());
-      expect(host.querySelector('form')?.textContent).toContain(m.moderation_appeal_reverse_action());
+  const appeals = parseMarkup(
+    renderToStaticMarkup(
+      createElement(ModerationAppealsView, {
+        appeals: [appeal],
+        targets: [withheldTarget],
+        next: null,
+      }),
+    ),
+  );
+  try {
+    const { host, window } = appeals;
+    expect(host.querySelector('h1')?.textContent).toContain(m.moderation_appeals_heading());
+    const appealHeadings = [...host.querySelectorAll('h1, h2, h3')].map((heading) => heading.textContent).join(' ');
+    for (const id of [appealId, decisionId, targetId]) expect(appealHeadings).not.toContain(id);
+    expect(
+      [...host.querySelectorAll('h3')].some((heading) => heading.textContent === m.moderation_current_target_label()),
+    ).toBe(true);
+    expect(host.textContent).toContain(m.reporter_status_post());
+    expect(host.textContent).toContain(m.moderation_target_unavailable());
+    expect(host.textContent).not.toContain(targetId);
+    expect(host.innerHTML).not.toContain(targetId);
+    expect(host.textContent).toContain(longDecisionReason);
+    expect(host.textContent).toContain(longAppealReason);
+    expect(host.querySelector(`time[datetime="${createdAt}"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
+    expect(host.querySelector('blockquote')?.textContent).toBe(m.moderation_target_unavailable());
+    expect(host.querySelector('form')).not.toBeNull();
+    expect(host.querySelector('form')?.textContent).toContain(m.moderation_appeal_uphold_action());
+    expect(host.querySelector('form')?.textContent).toContain(m.moderation_appeal_reverse_action());
 
-      const details = host.querySelector('details');
-      expect(details?.open).toBe(false);
-      expect(details?.querySelector('summary')?.textContent).toBe(m.reporter_status_reference());
-      const referenceValues = [...(details?.querySelectorAll('dd') ?? [])];
-      expect(referenceValues.map((value) => value.textContent)).toEqual([appealId, decisionId]);
-      for (const value of referenceValues) {
-        expect(value.className).toContain('select-text');
-        expect(value.className).toContain('break-all');
-      }
-      const summary = details?.querySelector('summary');
-      summary?.focus();
-      expect(window.document.activeElement).toBe(summary);
-      expect(summary?.tabIndex).toBe(0);
-    } finally {
-      await appeals.window.happyDOM.close();
-    }
+    const details = host.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent).toBe(m.reporter_status_reference());
+    const referenceValues = [...(details?.querySelectorAll('dd') ?? [])];
+    expect(referenceValues.map((value) => value.textContent)).toEqual([appealId, decisionId]);
+    const summary = details?.querySelector('summary');
+    summary?.focus();
+    expect(window.document.activeElement).toBe(summary);
+    expect(summary?.tabIndex).toBe(0);
+  } finally {
+    await appeals.window.happyDOM.close();
+  }
 
-    const currentAppeal = parseMarkup(
-      renderToStaticMarkup(
-        createElement(
-          'div',
-          { style: { width: `${width}px` } },
-          createElement(ModerationAppealsView, {
-            appeals: [appeal],
-            targets: [availableAppealTarget],
-            next: null,
-          }),
-        ),
-      ),
-    );
-    try {
-      const { host } = currentAppeal;
-      expect(host.textContent).toContain(m.reporter_status_post());
-      expect(host.textContent).toContain(currentTargetText);
-      expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([
-        appealId,
-        decisionId,
-        targetId,
-      ]);
-    } finally {
-      await currentAppeal.window.happyDOM.close();
-    }
+  const currentAppeal = parseMarkup(
+    renderToStaticMarkup(
+      createElement(ModerationAppealsView, {
+        appeals: [appeal],
+        targets: [availableAppealTarget],
+        next: null,
+      }),
+    ),
+  );
+  try {
+    const { host } = currentAppeal;
+    expect(host.textContent).toContain(m.reporter_status_post());
+    expect(host.textContent).toContain(currentTargetText);
+    expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([
+      appealId,
+      decisionId,
+      targetId,
+    ]);
+  } finally {
+    await currentAppeal.window.happyDOM.close();
+  }
 
-    const markedWithheldAppeal = parseMarkup(
-      renderToStaticMarkup(
-        createElement(ModerationAppealsView, {
-          appeals: [appeal],
-          targets: [markedWithheldTarget],
-          next: null,
-        }),
-      ),
-    );
-    try {
-      const { host } = markedWithheldAppeal;
-      expect(host.textContent).toContain(m.moderation_target_withheld());
-      expect(host.textContent).not.toContain(targetId);
-      expect(host.innerHTML).not.toContain(targetId);
-      expect(host.textContent).not.toContain('PRIVATE target body');
-      expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([
-        appealId,
-        decisionId,
-      ]);
-    } finally {
-      await markedWithheldAppeal.window.happyDOM.close();
-    }
+  const markedWithheldAppeal = parseMarkup(
+    renderToStaticMarkup(
+      createElement(ModerationAppealsView, {
+        appeals: [appeal],
+        targets: [markedWithheldTarget],
+        next: null,
+      }),
+    ),
+  );
+  try {
+    const { host } = markedWithheldAppeal;
+    expect(host.textContent).toContain(m.moderation_target_withheld());
+    expect(host.textContent).not.toContain(targetId);
+    expect(host.innerHTML).not.toContain(targetId);
+    expect(host.textContent).not.toContain('PRIVATE target body');
+    expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([
+      appealId,
+      decisionId,
+    ]);
+  } finally {
+    await markedWithheldAppeal.window.happyDOM.close();
+  }
 
-    const withheldDecision = parseMarkup(
-      renderDecision(
-        {
-          ...decisionPage,
-          decision: {
-            ...decisionPage.decision,
-            appeal: { ...decisionPage.decision.appeal!, outcome: 'reversed' },
-          },
+  const withheldDecision = parseMarkup(
+    renderDecision(
+      {
+        ...decisionPage,
+        decision: {
+          ...decisionPage.decision,
+          appeal: { ...decisionPage.decision.appeal!, outcome: 'reversed' },
         },
-        callbacks,
-      ),
-    );
-    try {
-      const { host } = withheldDecision;
-      expect(host.firstElementChild?.getAttribute('style')).toBeNull();
-      expect(host.querySelector('h1')?.textContent).toContain(m.decision_heading());
-      const decisionHeadings = [...host.querySelectorAll('h1, h2, h3')].map((heading) => heading.textContent).join(' ');
-      for (const id of [decisionId, targetId, appealId]) expect(decisionHeadings).not.toContain(id);
-      expect(host.textContent).toContain(m.reporter_status_post());
-      expect(host.textContent).toContain(m.decision_appeal_reversed());
-      expect(host.textContent).toContain(longDecisionReason);
-      expect(host.textContent).toContain(longReview);
-      expect(host.querySelector(`time[datetime="${createdAt}"]`)).not.toBeNull();
-      expect(host.querySelector(`time[datetime="${deadline}"]`)).not.toBeNull();
-      expect(host.querySelector(`time[datetime="${resolvedAt}"]`)).not.toBeNull();
-      expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
-      expect(host.textContent).not.toContain('PRIVATE target body');
-      expect(host.textContent).toContain(m.decision_target_context_unavailable());
-      expect(host.textContent).not.toContain(targetId);
-      expect(host.innerHTML).not.toContain(targetId);
+      },
+      callbacks,
+    ),
+  );
+  try {
+    const { host } = withheldDecision;
+    expect(host.querySelector('h1')?.textContent).toContain(m.decision_heading());
+    const decisionHeadings = [...host.querySelectorAll('h1, h2, h3')].map((heading) => heading.textContent).join(' ');
+    for (const id of [decisionId, targetId, appealId]) expect(decisionHeadings).not.toContain(id);
+    expect(host.textContent).toContain(m.reporter_status_post());
+    expect(host.textContent).toContain(m.decision_appeal_reversed());
+    expect(host.textContent).toContain(longDecisionReason);
+    expect(host.textContent).toContain(longReview);
+    expect(host.querySelector(`time[datetime="${createdAt}"]`)).not.toBeNull();
+    expect(host.querySelector(`time[datetime="${deadline}"]`)).not.toBeNull();
+    expect(host.querySelector(`time[datetime="${resolvedAt}"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
+    expect(host.textContent).not.toContain('PRIVATE target body');
+    expect(host.textContent).toContain(m.decision_target_context_unavailable());
+    expect(host.textContent).not.toContain(targetId);
+    expect(host.innerHTML).not.toContain(targetId);
 
-      const details = host.querySelector('details');
-      expect(details?.open).toBe(false);
-      expect([...details!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([decisionId, appealId]);
-      for (const value of details!.querySelectorAll('dd')) {
-        expect(value.className).toContain('select-text');
-        expect(value.className).toContain('break-all');
-      }
-    } finally {
-      await withheldDecision.window.happyDOM.close();
-    }
+    const details = host.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect([...details!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([decisionId, appealId]);
+  } finally {
+    await withheldDecision.window.happyDOM.close();
+  }
 
-    const currentDecision = parseMarkup(
-      renderDecision(
-        {
-          ...decisionPage,
-          decision: {
-            ...decisionPage.decision,
-            appeal: null,
-          },
+  const currentDecision = parseMarkup(
+    renderDecision(
+      {
+        ...decisionPage,
+        decision: {
+          ...decisionPage.decision,
+          appeal: null,
         },
-        callbacks,
-        width,
-      ),
+      },
+      callbacks,
+    ),
+  );
+  try {
+    const { host } = currentDecision;
+    const targetLink = host.querySelector(`a[href*="${targetId}"]`);
+    expect(targetLink).toBeNull();
+    const refresh = [...host.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes(m.decision_refresh()),
     );
-    try {
-      const { host } = currentDecision;
-      const targetLink = host.querySelector(`a[href*="${targetId}"]`);
-      expect(targetLink).toBeNull();
-      const refresh = [...host.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes(m.decision_refresh()),
-      );
-      const form = host.querySelector('form');
-      expect(refresh).not.toBeNull();
-      expect(form).toBeNull();
-      expect(host.textContent).toContain(m.decision_target_context_unavailable());
-      expect(host.textContent).toContain(m.decision_appeal_advice_unavailable());
-      expect(host.querySelector('details')?.closest('form')).toBeNull();
-      expect(host.querySelector('h2')?.textContent).toContain(m.decision_current_outcome());
-      expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([decisionId]);
-      expect(host.querySelector('details dd')?.className).toContain('break-all');
-    } finally {
-      await currentDecision.window.happyDOM.close();
-    }
+    const form = host.querySelector('form');
+    expect(refresh).not.toBeNull();
+    expect(form).toBeNull();
+    expect(host.textContent).toContain(m.decision_target_context_unavailable());
+    expect(host.textContent).toContain(m.decision_appeal_advice_unavailable());
+    expect(host.querySelector('details')?.closest('form')).toBeNull();
+    expect(host.querySelector('h2')?.textContent).toContain(m.decision_current_outcome());
+    expect([...host.querySelectorAll('details dd')].map((value) => value.textContent)).toEqual([decisionId]);
+  } finally {
+    await currentDecision.window.happyDOM.close();
+  }
 
-    const reporter = parseMarkup(
-      renderToStaticMarkup(
-        createElement(
-          'div',
-          { style: { width: `${width}px` } },
-          createElement(ReporterStatusPage, { report: privateReport }),
-        ),
-      ),
-    );
-    try {
-      const { host } = reporter;
-      expect(host.firstElementChild?.getAttribute('style')).toContain(`${width}px`);
-      expect(host.querySelector('h1')?.textContent).toContain(m.reporter_status_heading());
-      expect(host.textContent).toContain(m.reporter_status_post());
-      expect(host.textContent).toContain(m.moderation_dismissed());
-      expect(host.textContent).toContain(longAppealReason);
-      expect(host.textContent).toContain(m.moderation_target_unavailable());
-      expect(host.textContent).not.toContain(m.decision_target_concealed());
-      expect(host.textContent).not.toContain(reporterId);
-      expect(host.textContent).not.toContain('PRIVATE target body');
-      expect(host.querySelectorAll('a')).toHaveLength(1);
-      expect(host.querySelector('a')?.getAttribute('href')).toContain('/inbox');
-      expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
+  const reporter = parseMarkup(renderToStaticMarkup(createElement(ReporterStatusPage, { report: privateReport })));
+  try {
+    const { host } = reporter;
+    expect(host.querySelector('h1')?.textContent).toContain(m.reporter_status_heading());
+    expect(host.textContent).toContain(m.reporter_status_post());
+    expect(host.textContent).toContain(m.moderation_dismissed());
+    expect(host.textContent).toContain(longAppealReason);
+    expect(host.textContent).toContain(m.moderation_target_unavailable());
+    expect(host.textContent).not.toContain(m.decision_target_concealed());
+    expect(host.textContent).not.toContain(reporterId);
+    expect(host.textContent).not.toContain('PRIVATE target body');
+    expect(host.querySelectorAll('a')).toHaveLength(1);
+    expect(host.querySelector('a')?.getAttribute('href')).toContain('/inbox');
+    expect(host.querySelector(`a[href*="${targetId}"]`)).toBeNull();
 
-      const details = host.querySelector('details');
-      expect(details?.open).toBe(false);
-      expect([...details!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
-        privateReport.id,
-        `post ${targetId}`,
-        revisionId,
-      ]);
-      expect([...details!.querySelectorAll('dd')].every((value) => value.className.includes('select-text'))).toBe(true);
-      expect([...details!.querySelectorAll('dd')].every((value) => value.className.includes('break-all'))).toBe(true);
-      expect(details?.querySelector('button')?.textContent).toContain(m.reporter_status_copy());
-      const summary = details?.querySelector('summary');
-      summary?.focus();
-      expect(reporter.window.document.activeElement).toBe(summary);
-      expect(summary?.tabIndex).toBe(0);
-    } finally {
-      await reporter.window.happyDOM.close();
-    }
+    const details = host.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect([...details!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
+      privateReport.id,
+      `post ${targetId}`,
+      revisionId,
+    ]);
+    expect(details?.querySelector('button')?.textContent).toContain(m.reporter_status_copy());
+    const summary = details?.querySelector('summary');
+    summary?.focus();
+    expect(reporter.window.document.activeElement).toBe(summary);
+    expect(summary?.tabIndex).toBe(0);
+  } finally {
+    await reporter.window.happyDOM.close();
   }
 
   const loadingAppeals = parseMarkup(

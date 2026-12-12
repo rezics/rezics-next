@@ -285,16 +285,10 @@ export function WorkbenchCaseDetail({
           {m.moderation_workbench_history_return()}
         </WorkbenchCaseReturnLink>
         <header className="space-y-4">
-          {boardId ? <ModerationScope kind="board" id={boardId} admitted={isCurrent()} /> : null}
-          {containerKind ? <ModerationScope kind={containerKind} id={report.target.id} admitted={isCurrent()} /> : null}
-          <h1 className="min-w-0 space-y-1 text-2xl font-semibold [overflow-wrap:anywhere]">
-            <span className="block text-xs font-medium text-muted-foreground">{m.moderation_reports_tab()}</span>
-            <span className="block">
-              {m.moderation_queue_details_report_id()}{' '}
-              <code dir="ltr" className="select-text break-all font-mono text-base font-normal">
-                {report.id}
-              </code>
-            </span>
+          {boardId ? <ModerationScope kind="board" id={boardId} /> : null}
+          {containerKind ? <ModerationScope kind={containerKind} id={report.target.id} /> : null}
+          <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere">
+            {m.moderation_queue_submission()}
           </h1>
         </header>
         <ReportReviewCard

@@ -46,9 +46,9 @@ remain the places to rediscover the appeal.
 
 ## Interface hierarchy
 
-Decision: use a scope and current queue-admission header, evidence-led case rows, distinct reported/current evidence,
-and one deliberate action region. Queue admission describes the current read only; it never implies command or Global
-authority. Human supplied reasons, names and context lead; exact report, appeal, decision and target references stay
+Name the selected scope once. A current read admits the queue and its navigation. Each action still needs
+its own authority. Show the submitted reason once and compare the reported revision with the independently
+available current content before the review action. Exact report, appeal, decision and target references stay
 selectable in disclosure controls. Dangerous action operands remain visible beside the editable reason before sending.
 Unavailable target context does not conceal the retained receipt or its independent appeal status. Queue and History
 return frontiers, focus recovery, original uncertain retries and feature gates keep their existing owners.
@@ -67,9 +67,10 @@ My Reports, exact reporter and Board Decision History receipts share the native 
 Each reader supplies the fields its view may display. Exact reporter receipts continue to own clipboard settlement.
 Board review and a retained Catalogue command share a disclosure for admitted submission evidence. An exact case
 places the submission, reported revision and independently admitted current context before review. Enable only
-advised actions. Takedown identifies the current revision beside the editable reason. Withheld content supplies
-only its state. The recipient sees the decision outcome and appeal deadline first, followed by the reason, current
-target and their own appeal or advised action. Missing context never grants an appeal.
+advised actions. Both Board and exact case review identify the current revision beside the editable reason.
+Keep the reported revision ID with the submission references. Withheld content supplies only its state.
+Reported and current documents keep separate image sources below their respective bodies. The recipient sees
+the decision outcome and appeal deadline first, followed by the reason, current target and their own appeal or advised action. Missing context never grants an appeal.
 
 ### Catalogue review and queue return
 
@@ -246,8 +247,8 @@ grant. The served route uses one replacement page, exact selected-report confirm
 return carrying its opaque cursor and selected report ID. Session, credential, exposure, locale, source and
 navigation replacement retire the visit.
 
-Decision: each supplied history row uses ContentItem with one outcome and adjacent selection/status actions; status
-is disabled until selection admits the exact report. The selected row's real anchor carries its report ID and current
+Each history row uses ContentItem with one outcome and a selection control. Only the selected row offers
+a status link after the exact report is admitted. Its anchor carries the report ID and current
 cursor. Selection still starts its own first window. Status return rereads the captured page with that report selected.
 
 ### Reporter reading hierarchy
@@ -262,9 +263,9 @@ invented context.
 The single outcome describes the supplied history observation. One instruction above the list describes the selection
 gate for every row and distinguishes it from a fresh exact status read. Only the selected row links to status so
 the return preserves its coordinates and keyboard orientation. The status page leads with its
-own observed outcome and explanation, then presents timeline, submitted reason/evidence, target availability and
-inspectable references as plain sections. Times use UTC. A missing review time on a resolved receipt is explicitly
-unavailable. The receipt retains the submitted target reference even when that exact response marks the target
+own observed outcome. The timeline contains only observed events. Show the submitted reason, any supplied
+evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
+resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.
 
 An opening links to the localized opening Reader with the reported revision. A changed public introduction

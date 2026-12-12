@@ -23,6 +23,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
+import { submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
@@ -150,21 +151,6 @@ function reportLeaseId(lease: OperationLease<'report'> | undefined): number | nu
     reportLeaseIds.set(lease, id);
   }
   return id;
-}
-
-function reportReasonText(reason: ReportSubmission['reason']): string {
-  switch (reason) {
-    case 'off_topic':
-      return m.report_off_topic();
-    case 'inappropriate':
-      return m.report_inappropriate();
-    case 'spam':
-      return m.report_spam();
-    case 'illegal':
-      return m.report_illegal();
-    case 'other':
-      return m.report_other();
-  }
 }
 
 function labels(title: string): ReportDialogLabels {
@@ -872,14 +858,13 @@ function ReportActionsVisit({
       </div>
       {uncertainReport ? (
         <section
-          aria-label={m.report_unavailable()}
           className="min-w-0 max-w-full space-y-3 rounded-lg bg-muted/40 p-3 text-sm [overflow-wrap:anywhere]"
           data-slot="report-recovery"
           role="alert"
         >
           <div className="space-y-1">
             <p className="font-medium">{m.report_unavailable()}</p>
-            <p className="text-muted-foreground">{reportReasonText(uncertainReport.reason)}</p>
+            <p className="text-muted-foreground">{submittedReason(uncertainReport.reason)}</p>
           </div>
           {retryError ? (
             <p className="text-destructive" role="alert">

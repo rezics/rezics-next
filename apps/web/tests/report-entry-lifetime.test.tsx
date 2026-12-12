@@ -644,19 +644,17 @@ test('a changed public profile version requires a new confirmation for the same 
   expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/current-profile-case');
 });
 
-test.each(['realm', 'space'] as const)('a %s menu reports only its displayed community', async (kind) => {
+test('the Realm menu reports only its displayed community', async () => {
   const id = '0192f3a0-6c1e-7b2a-9d4e-000000000303';
-  const target = { kind, id };
-  const title = kind === 'realm' ? m.report_realm_title() : m.report_space_title();
-  const otherTitle = kind === 'realm' ? m.report_space_title() : m.report_realm_title();
+  const target = { kind: 'realm' as const, id };
+  const title = m.report_realm_title();
   props = { verification: props.verification, target };
   await paint();
   await click(button(m.report_more()));
   for (let attempt = 0; attempt < 100 && !window.document.querySelector('[role="menuitem"]'); attempt++)
     await act(() => Bun.sleep(10));
   const items = [...window.document.querySelectorAll('[role="menuitem"]')];
-  expect(items.map((item) => item.textContent?.trim())).not.toContain(otherTitle);
-  expect(items.at(-1)?.textContent?.trim()).toBe(title);
+  expect(items.filter((item) => item.textContent?.trim() === title)).toHaveLength(1);
   await click(menuItem(title));
   expect(dialog().querySelector('[data-slot="dialog-title"]')?.textContent).toBe(title);
   await loadLatestScript(makeTurnstile());

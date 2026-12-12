@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { Byline } from '../threads/byline';
+import { PostImageSources } from '../threads/document-image-credit';
 import { NativeDocumentImage } from '../threads/document-media';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { revisionDocumentImage } from '../threads/exact-revision-media';
@@ -158,7 +159,7 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
         ) : null}
       </div>
       {post ? (
-        <>
+        <PostImageSources locale={locale} enabled={post.mediaIds.length > 0} headingLevel={4}>
           <Byline
             author={evidence.author ?? undefined}
             createdAt={post.revisedAt ?? post.createdAt}
@@ -189,7 +190,7 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
               {m.moderation_reported_revision_label()}
             </a>
           ) : null}
-        </>
+        </PostImageSources>
       ) : null}
     </div>
   );

@@ -93,8 +93,7 @@ export const ReportedAndCurrent: Story = {
   play: async ({ canvasElement, args }) => {
     const main = await within(canvasElement).findByRole('main');
     const canvas = within(main);
-    await expect(await canvas.findByText(m.moderation_admission_current())).toBeVisible();
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(report.id);
+    await expect(await canvas.findByRole('heading', { level: 1 })).toHaveTextContent(m.moderation_queue_submission());
     await expect(canvas.getByRole('heading', { name: m.moderation_reported_revision_label() })).toBeVisible();
     await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(canvas.getByText('I removed the shop link. Can we still meet by the station at six?')).toBeVisible();

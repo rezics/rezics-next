@@ -22,11 +22,11 @@ export function PostImageSources({
   children: ReactNode;
   locale: string;
   enabled: boolean;
-  headingLevel?: 2 | 3 | 5;
+  headingLevel?: 2 | 3 | 4 | 5;
 }) {
   const [list, setList] = useState<HTMLUListElement | null>(null);
   const heading = useId();
-  const Heading = headingLevel === 2 ? 'h2' : headingLevel === 5 ? 'h5' : 'h3';
+  const Heading = `h${headingLevel}` as const;
   return (
     <PostSources.Provider value={list}>
       {children}

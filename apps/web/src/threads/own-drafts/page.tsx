@@ -1066,20 +1066,18 @@ function BoundOwnDraftsPage({
         {eraseRecovery}
         {feedback}
         {selection.state === 'ready' ? (
-          <>
-            <div className="space-y-1">
-              <DraftDestination entry={selection.entry} locale={locale} />
-              <p className="text-sm text-muted-foreground">
-                {m.own_drafts_saved_at({}, { locale })}{' '}
-                <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
-                {' · '}
-                {m.own_drafts_language({}, { locale })}{' '}
-                {selection.entry.language ?? m.own_drafts_language_unknown({}, { locale })}
-                {' · '}
-                {m.own_drafts_licence({}, { locale })} {selection.entry.licence}
-              </p>
-            </div>
-          </>
+          <div className="space-y-1">
+            <DraftDestination entry={selection.entry} locale={locale} />
+            <p className="text-sm text-muted-foreground">
+              {m.own_drafts_saved_at({}, { locale })}{' '}
+              <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
+              {' · '}
+              {m.own_drafts_language({}, { locale })}{' '}
+              {selection.entry.language ?? m.own_drafts_language_unknown({}, { locale })}
+              {' · '}
+              {m.own_drafts_licence({}, { locale })} {selection.entry.licence}
+            </p>
+          </div>
         ) : null}
         {selection.state === 'loading' ? <p role="status">{m.own_drafts_opening_selection({}, { locale })}</p> : null}
         {withdrawn ? (
@@ -1286,16 +1284,16 @@ function BoundOwnDraftsPage({
                     <p>
                       {m.own_drafts_revision({}, { locale })} {selection.entry.revisionId}
                     </p>
-                    <section className="space-y-2" aria-labelledby={`${controlId}-subject-references`}>
-                      <p id={`${controlId}-subject-references`} className="font-medium">
-                        {m.own_drafts_subjects({}, { locale })}
-                      </p>
-                      {selection.entry.subjectIds.length ? (
+                    {selection.entry.subjectIds.length ? (
+                      <section className="space-y-2" aria-labelledby={`${controlId}-subject-references`}>
+                        <p id={`${controlId}-subject-references`} className="font-medium">
+                          {m.own_drafts_subjects({}, { locale })}
+                        </p>
                         <ul className="flex flex-wrap gap-2">
                           {selection.entry.subjectIds.map((id) => (
-                            <li key={id}>
+                            <li key={id} className="min-w-0 wrap-anywhere">
                               <a
-                                className="inline-flex items-center underline"
+                                className="inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1 underline"
                                 href={subjectHref({ id, label: '' }, locale).href}
                                 target="_blank"
                                 rel="noreferrer"
@@ -1305,26 +1303,22 @@ function BoundOwnDraftsPage({
                             </li>
                           ))}
                         </ul>
-                      ) : (
-                        <p>{m.own_drafts_no_references({}, { locale })}</p>
-                      )}
-                    </section>
-                    <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
-                      <p id={`${controlId}-media-references`} className="font-medium">
-                        {m.own_drafts_media({}, { locale })}
-                      </p>
-                      {selection.entry.mediaIds.length ? (
+                      </section>
+                    ) : null}
+                    {selection.entry.mediaIds.length ? (
+                      <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
+                        <p id={`${controlId}-media-references`} className="font-medium">
+                          {m.own_drafts_media({}, { locale })}
+                        </p>
                         <ul className="flex flex-wrap gap-2">
                           {selection.entry.mediaIds.map((id) => (
-                            <li key={id}>
+                            <li key={id} className="min-w-0 wrap-anywhere">
                               <code>{id}</code>
                             </li>
                           ))}
                         </ul>
-                      ) : (
-                        <p>{m.own_drafts_no_references({}, { locale })}</p>
-                      )}
-                    </section>
+                      </section>
+                    ) : null}
                   </div>
                 </details>
               </section>

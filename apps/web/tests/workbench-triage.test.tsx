@@ -27,7 +27,7 @@ const { createRoot } = await import('react-dom/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 const { WorkbenchView } = await import('../src/moderation/workbench-queue/view');
-const { WorkbenchTriageCase, workbenchTriageDetailFields, workbenchTriageOutcome, workbenchTriageTime } =
+const { WorkbenchTriageCase, workbenchTriageOutcome, workbenchTriageTime } =
   await import('../src/moderation/workbench-triage');
 
 const reportId = '0192f3a0-6c1e-7b2a-9d4e-000000000401';
@@ -106,7 +106,6 @@ test('pending, resolved and appeal summaries keep native type, reason, outcome a
   expect(host.textContent).toContain(statement);
   expect(host.textContent).toContain(evidence);
   expect(host.textContent).not.toContain(m.report_illegal());
-  expect(host.textContent).toContain(m.moderation_admission_current());
   const firstRow = host.querySelector('li')!;
   const caseLink = firstRow.querySelector('a')!;
   expect(caseLink.textContent).toBe(m.moderation_case_open());
@@ -119,9 +118,13 @@ test('pending, resolved and appeal summaries keep native type, reason, outcome a
   expect(hrefs.join(' ')).not.toContain(evidence);
   expect(hrefs.join(' ')).not.toContain(statement);
   expect(hrefs.join(' ')).not.toContain('decision-1');
-  const appealFields = workbenchTriageDetailFields(appeal, 'en');
-  expect(appealFields.some((field) => field.key === 'decision-id' && field.value === 'decision-1')).toBe(true);
-  expect(appealFields.some((field) => field.key === 'reason')).toBe(false);
+  const appealRow = [...host.querySelectorAll('li')].find((row) => row.textContent?.includes(statement))!;
+  await act(async () => {
+    button(appealRow, m.moderation_workbench_triage_inspect())!.click();
+  });
+  expect(appealRow.textContent).toContain('decision-1');
+  expect(appealRow.textContent?.split(statement)).toHaveLength(2);
+  expect(appealRow.textContent).not.toContain(m.moderation_reason_label());
   expect(workbenchTriageOutcome(null).presence).toBe('absent');
   expect(workbenchTriageOutcome('actioned').value).toBe(m.moderation_actioned());
 });
@@ -172,19 +175,13 @@ test('empty and denied pages drop prior cases; invalid time and absent evidence 
   });
   expect(host.textContent).toContain(m.moderation_workbench_denied());
   expect(host.textContent).not.toContain(evidence);
-  expect(host.textContent).not.toContain(m.moderation_admission_current());
-  expect(workbenchTriageTime('not-a-time', 'en')).toBeNull();
-  expect(
-    workbenchTriageDetailFields({ ...pending, createdAt: 'not-a-time', evidence: null }, 'en').map((field) => [
-      field.key,
-      field.presence,
-    ]),
-  ).toContainEqual(['created', 'unavailable']);
-  expect(
-    workbenchTriageDetailFields({ ...pending, evidence: null }, 'en').some(
-      (field) => field.key === 'evidence' && field.presence === 'absent',
-    ),
-  ).toBe(true);
+  expect(host.querySelector('a[href*="/moderation/cases/"]')).toBeNull();
+  await act(async () => {
+    root.render(<WorkbenchTriageCase item={{ ...pending, createdAt: 'bad', evidence: null }} identity="other" />);
+  });
+  expect(host.textContent).toContain(m.moderation_workbench_triage_time_unavailable());
+  expect(host.querySelector('time')).toBeNull();
+  expect(host.textContent).not.toContain(evidence);
 });
 
 test('valid report times remain readable in all eight interface locales with their original instant', () => {
@@ -192,8 +189,5 @@ test('valid report times remain readable in all eight interface locales with the
     const time = workbenchTriageTime(pending.createdAt, locale);
     expect(time?.iso).toBe(pending.createdAt);
     expect(time?.readable).toContain('UTC');
-    expect(workbenchTriageDetailFields(pending, locale).find((field) => field.key === 'created')?.presence).toBe(
-      'present',
-    );
   }
 });
