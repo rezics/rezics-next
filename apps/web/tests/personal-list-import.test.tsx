@@ -156,16 +156,16 @@ test('reviews source score beside the current native vote and requires explicit 
   expect(html).toContain('07.0');
   expect(html).toContain('Enjoyment');
   expect(html).toContain('Current vote: 8 units, revision 4.');
-  expect(html).toContain('exact candidate units: 14');
+  expect(html).toContain('Exact units from the preview: 14');
   expect(html).toContain('data-vndb-score-review="pending"');
-  expect(html).toContain('I confirm this replaces the displayed current vote.');
+  expect(html).toContain('I confirm this replaces the current vote.');
   expect(html).not.toContain('selected=""');
 
   const retained = { ...scored, kind: 'retained' as const };
   expect(renderToStaticMarkup(<VndbEvidence row={retained} />)).toContain('07.0');
   expect(
     renderToStaticMarkup(<VndbScoreReview row={retained} targetId={subject} busy={false} onReview={() => {}} />),
-  ).toContain('not a VN enjoyment vote');
+  ).toContain('not an enjoyment vote for the VN');
 
   const zero = scoredRow();
   zero.fields.score = { kind: 'invalid', raw: '0' };
@@ -174,7 +174,7 @@ test('reviews source score beside the current native vote and requires explicit 
     <VndbScoreReview row={zero} targetId={subject} busy={false} onReview={() => {}} />,
   );
   expect(zeroHtml).toContain('source score of 0 is invalid');
-  expect(zeroHtml).not.toContain('exact candidate units');
+  expect(zeroHtml).not.toContain('Exact units from the preview');
 });
 
 test('a non-exact source score can deliberately review counted zero native units', async () => {
@@ -362,8 +362,8 @@ test('rejects a score review whose returned current-vote basis changed and keeps
   expect(snap.unattemptedEffects.map((effect) => effect.kind)).toEqual(['entry-state']);
 });
 
-test('sends XML to native admission without a browser size guard or local preview effects', async () => {
-  const xml = 'x'.repeat(VNDB_XML_BYTES + 1);
+test('bounds XML by UTF-8 bytes before transport and preserves distinct native failures without local effects', async () => {
+  const xml = 'é'.repeat(VNDB_XML_BYTES / 2);
   const sent: string[] = [];
   let applies = 0;
   const journey = createVndbJourney({
@@ -371,9 +371,7 @@ test('sends XML to native admission without a browser size guard or local previe
     port: makePort({
       preview: async (command) => {
         sent.push(command.xml);
-        return command.xml.length > VNDB_XML_BYTES
-          ? { kind: 'admission', status: 400 }
-          : { kind: 'wire-too-large', status: 413 };
+        return command.xml === xml ? { kind: 'admission', status: 400 } : { kind: 'wire-too-large', status: 413 };
       },
       apply: async () => {
         applies += 1;
@@ -382,6 +380,8 @@ test('sends XML to native admission without a browser size guard or local previe
     }),
   });
 
+  expect((await journey.preview(xml + 'x')).notice).toEqual({ kind: 'file-too-large' });
+  expect(sent).toHaveLength(0);
   const snap = await journey.preview(xml);
   expect(sent).toEqual([xml]);
   expect(snap.notice).toEqual({ kind: 'admission', status: 400 });
