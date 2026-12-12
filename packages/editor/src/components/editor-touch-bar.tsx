@@ -315,7 +315,7 @@ export function EditorTouchBar({
             {...focusPreservingPointer}
           >
             <Icon data-icon="inline-start" aria-hidden="true" />
-            <span className="max-w-24 truncate">{insert ? title : blockLabel}</span>
+            <span className="max-w-16 truncate md:max-w-24">{insert ? title : blockLabel}</span>
             <ChevronDown data-icon="inline-end" aria-hidden="true" />
           </Button>
         }
@@ -357,8 +357,8 @@ export function EditorTouchBar({
         >
           <div
             className={cn(
-              'flex min-w-0 flex-1 items-center gap-0.5 py-1',
-              docked ? 'overflow-x-auto overscroll-x-contain' : 'flex-wrap',
+              'flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain py-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11',
+              !docked && 'md:flex-wrap md:overflow-visible',
             )}
           >
             {compact ? null : (

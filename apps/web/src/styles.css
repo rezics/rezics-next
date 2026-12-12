@@ -79,8 +79,8 @@ a:not([data-slot$='button']):is(:hover, :focus-visible) {
 }
 
 /* Reply starts as one line and a new thread starts near eight. Both grow, then scroll inside the viewport. */
-.thread-reply-editor [data-slot='rich-text-editor'],
-.thread-opening-editor [data-slot='rich-text-editor'] {
+.thread-reply-editor .rezics-editor,
+.thread-opening-editor .rezics-editor {
   display: flex;
   max-height: 100dvh;
   flex-direction: column;
@@ -91,8 +91,9 @@ a:not([data-slot$='button']):is(:hover, :focus-visible) {
   display: none;
 }
 
-.thread-reply-editor [data-slot='rich-text-editor'] > div,
-.thread-opening-editor [data-slot='rich-text-editor'] > div {
+/* Only the writing surface scrolls. The workbench disclosures need to extend past their trigger row. */
+.thread-reply-editor .rezics-editor > [data-editor-surface],
+.thread-opening-editor .rezics-editor > [data-editor-surface] {
   min-height: 0;
   overflow-y: auto;
 }
