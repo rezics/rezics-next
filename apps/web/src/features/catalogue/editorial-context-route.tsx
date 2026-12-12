@@ -2,7 +2,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime';
 import { EditorialContextSession } from './editorial-context-session';
-import { editorialCreateHref } from './editorial-context-location';
+import { editorialSubjectLinks } from './editorial-context-navigation';
 
 export function EditorialContextPage({ id, subject, slug }: { id?: string; subject?: string; slug?: string }) {
   const locale = getLocale();
@@ -12,13 +12,7 @@ export function EditorialContextPage({ id, subject, slug }: { id?: string; subje
       <EditorialContextSession
         {...(id ? { id } : {})}
         locale={locale}
-        {...(subject && slug
-          ? {
-              reviewHref: (context: string) =>
-                `/${locale}/subjects/${encodeURIComponent(subject)}/${encodeURIComponent(slug)}/context-review?${new URLSearchParams({ context })}`,
-              createHref: editorialCreateHref(locale, subject, slug),
-            }
-          : {})}
+        {...editorialSubjectLinks(locale, subject, slug)}
       />
     </article>
   );

@@ -38,6 +38,7 @@ export type HostedChapterReleasePage = Readonly<{
 }>;
 export type HostedBookSerialStart = Readonly<{
     startedAt: string;
+    startChapter: HostedChapterRelease;
 }>;
 /** The first explicitly published main chapter is a witness, not a fallback order.
  * Both its original publication and the current occurrence must still be disclosed. */

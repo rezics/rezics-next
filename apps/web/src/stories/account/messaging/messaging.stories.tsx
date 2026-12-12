@@ -34,7 +34,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Scenario = 'populated' | 'paged' | 'empty' | 'unavailable' | 'closed';
+type Scenario = 'populated' | 'paged' | 'empty' | 'unavailable' | 'closed' | 'lost-response';
 
 const amber = { accountId: '01930000-0000-7001-8000-000000000001', name: 'Amber', handle: 'amber' };
 const muna = { accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna', handle: 'muna' };
@@ -56,9 +56,10 @@ const invitationTitle = 'Tuesday readers — translators and librarians · 冬�
 
 function fixture(scenario: Scenario): MessagingPort {
   let unavailable = scenario === 'unavailable';
+  let loseDecline = scenario === 'lost-response';
   let failedSend: string | undefined;
   const threads: Conversation[] =
-    scenario === 'populated' || scenario === 'paged'
+    scenario === 'populated' || scenario === 'paged' || scenario === 'lost-response'
       ? [
           {
             id: incomingId,
@@ -251,6 +252,10 @@ function fixture(scenario: Scenario): MessagingPort {
       if (!('conversationId' in command)) return { kind: 'invalid' };
       const thread = read(command.conversationId);
       if (!thread) return { kind: 'denied' };
+      if (command.kind === 'reject' && loseDecline) {
+        loseDecline = false;
+        return { kind: 'unavailable' };
+      }
       switch (command.kind) {
         case 'accept':
           thread.membership = 'active';
@@ -262,6 +267,7 @@ function fixture(scenario: Scenario): MessagingPort {
         case 'reject':
         case 'leave':
           threads.splice(threads.indexOf(thread), 1);
+          if (scenario === 'lost-response' && thread.id === outgoingId) return { kind: 'unavailable' };
           break;
         case 'remove':
           thread.members = thread.members?.filter((member) => member.accountId !== command.accountId) ?? [];
@@ -465,7 +471,89 @@ export const AcceptRequest: Story = {
     await expect(page.queryByRole('textbox', { name: m.messaging_chat_compose_label() })).toBeNull();
     await userEvent.click(page.getByRole('button', { name: m.messaging_request_accept() }));
     await page.findByRole('textbox', { name: m.messaging_chat_compose_label() });
+    await expect(page.getByText(m.rwinviteresult_accepted())).toBeVisible();
+    await expect(page.queryByRole('button', { name: m.messaging_request_decline() })).toBeNull();
     await page.findByText(requestBody);
+  },
+};
+
+export const UnconfirmedDecline: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <div className="mx-auto max-w-[390px]">
+      <MessagingExample path="/messages" scenario="lost-response" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const filter = await page.findByRole('button', { name: m.rwmessagefind_incoming() });
+    await userEvent.click(filter);
+    await userEvent.click(page.getByRole('link', { name: /^Muna/ }));
+    const decline = await page.findByRole('button', { name: m.messaging_request_decline() });
+    decline.focus();
+    await userEvent.keyboard('{Enter}');
+    const check = await page.findByRole('button', { name: m.rwinviteresult_check() });
+    await waitFor(() => expect(check).toHaveFocus());
+    await expect(page.getByText(m.rwinviteresult_uncertain())).toBeVisible();
+    await expect(page.queryByText(requestBody)).toBeNull();
+    await expect(page.queryByRole('button', { name: m.messaging_request_accept() })).toBeNull();
+    await expect(page.queryByRole('button', { name: m.messaging_request_decline() })).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await page.findByText(requestBody);
+    await expect(page.queryByRole('region', { name: m.messaging_chat_history_label() })).toBeNull();
+    await expect(page.queryByText(m.rwinviteresult_declined())).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.messaging_request_decline() }));
+    await expect(await page.findByText(m.rwinviteresult_declined())).toBeVisible();
+    await waitFor(() => expect(filter).toHaveFocus());
+    await expect(page.queryByRole('link', { name: /^Muna/ })).toBeNull();
+    await expect(canvasElement.textContent).not.toContain(requestBody);
+  },
+};
+
+export const WithdrawRequest: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path={`/messages/${outgoingId}`} scenario="populated" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: m.messaging_page_withdraw_request() }));
+    await expect(await page.findByText(m.rwinviteresult_withdrawn())).toBeVisible();
+    await expect(page.queryByRole('link', { name: /^Sol/ })).toBeNull();
+    await userEvent.click(page.getByRole('link', { name: /^Muna/ }));
+    await page.findByText(requestBody);
+    await expect(page.queryByText(m.rwinviteresult_withdrawn())).toBeNull();
+  },
+};
+
+export const LostAccessAfterWithdrawal: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path={`/messages/${outgoingId}`} scenario="lost-response" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: m.messaging_page_withdraw_request() }));
+    await userEvent.click(await page.findByRole('button', { name: m.rwinviteresult_check() }));
+    await page.findByRole('heading', { name: m.messaging_page_denied() });
+    await expect(page.queryByRole('button', { name: m.messaging_page_withdraw_request() })).toBeNull();
+    await expect(page.queryByText(m.rwinviteresult_withdrawn())).toBeNull();
+    await expect(canvasElement.textContent).not.toContain('Shall we compare translations?');
+    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await expect(await page.findByRole('link', { name: /^Muna/ })).toBeVisible();
+    await expect(page.queryByRole('link', { name: /^Sol/ })).toBeNull();
+  },
+};
+
+export const DeclineInvitation: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path="/messages" scenario="paged" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: m.messaging_directory_load_more() }));
+    await userEvent.click(await page.findByRole('link', { name: /^Tuesday readers — translators/ }));
+    await page.findByText(m.rwinviteresult_group_hint());
+    await expect(page.getByRole('button', { name: m.messaging_request_accept_invitation() })).toBeVisible();
+    await expect(page.queryByRole('region', { name: m.messaging_chat_history_label() })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.messaging_request_decline() }));
+    await expect(await page.findByText(m.rwinviteresult_invitation_declined())).toBeVisible();
+    await expect(canvasElement.textContent).not.toContain(invitationTitle);
   },
 };
 

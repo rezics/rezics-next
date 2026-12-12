@@ -5,9 +5,11 @@ import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { RequestContext } from './model.ts';
-import { readPostMetadata, readThread } from './reads.ts';
+import { readPostMetadata, readThread, readThreadPositionTargets, snapshot } from './reads.ts';
+import { requireCurrentWatchSession } from './watch-management.ts';
 import {
   requireWatchOwner,
   watchAuthorization,
@@ -60,6 +62,86 @@ export async function readThreadReadingPosition(
   const thread = await readableThread(deps, actor, threadId, deadline);
   const value: ThreadReadingPosition = { state: postId ? 'restart' : 'none' };
   return { value, anchor: thread.anchor };
+}
+
+export const THREAD_POSITION_PAGE_SIZE = 8;
+
+export async function listThreadReadingPositions(
+  deps: WatchDependencies,
+  actor: Actor,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const owner = await requireWatchOwner(deps, actor, deadline);
+  const binding = {
+    route: 'GET /v1/me/thread-reading-positions',
+    viewer: owner.id,
+    query: {
+      limit: THREAD_POSITION_PAGE_SIZE,
+      clientId: owner.actor.clientId,
+      requestedBy: owner.actor.requestedBy,
+      authnEpoch: owner.actor.authnEpoch,
+    },
+  };
+  const now = deps.clock();
+  // The nil UUID sorts before every routed identity. Keep the native UUID comparison and index order.
+  let after = '00000000-0000-0000-0000-000000000000';
+  let epoch: number | undefined;
+  if (cursor !== undefined) {
+    const decoded = await decodeListCursor(deps.tokens, binding, cursor, now);
+    if (
+      !decoded.ok ||
+      decoded.after.length !== 1 ||
+      typeof decoded.after[0] !== 'string' ||
+      routeOf(decoded.after[0]) === null
+    )
+      throw new ProblemError('invalid_cursor');
+    after = decoded.after[0];
+    epoch = decoded.epoch;
+  }
+
+  const select = () =>
+    snapshot(deps, owner.id, { deadline }, async (client) => {
+      const result = await client.query<{ threadId: string; postId: string }>(
+        `SELECT thread_id AS "threadId", post_id AS "postId"
+         FROM content.thread_reading_position
+         WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
+         ORDER BY thread_id LIMIT $4`,
+        [owner.route, owner.id, after, THREAD_POSITION_PAGE_SIZE + 1],
+      );
+      return result.rows;
+    });
+  const selected = await select();
+  if (epoch !== undefined && epoch !== selected.anchor.epoch) throw new ProblemError('invalid_cursor');
+  const rows = selected.value.slice(0, THREAD_POSITION_PAGE_SIZE);
+  const targets = await readThreadPositionTargets(deps, rows, { actor, deadline });
+  // A cleared or replaced position must not survive the asynchronous disclosure rounds.
+  const current = await select();
+  if (current.anchor.epoch !== selected.anchor.epoch) throw new ProblemError('partition_unavailable');
+  if (
+    current.value.length !== selected.value.length ||
+    current.value.some(
+      (row, i) => row.threadId !== selected.value[i]!.threadId || row.postId !== selected.value[i]!.postId,
+    )
+  )
+    throw new ProblemError('dependency_unavailable');
+
+  // The last examined thread may be concealed. Only the encrypted list token carries that boundary.
+  const next =
+    selected.value.length > rows.length
+      ? await encodeListCursor(
+          deps.tokens,
+          binding,
+          { epoch: current.anchor.epoch, after: [rows.at(-1)!.threadId] },
+          now,
+        )
+      : null;
+  await requireWatchOwner(deps, actor, deadline, owner.id);
+  await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
+  return {
+    value: { items: targets.map(({ item }) => item), next },
+    anchors: [current.anchor, ...targets.map(({ anchor }) => anchor)],
+  };
 }
 
 export async function setThreadReadingPosition(

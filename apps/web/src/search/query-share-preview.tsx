@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { queryShareUrl, shareUnavailable, type QueryShare } from './query-share';
+import { parseQueryShare, queryShareLink, shareUnavailable, type QueryShare } from './query-share';
 
 type PreviewProps = {
   locale: string;
@@ -35,15 +35,17 @@ export function QuerySharePreview(props: PreviewProps) {
   return <ShareVisit key={JSON.stringify([props.locale, incarnation.current.id])} {...props} reader={reader} />;
 }
 
+type Preview = { share: QueryShare; url: string | null; reason: QueryShare['reason'] };
 type Visit = {
-  share?: QueryShare;
+  preview?: Preview;
   preparation?: AbortController | undefined;
   clipboard?: object | undefined;
 };
 
 function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reader: AddressLease }) {
   const [open, setOpen] = useState(false);
-  const [share, setShare] = useState<QueryShare>();
+  const [preview, setPreview] = useState<Preview>();
+  const { share, url, reason } = preview ?? {};
   const [pending, setPending] = useState(false);
   const [copy, setCopy] = useState<'idle' | 'pending' | 'copied' | 'refused'>('idle');
   const visit = useRef<Visit | undefined>(undefined);
@@ -72,24 +74,25 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
     if (open && intent && owns(intent.owner) && document.activeElement === intent.from) panel.current?.focus();
   }, [open]);
   const options = { locale: locales.find((entry) => entry === locale) ?? 'en' };
-  const url = share && typeof window !== 'undefined' ? queryShareUrl(window.location.origin, locale, share) : null;
   const prepareVisit = async (owner: Visit) => {
     if (!owns(owner) || owner.preparation || owner.clipboard) return;
     const controller = new AbortController();
     owner.preparation = controller;
     setPending(true);
+    setCopy('idle');
     let next: QueryShare;
     try {
-      next = await prepare(controller.signal);
+      next = parseQueryShare(await prepare(controller.signal));
     } catch {
       next = shareUnavailable();
     }
     if (!owns(owner) || owner.preparation !== controller) return;
     owner.preparation = undefined;
-    owner.share = next;
-    setShare(next);
+    const target = queryShareLink(window.location.origin, locale, next);
+    const inconsistent = next.action === 'allowed' && target.reason === 'unavailable';
+    owner.preview = { share: inconsistent ? shareUnavailable() : next, ...target };
+    setPreview(owner.preview);
     setPending(false);
-    setCopy('idle');
   };
   const openVisit = () => {
     if (!alive.current || !reader.current()) return;
@@ -102,16 +105,13 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
   };
   const copyLink = async () => {
     const owner = visit.current;
-    if (!owner || !owns(owner) || owner.preparation || owner.clipboard || !owner.share) return;
-    // Capture current native advice immediately before the external effect. Issued writes cannot be recalled.
-    const currentUrl = queryShareUrl(window.location.origin, locale, owner.share);
-    if (!currentUrl) return;
+    if (!owner || !owns(owner) || owner.preparation || owner.clipboard || owner.preview !== preview || !url) return;
     const command = {};
     owner.clipboard = command;
     setCopy('pending');
     let result: 'copied' | 'refused';
     try {
-      await navigator.clipboard.writeText(currentUrl);
+      await navigator.clipboard.writeText(url);
       result = 'copied';
     } catch {
       result = 'refused';
@@ -125,7 +125,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
     const restore = owner && owns(owner) && panel.current?.contains(document.activeElement);
     retire();
     setOpen(false);
-    setShare(undefined);
+    setPreview(undefined);
     setPending(false);
     setCopy('idle');
     if (restore && trigger.current?.isConnected) trigger.current.focus();
@@ -155,6 +155,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault();
+              event.stopPropagation();
               close();
             }
           }}
@@ -182,44 +183,54 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
                 </>
               )}
               {url ? (
-                <>
-                  <Button type="button" disabled={pending || copy === 'pending'} onClick={() => void copyLink()}>
-                    {m.search_share_copy({}, options)}
-                  </Button>
+                <div className="min-w-0 space-y-2">
+                  {copy === 'refused' && <p role="status">{m.search_share_refused({}, options)}</p>}
+                  <label className="block space-y-1 text-sm font-medium">
+                    <span>{m.rwsearchshare_url({}, options)}</span>
+                    <Textarea
+                      ref={link}
+                      readOnly
+                      disabled={pending}
+                      dir="ltr"
+                      rows={3}
+                      className="max-h-36 resize-y break-all font-mono text-sm"
+                      value={url}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      aria-disabled={copy === 'pending'}
+                      onClick={() => void copyLink()}
+                    >
+                      {m.search_share_copy({}, options)}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => {
+                        const owner = visit.current;
+                        if (!owner || !owns(owner) || owner.preparation || owner.preview !== preview) return;
+                        link.current?.focus();
+                        link.current?.select();
+                      }}
+                    >
+                      {m.search_share_select({}, options)}
+                    </Button>
+                  </div>
                   {copy === 'pending' && <p role="status">{m.search_share_copying({}, options)}</p>}
                   {copy === 'copied' && <p role="status">{m.search_share_copied({}, options)}</p>}
-                  {copy === 'refused' && (
-                    <>
-                      <p role="status">{m.search_share_refused({}, options)}</p>
-                      <Button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => {
-                          const owner = visit.current;
-                          if (!owner || !owns(owner) || owner.preparation || owner.clipboard) return;
-                          link.current?.focus();
-                          link.current?.select();
-                        }}
-                      >
-                        {m.search_share_select({}, options)}
-                      </Button>
-                      <Textarea
-                        ref={link}
-                        aria-label={m.search_share_copy({}, options)}
-                        readOnly
-                        value={url}
-                        onFocus={(event) => event.currentTarget.select()}
-                      />
-                    </>
-                  )}
-                </>
+                </div>
               ) : (
                 <p role="status">
-                  {share.reason === 'oversized' || share.action === 'allowed'
+                  {reason === 'oversized'
                     ? m.search_share_oversized({}, options)
-                    : share.reason === 'private_context'
+                    : reason === 'private_context'
                       ? m.search_share_private({}, options)
-                      : share.reason === 'unsupported'
+                      : reason === 'unsupported'
                         ? m.search_share_unsupported({}, options)
                         : m.search_share_unavailable({}, options)}
                 </p>

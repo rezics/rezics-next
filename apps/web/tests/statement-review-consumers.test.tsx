@@ -62,7 +62,15 @@ test('specialist and publication reviews retain reference meaning, group order a
     rank: 'preferred',
     qualifiers: [part('schema:name', 'same'), part('schema:name', 'same')],
     references: [
-      { parts: [part('schema:url', 'https://example.org/same'), part('schema:name', 'same')] },
+      {
+        parts: [
+          part('schema:url', 'https://example.org/same'),
+          {
+            property: { id: 'schema:name' },
+            value: { type: 'value', content: { language: 'en', text: 'https://example.org/same' } },
+          },
+        ],
+      },
       { parts: [] },
       {
         parts: [
@@ -113,12 +121,31 @@ test('specialist and publication reviews retain reference meaning, group order a
       const groups = [...summary.querySelectorAll(':scope > ol > li')];
       expect(groups).toHaveLength(sanitized ? 2 : 3);
       expect(groups[0]!.querySelector('p')?.textContent).toBe(`${m.correction_references({}, o)} 1`);
+      for (const group of groups) {
+        const heading = group.querySelector('p')!;
+        expect(host.ownerDocument.getElementById(heading.id)).toBe(heading);
+        const parts = group.querySelector('ul');
+        if (!parts) continue;
+        expect(parts.getAttribute('aria-labelledby')).toBe(heading.id);
+        for (const field of parts.querySelectorAll(':scope > li')) {
+          const term = field.querySelector('[role="term"]')!;
+          expect(host.ownerDocument.getElementById(term.id)).toBe(term);
+          expect(field.querySelector('[role="definition"]')?.getAttribute('aria-labelledby')).toBe(
+            `${heading.id} ${term.id}`,
+          );
+        }
+      }
       const meanings = [...groups[0]!.querySelectorAll('li > span[lang]')].map((label) => label.textContent);
       expect(meanings).toEqual(['Evidence URL: ', 'Evidence title: ']);
       expect(groups[0]!.querySelectorAll('li > span[lang="en"]')).toHaveLength(2);
+      const [url, title] = groups[0]!.querySelectorAll('[role="definition"]');
+      expect(url?.querySelector('a')?.getAttribute('href')).toBe('https://example.org/same');
+      expect(title?.textContent).toBe('https://example.org/same');
+      expect(title?.querySelector('a')).toBeNull();
       if (!sanitized) expect(groups[1]!.textContent).toContain(m.facts_reuse_empty({}, o));
       const last = groups.at(-1)!;
       expect(last.textContent).toContain('external:unreleased-property');
+      expect(last.textContent?.match(/external:unreleased-property/g)).toHaveLength(1);
       expect(last.textContent).toContain(m.candidate_value_unavailable({}, o));
       expect(last.querySelectorAll('li')).toHaveLength(4);
       expect(last.textContent).toContain(m.subject_value_unknown({}, o));

@@ -1554,7 +1554,11 @@ function PostComposerContent<T, Context = undefined>({
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
           ) : (
             <>
-              <p>{refusalText(failure)}</p>
+              <p>
+                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId || failure.retryAfter === undefined)
+                  ? m.thread_write_wait()
+                  : refusalText(failure)}
+              </p>
               {failure.reason !== 'media-unavailable' && !replyIntent.current.unresolved ? (
                 <Button
                   type="button"

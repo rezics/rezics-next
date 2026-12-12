@@ -6,6 +6,8 @@ import {
   withdrawnProposal,
 } from '../../../kernel/fake/proposal-recovery';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -43,6 +45,8 @@ async function confirmRestoration(canvasElement: HTMLElement) {
   await expect(await recovery.findByText(withdrawnProposal.subjectLabel)).toBeVisible();
   await userEvent.click(recovery.getByRole('button', { name: m.proposal_recovery_review() }));
   const restore = await recovery.findByRole('button', { name: m.contribution_restore() });
+  await expect(recovery.getByRole('heading', { name: withdrawnProposal.subjectLabel })).toHaveFocus();
+  await expect(recovery.queryByRole('link')).toBeNull();
   await userEvent.click(restore);
   const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', {
     name: m.contribution_restore(),
@@ -59,6 +63,8 @@ export const Ready: Story = {
     await expect(fixture.listSessions).toHaveLength(0);
     await userEvent.click(recovery.getByRole('button', { name: m.proposal_recovery_find() }));
     await expect(await recovery.findByText(withdrawnProposal.subjectLabel)).toBeVisible();
+    await expect(recovery.getByText(withdrawnProposal.property)).toBeVisible();
+    await expect(recovery.getByText(withdrawnProposal.candidate)).toBeVisible();
     await expect(recovery.getByRole('button', { name: m.proposal_recovery_review() })).toBeEnabled();
     await expect(fixture.listSessions).toEqual([null]);
     await expect(fixture.restoreAttempts).toHaveLength(0);
@@ -72,6 +78,18 @@ export const Restore: Story = {
     const fixture = loaded.fixture as ReturnType<typeof proposalRecoveryFixture>;
     const recovery = await confirmRestoration(canvasElement);
     await expect(await recovery.findByText(m.contribution_restored())).toBeVisible();
+    await expect(recovery.getByText(m.contribution_unselected())).toBeVisible();
+    const subject = subjectHref({ id: withdrawnProposal.subject, label: withdrawnProposal.subjectLabel }, getLocale());
+    const query = new URLSearchParams({
+      reviewProperty: withdrawnProposal.property,
+      candidate: withdrawnProposal.candidate,
+    });
+    await expect(await recovery.findByRole('link', { name: m.correction_review() })).toHaveAttribute(
+      'href',
+      `${subject.href}/edit?${query}`,
+    );
+    await expect(recovery.getByRole('link', { name: m.rwproposalback_subject() })).toHaveAttribute('href', subject.href);
+    await expect(recovery.queryByText(m.proposal_recovery_deadline())).toBeNull();
     await expect(fixture.restoreAttempts).toHaveLength(1);
     await userEvent.click(recovery.getByRole('button', { name: m.proposal_recovery_close() }));
     await expect(await recovery.findByText(m.proposal_recovery_empty())).toBeVisible();
@@ -88,10 +106,13 @@ export const RetryRestore: Story = {
     const fixture = loaded.fixture as ReturnType<typeof proposalRecoveryFixture>;
     const recovery = await confirmRestoration(canvasElement);
     await expect(await recovery.findByRole('alert')).toHaveTextContent(m.contribution_unavailable());
+    await expect(recovery.queryByRole('link')).toBeNull();
+    await expect(recovery.getByRole('button', { name: m.proposal_recovery_close() })).toBeDisabled();
     const [key] = fixture.restoreAttempts;
     await expect(key).toBeTruthy();
     await userEvent.click(recovery.getByRole('button', { name: m.contribution_retry() }));
     await expect(await recovery.findByText(m.contribution_restored())).toBeVisible();
+    await expect(await recovery.findByRole('link', { name: m.correction_review() })).toBeVisible();
     await expect(fixture.restoreAttempts).toEqual([key, key]);
   },
 };

@@ -50,6 +50,19 @@ open conversation. Pending requests show their direction and status. Only the re
 message. A closed conversation with readable history has no composer. Leaving a direct conversation requires
 confirmation.
 
+### Request decisions
+
+The request reader shows the admitted direct preview or the group invitation and explains what acceptance opens.
+A confirmed acceptance is visible only for the same membership. It grants no local history or sending authority.
+After a confirmed decline or withdrawal the directory shows the outcome without a name, message or identifier.
+The notice clears on entering another destination. Losing access alone never confirms a decision.
+
+An unconfirmed response hides the preview and replaces decision controls with Check status. This refreshes
+the existing membership and directory reads without replaying the command. Only a fresh read of the same
+pending request restores the choices. A confirmed command stays locked while the reader catches up.
+
+### Replies
+
 Within one mounted visit, switching conversations keeps unsent replies and retry identities by conversation
 and membership. Restore them only after history admission. An interrupted send needs a deliberate retry.
 Leaving Messages, losing authority or replacing membership retires the corresponding local text. Enter inserts

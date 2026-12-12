@@ -25,62 +25,6 @@ function intervalLabel(seconds: SlowModeInterval): string {
   return seconds === 0 ? m.slow_mode_interval_off() : m.slow_mode_interval_seconds({ seconds });
 }
 
-function policyWaitUntil(
-  policy: SlowModePolicy | undefined,
-  refusal: WriteFailure | null,
-  receivedAt: number,
-): number | null {
-  if (refusal?.reason === 'rate-limited' && refusal.retryAfter !== undefined)
-    return deadlineFromRetryAfter(refusal.retryAfter, receivedAt);
-  if (!policy) return null;
-  return waitUntilFromPolicy(policy, receivedAt);
-}
-
-function useDisplayNow(waitUntil: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (waitUntil === null) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => {
-      const next = Date.now();
-      setNow(next);
-      if (next >= waitUntil) window.clearInterval(timer);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [waitUntil]);
-  return now;
-}
-
-function EligibilityCopy({
-  policy,
-  waitUntil,
-  now,
-}: {
-  policy?: SlowModePolicy;
-  waitUntil: number | null;
-  now: number;
-}) {
-  const locale = getLocale();
-  if (policy?.admissionState === 'pending' && waitUntil === null)
-    return (
-      <>
-        <p>{m.slow_mode_preparing()}</p>
-        <p>{m.slow_mode_guidance()}</p>
-      </>
-    );
-  if (waitUntil !== null && waitUntil > now) {
-    return (
-      <>
-        <p>{m.slow_mode_next_at({ time: fullDateTime(new Date(waitUntil).toISOString(), locale) })}</p>
-        <p>{m.thread_write_rate_limited({ seconds: remainingSeconds(waitUntil, now) })}</p>
-        <p>{m.slow_mode_guidance()}</p>
-      </>
-    );
-  }
-  if (policy && policy.intervalSeconds > 0) return <p>{m.slow_mode_next_now()}</p>;
-  return null;
-}
-
 type EligibilityProps = {
   boardId: string;
   refusal: WriteFailure | null;
@@ -93,94 +37,102 @@ type EligibilityProps = {
 
 export function SlowModeEligibility(props: EligibilityProps) {
   if ((props.source && !props.source.current()) || (props.selection && !props.selection.current())) return null;
-  return props.advice ? (
-    <ComposedEligibility advice={props.advice} refusal={props.refusal} />
-  ) : (
-    <PointEligibility {...props} />
-  );
-}
-
-function ComposedEligibility({
-  advice,
-  refusal,
-}: Pick<EligibilityProps, 'refusal'> & { advice: NonNullable<EligibilityProps['advice']> }) {
-  const received = useRef({ refusal, at: Date.now() });
-  if (received.current.refusal !== refusal) received.current = { refusal, at: Date.now() };
-  const deadline = advice.state === 'current' && advice.retryAt ? Date.parse(advice.retryAt) : null;
-  const waitUntil =
-    refusal?.reason === 'rate-limited' && refusal.retryAfter !== undefined
-      ? deadlineFromRetryAfter(refusal.retryAfter, received.current.at)
-      : deadline;
-  const now = useDisplayNow(waitUntil);
-  if (advice.state === 'current' && advice.intervalSeconds === 0 && !waitUntil) return null;
+  if (!props.advice) return <PointEligibility {...props} />;
   return (
-    <div className="mb-4 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]" data-slot="board-slow-mode" role="status">
-      {advice.state === 'unavailable' ? (
-        <p>{m.slow_mode_next_unavailable()}</p>
-      ) : (
-        <>
-          <p>
-            {m.slow_mode_interval_label({
-              label:
-                advice.intervalSeconds === 0
-                  ? m.slow_mode_interval_off()
-                  : m.slow_mode_interval_seconds({ seconds: advice.intervalSeconds }),
-            })}
-          </p>
-          {advice.admissionState === 'pending' ? <p>{m.slow_mode_preparing()}</p> : null}
-          {advice.nextEligibleAt ? (
-            <p>{m.slow_mode_next_at({ time: fullDateTime(advice.nextEligibleAt, getLocale()) })}</p>
-          ) : null}
-        </>
-      )}
-      {waitUntil !== null && waitUntil > now ? (
-        <p>{m.thread_write_rate_limited({ seconds: remainingSeconds(waitUntil, now) })}</p>
-      ) : null}
-      <p>{m.slow_mode_guidance()}</p>
-    </div>
+    <EligibilityCopy
+      refusal={props.refusal}
+      policy={props.advice.state === 'current' ? props.advice : undefined}
+      unavailable={props.advice.state === 'unavailable'}
+    />
   );
 }
 
 function PointEligibility({ boardId, refusal, scopeKey, credentialMode, source, selection }: EligibilityProps) {
   const { visit, read, preparing, reload } = useSlowModeRead(boardId, scopeKey, credentialMode, source, selection);
-  const receivedAt = useRef({ refusal, at: Date.now() });
-  if (receivedAt.current.refusal !== refusal) receivedAt.current = { refusal, at: Date.now() };
-  const policy = read?.kind === 'available' ? read.policy : undefined;
-  const waitUntil = policyWaitUntil(policy, refusal, receivedAt.current.at);
-  const now = useDisplayNow(waitUntil);
   if (!visit) return null;
+  return (
+    <EligibilityCopy
+      key={visit.id}
+      refusal={refusal}
+      policy={read?.kind === 'available' ? read.policy : undefined}
+      unavailable={read?.kind === 'unavailable'}
+      preparing={preparing}
+      reload={reload}
+    />
+  );
+}
+
+function EligibilityCopy({
+  refusal,
+  policy,
+  unavailable,
+  preparing,
+  reload,
+}: {
+  refusal: WriteFailure | null;
+  policy: SlowModePolicy | undefined;
+  unavailable: boolean;
+  preparing?: boolean;
+  reload?: () => void;
+}) {
+  // A refusal supplies one deadline for both labels, even if the page still carries older advice.
+  const received = useRef({ refusal, at: Date.now() });
+  if (received.current.refusal !== refusal) received.current = { refusal, at: Date.now() };
+  const refused = refusal?.reason === 'rate-limited';
+  const waitUntil = refused
+    ? refusal.retryAfter === undefined
+      ? null
+      : deadlineFromRetryAfter(refusal.retryAfter, received.current.at)
+    : policy
+      ? waitUntilFromPolicy(policy, received.current.at)
+      : null;
+  const pending = policy?.admissionState === 'pending';
   const showInterval = policy && policy.intervalSeconds > 0;
-  const waiting = waitUntil !== null && waitUntil > now;
-  const empty =
-    read?.kind === 'available' &&
-    !showInterval &&
-    policy?.admissionState !== 'pending' &&
-    !waiting &&
-    refusal?.reason !== 'rate-limited';
-  if (empty || (!preparing && read === undefined && !waiting && refusal?.reason !== 'rate-limited')) return null;
+  if (!preparing && !pending && !showInterval && !unavailable && !refused) return null;
   return (
     <div className="mb-4 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]" data-slot="board-slow-mode" role="status">
-      {preparing ? <p>{m.slow_mode_preparing()}</p> : null}
-      {read?.kind === 'unavailable' ? (
-        <>
-          <p>{m.slow_mode_next_unavailable()}</p>
-          <Button type="button" variant="outline" className={actionClass} onClick={reload}>
-            {m.slow_mode_retry()}
-          </Button>
-        </>
-      ) : null}
       {showInterval ? <p>{m.slow_mode_interval_label({ label: intervalLabel(policy.intervalSeconds) })}</p> : null}
-      <EligibilityCopy {...(policy ? { policy } : {})} waitUntil={waitUntil} now={now} />
+      {preparing || pending ? <p>{m.slow_mode_preparing()}</p> : null}
+      {(unavailable || refused) && waitUntil === null ? <p>{m.slow_mode_next_unavailable()}</p> : null}
+      {waitUntil !== null ? (
+        <Cooldown key={waitUntil} waitUntil={waitUntil} pending={pending} />
+      ) : !refused && !pending && !preparing && showInterval ? (
+        <p>{m.slow_mode_next_now()}</p>
+      ) : null}
+      {reload && !preparing && (unavailable || pending) ? (
+        <Button type="button" variant="outline" className={actionClass} onClick={reload}>
+          {m.slow_mode_retry()}
+        </Button>
+      ) : null}
     </div>
   );
 }
 
-function applyChange(
-  visit: SlowModeVisit,
-  result: SlowModeChange,
-  remember: (read: import('./contract').SlowModeRead) => void,
-) {
-  if (result.kind === 'applied') remember({ kind: 'available', policy: result.policy });
+function Cooldown({ waitUntil, pending }: { waitUntil: number; pending: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (Date.now() >= waitUntil) {
+      setNow(Date.now());
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      if (next >= waitUntil) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [waitUntil]);
+  if (now >= waitUntil) return pending ? null : <p>{m.slow_mode_wait_elapsed()}</p>;
+  const time = fullDateTime(new Date(waitUntil).toISOString(), getLocale());
+  return (
+    <>
+      {pending ? null : <p>{m.slow_mode_next_at({ time })}</p>}
+      <p role="timer" aria-live="off" className="tabular-nums">
+        {m.slow_mode_remaining({ seconds: remainingSeconds(waitUntil, now) })}
+      </p>
+      <p>{m.slow_mode_guidance()}</p>
+    </>
+  );
 }
 
 export function SlowModeSetting({
@@ -231,7 +183,8 @@ function SlowModeSettingForm({
   const [draft, setDraft] = useState<SlowModeInterval | null>(null);
   const [outcome, setOutcome] = useState<SlowModeChange | null>(null);
   const [pending, setPending] = useState(false);
-  const [needsReview, setNeedsReview] = useState(false);
+  const needsReview = outcome?.kind === 'conflict';
+  const sending = useRef(false);
   const commandKey = useRef(crypto.randomUUID());
   const exact = useRef<{
     interval: SlowModeInterval;
@@ -252,9 +205,12 @@ function SlowModeSettingForm({
     if (
       !visit.current() ||
       pending ||
+      sending.current ||
+      preparing ||
       !policy?.canChange ||
-      (needsReview && !retry) ||
-      (!retry && outcome?.kind === 'unknown')
+      needsReview ||
+      outcome?.kind === 'denied' ||
+      retry !== (outcome?.kind === 'unknown')
     )
       return;
     const command = retry
@@ -270,6 +226,7 @@ function SlowModeSettingForm({
         };
     if (!command) return;
     if (!retry) exact.current = command;
+    sending.current = true;
     setPending(true);
     setOutcome(null);
     const owner = visit.controller.signal;
@@ -290,13 +247,8 @@ function SlowModeSettingForm({
         commandKey.current = crypto.randomUUID();
         exact.current = null;
         setDraft(null);
-        setNeedsReview(false);
-        applyChange(visit, result, (next) => rememberSlowModeRead(client, visit, next));
+        rememberSlowModeRead(client, visit, { kind: 'available', policy: result.policy });
         onApplied?.();
-      } else if (result.kind === 'conflict') {
-        commandKey.current = crypto.randomUUID();
-        exact.current = null;
-        setNeedsReview(true);
       } else if (result.kind !== 'unknown') {
         commandKey.current = crypto.randomUUID();
         exact.current = null;
@@ -305,9 +257,12 @@ function SlowModeSettingForm({
       if (!visit.current(owner)) return;
       setOutcome({ kind: 'unknown' });
     } finally {
+      sending.current = false;
       if (visit.current(owner)) setPending(false);
     }
   }
+
+  if (outcome?.kind === 'denied') return <p role="alert">{m.slow_mode_denied()}</p>;
 
   return (
     <section
@@ -337,10 +292,13 @@ function SlowModeSettingForm({
             </FieldLegend>
             <p className="text-sm text-muted-foreground">{m.slow_mode_setting_help()}</p>
             <RadioGroup
+              disabled={busy}
               value={String(selected)}
               onValueChange={(value) => {
                 const next = Number(value);
-                if (intervals.includes(next)) setDraft(next);
+                if (busy || !intervals.includes(next)) return;
+                setOutcome(null);
+                setDraft(next);
               }}
               aria-labelledby={`${ids}-legend`}
             >
@@ -354,7 +312,6 @@ function SlowModeSettingForm({
               ))}
             </RadioGroup>
           </FieldSet>
-          {outcome?.kind === 'denied' ? <p role="alert">{m.slow_mode_denied()}</p> : null}
           {outcome?.kind === 'unavailable' ? <p role="alert">{m.slow_mode_unavailable()}</p> : null}
           {outcome?.kind === 'conflict' ? <p role="alert">{m.slow_mode_conflict()}</p> : null}
           {outcome?.kind === 'unknown' ? <p role="alert">{m.slow_mode_unknown()}</p> : null}
@@ -365,7 +322,7 @@ function SlowModeSettingForm({
               variant="outline"
               className={actionClass}
               onClick={() => {
-                setNeedsReview(false);
+                setDraft(null);
                 setOutcome(null);
                 reload();
               }}
@@ -374,7 +331,7 @@ function SlowModeSettingForm({
             </Button>
           ) : outcome?.kind === 'unknown' ? (
             <Button type="button" className={actionClass} disabled={pending} onClick={() => void save(true)}>
-              {m.slow_mode_retry()}
+              {m.slow_mode_resend()}
             </Button>
           ) : (
             <Button type="submit" className={actionClass} disabled={busy}>

@@ -37,17 +37,35 @@ export function loanCopyTitle(item: LoanItem): { text: string; lang?: string | n
   return { text: m.library_subject_unavailable() };
 }
 
+/** A copy can have several loans over time. Keep the identifiers together even without a work title. */
+export function LoanReferences({ loan, id }: { loan: Loan; id?: string }) {
+  return (
+    <div id={id} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground wrap-anywhere">
+      <p className="min-w-0">
+        {m.library_loans_copy_id()}:{' '}
+        <bdi className="font-mono" dir="ltr">
+          {loan.copyId}
+        </bdi>
+      </p>
+      <p className="min-w-0">
+        {m.rwcopyreceipt_loan_id()}:{' '}
+        <bdi className="font-mono" dir="ltr">
+          {loan.id}
+        </bdi>
+      </p>
+    </div>
+  );
+}
+
 /** Supplied identity only: concealed context never becomes a guessed title or destination. */
-export function LoanIdentity({ item }: { item: LoanItem }) {
+export function LoanIdentity({ item, id }: { item: LoanItem; id?: string }) {
   const title = loanCopyTitle(item);
   return (
-    <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+    <div id={id} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
       <h2 lang={title.lang ?? undefined} className="text-base font-semibold leading-snug tracking-tight sm:text-lg">
         <bdi>{title.text}</bdi>
       </h2>
-      <p className="text-sm text-muted-foreground">
-        {m.library_loans_copy_id()}: <span className="font-mono text-xs">{item.loan.copyId}</span>
-      </p>
+      <LoanReferences loan={item.loan} />
     </div>
   );
 }

@@ -36,4 +36,6 @@ export declare function currentRelationKey(candidate: Pick<CurrentRelationCandid
 export declare function currentRelationFacts(client: CommandTransaction, routeKey: Uint8Array | undefined, candidates: readonly CurrentRelationCandidate[], options?: {
     sourceFences?: 'caller';
     previews?: readonly GlobalRelationPreview[];
+    /** Detail alone may display deprecated alternatives. They never enter the current relation map. */
+    deprecatedBySelection?: Map<FactRow, readonly FactRow[]>;
 }): Promise<Map<string, FactRow>>;

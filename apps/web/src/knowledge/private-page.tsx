@@ -15,7 +15,7 @@ import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
-import { type RichTextEditorLabels } from '@rezics/editor';
+import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabels } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -2270,6 +2270,7 @@ function PrivateKnowledgeEditor({
           <div hidden={preview}>
             <DocumentDraftFields
               heading
+              preview={preview}
               key={editorGeneration}
               ids={ids}
               locale={locale}
@@ -2408,6 +2409,7 @@ function PrivateKnowledgeEditor({
 
 function DocumentDraftFields({
   heading = false,
+  preview,
   ids,
   locale,
   draft,
@@ -2422,6 +2424,7 @@ function DocumentDraftFields({
   mediaSelection = null,
 }: {
   heading?: boolean;
+  preview?: boolean;
   uploadBinding?: KnowledgeImageUploadBinding | null;
   mediaSelection?: KnowledgeMediaSelection | null;
   ids: { notebookTitle: string; documentTitle: string; language: string; licence: string };
@@ -2443,6 +2446,17 @@ function DocumentDraftFields({
   const [editorVersion, setEditorVersion] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
   const pending = useRef({ snapshot: false, reference: false, image: false });
+  const lastEdit = useRef<EditorEditPosition | null>(null);
+  const revealEdit = useRef<EditorEditPositionRestorer | null>(null);
+  const wasPreviewing = useRef(preview);
+  useLayoutEffect(() => {
+    // Consume the return once, after the mounted editor is visible. A later unlock must never take focus.
+    const returning = wasPreviewing.current && !preview;
+    wasPreviewing.current = preview;
+    const { snapshot, reference, image } = pending.current;
+    if (returning && !disabled && !snapshot && !reference && !image && lastEdit.current)
+      revealEdit.current?.(lastEdit.current);
+  }, [preview, disabled]);
   function updatePending(kind: keyof typeof pending.current, busy: boolean) {
     pending.current[kind] = busy;
     const { snapshot, reference, image } = pending.current;
@@ -2485,6 +2499,14 @@ function DocumentDraftFields({
           preset="knowledge"
           key={editorVersion}
           value={draft.body}
+          {...(preview === undefined
+            ? {}
+            : {
+                editPositionRef: revealEdit,
+                onEditPosition: (position: EditorEditPosition) => {
+                  lastEdit.current = position;
+                },
+              })}
           onSnapshotPending={() => {
             setPendingSnapshot(true);
             updatePending('snapshot', true);
@@ -2536,6 +2558,7 @@ function DocumentDraftFields({
             variant="outline"
             className={controlClass}
             onClick={() => {
+              lastEdit.current = null;
               setEditorVersion(editorVersion + 1);
               setSnapshotError(false);
               setPendingSnapshot(false);

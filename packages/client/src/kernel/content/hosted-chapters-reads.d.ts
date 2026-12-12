@@ -42,6 +42,14 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             visibility: 'draft' | 'published';
         };
     }>;
+    point: {
+        value: OrderedHostedPlacement;
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+    } | undefined;
 }>;
 export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext, releaseAuthor?: string): Promise<{
     value: {
@@ -56,6 +64,7 @@ export declare function readHostedCatalogue(deps: HostedDependencies, catalogueI
         epoch: number;
         position: bigint;
     }>[];
+    openingRevisionId?: string;
     currentReleaseAt?: string;
 }>;
 /**
@@ -122,6 +131,14 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 visibility: 'draft' | 'published';
             };
         }>;
+        point: {
+            value: OrderedHostedPlacement;
+            anchor: Readonly<{
+                partition: import("../partition/partition.ts").Partition;
+                epoch: number;
+                position: bigint;
+            }>;
+        } | undefined;
     };
     placement: OrderedHostedPlacement;
     anchor: Readonly<{

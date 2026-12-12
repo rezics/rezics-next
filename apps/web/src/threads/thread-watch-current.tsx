@@ -223,23 +223,18 @@ export class ThreadWatchVisit {
   private acceptRead(result: ThreadWatchReadResult, unresolved: ThreadWatchCommand | undefined) {
     if (result.kind === 'access-lost') {
       this.loseAccess();
-    } else if (unresolved) {
-      // A private point read has no receipt. Keep the original command and never authorize its inverse.
-      this.publish(
-        result.kind === 'unavailable'
-          ? { phase: 'unavailable', command: unresolved }
-          : { phase: 'unknown', command: unresolved },
-      );
     } else if (
       result.kind === 'confirmed' &&
       typeof result.state?.watching === 'boolean' &&
       Object.keys(result.state).length === 1
     ) {
-      // Current status, independently observed. No claim about the earlier uncertain operation.
-      this.publish({ phase: 'confirmed', watching: result.state.watching });
+      // Show the point observation without treating it as a receipt or authorizing the inverse.
+      const watching = result.state.watching;
+      this.publish(unresolved ? { phase: 'unknown', watching, command: unresolved } : { phase: 'confirmed', watching });
     } else {
       this.publish({
         phase: result.kind === 'unavailable' ? 'unavailable' : 'read-failed',
+        ...(unresolved ? { command: unresolved } : {}),
       });
     }
   }
@@ -308,20 +303,24 @@ export class ThreadWatchVisit {
     void this.read();
   };
 
+  canRefreshAdvice = () => {
+    const { phase, confirmation, watching } = this.view;
+    const { initialWatching, refreshAdvice } = this.binding.props;
+    if (!refreshAdvice) return false;
+    return (
+      (phase === 'confirmed' &&
+        (typeof confirmation === 'boolean' || (typeof initialWatching === 'boolean' && watching !== initialWatching))) ||
+      phase === 'advice-empty' ||
+      phase === 'advice-denied' ||
+      phase === 'advice-unavailable' ||
+      phase === 'advice-refresh-failed'
+    );
+  };
+
   refreshAdvice = async () => {
     const refresh = this.binding.props.refreshAdvice;
-    if (!refresh || !this.current() || this.active) return;
+    if (!refresh || !this.current() || this.active || !this.canRefreshAdvice()) return;
     const previous = this.view;
-    if (
-      !(
-        (previous.phase === 'confirmed' && typeof previous.confirmation === 'boolean') ||
-        previous.phase === 'advice-empty' ||
-        previous.phase === 'advice-denied' ||
-        previous.phase === 'advice-unavailable' ||
-        previous.phase === 'advice-refresh-failed'
-      )
-    )
-      return;
     const ticket = {};
     this.active = ticket;
     this.publish({ ...previous, refreshingAdvice: true });

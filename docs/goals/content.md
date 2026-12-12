@@ -255,7 +255,10 @@ A creator can open a new Realm by ID with no Context, claim or change its addres
 Realm revision, and use the same Realm ID for Follow, Join, publication, reporting and Check-In. The address,
 search card, feed and sitemap honor current Realm visibility and lifecycle. Verify a protected Realm and a
 removed Realm through their address and ID routes. With the catalogue unavailable, verify that discussion and
-moderation still work. Select a readable Context, retry that change and verify one stable Characters category.
+moderation still work. A Realm without a Context has no category identities. Create a Realm with a readable
+Context and separately select one for an existing Realm. In both cases, verify that Characters, Works and
+Concepts receive distinct identities with the first configured revision, even when empty. Retry the selection
+and change the Context. All three rows and their IDs must remain unchanged.
 Exercise Zone creation, configuration and disclosure through
 its existing native Zone scopes. [Community](../../services/kernel/src/community/README.md) · [Zones](../zones.md)
 

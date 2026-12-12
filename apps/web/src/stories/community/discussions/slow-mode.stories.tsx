@@ -249,7 +249,7 @@ export const UnknownSettingIntent: Story = {
     await userEvent.click(view.getByRole('radio', { name: m.slow_mode_interval_seconds({ seconds: 300 }) }));
     await userEvent.click(await view.findByRole('button', { name: m.slow_mode_apply() }));
     await view.findByRole('alert', { name: m.slow_mode_unknown() });
-    await userEvent.click(await view.findByRole('button', { name: m.slow_mode_retry() }));
+    await userEvent.click(await view.findByRole('button', { name: m.slow_mode_resend() }));
     await expect(view.getByRole('alert')).toHaveTextContent(m.slow_mode_unknown());
   },
 };

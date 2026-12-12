@@ -12,6 +12,9 @@ export type Effect = {
     delivery?: undefined;
     queue?: typeof MEDIA_QUEUE | 'governance';
     run(event: CloudEvent): Promise<void>;
+    /** A pure, replay-stable proof that this delivery has no work. A true result
+     * retains a completed consumer receipt and creates no workflow. */
+    isNoop?: (event: Readonly<CloudEvent>) => boolean;
     coordinateInput?: {
         types: readonly string[];
         run(event: EffectCoordinates): Promise<void>;

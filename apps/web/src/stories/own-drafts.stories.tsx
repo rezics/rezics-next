@@ -147,6 +147,7 @@ const longTitles: Record<OwnDraftLocale, string> = {
 
 function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): OwnDraftReader {
   const structured = scenario.startsWith('structured-') || scenario === 'browser-unknown';
+  let withdrawnId: string | undefined;
   return {
     async list(request) {
       if (scenario === 'denied') return 'denied';
@@ -158,7 +159,7 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
       if (scenario === 'sparse') return nativePage([], 'ready', 'opaque-native-cursor');
       const reviewPost = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
       const reviewThread = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
-      return nativePage([
+      const drafts = [
         entry({
           ...(structured ? { mediaIds: [mediaId], language: 'ja', kind: 'review' } : {}),
           title:
@@ -193,10 +194,14 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
             erase: null,
           },
         }),
-      ]);
+      ];
+      return nativePage(drafts.filter((draft) => draft.id !== withdrawnId));
     },
     async resume(request) {
-      if (scenario === 'concealed') return 'concealed';
+      if (scenario === 'concealed') {
+        withdrawnId = request.id;
+        return 'concealed';
+      }
       const structuredSelection = structured && request.id === postId;
       const selected = entry({ id: request.id, mediaIds: structuredSelection ? [mediaId] : [] });
       return {
@@ -375,7 +380,29 @@ export const EmptyTerminalReturn: Story = {
 };
 export const PreparingWithRows: Story = { args: { scenario: 'preparing' } };
 export const SparseContinuation: Story = { args: { scenario: 'sparse' } };
-export const SelectedUnavailable: Story = { args: { scenario: 'concealed' } };
+export const SelectedUnavailable: Story = {
+  args: { scenario: 'concealed' },
+  tags: ['interaction'],
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    const options = { locale: args.locale };
+    const search = { name: m.rwdraftfind_label({}, options) };
+    await userEvent.type(await view.findByRole('searchbox', search), 'fox{Enter}');
+    await userEvent.keyboard('{Enter}');
+    const reload = await view.findByRole('button', { name: m.rwdraftcontinue_reload({}, options) });
+    await expect(reload).toHaveAccessibleDescription(m.own_drafts_selection_unavailable({}, options));
+    await expect(reload).toHaveFocus();
+    await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
+    await expect(view.queryByRole('article')).not.toBeInTheDocument();
+    await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
+    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
+    await expect(view.getByRole('heading', { name: m.own_drafts_title({}, options) })).toHaveFocus();
+    await expect(view.queryByText(m.own_drafts_unavailable({}, options))).not.toBeInTheDocument();
+  },
+};
 export const Denied: Story = { args: { scenario: 'denied' } };
 export const ReadOnlyWithoutCsrf: Story = {
   args: { scenario: 'read-only' },

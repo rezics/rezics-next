@@ -6,8 +6,9 @@ Continue each request one fresh page through the captured reader. The visit reta
 eight admitted predecessors; a response changes that coordinate path only after viewer, epoch and page admission.
 Operational failure keeps the exact staged target for Retry, while a stale cursor requires the existing explicit
 restart policy. Unknown and concealed selections share one message, and an operational body-read failure retains the
-exact selection for retry. A concealed or changed selected head drops its metadata and action advice. Returning from
-inspection keeps the current admitted coordinate and restores focus to its opener.
+exact selection for retry. Returning from inspection restores focus to the opener on the same admitted page.
+A concealed or changed selection drops its metadata, opener and action advice. The writer can reload the source
+page at its retained cursor or restart from the first page. Neither action opens a replacement draft.
 
 Decision: Keep only the current coordinate and up to eight accepted predecessors per mounted visit; Previous and First fetch fresh metadata through the original reader, and failed targets remain staged for exact retry.
 
@@ -22,6 +23,12 @@ review belong to Studio; the native account command adapter remains the only wri
 
 Decision: Keep browser and server writing as independent sources after every command acknowledgement. Require a
 named body choice before opening the editor, retain the browser copy, and report a later current read separately.
+
+An uncertain save or publication offers **Read current post** beside the recovery guidance. Each explicit read
+shows the current visibility, revision and supplied body under its own reading visit. It cannot acknowledge
+the request, replace either writing source or change the revision used for retry. Retrying the original command
+or leaving the editor retires that reading. A publication refused with HTTP 412 stays refused even when the
+separate request for comparison fails.
 
 Decision: Open each supplied Subject reference in a labelled new tab at its localized canonical unlabelled address, keeping the exact Subject ID visible so the private selection and both writing sources stay in their original tab.
 
@@ -70,7 +77,10 @@ On `/drafts` each row names the destination, kind, title and save time. The find
 the supplied titles and destination names on the current account page, preserving its order. It reads no bodies
 or browser copies and sends no query to storage, the address or the network. Page navigation stays available
 even when nothing matches. Enter focuses the first inspectable match and Escape clears the field. Inspection retains
-the query for the return to its opener. Replacing the page or retiring the visit drops it.
+the query for the return to its opener. Replacing the page or retiring the visit drops it. When inspection
+fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
+inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
+focus. A late response leaves focus outside inspection alone.
 
 Keep the current page visible during movement, suspend selection until admission and withdraw it immediately on
 denial. A valid resume action opens

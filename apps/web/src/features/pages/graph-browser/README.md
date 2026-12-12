@@ -23,6 +23,11 @@ Right from a statement reach its source and target. Up and Down on statements mo
 no reads. Up and Down on nodes retain the existing explicit selection behavior.
 
 The inspector follows the reading order on phones and sits beside the same controls on wide screens.
+View evidence on a confirmed statement focuses its supplied qualifiers and citation groups. Back to statement
+returns to the same numbered edge, even when another statement connects the same pair. Neither action
+changes history or reads again. Both endpoints must be present on the current page. The Global source read
+must match the statement ID, property, direction and exact target. A missing related preview cannot borrow a
+link from the graph. Rechecking an edge during expansion retires the old evidence until the new read agrees.
 Return focuses the current occurrence, or the matching visible control after a display change. Filter requests
 keep the previous table with its applied labels during the wait. Confirmed refusal retires the read.
 A route carrying multiple admitted properties retains that set when changing direction or depth.

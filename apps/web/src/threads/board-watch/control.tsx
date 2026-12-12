@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { WatchGuidance, WatchRequest } from '../thread-watch-guidance';
 import { SignInPrompt } from '../write-prompts';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import type { BoardWatchNative } from './contract';
@@ -26,8 +27,9 @@ const actionClass =
 function phaseMessage(view: BoardWatchView): string {
   if (view.command === 'sending') return m.board_watch_sending();
   if (view.phase === 'checking') return m.board_watch_checking();
-  if (view.phase === 'read-failed' || view.phase === 'unknown') return m.board_watch_outcome_unknown();
-  if (view.phase === 'conflict' || view.command === 'conflict') return m.board_watch_conflict();
+  if (view.phase === 'read-failed') return m.thread_watch_read_failed();
+  if (view.phase === 'unknown') return m.board_watch_outcome_unknown();
+  if (view.phase === 'conflict') return m.board_watch_conflict();
   if (view.phase === 'denied') return m.board_watch_access_lost();
   if (view.phase === 'unavailable') return m.board_watch_unavailable();
   if (view.phase === 'retired') return '';
@@ -70,10 +72,11 @@ function SignedInBoardWatchControl({
       : view.page.actions.watch
     : 'not-applicable';
   const canAct = visit.canBegin();
+  const readOnly = view.phase === 'current' && view.command !== 'sending' && advice !== 'available';
   const canInspect =
     ['read-failed', 'unknown', 'conflict', 'unavailable', 'denied'].includes(view.phase) ||
     view.command === 'unknown' ||
-    (view.phase === 'current' && advice === 'denied');
+    readOnly;
 
   useLayoutEffect(() => {
     latest.current = { value };
@@ -110,11 +113,14 @@ function SignedInBoardWatchControl({
           {m.board_watch_command_acknowledged()}
         </p>
       ) : null}
-      {view.phase === 'current' && advice === 'denied' ? <p role="status">{m.board_watch_read_only()}</p> : null}
+      {readOnly ? <p role="status">{m.board_watch_read_only()}</p> : null}
       {canAct ? (
         <Button type="button" size="sm" className={actionClass} onClick={visit.begin}>
           {view.page?.viewer.watching ? m.board_watch_stop() : m.board_watch_start()}
         </Button>
+      ) : null}
+      {!busy && typeof view.retryWatching === 'boolean' ? (
+        <WatchRequest action={view.retryWatching ? m.board_watch_start() : m.board_watch_stop()} />
       ) : null}
       {view.command === 'unknown' ? (
         <Button type="button" size="sm" className={actionClass} disabled={busy} onClick={visit.retry}>
@@ -133,12 +139,13 @@ function SignedInBoardWatchControl({
           {m.board_watch_check_again()}
         </Button>
       ) : null}
-      {view.phase === 'current' && view.command === 'unknown' ? (
+      {!busy && view.phase !== 'unknown' && view.command === 'unknown' ? (
         <p className="text-xs text-muted-foreground">{m.board_watch_outcome_unknown()}</p>
       ) : null}
       {view.phase === 'conflict' ? (
         <p className="text-xs text-muted-foreground">{m.board_watch_inspect_conflict()}</p>
       ) : null}
+      <WatchGuidance scope="publication" />
     </div>
   );
 }

@@ -545,11 +545,8 @@ export function KnowledgePublicationPanel({
     }
   };
   const canReview = admission === 'available' && !blocked && !unresolved && !reading && !needsRead;
-  const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : head;
-  const reviewSubjects =
-    currentReview?.kind === 'publish'
-      ? [...new Set([currentReview.document.subjectId, ...reviewDocument.subjectIds])]
-      : reviewDocument.subjectIds;
+  const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : null;
+  const reviewSubjects = reviewDocument ? [...new Set([reviewDocument.subjectId, ...reviewDocument.subjectIds])] : [];
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
     state === 'pending'
@@ -753,22 +750,28 @@ export function KnowledgePublicationPanel({
               ? m.knowledge_publication_withdraw_review({}, options)
               : m.knowledge_publication_review({}, options)}
           </h3>
-          {currentReview.kind === 'publish' ? (
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.knowledge_publication_private_review({}, options)}
-            </p>
+          {reviewDocument ? (
+            <>
+              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                {m.knowledge_publication_private_review({}, options)}
+              </p>
+              <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
+            </>
           ) : null}
-          <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <PublicationIdentity
               label={m.knowledge_private_document_id({}, options)}
               value={currentReview.intent.documentId}
             />
-            <PublicationIdentity
-              label={m.knowledge_private_language({}, options)}
-              value={reviewDocument.language ?? '—'}
-            />
-            <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+            {reviewDocument ? (
+              <>
+                <PublicationIdentity
+                  label={m.knowledge_private_language({}, options)}
+                  value={reviewDocument.language ?? '—'}
+                />
+                <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+              </>
+            ) : null}
             <PublicationIdentity
               label={m.knowledge_workspace_saved({}, options)}
               value={currentReview.intent.expectedHeadRevisionId}
@@ -777,25 +780,34 @@ export function KnowledgePublicationPanel({
               label={m.knowledge_publication_identity({}, options)}
               value={currentReview.intent.expectedPublicationId ?? '—'}
             />
-            <PublicationIdentity
-              label={m.knowledge_private_revision({}, options)}
-              value={currentReview.intent.revisionId ?? '—'}
-            />
+            {reviewDocument ? (
+              <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={reviewDocument.revisionId} />
+            ) : (
+              <PublicationIdentity
+                label={m.knowledge_publication_revision({}, options)}
+                value={publishedRevisionId ?? m.knowledge_publication_revision_unverified({}, options)}
+              />
+            )}
           </div>
-          <div className="min-w-0 space-y-2">
-            <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
-            <ul className="min-w-0 space-y-1">
-              {reviewSubjects.map((id) => (
-                <li key={id}>
-                  <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
-                    {id}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {reviewDocument ? (
+            <div className="min-w-0 space-y-2">
+              <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
+              <ul className="min-w-0 space-y-1">
+                {reviewSubjects.map((id) => (
+                  <li key={id}>
+                    <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
+                      {id}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {currentReview.kind === 'withdraw' ? (
-            <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
+            <div className="max-w-prose space-y-2">
+              <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
+              <p>{m.knowledge_publication_withdraw_citations({}, options)}</p>
+            </div>
           ) : (
             <div className="min-w-0 max-w-prose border-t border-border pt-4">
               <KnowledgeReferenceBody

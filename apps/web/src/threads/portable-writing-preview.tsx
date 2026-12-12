@@ -61,12 +61,19 @@ export function PortableWritingPreview({
           renderImage={() => <span>{m.thread_portable_media_unavailable()}</span>}
         />
       </div>
-      {!preview.text ? <p className="text-sm">{m.thread_portable_empty()}</p> : null}
-      <p>{m.thread_portable_replace_warning()}</p>
+      {preview.hasContent && !preview.text ? <p className="text-sm">{m.thread_portable_empty()}</p> : null}
+      <p>{preview.hasContent ? m.thread_portable_replace_warning() : m.thread_portable_empty_recovery()}</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" className={writingActionClass} disabled={disabled} onClick={transfer.confirm}>
-          {m.thread_portable_replace()}
-        </Button>
+        {preview.hasContent ? (
+          <Button
+            type="button"
+            className={writingActionClass}
+            disabled={disabled}
+            onClick={() => transfer.confirm(preview)}
+          >
+            {m.thread_portable_replace()}
+          </Button>
+        ) : null}
         <Button type="button" className={writingActionClass} variant="outline" onClick={transfer.cancel}>
           {m.thread_portable_keep()}
         </Button>

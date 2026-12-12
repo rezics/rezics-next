@@ -19,6 +19,7 @@ export type DiscussionSearch = DiscussionFiltersValue & {
 type DiscussionRow = {
   id: string;
   title: string | null;
+  question?: true;
   authorId: string;
   createdAt: string;
   excerpt: string;
@@ -85,6 +86,7 @@ function projectDiscussion(value: unknown): DiscussionRow {
   return {
     id: value.id,
     title: value.title,
+    ...(available && value.question === true ? { question: true as const } : {}),
     authorId: value.authorId,
     createdAt: value.createdAt,
     ...(available && typeof revisionId === 'string' && id.test(revisionId) ? { revisionId } : {}),

@@ -131,6 +131,7 @@ export function PortableWritingControls({
   const state = useSyncExternalStore(transfer.subscribe, transfer.snapshot, transfer.snapshot);
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const choice = useRef<ReturnType<PortableWriting['beginChoice']> | null>(null);
   const copyField = useRef<HTMLTextAreaElement>(null);
   const host = useRef<HTMLDivElement>(null);
   usePrivateWritingRedaction(host, signal);
@@ -164,10 +165,15 @@ export function PortableWritingControls({
         accept=".json,.txt,.md,.markdown,application/json,text/plain,text/markdown"
         aria-label={m.thread_portable_choose()}
         disabled={disabled}
+        onClick={() => {
+          choice.current = transfer.beginChoice();
+        }}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0] ?? null;
           event.currentTarget.value = '';
-          void transfer.select(file);
+          const select = choice.current ?? transfer.beginChoice();
+          choice.current = null;
+          void select(file);
         }}
       />
       <div className="flex min-w-0 flex-wrap gap-2">
@@ -223,6 +229,9 @@ export function PortableWritingControls({
           </h3>
           {state.download.kind === 'raw' ? <p>{m.thread_portable_raw_warning()}</p> : null}
           {state.downloaded ? <p role="status">{m.thread_portable_download_started()}</p> : null}
+          {state.download.kind !== 'raw' && state.download.byteLength > portableWritingLimits.fileBytes ? (
+            <p role="alert">{m.thread_portable_large_export({ bytes: portableWritingLimits.fileBytes })}</p>
+          ) : null}
           <WritingRepairNotice repairs={state.download.repairs} />
           <label htmlFor={`${id}-copy`} className="block text-sm">
             {m.thread_portable_copy_hint()}

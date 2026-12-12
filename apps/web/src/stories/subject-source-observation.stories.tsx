@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { inspectSourceObservation } from '../features/catalogue/source-observation/contract';
 import type {
@@ -25,7 +25,14 @@ const selectedDigest = 'a'.repeat(64);
 const historyDigest = 'b'.repeat(64);
 const clearDigest = 'e'.repeat(64);
 
-function item(digest: string, nativeOrder: string, asOf: string, mean: number): SourceObservationItem {
+function item(
+  digest: string,
+  nativeOrder: string,
+  asOf: string,
+  mean: number,
+  maximum = 10,
+): SourceObservationItem {
+  const latest = digest === currentDigest;
   return {
     digest,
     payloadVersion: 1,
@@ -38,18 +45,27 @@ function item(digest: string, nativeOrder: string, asOf: string, mean: number): 
     payload: {
       sourceAlias: 'bangumi',
       sourceRecordId: '248001',
-      scale: { min: 0, max: 10 },
+      scale: { min: 0, max: maximum },
       mean,
-      count: 120,
+      count: latest ? 134 : 120,
       asOf,
       licence: 'CC-BY-4.0',
       attribution: 'Illustrative Bangumi source data',
       figures: {
         schemaVersion: 1,
+        rank: {
+          unit: 'subjects',
+          position: latest ? 63 : 79,
+          ...(digest === selectedDigest ? {} : { population: latest ? 21870 : 21800 }),
+        },
         distribution: {
           unit: 'ratings',
           completeness: 'partial',
-          bins: Array.from({ length: 10 }, (_, index) => ({ score: index + 1, count: index + 1 })),
+          bins: [
+            { score: 7, count: 35 },
+            { score: 8, count: latest ? 22 : 20 },
+            latest ? { score: 10, count: 5 } : { score: 9, count: 0 },
+          ],
         },
       },
     },
@@ -59,6 +75,7 @@ function item(digest: string, nativeOrder: string, asOf: string, mean: number): 
 const selected = item(selectedDigest, '17', '2026-10-20', 7.2);
 const current = item(currentDigest, '22', '2026-11-01', 7.4);
 const history = item(historyDigest, '16', '2026-10-19', 7.1);
+const otherScale = item('f'.repeat(64), '13', '2026-10-15', 71, 100);
 const cleared: SourceObservationItem = {
   digest: clearDigest,
   payloadVersion: 1,
@@ -82,7 +99,7 @@ const sourcesPage: SourcesPageData = {
   sources: { credit: null, records: [], urls: [], identifiers: [] },
 };
 
-type Mode = 'compare' | 'sparse' | 'cleared' | 'missing' | 'retry' | 'conflict' | 'replacement';
+type Mode = 'compare' | 'scales' | 'sparse' | 'cleared' | 'missing' | 'retry' | 'conflict' | 'replacement';
 type Selection = { source: SourceObservationProvider; digest: string };
 
 function response(
@@ -116,7 +133,9 @@ function ObservationStory({ mode }: { mode: Mode }) {
   const attempts = useRef(0);
   const pending = useRef<((outcome: SourceObservationOutcome) => void) | null>(null);
   const [selection, setSelection] = useState<Selection>(() =>
-    mode === 'cleared' ? { source: 'vndb', digest: clearDigest } : { source: 'bangumi', digest: selectedDigest },
+    mode === 'cleared'
+      ? { source: 'vndb', digest: clearDigest }
+      : { source: 'bangumi', digest: mode === 'scales' ? otherScale.digest : selectedDigest },
   );
   const locale = getLocale();
   const inspect = useCallback<SourceObservationInspect>(
@@ -130,7 +149,7 @@ function ObservationStory({ mode }: { mode: Mode }) {
         if (mode === 'conflict' && attempts.current++ === 0) return { status: 409 };
         if (mode === 'retry' && attempts.current++ === 0) return { status: 503 };
         const head = input.source === 'vndb' ? cleared : current;
-        const selectedItem = input.digest === clearDigest ? cleared : selected;
+        const selectedItem = [cleared, selected, otherScale, history].find((entry) => entry.digest === input.digest);
         return { status: 200, data: response(input, head, selectedItem, mode === 'sparse') };
       };
       return inspectSourceObservation(operation, request);
@@ -200,6 +219,38 @@ export const CurrentComparedWithSelected: Story = {
     expect(canvas.getByRole('heading', { name: m.subject_sources() }).getAttribute('id')).toBe(
       'subject-sources-heading',
     );
+    const table = within(await canvas.findByRole('table', { name: /Bangumi.*248001/ }));
+    const population = table.getByText(m.rwsourcechange_population()).closest('tr')!;
+    expect(population).toHaveTextContent(m.rwsourcechange_unknown());
+    expect(population).not.toHaveAttribute('data-different');
+    expect(table.getByText(m.rwsourcechange_mean()).closest('tr')).toHaveAttribute('data-different');
+    await userEvent.click(canvas.getByRole('button', { name: m.source_observation_history() }));
+    expect(canvas.getByRole('heading', { name: m.source_observation_history() })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.source_observation_load_history() }));
+    const choice = await canvas.findByRole('button', {
+      name: m.source_observation_select({ record: history.sourceRecordId, date: history.asOf }),
+    });
+    choice.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('heading', { name: m.source_observation_title() })).toHaveFocus();
+    expect(canvas.getByRole('link', { name: m.rwsourcechange_return() })).toHaveAttribute(
+      'href',
+      `${sourcesPage.sourcesHref}&provider=bangumi&digest=${selectedDigest}`,
+    );
+    expect(canvas.getByRole('link', { name: m.rwsourcechange_open() })).toHaveAttribute(
+      'href',
+      `${sourcesPage.sourcesHref}&provider=bangumi&digest=${historyDigest}`,
+    );
+  },
+};
+export const DifferentScales: Story = {
+  args: { mode: 'scales' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(await canvas.findByText(m.rwsourcechange_incompatible())).toBeVisible();
+    const table = within(canvas.getByRole('table', { name: /Bangumi.*248001/ }));
+    expect(table.getByText(m.rwsourcechange_scale()).closest('tr')).toHaveAttribute('data-different');
+    expect(table.getByText(m.rwsourcechange_mean()).closest('tr')).not.toHaveAttribute('data-different');
   },
 };
 export const SparseHistoryContinues: Story = { args: { mode: 'sparse' } };
