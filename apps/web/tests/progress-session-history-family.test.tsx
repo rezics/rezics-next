@@ -147,7 +147,7 @@ async function mount(
     startedAt: string;
     sourceReturnTo?: string;
   },
-  history?: string,
+  historyCursor?: string,
 ) {
   setLocale('en', { reload: false });
   admitted.clear();
@@ -182,8 +182,8 @@ async function mount(
     routeTree: rootRoute.addChildren([indexRoute, sessionRoute]),
     history: createMemoryHistory({
       initialEntries: [
-        history
-          ? `/en/library/progress/${initial.session.id}?${new URLSearchParams({ history })}`
+        historyCursor
+          ? `/en/library/progress/${initial.session.id}?${new URLSearchParams({ history: historyCursor })}`
           : '/en/library/progress',
       ],
     }),
