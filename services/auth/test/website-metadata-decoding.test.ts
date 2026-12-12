@@ -60,13 +60,14 @@ test('valid discovery metadata stays readable and uses the current issuer endpoi
   });
 });
 
-test('non-object discovery JSON keeps the original native body after decoding', async () => {
-  for (const body of ['null', '"metadata"', '[1,2]', 'true']) {
+test('invalid discovery payloads yield a non-cacheable protocol error', async () => {
+  for (const body of ['{', 'null', '"metadata"', '[1,2]', 'true']) {
     const website = routes(
       async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }),
     );
     const response = await website.handler(new Request(`${issuer}/.well-known/openid-configuration`));
-    expect(response?.status).toBe(200);
-    expect(await response!.text()).toBe(body);
+    expect(response?.status).toBe(503);
+    expect(response?.headers.get('cache-control')).toBe('no-store');
+    expect(await response!.json()).toEqual({ error: 'temporarily_unavailable' });
   }
 });
