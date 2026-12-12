@@ -1,3 +1,4 @@
+import { repairConversationActivityPage } from '../../src/content/conversation-activity.ts';
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
@@ -42,6 +43,15 @@ test('mounted public author pages retain exact review citations and anonymous im
     expect(currentVote.response.status).toBe(200);
     expect(currentVote.value).toMatchObject({ units: 8, revision: review.citation.revision + 1 });
 
+    for (let page = 0; ; page++) {
+      if (page === 50) throw new Error('Native conversation activity repair did not converge');
+      const result = await repairConversationActivityPage(
+        f.system.database.pool,
+        partitionOf(routeOf(review.threadId)!),
+        Date.now() + 30_000,
+      );
+      if (result.kind === 'idle') break;
+    }
     const anonymous = await f.call('GET', reviewPath(f.author.accountId));
     const admitted = await f.call('GET', reviewPath(f.author.accountId), { bearer: f.other.bearer });
     expect(anonymous.response.status).toBe(200);
@@ -99,7 +109,10 @@ test('mounted public author pages retain exact review citations and anonymous im
       routeKey: f.system.routeKey,
     };
     const context = {
-      actor: f.system.actors.author.actor,
+      actor: await f.system.access.authenticate(f.author.bearer, {
+        pool: f.system.database.pool,
+        deadline: Date.now() + 30_000,
+      }),
       deadline: Date.now() + 120_000,
     };
     const [thread, post] = await Promise.all([
@@ -140,7 +153,7 @@ test('a source replacement during the final Accounts observation is retryable on
   try {
     await setAuthorViews(f, { posts: true, reviews: true });
     const review = await createContextReview(f, f.subjectId, 'Replacement review');
-    gate = observer.hold({ statement: views.sql, occurrence: 2 }, 'after');
+    gate = observer.hold({ statement: views['~standard'].query.text, occurrence: 2 }, 'after');
     const pending = f.call('GET', path);
     await Promise.race([
       gate.entered,
@@ -183,7 +196,7 @@ test('a moved source withholds the selected page and permits the same request af
     await setAuthorViews(f, { posts: true, reviews: true });
     const review = await createContextReview(f);
     sourcePartition = partitionOf(routeOf(review.threadId)!);
-    gate = observer.hold({ statement: views.sql, occurrence: 2 }, 'after');
+    gate = observer.hold({ statement: views['~standard'].query.text, occurrence: 2 }, 'after');
     const pending = f.call('GET', path);
     await Promise.race([
       gate.entered,
