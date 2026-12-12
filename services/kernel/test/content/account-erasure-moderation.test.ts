@@ -7,6 +7,8 @@ import {
   eraseAccountModerationPage,
   purgeAccountStatementsPage,
 } from '../../src/content/account-erasure-moderation.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
+import { closeErasureFence } from '../../src/content/erasure-fence.ts';
 import { createPartyLocatorEffect } from '../../src/content/party-locator.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
@@ -165,7 +167,19 @@ async function project() {
 }
 async function remove(person: Persona, actingHuman?: Persona) {
   const deleted = await deletePersona({ version: 1, pool: db.pool, auth }, person, actingHuman ? { actingHuman } : {});
-  partitions.add(partitionOf(routeOf(person.accountId)!));
+  const route = routeOf(person.accountId)!;
+  partitions.add(partitionOf(route));
+  // These page-level tests enter after the Content participant starts.
+  // Keep its actual write fence and progress record for retention updates.
+  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
+    await closeErasureFence(tx, person.accountId);
+    await tx.query(
+      `INSERT INTO content.account_erasure_progress(route,account_id,step,phase,cursor,erased_at)
+       VALUES ($1,$2,1,'moderation',NULL,$3::timestamptz)`,
+      [route, person.accountId, deleted.at],
+    );
+    return noEffect(null);
+  });
   await project();
   return new Date(deleted.at);
 }

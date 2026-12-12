@@ -21,6 +21,10 @@ export async function afterInboxActorProfile<T>(
 ): Promise<T> {
   // The interleaved request needs an independent connection while the
   // original actor read is paused.
+  // Enter the second request from the caller's context so it cannot
+  // inherit the paused Inbox request's read snapshot or admission scope.
+  const start = Promise.withResolvers<void>();
+  const transitionedRequest = start.promise.then(transition);
   const capacity = pool.options.max;
   pool.options.max = Math.max(capacity, 4);
   const originalDescriptor = Object.getOwnPropertyDescriptor(pool, 'connect');
@@ -61,7 +65,8 @@ export async function afterInboxActorProfile<T>(
             if (!actorProfile || queryArgs.some((value) => typeof value === 'function')) return result;
             return Promise.resolve(result).then(async (value) => {
               transitioned = true;
-              await transition();
+              start.resolve();
+              await transitionedRequest;
               return value;
             });
           },
