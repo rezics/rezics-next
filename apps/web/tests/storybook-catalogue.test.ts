@@ -3,6 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
+import en from '../messages/en.json';
+import { observeStorybook, settle } from '../scripts/screenshots.ts';
+import { webStoryViewports, type StoryViewport } from '../scripts/storybook-viewports.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const output = resolve(root, 'apps/web/storybook-static');
@@ -46,13 +49,29 @@ afterAll(async () => {
   server?.stop(true);
 });
 
-async function withPage(run: (page: Page) => Promise<void>) {
-  const page = await browser.newPage({ viewport: { width: 1680, height: 1100 } });
+async function withPage(run: (page: Page) => Promise<void>, hasTouch = false) {
+  const page = await browser.newPage({ viewport: { width: 1680, height: 1100 }, hasTouch });
   try {
+    await page.addInitScript(observeStorybook);
     await run(page);
   } finally {
     await page.close();
   }
+}
+
+async function openStory(page: Page, id: string, viewport: StoryViewport, globals = 'locale:en;theme:light') {
+  const url = new URL('index.html', server.url);
+  url.searchParams.set('path', `/story/${id}`);
+  url.searchParams.set('globals', `${globals};viewport.value:${viewport.name};viewport.isRotated:!false`);
+  await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+  const iframe = page.locator('#storybook-preview-iframe');
+  await iframe.waitFor({ state: 'attached' });
+  const frame = await (await iframe.elementHandle())?.contentFrame();
+  if (!frame) throw new Error(`No preview for ${id}`);
+  await frame.locator('body').waitFor({ state: 'attached' });
+  await settle(frame, id, [], { timeout: 30_000 });
+  expect(await frame.evaluate(() => window.innerWidth), id).toBe(viewport.width);
+  return frame;
 }
 
 async function overview(page: Page) {
@@ -101,7 +120,7 @@ describe('Storybook catalogue', () => {
     }
   }, 45_000);
 
-  test('keeps published review links and canonical outcomes independent of display size', () => {
+  test('resolves review shortcuts, including direct links to hidden outcomes', () => {
     for (const id of [
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',
@@ -111,6 +130,9 @@ describe('Storybook catalogue', () => {
       'account-site-home--signed-in',
       'account-site-language--editable-draft',
       'account-site-route-recovery--retry-pending',
+      'pages-library-collection--signed-in',
+      'pages-library-collection--grid-layout',
+      'pages-library-collection--long-notes-sparse-continuation',
       'pages-library-collection-comparison--recovered-comparison',
       'pages-catalogue-book-and-book-series-work-editor--current-book',
       'patterns-shell-navigation--rest',
@@ -121,9 +143,22 @@ describe('Storybook catalogue', () => {
     expect(web['patterns-type-presentation--docs']?.type).toBe('docs');
     expect(ui['data-display-list-presentation--docs']?.type).toBe('docs');
 
-    // Phone can also refer to a credential device. Match display aliases on the outcome.
+    const handoff = readFileSync(resolve(root, 'apps/web/README.md'), 'utf8');
+    for (const id of handoff.match(/patterns-collection-(?:editor|preview|row)--[\w-]+/g) ?? [])
+      expect(web[id]?.type, id).toBe('story');
+    for (const id of [
+      'pages-community-zones-static-reading-room--directory',
+      'patterns-collection-editor--owner-edit',
+    ]) {
+      expect(web[id]?.type, id).toBe('story');
+      expect(web[id]!.tags, id).not.toContain('dev');
+    }
+  });
+
+  test('keeps viewport aliases out of public and hidden outcomes', () => {
+    // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
-    const width = /(?:^|[-\s])(?:320|360|390|768|1280|1440)(?:px)?(?:$|[-\s])/i;
+    const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
     for (const entry of [...Object.values(web), ...Object.values(ui)]) {
       const outcome = entry.id.split('--').at(-1)!;
       for (const label of [outcome, entry.name]) {
@@ -254,28 +289,93 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('opens the actual Collection Details editor at both viewport globals using the same ID', async () => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    for (const [viewport, width] of [
-      ['phone390', 390],
-      ['desktop1280', 1280],
-    ] as const) {
-      await page.goto(
-        `${server.url}index.html?path=/story/patterns-collection-editor--details&globals=locale:en;theme:light;viewport.value:${viewport};viewport.isRotated:!false`,
+  for (const viewport of Object.values(webStoryViewports)) {
+    const phone = viewport.name === 'phone390';
+
+    test(`Collection Details edits a populated draft without the site shell at ${viewport.name}`, async () => {
+      await withPage(async (page) => {
+        const frame = await openStory(page, 'patterns-collection-editor--details', viewport);
+        const title = frame.getByRole('textbox', { name: en.library_collection_title, exact: true });
+        expect(await frame.locator('[data-shell-header]').count()).toBe(0);
+        const original = await title.inputValue();
+        expect(original.trim()).not.toBe('');
+        await title.fill(`${original} (revised)`);
+        await title.blur();
+        expect(await title.inputValue()).toBe(`${original} (revised)`);
+      }, phone);
+    }, 60_000);
+
+    test(`work references and game proposal review fit the selected ${viewport.name} preview`, async () => {
+      await withPage(async (page) => {
+        // The plays exercise disclosure focus and wrapping, then proposal targets for each pointer type.
+        const character = await openStory(
+          page,
+          'pages-catalogue-character-identity-and-credit-editor--long-work-reference',
+          viewport,
+        );
+        const reference = character.locator('[data-slot="fictional-work-reference"]');
+        await reference.getByRole('link').waitFor();
+        await reference.locator('details[open]').waitFor();
+
+        const game = await openStory(page, 'pages-catalogue-game-and-visual-novel-work-editor--proposed', viewport);
+        expect(await game.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(phone);
+        await game.getByRole('heading', { name: en.candidate_proposed, exact: true }).waitFor();
+      }, phone);
+    }, 120_000);
+  }
+
+  test('phone search restores the selected facet after a result visit', async () => {
+    await withPage(async (page) => {
+      const frame = await openStory(page, 'pages-discovery-search--active-facet', webStoryViewports.phone390);
+      const dialog = frame.getByRole('dialog', { name: en.search_label });
+      const filters = dialog.getByRole('region', { name: en.search_filters, exact: true });
+      expect(await filters.getByRole('checkbox', { name: 'Fable' }).isChecked()).toBe(true);
+    }, true);
+  }, 60_000);
+
+  test('the account pattern inherits the manager locale and theme without a surrounding site shell', async () => {
+    await withPage(async (page) => {
+      const frame = await openStory(
+        page,
+        'patterns-account-shell--signed-in',
+        webStoryViewports.desktop1280,
+        'locale:ja;theme:dark',
       );
-      const frame = page.frameLocator('#storybook-preview-iframe');
-      await frame.getByRole('textbox', { name: 'Title', exact: true }).waitFor();
-      expect(await frame.locator('header').count()).toBe(0);
-      expect(await frame.locator('html').evaluate((element) => element.ownerDocument.defaultView?.innerWidth)).toBe(
-        width,
-      );
-    }
-    await page.close();
+      await frame.locator('html[lang="ja"].dark').waitFor();
+      await frame.getByRole('main', { name: 'Shell controls' }).waitFor();
+      expect(await frame.getByRole('banner').count()).toBe(0);
+      expect(await frame.getByRole('navigation').count()).toBe(0);
+    });
+  }, 60_000);
+
+  const edition = 'patterns-commerce-creator-edition-disclosure';
+
+  test('editing the selected edition draft cannot enable creation without a credential', async () => {
+    await withPage(async (page) => {
+      const frame = await openStory(page, `${edition}--normal`, webStoryViewports.desktop1280);
+      const main = frame.getByRole('main');
+      const title = main.getByRole('textbox', { name: en.creator_title });
+      await title.fill('Revised offer title');
+      await title.blur();
+      expect(await title.inputValue()).toBe('Revised offer title');
+      expect(await main.getByRole('button', { name: en.creator_create }).isDisabled()).toBe(true);
+    });
+  }, 60_000);
+
+  test('edition details fit the phone and disappear on loss of authority', async () => {
+    await withPage(async (page) => {
+      const long = await openStory(page, `${edition}--long-title-and-licence`, webStoryViewports.phone390);
+      const main = long.getByRole('main');
+      expect(await main.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      const retired = await openStory(page, `${edition}--authority-retired`, webStoryViewports.phone390);
+      const denied = retired.getByRole('main');
+      await denied.getByRole('status').getByText(en.creator_denied).waitFor();
+      expect(await denied.locator('form, details').count()).toBe(0);
+    }, true);
   }, 120_000);
 
   test('cover density changes visible columns while phone cards keep separate, reachable controls', async () => {
-    const page = await browser.newPage();
-    try {
+    await withPage(async (page) => {
       const layout = async (density: 'default' | 'small' | 'large', width: number) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(
@@ -291,57 +391,30 @@ describe('Storybook catalogue', () => {
           return { columns: firstRow.length, gap, overflow: element.scrollWidth > element.clientWidth + 1 };
         });
       };
-      const phone = await layout('default', 390);
+      const phone = await layout('default', webStoryViewports.phone390.width);
       expect(phone.columns).toBe(2);
       expect(phone.gap).toBeCloseTo(8, 0);
       expect(phone.overflow).toBe(false);
       const first = page.locator('[data-slot="cover-grid"]').getByRole('article').first();
       const link = first.getByRole('link');
       const title = await link.innerText();
-      expect(await link.getAttribute('href')).toContain('/en/subjects/');
-      expect(await first.getByRole('progressbar').count()).toBe(1);
-      await first.getByRole('button', { name: 'Actions for ' + title }).click();
-      await page.getByText('Remove', { exact: true }).click();
+      const href = await link.getAttribute('href');
+      expect(href).toContain('/en/subjects/');
+      await first.getByRole('progressbar').waitFor();
+      await first.getByRole('button', { name: en.library_entry_actions.replace('{title}', title) }).click();
+      await page.getByText(en.library_remove, { exact: true }).click();
       const original = page.getByRole('link', { name: title, exact: true });
       await original.waitFor({ state: 'detached' });
-      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.getByRole('button', { name: en.library_label_undo }).click();
       await original.waitFor();
-      const standard = await layout('default', 1280);
+      expect(await original.getAttribute('href')).toBe(href);
+      await first.getByRole('progressbar').waitFor();
+      const desktop = webStoryViewports.desktop1280.width;
+      const standard = await layout('default', desktop);
       expect(standard.columns).toBeGreaterThanOrEqual(7);
       expect(standard.columns).toBeLessThanOrEqual(9);
-      expect((await layout('small', 1280)).columns).toBeGreaterThan(standard.columns);
-      expect((await layout('large', 1280)).columns).toBeLessThan(standard.columns);
-    } finally {
-      await page.close();
-    }
+      expect((await layout('small', desktop)).columns).toBeGreaterThan(standard.columns);
+      expect((await layout('large', desktop)).columns).toBeLessThan(standard.columns);
+    });
   }, 120_000);
-
-  test('renders patterns without the site shell and honors the selected viewport global', async () => {
-    const stories = Object.values(readIndex(resolve(output, 'index.json')).entries).filter(
-      (entry) => entry.type === 'story',
-    );
-    const pattern = stories.find((entry) => entry.title === 'Account/Account Menu/Shell' && entry.name === 'Member');
-    const phone = stories.find((entry) => entry.id === 'pages-discovery-search--active-facet');
-    expect(pattern).toBeDefined();
-    expect(phone).toBeDefined();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    await page.goto(`${server.url}index.html?path=/story/${pattern!.id}`);
-    const frame = page.frameLocator('#storybook-preview-iframe');
-    await frame.locator('main').waitFor();
-    expect(await frame.locator('header').count()).toBe(0);
-    expect(await frame.locator('nav').count()).toBe(0);
-    await page.goto(
-      `${server.url}index.html?path=/story/${phone!.id}&globals=viewport.value:phone390;viewport.isRotated:!false`,
-    );
-    const phoneFrame = page.frameLocator('#storybook-preview-iframe');
-    await phoneFrame.locator('main').waitFor();
-    await phoneFrame.getByRole('button', { name: /^Filters \(\d+\)$/ }).click();
-    const filterSheet = phoneFrame.getByRole('dialog');
-    await filterSheet.waitFor();
-    expect(await phoneFrame.getByRole('checkbox', { name: 'Fable' }).isChecked()).toBe(true);
-    expect(await phoneFrame.locator('html').evaluate((element) => element.ownerDocument.defaultView?.innerWidth)).toBe(
-      390,
-    );
-    await page.close();
-  }, 60_000);
 });
