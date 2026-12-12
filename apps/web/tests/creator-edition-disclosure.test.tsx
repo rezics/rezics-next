@@ -18,14 +18,53 @@ import { configuredPriceExample } from '../src/kernel/fake/creator-offers';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-afterAll(() => mock.restore());
 
-const offers = await import('../src/checkout/creator-offers');
-const { m } = await import('../src/paraglide/messages.js');
-const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+// Base UI binds its portal environment at import. Keep one live document for this file,
+// with a fresh host and a separate React root for each editor.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
+const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
+const { createRoot } = await import('react-dom/client');
+const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
+const offers = await import('../src/checkout/creator-offers');
+const { m } = await import('../src/paraglide/messages.js');
+const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a2100-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ready = {
   selling: true,
@@ -51,7 +90,6 @@ const admitted: CreatorOfferGuard = { isCurrent: () => true, csrfToken: () => 'c
 async function staticSurface() {
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const { window, CreatorOfferEditor, close } = await editorSurface();
   const host = window.document.createElement('main');
   window.document.body.append(host);
   return {
@@ -64,7 +102,7 @@ async function staticSurface() {
     },
     async close() {
       overwriteGetLocale(previousLocale);
-      await close();
+      host.remove();
     },
   };
 }
@@ -204,53 +242,9 @@ async function withEditor(run: (page: Awaited<ReturnType<typeof mountEditor>>) =
   }
 }
 
-// Base UI chooses its portal and layout effects at import time. Bind this test's DOM first.
-async function editorSurface() {
-  const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
-  return {
-    window,
-    CreatorOfferEditor,
-    async close() {
-      await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
-    },
-  };
-}
-
 async function mountEditor() {
-  const { window, CreatorOfferEditor, close } = await editorSurface();
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
@@ -272,15 +266,13 @@ async function mountEditor() {
       root.render(<CreatorOfferEditor data={data} locale={locale} guard={guard} />);
     });
   };
-  const field = (name: string) => host.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
+  const field = (name: string) => host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   const action = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const change = async (name: string, value: string) => {
     await act(async () => {
       const node = field(name);
-      const prototype =
-        node.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(node, value);
-      node.dispatchEvent(new window.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(node, value);
+      node.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
   return {
@@ -297,7 +289,12 @@ async function mountEditor() {
     },
     async fill() {
       await change('title', '  Exact original offer title  ');
-      await chooseSelect(host.querySelector<HTMLElement>('[role=combobox]')!, 'USD');
+      const currency = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
+      expect(currency.disabled).toBe(false);
+      await chooseSelect(currency, 'USD');
+      expect(currency.textContent).toContain('USD');
+      expect(field('currency').value).toBe('usd');
+      expect(field('price').disabled).toBe(false);
       await change('price', '12.99');
       await change('taxCode', '  txcd_10000000  ');
       expect(action().disabled).toBe(false);
@@ -319,7 +316,7 @@ async function mountEditor() {
       await act(async () => root.unmount());
       transport.mockRestore();
       overwriteGetLocale(previousLocale);
-      await close();
+      host.remove();
     },
   };
 }
@@ -332,7 +329,8 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       const form = page.host.querySelector('form');
       const details = page.host.querySelector('details')!;
       // Keep native disclosure state independent of the form's captured operands.
-      details.setAttribute('open', '');
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(true);
       await page.render({ ...ready, createKey: id(60), editor: { kind: 'unavailable' } });
       expect(page.host.querySelector('form')).toBe(form);
       expect(page.field('title').value).toBe('  Exact original offer title  ');
@@ -380,7 +378,8 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
         ready.editor.edition.revisionId,
         ready.editor.edition.sha256,
       ]);
-      details.removeAttribute('open');
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(false);
       page.rotateToken('rotated-current-seller-token');
       await page.submit();
       expect(page.calls.map(({ data }) => data)).toEqual([original, original]);
@@ -418,7 +417,9 @@ test('retired authority blocks dispatch and rejects late saved, rejected, retry 
     await withEditor(async (page) => {
       await page.render();
       await page.fill();
-      page.host.querySelector('details')!.setAttribute('open', '');
+      const details = page.host.querySelector('details')!;
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(true);
       await page.submit();
       page.retire();
       await page.render();

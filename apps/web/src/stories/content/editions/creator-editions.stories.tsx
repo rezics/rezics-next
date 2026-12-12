@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { localizeHref } from '../../../paraglide/runtime.js';
+import { getLocale, isLocale, localizeHref } from '../../../paraglide/runtime.js';
 import {
   CreatorEditionsExample,
   creatorEditionFixture,
@@ -22,27 +22,50 @@ type Story = StoryObj<typeof meta>;
 export const Editions: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: m.creator_editions_heading() });
-    await expect(canvas.getByRole('link', { name: m.creator_editions_resume() })).toHaveAttribute(
+    const lang = canvasElement.ownerDocument.documentElement.lang;
+    const options = { locale: isLocale(lang) ? lang : getLocale() };
+    const region = await within(canvasElement).findByRole('region', { name: m.creator_editions_heading({}, options) });
+    const canvas = within(region);
+    await expect(
+      canvas.getByRole('heading', { level: 1, name: m.creator_editions_heading({}, options) }),
+    ).toBeVisible();
+    const rows = within(await canvas.findByRole('list'));
+    const resume = rows.getByRole('link', { name: m.creator_editions_resume({}, options) });
+    await expect(resume).toHaveAttribute(
       'href',
-      localizeHref(`/editions/new?editionId=${creatorEditionFixture.editionId}`),
+      localizeHref(`/editions/new?editionId=${creatorEditionFixture.editionId}`, options),
     );
-    await expect(canvas.getAllByRole('link', { name: m.creator_editions_offer() })).toHaveLength(1);
-    await expect(canvas.getByRole('link', { name: m.creator_editions_offer() })).toHaveAttribute(
+    const draft = within(resume.closest('li')!);
+    await expect(draft.getByRole('heading', { name: '夜の航路' })).toHaveAttribute('lang', 'ja');
+    await expect(draft.getAllByRole('link')).toHaveLength(1);
+    const published = rows.getByRole('link', { name: publishedTitle });
+    const publishedRow = within(published.closest('li')!);
+    const offerName = m.creator_editions_offer({}, options);
+    await expect(rows.getAllByRole('link', { name: offerName })).toHaveLength(1);
+    const offer = publishedRow.getByRole('link', { name: offerName });
+    await expect(offer).toHaveAttribute(
       'href',
-      localizeHref(`/creator/offers/new?editionId=${publishedEditionFixture.editionId}`),
+      localizeHref(`/creator/offers/new?editionId=${publishedEditionFixture.editionId}`, options),
     );
-    const published = canvas.getByRole('link', { name: publishedTitle });
-    const summary = within(published.closest('li')!).getByText(m.edition_identity_details());
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.closest('details')).toHaveAttribute('open');
-    await expect(summary.closest('details')).toHaveTextContent(publishedEditionFixture.revisionId);
-    const withdrawn = canvas.getByRole('heading', { name: m.edition_identity_withheld() }).closest('li')!;
+    const summary = publishedRow.getByText(m.edition_identity_details({}, options), { selector: 'summary' });
+    const details = summary.closest('details')!;
+    await expect(details).not.toHaveAttribute('open');
+    published.focus();
+    await userEvent.tab();
+    await expect(summary).toHaveFocus();
+    // A synthetic Enter does not invoke the native summary's default action.
+    await userEvent.click(summary);
+    await expect(details).toHaveAttribute('open');
+    await expect(within(details).getByText(publishedEditionFixture.revisionId)).toBeVisible();
+    await userEvent.tab();
+    await expect(offer).toHaveFocus();
+    const withdrawn = canvas.getByRole('heading', { name: m.edition_identity_withheld({}, options) }).closest('li')!;
     expect(within(withdrawn).queryByRole('link')).toBeNull();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-    await expect(published).toHaveAttribute('href', localizeHref(`/editions/${publishedEditionFixture.editionId}`));
+    await expect(published).toHaveAttribute(
+      'href',
+      localizeHref(`/editions/${publishedEditionFixture.editionId}`, options),
+    );
   },
 };
 export const Sparse: Story = {

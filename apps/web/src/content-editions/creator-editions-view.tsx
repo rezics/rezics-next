@@ -5,7 +5,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRowControl } from '@rezics/ui/list-row';
-import { Button } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -27,6 +27,8 @@ export function creatorEditionsHref(cursor?: string): string {
 }
 
 const inventoryBoundaryId = 'creator-editions-inventory';
+const inventoryLink = (variant: 'default' | 'outline' | 'ghost' = 'default') =>
+  buttonVariants({ variant, className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal' });
 
 /** Native document navigation hands focus to an admitted page, including without hydration. */
 export function creatorEditionsContinuationHref(cursor?: string): string {
@@ -219,7 +221,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
     <section
       id={page.kind === 'ready' ? inventoryBoundaryId : undefined}
       tabIndex={page.kind === 'ready' ? -1 : undefined}
-      className="w-full min-w-0 scroll-mt-24 space-y-5 text-foreground wrap-anywhere"
+      className="w-full min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5 text-foreground wrap-anywhere"
       aria-labelledby="creator-editions-heading"
       aria-describedby={page.kind === 'ready' && page.editions.length === 0 ? 'creator-editions-empty' : undefined}
     >
@@ -227,9 +229,9 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
         <div className="min-w-0">
           <PageHeading id="creator-editions-heading">{m.creator_editions_heading()}</PageHeading>
         </div>
-        <Button nativeButton={false} render={<a href={localizeHref('/editions/new')} />}>
+        <a className={inventoryLink()} href={localizeHref('/editions/new')}>
           {m.creator_editions_create()}
-        </Button>
+        </a>
       </div>
       {page.kind === 'loading' ? (
         <div>
@@ -253,35 +255,26 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
           role="alert"
           actions={
             page.kind === 'sign-in' ? (
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`} />}
-              >
+              <a className={inventoryLink('outline')} href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`}>
                 {m.creator_editions_sign_in()}
-              </Button>
+              </a>
             ) : (
               <>
-                <Button
-                  variant="outline"
-                  nativeButton={false}
-                  render={
-                    <a
-                      href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
-                      data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
-                    />
-                  }
+                <a
+                  className={inventoryLink('outline')}
+                  href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
+                  data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
                 >
                   {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
-                </Button>
+                </a>
                 {page.kind === 'unavailable' && cursor && (
-                  <Button
-                    variant="ghost"
-                    nativeButton={false}
-                    render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
+                  <a
+                    className={inventoryLink('ghost')}
+                    href={creatorEditionsContinuationHref()}
+                    data-creator-origin-restart=""
                   >
                     {m.creator_editions_restart()}
-                  </Button>
+                  </a>
                 )}
               </>
             )
@@ -310,7 +303,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                   key={edition.editionId}
                   id={`creator-edition-${edition.editionId}`}
                   tabIndex={-1}
-                  className="scroll-mt-24 py-4 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-4 focus-visible:outline-2 focus-visible:outline-ring"
                   headingLevel={2}
                   title={editionSubjectName(edition.identity?.subject)}
                   {...(edition.identity?.subject.label ? { titleLang: edition.identity.subject.label.language } : {})}
@@ -351,40 +344,21 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                     </div>
                   }
                   actions={
-                    edition.state !== 'withdrawn' && (
-                      <>
-                        {edition.state === 'draft' && (
-                          <Button
-                            variant="outline"
-                            className="h-auto min-h-11 max-w-full whitespace-normal"
-                            nativeButton={false}
-                            render={
-                              <a
-                                href={localizeHref(`/editions/new?editionId=${encodeURIComponent(edition.editionId)}`)}
-                              />
-                            }
-                          >
-                            {m.creator_editions_resume()}
-                          </Button>
-                        )}
-                        {edition.state === 'published' && (
-                          <Button
-                            variant="outline"
-                            className="h-auto min-h-11 max-w-full whitespace-normal"
-                            nativeButton={false}
-                            render={
-                              <a
-                                href={localizeHref(
-                                  `/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`,
-                                )}
-                              />
-                            }
-                          >
-                            {m.creator_editions_offer()}
-                          </Button>
-                        )}
-                      </>
-                    )
+                    edition.state === 'draft' ? (
+                      <a
+                        className={inventoryLink('outline')}
+                        href={localizeHref(`/editions/new?editionId=${encodeURIComponent(edition.editionId)}`)}
+                      >
+                        {m.creator_editions_resume()}
+                      </a>
+                    ) : edition.state === 'published' ? (
+                      <a
+                        className={inventoryLink('outline')}
+                        href={localizeHref(`/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`)}
+                      >
+                        {m.creator_editions_offer()}
+                      </a>
+                    ) : null
                   }
                 />
               ))}
@@ -393,21 +367,21 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
           <div className="flex flex-wrap items-center justify-end gap-4 border-t pt-4">
             <nav className="flex flex-wrap gap-3" aria-label={m.creator_editions_pagination()}>
               {cursor && (
-                <Button
-                  variant="ghost"
-                  nativeButton={false}
-                  render={<a href={creatorEditionsContinuationHref()} data-creator-origin-restart="" />}
+                <a
+                  className={inventoryLink('ghost')}
+                  href={creatorEditionsContinuationHref()}
+                  data-creator-origin-restart=""
                 >
                   {m.creator_editions_restart()}
-                </Button>
+                </a>
               )}
-              <Button variant="outline" nativeButton={false} render={<a href={href} data-creator-origin-retry="" />}>
+              <a className={inventoryLink('outline')} href={href} data-creator-origin-retry="">
                 {m.creator_editions_refresh()}
-              </Button>
+              </a>
               {page.next && (
-                <Button nativeButton={false} render={<a href={creatorEditionsContinuationHref(page.next)} />}>
+                <a className={inventoryLink()} href={creatorEditionsContinuationHref(page.next)}>
                   {m.creator_editions_next()}
-                </Button>
+                </a>
               )}
             </nav>
           </div>
