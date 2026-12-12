@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, createElement, useState } from 'react';
-import { readerTestRuntime as runtime } from './agent-reader-lifetime.test';
+import * as runtime from './public-profile-reader-fixture';
 
 // Exercise the real caller adapter and public composition; only the existing native transport is deferred.
 for (const view of ['overview', 'posts'] as const) {
@@ -18,6 +18,7 @@ for (const view of ['overview', 'posts'] as const) {
       { isRecord },
       { createRoot },
       { QueryClient, QueryClientProvider },
+      { sessionQuery },
       { useProfileReading },
       { PublicProfilePage },
       fixtures,
@@ -31,6 +32,7 @@ for (const view of ['overview', 'posts'] as const) {
       import('../src/features/pages/shared'),
       import('react-dom/client'),
       import('@tanstack/react-query'),
+      import('../src/session/query'),
       import('../src/accounts/public-profile/reader-presentation/adapter'),
       import('../src/accounts/public-profile/page'),
       import('../src/stories/account/profile/fixtures'),
@@ -39,10 +41,9 @@ for (const view of ['overview', 'posts'] as const) {
       import('../src/accounts/public-profile/contributions/navigation'),
     ]);
     const Profile = withPageVisitHost(PublicProfilePage);
-    runtime.reset();
     runtime.setReader('reader-a');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['session'], { state: 'signed-in', subject: 'reader-a', csrfToken: null });
+    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader-a', csrfToken: null });
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
@@ -141,6 +142,7 @@ for (const view of ['overview', 'posts'] as const) {
       await render();
       const first = await nextRead(1);
       expect(first.accountId).toBe('reader-a');
+      expect(first.authorization).toBe('Bearer reader-a-access-token');
       safe();
       expect(status().textContent).toContain('Reading your preferences');
       first.work.resolve({ status: 503, error: { code: 'unavailable' }, headers: new Headers() });
@@ -204,10 +206,11 @@ for (const view of ['overview', 'posts'] as const) {
       const retired = await nextRead(5);
       await act(async () => {
         runtime.setReader('reader-b');
-        client.setQueryData(['session'], { state: 'signed-in', subject: 'reader-b', csrfToken: 'new' });
+        client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader-b', csrfToken: 'new' });
       });
       const replacement = await nextRead(6);
       expect(replacement.accountId).toBe('reader-b');
+      expect(replacement.authorization).toBe('Bearer reader-b-access-token');
       expect(retired.signal?.aborted).toBe(true);
       expect(replacement.signal?.aborted).toBe(false);
       retired.work.resolve(runtime.result('show'));
@@ -221,6 +224,7 @@ for (const view of ['overview', 'posts'] as const) {
       runtime.setReader('reader-a');
       await clickRetry();
       const mismatch = await nextRead(7);
+      expect(mismatch.accountId).toBe('reader-a');
       mismatch.work.resolve(runtime.result('show'));
       await waitForStatus('do not match');
       safe();
@@ -299,7 +303,7 @@ for (const view of ['overview', 'posts'] as const) {
       const beforeVisitor = runtime.nativeReads.length;
       runtime.setReader(null);
       await act(async () => {
-        client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+        client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
       });
       enabled = true;
       await render();

@@ -97,23 +97,34 @@ function editor(scene: Scene) {
   );
 }
 
+// The portal mounts before its opening animation and initial focus have settled.
+async function openConfirmation(canvasElement: HTMLElement, name: string, cancelLabel: string) {
+  const popup = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name });
+  const dialog = within(popup);
+  await waitFor(() => expect(popup).toBeVisible());
+  await waitFor(() => expect(dialog.getByRole('button', { name: cancelLabel })).toHaveFocus());
+  return dialog;
+}
+
 async function previewAndReview(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const name = await canvas.findByRole('textbox', { name: m.settings_profile_display_name() });
   await userEvent.clear(name);
   await userEvent.type(name, changedName);
-  await userEvent.click(canvas.getByRole('button', { name: m.settings_profile_preview_open() }));
-  const preview = within(canvas.getByRole('region', { name: m.settings_profile_preview_heading() }));
+  const disclosure = canvas.getByRole('button', { name: m.settings_profile_preview_open() });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  disclosure.focus();
+  await userEvent.keyboard('{Enter}');
+  const region = await canvas.findByRole('region', { name: m.settings_profile_preview_heading() });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await expect(disclosure).toHaveAttribute('aria-controls', region.id);
+  const preview = within(region);
   await expect(preview.getByText(changedName)).toBeVisible();
   await expect(preview.getByText(m.settings_profile_preview_draft())).toBeVisible();
   const save = canvas.getByRole('button', { name: m.settings_profile_save() });
   save.focus();
   await userEvent.keyboard('{Enter}');
-  const dialog = within(
-    await within(canvasElement.ownerDocument.body).findByRole('alertdialog', {
-      name: m.account_profile_confirm_title(),
-    }),
-  );
+  const dialog = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
   await expect(dialog.getByText(organization.id)).toBeVisible();
   await expect(dialog.getByText(organization.displayName)).toBeVisible();
   await expect(dialog.getByText(changedName)).toBeVisible();
@@ -137,8 +148,7 @@ export const Organization: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: m.settings_profile_save() })).toHaveFocus());
     back.focus();
     await userEvent.keyboard('{Enter}');
-    const body = within(canvasElement.ownerDocument.body);
-    const leave = within(await body.findByRole('alertdialog', { name: m.settings_profile_leave_title() }));
+    const leave = await openConfirmation(canvasElement, m.settings_profile_leave_title(), m.settings_profile_stay());
     await userEvent.click(leave.getByRole('button', { name: m.settings_profile_stay() }));
     await waitFor(() => expect(back).toHaveFocus());
     await expect(canvas.getByRole('textbox', { name: m.settings_profile_display_name() })).toHaveValue(changedName);
@@ -146,7 +156,8 @@ export const Organization: Story = {
     const readback = Promise.withResolvers<void>();
     traffic.readback = readback;
     try {
-      await userEvent.click(await body.findByRole('button', { name: m.account_profile_confirm() }));
+      const review = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
+      await userEvent.click(review.getByRole('button', { name: m.account_profile_confirm() }));
       const profile = within(await canvas.findByRole('region', { name: m.settings_profile_heading() }));
       await expect(await profile.findByText(m.settings_profile_confirming())).toBeVisible();
       await expect(canvas.getByRole('progressbar', { name: m.route_loading_page() })).toBeVisible();
@@ -161,12 +172,15 @@ export const Organization: Story = {
     const jump = canvas.getByRole('link', { name: m.settings_public_activity_heading() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(canvas.getByRole('region', { name: m.settings_public_activity_heading() })).toHaveFocus(),
-    );
-    await userEvent.click(canvas.getByRole('switch', { name: m.settings_public_speakers() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.settings_profile_save_activity() }));
-    const activity = within(await body.findByRole('alertdialog'));
+    const section = canvas.getByRole('region', { name: m.settings_public_activity_heading() });
+    await waitFor(() => expect(section).toHaveFocus());
+    const controls = within(section);
+    const speakers = controls.getByRole('switch', { name: m.settings_public_speakers() });
+    await expect(speakers).not.toBeChecked();
+    await userEvent.click(speakers);
+    await expect(speakers).toBeChecked();
+    await userEvent.click(controls.getByRole('button', { name: m.settings_profile_save_activity() }));
+    const activity = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
     await expect(activity.getByText(m.settings_public_speakers())).toBeVisible();
     await expect(activity.getByText(m.rw_identity_show())).toBeVisible();
     await expect(activity.queryByText(m.settings_profile_display_name())).toBeNull();
