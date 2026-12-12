@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test';
 import { createReleasedRelationDirectionResolver } from '@rezics/definitions';
 import { releaseDigest, valueSchema, DATA_TYPES, type Release } from '../src/index.ts';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
-import { bundledLegacyCopyStatusLabels, bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
+import {
+  bundledLegacyCopyStatusLabels,
+  bundledTypeDescriptions,
+  bundledLibraryStateLabels,
+} from '@rezics/definitions/bundled-display';
+import { libraryStateDisplay, libraryDisplayLabels } from '../src/library-state-display.ts';
 import display from '../release/display.json';
 import { releaseDigest as portableDigest } from '../src/browser.ts';
 
@@ -17,6 +22,25 @@ test('the bundled display entry preserves released descriptions and fixed legacy
   for (const { id, labels } of statuses) expect(bundledLegacyCopyStatusLabels(id)).toEqual(labels);
   expect(bundledTypeDescriptions('constructor')).toBeUndefined();
   expect(bundledLegacyCopyStatusLabels('__proto__')).toBeUndefined();
+});
+
+test('the display vocabulary preserves current states, legacy fallback and untrusted identifiers', () => {
+  expect(display.libraryStateLabels).toEqual(libraryStateDisplay(bundledRelease));
+  expect(bundledLibraryStateLabels('__proto__', 'constructor')).toBeUndefined();
+  const release = structuredClone(bundledRelease);
+  const bookProfile = release.types['schema:Book']!.library!.profileId;
+  const states = release.libraryProfiles![bookProfile]!.entryStateSet!.states;
+  const original = states[0]!;
+  const extra = { id: 'added', labels: { en: 'Extra' } };
+  const changed = { ...original, labels: { en: 'Custom' } };
+  states.splice(0, states.length, changed, extra);
+  const projected = libraryStateDisplay(release);
+  expect(libraryDisplayLabels(projected, 'schema:Book', original.id)).toEqual(changed.labels);
+  expect(libraryDisplayLabels(projected, 'schema:Book', extra.id)).toEqual(extra.labels);
+  expect(libraryDisplayLabels(projected, 'constructor', extra.id)).toBeUndefined();
+  expect(libraryDisplayLabels(projected, 'schema:Movie', original.id)).toEqual(original.labels);
+  const legacy = release.libraryProfiles!['legacy-fixed-v1']!.entryStateSet!.states[1]!;
+  expect(libraryDisplayLabels(projected, 'schema:Book', legacy.id)).toEqual(legacy.labels);
 });
 
 test('browser package exports load portable helpers and compiled data without native initialization', async () => {

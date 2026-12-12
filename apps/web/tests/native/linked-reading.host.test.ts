@@ -1,0 +1,565 @@
+import { expect } from 'bun:test';
+import type { BrowserContext, Locator, Page } from 'playwright';
+import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { prepareFollowing, followAndReturn } from './linked-reading-following.ts';
+import { voteOnReply } from './linked-reading-reaction.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import {
+  adoptCharacter,
+  citation,
+  createCharacterAndCredit,
+  prepareLinkedReading,
+  seedReplyWindow,
+  withdrawCharacter,
+  type ReadingFixture,
+  type ReplyWindow,
+} from './linked-reading-fixture.ts';
+
+const lifecycle = new NativeTestLifecycle('linked Character and discussion');
+const contentMatrix = process.env.NATIVE_WEB_CONTENT_MATRIX === '1';
+const characterOnly = !contentMatrix && process.env.NATIVE_WEB_CHARACTER_MATRIX === '1';
+const matrix = contentMatrix || characterOnly;
+const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
+const views = [
+  { device: 'desktop', member: false },
+  { device: 'phone', member: true },
+  ...(matrix
+    ? ([
+        { device: 'desktop', member: true },
+        { device: 'phone', member: false },
+      ] as const)
+    : []),
+] as const;
+type View = (typeof views)[number];
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
+let fixture: ReadingFixture;
+let windows: ReplyWindow[];
+
+async function contextFor({ device, member }: View) {
+  const phone = device === 'phone';
+  const context = await auth.newContext(member ? 'bob' : 'anonymous', {
+    viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 },
+    isMobile: phone,
+    hasTouch: phone,
+  });
+  if (member) {
+    await stack.authPersona('bob', 'renew');
+    const journey = await auth.signIn('bob', { context, sessionOnly: true });
+    await journey.continueOnPage().close();
+  }
+  const source = await context.newPage();
+  const cdp = await context.newCDPSession(source);
+  await cdp.send('Network.clearBrowserCache');
+  await source.close();
+  return context;
+}
+
+async function instrument(context: BrowserContext) {
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', network);
+  page.setDefaultTimeout(35_000);
+  await page.addInitScript(() => {
+    performance.setResourceTimingBufferSize(8192);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        performance.measure('reading-task', { start: entry.startTime, duration: entry.duration });
+    }).observe({ type: 'longtask', buffered: true });
+    const observer = new MutationObserver(() => {
+      if (!document.documentElement?.hasAttribute('data-hydrated')) return;
+      performance.mark('reading-hydration');
+      observer.disconnect();
+    });
+    observer.observe(document, { attributes: true, subtree: true, attributeFilter: ['data-hydrated'] });
+  });
+  return page;
+}
+
+async function visible(locator: Locator) {
+  await locator.filter({ visible: true }).first().waitFor({ state: 'visible' });
+}
+
+async function ready(page: Page, member: boolean) {
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  if (member) {
+    await page.locator('#account-menu-button').waitFor({ state: 'attached' });
+    await visible(page.locator('#account-menu-button, #phone-account-menu-button'));
+  }
+  expect((await page.locator('#account-menu-button').count()) > 0).toBe(member);
+}
+
+async function open(page: Page, path: string) {
+  const response = await page.goto(new URL(path, stack.web).href, { waitUntil: 'commit' });
+  expect(response?.status()).toBe(200);
+}
+
+async function diagnostics(page: Page) {
+  return page.evaluate(() => {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
+    const tasks = performance.getEntriesByName('reading-task');
+    const focus = document.activeElement;
+    return {
+      route: location.pathname.replace(/[a-f0-9-]{32,}/g, ':id'),
+      ttfb: navigation?.responseStart,
+      hydration: performance.getEntriesByName('reading-hydration')[0]?.startTime,
+      html: navigation?.encodedBodySize,
+      resources: resources.length,
+      scriptCount: scripts.length,
+      scriptBytes: scripts.reduce((n, r) => n + r.encodedBodySize, 0),
+      scriptTransfer: scripts.reduce((n, r) => n + r.transferSize, 0),
+      transfer: resources.reduce((n, r) => n + r.transferSize, navigation?.transferSize ?? 0),
+      elements: document.getElementsByTagName('*').length,
+      posts: document.querySelectorAll('[data-slot="post-reading-frame"]').length,
+      contextNavigation: !!document.querySelector('[data-slot="page-context"]'),
+      disclosure: document.querySelector<HTMLDetailsElement>('[data-slot="reading-overview-tools"]')?.open,
+      longTasks: tasks.length,
+      longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
+      focus: focus?.tagName,
+      linkedAnchor: !!location.hash && !!document.getElementById(location.hash.slice(1)),
+      views: [
+        ...new Set(
+          Array.from(
+            document.querySelectorAll<HTMLAnchorElement>('a[href*="/subjects/"]'),
+            (node) => node.pathname.split('/')[5],
+          ).filter((v) => v && /^[a-z-]{1,30}$/u.test(v)),
+        ),
+      ].slice(0, 20),
+      account: !!document.querySelector('#account-menu-button'),
+      following: document.querySelectorAll('[data-feed-source="following"]').length,
+      selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
+      sources: document.querySelectorAll('[data-slot="source-property"]').length,
+    };
+  });
+}
+
+async function timed(
+  page: Page,
+  trial: Record<string, string | number | boolean>,
+  action: string,
+  run: () => Promise<void>,
+) {
+  const requestStart = (await stack.sampleKernelRequests()).length;
+  const start = performance.now();
+  let ok = false;
+  try {
+    await run();
+    ok = true;
+  } finally {
+    const elapsed = performance.now() - start;
+    const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
+    const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
+    const document = await diagnostics(page).catch(() => null);
+    const threadPaths =
+      trial.journey === 'F2'
+        ? requests
+            .filter((r) => r.method === 'GET' && r.url.startsWith('/v1/threads/'))
+            .map((r) => ({
+              route: r.url
+                .split('?')[0]!
+                .replace(/[a-f0-9-]{32,}/g, ':id')
+                .slice(0, 120),
+              account: !!r.authorization,
+              status: r.responseStatus,
+            }))
+        : undefined;
+    const deniedWindow =
+      ok && threadPaths?.some((r) => r.route.endsWith('/reading-page') && r.status !== undefined && r.status >= 400);
+    console.info(
+      'linked-reading-step',
+      JSON.stringify({
+        ...trial,
+        action,
+        ok: ok && !deniedWindow,
+        threadPaths,
+        elapsed,
+        document,
+        requests: requests.length,
+        threadReads: requests.filter((r) => r.method === 'GET' && /^\/v1\/threads\/[^/?]+(?:\?|$)/.test(r.url)).length,
+        locations: requests.filter((r) => r.url.split('?')[0]?.endsWith('/location')).length,
+        readingPages: requests.filter((r) => r.url.split('?')[0]?.endsWith('/reading-page')).length,
+        failures: refused.map((r) => r.responseStatus),
+        ...((!ok || refused.length > 0) && {
+          paths: (ok ? refused : requests).slice(0, 30).map((r) => ({
+            method: r.method,
+            route: r.url
+              .split('?')[0]!
+              .replace(/[a-f0-9-]{32,}/g, ':id')
+              .slice(0, 100),
+            status: r.responseStatus,
+          })),
+        }),
+      }),
+    );
+    if (deniedWindow) throw new Error('A reading-page response refused the selected window');
+  }
+}
+
+nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
+  console.info(
+    'linked-reading-plan',
+    JSON.stringify({
+      network,
+      views,
+      visits: matrix ? 2 : 1,
+      windows: characterOnly ? 0 : matrix ? 2 : 1,
+      following: !characterOnly,
+      voting: !characterOnly,
+      secondRealm: true,
+    }),
+  );
+  await prepareNativeAuthMessages();
+  stack = await startNativeWebStack({ bundledClient: true, semanticFirstPublicEditor: true });
+  auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
+  const catalogue = await createCharacterAndCredit(stack);
+  const guest = await contextFor(views[0]);
+  try {
+    const page = await instrument(guest);
+    await timed(page, { ...views[0], journey: 'W1', visit: 1 }, 'before-adoption', async () => {
+      await open(page, catalogue.character.path);
+      await visible(page.getByText(catalogue.character.label, { exact: true }));
+      await ready(page, false);
+    });
+  } finally {
+    await guest.close();
+  }
+  fixture = await prepareLinkedReading(stack, catalogue);
+  windows = characterOnly ? [] : [await seedReplyWindow(stack, fixture.thread, 0)];
+  if (contentMatrix) windows.push(await seedReplyWindow(stack, fixture.thread, 60));
+});
+nativeAfterAll(lifecycle, 180_000);
+
+async function openView(page: Page, id: string, name: string) {
+  // The supplied-names disclosure also links to Sources, with a different return address.
+  // Use the Character's own sources action and the ordinary Subject tabs for related views.
+  const link =
+    name === 'sources'
+      ? page
+          .locator(`a[href*="/subjects/${id}/"][href*="/sources"]`)
+          .filter({ hasText: 'Explain selected facts and sources' })
+      : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
+  await link.first().waitFor({ state: 'attached' });
+  const shown = link.filter({ visible: true }).first();
+  // More contains only the anchor, while the reading tools can contain the complete navigation.
+  const destination = name === 'sources' ? link : page.locator(`a[href*="/subjects/${id}/"][data-view="${name}"]`);
+  const disclosure = page.locator('details:not([open])').filter({ has: destination, visible: true }).first();
+  const closed = !(await shown.isVisible()) && (await disclosure.count()) > 0;
+  const original = closed ? await disclosure.elementHandle() : null;
+  try {
+    if (closed) await disclosure.locator(':scope > summary').click();
+    // A phone's sticky toolbar can cover links at either edge after opening an overflow disclosure.
+    await shown.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
+    await shown.click();
+  } catch (error) {
+    console.info(
+      'linked-reading-view',
+      JSON.stringify({
+        name,
+        closed,
+        present: await link.count(),
+        visible: await shown.isVisible(),
+        retained: await original?.evaluate((node) => node.isConnected).catch(() => false),
+      }),
+    );
+    throw error;
+  } finally {
+    await original?.dispose();
+  }
+  await page.waitForURL((url) => url.pathname.endsWith('/' + name));
+}
+
+async function readCharacter(page: Page, view: View, visit: number) {
+  const { character, work, cast } = fixture;
+  const trial = { ...view, journey: 'W1', visit };
+  const heading = page.getByText(character.label, { exact: true });
+  await timed(page, trial, 'after-adoption', async () => {
+    await open(page, character.path);
+    await visible(heading);
+    await ready(page, view.member);
+  });
+  await timed(page, trial, 'source', async () => {
+    await openView(page, character.id, 'sources');
+    await visible(page.locator('[data-slot="source-property"]').filter({ hasText: citation }));
+  });
+  await timed(page, trial, 'back-to-character', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.pathname === character.path);
+    await visible(heading);
+  });
+  const workLink = page.locator(`main a[href*="/subjects/${work.id}/"]:visible`).first();
+  await timed(page, trial, 'appearances', async () => {
+    await openView(page, character.id, 'appearances');
+    await visible(workLink);
+  });
+  const section = page.url();
+  await timed(page, trial, 'linked-work', async () => {
+    await workLink.click();
+    await page.waitForURL((url) => url.pathname === work.path);
+    await visible(page.getByText(work.label, { exact: true }));
+  });
+  await timed(page, trial, 'characters', async () => {
+    await openView(page, work.id, 'characters');
+    await visible(page.locator(`main a[href*="/subjects/${character.id}/"]`));
+  });
+  await timed(page, trial, 'cast-credit', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.pathname === work.path);
+    await openView(page, work.id, 'credits');
+    const roles = page.locator('[data-slot="subject-streams"]');
+    const actor = roles.getByRole('link', { name: /^(?:cast|voice actors?|voice credits?)$/i });
+    if (await roles.isVisible()) {
+      console.info(
+        'linked-reading-credits',
+        JSON.stringify({ roles: await roles.getByRole('link').allTextContents() }),
+      );
+      if ((await actor.getAttribute('aria-current')) !== 'page') {
+        await actor.click();
+        await page.waitForURL((url) => url.searchParams.has('node'));
+      }
+    }
+    const castLink = page.locator(`main a[href*="/subjects/${cast.id}/"]`);
+    const gate = page.getByRole('button', { name: 'Show spoilers', exact: true });
+    if (!(await castLink.first().isVisible()) && (await gate.first().isVisible())) await gate.first().click();
+    await visible(castLink);
+  });
+  await timed(page, trial, 'return-to-appearances', async () => {
+    if (new URL(page.url()).searchParams.has('node')) {
+      await page.goBack({ waitUntil: 'commit' });
+      await page.waitForURL((url) => url.pathname.endsWith('/credits') && !url.searchParams.has('node'));
+    }
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.pathname === work.path);
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL(section);
+    await visible(workLink);
+  });
+}
+
+async function selectedCharacter(
+  page: Page,
+  view: View,
+  status: 'active' | 'withdrawn' | 'global',
+  selection?: ReadingFixture['adoption'],
+) {
+  const { character } = fixture;
+  const path = selection ? `${character.path}?realm=${selection.realmId}` : character.path;
+  await open(page, path);
+  await visible(page.getByText(character.label, { exact: true }));
+  await ready(page, view.member);
+  expect(new URL(page.url()).pathname).toBe(character.path);
+  const nav = page.locator('[data-slot="page-context"]');
+  if (!selection) {
+    expect(await nav.count()).toBe(0);
+    return;
+  }
+  // The reading overview keeps Context controls and Sources in its native Details disclosure.
+  const closed = page.locator('details[data-slot="reading-overview-tools"]:not([open])').filter({ has: nav });
+  if (await closed.count()) await closed.locator(':scope > summary').click();
+  await visible(nav);
+  const selected = status === 'active';
+  await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));
+  const realmLink = nav.locator(`a[href="/en/realms/${selection.realmId}"]`);
+  expect(await realmLink.count()).toBe(selected ? 1 : 0);
+  if (!selected) {
+    await visible(nav.getByText('This selection shows the current Global reading.', { exact: true }));
+    expect(await nav.getByText(selection.title, { exact: false }).count()).toBe(0);
+  }
+}
+
+async function readDiscussion(page: Page, view: View, visit: number) {
+  const { discussionPath, thread } = fixture;
+  await timed(page, { ...view, journey: 'W1', visit }, 'realm-discussion', async () => {
+    await open(page, discussionPath);
+    const link = page.locator(`a[href*="/threads/${thread.id}/"]:visible`).first();
+    await link.click();
+    await page.waitForURL((url) => url.pathname.includes(`/threads/${thread.id}/`));
+    await visible(page.locator(`#post-${thread.firstPost.id}`));
+  });
+}
+
+async function readReply(page: Page, view: View, visit: number, window: ReplyWindow, history: number) {
+  const trial = { ...view, journey: 'F2', visit, history };
+  const post = page.locator(`#post-${window.target.id}`);
+  const parent = page.locator(`#post-${window.parent.id}`);
+  await timed(page, trial, 'exact-reply', async () => {
+    await open(page, window.path);
+    await visible(post.getByText(window.targetText, { exact: true }));
+    await ready(page, view.member);
+    await page.waitForFunction((id) => {
+      const rect = document.getElementById(id)?.getBoundingClientRect();
+      return rect && rect.bottom > 0 && rect.top < window.innerHeight;
+    }, `post-${window.target.id}`);
+    const ids = await page
+      .locator('[data-slot="thread-reading"] [id^="post-"]')
+      .evaluateAll((items) => items.map((item) => item.id.slice(5)));
+    expect(ids.filter((id) => window.expected.includes(id))).toEqual(window.expected.slice(0, 20));
+    expect(await parent.count()).toBe(0);
+  });
+  await timed(page, trial, 'parent-context', async () => {
+    await post.getByRole('button', { name: 'View parent post', exact: true }).click();
+    await visible(post.getByText(window.parentText, { exact: true }));
+  });
+  await timed(page, trial, 'earlier-parent', async () => {
+    await post.getByRole('link', { name: 'Go to the parent post', exact: true }).click();
+    await visible(parent.getByText(window.parentText, { exact: true }));
+  });
+  await timed(page, trial, 'back-to-reply', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
+    await visible(post.getByText(window.targetText, { exact: true }));
+  });
+  const memberReady = (row: Locator) =>
+    visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
+  let documentStart: number | undefined;
+  await timed(page, trial, 'next-window', async () => {
+    if (view.member) {
+      await memberReady(post);
+      documentStart = await page.evaluate(() => performance.timeOrigin);
+    }
+    await page.getByRole('link', { name: 'Next page', exact: true }).click();
+    const next = page.locator(`#post-${window.expected[20]}`);
+    await visible(next);
+    if (view.member) {
+      await memberReady(next);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    }
+    expect(await post.count()).toBe(0);
+  });
+  await timed(page, trial, 'return-to-reply', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
+    await visible(post.getByText(window.targetText, { exact: true }));
+    if (view.member) {
+      await memberReady(post);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    }
+  });
+}
+
+// One lifecycle owns the native services. Keep unrelated attempts observable even when a previous route fails.
+nativeTest(
+  characterOnly
+    ? 'the same Character retains both community readings until one Realm withdraws'
+    : 'the same Character, thread and vote survive public and member navigation',
+  matrix ? 2_400_000 : 900_000,
+  async () => {
+    const failures: string[] = [];
+    const attempt = async (name: string, run: () => Promise<void>) => {
+      try {
+        await run();
+      } catch (error) {
+        const failure =
+          error instanceof Error ? error.message.slice(0, 200) + ' ' + error.message.slice(-340) : 'failure';
+        failures.push(name + ': ' + failure);
+        console.info('linked-reading-failure', JSON.stringify({ name, failure }));
+      }
+    };
+    const withPages = async (
+      view: View,
+      name: string,
+      read: (page: Page, visit: number) => Promise<void>,
+      visits = matrix ? 2 : 1,
+    ) => {
+      await attempt(name + ' session', async () => {
+        const context = await contextFor(view);
+        try {
+          for (let visit = 1; visit <= visits; visit++) {
+            await attempt(name + ' visit ' + visit, async () => {
+              const page = await instrument(context);
+              const errors: string[] = [];
+              page.on('pageerror', (error) => errors.push(error.name));
+              try {
+                await read(page, visit);
+                expect(errors).toEqual([]);
+              } finally {
+                await page.close();
+              }
+            });
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    };
+    for (const view of views) {
+      const name = view.device + (view.member ? ' member' : ' guest');
+      await withPages(view, 'W1 ' + name, async (page, visit) => {
+        await attempt('W1 ' + name + ' reference ' + visit, () => readCharacter(page, view, visit));
+        await readDiscussion(page, view, visit);
+      });
+      for (const [index, window] of windows.entries()) {
+        await withPages(view, 'F2 ' + name + ' history ' + index, (page, visit) =>
+          readReply(page, view, visit, window, index),
+        );
+      }
+      if (!characterOnly && view.member) {
+        await withPages(
+          view,
+          'R ' + name,
+          async (page) => {
+            const target = view.device === 'desktop' ? windows[0]! : windows.at(-1)!;
+            await open(page, target.path);
+            await ready(page, true);
+            await timed(page, { ...view, journey: 'R' }, 'set-change-clear', () =>
+              voteOnReply(stack, page, target.target.id, view.device),
+            );
+          },
+          1,
+        );
+      }
+    }
+    // Populate the private feed after all public and discussion timings.
+    if (!characterOnly)
+      await attempt('F1 inbox', async () => {
+        const published = await prepareFollowing(stack, fixture);
+        for (const view of views.filter(({ member }) => member)) {
+          await withPages(view, 'F1 ' + view.device, async (page, visit) => {
+            const trial = { ...view, journey: 'F1', visit };
+            const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
+            await step('open-home', async () => {
+              await open(page, '/en');
+              await ready(page, true);
+            });
+            await followAndReturn(stack, page, published, view.device, visit, step);
+          });
+        }
+      });
+    // Keep changes to the selected Realm out of the matched thread and feed timings.
+    await attempt('W1 two Realms', async () => {
+      for (const actor of ['governor', 'editor']) await stack.authPersona(actor, 'renew');
+      const second = await adoptCharacter(stack, fixture, 'Tide archive notes', true);
+      expect(second.contextId).not.toBe(fixture.adoption.contextId);
+      for (const withdrawn of [false, true]) {
+        if (withdrawn) {
+          await stack.authPersona('editor', 'renew');
+          await withdrawCharacter(stack, fixture.adoption.publication);
+          expect((await fixture.current()).statements).toEqual(fixture.original.statements);
+        }
+        for (const view of views) {
+          const name = 'W1 contexts ' + view.device + (view.member ? ' member' : ' guest');
+          await withPages(
+            view,
+            name,
+            async (page) => {
+              const trial = { ...view, journey: 'W1-context', visit: withdrawn ? 2 : 1 };
+              const check = (action: string, run: () => Promise<void>) =>
+                attempt(name + ' ' + action, () => timed(page, trial, action, run));
+              await check(withdrawn ? 'fallback' : 'original', () =>
+                selectedCharacter(page, view, withdrawn ? 'withdrawn' : 'active', fixture.adoption),
+              );
+              await check(withdrawn ? 'retained' : 'second', () => selectedCharacter(page, view, 'active', second));
+              if (withdrawn) await check('global', () => selectedCharacter(page, view, 'global'));
+            },
+            1,
+          );
+        }
+      }
+    });
+    expect(failures).toEqual([]);
+  },
+  lifecycle,
+);

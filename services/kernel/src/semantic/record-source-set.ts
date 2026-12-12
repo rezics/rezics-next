@@ -21,6 +21,7 @@ import page from './record-source-set-page.sql';
 import guard from './record-source-set-guard.sql';
 import candidate from './record-source-set-candidate.sql';
 import term from './record-source-set-term.sql';
+import initialBookPageInputs from './initial-book-page-inputs.sql';
 import initializeLabelBody from './initial-subject-label-body.sql';
 import type { InitialLabelOutcome } from './subject-page-publication-store.ts';
 import { commandAgentIdentitySource, declareCommandRecordSourceSet } from '../history/application/index.ts';
@@ -246,6 +247,37 @@ export async function writeInitialSubjectLabelBody(
     state.documents.clear();
   }
   return { outcome, time };
+}
+
+/**
+ * The initial Book has written every Fact and its original Source members. The
+ * Page still needs its live inputs and the command still owes scoped History.
+ */
+export async function closeInitialBookFacts(
+  tx: CommandTransaction,
+  set: SemanticRecordSourceSet,
+  subject: string,
+  targets: readonly string[],
+  candidates: string[],
+) {
+  const state = building(tx, set);
+  if (state.seal !== 'building') throw new TypeError('Semantic source set is already sealed');
+  if (sourceHome(subject) !== state.locator.partition || targets.length > 256 || candidates.length > 512)
+    throw new TypeError('Invalid initial Book Page inputs');
+  const routes = targets.map((id) => routeOf(id)!);
+  const row = await initialBookPageInputs.run(tx, {
+    ...locatorInput(state.locator),
+    route: routeOf(subject)!,
+    subject_id: subject,
+    target_routes: routes,
+    target_ids: [...targets],
+    target_homes: routes.map((route) => partitionOf(route)),
+    candidate_ids: candidates,
+  });
+  if (!row) throw new Error('Missing initial Book Page point');
+  state.seal = 'scoped-history';
+  state.documents.clear();
+  return row;
 }
 
 export async function sealSemanticRecordSourceSet(

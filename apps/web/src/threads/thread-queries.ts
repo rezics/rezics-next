@@ -3,6 +3,7 @@ import { personalRead, publicRead, readQueryKey } from '../kernel/query';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readThreadPage, readThreadSlug } from './reads';
 import { readThreadPersonal } from './reads';
+import type { LoadedThreadPage } from './thread-page';
 import type { BoardQuestionStatus } from './board-question-status';
 
 export type CredentialMode = ReadCredentialMode;
@@ -54,17 +55,25 @@ export function threadPageQuery(
   });
 }
 
+/** Only a current composed page can rule out review votes before the personal read. */
+export function needsThreadReviewVotes(page: Pick<LoadedThreadPage, 'thread' | 'composed'> | undefined): boolean {
+  return !page?.composed || page.thread.kind !== 'discussion';
+}
+
 export function threadPersonalQuery(
   id: string,
   cursor: string | undefined,
   postIds: string[],
-  { readReactions = false }: { readReactions?: boolean } = {},
+  { readReactions = false, readReviewVotes }: { readReactions?: boolean; readReviewVotes: boolean },
 ) {
   return queryOptions({
     ...personalRead,
-    queryKey: ['thread-personal', id, cursor ?? null, readReactions, ...postIds],
+    queryKey: ['thread-personal', id, cursor ?? null, readReactions, readReviewVotes, ...postIds],
     queryFn: async ({ signal }) => ({
-      ...(await readThreadPersonal({ data: { id, postIds: readReactions ? postIds : [], readReactions }, signal })),
+      ...(await readThreadPersonal({
+        data: { id, postIds: readReactions ? postIds : [], readReactions, readReviewVotes },
+        signal,
+      })),
       idempotencyKey: crypto.randomUUID(),
     }),
   });

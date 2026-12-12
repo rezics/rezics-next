@@ -198,6 +198,17 @@ test('compact and expanded Book facts preserve qualifier support and release pin
   expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
   const shown = subject(await fixture.read(expanded)).statements['schema:keywords']!;
   expect(shown.filter((s) => s.rank !== 'deprecated')).toEqual([b]);
+  expect(shown.map((s) => s.id)).toEqual([receipt.candidate, alternative.body.candidate]);
+  // The Book holds the outgoing assertion. Its target, shared with the compact control, owns the inverse links.
+  await fixture.catchUp([expanded]);
+  const relations = await fixture.request(
+    'anonymous',
+    'GET',
+    `/v1/subjects/${expanded.id}/relations?property=schema%3Akeywords&limit=12`,
+  );
+  expect(relations.status, JSON.stringify(relations.body)).toBe(200);
+  expect(relations.body.relations).toMatchObject([{ target: c.harem.id, statement: { id: receipt.candidate } }]);
+  expect(JSON.stringify(relations.body)).not.toContain(alternative.body.candidate);
   expect(shown.find((s) => s.id === alternative.body.candidate)).toMatchObject({
     rank: 'deprecated',
     value: input.value,

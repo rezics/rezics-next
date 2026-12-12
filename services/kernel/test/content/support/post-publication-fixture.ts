@@ -114,7 +114,10 @@ export async function postPublicationFixture() {
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
     });
-    async function thread(visibility: 'draft' | 'published' = 'published', body = fromPlainText('Opening')) {
+    async function thread(
+      visibility: 'draft' | 'published' | 'protected' = 'published',
+      body = fromPlainText('Opening'),
+    ) {
       const { thread } = await command('/v1/threads', {
         title: 'Publication',
         body,

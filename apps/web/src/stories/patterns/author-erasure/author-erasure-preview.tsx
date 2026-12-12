@@ -4,7 +4,7 @@ import { parseAuthorErasureAdmission } from '../../../threads/author-erasure-adm
 import { AuthorErasureOperationPage } from '../../../threads/author-erasure-operation';
 import { ThreadReading } from '../../../threads/thread-reading';
 import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
-import { threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
+import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
 import { threadHref } from '../../../threads/thread-href';
 import type { ErasureIntent, ErasureOperation, ErasureRead } from '../../../threads/author-erasure';
 import { useSession } from '../../../session/query';
@@ -54,7 +54,7 @@ function EntryThread({ state, onAccepted }: { state: ErasureStoryState; onAccept
       owned.thread.id,
       undefined,
       postIds.length ? postIds : (loaded?.posts.posts.map((p) => p.id) ?? []),
-      { readReactions: !loaded?.composed },
+      { readReactions: !loaded?.composed, readReviewVotes: needsThreadReviewVotes(loaded) },
     ),
     enabled: session === 'signed-in' && !!loaded,
   });

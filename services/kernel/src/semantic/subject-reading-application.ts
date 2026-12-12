@@ -3,7 +3,6 @@ import { readSummaryWitness, summaryPositionRegion } from './summary-currentness
 import type { AccessWorkAccounting } from '../access/work.ts';
 import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
-import { canonicalLanguageKey, MAX_LANGUAGE_PREFERENCES } from '@rezics/definitions/language';
 import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
@@ -51,7 +50,7 @@ import { propertySlotViews, slotId, slotView, type GlobalPropertySlotReader } fr
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
-import { summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
+import { boundedLabelLanguages, summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
 import {
   readBookSummaryPublicationBasis,
   readSummaryRepresentativeSlots,
@@ -77,7 +76,12 @@ import {
   type ReviewedPersonEndpoint,
   type ReviewedPersonSource,
 } from './reviewed-person-identity.ts';
-import { privateLinks, readsPrivateStatements, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
+import {
+  privateLinks,
+  readsPrivateStatements,
+  refreshStatementReaderAuthorization,
+  statementAudience,
+} from './statement-disclosure.ts';
 import {
   currentRelationFacts,
   currentRelationKey,
@@ -93,6 +97,7 @@ import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
+import readPropertySources from './read-subject-property-sources.sql';
 import readSourceMembers from './source-records-members.sql';
 import {
   loadRelated,
@@ -955,40 +960,6 @@ async function readSummaryBatch(
     }
   }
   throw new AccessUnavailableError('contention');
-}
-
-/** SQL seeks stored language keys exactly. Reserve the bounded slots for canonical
- * requests and parents first. chooseLabel still ranks the retrieved labels, including
- * the original language and the display fallback supplied by the native reader.
- */
-function boundedLabelLanguages(languages: readonly string[]): string[] {
-  const requests = languages.slice(0, MAX_LANGUAGE_PREFERENCES);
-  const selected = new Set<string>(['en']);
-  const include = (range: string) => {
-    const parts = range.split('-');
-    while (parts.length && selected.size < 64) {
-      selected.add(parts.join('-'));
-      parts.pop();
-      if (parts.at(-1)?.length === 1) parts.pop();
-    }
-  };
-  for (const range of requests) include(canonicalLanguageKey(range) ?? range.toLowerCase());
-  // Subject terms preserve the supplied spelling, including lower-case subtags.
-  for (const range of requests) {
-    include(range.toLowerCase());
-    include(range);
-  }
-  for (const range of requests) {
-    if (selected.size >= 64) break;
-    try {
-      const maximized = new Intl.Locale(range).maximize().toString();
-      include(maximized);
-      include(maximized.toLowerCase());
-    } catch {
-      // A valid HTTP language range need not be an Intl locale.
-    }
-  }
-  return [...selected];
 }
 
 async function projectSummaries(
@@ -1895,11 +1866,34 @@ async function readSubjectNative(
             : propertySlotViews(client, subjectId, scalars, context, defaults));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
-          const globalRows = relations.length
+          // A Context preview normally runs the ordered override merge for each
+          // property and, for an account, an additional private listing. Only a
+          // negative answer on this same holder snapshot can elide those reads.
+          // Keep the receiver coverage check above for all declared properties.
+          const contextSources =
+            context !== GLOBAL_SUBJECT_CONTEXT && relations.length > 1
+              ? new Set(
+                  (
+                    await readPropertySources.run(client, {
+                      route,
+                      subject_id: subjectId,
+                      context_id: context,
+                      scalar_properties: [],
+                      slots: [],
+                      relation_properties: relations,
+                      ...(await statementAudience(client)),
+                    })
+                  ).map(({ property }) => property),
+                )
+              : undefined;
+          const previewsNeeded = contextSources
+            ? relations.filter((property) => contextSources.has(property))
+            : relations;
+          const globalRows = previewsNeeded.length
             ? await readGlobalRelationPreviews(client, {
                 route,
                 subject_id: subjectId,
-                properties: relations,
+                properties: previewsNeeded,
                 page_limit: context === GLOBAL_SUBJECT_CONTEXT ? 13 : 12,
                 prove_native: Boolean(
                   publicGlobal &&
@@ -1926,6 +1920,7 @@ async function readSubjectNative(
             return retryFreshness();
           const previews = birthKeyword && !globalRows.length ? [birthKeyword] : globalRows;
           const globalPages = Map.groupBy(previews, (entry) => entry.property);
+          const deprecatedBySelection = new Map<FactRow, readonly FactRow[]>();
           const candidatesFor = (property: string, selected: readonly RelationPreview[]) =>
             relationPreviewCandidates(subjectId, property, selected, context, defaults, release);
           const readProperty = async (property: string) => {
@@ -1971,6 +1966,7 @@ async function readSubjectNative(
             const selected = selectRelationPreview([...preview, ...privatePreview]);
             const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected), {
               previews: globalRows,
+              deprecatedBySelection,
             });
             return { selected, facts };
           };
@@ -1979,7 +1975,10 @@ async function readSubjectNative(
               ? groupPublicRelationPreviews(properties, scalarViews, globalPages, candidatesFor)
               : undefined;
           const groupedFacts = group
-            ? await currentRelationFacts(client, routeKey, group.candidates, { previews: globalRows })
+            ? await currentRelationFacts(client, routeKey, group.candidates, {
+                previews: globalRows,
+                deprecatedBySelection,
+              })
             : undefined;
           for (const property of properties) {
             const view = scalarViews.get(property);
@@ -1988,6 +1987,7 @@ async function readSubjectNative(
               if (view.resolution) resolution[property] = view.resolution;
               continue;
             }
+            if (contextSources && !contextSources.has(property)) continue;
             // The bulk preview covers all Global relation properties, and this reader has no private links.
             if (publicGlobal && !globalPages.has(property)) continue;
             const groupedSelection = group?.selected.get(property);
@@ -1995,6 +1995,7 @@ async function readSubjectNative(
               groupedSelection && groupedFacts
                 ? { selected: groupedSelection, facts: groupedFacts }
                 : await readProperty(property);
+            const start = statementFacts.length;
             for (const entry of selected) {
               const fact = current.get(
                 currentRelationKey({ subject: subjectId, property, candidate: entry.statement }),
@@ -2004,6 +2005,22 @@ async function readSubjectNative(
                 if (birthKeyword?.statement === entry.statement) return retryFreshness();
                 const view = await slotView(client, subjectId, property, context, defaults, entry.slot);
                 if (view.resolution) resolution[property] = view.resolution;
+              }
+            }
+            // Preserve every current preview position, including undisclosed ones. Alternatives
+            // use spare space only and go through the same support, source and target checks.
+            if (deprecatedBySelection.size && selected.length < 12) {
+              let remaining = 12 - selected.length;
+              const seen = new Set(selected.map((entry) => entry.statement));
+              for (const fact of statementFacts.slice(start)) {
+                for (const alternative of deprecatedBySelection.get(fact) ?? []) {
+                  const id = alternative.statement_id;
+                  if (!id || seen.has(id)) continue;
+                  seen.add(id);
+                  statementFacts.push(alternative);
+                  if (--remaining === 0) break;
+                }
+                if (!remaining) break;
               }
             }
           }

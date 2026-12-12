@@ -284,7 +284,9 @@ nativeTest(
   300_000,
   async () => {
     const discussionThread = new StageJournal();
-    const control = await createPrepublishedReaderControl(stack);
+    const control = await createPrepublishedReaderControl(stack, undefined, {
+      publicationTitle: 'Reader discussion entry',
+    });
     const directPost = await control.member.posts({ id: control.chapter.postId }).get();
     expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
     const unrelated = await control.author.subjects.post(
@@ -396,7 +398,16 @@ nativeTest(
       const beforeDirect = (await trace()).length;
       await page.goto(direct.href, { waitUntil: 'domcontentloaded' });
       await hydrate(page);
-      await exactBody.waitFor({ state: 'visible' });
+      try {
+        await exactBody.waitFor({ state: 'visible' });
+      } catch (cause) {
+        const requests = (await trace()).slice(beforeDirect).map(({ url, responseStatus }) => ({
+          path: url.split('?')[0],
+          status: responseStatus,
+        }));
+        const statuses = await page.locator('main [role="status"]').allTextContents();
+        throw new Error(`Direct chapter did not render ${JSON.stringify({ requests, statuses })}`, { cause });
+      }
       expect(await action.count()).toBe(0);
       expect(subjectReads((await trace()).slice(beforeDirect), control.subjectId)).toEqual([]);
 
@@ -447,6 +458,12 @@ nativeTest(
 
 function studioDraftPath(draft: JourneyPost) {
   return `/en/studio?postId=${encodeURIComponent(draft.postId)}`;
+}
+
+function authorTiming(step: string, start: number) {
+  const at = performance.now();
+  console.info('studio-step', JSON.stringify({ step, elapsedMs: at - start }));
+  return at;
 }
 
 async function saveChapterDraft(
@@ -541,8 +558,10 @@ async function saveChapterDraft(
   const readyBy = Date.now() + 30_000;
   while (!(await save.isEnabled()) && Date.now() < readyBy) await Bun.sleep(100);
   expect(await save.isEnabled(), 'the changed exact draft can be saved after its image upload').toBe(true);
+  const changed = performance.now();
   await save.click();
   await page.getByText(/^Saved privately ·/).waitFor({ timeout: 60_000 });
+  const acknowledged = authorTiming(includeCover ? 'save draft with cover' : 'save draft', changed);
 
   const post = await readNativePost(author, draft.postId);
   expect(post.revisionId).not.toBe(draft.revisionId);
@@ -552,6 +571,7 @@ async function saveChapterDraft(
     const withMedia = post as typeof post & { mediaIds: readonly string[] };
     expect(withMedia.mediaIds).toContain(mediaId);
   }
+  authorTiming('acknowledgement to exact draft readback', acknowledged);
   return { post, mediaId };
 }
 
@@ -1050,10 +1070,30 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
   await page.getByText(owner.item.headRevisionId, { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(owner.item.publicationId ?? 'No current release', { exact: true }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
+  const issuedFrom = stack.kernelRequests().length;
+  const started = performance.now();
   await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.has('stageId'));
   const stageId = new URL(page.url()).searchParams.get('stageId');
   if (!stageId) throw new Error('Selected preparation did not retain its stage locator in the URL');
+  // Start must survive its own address replacement. A recovery read of a
+  // never-created locator cannot stand in for the original authoring command.
+  const selection = selectedPlacements(page);
+  try {
+    await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible', timeout: 90_000 });
+  } finally {
+    const requests = await settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => stack.kernelRequests());
+    const statuses = requests.slice(issuedFrom).flatMap(({ url, fixtureRequest, responseStatus }) => {
+      if (fixtureRequest) return [];
+      const path = new URL(url, stack.kernelOrigin).pathname;
+      if (path === `/v1/hostedCatalogues/${owner.item.catalogueId}:prepareRelease`)
+        return [{ action: 'start', status: responseStatus }];
+      if (path === `/v1/hostedCatalogues/${owner.item.catalogueId}/publicationPreparations/${stageId}:progress`)
+        return [{ action: 'progress', status: responseStatus }];
+      return [];
+    });
+    console.info('book-preparation', JSON.stringify({ elapsedMs: Math.round(performance.now() - started), statuses }));
+  }
   return stageId;
 }
 
@@ -1073,7 +1113,7 @@ async function acknowledgeSelectedChapter(
   selection: Locator,
   chapter: { title: string; occurrenceId: string; revisionId: string },
 ) {
-  await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible', timeout: 90_000 });
+  await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible' });
   const row = selection.getByRole('listitem').filter({ hasText: chapter.occurrenceId });
   await row.getByText(chapter.title, { exact: true }).waitFor({ state: 'visible' });
   await row
@@ -1667,12 +1707,14 @@ nativeTest(
         await journal.run(
           'preview the saved chapter privately through the mounted Studio view',
           async () => {
+            const started = performance.now();
             await page.getByRole('button', { name: 'Preview', exact: true }).click();
             const preview = page.getByRole('region', { name: 'Private draft preview', exact: true });
             await preview.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
             await preview.getByText('Private preview · saved draft version', { exact: true }).waitFor({
               state: 'visible',
             });
+            authorTiming('preview saved revision', started);
             return {
               value: true,
               observation: 'saved-revision=' + chapterOne!.revisionId + ' preview-body-visible=true',
@@ -2300,8 +2342,10 @@ nativeTest(
               publicationId: null,
             });
             expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
+            const confirmed = performance.now();
             await confirm.click();
             await verifyActivatedBook(page);
+            const acknowledged = authorTiming('confirm to verified activation', confirmed);
             const activatedOwner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
             const release = activatedOwner.item.publicationId;
             if (!release) throw new Error('Mounted activation did not produce a current release');
@@ -2321,6 +2365,7 @@ nativeTest(
             expect(frozenContents.status).toBe(200);
             expect(frozenContents.data?.items.map(({ occurrenceId }) => occurrenceId)).toEqual([chapterOneOccurrence]);
             expect(frozenContents.data?.nextCursor).toBeNull();
+            authorTiming('activation to owner and exact guest readback', acknowledged);
             return {
               value: release,
               observation: `replacementStage=${newStageId} initialInputs=0 confirmedBeforeActivation=private activatedRelease=${release} sourceHead=${activatedOwner.item.headRevisionId} selected=${chapterOneOccurrence} languages=en,fr`,
@@ -2717,6 +2762,9 @@ nativeTest(
     let partTitle = 'Later control contents';
 
     const control = await journal.run('separate one-chapter prepublished control setup', async () => {
+      // Prior browser journeys can outlive the separate native clients' credentials.
+      // Renew those clients at control setup, before any observation or write.
+      await Promise.all([stack.authPersona('alice', 'renew'), stack.authPersona('bob', 'renew')]);
       const value = await createPrepublishedReaderControl(stack);
       return {
         value,

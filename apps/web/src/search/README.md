@@ -1,7 +1,11 @@
 # Search interface
 
 AppShell mounts one ShellSearch. On desktop its middle track centres the input independently of the sidebar.
-Below 64rem, a compact trigger opens the same input in a full-screen search surface. Scroll-driven Zone header
+The responsive shell serves its native GET field at both widths. While the client is loading a reader can
+focus it, type and submit. A nonce-bound listener tracks whether composition is in progress without storing
+text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
+composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
+field in a full-screen search surface. Scroll-driven Zone header
 replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
@@ -300,6 +304,11 @@ identity, and disposing one anonymous consumer does not cancel another.
 A focused Retry or terminal More recovers onto a still-present current action with the same label, otherwise the named
 discovery region, only for the current owner and only while the reader has not moved; unactivated loads do not take
 focus.
+
+The selected-kind chips and kind picker read released descriptions through the same
+`@rezics/definitions/bundled-display` projection. A results visit needs the display strings and their
+language tags. Loading the complete definition release and calculating a digest for those chips would
+delay every first result, including queries without kind selections.
 
 General Search owns a `#search` or `#search-filters` fragment on the current host. Its query string uses the
 installed, bounded Search grammar and leaves the host's own query and continuation intact. Legacy

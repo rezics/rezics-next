@@ -12,9 +12,22 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
 import { moderateStatement } from '../../src/semantic/moderation.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
+import readSummaries from '../../src/semantic/summaries-read.sql';
+import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
 import { createRealAccess } from './real-access.ts';
-import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import {
+  checkGrowth,
+  GROWTH_UNCERTAINTY,
+  measure,
+  openGrowthDatabase,
+  settle,
+  type GrowthDatabase,
+} from '../support/growth.ts';
+import { classifySeries } from '../support/growth-model.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { unrelatedSemanticPopulation } from './planner-fixtures.ts';
+import { seedSubjectBirths } from './support/seed-subject-births.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -237,19 +250,29 @@ beforeAll(async () => {
     });
     pageSources.push(source.id);
   }
-  await catchUp([book.id, instance.id, unreadableBook.id, unreadableInstance.id, unreadableForward.id, ...pageSources]);
+  await catchUp([
+    book.id,
+    instance.id,
+    unreadableBook.id,
+    unreadableInstance.id,
+    unreadableForward.id,
+    ...pageSources,
+    pageTarget.id,
+  ]);
   for (const id of [book.id, instance.id, unreadableForward.id])
     await access.grant({ route: routeOf(id)!, id }, 'reader', 'subject:read');
 
-  const backgroundSubjects = [32320, 32336, 32352, 32368].flatMap((route) =>
-    Array.from({ length: 2_000 }, () => ({ route, subject_id: newId(route) })),
-  );
-  await admin.query(
-    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_release)
-     SELECT route,subject_id,'schema:Book',subject_id,$2
-     FROM jsonb_to_recordset($1::jsonb) AS seed(route integer,subject_id uuid)`,
-    [JSON.stringify(backgroundSubjects), bundledDigest],
-  );
+  // Keep the same 2,000 unrelated Books per route. Each needs a real birth,
+  // revision, label and credit. Empty Subject rows left the relation tables
+  // containing only the measured page, so a scan grew with its exact prefix.
+  for (const route of targetRoutes) {
+    const { population } = unrelatedSemanticPopulation(`edition-background-${route}`, partitionOf(route));
+    await seedSubjectBirths(
+      db,
+      { ...population, rows: (point) => population.rows!({ ...point, route }) },
+      { from: 0, to: 2_000 },
+    );
+  }
 });
 
 afterAll(async () => {
@@ -312,67 +335,175 @@ test('inverse and forward relation pages return the shared display summary and o
   expect(concealed.body.relations[0]).not.toHaveProperty('date');
 });
 
-test("a relation page's summaries are bounded by partitions touched", async () => {
-  const report = await checkGrowth(db, {
-    name: "a relation page's summaries are bounded by partitions touched",
-    scales: [4, 16, 64],
-    warmups: 1,
-    repetitions: 1,
-    bounds: { rows: 'linear', blocks: 'linear', statements: 'constant' },
-    grow: async () => {},
-    operation: async (_database, scale) => {
-      let summaryStatements = 0;
-      const originalClientQueries = new Map<any, any>();
-      const originalConnectMethod = db.pool.connect;
-      const originalConnect = originalConnectMethod.bind(db.pool) as (...args: any[]) => any;
-      db.pool.connect = ((callback?: (...args: any[]) => void) => {
-        const instrument = (client: any) => {
-          if (originalClientQueries.has(client)) return client;
-          originalClientQueries.set(client, client.query);
-          const originalQuery = client.query.bind(client);
-          client.query = ((query: any, ...args: any[]) => {
-            const text = typeof query === 'string' ? query : query?.text;
-            if (typeof text === 'string' && text.includes('original uuid')) summaryStatements++;
-            return originalQuery(query, ...args);
-          }) as typeof client.query;
-          return client;
-        };
-        if (callback) {
-          return originalConnect((error: unknown, client: any, release: (...args: any[]) => void) => {
-            callback(error, client ? instrument(client) : client, release);
-          });
-        }
-        return originalConnect().then(instrument);
-      }) as typeof db.pool.connect;
-      try {
-        const page = await listSubjectLinks(db.pool, ring, {
-          routeKey: new Uint8Array(32).fill(97),
-          subject: pageTarget.id,
-          property: 'schema:exampleOfWork',
-          limit: scale,
-          release: bundledRelease,
-          authorize: async () => true,
-          authorizeSummary: async () => true,
-          seen: [],
-          caughtUp: true,
-        });
-        expect(page.links).toHaveLength(scale);
-        expect(summaryStatements).toBe(4);
-      } finally {
-        db.pool.connect = originalConnectMethod;
-        for (const [client, query] of originalClientQueries) client.query = query;
-      }
-    },
+test('visitors open a work, compare its editions and keep the same evidence on a wider page', async () => {
+  const publicReader = createKernel({
+    pool: db.pool,
+    receiptKeys: testReceiptKeys(),
+    routeKey: new Uint8Array(32).fill(97),
+    tokens: ring,
   });
-  console.info(
-    'Relation summary growth median costs:',
-    report.samples.map(({ scale, cost }) => ({
-      scale,
-      rows: cost.rows,
-      blocks: cost.blocks,
-      statements: cost.statements,
-    })),
+  const observer = observeSql(db.pool);
+  const path = `/v1/subjects/${pageTarget.id}`;
+  async function open(suffix: string) {
+    const response = await publicReader.handle(
+      new Request(`https://kernel.test${path}${suffix}`, { headers: { 'accept-language': 'en' } }),
+    );
+    const body = (await response.json()) as Record<string, any>;
+    expect(response.status, JSON.stringify(body)).toBe(200);
+    return body;
+  }
+  const offered = 12;
+  const order = new Map<number, string[]>();
+  try {
+    for (const limit of [4, 16, 20, 21, 64]) {
+      const samples: number[][] = [];
+      let started = 0;
+      try {
+        while (started < offered) {
+          started++;
+          const offset = observer.records.length;
+          const start = performance.now();
+          const direct = await open('');
+          const opened = performance.now();
+          const first = observer.records.length;
+          const page = await open(`/links?property=schema%3AexampleOfWork&limit=${limit}`);
+          const end = performance.now();
+          expect(direct.subject.id).toBe(pageTarget.id);
+          const ids = page.links.map(({ subject }: { subject: string }) => subject) as string[];
+          expect(new Set(ids).size).toBe(limit);
+          expect(ids.every((id) => pageSources.includes(id))).toBe(true);
+          for (const [count, prefix] of order) expect(ids.slice(0, count)).toEqual(prefix);
+          order.set(limit, ids);
+          if (limit <= 20) {
+            expect(page.workReleaseCards.state).toBe('available');
+            expect(page.workReleaseCards.cards.map((card: any) => card.subject)).toEqual(ids);
+            for (const [index, card] of page.workReleaseCards.cards.entries()) {
+              expect(card.membership).toEqual(page.links[index].assertion);
+              expect(card.summary).toEqual(page.links[index].summary);
+              expect(card.fields['schema:inLanguage']).toEqual({ state: 'missing' });
+            }
+          } else expect(page.workReleaseCards).toEqual({ state: 'unavailable' });
+          samples.push([opened - start, first - offset, end - opened, observer.records.length - first]);
+        }
+      } finally {
+        console.info(
+          'character-editions',
+          JSON.stringify({
+            limit,
+            offered,
+            started,
+            failed: started - samples.length,
+            unissued: offered - started,
+            samples,
+          }),
+        );
+      }
+    }
+  } finally {
+    await observer.close();
+  }
+}, 60_000);
+
+const bounds = { rows: 'linear', blocks: 'linear', statements: 'constant' } as const;
+
+async function relationPage(scale: number, withCards: boolean) {
+  const observer = observeSql(db.pool);
+  try {
+    const page = await listSubjectLinks(db.pool, ring, {
+      routeKey: new Uint8Array(32).fill(97),
+      subject: pageTarget.id,
+      property: withCards ? 'schema:exampleOfWork' : null,
+      limit: scale,
+      includeLabels: true,
+      release: bundledRelease,
+      authorize: async () => true,
+      authorizeSummary: async () => true,
+      seen: [],
+      caughtUp: true,
+    });
+    expect(page.links).toHaveLength(scale);
+    for (const row of page.links) {
+      expect(row.property).toBe('schema:exampleOfWork');
+      expect(row.summary?.id).toBe(row.subject);
+      expect(pageSources).toContain(row.subject);
+    }
+    if (withCards) {
+      expect(page.workReleaseCards?.state).toBe(scale <= 20 ? 'available' : 'unavailable');
+      if (page.workReleaseCards?.state === 'available')
+        expect(page.workReleaseCards.cards.map((card) => card.subject)).toEqual(page.links.map((row) => row.subject));
+    } else expect(page.workReleaseCards).toBeUndefined();
+    expect(
+      observer.records.filter(
+        ({ statement }) =>
+          statement === readSummaries['~standard'].query.text ||
+          statement === readRequestedSummaries['~standard'].query.text,
+      ),
+    ).toHaveLength(1);
+  } finally {
+    await observer.close();
+  }
+}
+
+// The unfiltered list returns the same edition holders and their labels at
+// every width. The comparison route adds fields only for limits through 20.
+for (const { name, withCards, scales } of [
+  { name: "a relation page's summaries are bounded by partitions touched", withCards: false, scales: [4, 16, 64] },
+  { name: 'available edition comparisons use one batch across holder homes', withCards: true, scales: [1, 4, 16] },
+] as const) {
+  test(name, async () => {
+    const report = await checkGrowth(db, {
+      name,
+      scales,
+      warmups: 1,
+      repetitions: 1,
+      bounds,
+      grow: async () => {},
+      operation: async (_database, scale) => relationPage(scale, withCards),
+    });
+    console.info(
+      'character-comparison',
+      JSON.stringify({
+        name,
+        samples: report.samples.map(({ scale, cost: { rows, blocks, statements } }) => ({
+          scale,
+          rows,
+          blocks,
+          statements,
+        })),
+        outcomes: Object.fromEntries(
+          (['rows', 'blocks', 'statements'] as const).map((metric) => [metric, report.verdicts[metric].outcome]),
+        ),
+      }),
+    );
+    expect(report.samples.map((sample) => sample.scale)).toEqual(scales);
+    expect(new Set(pageSources.map((id) => partitionOf(routeOf(id)!))).size).toBe(4);
+  });
+}
+
+test('retain the mixed 4/16/64 response costs and both sides of the card boundary', async () => {
+  const samples: { scale: number; rows: number; blocks: number; statements: number }[] = [];
+  for (const scale of [4, 16, 20, 21, 64]) {
+    await settle(db, { analyze: true });
+    await relationPage(scale, true);
+    const {
+      cost: { rows, blocks, statements },
+    } = await measure(db, () => relationPage(scale, true));
+    samples.push({ scale, rows, blocks, statements });
+  }
+  const mixed = samples.filter(({ scale }) => [4, 16, 64].includes(scale));
+  const outcomes = Object.fromEntries(
+    (['rows', 'blocks', 'statements'] as const).map((metric) => {
+      const { absolute, relative } = GROWTH_UNCERTAINTY[metric];
+      const points = mixed.map((row) => ({
+        scale: row.scale,
+        repetitions: [row[metric]],
+        uncertainty: Math.max(absolute, relative * row[metric]),
+      }));
+      return [metric, classifySeries(points, bounds[metric]).outcome];
+    }),
   );
-  expect(report.samples.map((sample) => sample.scale)).toEqual([4, 16, 64]);
-  expect(new Set(pageSources.map((id) => partitionOf(routeOf(id)!))).size).toBe(4);
+  console.info('character-comparison', JSON.stringify({ name: 'mixed 4/16/64', samples, outcomes }));
+  expect(outcomes.statements).toBe('compatible');
+  expect(samples[2]!.statements).toBe(samples[0]!.statements);
+  expect(samples[3]!.statements).toBe(samples[4]!.statements);
 });

@@ -9,6 +9,7 @@ import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private-reader-origin';
 import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
 import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
+import { catalogueReportFilter } from './catalogue-reports-address';
 
 export const CATALOGUE_REPORTS_LIMIT = 50;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -17,10 +18,6 @@ const inspectionStates = new Set(['available', 'taken-down', 'erased', 'withheld
 
 export type CatalogueReportKind = 'subject' | 'account' | 'manuscript';
 type CatalogueReportFilter = Exclude<CatalogueReportKind, 'subject'>;
-
-export function catalogueReportFilter(kind: unknown): { targetKind?: CatalogueReportFilter } {
-  return kind === 'account' || kind === 'manuscript' ? { targetKind: kind } : {};
-}
 
 export type CatalogueManuscriptInspection = {
   available: boolean;

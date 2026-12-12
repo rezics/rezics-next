@@ -1243,10 +1243,10 @@ If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
 the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
 
-On `/studio`, the installed TanStack browser history (`@tanstack/history` 1.162.5) notifies Router subscribers when
-`window.history.replaceState` changes the address. Studio reads the updated `stageId` from route search. When the
-mounted visit writes its own locator, it keeps the reviewed Start command long enough to receive the original reply
-or retry that exact command and key. Leaving the entry, reloading, switching stages or replacing the admitted Book
+On `/studio`, a direct `window.history.replaceState` notifies Router subscribers and can start a progress read
+before Start reaches the server. The mounted visit writes its own `stageId` through the in-page history owner.
+The URL and live browser history both receive the locator. The same entry retains its navigation key, reviewed
+command and exact retry key while waiting for the original reply. Leaving the entry, reloading, switching stages or replacing the admitted Book
 or session retires the visit and its pending command. A visit entered with a stage locator reads native progress
 under current admission. Activation remains a separate outcome.
 

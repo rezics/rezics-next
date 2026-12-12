@@ -371,17 +371,18 @@ export async function createListPresentationFixture(options: { poolMax?: number;
     erase: () => deletePersona({ version: 1, pool, auth }, personas.editor),
     maximumHeldBackends: () => maximum,
     close: async () => {
-      try {
-        await auth.close();
-      } finally {
-        if (!options.db) {
-          try {
-            await db.close();
-          } finally {
-            await isolated!.close();
-          }
+      if (!isolated) return auth.close();
+      // Capturing Auth work can open a related admin pool. Stop its workers,
+      // then release every owned pool before either database is dropped.
+      const failures: unknown[] = [];
+      for (const close of [auth.stop, db.close, () => auth.database.close(), isolated.close]) {
+        try {
+          await close();
+        } catch (error) {
+          failures.push(error);
         }
       }
+      if (failures.length) throw new AggregateError(failures, 'Native list fixture cleanup failed');
     },
   };
 }

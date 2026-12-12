@@ -852,6 +852,12 @@ without selecting chapter bodies; concealed targets return only unavailable meta
 owner's saved address. The selected historical publication remains usable after later chapter moves or current TOC
 withdrawal, and opening the checkpoint still uses exact resolution to fetch bytes under current Access.
 
+For an ordinary exact chapter, the first Post disclosure checks the selected revision and digest before
+reading a single body. After verifying the canonical bytes, the reader closes the original Post observation
+with a fresh metadata projection. A changed epoch, chain, author, licence, grant or publication withholds
+the document. The independently issued Book-only disclosure remains scoped to its selected revision.
+Metadata pages and checkpoint lists never opt into the body projection.
+
 Resolution returns the selected occurrence and a nullable `document`. Available chapters deliver `encoding=base64`,
 the canonical UTF-8 Document bytes as `canonicalBytes`, lowercase `sha256`, source `authorId` and `licence`.
 Base64 decodes to the exact canonical snapshot covered by that digest, including stable block IDs. The native 2 MiB body bound applies. Parts

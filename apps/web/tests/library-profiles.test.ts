@@ -1,3 +1,5 @@
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
 import { expect, mock, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { Release } from '../src/subject/definitions.ts';
@@ -7,6 +9,7 @@ import {
   libraryCopyStatusLabel,
   libraryProfile,
   libraryStateLabel,
+  localizedLibraryLabel,
   libraryStateRole,
   libraryUnitLabel,
 } from '../src/library/profiles.ts';
@@ -337,5 +340,21 @@ test('resolving profiles for one hundred subjects of five types reads the active
     expect(reads).toEqual({ active: 1, release: 1 });
   } finally {
     server.stop(true);
+  }
+});
+
+test('Home state labels preserve the full catalogue across types, language fallbacks and unknown states', () => {
+  const ids = new Set(
+    Object.values(bundledRelease.libraryProfiles ?? {}).flatMap((profile) =>
+      (profile.entryStateSet?.states ?? []).map((state) => state.id),
+    ),
+  );
+  for (const type of [...Object.keys(bundledRelease.types), 'toString', 'unknown']) {
+    for (const state of [...ids, '__proto__', 'unknown']) {
+      const labels = bundledLibraryStateLabels(type, state);
+      for (const locale of ['en', 'fr', 'de', 'es', 'ja', 'ko', 'zh-Hant', 'zh-Hans', 'ja-JP', 'it']) {
+        expect(localizedLibraryLabel(labels, locale)).toEqual(libraryStateLabel(bundledRelease, type, state, locale));
+      }
+    }
   }
 });

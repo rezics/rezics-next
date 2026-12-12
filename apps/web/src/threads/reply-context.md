@@ -52,6 +52,9 @@ addresses and unrelated threads do not. A linear functional-graph pass rejects e
 parents and cycles longer than the display bound. Withheld or erased rows terminate ancestry without exposing body
 or author details. A missing parent ends the supplied path, never establishes a root.
 
+The exact off-page destination is a native anchor. It carries the parent ID in both the reading-page request and
+the post fragment, independently of the optional preview. Opening the preview never replaces that anchor.
+
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
 The index uses O(N) time and space; bounded paths, related-row lists and total rendering use O(8N). Counts always mean
 related replies on this page within that bound, never global reply totals or complete descendants. Native page caps

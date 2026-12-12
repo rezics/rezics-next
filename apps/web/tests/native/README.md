@@ -13,6 +13,38 @@ the Web host runner does not supply that scope. The W17 suite uses a shared owne
 case uses a case-level owner. [W17 example](./first-public-personal.host.test.ts) ·
 [Public identity example](./native-agent-identity.host.test.ts) · [Lifecycle](./lifecycle.ts)
 
+## Production Search, shared knowledge and discussion journeys
+
+Use the [Web host lane](../../../../docs/development/verification.md#check-placement) with
+`NATIVE_WEB_BUNDLED_CLIENT=prebuild`. Keep the same Worker, generated messages, native admission, selected
+reader and browser network profile for each comparison. These two suites own separate native lifecycles.
+
+- [Search startup](./search-startup.host.test.ts) exercises one real click or tap and Traditional Chinese
+  composition before hydration on desktop and phone. `NATIVE_WEB_STARTUP_MATRIX=1` adds Home and Books,
+  cold and repeat visits, existing member sign-in, ready inputs and English Enter. Each visit must reach the
+  exact seeded result and return to its host. The passive script graph, uncompressed navigation and loopback
+  gzip comparison remain separate. `NATIVE_WEB_STARTUP_REPLAY=1` adds eight warm Home desktop guest replays
+  and eight guest composition attempts over gzip, grouped independently. Tap-to-result includes the deliberate
+  hold through hydration for the composition cases. `NATIVE_WEB_REGISTRATION_MATRIX=1` then registers another native reader, probing
+  the original guest and member queries every ten seconds until three consecutive paired successes or the
+  bounded deadline. Both switches extend the matrix.
+- [Linked reading](./linked-reading.host.test.ts) creates a cited public Character and related work before a
+  Realm adopts the existing identity. It follows the citation, appearances, work and cast into a related
+  discussion. It checks an exact reply, earlier parent, adjacent page and Back, then a member's set, change
+  and clear operations on a fresh post. Following uses an actual Realm subscription and worker delivery.
+  It checks two distinct windows before opening a thread, voting, returning to the refreshed card and
+  verifying selection, viewport and keyboard focus. A second Realm then adopts the same Character
+  with an independent Context. Visitors and members open both selections, re-open the first after
+  withdrawal, verify the labelled Global fallback and check the remaining Realm and Global URL.
+  `NATIVE_WEB_CONTENT_MATRIX=1` crosses desktop and phone with guest and member, adds repeat visits and
+  compares equal windows with zero or 60 intervening posts between parent and reply. For a focused check
+  of the Character branch across all four readers, set `NATIVE_WEB_CHARACTER_MATRIX=1` alone. A full
+  content matrix always includes the discussion windows, votes and Following.
+
+Count each planned step, including failed visits and the steps they prevented. A typed draft, submitted
+query, current result and return are distinct outcomes. Keep local vote feedback, HTTP completion and
+private readback separate. Public count convergence requires the native relay evidence.
+
 ## 18C public Profile Collection withdrawal
 
 The standalone 18C case signs in the owner once and reuses that Auth journey page for Settings. It retires

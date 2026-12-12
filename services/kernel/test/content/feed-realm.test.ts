@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
 import { createFeedActivityStore, feedRoute } from '../../src/content/feed-activity.ts';
+import threads from '../../src/content/read-chain-batch.sql';
+import counts from '../../src/content/reaction-count-page.sql';
+import slots from '../../src/content/reaction-viewer.sql';
+import { exerciseDiscussionPressure } from './support/discussion-pressure.ts';
+import { observeSql } from './support/sql-observer.ts';
+import { deliverThread } from './support/feed-delivery.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
 test('Realm-selected Following retains native membership, kind conjunction, sparse positions and current disclosure', async () => {
@@ -13,11 +19,6 @@ test('Realm-selected Following retains native membership, kind conjunction, spar
       });
     const selected = await world.createRealmTarget('Selected Realm', 'public');
     const unrelated = await world.createRealmTarget('Unrelated Realm', 'public');
-    const store = createFeedActivityStore({
-      clock: () => new Date(),
-      pool: world.system.database.pool,
-      tokens: world.system.tokenKeys,
-    });
     const realms: string[] = [];
     // Retain references to actual committed source events. Delivery uses the native
     // inbox writer; no replacement reader, summary or membership verdict is supplied.
@@ -27,46 +28,7 @@ test('Realm-selected Following retains native membership, kind conjunction, spar
       const realmId = target.realmId;
       realms.push(realmId);
       await world.command('PUT', `/v1/follows/${realmId}`, undefined, { bearer: world.other.bearer });
-      const {
-        rows: [event],
-      } = await world.system.database.pool.query<{
-        partition_no: number;
-        epoch: number;
-        position: string;
-        event_seq: number;
-        data: { activityAt: string };
-      }>(
-        `SELECT partition_no,epoch,position::text,event_seq,data FROM core.outbox
-          WHERE type='com.rezics.content.thread.created.v1' AND data->>'threadId'=$1`,
-        [target.threadId],
-      );
-      if (!event) throw new Error('Native thread creation event missing');
-      const reasonTarget = { type: 'realm' as const, id: realmId };
-      await store.applyFollowingActivity(
-        {
-          accountId: world.other.accountId,
-          reasonTarget,
-          activity: {
-            id: `${event.partition_no}.${event.epoch}.${event.position}.${event.event_seq}:realm:${realmId}`,
-            source: {
-              partition: event.partition_no,
-              epoch: event.epoch,
-              position: event.position,
-              eventIndex: event.event_seq,
-            },
-            occurredAt: event.data.activityAt,
-            target: reasonTarget,
-            object: {
-              owner: 'content',
-              kind: 'thread',
-              route: feedRoute(target.threadId),
-              id: target.threadId,
-              threadId: target.threadId,
-            },
-          },
-        },
-        Date.now() + 30_000,
-      );
+      await deliverThread(world, realmId, target.threadId);
     }
     const query = new URLSearchParams({ stream: 'following', realmId: realms[0]!, kind: 'thread', limit: '1' });
     const page = async (parameters = query) => {
@@ -205,3 +167,164 @@ test('Realm-selected Following stops disclosing a withdrawn Book before inbox cl
     await world.system.close();
   }
 }, 180_000);
+
+// The two pages separate a busy Realm from a tail that crosses Library's three-target bound.
+test('Following checks each shared Realm again after enrichment and retries failed votes at the same cursor', async () => {
+  const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
+  const { pool } = world.system.database;
+  const { bearer } = world.other;
+  const reader = (cursor?: string) => {
+    const query = new URLSearchParams({ stream: 'following', kind: 'thread', limit: '20' });
+    if (cursor) query.set('cursor', cursor);
+    return world.call('GET', `/v1/feedItems?${query}`, { bearer });
+  };
+  const page = (result: Awaited<ReturnType<typeof reader>>) => {
+    expect(result.response.status, result.text).toBe(200);
+    expect(result.response.headers.get('cache-control')).toBe('private, no-store');
+    return result.value as FeedPage;
+  };
+  try {
+    await world.command('POST', '/v1/platform/exposure/personal_library:open', undefined, {
+      bearer: world.governance.bearer,
+      expectedStatus: 200,
+    });
+    const busy = world.mainTarget;
+    const tail = [busy];
+    for (let i = 1; i < 4; i++) tail.push(await world.createRealmTarget(`Other Realm ${i}`, 'public'));
+    for (const { realmId, threadId } of tail) {
+      await world.command('PUT', `/v1/follows/${realmId}`, undefined, { bearer });
+      await deliverThread(world, realmId, threadId);
+    }
+    const latest: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const { threadId } = await world.createThread(busy.boardId, `Busy Realm thread ${i}`);
+      await deliverThread(world, busy.realmId, threadId);
+      latest.unshift(threadId);
+    }
+    const older = tail.map(({ threadId }) => threadId).reverse();
+    const verify = (result: FeedPage, ids: string[]) => {
+      expect(result.sources.following).toBe('ready');
+      expect(result.feedItems.map(({ key }) => key.id)).toEqual(ids);
+      for (const item of result.feedItems) {
+        expect(item.summary).toMatchObject({
+          reactionTarget: { targetId: item.key.id },
+          reactions: {},
+          viewerReaction: null,
+        });
+      }
+    };
+    const profiled = process.env.REZICS_DISCUSSION_TIMING === '1';
+    const inspect = async (ids: string[], expectedChecks: number, cursor?: string) => {
+      const trace = observeSql(pool);
+      try {
+        const result = page(await reader(cursor));
+        verify(result, ids);
+        const checks = trace.records.filter(({ statement }) =>
+          statement.includes('SELECT target_id,target_type,state,reason FROM library.follow '),
+        );
+        // One admission, then three independent observations of all exact Realm keys.
+        expect(checks).toHaveLength(expectedChecks);
+        if (profiled)
+          console.info(
+            'following-sql',
+            JSON.stringify({ cards: ids.length, statements: trace.records.length, support: checks.length }),
+          );
+        return result;
+      } finally {
+        await trace.close();
+      }
+    };
+    const first = await inspect(latest, 4);
+    expect(first.next).toBeString();
+    expect((await inspect(older, 4, first.next!)).next).toBeNull();
+    if (profiled) {
+      const samples = [];
+      for (let i = 0; i < 24; i++) {
+        let cursor: string | undefined;
+        for (const ids of [latest, older]) {
+          const startCpu = process.cpuUsage();
+          const start = performance.now();
+          const result = await reader(cursor);
+          const ms = performance.now() - start;
+          const cpu = process.cpuUsage(startCpu);
+          const current = page(result);
+          verify(current, ids);
+          samples.push({
+            cards: ids.length,
+            ms,
+            cpuMs: (cpu.user + cpu.system) / 1000,
+            bytes: Buffer.byteLength(result.text),
+          });
+          cursor = current.next ?? undefined;
+        }
+      }
+      console.info('following-samples', JSON.stringify(samples));
+      await exerciseDiscussionPressure(world, latest, reader);
+    }
+
+    // Failure in either native reaction dependency must permit retry at the original page.
+    const failures = [];
+    for (const [component, statement] of [
+      ['counts', counts.sql],
+      ['viewer', slots.sql],
+    ] as const) {
+      const trace = observeSql(pool);
+      try {
+        trace.armFault({
+          match: { statement },
+          boundary: 'before',
+          error: new Error('Reaction dependency unavailable'),
+        });
+        const start = performance.now();
+        const result = await reader(first.next!);
+        failures.push({ operation: component, ms: performance.now() - start, status: result.response.status });
+        const missing = page(result);
+        expect(missing.sources.following).toBe('unavailable');
+        expect(missing.feedItems).toEqual([]);
+        expect(missing).not.toHaveProperty('reactionsAsOf');
+      } finally {
+        await trace.close();
+      }
+      const start = performance.now();
+      const result = await reader(first.next!);
+      failures.push({ operation: component + '-retry', ms: performance.now() - start, status: result.response.status });
+      verify(page(result), older);
+    }
+    if (profiled) console.info('fault-samples', JSON.stringify(failures));
+
+    // A follow is withdrawn after the initial checks. No cached answer can authorize a second disclosure.
+    const trace = observeSql(pool);
+    const hold = trace.hold({ statement: counts.sql }, 'after');
+    const pending = reader();
+    try {
+      await Promise.race([
+        hold.entered,
+        pending.then(() => {
+          throw new Error('Read did not reach reaction enrichment');
+        }),
+      ]);
+      await world.command('DELETE', `/v1/follows/${busy.realmId}`, undefined, { bearer, expectedStatus: 200 });
+    } finally {
+      hold.release();
+      await trace.close();
+    }
+    const withdrawn = page(await pending);
+    expect(withdrawn.sources.following).toBe('ready');
+    expect(withdrawn.feedItems).toEqual([]);
+    const stale = observeSql(pool);
+    try {
+      const empty = page(await reader());
+      verify(empty, []);
+      expect(empty.next).toBeString();
+      expect(stale.records.some(({ statement }) => statement === threads.sql)).toBe(false);
+    } finally {
+      await stale.close();
+    }
+    verify(
+      page(await reader(first.next!)),
+      older.filter((id) => id !== busy.threadId),
+    );
+  } finally {
+    await world.system.close();
+  }
+}, 240_000);

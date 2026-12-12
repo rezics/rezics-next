@@ -11,6 +11,7 @@ import { noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
+import { handleRoute } from './handle-route.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
 const basis = {
@@ -222,6 +223,31 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
       wake();
     }
   };
+  // A successful registration changes two native populations. Both intents
+  // already exist before relay admission. Coalesce each committed anchor in
+  // the service queue, retaining its ordinary sweep after a missed wakeup.
+  context.addNativeEffects?.([
+    {
+      name: 'account_discovery_registration',
+      delivery: 'native',
+      types: [
+        'com.rezics.access.actor-pending.v1',
+        'com.rezics.access.actor-activated.v1',
+        'com.rezics.access.handle-reserved.v1',
+        'com.rezics.access.handle-claimed.v1',
+        'com.rezics.access.registration-handle-released.v1',
+      ],
+      async admit(_client, event) {
+        const data = event.data as { accountId: string; handle?: string };
+        if (data.handle === undefined) {
+          wakeHome(event);
+          return;
+        }
+        wakeups.add(partitionOf(handleRoute(data.handle)));
+        wake();
+      },
+    },
+  ]);
   context.addEffects([
     {
       name: 'account_discovery_redrive',

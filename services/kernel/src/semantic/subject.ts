@@ -12,7 +12,12 @@ import {
   publicState,
   retainSubjectPageSource,
 } from './subject-page-publication-store.ts';
-import { subjectPageFacts, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
+import {
+  subjectPageFacts,
+  recordSubjectPageDiff,
+  invalidateSubjectPage,
+  publishInitialBookFacts,
+} from './subject-page-publication-native.ts';
 import { disclosureAccount, keepStatementPrivate } from './statement-disclosure.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
@@ -436,7 +441,19 @@ async function writeSubjectNative(
     });
   }
   await finishFollowsReservation?.();
-  await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
+  // Keep the ordinary staged, private, imported and document paths. A single
+  // bounded Page read can cover every target and candidate of this birth.
+  const initialBook =
+    ordinaryBookBirth &&
+    initializesAuthorship &&
+    !options.routeKey &&
+    !finishFollowsReservation &&
+    subjectInput.source === null &&
+    !privateAccounts.size &&
+    events.length === 1 &&
+    facts.length <= BATCH_LIMIT &&
+    facts.some((fact) => fact.kind === 'statement');
+  if (!initialBook) await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
   const changes = linkChanges(
     [],
     facts.filter((fact) => !privateAccounts.has(fact.statement_id!)),
@@ -448,6 +465,10 @@ async function writeSubjectNative(
     },
   );
   events.push(...linkChangeEvents(subjectId, 1, 0, changes));
+  if (initialBook) {
+    await publishInitialBookFacts(tx, subjectId, facts, options.release.release, sourceSet, events);
+    return result();
+  }
   if (options.source && 'source' in options.source && options.routeKey)
     await retainSubjectPageSource(tx, {
       subject: { route, id: subjectId },
