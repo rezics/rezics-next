@@ -129,10 +129,12 @@ export type Launcher = LauncherApi & {
     control?: ModrinthPackInstallControl,
   ): Promise<ModrinthPackPreview>;
   visualNovelInstallations(): Promise<VisualNovelInstallation[]>;
+  backupReviewedVisualNovel(id: string, revision: string, signal: AbortSignal): Promise<Snapshot>;
   editVisualNovelSettings(
     instanceId: string,
     patch: VisualNovelSettingsPatch,
     revision: string,
+    signal?: AbortSignal,
   ): Promise<VisualNovelSettingsResult>;
   previewCatalogInstall(ref: ReleaseRef, instanceId?: string, signal?: AbortSignal): Promise<CatalogInstallPreview>;
   installReviewedCatalogPackage(ref: ReleaseRef, review: CatalogInstallReview, instanceId?: string): Promise<void>;
@@ -376,6 +378,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     id: string,
     patch: VisualNovelSettingsPatch,
     expectedRevision?: string,
+    signal?: AbortSignal,
   ): Promise<VisualNovelSettingsResult> {
     return locks.run(instanceLock(id), async () => {
       closed(id);
@@ -392,7 +395,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
         next.workingDirectory !== instance.workingDirectory ||
         next.saveDirectory !== instance.saveDirectory ||
         next.renpySaveName !== instance.renpySaveName;
-      const persist = () => instances.write(next);
+      const persist = () => {
+        signal?.throwIfAborted();
+        return instances.write(next);
+      };
       const saved = changesSaveRoots
         ? await withSaveFolders(savesFor(instance), instance, true, persist)
         : await persist();
@@ -1662,6 +1668,18 @@ export function createLauncher(options: LauncherOptions): Launcher {
             signal,
             options.linuxRenameDirectory,
           );
+        },
+        true,
+      ),
+    backupReviewedVisualNovel: (id, revision, signal) =>
+      withSaves(
+        id,
+        (saves, roots, instance) => {
+          signal.throwIfAborted();
+          if (instance.kind !== 'visual-novel' || visualNovelSettingsRevision(instance) !== revision) {
+            throw new Error('Review the new installation settings before backing up.');
+          }
+          return saves.create(roots, undefined, 'Reviewed agent backup', undefined, signal);
         },
         true,
       ),

@@ -242,7 +242,7 @@ export class GameLibraryStore {
     return current;
   }
 
-  private async snapshot(change?: unknown): Promise<GameLibrary> {
+  private async snapshot(change?: unknown, signal?: AbortSignal): Promise<GameLibrary> {
     const [records, state] = await Promise.all([
       this.instances.activeRecords(),
       this.workbench.list().catch(() => undefined),
@@ -262,6 +262,7 @@ export class GameLibraryStore {
         throw new Error('The library changed. Review your selection and try again.');
       apply(data, parsed.output, records, providers);
       checkSize(data);
+      signal?.throwIfAborted();
       await writeJson(this.path, data);
     }
     return {
@@ -277,9 +278,9 @@ export class GameLibraryStore {
     return this.lane.run('library', () => this.snapshot());
   }
 
-  edit(change: unknown) {
+  edit(change: unknown, signal?: AbortSignal) {
     if (change === undefined) throw new Error('Choose a library change.');
-    return this.lane.run('library', () => this.snapshot(change));
+    return this.lane.run('library', () => this.snapshot(change, signal));
   }
 
   recordLaunch(id: string, started: number) {

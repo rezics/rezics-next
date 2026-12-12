@@ -135,3 +135,29 @@ Inspect `change`, the proposed mod list and any `before` and `after` text. Pass 
 the returned `revision` to `apply-extension-mod`. Re-read after changes from another program. A loader
 configuration can contain personal data. Never include it in an extension release or transmit it to
 an external agent without reviewing the content first.
+
+## Player-reviewed agent commands
+
+Start with the [visual novel walkthrough](agent-sdk.md#review-a-visual-novel-with-a-local-agent).
+Use `--commands` to discover installed operations. These four commands use the running desktop's
+authenticated automation connection. The separate `agent-mcp` command takes no argument and serves
+only their MCP equivalents. Use `tools/list` for the installed schemas.
+
+| CLI | MCP tool | Request and result |
+| --- | --- | --- |
+| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns installed plan operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `subjectIds` and `available` actions. |
+| `agent-plan` | `agent_plan` | `{"offerId":"…","subjectId":"…","favorite":true,"backup":true,"library":false}`. One offered Subject plus explicit booleans. Returns a plan ID and receipt. The same proposal returns the same plan. A different proposal needs another offer. |
+| `agent-status` | `agent_status` | `{"planId":"…"}`. Returns the plan state, ordered actions, completed steps and, when applicable, the current or blocked step in `stoppedAt`. |
+| `agent-apply` | `agent_apply` | `{"planId":"…"}`. Only an approved plan can start. A concurrent or repeated call returns progress or the previous outcome. |
+
+`desktop-required` means to open Agent review in the connected desktop. `offer-required` means
+the player must select an installation and share matches. `review` and `blocked` require a desktop
+decision. Only `approved` can transition to `running`. Check for `done` before reporting success.
+A `stale`, `expired`, `unknown` or `withdrawn` plan cannot run. Invalid proposals and unauthorized
+options return `unavailable`. Do not infer success from an exit code alone.
+
+The plan checks the current public Subject and the selected installation's settings revision.
+It applies the link through the VN settings lock, checks the collection revision for Favorites,
+and checks the installation again inside the save lock for a local backup. The final optional
+Library step uses the desktop's Kernel client with a create-only request. The desktop never accepts
+a credential, endpoint, script, command name, path or arbitrary action list from a plan.
