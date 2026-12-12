@@ -12,7 +12,7 @@ import {
 import { CoverCard, CoverGrid } from '../src/components/cover-card.tsx';
 import { ShelfListRow } from '@rezics/ui/shelf-list';
 import { ShelfTable } from '@rezics/ui/shelf-table';
-import { MemberListRow, MemberReadingItem } from '../src/components/list-presentation.tsx';
+import { MemberListRow } from '../src/components/list-presentation.tsx';
 import { ratioValue } from '../src/components/cover-model.ts';
 
 test('Card density bounds the effective frame while standalone and hero covers keep their sizes', () => {
@@ -133,29 +133,4 @@ test('Shelf adapters leave explicit and configured cover geometry to Cover for i
       }
     }
   }
-});
-
-test('Collection reading rows keep wrapped identity and Inspect in measured flow', () => {
-  const title = 'A supplied long title '.repeat(16);
-  const html = renderToStaticMarkup(
-    <ul>
-      <MemberReadingItem
-        layout="list"
-        occurrenceLabel="Supplied occurrence"
-        detailId="supplied-detail"
-        expanded={false}
-        href="/supplied"
-        title={title}
-        position="One of the supplied occurrences"
-        inspectLabel="Inspect supplied occurrence"
-        onInspect={() => {}}
-        metadata={<p>A supplied summary that remains bounded to four lines.</p>}
-      />
-    </ul>,
-  );
-  expect(html).toContain(title);
-  expect(html).toContain('Inspect supplied occurrence');
-  expect(html).toContain('line-clamp-4');
-  expect(html).not.toContain('max-h-48');
-  expect(html).not.toContain('overflow-y-auto');
 });

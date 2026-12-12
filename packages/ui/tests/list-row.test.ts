@@ -34,7 +34,7 @@ test('shelf selection, reading links and actions retain their own targets on des
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: script });
       const activate = (target: Locator) => (touch ? target.tap() : target.click());
-      const row = page.getByRole('listitem');
+      const row = page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select The Lake' }) });
       const title = row.getByRole('link', { name: 'The Lake' });
       const selected = row.getByRole('checkbox', { name: 'Select The Lake' });
       await title.waitFor();
@@ -104,6 +104,28 @@ test('shelf selection, reading links and actions retain their own targets on des
       await activate(card.getByRole('button', { name: 'Restart' }));
       expect(new URL(page.url()).hash).toBe('#series');
       expect(await row.getByRole('progressbar', { name: 'Chapter 1' }).getAttribute('aria-valuenow')).toBe('25');
+      const related = page.getByRole('list', { name: 'Related works' });
+      const reveal = related.getByRole('button', { name: 'Show cover' });
+      const film = related.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Film adaptation' }) });
+      const poster = film.locator('[data-slot="cover"]');
+      expect((await poster.boundingBox())!.width).toBe(width === 390 ? 128 : 192);
+      expect(await poster.locator('img').count()).toBe(0);
+      expect((await reveal.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      await activate(reveal);
+      await poster.locator('img').waitFor();
+      expect(new URL(page.url()).hash).toBe('#series');
+
+      const item = related.getByRole('listitem', { name: 'Translation, item 2' });
+      const portrait = item.locator('[data-slot="cover"]');
+      expect((await portrait.boundingBox())!.width).toBe(width === 390 ? 72 : 96);
+      const text = item.locator('[data-content-item-slot="metadata"]');
+      const lines = await text.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+      expect(lines).toBeCloseTo(4, 1);
+      expect(await item.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      const inspect = item.getByRole('button', { name: 'Inspect: Translation, item 2' });
+      await activate(inspect);
+      await item.getByText('Translator notes').waitFor();
+      expect(new URL(page.url()).hash).toBe('#series');
       await page.close();
     }
   } finally {

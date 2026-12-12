@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CoverCard, CoverGrid } from '../../src/components/cover-card.tsx';
+import { MemberListRow, MemberReadingItem } from '../../src/components/list-presentation.tsx';
 import { ShelfList, ShelfListRow } from '../../src/components/shelf-list.tsx';
 
 const subject = { id: 'lake', title: 'The Lake', types: ['schema:Book'] };
@@ -9,6 +10,7 @@ const cover = { subject, cover: null, src: () => '' };
 function ReadingShelf() {
   const [selected, setSelected] = useState(false);
   const [chapter, setChapter] = useState(2);
+  const [expanded, setExpanded] = useState(false);
   const [saved, setSaved] = useState(false);
   return (
     <>
@@ -45,6 +47,43 @@ function ReadingShelf() {
           />
         </CoverGrid>
       </div>
+      <ul aria-label="Related works">
+        <MemberListRow
+          title="Film adaptation"
+          subject={{ id: 'film', title: 'Film adaptation', types: ['schema:Movie'] }}
+          listPresentation={{ imageAspect: 'landscape', keyFacts: [] }}
+          href="#film"
+          cover={{
+            media: 'film',
+            width: 640,
+            height: 360,
+            variants: [{ format: 'webp', width: 640 }],
+            placeholder: { color: '#465c72', thumbhash: '' },
+            focalPoint: null,
+            credit: null,
+            withheld: 'suitability',
+          }}
+          src={() =>
+            'data:image/svg+xml,' +
+            encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"/>')
+          }
+        />
+        <MemberReadingItem
+          layout="list"
+          title={'A translated title '.repeat(14)}
+          href="#translation"
+          occurrenceLabel="Translation, item 2"
+          cover={{ ...cover, subject: { ...subject, id: 'translation', title: 'A translated title' } }}
+          position="Item 2"
+          metadata={<p>{'A long summary. '.repeat(100)}</p>}
+          detailId="translation-detail"
+          expanded={expanded}
+          inspectLabel="Inspect"
+          onInspect={() => setExpanded(!expanded)}
+          onClose={() => setExpanded(false)}
+          detail={expanded && <p id="translation-detail">Translator notes</p>}
+        />
+      </ul>
     </>
   );
 }
