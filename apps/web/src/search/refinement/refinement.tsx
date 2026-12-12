@@ -991,7 +991,7 @@ function RangeControl({
             }}
           >
             <SelectTrigger id={`${id}-unit`} className="min-w-0 w-full">
-              <SelectValue />
+              <SelectValue>{unitText(unit || undefined)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
