@@ -301,6 +301,7 @@ test('portable review and exact retry restore fresh private identities with nati
   expect(rootDocument.selection.documentId).not.toBe(root.documentId);
   expect(rootDocument.selection.revisionId).not.toBe(root.revisionId);
   const rootBlock = rootDocument.snapshot.doc.content![0]!.attrs!.id;
+  if (typeof rootBlock !== 'string') throw new Error('The restored root must have a block ID');
   expect(rootBlock).not.toBe(sourceBlockId);
   expect(childDocument.references[0]!.id).not.toBe('inside');
   expect(childDocument.references[0]!.sourceBlockId).not.toBe(sourceBlockId);

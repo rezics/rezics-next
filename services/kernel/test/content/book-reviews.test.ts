@@ -129,7 +129,7 @@ async function verifySparseSeek(source: RecentReviewSource, threadId: string, wo
       limit: 1,
     };
     const sparse = await readBookReviews({ ...read, after: { publishedAt: newer, threadId: keys[1049]! } });
-    expect(sparse).toEqual({ rows: [], next: { publishedAt: newer, threadId: keys[1149] } });
+    expect(sparse).toEqual({ rows: [], next: { publishedAt: newer, threadId: keys[1149]! } });
     const resumed = await readBookReviews({ ...read, after: sparse.next });
     expect(resumed.rows.map((row) => row.threadId)).toEqual([threadId]);
     expect(resumed.next).toEqual({ publishedAt: '2026-01-01T00:00:00.123457Z', threadId });
