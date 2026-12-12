@@ -262,8 +262,12 @@ The New Serials card keeps the Work link, original start date and current first 
 The inline preview and full reader use the same pinned chapter destination. If it is withdrawn,
 the preview drops the chapter and its link.
 
-A filtered feed links back to
-its source controls when the list and feed agree on the applied filters. Clearing them from
+On a public route, readers can copy a filtered list link when every selected term for that
+list is currently disclosed. It opens the first page with that list’s filters, locale and
+containing tab. Other lists, cursors and work positions stay out of the link. The recipient
+reads the current page with their own access.
+
+A filtered feed links back to its source controls when the list and feed agree on the applied filters. Clearing them from
 the feed keeps unrelated choices and returns focus to that feed on the new first page.
 At the limit of 16 reader filters across the page, each filter group explains how to clear
 a choice and links to the next selected list with current controls. When a selected list is

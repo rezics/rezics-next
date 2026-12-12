@@ -622,6 +622,8 @@
   "bd_quick_title": "Parution des chapitres",
   "bd_scope_applied": "Filtres de « {title} » appliqués",
   "bd_scope_controls": "Filtres de « {title} »",
+  "bd_share_address": "Lien de la liste de livres filtrée",
+  "bd_share_copy": "Copier le lien de la liste filtrée",
   "benefit_acquisition": "Achat unique · quantité 1 · lié au compte acheteur",
   "benefit_acquisition_label": "Conditions d’achat",
   "benefit_creator": "Créateur",
