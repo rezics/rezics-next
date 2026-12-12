@@ -714,9 +714,12 @@ mount; each later More, preparation Continue, Retry or Restart is explicit. One 
 `subjects({id}).knowledgeDocuments.get` call carries `limit=20` and the attempted opaque cursor, replacing one
 retained page. Ready-empty, sparse ready continuation, preparing-202 with its native frontier, denial, unavailable
 and restart-required 409 stay distinct. Preparation continuation is a deliberate Continue, never polling or refill.
-Operational retry repeats the failed cursor; explicit restart omits it. Rows keep native order, titles and exact
-revision destinations, with no per-row body, author, permission or Subject hydration. Missing author identity is not
-invented. Public destinations reauthorize at the installed live/exact reader and never receive a private ancestor
+Operational retry repeats the failed cursor. Readers can restart from any ready page or a failed continuation
+to fetch the first page without a cursor. An empty continuation at the end of a reading does not imply an empty
+Subject. Entering the browser's back-forward cache clears results and invalidates pending reads. Returning
+requires an explicit restart. Rows keep native order, titles and exact revision destinations, with no per-row
+body, author, permission or Subject hydration. Missing author identity is not invented.
+Public destinations reauthorize at the installed live/exact reader and never receive a private ancestor
 path from this list. Return carries only a bounded same-origin Subject visit path, then the Subject remount rereads
 current admission. Subject, viewer/session/CSRF, locale, source or access replacement retires rows, cursors and late
 work. Missing discovery stays in this region and does not break the rest of the Subject. Personal notebooks keep

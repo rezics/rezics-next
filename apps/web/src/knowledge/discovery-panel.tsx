@@ -9,6 +9,7 @@ import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from './
 import { readKnowledgeDiscoveryPage } from './discovery-read';
 import { KnowledgeNavigationRoute } from './navigation-route';
 import {
+  canRestartKnowledgeDiscovery,
   KnowledgeDiscoveryReading,
   parseKnowledgeDiscoveryReturn,
   type KnowledgeDiscoveryBinding,
@@ -383,7 +384,7 @@ export function KnowledgeDiscoveryPanel({
       ) : null}
       {empty ? (
         <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
-          {m.knowledge_discovery_empty({}, options)}
+          {snapshot.cursor === null ? m.knowledge_discovery_empty({}, options) : m.knowledge_discovery_end({}, options)}
         </p>
       ) : null}
       {sparse ? (
@@ -396,15 +397,20 @@ export function KnowledgeDiscoveryPanel({
           {m.knowledge_discovery_end({}, options)}
         </p>
       ) : null}
-      {next
-        ? actionButton(
-            'more',
-            onMore,
-            m.knowledge_discovery_more({}, options),
-            next,
-            sparse ? descriptionId : undefined,
-          )
-        : null}
+      {snapshot.state !== 'restart' && canRestartKnowledgeDiscovery(snapshot) && (onRestart || (next && onMore)) ? (
+        <div className="flex flex-wrap gap-2">
+          {next
+            ? actionButton(
+                'more',
+                onMore,
+                m.knowledge_discovery_more({}, options),
+                next,
+                sparse ? descriptionId : undefined,
+              )
+            : null}
+          {actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
+        </div>
+      ) : null}
       {documents.length > 0 ? (
         <ul className="min-w-0 space-y-1">
           {documents.map((document) => (
@@ -462,9 +468,14 @@ export function KnowledgeDiscoveryCaller({
       binding,
       () => live.current(),
     );
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) instance.requireRestart();
+    };
+    window.addEventListener('pagehide', onPageHide);
     setReading(instance);
     void instance.open(null);
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
       instance.retire();
       setReading((currentReading) => (currentReading === instance ? null : currentReading));
     };
