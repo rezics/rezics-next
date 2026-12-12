@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { anchorRoute, routeOf } from '../../../src/route/route.ts';
 import { hostedChaptersFixture } from '../../content/support/hosted-chapters-fixture.ts';
+import type { PublicationPost } from '../../content/support/post-publication-fixture.ts';
 import { nativeOperator } from '../../content/support/native-system.ts';
 
 export async function hostedReadingFixture() {
@@ -24,7 +25,9 @@ export async function hostedReadingFixture() {
 
   async function subjectOnRoute(route: number): Promise<string> {
     let key = crypto.randomUUID();
-    while (anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${key}`) !== route)
+    while (
+      anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${key}`) !== route
+    )
       key = crypto.randomUUID();
     const created = await f.native.call(
       'POST',
@@ -38,5 +41,14 @@ export async function hostedReadingFixture() {
     return subjectId;
   }
 
-  return { ...f, subjectOnRoute };
+  async function publishOpening(draft: PublicationPost, subjectIds: string[]): Promise<PublicationPost> {
+    const bound = await f.native.revise(draft, { subjectIds, visibility: 'draft' });
+    expect(bound.status, JSON.stringify(bound.value)).toBe(200);
+    const published = await f.native.revise(bound.value.post, { visibility: 'published' });
+    expect(published.status, JSON.stringify(published.value)).toBe(200);
+    expect(published.value.post).toMatchObject({ id: draft.id, visibility: 'published', subjectIds });
+    return published.value.post;
+  }
+
+  return { ...f, subjectOnRoute, publishOpening };
 }
