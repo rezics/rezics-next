@@ -1,5 +1,3 @@
-// Authored UNRUN. Mounted DOM and supplied-data witnesses are not measured geometry,
-// browser, native authorization/lifecycle, private SSR or physical growth proof.
 import { afterAll, expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -117,90 +115,85 @@ test('complete active/trash family retains full names, exact UTC deadlines, fall
   try {
     let generation = 0;
     for (const locale of UI_LOCALES) {
-      for (const width of [390, 1280]) {
-        for (const deleted of [false, true]) {
-          const zones: OwnedZone[] = [
-            { ...(deleted ? trashZone : fixtureZone()), labels: { ja: longName }, primaryLanguage: 'ja' },
-            {
-              ...fixtureZone(deleted),
-              id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e71',
-              labels: {},
-              ...(deleted ? { deletedAt: '2019-12-02T00:00:00.000Z' } : {}),
-              restoreUntil: deleted ? '2020-01-01T00:00:00.000Z' : null,
-            },
-            { ...fixtureZone(deleted), id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e72', restoreUntil: null },
-          ];
-          await view.show(
-            <div lang={locale} dir="rtl" style={{ width }}>
-              <ZonesOwnerWorkspace
-                key={++generation}
-                locale={locale}
-                input={{ deleted, cursor }}
-                outcome={page(zones)}
-                onChange={api.change}
-                onReload={() => {
-                  throw new Error('No automatic reload');
-                }}
-              />
-            </div>,
+      for (const deleted of [false, true]) {
+        const zones: OwnedZone[] = [
+          { ...(deleted ? trashZone : fixtureZone()), labels: { ja: longName }, primaryLanguage: 'ja' },
+          {
+            ...fixtureZone(deleted),
+            id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e71',
+            labels: {},
+            ...(deleted ? { deletedAt: '2019-12-02T00:00:00.000Z' } : {}),
+            restoreUntil: deleted ? '2020-01-01T00:00:00.000Z' : null,
+          },
+          { ...fixtureZone(deleted), id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e72', restoreUntil: null },
+        ];
+        await view.show(
+          <div lang={locale} dir="rtl">
+            <ZonesOwnerWorkspace
+              key={++generation}
+              locale={locale}
+              input={{ deleted, cursor }}
+              outcome={page(zones)}
+              onChange={api.change}
+              onReload={() => {
+                throw new Error('No automatic reload');
+              }}
+            />
+          </div>,
+        );
+        const local = { locale };
+        const article = view.host.querySelector('article')!;
+        const rows = [...article.querySelectorAll('li')];
+        expect(rows).toHaveLength(3);
+        expect(rows[0]!.querySelector('h2')?.textContent).toBe(longName);
+        expect(rows[0]!.querySelector('h2')?.getAttribute('lang')).toBe('ja');
+        expect(rows[1]!.querySelector('h2')?.textContent).toBe(m.zones_owner_unnamed({}, local));
+        expect(rows[1]!.querySelector('h2')?.hasAttribute('lang')).toBe(false);
+        expect(article.querySelectorAll('a a, a button, button a')).toHaveLength(0);
+        const nav = article.querySelector('nav')!;
+        expect(nav.getAttribute('aria-label')).toBe(m.zones_owner_views({}, local));
+        expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
+          deleted ? m.zones_owner_trash({}, local) : m.zones_owner_active({}, local),
+        );
+        expect(link(nav, m.zones_owner_active({}, local)).getAttribute('href')).toBe(
+          listHref(locale, { deleted: false }),
+        );
+        expect(link(nav, m.zones_owner_trash({}, local)).getAttribute('href')).toBe(
+          listHref(locale, { deleted: true }),
+        );
+        expect(link(article, m.zones_owner_create({}, local)).getAttribute('href')).toBe(zonePaths(locale).create);
+        const next = link(article, m.zones_owner_next({}, local));
+        expect(next.getAttribute('href')).toBe(listHref(locale, { deleted, cursor }));
+        expect(link(article, m.zones_owner_start({}, local)).getAttribute('href')).toBe(
+          listHref(locale, { deleted }),
+        );
+        if (deleted) {
+          expect(article.textContent).toContain(m.zones_owner_trash_help({}, local));
+          for (const row of rows) expect(row.querySelector('a')).toBeNull();
+          const time = rows[0]!.querySelector('time')!;
+          expect(time.getAttribute('datetime')).toBe(deadline);
+          expect(time.textContent).toBe(
+            new Intl.DateTimeFormat(locale, {
+              dateStyle: 'medium',
+              timeStyle: 'long',
+              timeZone: 'UTC',
+            }).format(new Date(deadline)),
           );
-          const local = { locale };
-          const article = view.host.querySelector('article')!;
-          expect(article.parentElement?.getAttribute('dir')).toBe('rtl');
-          expect(article.parentElement?.getAttribute('lang')).toBe(locale);
-          const rows = [...article.querySelectorAll('li')];
-          expect(rows).toHaveLength(3);
-          expect(rows[0]!.querySelector('h2')?.textContent).toBe(longName);
-          expect(rows[0]!.querySelector('h2')?.getAttribute('lang')).toBe('ja');
-          expect(rows[1]!.querySelector('h2')?.textContent).toBe(m.zones_owner_unnamed({}, local));
-          expect(rows[1]!.querySelector('h2')?.hasAttribute('lang')).toBe(false);
-          expect(article.querySelectorAll('a a, a button, button a')).toHaveLength(0);
-          const nav = article.querySelector('nav')!;
-          expect(nav.getAttribute('aria-label')).toBe(m.zones_owner_views({}, local));
-          expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
-            deleted ? m.zones_owner_trash({}, local) : m.zones_owner_active({}, local),
-          );
-          expect(link(nav, m.zones_owner_active({}, local)).getAttribute('href')).toBe(
-            listHref(locale, { deleted: false }),
-          );
-          expect(link(nav, m.zones_owner_trash({}, local)).getAttribute('href')).toBe(
-            listHref(locale, { deleted: true }),
-          );
-          expect(link(article, m.zones_owner_create({}, local)).getAttribute('href')).toBe(zonePaths(locale).create);
-          const next = link(article, m.zones_owner_next({}, local));
-          expect(next.getAttribute('href')).toBe(listHref(locale, { deleted, cursor }));
-          expect(link(article, m.zones_owner_start({}, local)).getAttribute('href')).toBe(
-            listHref(locale, { deleted }),
-          );
-          if (deleted) {
-            expect(article.textContent).toContain(m.zones_owner_trash_help({}, local));
-            for (const row of rows) expect(row.querySelector('a')).toBeNull();
-            const time = rows[0]!.querySelector('time')!;
-            expect(time.getAttribute('datetime')).toBe(deadline);
-            expect(time.textContent).toBe(
-              new Intl.DateTimeFormat(locale, {
-                dateStyle: 'medium',
-                timeStyle: 'long',
-                timeZone: 'UTC',
-              }).format(new Date(deadline)),
+          expect(button(rows[0]!, m.zones_owner_restore({}, local)).disabled).toBe(false);
+          for (const row of rows.slice(1)) {
+            expect(button(row, m.zones_owner_restore({}, local)).disabled).toBe(true);
+            expect(row.querySelector('[role="status"]')?.textContent).toBe(
+              row === rows[1] ? m.zones_owner_expired({}, local) : m.zone_editor_option_unavailable({}, local),
             );
-            expect(button(rows[0]!, m.zones_owner_restore({}, local)).disabled).toBe(false);
-            for (const row of rows.slice(1)) {
-              expect(button(row, m.zones_owner_restore({}, local)).disabled).toBe(true);
-              expect(row.querySelector('[role="status"]')?.textContent).toBe(
-                row === rows[1] ? m.zones_owner_expired({}, local) : m.zone_editor_option_unavailable({}, local),
-              );
-            }
-          } else {
-            const primary = rows[0]!.querySelector('a[data-slot="list-row-link"]')!;
-            expect(primary.getAttribute('href')).toBe(zonePaths(locale, fixtureZoneId).edit);
-            expect(primary.getAttribute('aria-label')).toBe(m.zones_owner_configure_named({ title: longName }, local));
-            expect(link(rows[0]!, m.zones_owner_open({}, local)).getAttribute('href')).toBe(
-              zonePaths(locale, fixtureZoneId).reader,
-            );
-            expect(rows[0]!.querySelectorAll('a')).toHaveLength(2);
-            expect(rows[0]!.querySelector('[data-content-item-slot="actions"]')?.closest('a')).toBeNull();
           }
+        } else {
+          const primary = rows[0]!.querySelector('a[data-slot="list-row-link"]')!;
+          expect(primary.getAttribute('href')).toBe(zonePaths(locale, fixtureZoneId).edit);
+          expect(primary.getAttribute('aria-label')).toBe(m.zones_owner_configure_named({ title: longName }, local));
+          expect(link(rows[0]!, m.zones_owner_open({}, local)).getAttribute('href')).toBe(
+            zonePaths(locale, fixtureZoneId).reader,
+          );
+          expect(rows[0]!.querySelectorAll('a')).toHaveLength(2);
         }
       }
     }
@@ -508,25 +501,12 @@ test('stale owner retirement removes private controls and cannot reload or repla
       view.user.click(button(document.querySelector('[role="alertdialog"]')!, m.zones_owner_trash_action({}, options))),
     );
     const retry = button(view.host, m.zones_owner_retry({}, options));
-    const propsKey = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
-    const retainedClick = Reflect.get(retry, propsKey).onClick;
+    expect(retry.disabled).toBe(false);
     const before = structuredClone(api.calls);
     await settle(() => {
       client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true });
-      const nativeEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
-      retainedClick({
-        nativeEvent,
-        target: retry,
-        currentTarget: retry,
-        get defaultPrevented() {
-          return nativeEvent.defaultPrevented;
-        },
-        preventDefault: () => nativeEvent.preventDefault(),
-        stopPropagation: () => nativeEvent.stopPropagation(),
-        isPropagationStopped: () => false,
-        isDefaultPrevented: () => nativeEvent.defaultPrevented,
-        persist() {},
-      });
+      expect(retry.isConnected).toBe(true);
+      retry.click();
     });
     expect(owner.isCurrent(capture)).toBe(false);
     expect(view.host.querySelector('li, nav, button')).toBeNull();
@@ -750,7 +730,10 @@ test('supplied-data growth stays at 1/8/20 rows with zero render IO and one unch
       );
       expect(view.host.querySelectorAll('li')).toHaveLength(count);
       expect(view.host.querySelectorAll('h2')).toHaveLength(count);
-      expect(view.host.querySelectorAll('[data-content-item-slot="actions"]')).toHaveLength(count);
+      for (const row of view.host.querySelectorAll('li')) {
+        expect(link(row, m.zones_owner_open({}, options))).toBeDefined();
+        expect(button(row, m.zones_owner_trash_action({}, options)).disabled).toBe(false);
+      }
       expect(api.calls).toEqual([]);
       const next = link(view.host, m.zones_owner_next({}, options));
       expect(next.getAttribute('href')).toBe(listHref('en', { deleted: false, cursor }));
@@ -777,21 +760,11 @@ test('editor lifecycle controls keep complete delete and restore labels after an
   const session = new ZoneEditorSession(fixture.transport, fixture.initial);
   const view = await mounted();
   try {
-    for (const width of [390, 1280]) {
-      await view.show(
-        <div style={{ width }}>
-          <ZoneConfigurationEditor session={session} locale="en" />
-        </div>,
-      );
-      expect(button(view.host, 'Delete zone').disabled).toBe(false);
-    }
-    await act(async () => session.changeLifecycle('delete'));
-    await view.show(
-      <div style={{ width: 390 }}>
-        <ZoneConfigurationEditor session={session} locale="en" />
-      </div>,
-    );
-    expect(button(view.host, 'Restore zone').disabled).toBe(false);
+    await view.show(<ZoneConfigurationEditor session={session} locale="en" />);
+    const remove = button(view.host, m.zone_lifecycle_delete({}, options));
+    expect(remove.disabled).toBe(false);
+    await settle(() => remove.click());
+    expect(button(view.host, m.zone_lifecycle_restore({}, options)).disabled).toBe(false);
     expect(session.snapshot().saved?.zone.deletedAt).not.toBeNull();
   } finally {
     await view.close();

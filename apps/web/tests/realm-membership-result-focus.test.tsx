@@ -187,8 +187,8 @@ test('signed-out visitors get the Join action, and no control appears before the
     const join = section()?.querySelector('button');
     expect(join?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(join?.textContent).toBe(m.realm_join());
-    expect(section()?.className).not.toContain('rounded-lg border');
-    expect(section()?.textContent).not.toContain('Sign in to join this Realm.');
+    expect(section()?.getAttribute('aria-label')).toBe(m.realm_membership_label());
+    expect(section()?.querySelectorAll('button')).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());
     host.remove();

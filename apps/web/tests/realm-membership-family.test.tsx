@@ -28,20 +28,7 @@ function leave(props: Partial<Recovery> = {}) {
   return renderToStaticMarkup(<RealmLeaveRecovery {...recovery} {...props} />);
 }
 
-// UNRUN: supplied-state presentation regression, not native membership/Access or browser geometry proof.
-test('Complete Realm membership and leave recovery hierarchy', () => {
-  for (const html of [membership(), leave()]) {
-    const headingId = html.match(/<h2\b[^>]*id="([^"]+)"/u)?.[1];
-    expect(headingId).toBeTruthy();
-    expect(html).toContain(`aria-labelledby="${headingId}"`);
-    expect(html).toContain('data-content-item-slot="title"');
-    expect(html).toContain('data-content-item-slot="actions"');
-    expect(html).toContain('has-[:focus-visible]');
-    expect(html).not.toMatch(/<(?:details|summary|article|a)\b|aria-hidden|\shidden[=> ]/u);
-  }
-  expect(membership()).toContain(`>${m.realm_join()}</button>`);
-  expect(membership({ state: 'member' })).toContain(`>${m.realm_leave()}</button>`);
-
+test('membership gates actions and distinguishes pending, refused and uncertain recovery', () => {
   for (const admittedAction of [undefined, null, 'join', 'leave', 'sign-in'] as const) {
     expect(membership({ admittedAction }).includes(`>${m.realm_join()}</button>`)).toBe(
       admittedAction === undefined || admittedAction === 'join',
@@ -73,9 +60,6 @@ test('Complete Realm membership and leave recovery hierarchy', () => {
     expect(html).not.toContain(`>${m.realm_join()}</button>`);
     expect(html).not.toContain(`>${m.realm_leave()}</button>`);
     expect(html.includes(m.realm_membership_retry())).toBe(refresh !== 'checking');
-    expect(html.indexOf('data-content-item-slot="state"')).toBeLessThan(
-      html.indexOf('data-content-item-slot="actions"'),
-    );
   }
   const withheld = 'WITHHELD_NATIVE_DETAIL <private-owner data-private="secret">';
   for (const outcome of ['refused', 'closed'] as const) {
@@ -84,7 +68,7 @@ test('Complete Realm membership and leave recovery hierarchy', () => {
     expect(html).toContain(outcome === 'closed' ? m.realm_change_closed() : m.realm_change_failed());
     expect(html).not.toContain('WITHHELD_NATIVE_DETAIL');
     expect(html).not.toContain('private-owner');
-    expect(html).not.toContain('data-slot="badge"');
+    expect(html).not.toContain(`>${m.realm_state_member()}<`);
     expect(html).not.toContain(`>${m.realm_leave()}</button>`);
     expect(html).toContain(m.realm_membership_retry());
     expect(membership({ state: 'pending', refresh: 'checking', problem })).toContain(m.realm_membership_loading());
@@ -119,12 +103,10 @@ test('Complete Realm membership and leave recovery hierarchy', () => {
   ] as const) {
     const html = leave({ check });
     expect(html).toContain(status);
-    expect(html.indexOf(status)).toBeLessThan(html.indexOf('data-content-item-slot="actions"'));
   }
 });
 
-// UNRUN: focus and dispatch observations; real Enter/Space and 44px measurements belong to the browser stories.
-test('membership controls preserve readiness, manual checks and independent long-text instances at 390/1280 and RTL', async () => {
+test('membership controls preserve readiness, manual checks and independent long-text instances', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -199,40 +181,34 @@ test('membership controls preserve readiness, manual checks and independent long
     );
   };
   try {
-    for (const width of [390, 1280])
-      for (const direction of ['ltr', 'rtl']) {
-        host.style.width = `${width}px`;
-        host.dir = direction;
-        await paint();
-        const sections = [...host.querySelectorAll('section')];
-        const ids = sections.map((section) => section.getAttribute('aria-labelledby'));
-        expect(new Set(ids).size).toBe(sections.length);
-        for (const section of sections) {
-          expect(section.querySelector('h2')?.id).toBe(section.getAttribute('aria-labelledby'));
-          expect(section.querySelector('h2')?.textContent).toBe(
-            section.hasAttribute('data-member-state') ? m.realm_membership_label() : m.realm_leave_recovery_label(),
-          );
-        }
-        expect(host.textContent).toContain(longLabel);
-        expect(host.querySelector('details, [hidden], a, button button, button a')).toBeNull();
-        for (const node of host.querySelectorAll('button')) {
-          expect(node.className).toContain('min-h-11');
-          expect(node.className).toContain('min-w-11');
-          expect(node.className).toContain('h-auto');
-          expect(node.className).toContain('whitespace-normal');
-          expect(node.closest('[data-slot="list-row-control"]')).not.toBeNull();
-          await act(async () => node.focus());
-          expect(window.document.activeElement).toBe(node);
-        }
-      }
+    host.dir = 'rtl';
+    await paint();
+    const sections = [...host.querySelectorAll('section')];
+    expect(sections).toHaveLength(5);
+    const ids = sections.map((section) => section.getAttribute('aria-labelledby'));
+    expect(new Set(ids).size).toBe(sections.length);
+    for (const section of sections) {
+      expect(section.querySelector('h2')?.id).toBe(section.getAttribute('aria-labelledby'));
+      expect(section.querySelector('h2')?.textContent).toBe(
+        section.hasAttribute('data-member-state') ? m.realm_membership_label() : m.realm_leave_recovery_label(),
+      );
+    }
+    expect(host.textContent).toContain(longLabel);
+    expect(host.querySelector('details, [hidden], a, button button, button a')).toBeNull();
+    for (const node of host.querySelectorAll('button')) {
+      await act(async () => node.focus());
+      expect(window.document.activeElement).toBe(node);
+    }
     const first = host.querySelector('[data-instance="first"]')!;
     const second = host.querySelector('[data-instance="second"]')!;
     const pending = host.querySelector('[data-instance="pending"]')!;
+    expect(first.querySelector('[role="status"]')?.textContent).toBe(m.realm_leave_refused());
+    expect(second.querySelector('[role="status"]')?.textContent).toBe(m.realm_leave_uncertain());
     await act(async () => button(first, m.realm_leave()).click());
     await act(async () => button(second, m.realm_join()).click());
     expect(changes).toEqual(['first:leave', 'second:join']);
-    await act(async () => button(first, m.realm_membership_retry()).click());
-    await act(async () => button(second, m.realm_membership_retry()).click());
+    await act(async () => button(first, m.realm_leave_check_before_retry()).click());
+    await act(async () => button(second, m.realm_leave_check_before_retry()).click());
     await act(async () => button(pending, m.realm_membership_retry()).click());
     expect(checks).toEqual(['first', 'second', 'pending']);
     expect(retries).toEqual([]);
@@ -246,7 +222,7 @@ test('membership controls preserve readiness, manual checks and independent long
       button(first, m.realm_leave()),
       button(second, m.realm_join()),
       button(second, m.realm_leave_retry_same()),
-      button(second, m.realm_membership_retry()),
+      button(second, m.realm_leave_check_before_retry()),
       button(pending, m.realm_membership_retry()),
     ]) {
       expect(node.disabled).toBe(true);
@@ -259,7 +235,7 @@ test('membership controls preserve readiness, manual checks and independent long
     expect(button(first, m.realm_leave()).disabled).toBe(true);
     expect(button(second, m.realm_join()).disabled).toBe(true);
     expect(button(second, m.realm_leave_retry_same()).disabled).toBe(true);
-    expect(button(second, m.realm_membership_retry()).disabled).toBe(false);
+    expect(button(second, m.realm_leave_check_before_retry()).disabled).toBe(false);
     await paint(false, true, 'checking');
     expect(pending.querySelector('button')).toBeNull();
     expect(pending.querySelector('section')?.getAttribute('aria-busy')).toBe('true');

@@ -1055,7 +1055,8 @@ test('Characters continue through a sparse page and return from Discussion or Op
   expect(row.querySelectorAll('a[data-slot="list-row-link"]')).toHaveLength(1);
   const action = document.getElementById(link.getAttribute('aria-describedby')!);
   expect(action?.textContent).toBe(m.subject_discussion());
-  expect(action?.classList.contains('sr-only')).toBe(false);
+  expect(row.contains(action)).toBe(true);
+  expect(action?.closest('[hidden], [inert], [aria-hidden="true"], .sr-only')).toBeNull();
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));

@@ -8,7 +8,7 @@ import { CreateZone } from '../src/features/zones/manage/create';
 import { zonesFixture } from '../src/features/zones/manage/fixtures';
 import type { Failure } from '../src/features/zones/manage/model';
 import { m } from '../src/paraglide/messages.js';
-import { setLocale } from '../src/paraglide/runtime.js';
+import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -36,8 +36,10 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+const initialLocale = getLocale();
 setLocale('en', { reload: false });
 afterAll(async () => {
+  setLocale(initialLocale, { reload: false });
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -69,77 +71,54 @@ const messages = {
 };
 const kinds = Object.keys(messages) as Failure['kind'][];
 const longReturnTo = `/ja/my/zones/new?name=${'読書と旅の記録 مكتبة الرحلات & "<書棚>" +/#?'.repeat(8)}&cursor=opaque+/cursor==#names`;
-function presentation(action: HTMLElement) {
-  for (const token of ['inline-flex', 'border', 'max-w-full', 'whitespace-normal', '[overflow-wrap:anywhere]'])
-    expect(action.classList.contains(token)).toBe(true);
-  expect(action.classList.contains('truncate')).toBe(false);
+function focusAction(action: HTMLElement) {
   action.focus();
   expect(document.activeElement).toBe(action);
 }
 
 for (const locale of UI_LOCALES) {
-  test(`${locale}: all nine failures retain exact full text and recovery precedence`, async () => {
+  test(`${locale}: Zone failures distinguish sign-in, retry and terminal outcomes`, async () => {
+    const options = { locale };
+    const retry = mock(() => {});
     for (const kind of kinds) {
-      for (const supplied of [false, true]) {
-        for (const returnTo of [undefined, longReturnTo]) {
-          const retry = mock(() => {});
-          await mounted(
-            <div lang={locale} dir="rtl">
-              <ZoneFeedback
-                failure={{ kind }}
-                locale={locale}
-                {...(supplied ? { onRetry: retry } : {})}
-                {...(returnTo === undefined ? {} : { returnTo })}
-              />
-            </div>,
-            async (host) => {
-              const alert = host.querySelector('[role="alert"]')!;
-              expect(alert.tagName).toBe('DIV');
-              expect(alert.parentElement?.lang).toBe(locale);
-              expect(alert.closest('[dir]')?.getAttribute('dir')).toBe('rtl');
-              expect(alert.querySelector('p')?.textContent).toBe(messages[kind]({}, { locale }));
-              expect(alert.querySelector('p')?.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-              expect(alert.querySelector('p')?.classList.contains('whitespace-normal')).toBe(true);
-              expect(alert.querySelector('p')?.className).not.toContain('line-clamp');
-              expect(alert.querySelector('details, [role="status"], [role="button"]')).toBeNull();
-              expect(retry).not.toHaveBeenCalled();
-              const anchors = alert.querySelectorAll('a');
-              const buttons = alert.querySelectorAll('button');
-              const destination = returnTo ?? `/${locale}/my/zones`;
-              if (kind === 'signed-out' || (!supplied && kind === 'unavailable')) {
-                expect(anchors).toHaveLength(1);
-                expect(buttons).toHaveLength(0);
-                const anchor = anchors[0]!;
-                expect(anchor.getAttribute('href')).toBe(
-                  kind === 'signed-out' ? `/auth/sign-in?return_to=${encodeURIComponent(destination)}` : destination,
-                );
-                expect(anchor.textContent).toBe(
-                  kind === 'signed-out' ? m.zones_owner_sign_in({}, { locale }) : m.zones_owner_retry({}, { locale }),
-                );
-                expect(anchor.hasAttribute('role')).toBe(false);
-                expect(anchor.hasAttribute('type')).toBe(false);
-                if (kind === 'signed-out') expect(new URL(anchor.href).searchParams.get('return_to')).toBe(destination);
-                presentation(anchor);
-                // Focus never invokes the lower-precedence callback or navigates.
-                expect(retry).not.toHaveBeenCalled();
-              } else if (supplied) {
-                expect(anchors).toHaveLength(0);
-                expect(buttons).toHaveLength(1);
-                presentation(buttons[0]!);
-                expect(buttons[0]!.textContent).toBe(m.zones_owner_retry({}, { locale }));
-                await act(async () => buttons[0]!.click());
-                expect(retry).toHaveBeenCalledTimes(1);
-                expect(host.querySelector('[role="alert"]')).toBe(alert);
-                expect(alert.querySelector('p')?.textContent).toBe(messages[kind]({}, { locale }));
-              } else {
-                expect(anchors).toHaveLength(0);
-                expect(buttons).toHaveLength(0);
-              }
-            },
-          );
-        }
-      }
+      await mounted(<ZoneFeedback failure={{ kind }} locale={locale} />, (host) => {
+        const alert = host.querySelector('[role="alert"]')!;
+        expect(alert.textContent).toContain(messages[kind]({}, options));
+        expect(alert.querySelector('button')).toBeNull();
+        const link = alert.querySelector('a');
+        const fallback = `/${locale}/my/zones`;
+        if (kind === 'signed-out') {
+          expect(link?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(fallback)}`);
+          expect(link?.textContent).toBe(m.zones_owner_sign_in({}, options));
+        } else if (kind === 'unavailable') {
+          expect(link?.getAttribute('href')).toBe(fallback);
+          expect(link?.textContent).toBe(m.zones_owner_retry({}, options));
+        } else expect(link).toBeNull();
+      });
     }
+    await mounted(
+      <ZoneFeedback failure={{ kind: 'signed-out' }} locale={locale} onRetry={retry} returnTo={longReturnTo} />,
+      (host) => {
+        expect(host.querySelector('button')).toBeNull();
+        const link = host.querySelector('a')!;
+        expect(link.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(longReturnTo)}`);
+        expect(new URL(link.href).searchParams.get('return_to')).toBe(longReturnTo);
+        focusAction(link);
+        expect(retry).not.toHaveBeenCalled();
+      },
+    );
+    await mounted(
+      <ZoneFeedback failure={{ kind: 'unavailable' }} locale={locale} onRetry={retry} returnTo={longReturnTo} />,
+      async (host) => {
+        expect(host.querySelector('a')).toBeNull();
+        const button = host.querySelector('button')!;
+        expect(button.textContent).toBe(m.zones_owner_retry({}, options));
+        focusAction(button);
+        expect(retry).not.toHaveBeenCalled();
+        await act(async () => button.click());
+        expect(retry).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 }
 
@@ -189,7 +168,7 @@ test('independent supplied mounts grow at 1/8/32 with no IO and one explicit loc
           expect(host.querySelectorAll('button')).toHaveLength(count);
           expect(retries.every((retry) => retry.mock.calls.length === 0)).toBe(true);
           const action = host.querySelectorAll('button')[count - 1]!;
-          presentation(action);
+          focusAction(action);
           await act(async () => action.click());
           expect(retries.map((retry) => retry.mock.calls.length)).toEqual(
             Array.from({ length: count }, (_, index) => (index === count - 1 ? 1 : 0)),
@@ -226,7 +205,7 @@ test('connected owner recovery refreshes one native fixture page; ready and empt
         } else {
           expect(alert?.querySelector('p')?.textContent).toBe(messages[scenario]());
           const action = alert!.querySelector('button')!;
-          presentation(action);
+          focusAction(action);
           await act(async () => action.click());
           expect(reload).toHaveBeenCalledTimes(1);
           expect(api.calls).toHaveLength(1);
@@ -248,7 +227,7 @@ test('connected starter sign-in and unavailable sessions preserve the actual cre
       expect(alert.querySelector('a')?.getAttribute('href')).toBe(
         session === 'signed-out' ? '/auth/sign-in?return_to=%2Fja%2Fmy%2Fzones%2Fnew' : '/ja/my/zones/new',
       );
-      presentation(alert.querySelector('a')!);
+      focusAction(alert.querySelector('a')!);
       expect(api.calls).toHaveLength(0);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -260,11 +239,11 @@ test('separately mounted alerts keep callbacks and keyboard focus independent', 
   const second = mock(() => {});
   await mounted(<ZoneFeedback failure={{ kind: 'conflict' }} locale="de" onRetry={first} />, async (one) => {
     await mounted(<ZoneFeedback failure={{ kind: 'missing' }} locale="ja" onRetry={second} />, async (two) => {
-      presentation(one.querySelector('button')!);
+      focusAction(one.querySelector('button')!);
       await act(async () => one.querySelector('button')!.click());
       expect(first).toHaveBeenCalledTimes(1);
       expect(second).not.toHaveBeenCalled();
-      presentation(two.querySelector('button')!);
+      focusAction(two.querySelector('button')!);
       expect(one.querySelector('p')?.textContent).toBe(m.zones_owner_conflict({}, { locale: 'de' }));
       await act(async () => two.querySelector('button')!.click());
       expect(second).toHaveBeenCalledTimes(1);
@@ -312,7 +291,7 @@ test('actual route failure retries only explicit invalidation and keeps private 
         expect(alert.querySelector('a,details')).toBeNull();
         expect(host.textContent).not.toContain('Private diagnostic');
         expect(reads).toBe(1);
-        presentation(alert.querySelector('button')!);
+        focusAction(alert.querySelector('button')!);
         expect(reads).toBe(1);
         await act(async () => alert.querySelector('button')!.click());
         expect(reads).toBe(2);

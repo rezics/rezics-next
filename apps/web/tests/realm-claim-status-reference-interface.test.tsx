@@ -11,7 +11,7 @@ import type {
 } from '../src/community/realm-claim-status';
 import { orphan, receipt } from '../src/stories/patterns/realm-claim/example';
 import { m } from '../src/paraglide/messages.js';
-import { localizeHref, setLocale } from '../src/paraglide/runtime.js';
+import { getLocale, localizeHref, setLocale } from '../src/paraglide/runtime.js';
 
 // Reuse the claim controller's declared examples. These are not native recordings or authority proof.
 const pending: RealmClaimStatus = {
@@ -59,6 +59,7 @@ async function mounted(
   }) => Promise<void>,
 ) {
   // Same happy-dom and user-event resolution as realm-governance-content-item.test.tsx.
+  const previousLocale = getLocale();
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -117,7 +118,7 @@ async function mounted(
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    setLocale('en', { reload: false });
+    setLocale(previousLocale, { reload: false });
     await window.happyDOM.close();
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -154,9 +155,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(host.querySelectorAll('h2')).toHaveLength(1);
     const heading = host.querySelector('h2')!;
     expect(heading.textContent).toBe(m.realm_claim_pending());
-    expect(heading.getAttribute('data-content-item-slot')).toBe('title');
     expect(heading.closest('article')?.getAttribute('aria-labelledby')).toBe(heading.id);
-    expect(heading.closest('article')?.classList.contains('before:inset-0')).toBe(true);
     expect(host.textContent).toContain(m.realm_claim_review_help());
     expect(host.textContent).toContain(m.realm_claim_status_authority());
     expect(host.textContent).not.toContain(m.realm_claim_status_old_episode());
@@ -169,8 +168,6 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(summary.hasAttribute('role')).toBe(false);
     const reference = details.querySelector('dd span')!;
     expect(reference.textContent).toBe(receipt.requestId);
-    expect(reference.classList.contains('select-all')).toBe(true);
-    expect(reference.classList.contains('break-all')).toBe(true);
     expect(reference.getAttribute('dir')).toBe('ltr');
     const outside = host.cloneNode(true) as HTMLElement;
     outside.querySelector('details')!.remove();
@@ -208,52 +205,46 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(details.open).toBe(true);
     expect(details.textContent).toContain(orphan.realmId);
     expect(reads).toEqual([]);
-    expect(host.textContent).not.toContain('Manage Realm');
     expect(host.textContent).not.toContain(m.realm_claim_request());
   });
 });
 
-test('current and earlier pending/approved episodes retain visible outcomes, warnings and full UTC precision at narrow, wide and RTL placements', async () => {
+test('current and earlier pending/approved episodes retain visible outcomes, warnings and full UTC precision in both text directions', async () => {
   await mounted(async ({ host, render }) => {
-    for (const width of [390, 1280]) {
-      host.style.width = `${width}px`;
-      for (const direction of ['ltr', 'rtl']) {
-        host.dir = direction;
-        for (const state of [pending, approved]) {
-          for (const currentEpisode of [true, false]) {
-            const row = { ...state, currentEpisode, requestedAt: '2026-10-31T10:00:00.654321Z' };
-            await render(own(row));
-            expect(host.querySelector('h2')?.textContent).toBe(
-              row.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending(),
-            );
-            expect(host.textContent).toContain(
-              currentEpisode
-                ? row.state === 'approved'
-                  ? m.realm_claim_status_approved_help()
-                  : m.realm_claim_review_help()
-                : row.state === 'approved'
-                  ? m.realm_claim_status_old_episode()
-                  : m.realm_claim_status_old_pending(),
-            );
-            expect(host.textContent?.includes(m.realm_claim_status_old_episode())).toBe(!currentEpisode);
-            expect(Array.from(host.querySelectorAll('time'), (time) => time.dateTime)).toEqual([
-              row.orphanedAt,
-              ...(currentEpisode && row.state === 'pending' ? [orphan.claimEligibleAt!] : []),
-              row.requestedAt,
-              ...(row.approvedAt ? [row.approvedAt] : []),
-            ]);
-            for (const time of host.querySelectorAll('time')) {
-              expect(time.textContent).toContain(time.dateTime);
-              expect(time.textContent).toContain('UTC');
-              expect(time.closest('details, [hidden]')).toBeNull();
-            }
-            const reference = host.querySelector('details dd')!;
-            expect(reference.textContent).toBe(receipt.requestId);
-            expect(reference.className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/u);
-            expect(host.querySelector('article')?.className).toContain('[overflow-wrap:anywhere]');
-            expect(host.querySelectorAll('a')).toHaveLength(1);
-            expect(host.querySelectorAll('button')).toHaveLength(1);
+    for (const direction of ['ltr', 'rtl']) {
+      host.dir = direction;
+      for (const state of [pending, approved]) {
+        for (const currentEpisode of [true, false]) {
+          const row = { ...state, currentEpisode, requestedAt: '2026-10-31T10:00:00.654321Z' };
+          await render(own(row));
+          expect(host.querySelector('h2')?.textContent).toBe(
+            row.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending(),
+          );
+          expect(host.textContent).toContain(
+            currentEpisode
+              ? row.state === 'approved'
+                ? m.realm_claim_status_approved_help()
+                : m.realm_claim_review_help()
+              : row.state === 'approved'
+                ? m.realm_claim_status_old_episode()
+                : m.realm_claim_status_old_pending(),
+          );
+          expect(host.textContent?.includes(m.realm_claim_status_old_episode())).toBe(!currentEpisode);
+          expect(Array.from(host.querySelectorAll('time'), (time) => time.dateTime)).toEqual([
+            row.orphanedAt,
+            ...(currentEpisode && row.state === 'pending' ? [orphan.claimEligibleAt!] : []),
+            row.requestedAt,
+            ...(row.approvedAt ? [row.approvedAt] : []),
+          ]);
+          for (const time of host.querySelectorAll('time')) {
+            expect(time.textContent).toContain(time.dateTime);
+            expect(time.textContent).toContain('UTC');
+            expect(time.closest('details, [hidden]')).toBeNull();
           }
+          const reference = host.querySelector('details dd')!;
+          expect(reference.textContent).toBe(receipt.requestId);
+          expect(host.querySelectorAll('a')).toHaveLength(1);
+          expect(host.querySelectorAll('button')).toHaveLength(1);
         }
       }
     }

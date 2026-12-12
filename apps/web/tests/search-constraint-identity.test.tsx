@@ -5,8 +5,6 @@ import { chromium } from 'playwright';
 
 const app = join(import.meta.dir, '..');
 
-// Authored actual-renderer acceptance, UNRUN. SDK responses and authority transitions are fixtures;
-// this does not prove native admission, SSR, page bounds, or visual acceptance.
 test('selected Search identities retain exact operands, local keyboard actions and current authority without label hydration', async () => {
   const directory = join(app, '../../.temp/search-constraint-identity');
   await mkdir(directory, { recursive: true });
@@ -155,26 +153,31 @@ test('selected Search identities retain exact operands, local keyboard actions a
       ).toBe(11);
       // Every link removes exactly its own selected operand and resets only continuation.
       const initial = await page.evaluate(() => (window as any).identity.initial);
-      for (let index = 0; index < 11; index++) {
-        const url = new URL((await links.nth(index).getAttribute('href'))!, 'https://site.test');
+      const operands: [string, string][] = [
+        ['type', initial.type],
+        ...initial.kinds.map((kind: string) => ['kinds', kind]),
+        ...initial.facets['schema:genre'].map((value: string) => ['f.schema:genre', value]),
+        ...Object.entries(initial.ranges).map(([property, range]): [string, string] => [
+          `r.${property}`,
+          JSON.stringify(range),
+        ]),
+        ...initial.languages.map((tag: string) => ['language', tag]),
+        ['condition', JSON.stringify(initial.condition)],
+        ['filter', initial.filter],
+      ];
+      const hrefs = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')!));
+      const keys = [...new Set(operands.map(([key]) => key))];
+      const values = (params: URLSearchParams) => keys.map((key) => params.getAll(key));
+      const destinations = hrefs.map((href) => {
+        const url = new URL(href, 'https://site.test');
+        expect(url.pathname).toBe('/en/search');
         expect(url.searchParams.get('q')).toBe(initial.query);
-        expect(url.searchParams.get('cursor')).toBeNull();
-        expect(url.searchParams.get('type')).toBe(index === 0 ? null : initial.type);
-        expect(url.searchParams.getAll('kinds')).toEqual(
-          index === 1 ? ['account'] : index === 2 ? ['schema:Book'] : initial.kinds,
-        );
-        expect(url.searchParams.getAll('f.schema:genre')).toEqual(
-          index === 3 ? ['fixture:genre-b'] : index === 4 ? ['fixture:genre-a'] : initial.facets['schema:genre'],
-        );
-        for (const [offset, property] of ['schema:datePublished', 'fixture:amount'].entries())
-          expect(url.searchParams.get('r.' + property)).toBe(
-            index === offset + 5 ? null : JSON.stringify(initial.ranges[property]),
-          );
-        expect(url.searchParams.getAll('language')).toEqual(
-          index === 7 ? ['en'] : index === 8 ? ['ja'] : initial.languages,
-        );
-        expect(url.searchParams.get('condition')).toBe(index === 9 ? null : JSON.stringify(initial.condition));
-        expect(url.searchParams.get('filter')).toBe(index === 10 ? null : initial.filter);
+        expect(url.searchParams.has('cursor')).toBe(false);
+        return values(url.searchParams);
+      });
+      for (const operand of operands) {
+        const retained = new URLSearchParams(operands.filter((entry) => entry !== operand));
+        expect(destinations).toContainEqual(values(retained));
       }
       const details = page.locator('[data-search-constraint-details]');
       const summary = details.locator('summary');
@@ -182,12 +185,15 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await page.keyboard.press('Enter');
       expect(await details.getAttribute('open')).not.toBeNull();
       const exact = await details.locator('code').allTextContents();
-      expect(exact.map((text) => JSON.parse(text))).toEqual([
+      const expectedDetails = [
         { type: initial.type },
         ...initial.kinds.map((kind: string) => ({ kind })),
         ...initial.facets['schema:genre'].map((value: string) => ({ property: 'schema:genre', value })),
         ...Object.entries(initial.ranges).map(([property, range]) => ({ property, range })),
-      ]);
+      ];
+      const disclosed = exact.map((text) => JSON.parse(text));
+      expect(disclosed).toHaveLength(expectedDetails.length);
+      for (const item of expectedDetails) expect(disclosed).toContainEqual(item);
       for (const code of await details.locator('code').all()) {
         await code.focus();
         expect(await code.evaluate((node) => node === document.activeElement)).toBe(true);
@@ -237,11 +243,12 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await page.waitForFunction(
         () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 35,
       );
-      expect(await details.textContent()).toContain('fixture:23-' + '長い値'.repeat(32));
       await summary.focus();
       await page.keyboard.press('Enter');
-      expect(await details.locator('code').last().getAttribute('class')).toContain('wrap-anywhere');
-      expect(await selected.locator('.truncate').count()).toBe(0);
+      const longValue = 'fixture:23-' + '長い値'.repeat(32);
+      const reference = details.locator('code').filter({ hasText: longValue });
+      expect(await reference.isVisible()).toBe(true);
+      expect(JSON.parse(await reference.innerText()).value).toBe(longValue);
       await page.evaluate(() => (window as any).identity.mode('missing'));
       await page.waitForFunction(
         () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 11,

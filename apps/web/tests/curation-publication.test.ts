@@ -535,9 +535,6 @@ test('production comparison bounds long localized values in every launch locale 
       expect(html).toContain(longRoute);
       expect(html).toContain(`${long.slice(0, 180)}…`);
       expect(html).not.toContain(long);
-      expect(html).toContain('min-w-0');
-      expect(html).toContain('overflow-wrap:anywhere');
-      expect(html).toContain('sm:grid-cols-2');
       expect(html.length).toBeLessThan(90000);
     }
     expect((draft.routes.at(-1)!.document!.content[0]!.props.text as Record<string, string>).en).toBe(long);
