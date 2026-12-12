@@ -777,13 +777,8 @@ export class ThreadPageCaller {
         continue;
       }
       if (!isRetiringQueryEvent(event)) continue;
-      const coveredByOpenBoundary = [...this.synchronousCacheBoundaries].some(
-        (boundary) =>
-          boundary.continuation === continuation &&
-          boundary.queries.has(event.query as object) &&
-          (boundary.kind !== 'cancel' || event.type !== 'removed'),
-      );
-      if (coveredByOpenBoundary) continue;
+      // Only the exact cancellation revert or removal recognized above belongs to the boundary.
+      // An external error or partial state change on the same Query still retires this continuation.
       continuation.queryRetired = true;
       external = true;
     }

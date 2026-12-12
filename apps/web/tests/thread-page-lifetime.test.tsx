@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { act, StrictMode } from 'react';
+import { act, StrictMode, useReducer } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
 import type { ThreadReadingPage } from '../src/threads/thread-reading';
@@ -13,7 +13,6 @@ import realmRecording from '../src/kernel/recorded/board-realm-realm.json';
 import { historicalReadEnvelope } from '../src/threads/historical-reader-provenance';
 import type { PostHistoryReadData } from '../src/threads/post-history-read';
 
-// Authored composed loader/cache/reader regressions. The full acceptance command is intentionally UNRUN here.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -213,6 +212,12 @@ const pageReads: {
 }[] = [];
 const slugReads: { data: ReadData; work: ReturnType<typeof deferred<{ id: string; title: string | null }>> }[] = [];
 const readModule = await import('../src/threads/reads');
+// Keep the native reply lock independent of the page and personal read controls.
+const replyLock = await import('../src/threads/reply-lock-actions');
+spyOn(replyLock, 'readReplyLock').mockResolvedValue({
+  state: 'current',
+  lock: { reason: null, version: null, canManage: false },
+});
 const personalReads: {
   data: { id: string; postIds: string[]; readReactions: boolean; readReviewVotes: boolean };
   signal?: AbortSignal;
@@ -259,6 +264,7 @@ function setTestLocale(next: string, options: { reload?: boolean } = { reload: f
 }
 const { sessionQuery } = await import('../src/session/query');
 const { Route } = await import('../src/routes/threads/$id_.$slug');
+const { ThreadPage } = await import('../src/threads/thread-page-view');
 const { Route: SlugRoute } = await import('../src/routes/threads/$id');
 const { needsThreadReviewVotes, threadPageQuery } = await import('../src/threads/thread-queries');
 const { rememberThreadSlug, rememberedThreadSlug } = await import('../src/threads/thread-href');
@@ -307,7 +313,14 @@ async function mountRoute({
     queryClient: InstanceType<typeof QueryClient>;
     credentialMode: Mode;
   }>()({ component: Outlet });
+  let notifyLocale: (() => void) | undefined;
+  function LocaleBoundThread() {
+    const [, rerender] = useReducer((tick: number) => tick + 1, 0);
+    notifyLocale = rerender;
+    return <ThreadPage />;
+  }
   Route.update({
+    component: LocaleBoundThread,
     id: '/threads/$id_/$slug',
     path: '/threads/$id/$slug',
     getParentRoute: () => parent,
@@ -388,6 +401,7 @@ async function mountRoute({
     async rerender(provider = client, before?: () => void) {
       await act(async () => {
         before?.();
+        notifyLocale?.();
         root.render(tree(provider));
       });
     },
@@ -1481,7 +1495,7 @@ test('remembered-slug ordinary refreshes stay healthy across repeated same-key c
       await pageReads[3]!.work.promise;
       await new Promise((resolve) => window.setTimeout(resolve, 0));
     });
-    if (personalReads.length > 1) await page.settlePersonal(1, personalFor(threadId, id(41)));
+    if (personalReads.length > 2) await page.settlePersonal(2, personalFor(threadId, id(41)));
     expect(pageReads).toHaveLength(4);
     expect(page.host.textContent).toContain('Second healthy ordinary refresh');
     expect(page.host.textContent).not.toContain('Cancelled same-key fetch');
@@ -1820,6 +1834,7 @@ test('response-window removal, recreation, error and setState preserve the succe
       } else if (transition === 'error') {
         successorData = pageFor(threadId, { privateRead: true, body: 'Response-window error successor' });
         await act(async () => {
+          await page.client.cancelQueries({ queryKey: cancellation.queryKey, exact: true });
           page.client.setQueryData(cancellation.queryKey, successorData);
           await new Promise((resolve) => window.setTimeout(resolve, 0));
         });
@@ -2009,8 +2024,7 @@ test('a new window starts with its own personal target even when its width is un
   const stop = page.client.getQueryCache().subscribe((event) => {
     if (event.type !== 'added') return;
     const key = event.query.queryKey;
-    if (key[0] === 'thread-personal' && key[1] === threadId && key[2] === 'next-cursor')
-      targets.push(key.slice(5));
+    if (key[0] === 'thread-personal' && key[1] === threadId && key[2] === 'next-cursor') targets.push(key.slice(5));
   });
   try {
     await page.settlePage(0, withReply(id(839)));
@@ -2118,12 +2132,15 @@ test('a reply completing under a retired caller cannot invalidate or navigate th
     const send = await enabledSendButton(page.host);
     await userSession.click(send);
     expect(reply).toHaveBeenCalledTimes(1);
+    const submittedKey = page.host.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value;
+    expect(submittedKey).toBeTruthy();
     const routeBeforeReplacement = page.router.state.location.pathname;
 
     await act(async () => page.client.setQueryData(sessionQuery.queryKey, signedIn('replacement-csrf')));
     expectPrivatePageHidden(page.host);
     const exactKey = page.host.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value;
-    expect(exactKey).toBeTruthy();
+    expect(exactKey).toBe(submittedKey);
+    expect(page.host.querySelector('#reply[hidden][inert]')).not.toBeNull();
 
     await act(async () => {
       response.resolve({ ok: true, post: pageFor(threadId).posts.posts[0] } as never);
@@ -2134,6 +2151,11 @@ test('a reply completing under a retired caller cannot invalidate or navigate th
     expect(pageReads).toHaveLength(1);
     expect(page.router.state.location.pathname).toBe(routeBeforeReplacement);
     expect(page.host.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value).toBe(exactKey);
+    await act(async () => {
+      page.client.setQueryData(sessionQuery.queryKey, signedOut);
+      page.client.setQueryData(sessionQuery.queryKey, signedIn());
+    });
+    expect(page.host.querySelector('input[name="idempotency_key"]')).toBeNull();
   } finally {
     invalidation.mockRestore();
     reply.mockRestore();
@@ -2180,9 +2202,14 @@ test.each([
   const replyToOpening = () =>
     row(opening.id)?.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
 
-  async function submitReply(text: string) {
-    await until(() => replyToOpening()?.disabled === false && composer()?.hidden === false, 'reply controls');
-    await act(() => userSession.click(replyToOpening()!));
+  async function submitReply(text: string, selectParent = true) {
+    if (selectParent) {
+      await until(() => replyToOpening()?.disabled === false && composer()?.hidden === false, 'reply controls');
+      await act(() => userSession.click(replyToOpening()!));
+    } else {
+      expect(replyToOpening()?.disabled).toBe(true);
+      expect(composer()?.getAttribute('aria-busy')).toBe('true');
+    }
     await until(() => !!composer()?.querySelector('.ProseMirror[contenteditable="true"]'), 'the reply editor');
     const editor = composer()!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')!;
     await act(async () => {
@@ -2203,8 +2230,9 @@ test.each([
 
     // Hold the first page read until the second reply is already in flight.
     await page.settlePersonal(1, personalFor(threadId, first.id));
-    await submitReply('Second mounted reply');
-    expect(commands.map((command) => command.parentId)).toEqual([opening.id, opening.id]);
+    // Parent selection is locked while the prior refresh owns the reply target. The editor still accepts a top-level reply.
+    await submitReply('Second mounted reply', false);
+    expect(commands.map((command) => command.parentId)).toEqual([opening.id, undefined]);
     expect(commands[0]!.idempotencyKey).not.toBe(commands[1]!.idempotencyKey);
 
     await page.settlePage(1, { ...seed, posts: { ...seed.posts, posts: [opening, first] } });
@@ -2347,7 +2375,7 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
     const route = await mountRoute({ threadId, cursor, mode: 'session', session: signedIn(), strict: false });
     try {
       const page = pageFor(threadId, { privateRead: true });
-      const composed = authoredReadingPage({ ...page.thread, viewerReaction: 'like' });
+      const composed = authoredReadingPage({ ...page.thread, placeId: page.thread.boardId, viewerReaction: 'like' });
       composed.viewer = { kind: 'account', id: viewerId };
       composed.actions = {
         state: actionState === 'unavailable' ? 'unavailable' : 'current',

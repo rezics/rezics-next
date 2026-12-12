@@ -28,6 +28,7 @@ export function ThreadReplyComposer({
   initialKey: string;
   initialBody?: import('@rezics/document').DocumentSnapshot;
   canSubmit?: boolean;
+  suspendedReply?: boolean;
   canStart?: boolean;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
