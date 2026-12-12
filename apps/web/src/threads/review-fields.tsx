@@ -76,10 +76,10 @@ function ReviewFieldsVisit({
   const [readVote, setReadVote] = useState<{ subjectId: string; result: CurrentReviewVoteReadResult } | null>(null);
   const [extra, setExtra] = useState<CurrentReviewVote[]>([]);
   const [citingVote, setCitingVote] = useState(false);
-  const [retryingVote, setRetryingVote] = useState(false);
+  const [refreshingVote, setRefreshingVote] = useState(false);
   const visit = useThreadCreationVisit();
   const readGeneration = useRef(0);
-  const retryToken = useRef<object | null>(null);
+  const refreshToken = useRef<object | null>(null);
   const selectedSubject = useRef<string | null>(subject?.id ?? null);
   const visitRef = useRef(visit);
   const disabledRef = useRef(disabled);
@@ -101,8 +101,8 @@ function ReviewFieldsVisit({
   useEffect(() => {
     const generation = ++readGeneration.current;
     let active = true;
-    retryToken.current = null;
-    setRetryingVote(false);
+    refreshToken.current = null;
+    setRefreshingVote(false);
     setReadVote(null);
     setCitingVote(false);
     setExtra([]);
@@ -146,8 +146,8 @@ function ReviewFieldsVisit({
       return;
     }
     readGeneration.current++;
-    retryToken.current = null;
-    setRetryingVote(false);
+    refreshToken.current = null;
+    setRefreshingVote(false);
     setReadVote(null);
     setCitingVote(false);
     setExtra([]);
@@ -158,39 +158,31 @@ function ReviewFieldsVisit({
   }
 
   function toggleCitation(checked: boolean) {
-    if (!editable() || !current()) return;
+    if (!editable() || !current() || refreshToken.current) return;
     setCitingVote(checked);
     onVoteCitationChange?.(selectedVoteCitation(vote, checked));
     onVoteCitationsChange?.(checked && vote ? [vote, ...extra] : extra);
   }
 
-  async function retryCurrentVoteRead() {
+  async function refreshCurrentVote() {
     const subjectId = subject?.id;
-    if (
-      !subjectId ||
-      result === undefined ||
-      !isCurrentReviewVoteUnavailable(result) ||
-      !editable() ||
-      !current() ||
-      retryToken.current
-    )
-      return;
+    if (!subjectId || result === undefined || citingVote || !editable() || !current() || refreshToken.current) return;
     const generation = ++readGeneration.current;
     const token = {};
-    retryToken.current = token;
-    setRetryingVote(true);
+    refreshToken.current = token;
+    setRefreshingVote(true);
     const value = await readReviewVote(subjectId);
     if (
-      retryToken.current === token &&
+      refreshToken.current === token &&
       readGeneration.current === generation &&
       selectedSubject.current === subjectId &&
       current() &&
       editable()
     )
       setReadVote({ subjectId, result: value });
-    if (retryToken.current === token) {
-      retryToken.current = null;
-      setRetryingVote(false);
+    if (refreshToken.current === token) {
+      refreshToken.current = null;
+      setRefreshingVote(false);
     }
   }
 
@@ -215,18 +207,21 @@ function ReviewFieldsVisit({
         </p>
       ) : null}
       {result === null && !extra.length ? <p role="status">{m.thread_review_vote_none()}</p> : null}
-      {unavailable ? (
+      {unavailable || (onVoteCitationsChange && result !== undefined && !citingVote) ? (
         <div className="flex flex-col items-start gap-2">
-          <p role="alert">{m.thread_review_vote_read_failed()}</p>
+          {unavailable ? <p role="alert">{m.thread_review_vote_read_failed()}</p> : null}
           <Button
             type="button"
             variant="link"
             size="sm"
             className="h-auto min-h-6 whitespace-normal"
-            disabled={disabled || retryingVote || !current() || !editable()}
-            onClick={() => void retryCurrentVoteRead()}
+            aria-busy={refreshingVote}
+            disabled={disabled || refreshingVote || !current() || !editable()}
+            onClick={() => void refreshCurrentVote()}
           >
-            {m.thread_review_vote_retry()}
+            {unavailable
+              ? m.thread_review_vote_retry()
+              : `${m.review_rating_global()} · ${m.library_my_ratings_review_original()}`}
           </Button>
         </div>
       ) : null}
@@ -239,7 +234,7 @@ function ReviewFieldsVisit({
               aria-describedby={`${detailsId}-citation-help`}
               className="mt-0.5"
               checked={citingVote}
-              disabled={disabled || (!citingVote && extra.length >= 5)}
+              disabled={disabled || refreshingVote || (!citingVote && extra.length >= 5)}
               onCheckedChange={(checked) => toggleCitation(checked === true)}
             />
             <FieldLabel
