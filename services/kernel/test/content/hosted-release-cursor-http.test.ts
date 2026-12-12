@@ -78,11 +78,13 @@ async function draft(source: 'manuscript' | 'post', count: number) {
       return;
     }
     const { pool, system } = native;
+    const deadline = Date.now() + 10_000;
+    const moderator = await native.authenticate('moderator', deadline);
     await restrictManuscript(
       { pool, access: system.access, routeKey: system.routeKey, clock: () => new Date() },
-      system.actors.moderator.actor,
+      moderator,
       { documentId: hidden.documentId, revisionId: hidden.revisionId, mode, reason: 'Withhold this translation' },
-      { idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID(), deadline: Date.now() + 10_000 },
+      { idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID(), deadline },
     );
   }
   return { path, newId, base, occurrenceId, head: second.revisionId, visible, deny };
