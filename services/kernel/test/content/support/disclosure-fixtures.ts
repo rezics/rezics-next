@@ -16,7 +16,6 @@ import type { Revision } from '../../../../../specs/content-disclosure-driver.ts
 
 export const AUDIENCE = 'https://content.test';
 export const PROJECTION_CONSUMER = 'disclosure_projection';
-export const BOARD_TITLE = 'Disclosure topic';
 export const TURNSTILE_HOSTNAME = 'content.test';
 export const TURNSTILE_ACTION = 'report';
 /** Suite publishes and cursor ties use this command instant. Administrative rows open here. */
