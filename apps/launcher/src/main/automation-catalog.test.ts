@@ -6,6 +6,7 @@ import type {
   ReleaseRef,
 } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -20,7 +21,6 @@ test.skipIf(process.platform === 'win32')(
     const root = await mkdtemp(join(scratch, 'automation-catalog-'));
     const dataDir = join(root, 'profile');
     const request = join(root, 'Package command.json');
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
     const packages = new Map<string, CatalogPackage>();
     const releases = new Map<string, AddonCatalogRelease>();
     const artifacts = new Map<string, Buffer>();
@@ -105,29 +105,7 @@ test.skipIf(process.platform === 'win32')(
       return release ? Response.json(release) : new Response(null, { status: 404 });
     }) as typeof fetch;
 
-    async function cli(command: string, input?: object | string, failure?: RegExp) {
-      const argument = typeof input === 'object' ? request : input;
-      if (typeof input === 'object') await writeFile(request, JSON.stringify(input));
-      const child = Bun.spawn(
-        [process.execPath, script, '--data-dir', dataDir, command, ...(argument ? [argument] : [])],
-        {
-          stdout: 'pipe',
-          stderr: 'pipe',
-          signal: AbortSignal.timeout(10_000),
-        },
-      );
-      const [code, stdout, error] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(code, error).toBe(failure ? 1 : 0);
-      if (failure) {
-        expect(error).toMatch(failure);
-        return;
-      }
-      return JSON.parse(stdout);
-    }
+    const { cli } = hostCli(dataDir, { request });
 
     try {
       host = await createLauncherHost({

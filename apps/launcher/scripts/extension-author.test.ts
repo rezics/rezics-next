@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
+import { extensionHost, startCommand } from './host-fixture';
 import { createHash } from 'node:crypto';
 import { copyFile, link, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { command, loader, type ExtensionDependency } from '../../../examples/launcher/agent-sdk/sdk';
+import { pathToFileURL } from 'node:url';
+import type { ExtensionDependency } from '../../../examples/launcher/agent-sdk/sdk';
 import { initExtension, testExtension } from './extension-author';
 
-const host =
-  process.env.REZICS_TEST_PACKAGED_HOST === '1'
-    ? [resolve(import.meta.dir, '../.temp/installers/win-unpacked/rezics-launcher-host.exe')]
-    : [process.execPath, resolve(import.meta.dir, 'host.ts')];
+function generatedSdk(directory: string): Promise<typeof import('../../../examples/launcher/agent-sdk/sdk')> {
+  return import(pathToFileURL(join(directory, 'sdk.ts')).href);
+}
 
 async function workspace(run: (root: string) => Promise<void>) {
   const parent = resolve(import.meta.dir, '../.temp');
@@ -24,20 +25,13 @@ async function workspace(run: (root: string) => Promise<void>) {
 function terminal(root: string, profile: string) {
   return async (name: string, input?: string | object, exit = 0) => {
     const args = typeof input === 'object' ? ['-'] : input ? [input] : [];
-    const proc = Bun.spawn([...host, '--data-dir', profile, name, ...args], {
+    const { code, stdout, stderr } = await startCommand([...extensionHost, '--data-dir', profile, name, ...args], {
       cwd: root,
       stdin: typeof input === 'object' ? Buffer.from(JSON.stringify(input)) : 'ignore',
       env: { ...process.env, REZICS_CATALOG_URL: 'https://offline.invalid' },
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(15000),
+      timeout: 15_000,
       windowsHide: true,
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      proc.exited,
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-    ]);
+    }).done;
     expect(code, stderr + stdout).toBe(exit);
     if (!stdout && exit !== 0) return stderr;
     return JSON.parse(stdout);
@@ -50,7 +44,7 @@ test('a fresh author debugs a command and shares only the tested package with a 
     const player = terminal(root, 'player');
     const init = { directory: 'hello', id: 'nova.greeter' };
     const { manifest, fixture } = await author('extension-init', init);
-    expect(await readFile(join(root, 'hello/sdk.ts'), 'utf8')).toContain('export type Command');
+    const { command } = await generatedSdk(join(root, 'hello'));
     expect(await author('extension-init', init, 1)).toMatch(/exist/i);
     expect(await author('extension-test', fixture)).toMatchObject({ passed: true });
     expect(await author('list-extensions')).toMatchObject({ extensions: [] });
@@ -117,6 +111,7 @@ test('game, library and loader templates exercise real activation, scripts and i
         await expect(run()).rejects.toThrow('portable');
       }
       if (template === 'loader') {
+        const { loader } = await generatedSdk(project.directory);
         const manifest = JSON.parse(await readFile(project.manifest, 'utf8'));
         Object.assign(manifest.contributes.loaders[0], {
           strategy: 'script',
@@ -331,7 +326,7 @@ test('a development save cannot add or remove a dependency without explicit revi
     const project = await initExtension(root, { id: 'nova.owner', directory: 'owner' });
     const original = JSON.parse(await readFile(project.manifest, 'utf8'));
     const author = terminal(root, 'author');
-    const watch = Bun.spawn([...host, '--data-dir', 'author', 'dev-extension', project.manifest], {
+    const watch = Bun.spawn([...extensionHost, '--data-dir', 'author', 'dev-extension', project.manifest], {
       cwd: root,
       stdin: 'ignore',
       stdout: 'pipe',

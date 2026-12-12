@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { levelSavedIn } from '../../../../packages/launcher-core/test/fixtures/minecraft-level';
@@ -10,29 +11,10 @@ test('reviews and transfers a world with the GUI closed and refreshes the owning
   const root = await mkdtemp(join(scratch, 'automation-worlds-'));
   const dataDir = join(root, 'profile');
   const path = join(root, 'World command.json');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const changed: string[] = [];
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function cli(command: string, input: object | string, failure?: RegExp) {
-    if (typeof input !== 'string') await writeFile(path, JSON.stringify(input));
-    const child = Bun.spawn(
-      [process.execPath, script, '--data-dir', dataDir, command, typeof input === 'string' ? input : path],
-      { stdout: 'pipe', stderr: 'pipe', signal: AbortSignal.timeout(8_000) },
-    );
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(failure ? 1 : 0);
-    if (failure) {
-      expect(stderr).toMatch(failure);
-      expect(stdout).toBe('');
-      return;
-    }
-    return JSON.parse(stdout);
-  }
+  const { cli } = hostCli(dataDir, { request: path, timeout: 8_000 });
 
   try {
     host = await createLauncherHost({

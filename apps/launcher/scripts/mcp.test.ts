@@ -1,13 +1,9 @@
 import diorama from '../../../examples/launcher/agent-sdk/diorama/manifest.json';
 import wardrobe from '../../../examples/launcher/agent-sdk/diorama/fixture.json';
 import { expect, test } from 'bun:test';
+import { extensionHost, startCommand } from './host-fixture';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-
-const host =
-  process.env.REZICS_TEST_PACKAGED_HOST === '1'
-    ? [resolve(import.meta.dir, '../.temp/installers/win-unpacked/rezics-launcher-host.exe')]
-    : [process.execPath, resolve(import.meta.dir, 'host.ts')];
 
 test('an MCP client can test inline code but cannot supply paths, read a profile or invoke host commands', async () => {
   const temp = resolve(import.meta.dir, '../.temp');
@@ -77,19 +73,12 @@ test('an MCP client can test inline code but cannot supply paths, read a profile
     call(19, 'extension_test', { manifest: diorama, fixture: { game: wardrobe.game, checks: wardrobe.checks } }),
   ];
   try {
-    const proc = Bun.spawn([...host, '--data-dir', root, 'extension-mcp'], {
+    const { code, stdout, stderr } = await startCommand([...extensionHost, '--data-dir', root, 'extension-mcp'], {
       cwd: root,
       windowsHide: true,
       stdin: Buffer.from(frames.join('\n') + '\n'),
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(15000),
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      proc.exited,
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-    ]);
+      timeout: 15_000,
+    }).done;
     expect(code, stderr).toBe(0);
     expect(stdout).not.toContain(root);
     expect(stdout).not.toContain('private');
