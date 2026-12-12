@@ -7,6 +7,7 @@ import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fak
 import { recordedStripeUnit } from '../src/kernel/fake/creator-offers';
 import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
 import { interfaceRealmId, interfaceRealmDiscussionThreads } from '../src/kernel/fake/realm-home-interface';
+import { m } from '../src/paraglide/messages.js';
 import { threadHref } from '../src/threads/thread-href';
 
 const timeout = 300_000;
@@ -369,8 +370,20 @@ test(
     closedReads = true;
     const page = await open('/en/search?q=stars', false);
     try {
-      await page.getByText('Search is currently closed.', { exact: true }).waitFor();
-      expect(calls.some((call) => call.path === '/v1/subjects:search')).toBe(true);
+      const dialog = page.getByRole('dialog', { name: m.search_label({}, { locale: 'en' }) });
+      await dialog
+        .getByRole('alert')
+        .getByRole('heading', { name: m.discovery_closed({}, { locale: 'en' }), exact: true })
+        .waitFor();
+      expect(new URL(page.url()).hash).toBe('#search?q=stars');
+      expect(calls.filter((call) => call.path === '/v1/subjects:search')).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          authorization: null,
+          body: expect.objectContaining({ representation: 'discovery-v1', text: 'stars' }),
+        }),
+      ]);
+      expect(calls.some((call) => call.path === '/v1/subjects:facets')).toBe(false);
     } finally {
       await page.context().close();
     }

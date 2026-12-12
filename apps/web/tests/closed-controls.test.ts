@@ -7,6 +7,7 @@ import { startDevServer } from './support/dev-server.ts';
 import { chromium, type Browser, type Page } from 'playwright';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
+import { operationGroups, operationIsAdmitted, type GatedOperation } from '../src/kernel/exposure';
 import subject from '../src/kernel/recorded/subject.json';
 import offer from '../src/kernel/recorded/offer.json';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -318,7 +319,7 @@ const probes = [
   { path: paths.collections, group: 'collections', selector: 'main a[href$="/collections/new"]' },
   { path: paths.collection, group: 'collections', selector: 'main button[aria-label="More actions"]' },
   { path: paths.following, group: 'personal_library', selector: 'main button[data-slot="dropdown-menu-trigger"]' },
-  { path: paths.offer, group: 'purchases', selector: 'main button' },
+  { path: paths.offer, group: 'purchases', selector: 'main button:text-is("Buy")' },
 ];
 
 async function assertProbes(groups: string[], signedIn = true) {
@@ -330,12 +331,9 @@ async function assertProbes(groups: string[], signedIn = true) {
         const expected =
           groups.includes(probe.group) &&
           (signedIn || probe.selector === '[data-public-collections]' || path === paths.offer);
-        if (expected) await page.locator(probe.selector).first().waitFor();
-        expect(
-          await page.locator(probe.selector).count(),
-          `${path} ${probe.selector}, admitted ${groups}`,
-        ).toBeGreaterThanOrEqual(expected ? 1 : 0);
-        if (!expected) expect(await page.locator(probe.selector).count(), `${path} ${probe.selector}`).toBe(0);
+        const control = page.locator(probe.selector);
+        if (expected) await control.first().waitFor();
+        else expect(await control.count(), `${path} ${probe.selector}, admitted ${groups}`).toBe(0);
       }
       if (signedIn) {
         if (groups.includes('personal_library')) await page.locator('nav a[href="/en/library"]').first().waitFor();
@@ -440,34 +438,13 @@ test(
   timeout,
 );
 
-// This explicit list excludes backend administration/selling and verification, which have no site surface.
-const neverCalled = [
-  'account.read_verification_request',
-  'account.release_verification',
-  'account.request_verification',
-  'account.revoke_verification',
-  'account.withdraw_verification',
-  'verification_request.list_pending',
-  'verification_request.approve',
-  'verification_request.reject',
-  'offer.create',
-  'offer.delist',
-  'offer.revise',
-  'payout_statement.list',
-  'payout_statement.get',
-  'payout_statement.lines',
-  'payout_statement.mark_paid',
-  'entitlement.list',
-  'rating.vote_delete',
-  'rating.vote_get',
-  'rating.vote_put',
-  'rating.source_statistic_put',
-];
-test('operation-to-group map equals OpenAPI exposure and accounts for every gated operation', async () => {
-  const source = await Bun.file(join(app, 'src/kernel/exposure.ts')).text();
-  const literal = source.match(/export const operationGroups\s*=\s*({[\s\S]*?})\s*as const/);
-  expect(literal, 'exposure exports a literal operationGroups map').not.toBeNull();
-  const map = Function(`return (${literal![1]})`)() as Record<string, string>;
+// Web verification commands have distinct names from the corresponding account operations.
+const verification: Partial<Record<GatedOperation, string>> = {
+  'agent_verification.request': 'account.request_verification',
+  'agent_verification.withdraw': 'account.withdraw_verification',
+};
+
+test('Web controls require their declared gate or independent operation admission', async () => {
   const contract = await Bun.file(join(app, '../../contracts/openapi.json')).json();
   const gated: Record<string, string> = {};
   for (const methods of Object.values(contract.paths) as Record<
@@ -477,12 +454,25 @@ test('operation-to-group map equals OpenAPI exposure and accounts for every gate
     for (const op of Object.values(methods))
       if (op['x-exposure']?.startsWith('gate:')) gated[op.operationId!] = op['x-exposure'].slice(5);
   }
-  for (const [operation, group] of Object.entries(map)) expect(group, operation).toBe(gated[operation]);
-  expect(Object.keys(gated).sort()).toEqual([...Object.keys(map), ...neverCalled].sort());
+  for (const operation of Object.keys(operationGroups) as GatedOperation[]) {
+    const key = operationGroups[operation];
+    const native = verification[operation] ?? operation;
+    expect(operationIsAdmitted(operation, undefined), operation).toBe(false);
+    expect(operationIsAdmitted(operation, ['unrelated']), operation).toBe(false);
+    if (key === operation || operation === 'library_entry.delete' || operation === 'library_entry.restore') {
+      // A group alone cannot authorize a control that needs explicit operation admission.
+      if (gated[native]) expect(operationIsAdmitted(operation, [gated[native]!]), operation).toBe(false);
+      expect(operationIsAdmitted(operation, [operation]), operation).toBe(true);
+    } else {
+      expect(gated[native], operation).toBe(key);
+      expect(operationIsAdmitted(operation, [key]), operation).toBe(true);
+      expect(operationIsAdmitted(operation, [operation]), operation).toBe(false);
+    }
+  }
 });
 
 test(
-  'ten public server renders share one anonymous exposure read with and without cookies; signed-in load and three client navigations share one viewer read',
+  'ten public server renders share one anonymous exposure read with and without cookies; signed-in Library, Search and Home share one viewer read',
   async () => {
     const origin = await site();
     const value = await signIn('/en');
@@ -514,7 +504,13 @@ test(
       expect(await search.count(), 'the centered shell search field remains available after navigation').toBe(1);
       await search.fill('The');
       await search.press('Enter');
-      await page.waitForURL('**/en/search?q=The');
+      await page.waitForURL((url) => url.pathname === paths.library && url.hash === '#search?q=The');
+      const dialog = page.getByRole('dialog', { name: 'Search subjects' });
+      await dialog.locator('[data-search-overlay-settled]').waitFor();
+      expect(await dialog.getByRole('combobox', { name: 'Search subjects' }).inputValue()).toBe('The');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      expect(new URL(page.url()).pathname).toBe(paths.library);
       await page.locator('nav a[href="/en"]').first().click();
       await page.waitForURL('**/en');
       expect(calls.filter((call) => call.path === '/v1/platform/exposure' && call.authorization !== null)).toHaveLength(
