@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AccountManagementPage } from '../../../accounts/management/pages';
 import { PageStory, PatternStory } from '../../page';
-import { ready, reviewParameters } from '../managed-accounts/support';
+import { directoryLinkName, ready, reviewParameters } from '../managed-accounts/support';
 const meta = {
   title: 'Account/Organizations/Organization Management',
   id: 'pages-account-management-organization',
@@ -146,9 +146,9 @@ export const Owner: Story = {
     await expect(back).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const identity = await canvas.findByRole('region', { name: m.managed_your_account() });
-    await expect(within(identity).getByRole('link', { name: human.displayName })).toBeVisible();
+    await expect(within(identity).getByRole('link', { name: directoryLinkName(human) })).toBeVisible();
     const directory = within(canvas.getByRole('region', { name: m.managed_organizations_title() }));
-    const reopen = directory.getByRole('link', { name: organization.displayName });
+    const reopen = directory.getByRole('link', { name: directoryLinkName(organization) });
     await expect(reopen).toHaveAttribute(
       'href',
       `/${getLocale()}/organizations/${organization.id}?fromOrganizations=groups-2&fromOperators=operators-2`,

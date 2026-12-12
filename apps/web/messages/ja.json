@@ -197,6 +197,8 @@
   "account_sign_in": "ログイン",
   "account_sign_out": "ログアウト",
   "account_switch": "アカウントを切り替える",
+  "acctdirectory_details": "{handle} の詳細",
+  "acctdirectory_profile": "公開プロフィール",
   "action_cancel": "キャンセル",
   "addon_base": "本編作品",
   "addon_base_check_failed": "対象は追加されませんでした。下書きは引き続き使えます。別のSubjectを選ぶか、再試行してください。",

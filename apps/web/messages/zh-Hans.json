@@ -197,6 +197,8 @@
   "account_sign_in": "登录",
   "account_sign_out": "退出登录",
   "account_switch": "切换账号",
+  "acctdirectory_details": "查看 {handle} 的详情",
+  "acctdirectory_profile": "公开主页",
   "action_cancel": "取消",
   "addon_base": "本体作品",
   "addon_base_check_failed": "未能添加此目标。你的草稿仍然可用。请选择其他主体，或重试。",
