@@ -14531,6 +14531,7 @@
   "subject_question_realm_denied": "No puedes hacer preguntas en «{realm}».",
   "subject_question_realm_unavailable": "No se pudo comprobar si puedes hacer preguntas en el Realm seleccionado.",
   "subject_question_realm_unreadable": "El Realm seleccionado no está disponible aquí.",
+  "subject_question_return_missing": "La pregunta no está en esta página. Es posible que la lista haya cambiado.",
   "subject_questions": "Preguntas",
   "subject_questions_empty": "Aún no hay preguntas.",
   "subject_questions_more": "Más preguntas",

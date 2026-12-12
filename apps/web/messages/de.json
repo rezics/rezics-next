@@ -14531,6 +14531,7 @@
   "subject_question_realm_denied": "Du kannst in „{realm}“ keine Frage stellen.",
   "subject_question_realm_unavailable": "Es konnte nicht geprüft werden, ob du im ausgewählten Realm eine Frage stellen kannst.",
   "subject_question_realm_unreadable": "Der ausgewählte Realm ist hier nicht verfügbar.",
+  "subject_question_return_missing": "Diese Frage ist auf dieser Seite nicht zu finden. Die Liste hat sich möglicherweise geändert.",
   "subject_questions": "Fragen",
   "subject_questions_empty": "Es gibt noch keine Fragen.",
   "subject_questions_more": "Weitere Fragen",

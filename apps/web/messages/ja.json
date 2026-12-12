@@ -14531,6 +14531,7 @@
   "subject_question_realm_denied": "「{realm}」では質問できません。",
   "subject_question_realm_unavailable": "選択した Realm で質問できるかどうか確認できませんでした。",
   "subject_question_realm_unreadable": "選択した Realm はここでは利用できません。",
+  "subject_question_return_missing": "このページに該当する質問はありません。一覧が更新された可能性があります。",
   "subject_questions": "質問",
   "subject_questions_empty": "質問はまだありません。",
   "subject_questions_more": "さらに質問を表示",

@@ -14531,6 +14531,7 @@
   "subject_question_realm_denied": "你無法在「{realm}」提出問題。",
   "subject_question_realm_unavailable": "目前無法確認你能否在所選的 Realm 提出問題。",
   "subject_question_realm_unreadable": "目前無法在這裡使用所選的 Realm。",
+  "subject_question_return_missing": "這一頁找不到該問題，清單可能已更新。",
   "subject_questions": "問題",
   "subject_questions_empty": "目前還沒有問題。",
   "subject_questions_more": "更多問題",
