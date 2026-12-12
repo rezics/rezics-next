@@ -13,9 +13,10 @@ configurations usable. The starter, saved configuration and visitor route need s
 | Zones, [Library](../../goals/library.md) and Web editor | Save a reordered selection and read it as a visitor across UTC midnight. Retain repeated Collection occurrences and their notes. Remove a target and recheck its text and links. |
 | Semantic and Search | Establish first listing and explicit serialization evidence. Verify paused and reopened works, prior rating epoch and a valid zero score before limiting completed results. |
 | [Content](../../goals/content.md) and Web reader | Two releases of distinct chapters produce two chapter rows and one updated work. Revoke the exact chapter before opening it. Remove a review between pages and check its excerpt and destinations. |
-| Content and [Accounts](../../goals/accounts.md) | Replay corrections and erasure over two complete synthetic windows. Keep live collection and public readership rankings off pending participation and disclosure decisions. |
+| Content and [Accounts](../../goals/accounts.md) | Synthetic window, correction and erasure cases passed. Keep live collection and public readership rankings off pending participation and disclosure decisions. |
 
-Record the integrated revision and first unproved transition with each owner. An independently passing
+Use the [Books evidence record](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
+for integrated revisions and the first unproved transitions. An independently passing
 producer does not establish that its results reach the mounted page. Reuse the existing
 [Book withdrawal evidence](../performance/neon-qualification.md) for ordinary HTTP discovery. The configured
 Zone still needs its own population and replay checks. Keep [external checks](qualification.md) for pre-release.
