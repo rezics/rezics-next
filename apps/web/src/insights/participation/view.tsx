@@ -14,7 +14,8 @@ import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { threadLocation } from '../../threads/thread-href';
-import type { Count, Period } from '../activity';
+import type { Count } from '../activity';
+import { dates } from '../format';
 import { participationHref, type Filters } from './address';
 import { compareDiscussions, type Observation, type Result } from './contract';
 
@@ -30,10 +31,6 @@ function time(at: string) {
     timeZone: 'UTC',
   }).format(new Date(at));
   return label + ' UTC';
-}
-
-function range({ from, until }: Period) {
-  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).formatRange(from, until - 1);
 }
 
 function count({ value, partial }: Count) {
@@ -122,7 +119,9 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
                   />
                 </span>
               )}
-              <span className="text-xs leading-5 font-normal tabular-nums sm:text-sm">{range(summary.period)}</span>
+              <span className="text-xs leading-5 font-normal break-keep wrap-anywhere tabular-nums sm:text-sm">
+                {dates(summary.period, locale)}
+              </span>
             </Button>
           );
         })}
@@ -134,7 +133,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
       </div>
       <div id={listId} className="min-w-0">
         {selected.rows.length ? (
-          <FeedRows aria-label={range(selected.period)}>
+          <FeedRows aria-label={dates(selected.period, locale)}>
             {selected.rows.map((row) => (
               <ContentItem
                 key={row.id}

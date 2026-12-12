@@ -99,7 +99,13 @@ async function checkBounds(article: HTMLElement) {
   await expect(article.isConnected).toBe(true);
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
   const timeline = within(article).queryByRole('toolbar', { name: m.rw_insights_daily() });
-  if (timeline) await expect(timeline.scrollWidth).toBeLessThanOrEqual(timeline.clientWidth + 1);
+  if (timeline) {
+    await expect(timeline.scrollWidth).toBeLessThanOrEqual(timeline.clientWidth + 1);
+    const ranges = within(article).getByRole('group', { name: m.rw_insights_range() });
+    for (const button of within(ranges).getAllByRole('button')) {
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
+    }
+  }
 }
 
 export const DiscussionReports: Story = {
@@ -286,10 +292,11 @@ function reportRoute() {
         resolvedAt: row.resolvedAt && shift(row.resolvedAt),
       }));
       const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        const request = typeof input === 'object' && 'url' in input ? input : undefined;
+        const url = new URL(request?.url ?? String(input), location.href);
         if (url.origin !== storyKernelOrigin) return original(input, init);
-        const request = new Request(input instanceof Request ? input.clone() : input, init);
-        if (!request.headers.has('authorization')) return original(input, init);
+        const headers = init?.headers === undefined ? request?.headers : new Headers(init.headers);
+        if (!headers?.has('authorization')) return original(input, init);
         if (url.pathname === '/v1/realms/' + realm.id)
           return Response.json({ realm: { realmId: realm.id, title: realm.title, state: 'active' } });
         if (url.pathname !== '/v1/publication-places/' + realm.id + '/reports') return original(input, init);
