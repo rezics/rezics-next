@@ -260,6 +260,7 @@ test('malformed drafts are refused and erased documents cannot replay, mutate or
   const subject = newId(route);
   for (const invalid of [
     { title: ' ' },
+    { title: String.fromCharCode(0xd800) },
     { title: 'a'.repeat(257) },
     { licence: 'not a licence' },
     { subjectIds: [subject, subject] },
