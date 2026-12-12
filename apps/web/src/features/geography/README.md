@@ -70,7 +70,9 @@ Label the name as proposed place data. Show its cited revision, supplied address
 the choices on desktop and above them on a phone. Offer the Subject reading route by ID without preloading it
 or using the proposed name as a slug. **Review another candidate** keeps only the Subject in the lookup.
 
-Show the offered longitude and latitude in that order, including zero or unknown accuracy. Confirmation
+Show the offered longitude and latitude in that order, including zero or unknown accuracy. Show claim IDs
+when needed to distinguish identical offers and always include the selected claims in confirmation. Keep
+the same decision visible while saving and awaiting an explicit retry. Confirmation
 identifies the exact Subject, candidate, observed version when present, geometry choice, parent pairs and any
 source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
 Focus the recorded version or failure before the next action. A previous observation cannot represent the

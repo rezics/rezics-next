@@ -361,13 +361,13 @@ export const OpeningRevision: Story = {
     expect(canvas.getByRole('link', { name: m.geo_annotations_open_discussion() }).getAttribute('href')).toContain(
       '#post-' + post,
     );
-    const next = canvas.getByRole('link', { name: m.creator_editions_next() });
+    const next = canvas.getByRole('link', { name: m.geography_next() });
     expect(next.getAttribute('href')).toContain('cursor=page-two');
     fits(canvasElement);
     await userEvent.click(next);
     await canvas.findByText(m.geo_annotations_empty());
     expect(canvas.getByRole('textbox')).toHaveValue(post);
-    await userEvent.click(canvas.getByRole('link', { name: m.creator_offers_restart() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.av_first_page() }));
     const reopened = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(reopened.getAttribute('href')).toBe(revision.getAttribute('href'));
     expect(canvas.getByRole('textbox')).toHaveValue(post);
@@ -409,6 +409,7 @@ export const ReviewAndRetry: Story = {
     expect(summary.getByText(candidate)).toBeVisible();
     expect(summary.getByText('121.5654, 25.033')).toBeVisible();
     expect(summary.getByText(id(10))).toBeVisible();
+    expect(summary.getByText('Q1867$' + id(11))).toBeVisible();
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.access_cancel() }));
     const review = canvas.getByRole('button', { name: m.geography_review_continue() });
@@ -419,6 +420,8 @@ export const ReviewAndRetry: Story = {
     await waitFor(() => expect(ready).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.geography_review_uncertain());
+    const retry = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
+    expect(retry.getByText('Q1867$' + id(11))).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
     expect(canvas.queryByRole('radio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
@@ -488,7 +491,7 @@ export const PrivateAnnotationWithheld: Story = {
     await canvas.findByText(m.geo_annotations_denied());
     expect(canvas.queryByRole('combobox')).toBeNull();
     expect(canvas.queryByRole('link', { name: m.geo_annotations_open_revision() })).toBeNull();
-    expect(canvas.queryByRole('link', { name: m.creator_offers_restart() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.av_first_page() })).toBeNull();
   },
 };
 
