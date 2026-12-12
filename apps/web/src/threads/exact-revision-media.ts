@@ -1,4 +1,5 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
+import type { DocumentImageOccurrence } from '@rezics/editor/reader';
 import {
   DOCUMENT_MEDIA_LIMIT,
   loadDocumentMedia,
@@ -55,4 +56,46 @@ export function revisionDocumentImage(
     return null;
   const image = media.images.get(mediaId);
   return image?.containerId === revision.threadId ? image : null;
+}
+
+/**
+ * The shared image view uses alt on its reveal button and title on the surrounding element.
+ * Keep both out of the preview. Only its post-reveal callback receives the authored labels.
+ */
+export function exactRevisionReadingDocument(body: DocumentSnapshot) {
+  const labels = new Map<string, Pick<DocumentImageOccurrence, 'src' | 'alt' | 'title' | 'decorative'>>();
+  function preview(node: DocumentNode): DocumentNode {
+    const attrs = node.attrs;
+    if (node.type === 'image' && attrs?.conceal === true) {
+      // Snapshot IDs identify occurrences. One media source can have several different descriptions.
+      if (typeof attrs.id === 'string' && typeof attrs.src === 'string') {
+        labels.set(attrs.id, {
+          src: attrs.src,
+          alt: typeof attrs.alt === 'string' ? attrs.alt : '',
+          title: typeof attrs.title === 'string' ? attrs.title : null,
+          ...(attrs.alt === '' ? { decorative: true } : {}),
+        });
+      }
+      return { ...node, attrs: { ...attrs, alt: null, title: null } };
+    }
+    const children = node.content;
+    if (!children) return node;
+    let content: DocumentNode[] | undefined;
+    children.forEach((child, index) => {
+      const next = preview(child);
+      if (next === child) return;
+      content ??= children.slice();
+      content[index] = next;
+    });
+    return content ? { ...node, content } : node;
+  }
+
+  const doc = body.profile === 'blocks' ? preview(body.doc) : body.doc;
+  return {
+    document: doc === body.doc ? body : { ...body, doc },
+    revealedImage(image: DocumentImageOccurrence): DocumentImageOccurrence {
+      const original = image.conceal && labels.get(image.id);
+      return original && original.src === image.src ? { ...image, ...original } : image;
+    },
+  };
 }
