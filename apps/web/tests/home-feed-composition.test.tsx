@@ -514,7 +514,10 @@ test('The default home route renders a bounded mixed discovery Following and Con
   expect(orderedIds.length).toBeLessThanOrEqual(20);
   expect(html).toContain('following:ready');
   expect(html).toContain('data-feed-source="continue"');
-  expect(html).toContain('/en/library/progress/01a17ff1-e427-757d-9bbc-52f0787cfc0e');
+  const continuation = html.split('data-feed-source="continue"')[1]!;
+  expect(continuation).toContain('href="/en/subjects/01a17ff1-7bf0-727b-b8b0-dd59cf6e7a7f/the-little-prince"');
+  expect(continuation).toContain('5 chapters read');
+  expect(continuation).not.toContain('/en/library/progress/');
   expect(html).not.toContain('No recent activity');
   selected = 'partial';
   await window.load({ stream: 'home' });

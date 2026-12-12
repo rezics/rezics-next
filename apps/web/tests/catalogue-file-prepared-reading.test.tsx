@@ -1,5 +1,6 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { act, createElement, type ReactNode } from 'react';
 import { createRequire } from 'node:module';
@@ -58,13 +59,28 @@ async function mounted(
   const host = window.document.createElement('main');
   window.document.body.append(host);
   const root = createRoot(host);
+  const { RouterContextProvider, createRouter, createRootRoute, createMemoryHistory } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   try {
     await run({
       host,
       window: window as unknown as Window,
       client,
-      render: (element) => act(async () => root.render(createElement(QueryClientProvider, { client }, element))),
+      render: (element) =>
+        act(async () =>
+          root.render(
+            createElement(
+              PageVisitQueryProvider,
+              { client },
+              createElement(RouterContextProvider, { router }, element),
+            ),
+          ),
+        ),
       flush: () =>
         act(async () => {
           const pending = [...frames.values()];
@@ -125,7 +141,7 @@ const inspect = '[data-property="wdt:P4092"] [data-inspection-trigger]';
 const prepared: Reader = { spoilerLevel: 2, suitability: 'blur' };
 
 test.each([undefined, defaultReader])(
-  'ordinary File keeps inspection and focus through first preparation from %j',
+  'ordinary File keeps inspection and focus through first public preparation from %j',
   async (sentinel) => {
     const { subject } = await fixture();
     await mounted(async ({ host, client, render, flush, window }) => {
@@ -134,9 +150,7 @@ test.each([undefined, defaultReader])(
       await act(async () => (fact as HTMLButtonElement).click());
       const inspection = host.querySelector(panel);
       expect(inspection).not.toBeNull();
-      await act(async () =>
-        client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'one' }),
-      );
+      await act(async () => client.setQueryData(['session'], { state: 'signed-out', csrfToken: null }));
       expect(host.querySelector(panel)).toBe(inspection);
       await render(subject(prepared));
       await flush();
@@ -149,6 +163,23 @@ test.each([undefined, defaultReader])(
     });
   },
 );
+
+test('a private admission change retires public inspection and its pending keyboard focus', async () => {
+  const { subject } = await fixture();
+  await mounted(async ({ host, client, render, flush, window }) => {
+    await render(subject(defaultReader));
+    await act(async () => host.querySelector<HTMLButtonElement>(inspect)!.click());
+    const heading = host.querySelector(`${panel} h2`);
+    expect(heading).not.toBeNull();
+    await act(async () =>
+      client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'one' }),
+    );
+    await render(subject(prepared));
+    await flush();
+    expect(host.querySelector(panel)).toBeNull();
+    expect(window.document.activeElement).not.toBe(heading);
+  });
+});
 
 test.each(['exact', 'hidden', 'pointerdown', 'keydown', 'focus', 'collapse'] as const)(
   'pending correction return respects current disclosure and visitor %s',
@@ -201,7 +232,7 @@ test.each(['exact', 'hidden', 'pointerdown', 'keydown', 'focus', 'collapse'] as 
       if (mode === 'hidden') {
         expect(host.querySelector(inspect)).toBeNull();
         expect(window.document.activeElement).toBe(
-          host.querySelector('[data-slot="catalogue-file-reader-identifiers"] h2'),
+          host.querySelector('[data-slot="catalogue-file-reader-technical"] h2'),
         );
       }
       await render(subject({ ...prepared, spoilerLevel: 1 }, address));
