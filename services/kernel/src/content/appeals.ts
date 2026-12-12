@@ -144,7 +144,7 @@ export async function resolveAppeal(
   const reference = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) =>
     read.run(client, { route, appeal_id: id }),
   );
-  if (!reference.value) throw missing();
+  if (!reference.value?.source_live) throw missing();
   const manuscript = reference.value.target_kind === 'manuscript';
   const admission = manuscript
     ? resourceAuthorization({
@@ -167,7 +167,7 @@ export async function resolveAppeal(
     async authorize(tx, attempt, proof) {
       await admission.authorize(tx, attempt, proof);
       const current = await read.run(tx, { route, appeal_id: id });
-      if (!current || current.target_id !== reference.value!.target_id) throw missing();
+      if (!current?.source_live || current.target_id !== reference.value!.target_id) throw missing();
       if (
         current.target_kind !== reference.value!.target_kind ||
         current.decision_id !== reference.value!.decision_id ||
@@ -271,7 +271,7 @@ type AppealScope = Readonly<{ kind: 'board' | 'thread' | 'manuscript'; id: strin
 
 async function readAppealReviewRow(client: AccessClient, route: number, appealId: string) {
   const row = await read.run(client, { route, appeal_id: appealId });
-  if (!row) return row;
+  if (!row?.source_live) return null;
   // The existing decision reader owns current statement retention. Its exact
   // join also confirms the appeal's native decision and target references.
   const decision = await readDecision.run(client, { route, decision_id: row.decision_id });
@@ -621,7 +621,7 @@ export function createAppealEffect(pool: Pool): Effect {
           }),
         );
       }
-      if (event.type !== resolvedType) return;
+      if (event.type !== resolvedType || !row.source_live) return;
       const recipientRoute = routeOf(row.appellant_account_id)!;
       await withWritableNoticeRoute(
         pool,

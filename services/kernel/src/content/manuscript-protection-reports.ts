@@ -1,3 +1,5 @@
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import type { CommandAttempt } from '../command/command.ts';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { prepareManuscriptPublic } from './manuscript-authority.ts';
@@ -21,11 +23,17 @@ export async function prepareManuscriptReport(
   revisionId: string | null,
   selection: ReportManuscriptSelection | undefined,
   context: ReportReadContext,
+  attempt?: CommandAttempt,
 ) {
   const route = routeOf(documentId);
   if (route === null || !selection || !revisionId || routeOf(revisionId) !== route) return null;
   const { catalogueId, sha256, publicationId, occurrenceId, language } = selection;
   if (routeOf(catalogueId) !== route || !/^[a-f0-9]{64}$/.test(sha256)) return null;
+  if (
+    language !== undefined &&
+    (typeof language !== 'string' || !language.length || language.length > MAX_LANGUAGE_KEY_LENGTH)
+  )
+    return null;
   const opening = documentId === catalogueId;
   // The release, occurrence and language bindings are immutable. Retain the
   // mutable source versions from that very same membership observation.
@@ -73,7 +81,7 @@ export async function prepareManuscriptReport(
       if (!(await retained?.final(observe))) return null;
     }
     if (!fingerprint) return null;
-    const allowed = await prepareManuscriptPublic(deps, catalogueId, context);
+    const allowed = await prepareManuscriptPublic(deps, catalogueId, context, attempt);
     return {
       fingerprint,
       async verify(client: AccessClient) {

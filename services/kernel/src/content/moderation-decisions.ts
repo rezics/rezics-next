@@ -145,7 +145,7 @@ export async function composeModerationDecision<T extends object>(
   return { value: { ...decisionValue(final.value.source), ...final.value.page }, anchor: final.anchor };
 }
 
-/** Inbox disclosure is limited to the current author of a post or thread.
+/** Inbox disclosure is limited to the current author of the moderated source.
  * This deliberately does not treat a moderator's inspection grant as notice ownership. */
 export async function readModerationDecisionForAuthor(
   deps: { pool: Pool; access: Access },
