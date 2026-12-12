@@ -149,7 +149,9 @@ ID itself never becomes the follow target.
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the answer badge and filter.
+observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
+to explicit questions at any place, with or without text or an answer status. The native reader applies
+this before paging. Selecting an answer status alone retains all qualifying discussions.
 
 Previous follows up to eight known cursor steps for the same locale, place, filters, order and reader.
 The router keeps only coordinates for nine history entries. Direct visits do not guess a predecessor. Previous
@@ -164,6 +166,15 @@ exact post locator. A matching Subject or Realm home return still belongs to its
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
 last reply refer to this page. Jumps reveal collapsed ancestors in native order without reading another page.
+For an explicit question, the reader can copy two distinct exact links together. One opens the question
+revision currently displayed, the other opens the reply revision originally accepted. The pair never implies
+that the question was unchanged at acceptance. A reader may also select visible prose in a single post and
+copy a short quotation with its revision link. Spoilers and interactive content cannot enter that selection.
+
+After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
+landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
+reply windows, including an exact post that led to the next page.
+
 Following the answer or a parent retains a keyboard return to the source link. Resume writing focuses the single
 admitted editor and keeps its selected parent. Pin controls stay with place navigation, separate from personal
 watch, favorite and reading position actions. Test a guest, the question author and a withdrawn answer in

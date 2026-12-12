@@ -11,7 +11,7 @@ type NativePollRead = NonNullable<Awaited<ReturnType<NativePoll['get']>>['data']
 export type ThreadPoll = NonNullable<NativePollRead['poll']>;
 
 export type PollRead = { state: 'current'; poll: ThreadPoll | null } | { state: 'denied' | 'unavailable' };
-export type PollMutationResult = 'changed' | 'stale' | 'denied' | 'unavailable';
+export type PollMutationResult = 'changed' | 'stale' | 'stale-option' | 'denied' | 'unavailable';
 export type PollReader = { threadId: string; viewerId: string | null };
 export type PollMutation = { kind: 'ballot'; optionId: string | null; expectedRevision: number } | { kind: 'close' };
 export type PollCommand = PollMutation & { threadId: string; viewerId: string; idempotencyKey: string };
@@ -114,6 +114,9 @@ export async function changeCommunityPollRequest(
         ? await poll.$close.post(undefined, config)
         : await poll.ballot.put({ optionId: command.optionId, expectedRevision: command.expectedRevision }, config);
     if (result.status === 204) return 'changed';
+    // A selected Subject may have become hidden while the poll remains readable.
+    // Only a fresh poll read can distinguish that from losing access to the thread.
+    if (result.status === 404 && command.kind === 'ballot' && command.optionId !== null) return 'stale-option';
     if (denied(result.status)) return 'denied';
     if (result.status === 409 || result.status === 412) return 'stale';
   } catch {

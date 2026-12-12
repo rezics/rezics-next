@@ -51,7 +51,7 @@ const discussionQuery = (search: DiscussionSearch) =>
   });
 
 export const Route = createFileRoute('/discussions')({
-  staticData: { readingWindowSearch: /^(sort|query|questionStatus|cursor)$/ },
+  staticData: { readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
   validateSearch: discussionSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => ({
@@ -125,7 +125,7 @@ function GlobalWindow() {
   const locale = getLocale();
   const sort = search.sort ?? 'new';
   const filters = discussionFilters(search);
-  const filtered = !!(filters.query || filters.questionStatus);
+  const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
   const firstPage = { sort, ...filters };
   const state = isError ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';

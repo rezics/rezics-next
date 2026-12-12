@@ -53,7 +53,7 @@ function FollowUp({ page }: { page: Observation }) {
                 key={questionStatus}
                 data-history-return-key={questionStatus}
                 className={outline}
-                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus })}
+                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus, questionsOnly: 'yes' })}
               >
                 {questionStatus === 'no-public-replies'
                   ? m.board_question_no_public_replies()

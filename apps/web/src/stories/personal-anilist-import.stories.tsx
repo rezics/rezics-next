@@ -250,6 +250,7 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
           fields: command.fields,
           replace: command.replace,
           subjectId: selectedSubject,
+          ...(command.skip ? { skip: true } : {}),
           ...(command.score ? { score: command.score } : {}),
         },
         ...(rawScore ? { score: rawScore } : {}),
@@ -385,24 +386,62 @@ export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } 
 export const ReplacementCleanupUnknown: Story = { args: { cleanup: 'unknown' } };
 export const ReplacementCleanupUnavailable: Story = { args: { cleanup: 'unavailable' } };
 
+async function previewSample(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const sample = JSON.stringify(titles.map((_, index) => makeSource(index).evidence));
+  await userEvent.upload(
+    await canvas.findByLabelText(m.library_anilist_file_label()),
+    new File([sample], 'list.json', { type: 'application/json' }),
+  );
+  const scale = canvas.getByRole('combobox', { name: m.library_anilist_score_format() });
+  await expect(scale).toHaveValue('');
+  await userEvent.selectOptions(scale, 'POINT_10');
+  await expect(scale).toHaveValue('POINT_10');
+  await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_upload() }));
+  await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+  return canvas;
+}
+
 export const ScoreScaleAndPreview: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const sample = JSON.stringify(titles.map((_, index) => makeSource(index).evidence));
-    await userEvent.upload(
-      await canvas.findByLabelText(m.library_anilist_file_label()),
-      new File([sample], 'list.json', { type: 'application/json' }),
-    );
-    const scale = canvas.getByRole('combobox', { name: m.library_anilist_score_format() });
-    await expect(scale).toHaveValue('');
-    await userEvent.selectOptions(scale, 'POINT_10');
-    await expect(scale).toHaveValue('POINT_10');
-    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_upload() }));
-    await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+    const canvas = await previewSample(canvasElement);
     await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
     await expect(canvas.getByRole('link', { name: m.library_anilist_return_library() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/library$/),
     );
+  },
+};
+
+export const JumpToUnreviewedTitle: Story = {
+  args: { navigation: 'observed' },
+  play: async ({ canvasElement }) => {
+    const canvas = await previewSample(canvasElement);
+    const jump = async (ordinal: number) => {
+      canvas.getByRole('button', { name: m.rwimportjump_next() }).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(canvas.getByRole('heading', { level: 3, name: titles[ordinal]! })).toHaveFocus();
+    };
+    const first = within(canvas.getByRole('heading', { level: 3, name: titles[0]! }).closest('article')!);
+    const skip = first.getByRole('checkbox', { name: m.library_anilist_skip_row() });
+    await userEvent.click(skip);
+    await jump(0);
+    await expect(skip).toBeChecked();
+    await userEvent.click(first.getByRole('button', { name: m.library_anilist_save_review() }));
+    await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 1 }))).toBeVisible();
+    await jump(1);
+
+    const search = () => canvas.getByRole('searchbox', { name: m.rwimportjump_find() });
+    await userEvent.type(search(), 'unrated');
+    await userEvent.click(skip);
+    await expect(search()).toHaveValue('unrated');
+    await expect(canvas.getByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+    await userEvent.clear(search());
+    await jump(0);
+    await userEvent.type(search(), 'unrated');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_next_page() }));
+    await expect(await canvas.findByRole('heading', { level: 3, name: titles[2]! })).toBeVisible();
+    await expect(search()).toHaveValue('');
+    await jump(2);
   },
 };

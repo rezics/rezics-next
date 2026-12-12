@@ -50,7 +50,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     : session.state === 'signed-out' && reader.state === 'signed-out';
   const { sort, cursor } = search;
   const filters = discussionFilters(search);
-  const filtered = !!(filters.query || filters.questionStatus);
+  const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
   const queryKey = [
     'realm-discussions',
     realmId,
@@ -58,6 +58,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     sort,
     filters.query,
     filters.questionStatus,
+    filters.questionsOnly,
     cursor,
     entry,
     viewer?.subject,
@@ -151,7 +152,8 @@ function RealmWindow({ realmId, search }: RealmList) {
     if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
     if (cursor) return m.board_discussion_search_end();
     if (filters.query) return m.board_discussion_search_empty();
-    return filters.questionStatus ? m.board_question_empty() : m.subject_threads_empty();
+    if (filters.questionStatus) return m.board_question_empty();
+    return filters.questionsOnly ? m.home_questions_empty() : m.subject_threads_empty();
   }
   return (
     <div ref={root} className="mx-auto w-full max-w-3xl space-y-5 py-3">
