@@ -269,6 +269,7 @@ export function Root({ children }: { children: ReactNode }) {
     if (session !== 'signed-in' || !rereadPage || credentialMode.current === 'session') return;
     credentialMode.current = 'session';
     router.update({ context: { ...router.options.context, credentialMode: 'session' } });
+    performance.mark('j4-session-reload');
     void router.invalidate();
   }, [router, session, rereadPage]);
   useLayoutEffect(() => {

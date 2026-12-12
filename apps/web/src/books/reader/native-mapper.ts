@@ -237,16 +237,36 @@ export async function readHostedBook(
       live();
       return value;
     }
-    // Both point reads have independent native disclosure. Do not start body or tree work
-    // until both match; the last two release observations below still happen after the content.
+    const matchesFrozen = (value: HostedRevision) =>
+      value.kind === 'publication' &&
+      value.catalogueId === publication.id &&
+      value.revisionId === publication.releaseRevisionId &&
+      value.sourceRevisionId === publication.structureRevisionId;
+    // The route's expectation only chooses the order of work. Each invocation needs
+    // a fresh Content description proving the entire selection before it can serve both roles.
+    const expectSame =
+      address.kind === 'chapter' &&
+      expectedCurrent !== undefined &&
+      expectedCurrent.releaseRevisionId === publication.releaseRevisionId &&
+      expectedCurrent.structureRevisionId === publication.structureRevisionId;
+    async function describe(
+      selected: () => Promise<HostedRevision>,
+      head: () => Promise<HostedRevision>,
+    ): Promise<[HostedRevision, HostedRevision]> {
+      if (!expectSame) return parallelInOrder(selected(), head());
+      let observed: HostedRevision;
+      try {
+        observed = await head();
+      } catch (error) {
+        // A retained failure has precedence. Its success cannot override a rejected head.
+        await selected();
+        throw error;
+      }
+      return [matchesFrozen(observed) ? observed : await selected(), observed];
+    }
     async function readFrozen() {
       const frozen = await read(() => api.catalogue(publication.id, selectedQuery));
-      requireCondition(
-        frozen.kind === 'publication' &&
-          frozen.catalogueId === publication.id &&
-          frozen.revisionId === publication.releaseRevisionId &&
-          frozen.sourceRevisionId === publication.structureRevisionId,
-      );
+      requireCondition(matchesFrozen(frozen));
       return frozen;
     }
     async function readCurrent() {
@@ -256,7 +276,7 @@ export async function readHostedBook(
       );
       return now;
     }
-    const [frozen, now] = await parallelInOrder(readFrozen(), readCurrent());
+    const [frozen, now] = await describe(readFrozen, readCurrent);
     if (
       expectedCurrent &&
       (now.revisionId !== expectedCurrent.releaseRevisionId ||
@@ -494,20 +514,15 @@ export async function readHostedBook(
         },
       };
     }
-    // Both native admissions run after content assembly. Keep the retained
-    // release's failure precedence and close the two exact revision cuts.
+    // Observe both identities again after content, navigation and any image reads.
     const confirm = async (observed: Promise<HostedRevision>, expected: HostedRevision) => {
-      if (!sameRevision(await observed, expected)) throw new FailedRead({ state: 'changed' });
+      const value = await observed;
+      if (!sameRevision(value, expected)) throw new FailedRead({ state: 'changed' });
+      return value;
     };
-    await parallelInOrder(
-      confirm(
-        read(() => api.catalogue(publication.id, selectedQuery)),
-        frozen,
-      ),
-      confirm(
-        read(() => api.catalogue(publication.id, { kind: 'publication' })),
-        now,
-      ),
+    await describe(
+      () => confirm(read(() => api.catalogue(publication.id, selectedQuery)), frozen),
+      () => confirm(read(() => api.catalogue(publication.id, { kind: 'publication' })), now),
     );
     live();
     return result.state === 'ready' && bookPageMatches(request, result.page) ? result : { state: 'unavailable' };
