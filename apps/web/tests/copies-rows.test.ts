@@ -14,7 +14,9 @@ test(
       const row = article(page, 'First copy');
       expect(await page.locator('main [data-slot="list-row"]').count()).toBe(2);
       const details = await row.innerText();
-      for (const fact of ['Physical', 'Owned', 'Jan 1, 2030', 'Study', 'Bookshop']) expect(details).toContain(fact);
+      for (const fact of ['Jan 1, 2030', 'Study', 'Bookshop']) expect(details).toContain(fact);
+      await row.getByText('Stored kind and status').click();
+      expect(await row.locator('details code').allInnerTexts()).toEqual(['physical', 'owned']);
 
       const metadata = row.locator('[data-content-item-slot="metadata"]');
       const text = await metadata.boundingBox();

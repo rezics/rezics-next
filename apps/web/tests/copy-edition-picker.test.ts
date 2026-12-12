@@ -1,3 +1,5 @@
+import { selectOptions, selectValue } from './support/select';
+import { within } from '@testing-library/dom';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createElement, act, useState } from 'react';
@@ -193,6 +195,7 @@ test('Add copy by finding and selecting a recognisable edition', async () => {
       option.click();
     });
   };
+  const status = () => within(container).queryByRole('combobox', { name: m.library_copy_status(), exact: true });
   const subjectId = () => container.querySelector<HTMLInputElement>('input[name="subjectId"]')!.value;
   const submit = async () => {
     const form = container.querySelector('form')!;
@@ -220,7 +223,8 @@ test('Add copy by finding and selecting a recognisable edition', async () => {
     await settle(270);
     await pick(second.labels.en);
     await until(() => subjectId() === second.id);
-    expect(container.querySelector('select[name="status"]')?.textContent).toBe('Available');
+    expect(selectValue(status())).toBe('available');
+    expect((await selectOptions(status())).map((option) => option.textContent)).toEqual(['Available']);
     expect(container.querySelector('[data-slot="cover"]')).not.toBeNull();
 
     // Both an older query and an older point read finish after the current selection.
@@ -228,12 +232,12 @@ test('Add copy by finding and selecting a recognisable edition', async () => {
     oldProfile.resolve(Response.json({ subject: first }));
     await settle();
     expect(subjectId()).toBe(second.id);
-    expect(container.querySelector('select[name="status"]')?.textContent).toBe('Available');
+    expect(selectValue(status())).toBe('available');
     expect(text(first.labels.en)).toBe(false);
 
     await type('Kokoro edited');
     expect(subjectId()).toBe('');
-    expect(container.querySelector('select[name="status"]')).toBeNull();
+    expect(status()).toBeNull();
     await submit();
     expect(writes).toHaveLength(0);
     await type('Kokoro');

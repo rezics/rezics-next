@@ -1,3 +1,5 @@
+import { chooseSelect, selectValue } from './support/select';
+import { within } from '@testing-library/dom';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, forwardRef, useState, type ReactNode } from 'react';
@@ -183,24 +185,17 @@ const button = (label: string, region: ParentNode = host) => {
   return match!;
 };
 const click = (label: string, region?: ParentNode) => act(async () => button(label, region).click());
+const choice = (name: string) => within(form()).getByRole('combobox', { name, exact: true });
 const field = (label: string) => {
   const node = [...form().querySelectorAll('label')].find((item) => item.textContent === label)!;
   return window.document.getElementById(node.htmlFor)! as HTMLInputElement;
 };
-const select = (label: string) => field(label) as unknown as HTMLSelectElement;
 async function changeInput(label: string, value: string) {
   const input = field(label);
   await act(async () => {
     Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
     input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
-async function choose(label: string, value: string) {
-  const control = select(label);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(control.constructor.prototype, 'value')!.set!.call(control, value);
-    control.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
 }
 const nextLink = () => host.querySelector<HTMLAnchorElement>('a[href="/next"]')!;
@@ -219,16 +214,16 @@ test('create drafts compare exact fields and kind, and offer Stay or Discard on 
   expect(beforeUnloadIsBlocked()).toBe(true);
   await changeInput(m.library_copy_note(), '');
   expect(beforeUnloadIsBlocked()).toBe(false);
-  await choose(m.library_copy_kind(), 'digital');
+  await chooseSelect(choice(m.library_copy_kind()), 'Digital');
   await changeInput(m.library_copy_note(), paragraphs);
-  expect(select(m.library_copy_status()).value).toBe('kept');
+  expect(selectValue(choice(m.library_copy_status()))).toBe('kept');
   expect(beforeUnloadIsBlocked()).toBe(true);
   await click(m.library_copy_cancel());
   expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain(m.library_copy_draft_navigation_title());
   await click(m.library_copy_draft_navigation_stay());
   expect(field(m.library_copy_note()).value).toBe(paragraphs);
-  expect(select(m.library_copy_kind()).value).toBe('digital');
-  expect(select(m.library_copy_status()).value).toBe('kept');
+  expect(selectValue(choice(m.library_copy_kind()))).toBe('digital');
+  expect(selectValue(choice(m.library_copy_status()))).toBe('kept');
   create.mockResolvedValueOnce({ ok: false, reason: 'unsupported' });
   await act(async () => form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
   expect((create.mock.calls[0]![0] as { data: { note: string } }).data.note).toBe(paragraphs);

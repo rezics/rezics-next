@@ -1,6 +1,8 @@
+import { chooseBrowserSelect } from './support/browser-select';
 import { expect, test } from 'bun:test';
 import {
   article,
+  chooseEdition,
   calls,
   copyLoans,
   copies,
@@ -9,6 +11,7 @@ import {
   lists,
   make,
   newSubject,
+  newEdition,
   observe,
   open,
   pageLimit,
@@ -44,8 +47,8 @@ test(
 
       await page.locator('main').getByRole('button', { name: 'Add a copy' }).click();
       const form = page.getByRole('dialog').getByRole('form', { name: 'Add a copy' });
-      await form.getByLabel('Kind').selectOption('digital');
-      await form.getByLabel('Status').selectOption('owned');
+      await chooseBrowserSelect(form.getByRole('combobox', { name: 'Kind', exact: true }), 'Digital');
+      await chooseBrowserSelect(form.getByRole('combobox', { name: 'Status', exact: true }), 'Owned');
       await form.getByRole('button', { name: 'More' }).click();
       await form.getByLabel('Note').fill('Digital copy');
       await form.getByRole('button', { name: 'Add copy' }).click();
@@ -83,8 +86,8 @@ test(
       expect(await first.getByRole('link', { name: 'Zebra story' }).getAttribute('href')).toBe(
         `/en/subjects/${edition}/${slug('Zebra story')}`,
       );
-      expect(await first.getAttribute('data-slot')).toBe('list-row');
-      expect(await first.innerText()).toContain('Owned');
+      const pointReads = () => calls.filter((call) => call.method === 'GET' && /^\/v1\/copies\//.test(call.path));
+      expect(pointReads()).toHaveLength(0);
       expect(await first.innerText()).toContain('Jan 1, 2030');
       expect(await first.innerText()).toContain('Study');
       expect(await first.innerText()).toContain('First copy');
@@ -94,14 +97,14 @@ test(
       expect(await page.locator('main input, main select').count()).toBe(1);
       const waiting = article(page, 'Waiting');
       expect(await waiting.innerText()).toContain('Unavailable');
-      expect(await waiting.innerText()).toContain('Other');
-      // A legacy/unknown kind has no matching release choice, so its editor is delete-only.
       await waiting.getByRole('button', { name: 'More actions' }).click();
-      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit copy', exact: true }).click();
       const legacy = page.getByRole('dialog').getByRole('form', { name: 'Edit copy' });
-      expect(await legacy.innerText()).toContain('This copy’s type is no longer offered for this item.');
-      expect(await legacy.getByRole('button', { name: 'Save' }).count()).toBe(0);
-      expect(await legacy.getByRole('button', { name: 'Delete', exact: true }).count()).toBe(1);
+      await legacy.getByRole('button', { name: 'More', exact: true }).click();
+      expect(await legacy.getByRole('combobox', { name: 'New status' }).count()).toBe(0);
+      expect(await legacy.getByLabel('Note').inputValue()).toBe('Waiting');
+      expect(await legacy.getByRole('button', { name: 'Save' }).isEnabled()).toBe(true);
+      expect(await legacy.getByRole('button', { name: 'Delete', exact: true }).isEnabled()).toBe(true);
       await legacy.getByRole('button', { name: 'Cancel', exact: true }).click();
       expect(await main.innerHTML()).not.toContain(hiddenSubjectId);
       expect(await main.innerText()).not.toContain('Secret other copy');
@@ -116,14 +119,15 @@ test(
             !new URLSearchParams(call.search).has('subjectId'),
         ),
       ).toBe(true);
-      expect(calls.filter((call) => call.method === 'GET' && /^\/v1\/copies\/.+/.test(call.path))).toHaveLength(0);
+      expect(pointReads()).toHaveLength(1);
+      expect(new URLSearchParams(pointReads()[0]!.search).get('presentation')).toBe('FULL');
 
       await main.getByRole('button', { name: 'Add a copy' }).click();
       const add = page.getByRole('dialog').getByRole('form', { name: 'Add a copy' });
-      await add.getByLabel('Edition').fill(newSubject);
+      await chooseEdition(page, newEdition);
       await add.getByRole('button', { name: 'More' }).click();
-      const html = await add.evaluate((element) => element.outerHTML);
-      await add.getByLabel('Status').selectOption({ label: 'Disposed' });
+      const key = await add.locator('input[name="idempotencyKey"]').inputValue();
+      await chooseBrowserSelect(add.getByRole('combobox', { name: 'Status', exact: true }), 'Disposed');
       await add.getByLabel('Location').fill('Shelf');
       await add.getByLabel('Source').fill('Shop');
       await pickDate(page, 'Acquired', '2030-02-02');
@@ -140,7 +144,7 @@ test(
       expect(new URL(requests[0]!.url()).origin).toBe(origin);
       const posts = calls.filter((call) => call.method === 'POST' && call.path === '/v1/copies');
       expect(posts).toHaveLength(1);
-      expect(html).toContain(decodedKey(posts[0]!.key));
+      expect(decodedKey(posts[0]!.key)).toBe(key);
       expect(posts[0]?.authorization).toBe(`Bearer ${access}`);
       expect(posts[0]?.body).toEqual({
         subjectId: newSubject,
@@ -152,11 +156,11 @@ test(
         disposedOn: '2030-02-20',
         note: 'Second shelf',
       });
-      expect(await created.innerText()).toContain('Unavailable');
+      expect(await created.getByRole('link', { name: newEdition.label }).isVisible()).toBe(true);
       expect(await created.innerText()).toContain('Feb 2, 2030');
       expect(await created.innerText()).toContain('Feb 20, 2030');
       expect(await created.innerText()).not.toContain(newSubject);
-      expect(await created.innerText()).toContain('Disposed');
+      expect(await created.locator('details code').allTextContents()).toEqual(['physical', 'disposed']);
       expect(await created.innerText()).toContain('Shelf');
       expect(await created.innerText()).toContain('Second shelf');
 
@@ -172,9 +176,9 @@ test(
       await main.getByRole('button', { name: 'Add a copy' }).click();
       const filteredAdd = page.getByRole('dialog').getByRole('form', { name: 'Add a copy' });
       expect(await filteredAdd.locator('input[name="subjectId"]').inputValue()).toBe(edition);
-      expect(await filteredAdd.getByLabel('Kind').inputValue()).toBe('physical');
-      expect(await filteredAdd.getByLabel('Status').inputValue()).toBe('owned');
-      expect(await filteredAdd.getByLabel('Edition').count()).toBe(0);
+      expect(await filteredAdd.getByRole('combobox', { name: 'Kind', exact: true }).innerText()).toBe('Physical');
+      expect(await filteredAdd.getByRole('combobox', { name: 'Status', exact: true }).innerText()).toBe('Owned');
+      expect(await filteredAdd.getByRole('combobox', { name: 'Edition' }).count()).toBe(0);
       const filtered = lists().at(-1);
       expect(filtered?.view).toBe('FULL');
       expect(filtered?.limit).toBe(pageLimit);
@@ -315,36 +319,36 @@ test(
       const dialog = page.getByRole('dialog');
       const form = dialog.getByRole('form', { name: 'Edit copy' });
       await form.getByRole('button', { name: 'More' }).click();
-      const html = await form.evaluate((element) => element.outerHTML);
-      await form.getByLabel('Status').selectOption({ label: 'Disposed' });
+      const key = await form.locator('input[name="idempotencyKey"]').inputValue();
+      await chooseBrowserSelect(form.getByRole('combobox', { name: 'New status' }), 'Disposed');
       await form.getByLabel('Location').fill('Friend');
       await form.getByLabel('Note').fill('Loan');
       const requests = observe(page);
       await form.getByRole('button', { name: 'Save' }).click();
       const edited = article(page, 'Loan');
       await edited.waitFor({ timeout: 15_000 });
-      expect(await edited.innerText()).toContain('Disposed');
+      expect(requests).toHaveLength(1);
+      expect(await edited.locator('details code').allTextContents()).toEqual(['physical', 'disposed']);
       expect(await edited.innerText()).toContain('Friend');
       expect(await edited.innerText()).toContain('Loan');
       await edited.getByRole('button', { name: 'More actions' }).click();
       await page.getByRole('menuitem', { name: 'Edit copy' }).click();
       const editedDialog = page.getByRole('dialog');
       await editedDialog.getByRole('button', { name: 'More' }).click();
-      expect(await editedDialog.getByLabel('Status').inputValue()).toBe('disposed');
+      expect(await editedDialog.getByRole('combobox', { name: 'New status' }).innerText()).toBe('Disposed');
       expect(await editedDialog.getByLabel('Location').inputValue()).toBe('Friend');
       expect(await editedDialog.getByLabel('Source').inputValue()).toBe('Shop');
       expect(await editedDialog.getByLabel('Acquired').innerText()).toContain('Mar 3, 2030');
       expect(await editedDialog.getByLabel('Note').inputValue()).toBe('Loan');
       await editedDialog.getByRole('button', { name: 'Cancel' }).click();
       const spareArticle = article(page, 'Spare copy');
-      expect(await spareArticle.innerText()).toContain('Owned');
+      expect(await spareArticle.locator('details code').allTextContents()).toEqual(['physical', 'owned']);
       expect(await spareArticle.innerText()).toContain('Box');
       expect(await spareArticle.innerText()).toContain('Spare copy');
-      expect(requests).toHaveLength(1);
       const patches = calls.filter((call) => call.method === 'PATCH');
       expect(patches).toHaveLength(1);
       expect(patches[0]?.path).toBe(`/v1/copies/${desk.id}`);
-      expect(html).toContain(decodedKey(patches[0]!.key));
+      expect(decodedKey(patches[0]!.key)).toBe(key);
       expect(patches[0]?.authorization).toBe(`Bearer ${access}`);
       expect(patches[0]?.body).toEqual({
         revision: 1,
@@ -383,7 +387,8 @@ test(
       await edited.getByRole('button', { name: 'More actions' }).click();
       await page.getByRole('menuitem', { name: 'Edit copy' }).click();
       const deleteDialog = page.getByRole('dialog');
-      const deleteHtml = await deleteDialog.evaluate((element) => element.outerHTML);
+      await deleteDialog.getByRole('combobox', { name: 'New status' }).waitFor();
+      const deleteKey = await deleteDialog.locator('input[name="idempotencyKey"]').inputValue();
       const deleteRequests = observe(page);
       await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
       await deleteDialog.getByRole('button', { name: 'Delete this copy', exact: true }).click();
@@ -395,7 +400,7 @@ test(
       expect(deletions).toHaveLength(1);
       expect(deletions[0]?.path).toBe(`/v1/copies/${desk.id}`);
       expect(deletions[0]?.revision).toBe('2');
-      expect(deleteHtml).toContain(decodedKey(deletions[0]!.key));
+      expect(decodedKey(deletions[0]!.key)).toBe(deleteKey);
       expect(deletions[0]?.authorization).toBe(`Bearer ${access}`);
       expect(copies.some((copy) => copy.id === desk.id)).toBe(false);
       expect(copies.find((copy) => copy.id === spare.id)?.note).toBe('Spare copy');
@@ -433,19 +438,18 @@ test(
       const conflictDialog = page.getByRole('dialog');
       const form = conflictDialog.getByRole('form', { name: 'Edit copy' });
       await form.getByRole('button', { name: 'More' }).click();
-      const html = await form.evaluate((element) => element.outerHTML);
+      const key = await form.locator('input[name="idempotencyKey"]').inputValue();
       shelf.revision = 5;
       await form.getByLabel('Location').fill('Hall');
       await form.getByLabel('Note').fill('Moved downstairs');
       await form.getByRole('button', { name: 'Save' }).click();
       const alert = conflictDialog.getByRole('alert');
       await alert.waitFor({ timeout: 15_000 });
-      expect(await alert.innerText()).toContain(
-        'This copy changed since you started editing, so this edit was not saved. Your changes are still here.',
-      );
+      expect(await conflictDialog.getByRole('button', { name: 'Review current Copy' }).isEnabled()).toBe(true);
+      expect(await form.getByRole('button', { name: 'Save' }).isEnabled()).toBe(false);
       expect(await form.getByLabel('Location').inputValue()).toBe('Hall');
       expect(await form.getByLabel('Note').inputValue()).toBe('Moved downstairs');
-      expect(await form.getByLabel('Status').inputValue()).toBe('owned');
+      expect(await form.getByRole('combobox', { name: 'New status' }).innerText()).toBe('Owned');
       expect(await form.getByLabel('Source').inputValue()).toBe('Bookshop');
       expect(await form.getByLabel('Acquired').innerText()).toContain('Apr 4, 2030');
       expect(await card.innerText()).toContain('Shelf note');
@@ -454,10 +458,9 @@ test(
       expect(patches).toHaveLength(1);
       expect(patches[0]?.path).toBe(`/v1/copies/${shelf.id}`);
       expect(patches[0]?.authorization).toBe(`Bearer ${access}`);
-      expect(html).toContain(decodedKey(patches[0]!.key));
+      expect(decodedKey(patches[0]!.key)).toBe(key);
       expect(patches[0]?.body).toEqual({
         revision: 1,
-        status: 'owned',
         location: 'Hall',
         source: 'Bookshop',
         acquiredOn: '2030-04-04',
@@ -476,10 +479,15 @@ test(
 async function pickDate(page: Page, label: string, iso: string) {
   const wanted = new Date(`${iso}T12:00:00Z`);
   await page.getByRole('button', { name: label }).click();
-  const caption = page.locator('[data-slot=calendar] .rdp-month_caption');
-  const target = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(wanted);
-  for (let count = 0; count < 80 && !(await caption.innerText()).includes(target); count++)
-    await page.locator('[data-slot=calendar] .rdp-button_next').click();
+  const grid = page.getByRole('grid');
+  const month = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const caption = await grid.getAttribute('aria-label');
+  const start = new Date('1 ' + caption + ' UTC');
+  const months = (wanted.getUTCFullYear() - start.getUTCFullYear()) * 12 + wanted.getUTCMonth() - start.getUTCMonth();
+  for (let count = 0; count < Math.abs(months); count++) {
+    await grid.locator('button[tabindex="0"]').press(months > 0 ? 'PageDown' : 'PageUp');
+  }
+  expect(await grid.getAttribute('aria-label')).toBe(month.format(wanted));
   await page
     .getByRole('button', { name: new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' }).format(wanted) })
     .click();
