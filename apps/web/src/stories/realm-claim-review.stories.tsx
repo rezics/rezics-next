@@ -136,9 +136,7 @@ export const Closed: Story = { render: () => <ProjectionPage {...withheldProject
 async function exactReferences({ canvasElement }: { canvasElement: HTMLElement }) {
   const view = within(canvasElement);
   const queue = await view.findByRole('list', { name: m.realm_review_queue() });
-  await expect(within(queue).getByRole('heading', { level: 3 })).toHaveTextContent(
-    m.realm_review_details_request_heading(),
-  );
+  await expect(within(queue).getByRole('heading', { level: 3 })).toHaveTextContent(reviewRequest.claimant!.label);
   await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
   const details = queue.querySelector('details')!;
   const summary = details.querySelector('summary')!;

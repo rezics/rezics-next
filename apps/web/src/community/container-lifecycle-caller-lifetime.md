@@ -1,6 +1,6 @@
 # Container lifecycle caller lifetime
 
-The default Space and Realm Panel binds one mounted visit to its original target, signed-in subject, CSRF token,
+The default Realm panel binds one mounted visit to its original target, signed-in subject, CSRF token,
 locale, QueryClient session source and cache revision. The session cache is observed directly so same-account token
 replacement and batched away/back updates retire the visit even when React renders only the final value. Replacing the
 QueryClient, losing readiness, changing target or locale, and unmounting also retire it. A new visit starts with a new
@@ -21,14 +21,19 @@ the authorities. The lifetime adds no request, poll or sweep.
 
 A validated removal acknowledgement immediately marks its exact submitted reason as the saved baseline, and explicit page Leave retires every lifecycle caller before independent follow-up reads can publish, even after acknowledgement releases departure protection.
 
-The exact removal acknowledgement offers a localized private recovery address identified by container kind and ID.
-Opening this address in a new signed-in visit starts a fresh lifecycle read. Recovery server functions bind the
-prepared session and CSRF token to the same browser caller. The route carries no removed title, address, reason,
-Context or draft. Native lifecycle advice controls whether restore is available, and an admitted read without
-restore advice stays read-only. Recovery only offers restoration.
+## Private Realm recovery
 
-An exact restoration receipt is confirmed independently from its ordinary destination. A fresh same-target
-active read must match the restored head and successor lifecycle version. A Realm destination requires a current
-Realm and Context read. A Space destination requires a current address that resolves back to the same Space.
-The destination rechecks the exact active lifecycle version and ordinary read before returning a link. If the host Space is removed,
-the native Realm lifecycle read stays unavailable until the host is restored.
+The removal acknowledgement links to the localized recovery address for the Realm ID. The signed-in
+route accepts only the Realm kind and UUID. The URL carries no title, public address, Context, reason
+or draft. Your Realms is always the way back to the membership list. A fresh authorized read supplies
+the lifecycle state and permits showing the reference. A denied visit offers only a new check and return.
+
+Show Restore only with current advice for a removed Realm. The confirmation replaces that action.
+Cancel returns focus to Restore. Recovery rejects removal advice. After a conflict, require a fresh
+read and deliberate review before a new request. An uncertain retry reuses the original command.
+
+Show a confirmed restoration immediately while checking the destination. A fresh same-target active read
+must match the restored head and successor lifecycle version. The destination reader verifies current
+Realm and Context access and rechecks the revision and ordinary read. Only that result supplies Open
+restored page. A withheld destination leaves the receipt and a refresh action. Refresh never replays
+the restoration or guesses a public address.

@@ -1,3 +1,4 @@
+import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { ConceptCreateSession } from '../../features/catalogue/concept-create-session';
 import { loadConceptCreate } from '../../features/catalogue/concept-create-actions';
@@ -15,12 +16,14 @@ export const Route = createFileRoute('/catalogue/concept')({
   component: () => {
     const { classificationHandoff } = Route.useSearch();
     return (
-      <ConceptCreateSession
-        key={classificationHandoff ?? ''}
-        locale={getLocale()}
-        initial={Route.useLoaderData()}
-        {...(classificationHandoff ? { token: classificationHandoff } : {})}
-      />
+      <CatalogueCreatePage locale={getLocale()} contextual={!!classificationHandoff}>
+        <ConceptCreateSession
+          key={classificationHandoff ?? ''}
+          locale={getLocale()}
+          initial={Route.useLoaderData()}
+          {...(classificationHandoff ? { token: classificationHandoff } : {})}
+        />
+      </CatalogueCreatePage>
     );
   },
 });

@@ -104,8 +104,8 @@ test('Realm claim review prioritizes the human request and preserves visible app
     const details = [...region.querySelectorAll('details')].find((node) => node.textContent?.includes(requestId));
     expect(details).toBeDefined();
     const summary = details!.querySelector('summary')!;
-    expect(summary.textContent).toBe(m.realm_review_details_heading());
-    expect(summary.classList.contains('min-h-11')).toBe(true);
+    expect(summary.textContent).toBe(m.community_management_details_claim_summary());
+    expect(host.querySelector('article')?.className).toContain('[&_summary]:min-h-11');
     expect(summary.className).toContain('focus-visible:outline-2');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
@@ -114,7 +114,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       await tick();
     });
     expect(details!.open).toBe(true);
-    const values = [...details!.querySelectorAll('dd')].map((node) => node.textContent);
+    const values = [...details!.querySelectorAll('dd > span[dir="ltr"]')].map((node) => node.textContent);
     expect(values).toEqual([reviewRequest.realmId, requestId]);
     for (const value of [reviewRequest.realmId, requestId]) {
       const reference = [...details!.querySelectorAll('span')].find((node) => node.textContent === value)!;
@@ -180,7 +180,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
           for (const value of [reviewRequest.requestedAt, reviewRequest.orphanedAt, reviewRequest.claimEligibleAt]) {
             const date = row.querySelector(`time[datetime="${value}"]`)!;
             expect(date).not.toBeNull();
-            expect(date.closest('details')).toBeNull();
+            expect(!!date.closest('details')).toBe(value !== reviewRequest.requestedAt);
             expect(date.textContent).toContain('UTC');
           }
           expect(row.querySelectorAll('time')).toHaveLength(3);
@@ -203,6 +203,8 @@ test('Realm claim review prioritizes the human request and preserves visible app
           const confirmation = host.querySelector('section[aria-labelledby$="-confirm"]')!;
           expect(window.document.activeElement).toBe(confirmation);
           expect(confirmation.querySelector('h3')?.textContent).toBe(m.realm_review_confirm_heading());
+          expect(host.querySelector('ul')).toBeNull();
+          expect(host.textContent).not.toContain(m.realm_review_refresh());
           identity(confirmation);
           expect(confirmation.querySelectorAll('time')).toHaveLength(3);
           await references(confirmation);
@@ -220,6 +222,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       adapter: { read: () => delayedReview.promise, approve: reviewExample('success').adapter.approve },
     });
     await click(m.realm_review_review());
+    expect(host.querySelector('li')?.textContent).toContain(reviewRequest.claimantAccountId);
     const movedFocus = host.querySelector('h2')!;
     movedFocus.focus();
     await act(async () => {
@@ -272,6 +275,16 @@ test('Realm claim review prioritizes the human request and preserves visible app
     identity(rows[1]!);
     expect(host.textContent).not.toContain(m.realm_review_next());
 
+    for (const kind of ['invalid-cursor', 'stale-cursor'] as const) {
+      await mount({ initial: { kind }, adapter: reviewExample('pending').adapter });
+      expect(host.textContent).toContain(
+        kind === 'invalid-cursor' ? m.rw_claims_invalid_page() : m.rw_claims_stale_page(),
+      );
+      expect(host.textContent).not.toContain(m.realm_review_retry_page());
+      expect(host.textContent).not.toContain(m.realm_review_empty());
+      await click(m.realm_review_restart());
+      expect(host.querySelector('li')?.textContent).toContain(reviewRequest.claimantAccountId);
+    }
     const failedCursor = 'expired.signed.cursor';
     const recoveryReads: unknown[] = [];
     const recoveryApprovals: RealmClaimApprovalInput[] = [];

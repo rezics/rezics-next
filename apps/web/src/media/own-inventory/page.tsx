@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ChevronDownIcon, FileImageIcon } from 'lucide-react';
+import { PageHeading } from '../../shell/page-heading';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { executeOwnMediaErase, type OwnMediaEraseResult, type OwnMediaRead } from './actions';
@@ -77,8 +79,9 @@ function statusText(state: OwnMediaRead['state']): string {
 function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undefined {
   switch (purpose) {
     case 'post-image':
-    case 'knowledge-image':
       return m.own_media_kind_post_image();
+    case 'knowledge-image':
+      return m.rw_copies_knowledge_image();
     case 'avatar':
       return m.own_media_kind_avatar();
     case 'realm-icon':
@@ -91,8 +94,6 @@ function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undef
       return m.zone_editor_header_artwork();
     case 'cover':
       return m.own_media_kind_cover();
-    case 'knowledge-image':
-      return undefined;
   }
 }
 
@@ -191,6 +192,10 @@ export function OwnMediaInventoryWorkspace({
   onErase: EraseCall;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const group = useId();
+  const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const restoreRemove = useRef(false);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const [selection, setSelection] = useState<Selection | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -220,6 +225,11 @@ export function OwnMediaInventoryWorkspace({
     isCurrent(),
   );
   const activeEntry = selectedCurrent ? selectedEntry : null;
+  useLayoutEffect(() => {
+    if (confirmingId) cancelRemoval.current?.focus();
+    else if (restoreRemove.current) removeButton.current?.focus();
+    restoreRemove.current = false;
+  }, [confirmingId]);
 
   useEffect(() => {
     if (!selection || selectedCurrent) return;
@@ -347,11 +357,11 @@ export function OwnMediaInventoryWorkspace({
   const status = invalidPageState ? 'unavailable' : state;
 
   return (
-    <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
-      <header className="grid gap-2">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+    <main className="@container/media mx-auto grid w-full min-w-0 max-w-5xl gap-5 px-4 py-6 [overflow-wrap:anywhere] sm:px-6">
+      <header className="grid min-w-0 gap-2">
+        <PageHeading ref={heading} tabIndex={-1}>
           {m.own_media_heading()}
-        </h1>
+        </PageHeading>
         <p className="max-w-3xl text-sm text-muted-foreground">{m.own_media_intro()}</p>
       </header>
 
@@ -373,7 +383,6 @@ export function OwnMediaInventoryWorkspace({
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-
               disabled={!episodeAuthority || !episodeRow}
               onClick={() => {
                 if (!episodeRow || !episodeAuthority || !isCurrent()) return;
@@ -385,7 +394,6 @@ export function OwnMediaInventoryWorkspace({
             </Button>
             <Button
               variant="outline"
-
               onClick={retryErase}
               disabled={busy || !retryAdmitted || feedback?.kind !== 'uncertain'}
             >
@@ -397,9 +405,9 @@ export function OwnMediaInventoryWorkspace({
 
       {status !== 'ready' ? (
         <section className="grid gap-3" aria-live="polite">
-          <h2 className="text-lg font-medium">
-            {status === 'unavailable' ? m.own_media_unavailable_heading() : statusText(status)}
-          </h2>
+          {status === 'unavailable' ? (
+            <h2 className="text-lg font-medium">{m.own_media_unavailable_heading()}</h2>
+          ) : null}
           <p className="max-w-3xl text-sm text-muted-foreground">{statusText(status)}</p>
           {status === 'unavailable' ? (
             <Button variant="outline" onClick={() => void onRefresh()} disabled={!isCurrent()}>
@@ -444,7 +452,8 @@ export function OwnMediaInventoryWorkspace({
             )
           ) : (
             <ul className="divide-y divide-border border-y border-border" aria-label={m.own_media_heading()}>
-              {page.entries.map((entry) => {
+              {page.entries.map((entry, index) => {
+                const detailsId = `${group}-media-${index}`;
                 const expanded = activeEntry?.id === entry.id;
                 const claimed = dateText(entry.claimedAt, format);
                 const created = dateText(entry.createdAt, format);
@@ -452,103 +461,115 @@ export function OwnMediaInventoryWorkspace({
                 const actualSize = sizeText(entry.actualByteCount, format);
                 const destinations = advisedMediaDestinations(entry);
                 return (
-                  <li key={entry.id} className="min-w-0 py-4">
-                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-                      <div className="grid min-w-0 gap-2">
-                        <h2 className="min-w-0">
-                          <Button
-                            ref={(node) => {
-                              if (node) rowButtons.current.set(entry.id, node);
-                              else rowButtons.current.delete(entry.id);
-                            }}
-                            type="button"
-                            variant="link"
-                            className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
-                            aria-expanded={expanded}
-                            onClick={() => choose(entry)}
-                          >
-                            <span className="break-words">{purposeText(entry.purpose)}</span>
-                            {' · '}
-                            <span className="break-words">{stateText(entry.state)}</span>
-                          </Button>
-                        </h2>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                          {entry.declaredMediaType ? (
-                            <span className="break-all">
-                              {m.own_media_file_kind({ kind: entry.declaredMediaType })}
-                            </span>
-                          ) : null}
-                          {declaredSize ? <span>{m.own_media_declared_size({ size: declaredSize })}</span> : null}
-                          {actualSize ? <span>{m.own_media_actual_size({ size: actualSize })}</span> : null}
-                          {created ? <span>{m.own_media_created({ date: created })}</span> : null}
-                          {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                          {entry.container ? (
-                            <>
-                              <span>{containerText(entry.container.kind)}</span>
-                              {entry.container.kind === 'thread' ? (
-                                <Link
-                                  to="/threads/$id"
-                                  params={{ id: entry.container.id }}
-                                  className={buttonVariants({
-                                    variant: 'link',
-                                    size: 'sm',
-                                    className: 'h-auto min-h-6 px-0',
-                                  })}
-                                  onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
-                                >
-                                  {m.own_media_open_container()}
-                                </Link>
-                              ) : entry.container.kind === 'realm' ? (
-                                <Link
-                                  to="/realms/$id"
-                                  params={{ id: entry.container.id }}
-                                  className={buttonVariants({
-                                    variant: 'link',
-                                    size: 'sm',
-                                    className: 'h-auto min-h-6 px-0',
-                                  })}
-                                  onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
-                                >
-                                  {m.own_media_open_container()}
-                                </Link>
-                              ) : null}
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground">{m.own_media_container_withheld()}</span>
-                          )}
-                          {entry.collectionPending || entry.takenDown ? (
-                            <span className="text-muted-foreground">{m.own_media_container_unavailable()}</span>
-                          ) : null}
-                        </div>
+                  <li key={entry.id} className="min-w-0 py-3">
+                    <div className="grid min-w-0 items-center gap-x-6 gap-y-2 @min-[43rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
+                      <h2 className="min-w-0">
+                        <Button
+                          ref={(node) => {
+                            if (node) rowButtons.current.set(entry.id, node);
+                            else rowButtons.current.delete(entry.id);
+                          }}
+                          type="button"
+                          variant="ghost"
+                          className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-1 text-start"
+                          aria-label={`${purposeText(entry.purpose)} ${stateText(entry.state)}`}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? detailsId : undefined}
+                          aria-describedby={`${detailsId}-facts`}
+                          onClick={() => choose(entry)}
+                        >
+                          <FileImageIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                          <span className="grid min-w-0 flex-1 gap-0.5">
+                            <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
+                            <span className="text-sm font-normal text-muted-foreground">{stateText(entry.state)}</span>
+                          </span>
+                          <ChevronDownIcon aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
+                        </Button>
+                      </h2>
+                      <div id={`${detailsId}-facts`} className="grid min-w-0 gap-1 text-sm tabular-nums">
+                        {created ? <span>{m.own_media_created({ date: created })}</span> : null}
+                        {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
+                        {actualSize ? (
+                          <span className="text-muted-foreground">{m.own_media_actual_size({ size: actualSize })}</span>
+                        ) : declaredSize ? (
+                          <span className="text-muted-foreground">
+                            {m.own_media_declared_size({ size: declaredSize })}
+                          </span>
+                        ) : null}
                       </div>
-                      {activeEntry?.id === entry.id && destinations.length > 0 ? (
-                        <div className="flex flex-wrap gap-2 sm:justify-end">
-                          {destinations.map(({ variant, href }) => (
-                            <a
-                              key={variant}
-                              href={href}
-                              className={buttonVariants({
-                                variant: 'outline',
-                                size: 'sm',
-                                className: 'h-auto min-h-6 max-w-full whitespace-normal',
-                              })}
-                              onClick={(event) => {
-                                if (!isCurrent() || !activeEntry || activeEntry.id !== entry.id) event.preventDefault();
-                              }}
-                            >
-                              {variant === 'original'
-                                ? m.own_media_open_original()
-                                : m.own_media_open_variant({ variant })}
-                            </a>
-                          ))}
-                        </div>
-                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        {entry.container ? (
+                          <>
+                            <span>{containerText(entry.container.kind)}</span>
+                            {entry.container.kind === 'thread' ? (
+                              <Link
+                                to="/threads/$id"
+                                params={{ id: entry.container.id }}
+                                className={buttonVariants({
+                                  variant: 'link',
+                                  size: 'sm',
+                                  className: 'h-auto min-h-6 px-0',
+                                })}
+                                onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
+                              >
+                                {m.own_media_open_container()}
+                              </Link>
+                            ) : entry.container.kind === 'realm' ? (
+                              <Link
+                                to="/realms/$id"
+                                params={{ id: entry.container.id }}
+                                className={buttonVariants({
+                                  variant: 'link',
+                                  size: 'sm',
+                                  className: 'h-auto min-h-6 px-0',
+                                })}
+                                onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
+                              >
+                                {m.own_media_open_container()}
+                              </Link>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">{m.own_media_container_withheld()}</span>
+                        )}
+                        {entry.collectionPending || entry.takenDown ? (
+                          <span className="text-muted-foreground">{m.own_media_container_unavailable()}</span>
+                        ) : null}
+                      </div>
                     </div>
-
                     {expanded ? (
-                      <div className="mt-4 grid gap-3 border-t pt-4">
+                      <div id={detailsId} className="mt-3 grid min-w-0 gap-3 border-t border-dashed py-4">
+                        <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+                          {entry.declaredMediaType ? (
+                            <span className="min-w-0">{m.own_media_file_kind({ kind: entry.declaredMediaType })}</span>
+                          ) : null}
+                          {actualSize && declaredSize ? (
+                            <span>{m.own_media_declared_size({ size: declaredSize })}</span>
+                          ) : null}
+                        </div>
+                        {destinations.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {destinations.map(({ variant, href }) => (
+                              <a
+                                key={variant}
+                                href={href}
+                                className={buttonVariants({
+                                  variant: 'outline',
+                                  size: 'sm',
+                                  className: 'h-auto min-h-6 max-w-full whitespace-normal',
+                                })}
+                                onClick={(event) => {
+                                  if (!isCurrent() || !activeEntry || activeEntry.id !== entry.id)
+                                    event.preventDefault();
+                                }}
+                              >
+                                {variant === 'original'
+                                  ? m.own_media_open_original()
+                                  : m.own_media_open_variant({ variant })}
+                              </a>
+                            ))}
+                          </div>
+                        ) : null}
                         {entry.state === 'reserved' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_reserved_note()}</p>
                         ) : null}
@@ -573,20 +594,35 @@ export function OwnMediaInventoryWorkspace({
                         {entry.actions.read === null ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_no_read()}</p>
                         ) : null}
-                        {entry.actions.remove?.operationId === 'media.erase' && entry.state !== 'erased' ? (
+                        {entry.actions.remove?.operationId === 'media.erase' &&
+                        entry.state !== 'erased' &&
+                        !entry.collectionPending ? (
                           confirmingId === entry.id ? (
                             <div className="flex flex-wrap gap-2">
-                              <Button onClick={() => confirmErase(entry)} disabled={!isCurrent() || !!episode}>
+                              <Button
+                                variant="destructive"
+                                onClick={() => confirmErase(entry)}
+                                disabled={!isCurrent() || !!episode}
+                              >
                                 {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
                               </Button>
-                              <Button variant="outline" onClick={() => setConfirmingId(null)} disabled={busy}>
+                              <Button
+                                ref={cancelRemoval}
+                                variant="outline"
+                                onClick={() => {
+                                  restoreRemove.current = true;
+                                  setConfirmingId(null);
+                                }}
+                                disabled={busy}
+                              >
                                 {m.own_media_cancel()}
                               </Button>
                             </div>
                           ) : (
                             <Button
+                              ref={removeButton}
                               variant="outline"
-                              className="justify-self-start"
+                              className="justify-self-start text-destructive"
                               onClick={() => setConfirmingId(entry.id)}
                               disabled={!isCurrent() || !selectedCurrent || !!episode}
                             >
@@ -618,7 +654,9 @@ export function OwnMediaInventoryWorkspace({
               >
                 {m.own_media_continue()}
               </Link>
-              <span className="text-sm text-muted-foreground">{m.own_media_sparse_continue_note()}</span>
+              {!page.entries.length ? (
+                <span className="text-sm text-muted-foreground">{m.own_media_sparse_continue_note()}</span>
+              ) : null}
             </div>
           ) : null}
           {page.nextCursor === null && page.entries.length > 0 ? (

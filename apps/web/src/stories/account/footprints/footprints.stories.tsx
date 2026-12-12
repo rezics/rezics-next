@@ -89,11 +89,12 @@ export const RetryCorrection: Story = {
     const canvas = within(canvasElement);
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     await userEvent.click(timeline.getByRole('button', { name: m.footprint_edit() }));
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() })).toHaveFocus());
     const seconds = canvas.getByRole('spinbutton', { name: m.footprint_seconds() });
     await expect(seconds).toHaveValue(1800);
     await userEvent.clear(seconds);
     await userEvent.type(seconds, '2700');
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save(), exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save() }));
 
     const failure = within(await canvas.findByRole('alert'));
     await expect(failure.getByText(m.footprint_failed_retryable())).toBeVisible();

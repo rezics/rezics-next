@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
 import type { LoansPageData } from './loans-read';
-import { loansFirstSearch, sameLoansAddress, type LoansAddress } from './loans-query';
+import { loanAddressId, loansFirstSearch, loansReadQuery, sameLoansAddress, type LoansAddress } from './loans-query';
 import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
@@ -33,6 +33,7 @@ export function LoansPage({
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
   const [locked, setLocked] = useState(false);
+  const listId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
   const refreshFocus = useRef<{
     trigger: HTMLButtonElement;
@@ -105,6 +106,12 @@ export function LoansPage({
               : address.filter === 'history'
                 ? loanVoidCopy(address.locale).historyEmpty
                 : m.library_loans_empty();
+  const canCreate =
+    address.filter === 'open' &&
+    !page.inventoryState &&
+    current &&
+    originating.isCurrent('copy.get') &&
+    originating.isCurrent('copy.create');
   const firstSearch = loansFirstSearch(address);
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
@@ -118,20 +125,23 @@ export function LoansPage({
     if (!canOpenCopy()) event.preventDefault();
   };
   return (
-    <div className="max-w-4xl space-y-6 text-foreground">
+    <div className="@container/loans min-w-0 max-w-5xl space-y-4 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading>{m.library_loans_heading()}</PageHeading>
-        <Link to="/library/copies" className={loanQuiet}>
-          {m.library_loans_copies()}
+        <Link to="/library/copies" className={canCreate ? loanButton : loanQuiet} preload={false}>
+          {canCreate ? m.library_loans_create() : m.library_loans_copies()}
         </Link>
       </header>
       <Exposure operation="copy.list">
-        <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_heading()}>
+        <nav
+          className="flex flex-wrap gap-5 border-b border-border text-sm font-medium"
+          aria-label={m.library_loans_heading()}
+        >
           <Link
             to="/library/loans"
             search={loansFirstSearch(address, 'open')}
             aria-current={address.filter === 'open' ? 'page' : undefined}
-            className={address.filter === 'open' ? loanButton : loanQuiet}
+            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
               if (!originating.isCurrent('copy.list')) event.preventDefault();
             }}
@@ -142,7 +152,7 @@ export function LoansPage({
             to="/library/loans"
             search={loansFirstSearch(address, 'history')}
             aria-current={address.filter === 'history' ? 'page' : undefined}
-            className={address.filter === 'history' ? loanButton : loanQuiet}
+            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
               if (!originating.isCurrent('copy.list')) event.preventDefault();
             }}
@@ -158,21 +168,14 @@ export function LoansPage({
           />
         ) : null}
       </Exposure>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          ref={listHeading}
-          tabIndex={-1}
-          className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
-        </h2>
-        {address.filter === 'open' ? (
-          <Link to="/library/copies" className={loanQuiet}>
-            {m.library_loans_create()}
-          </Link>
-        ) : null}
-      </div>
-      {address.filter === 'open' ? (
+      <h2
+        ref={listHeading}
+        tabIndex={-1}
+        className="sr-only focus:not-sr-only focus:font-medium focus:outline-2 focus:outline-ring"
+      >
+        {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
+      </h2>
+      {canCreate && !page.items.length ? (
         <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p>
       ) : null}
       {empty ? (
@@ -186,49 +189,56 @@ export function LoansPage({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
           disabled={!current}
           onClick={(event) => refreshCurrent(event.currentTarget)}
         >
           {m.library_loans_refresh()}
         </Button>
       ) : null}
-      {page.items.length ? (
-        <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border p-0">
+      {!page.inventoryState && page.items.length ? (
+        <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
           {page.items.map((item) => (
-            <li key={item.loan.id} className="min-w-0 space-y-4 py-4">
-              <LoanIdentity item={item} />
-              <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal"
-                  aria-expanded={selected?.item === item && selected.expanded}
-                  disabled={!current || (locked && selected?.item !== item)}
-                  onClick={(event) => select(item, event.currentTarget)}
-                >
-                  {m.library_loans_inspect()}
-                </Button>
-                {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
-                  <Exposure operation="copy.get">
-                    <Link
-                      to="/library/copies/$id"
-                      params={{ id: item.loan.copyId }}
-                      search={copyReturnSearch}
-                      preload={false}
-                      className={loanQuiet}
-                      onClick={guardCopyLink}
-                      onAuxClick={guardCopyLink}
-                      onContextMenu={guardCopyLink}
-                    >
-                      {m.library_copy_open_exact()}
-                    </Link>
-                  </Exposure>
-                ) : null}
+            <li key={item.loan.id} className="min-w-0 space-y-4 py-5">
+              <div className="grid min-w-0 items-start gap-3 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_10rem] @min-[44rem]/loans:gap-5">
+                <LoanIdentity item={item} />
+                <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
+                <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:justify-end">
+                  <Button
+                    type="button"
+                    variant={selected?.item === item && selected.expanded ? 'secondary' : 'outline'}
+                    className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+                    aria-expanded={selected?.item === item && selected.expanded}
+                    aria-controls={selected?.item === item ? listId : undefined}
+                    disabled={!current || (locked && selected?.item !== item)}
+                    onClick={(event) =>
+                      selected?.item === item && selected.expanded ? close() : select(item, event.currentTarget)
+                    }
+                  >
+                    {m.library_loans_inspect()}
+                  </Button>
+                  {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
+                    <Exposure operation="copy.get">
+                      <Link
+                        to="/library/copies/$id"
+                        params={{ id: item.loan.copyId }}
+                        search={copyReturnSearch}
+                        preload={false}
+                        className="inline-flex min-h-11 max-w-full items-center sm:min-h-9 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        onClick={guardCopyLink}
+                        onAuxClick={guardCopyLink}
+                        onContextMenu={guardCopyLink}
+                      >
+                        {m.library_copy_open_exact()}
+                      </Link>
+                    </Exposure>
+                  ) : null}
+                </div>
               </div>
               {selected?.item === item ? (
                 <SelectedLoan
+                  panelId={listId}
+                  address={address}
                   item={item}
                   expanded={selected.expanded}
                   onClose={close}
@@ -242,7 +252,7 @@ export function LoansPage({
           ))}
         </ul>
       ) : null}
-      {page.next || address.cursor ? (
+      {!page.inventoryState && (page.next || address.cursor) ? (
         <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_more()}>
           {address.cursor ? (
             <Link
@@ -283,7 +293,7 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
       method="get"
       action={`/${encodeURIComponent(address.locale)}/library/loans`}
       aria-label={m.collection_filter_apply()}
-      className="grid min-w-0 gap-3 sm:grid-cols-2"
+      className="grid min-w-0 items-end gap-3 @min-[26rem]/loans:grid-cols-2 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
       onSubmit={(event) => {
         if (!isCurrent()) event.preventDefault();
       }}
@@ -315,7 +325,7 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
           }}
         />
       ) : null}
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button type="submit" variant="outline" disabled={!current}>
           {m.collection_filter_apply()}
         </Button>
@@ -337,6 +347,8 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
 }
 
 function SelectedLoan({
+  panelId,
+  address,
   item,
   expanded,
   onClose,
@@ -345,6 +357,8 @@ function SelectedLoan({
   onRefresh,
   onLockChange,
 }: {
+  panelId: string;
+  address: LoansAddress;
   item: LoanItem;
   expanded: boolean;
   onClose: () => void;
@@ -355,11 +369,19 @@ function SelectedLoan({
 }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const guardLoanLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!originating.isCurrent('copy.list')) event.preventDefault();
+  };
   useLayoutEffect(() => {
     if (expanded) heading.current?.focus();
   }, [expanded]);
   return (
-    <section hidden={!expanded} aria-labelledby={id} className="min-w-0 space-y-4 border-t border-border pt-4">
+    <section
+      id={panelId}
+      hidden={!expanded}
+      aria-labelledby={id}
+      className="min-w-0 space-y-4 border-t border-border pt-4"
+    >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3
           id={id}
@@ -369,14 +391,30 @@ function SelectedLoan({
         >
           {m.library_loans_inspect()}
         </h3>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
-          onClick={onClose}
-        >
-          {m.library_loans_close()}
-        </Button>
+        <div className="flex flex-wrap items-center gap-4">
+          {loanAddressId(item.loan.id) && originating.isCurrent('copy.list') ? (
+            <Link
+              to="/library/loans/$id"
+              params={{ id: item.loan.id }}
+              search={loansReadQuery(address)}
+              preload={false}
+              className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+              onClick={guardLoanLink}
+              onAuxClick={guardLoanLink}
+              onContextMenu={guardLoanLink}
+            >
+              {m.library_loan_exact_heading()}
+            </Link>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full whitespace-normal"
+            onClick={onClose}
+          >
+            {m.library_loans_close()}
+          </Button>
+        </div>
       </header>
       <LoanControls
         loan={item.loan}
