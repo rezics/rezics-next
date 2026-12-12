@@ -127,7 +127,7 @@ test('hosted authoring receipts replay after source erasure without probes or ne
             (SELECT count(*) FROM content.hosted_version_revision WHERE route=$1 AND catalogue_id=$2))::text AS revisions,
            (SELECT count(*)::text FROM core.outbox
              WHERE partition_no=$3 AND type LIKE 'com.rezics.content.hosted-catalogue.%'
-               AND data->>'catalogueId'=$2) AS events,
+               AND data->>'catalogueId'=$2::text) AS events,
            (SELECT position::text FROM core.partition WHERE partition_no=$3) AS position`,
         [route, catalogueId, partition],
       );
@@ -158,7 +158,8 @@ test('hosted authoring receipts replay after source erasure without probes or ne
     const unauthorized = await send(`${path}:insertDraftPoint`, insertInput, insertKey, true);
     expect(unauthorized.status).toBe(403);
     const conflict = await send(`${path}:insertDraftPoint`, { ...insertInput, title: 'Different request' }, insertKey);
-    expect(conflict.status).toBe(409);
+    expect(conflict.status).toBe(422);
+    expect(conflict.value.code).toBe('idempotency_conflict');
     const freshStatuses: number[] = [];
     for (const command of commands)
       freshStatuses.push((await send(command.path, command.input, crypto.randomUUID())).status);

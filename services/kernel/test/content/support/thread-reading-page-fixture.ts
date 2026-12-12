@@ -9,7 +9,10 @@ import { createReviewLifecycleFixture } from '../review-native-lifecycle-fixture
 
 /** Ordinary signed accounts, production Kernel/Access and isolated PostgreSQL; no permission substitutes. */
 export async function createThreadReadingPageFixture() {
-  const f = await createReviewLifecycleFixture();
+  // The first native page alone requires 22 writes before the cursor can advance.
+  const f = await createReviewLifecycleFixture(
+    JSON.stringify({ 'new-account': { write: { maximum: 200, seconds: 60 } } }),
+  );
   const { system } = f;
   let commandTime = Date.now();
   const setTime = async (instant: number) => {
@@ -54,6 +57,7 @@ export async function createThreadReadingPageFixture() {
       clock: () => new Date(commandTime),
     }),
   };
+  let nextSubject = 0;
   const thread = async () =>
     (
       await checked('POST', '/v1/threads', {
@@ -63,8 +67,8 @@ export async function createThreadReadingPageFixture() {
           title: 'Native reading journey',
           body: fromPlainText('Exact opening'),
           licence: 'CC0-1.0',
-          boardId: f.boardId,
-          subjectIds: [f.subjectId],
+          placeId: f.placeId,
+          subjectId: nextSubject++ === 0 ? f.subjectId : await f.subject(`Reading subject ${nextSubject}`),
           visibility: 'published',
         },
       })

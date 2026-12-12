@@ -37,7 +37,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER, SESSION_HEADER } from '../../src/http/request.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
 import { observeSql, permissionResourceId, type SqlObserver } from './support/sql-observer.ts';
@@ -267,90 +268,6 @@ function namedUrl(databaseUrl: string, name: string): string {
   return url.href;
 }
 
-async function boardCommand<T>(
-  kernel: ReturnType<typeof createKernel>,
-  actor: Credential,
-  method: 'POST' | 'PUT',
-  path: string,
-  body: Record<string, unknown>,
-  headers: Record<string, string> = {},
-): Promise<T> {
-  const response = await kernel.handle(
-    new Request(`${AUDIENCE}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${actor.bearer}`,
-        'content-type': 'application/json',
-        [IDEMPOTENCY_HEADER]: JSON.stringify(crypto.randomUUID()),
-        ...headers,
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  if (!response.ok) {
-    throw new Error(`Board fixture ${method} ${path} failed (${response.status}): ${await response.text()}`);
-  }
-  return response.json() as Promise<T>;
-}
-
-async function provisionBoard(
-  kernel: ReturnType<typeof createKernel>,
-  creator: Credential,
-  subjectCreator: Credential,
-  visibility: 'published' | 'protected',
-  label: string,
-): Promise<{ id: string; route: number }> {
-  const { realm } = await boardCommand<{ realm: { realmId: string; headRevisionId: string } }>(
-    kernel,
-    creator,
-    'POST',
-    '/v1/realms',
-    {
-
-      title: `${label} realm`,
-      summary: `${label} board fixture`,
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    },
-  );
-  const { subject: scheme } = await boardCommand<{ subject: { id: string } }>(
-    kernel,
-    subjectCreator,
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: `${label} scheme` } },
-  );
-  const { subject: concept } = await boardCommand<{ subject: { id: string } }>(
-    kernel,
-    subjectCreator,
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:Concept',
-      labels: { en: `${label} concept` },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    },
-  );
-  await boardCommand(
-    kernel,
-    creator,
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    { 'if-match': JSON.stringify(realm.headRevisionId) },
-  );
-  const { board } = await boardCommand<{ board: { id: string; route: number } }>(
-    kernel,
-    creator,
-    'POST',
-    `/v1/realms/${realm.realmId}/audiences`,
-    { conceptId: concept.id, title: `${label} board`, visibility },
-  );
-  return { id: board.id, route: board.route };
-}
-
 /** The measured kernel must use the already-open growth pool. Cloning that database
  * would require disconnecting the observer that records the request. */
 export async function openMeasuredThreadCreate(database: { url: string; pool: PgPool; admin: PgPool }): Promise<{
@@ -511,14 +428,16 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
         body: JSON.stringify({
           resource: PLATFORM_RESOURCE,
           subject: { kind: 'account', id: author.actor.accountId },
-          actions: [ 'realm:create'],
+          actions: ['realm:create'],
           valid: '(,)',
         }),
       }),
     );
     if (grant.status !== 201) throw new Error(`Measured parent grant failed (${grant.status}): ${await grant.text()}`);
 
-    const board = await provisionBoard(kernel, author, governance, 'published', 'Measured');
+    const { realmId, policyId } = await provisionNativeDiscussionPlace(kernel, database.pool, author, {
+      label: 'Measured',
+    });
 
     const keys: string[] = [];
     const keyRoutes: number[] = [];
@@ -562,12 +481,12 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
           await client.query(
             `INSERT INTO content.thread
                (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-                recorded_transaction_id, first_post_id, availability, publication_place_id, publication_audience_id)
+                recorded_transaction_id, first_post_id, availability, publication_place_id)
              SELECT route, thread_id, $2, $3, 'Unrelated thread', 'published', 1, transaction_id, post_id, 'available',
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3
+               $7
              FROM unnest($1::integer[], $4::uuid[], $5::uuid[], $6::uuid[])
                AS row(route, thread_id, post_id, transaction_id)`,
-            [routes, author.actor.accountId, board.id, threadIds, postIds, transactionIds],
+            [routes, author.actor.accountId, policyId, threadIds, postIds, transactionIds, realmId],
           );
           await client.query(
             `INSERT INTO content.post
@@ -586,7 +505,7 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
                     transaction_id, '{}'::uuid[]
              FROM unnest($1::integer[], $5::uuid[], $6::uuid[], $7::uuid[], $8::uuid[])
                AS row(route, thread_id, post_id, revision_id, transaction_id)`,
-            [routes, seedBody, seedDigest, board.id, threadIds, postIds, revisionIds, transactionIds],
+            [routes, seedBody, seedDigest, policyId, threadIds, postIds, revisionIds, transactionIds],
           );
           await client.query('COMMIT');
         } catch (error) {
@@ -595,7 +514,7 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
         } finally {
           client.release();
         }
-        await db.admin.query('ANALYZE content.board, content.thread, content.post, content.revision');
+        await db.admin.query('ANALYZE content.publication_policy, content.thread, content.post, content.revision');
       },
       async operation(db, _scale, repetition) {
         if (db.pool !== database.pool) throw new Error('Measured thread create must use the observed growth pool');
@@ -614,7 +533,7 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
               body,
               licence: 'MIT',
               subjectIds: [],
-              boardId: board.id,
+              placeId: realmId,
               visibility: 'published',
             }),
           }),
@@ -788,17 +707,14 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
     return { response, value: read(await response.clone().json()) };
   }
 
-  async function createBoard(
-    creator: Credential,
-    visibility: 'published' | 'protected',
-  ): Promise<{ id: string; route: number }> {
-    return provisionBoard(
-      system.kernel,
-      creator,
-      creator,
-      visibility,
-      visibility === 'published' ? 'Public thread fixture' : 'Protected thread fixture',
-    );
+  const places = new Map<string, string>();
+  async function createBoard(creator: Credential, visibility: 'published' | 'protected') {
+    const { policyId, realmId } = await provisionNativeDiscussionPlace(system.kernel, pool, creator, {
+      label: visibility === 'published' ? 'Public thread fixture' : 'Protected thread fixture',
+      realmVisibility: visibility === 'published' ? 'public' : 'protected',
+    });
+    places.set(policyId, realmId);
+    return { id: policyId, route: routeOf(policyId)! };
   }
 
   const driver: ContentThreadDriver = {
@@ -897,7 +813,7 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
             body: input.body,
             licence: input.licence,
             subjectIds: input.subjectIds,
-            boardId: input.boardId,
+            placeId: places.get(input.boardId) ?? input.boardId,
             visibility: input.visibility,
             authorId: input.authorId,
           }),
@@ -990,7 +906,11 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
       });
     },
     async readList(boardId, actor) {
-      const response = await send('GET', `/v1/audiences/${routedId(boardId)}/threads?limit=100`, actor);
+      const response = await send(
+        'GET',
+        `/v1/publication-places/${routedId(places.get(boardId) ?? boardId)}/threads?kind=discussion&limit=20`,
+        actor,
+      );
       return parsed(response, (body) => {
         const threads = (body as { threads?: ProductThread[] }).threads;
         if (!Array.isArray(threads)) throw new Error('Content board is missing threads');
@@ -1105,12 +1025,13 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
     fixtures: {
       // A per-actor denial leaves the indivisible active-accounts standing grant in place.
       async revokeParentCreate(actorId, boardId) {
-        const route = routeOf(routedId(boardId));
+        const placeId = places.get(boardId) ?? boardId;
+        const route = routeOf(routedId(placeId));
         await pool.query(
           `INSERT INTO access.resource_denial
              (route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
            VALUES ($1, $2, $3, '', 'thread:create', 'resource', '(,)', $4)`,
-          [route, boardId, routedId(actorId), crypto.randomUUID()],
+          [route, placeId, routedId(actorId), crypto.randomUUID()],
         );
       },
       async suspend(actorId) {
