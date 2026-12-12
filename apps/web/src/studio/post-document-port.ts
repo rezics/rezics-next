@@ -73,6 +73,7 @@ function writeFailure(result: EditFailure, locale: string): { ok: false; error: 
     case 'stale':
     case 'conflict':
       return stale(locale);
+    case 'thread-locked':
     case 'forbidden':
       return failure('denied', m.studio_document_edit_denied({}, options));
     case 'invalid':
