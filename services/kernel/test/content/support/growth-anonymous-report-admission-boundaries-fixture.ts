@@ -1,3 +1,5 @@
+import { anonymousReportReceiptKey, seedAnonymousReportTarget } from './anonymous-report-target.ts';
+import { ANONYMOUS_PRINCIPAL_ID } from '../../../src/command/key.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { expect } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
@@ -14,7 +16,7 @@ import { createTurnstileVerifier } from '../../../src/content/turnstile.ts';
 import { relayEffects } from '../../../src/events/effects.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { anonymousCommandTarget } from '../../../src/command/request.ts';
-import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
+import { newId, partitionOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { openGrowthDatabase, seed, type Population, type Row } from '../../support/growth.ts';
@@ -26,7 +28,6 @@ export type Axis = (typeof axes)[number];
 export const branches = ['missing', 'invalid', 'unavailable', 'replay', 'conflict', 'revoked'] as const;
 export type Branch = (typeof branches)[number];
 const operation = 'content.report.create';
-const anonymous = '00000000-0000-0000-0000-000000000000';
 const sourceType = 'com.rezics.content.report.created.v1';
 const projectionType = 'com.rezics.content.report-target.projected.v1';
 const evidence = 'Fixed private anonymous report evidence';
@@ -35,9 +36,8 @@ const evidence = 'Fixed private anonymous report evidence';
 export async function createAdmissionFixture() {
   const db = await openGrowthDatabase();
   const routeKey = new Uint8Array(32).fill(73);
-  const board = newId(0x4567);
-  const boardRoute = routeOf(board)!;
-  const target = { kind: 'board', id: board } as const;
+  const targetRoute = 0x4567;
+  const target = { kind: 'thread', id: newId(targetRoute) } as const;
   const input = { target, reason: 'spam', evidence };
   const issued = new Set<string>();
   const proofs: string[] = [];
@@ -79,7 +79,7 @@ export async function createAdmissionFixture() {
   const keyFor = () => {
     for (;;) {
       const key = randomUUID();
-      if (partitionOf(home(key).route) !== partitionOf(boardRoute)) return key;
+      if (partitionOf(home(key).route) !== partitionOf(targetRoute)) return key;
     }
   };
   const selectedKey = keyFor();
@@ -110,9 +110,9 @@ export async function createAdmissionFixture() {
   }
   async function visibility(revoked: boolean) {
     await db.admin.query(
-      `UPDATE content.board SET visibility=$3, security_revision=security_revision+1
-       WHERE route=$1 AND board_id=$2 AND visibility<>$3`,
-      [boardRoute, board, revoked ? 'protected' : 'published'],
+      `UPDATE content.thread SET visibility=$3, security_revision=security_revision+1
+       WHERE route=$1 AND thread_id=$2 AND visibility<>$3`,
+      [targetRoute, target.id, revoked ? 'protected' : 'published'],
     );
   }
   async function snapshot() {
@@ -149,13 +149,7 @@ export async function createAdmissionFixture() {
     ).rows[0];
   }
   try {
-    // Same migrated native board setup semantics as reports-http.test.ts; no Access stub.
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Admission growth target','published',1,$4)`,
-      [boardRoute, board, newId(0x5678), randomUUID()],
-    );
+    await seedAnonymousReportTarget(db, target.id);
     client = await createWorkClient(db.url, db.pool);
     work = await composeWork([registerContent], {
       databaseUrl: db.url,
@@ -193,6 +187,7 @@ export async function createAdmissionFixture() {
     const baseline = await snapshot();
     expect(baseline.reports).toHaveLength(1);
     expect(baseline.receipts).toHaveLength(1);
+    expect(baseline.receipts[0]!.idempotency_key).toBe(anonymousReportReceiptKey(selectedKey));
     expect(baseline.targets).toHaveLength(1);
     expect(baseline.events.filter((row) => row.type === sourceType)).toHaveLength(1);
     expect(baseline.events.filter((row) => row.type === projectionType)).toHaveLength(1);
@@ -234,12 +229,12 @@ export async function createAdmissionFixture() {
         const ids: string[] = [];
         const population: Population = {
           name: `anonymous-admission-${axis}-${branch}`,
-          hotPartition: axis === 'grants' ? partitionOf(boardRoute) : partitionOf(commandHome.route),
+          hotPartition: axis === 'grants' ? partitionOf(targetRoute) : partitionOf(commandHome.route),
           hotShare: 1,
           rows() {
             const tx = randomUUID();
             transactionIds.push(tx);
-            const route = axis === 'grants' ? boardRoute : commandHome.route;
+            const route = axis === 'grants' ? targetRoute : commandHome.route;
             const id = newId(route);
             ids.push(id);
             const rows: Record<string, Row[]> =
@@ -249,8 +244,8 @@ export async function createAdmissionFixture() {
                       {
                         route,
                         report_id: id,
-                        target_kind: 'board',
-                        target_id: newId(boardRoute),
+                        target_kind: target.kind,
+                        target_id: newId(targetRoute),
                         revision_id: null,
                         reason: 'spam',
                         evidence: 'Unrelated report evidence',
@@ -265,10 +260,10 @@ export async function createAdmissionFixture() {
                       'core.receipt': [
                         {
                           partition_no: partitionOf(route),
-                          principal_id: anonymous,
+                          principal_id: ANONYMOUS_PRINCIPAL_ID,
                           principal_kind: 'anonymous',
                           command_kind: operation,
-                          idempotency_key: randomUUID(),
+                          idempotency_key: anonymousReportReceiptKey(randomUUID()),
                           request_digest: createHash('sha256').update(tx).digest(),
                           epoch: 1,
                           position: 0,
@@ -281,7 +276,7 @@ export async function createAdmissionFixture() {
                       'access.resource_grant': [
                         {
                           route,
-                          resource_id: board,
+                          resource_id: target.id,
                           subject_id: newId(0x1234),
                           subject_kind: 'identity',
                           subject_role: '',
@@ -307,6 +302,7 @@ export async function createAdmissionFixture() {
             expect(result.rows[0]!.count).toBe(scale);
           },
           async clear() {
+            if (!transactionIds.length) return;
             // Only rows authored by this private population are removed, outside capture.
             if (axis === 'reports')
               await db.admin.query('DELETE FROM content.report WHERE report_id=ANY($1::uuid[])', [ids]);
@@ -316,6 +312,8 @@ export async function createAdmissionFixture() {
               await db.admin.query('DELETE FROM access.resource_grant WHERE transaction_id=ANY($1::uuid[])', [
                 transactionIds,
               ]);
+            transactionIds.length = 0;
+            ids.length = 0;
           },
         };
       },
