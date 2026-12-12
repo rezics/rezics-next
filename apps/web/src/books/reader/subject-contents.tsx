@@ -6,6 +6,7 @@ import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext, useSession } from '../../session/query';
 import { bookWorkReturn } from './address';
 import { BookPublicationsList } from './book-publications-list';
+import { withBookCatalogueReturn } from './catalogue-navigation';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { ContentsPagination } from './contents-pagination';
 import type { HostedPage, HostedRead } from './native-api';
@@ -119,7 +120,12 @@ type Scope = {
   locale: Locale;
   workReturn?: string | undefined;
 };
-type BranchProps = Scope & { catalogue: HostedSubjectCatalogue; depth: number; parentId: string | null };
+type BranchProps = Scope & {
+  catalogue: HostedSubjectCatalogue;
+  catalogueCursor: string | null;
+  depth: number;
+  parentId: string | null;
+};
 
 function HostedBranch(props: BranchProps) {
   const { source, subjectId, catalogue, locale, parentId, depth } = props;
@@ -172,7 +178,10 @@ function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | nu
               occurrenceId={row.occurrenceId}
               chapter={
                 <a
-                  href={hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn)}
+                  href={withBookCatalogueReturn(
+                    hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn),
+                    { subjectId, cursor: props.catalogueCursor },
+                  )}
                   className="flex min-h-11 min-w-0 items-center rounded px-2 py-2 text-sm [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
                 >
                   <bdi className="min-w-0">{row.title}</bdi>
@@ -199,6 +208,7 @@ function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | nu
                   locale={locale}
                   workReturn={workReturn}
                   catalogue={catalogue}
+                  catalogueCursor={props.catalogueCursor}
                   parentId={row.occurrenceId}
                   depth={depth + 1}
                 />
@@ -263,6 +273,7 @@ function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
           locale={locale}
           workReturn={workReturn}
           catalogue={selected}
+          catalogueCursor={window.cursor}
           depth={1}
           parentId={null}
         />

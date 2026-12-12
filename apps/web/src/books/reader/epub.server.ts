@@ -78,12 +78,14 @@ async function readExport(
     });
     if (result.status === 401 || result.status === 403 || result.status === 404) throw new ExportRefused(404);
     if (result.status !== 200 || result.error || !result.data) throw new ExportRefused(503);
+    const { viewer, item } = result.data;
+    const visibility = item.threadId === null ? item.visibility : item.postVisibility;
     if (
-      result.data.viewer.accountId !== authorId ||
-      result.data.item.catalogueId !== catalogueId ||
-      result.data.item.publicationId !== release ||
-      result.data.item.postVisibility !== 'published' ||
-      result.data.item.title?.trim() !== offer.title
+      viewer.accountId !== authorId ||
+      item.catalogueId !== catalogueId ||
+      item.publicationId !== release ||
+      visibility !== 'published' ||
+      item.title?.trim() !== offer.title
     )
       throw new ExportRefused(404);
   };

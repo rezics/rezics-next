@@ -1,7 +1,7 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCandidateWork, type CandidateWork } from './candidate-lifetime';
 import { ContextComparisonView } from '../features/catalogue/context-curation-view';
@@ -92,6 +92,7 @@ function CandidateReviewLive({
   transport,
   lifecycle,
   onRepair,
+  entryRef,
   initialProperty,
   exactCandidate,
   context,
@@ -109,6 +110,7 @@ function CandidateReviewLive({
   transport: CandidateTransport;
   lifecycle?: CandidateLifecycle;
   onRepair?: CandidateRepair | undefined;
+  entryRef?: Ref<HTMLButtonElement> | undefined;
   initialProperty?: string | undefined;
   exactCandidate?: string;
   context?: string;
@@ -756,7 +758,7 @@ function CandidateReviewLive({
         )}
       </div>
       {!opened ? (
-        <Button variant="outline" onClick={() => void load()}>
+        <Button ref={entryRef} variant="outline" onClick={() => void load()}>
           {m.candidate_entry({}, options)}
         </Button>
       ) : (

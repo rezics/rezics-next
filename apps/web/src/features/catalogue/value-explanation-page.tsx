@@ -10,6 +10,9 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { m } from '../../paraglide/messages.js';
 import type { ValuePage, ValueRead, ValueTransport } from './value-explanation';
 import { ChangeExplanation } from './subject-changes-page';
+import { useValueEvidence } from './value-evidence';
+import { useEvidenceFocus } from './source-field-index';
+import { contextHref } from '../pages/context-navigation';
 
 type ValueActionKind = 'more' | 'retry' | 'reload';
 type ValueAction = { kind: ValueActionKind; source: HTMLButtonElement; keyboard: boolean; token?: number };
@@ -186,6 +189,9 @@ export function ValueExplanationPage({
   const statement = page?.statement;
   const competition = page?.competition;
   const change = page?.change;
+  const evidence = useValueEvidence(embedded ? undefined : page, locale);
+  const citationsId = `${headingId}-citations`;
+  useEvidenceFocus(evidence.returning && statement && !actionResult ? citationsId : undefined);
   useFocusLayoutEffect(() => {
     const action = pendingAction.current;
     if (
@@ -319,8 +325,12 @@ export function ValueExplanationPage({
                     )}
                   </ContentItemFrame>
                 </section>
-                <section className="min-w-0 space-y-4" aria-labelledby={`${headingId}-citations`}>
-                  <ContentItemHeading id={`${headingId}-citations`} className="text-xl leading-snug font-semibold">
+                <section className="min-w-0 space-y-4" aria-labelledby={citationsId}>
+                  <ContentItemHeading
+                    id={citationsId}
+                    tabIndex={-1}
+                    className="scroll-mt-32 text-xl leading-snug font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+                  >
                     {m.sources_citations({}, o)}
                   </ContentItemHeading>
                   {statement.references.length ? (
@@ -341,6 +351,14 @@ export function ValueExplanationPage({
                     <p>{m.sources_no_citations({}, o)}</p>
                   )}
                   <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
+                  {evidence.href && (
+                    <Link
+                      href={evidence.href}
+                      className="text-sm font-medium text-primary underline underline-offset-4"
+                    >
+                      {m.rwfieldwhy_open({}, o)}
+                    </Link>
+                  )}
                 </section>
               </div>
               <div className="min-w-0 space-y-6">
@@ -444,7 +462,9 @@ export function ValueExplanationPage({
             className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-h-11 text-primary [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
           >
             <Link href={page.href}>{m.changes_current({}, o)}</Link>
-            <Link href={`${page.href}/sources`}>{m.subject_sources({}, o)}</Link>
+            <Link href={evidence.href ?? contextHref(`${page.href}/sources`, evidence.realm)}>
+              {m.subject_sources({}, o)}
+            </Link>
             <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>
             {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
           </nav>

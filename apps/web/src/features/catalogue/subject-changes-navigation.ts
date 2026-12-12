@@ -1,4 +1,7 @@
 import type { CandidateSessionLease } from '../../subject/candidate-lifetime';
+import { isLocale } from '../../paraglide/runtime.js';
+import { subjectHref } from '../../subject/subject-href';
+import type { ChangesPage } from './subject-changes';
 
 export type ChangePageHistory = { addresses: (string | undefined)[]; truncated: boolean };
 export const changePageHistoryLimit = 5;
@@ -46,6 +49,26 @@ export type SubjectChangesReturn = {
 type StoredReturn = SubjectChangesReturn & { key: string; stop: () => void };
 let stored: StoredReturn | undefined;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type SubjectRevisionAddress = { id: string; revision: number };
+
+export function subjectRevisionNumber(value: unknown): number | undefined {
+  const number = typeof value === 'string' && /^[1-9][0-9]{0,15}$/.test(value) ? Number(value) : value;
+  return typeof number === 'number' && Number.isSafeInteger(number) && number > 0 ? number : undefined;
+}
+
+/** Only an admitted public Subject address and its exact revision can cross visits. */
+export function subjectRevisionHref(
+  page: Pick<ChangesPage, 'id' | 'title' | 'href'>,
+  locale: string,
+  address: SubjectRevisionAddress,
+): string | undefined {
+  if (!isLocale(locale) || !uuid.test(page.id) || address.id !== page.id) return;
+  const revision = subjectRevisionNumber(address.revision);
+  const canonical = subjectHref({ id: page.id, label: page.title.text }, locale).href;
+  if (revision === undefined || page.href !== canonical) return;
+  return `${canonical}/changes?revision=${revision}`;
+}
 
 function clear(key?: string) {
   if (!stored || (key && stored.key !== key)) return;

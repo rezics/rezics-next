@@ -1,11 +1,18 @@
 import type { StudioResult } from './contract';
 import {
   hostedOpeningRevisionId,
+  sameHostedSource,
   sameHostedTarget,
+  type HostedOutlineWindowNative,
   type HostedDocumentTarget,
   type HostedOwnedBook,
 } from './hosted-contract';
-import { matchesImportTarget, type HostedImportCreate, type HostedImportDestination } from './hosted-import-write';
+import {
+  matchesImportTarget,
+  type HostedImportCreate,
+  type HostedImportDestination,
+  type HostedImportRead,
+} from './hosted-import-write';
 import type { ManuscriptPort } from './manuscript-contract';
 
 type Author = Pick<ManuscriptPort<[]>, 'readDocument' | 'createDocument'>;
@@ -73,5 +80,40 @@ export function manuscriptImport(author: Author, { item, viewer }: HostedOwnedBo
     return { ok: true, value: target };
   }
 
-  return { destination, create, confirm };
+  /** Only an explicit continuation after a stale append needs to reconcile a saved chapter. */
+  async function resume(
+    outline: HostedOutlineWindowNative,
+    { target, page }: NonNullable<HostedImportRead['resume']>,
+  ): Promise<StudioResult<HostedImportDestination>> {
+    if (page && page.headRevisionId !== item.headRevisionId)
+      return { ok: false, error: { kind: 'stale', message: 'The Book changed while checking the outline.' } };
+    const current = await destination();
+    if (!current.ok) return current;
+    const saved = await confirm(target);
+    if (!saved.ok) return saved;
+    const revision = {
+      catalogueId,
+      kind: 'structure' as const,
+      revisionId: item.headRevisionId,
+      sourceRevisionId: null,
+    };
+    const cursor = page?.cursor ?? null;
+    const window = await outline.readOutlineWindow({ revision, cursor }, signal);
+    if (!window.ok) return window;
+    if (signal.aborted) return unavailable;
+    for (const row of window.value.items) {
+      if (row.kind !== 'chapter') continue;
+      if (row.availability !== 'available') return unavailable;
+      if (!sameHostedSource(row.target, target)) continue;
+      if (row.parentId !== null || !sameHostedTarget(row.target, target))
+        return { ok: false, error: { kind: 'invalid', message: 'Review the chapter already in the outline.' } };
+      return { ok: true, value: { ...current.value, pinned: { target, title: row.title } } };
+    }
+    const { nextCursor } = window.value;
+    if (nextCursor === null) return current;
+    if (nextCursor === cursor) return unavailable;
+    return { ok: true, value: { ...current.value, nextCursor } };
+  }
+
+  return { destination, create, confirm, resume };
 }

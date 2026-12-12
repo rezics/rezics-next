@@ -2,3 +2,5 @@
 export function realmHomePath(realmId: string, address: string | null = null): `/${string}` {
   return address ? `/realms/by-address/${encodeURIComponent(address)}` : `/realms/${encodeURIComponent(realmId)}`;
 }
+
+export const realmRulesAnchor = 'realm-rules';

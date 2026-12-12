@@ -12,6 +12,7 @@ import type { Access, AccessClient, AccountActor, Actor } from '../request/acces
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { appealPartyPresent } from './appeal-party.ts';
+import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { createAppealEffect } from './appeals.ts';
 import { withWritableNoticeRoute, writeNotices } from './notices.ts';
 import { moderationReadSnapshot as snapshot } from './moderation-read-connection.ts';
@@ -163,6 +164,8 @@ export async function composeModerationDecision<T extends object>(
     return { source, page: await page.value(client, source) };
   });
   if (!final.value) return null;
+  if (needsModerator && final.value.source.target_kind === 'manuscript' && !(await manuscriptReviewerCurrent(deps, context)))
+    return null;
   return {
     value: { ...decisionValue(final.value.source, resolverPresent), ...final.value.page },
     anchor: final.anchor,

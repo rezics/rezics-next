@@ -111,13 +111,15 @@ export async function readAlbumTracks(
       return { ok: false, reason: 'unavailable' };
     const related = (values: NativePage['relations'][number]['related']): SubjectRead['related'] =>
       Object.fromEntries(
-        Object.entries(values ?? {}).map(([id, summary]) => [
-          id,
-          {
-            type: summary.type,
-            labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
-          },
-        ]),
+        Object.entries(values ?? {})
+          .filter(([id, summary]) => summary.id === id)
+          .map(([id, summary]) => [
+            id,
+            {
+              type: summary.type,
+              labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
+            },
+          ]),
       );
     const rows: PartRow[] =
       'relations' in page

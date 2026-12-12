@@ -13,6 +13,7 @@ import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import {
   HostedVersionHeadChangedError,
   InvalidHostedVersionIdentityError,
+  type HostedVersionIndexKind,
   type HostedVersionSnapshot,
 } from './hosted-version-model.ts';
 import {
@@ -28,11 +29,9 @@ import {
   readHostedVersionSiblingRoot,
   readHostedVersionSnapshot,
   stageHostedVersionOccurrence,
+  type HostedVersionWrite,
 } from './hosted-version-store.ts';
-import {
-  rankVersionedOutlineSequenceNode,
-  type VersionedOutlineSequenceReadWriteSet,
-} from './versioned-outline-sequence.ts';
+import { rankVersionedOutlineSequenceNode } from './versioned-outline-sequence.ts';
 
 export type HostedVersionDraftUpdateWrite = Readonly<{
   revisionId: string;
@@ -70,14 +69,18 @@ function nextPointValue(
 }
 
 async function replaceIndexValue(
-  access: VersionedOutlineSequenceReadWriteSet<HostedVersionPointValue>,
+  write: HostedVersionWrite<HostedVersionPointValue>,
+  indexKind: HostedVersionIndexKind,
   rootId: string | null,
   occurrenceId: string,
   value: HostedVersionPointValue,
 ): Promise<void> {
+  const access = hostedVersionSequence(write, indexKind);
   const node = await access.readNode(occurrenceId);
   if (node === null) throw new Error('Hosted draft update occurrence is missing from an index');
   if ((await rankVersionedOutlineSequenceNode(access, rootId, occurrenceId)) === null) {
+    // Removing a part detaches its preorder range while retaining descendant rows for history.
+    if (indexKind === 'preorder') throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
     throw new Error('Hosted draft update occurrence is outside its selected index root');
   }
   access.writeNode({ ...node, value });
@@ -138,18 +141,11 @@ export async function commitHostedVersionDraftUpdate(
       else value.chapterRole = write.chapterRole;
     }
     const storeWrite = createHostedVersionWrite<HostedVersionPointValue>(client, snapshot);
-    const siblings = hostedVersionSequence(storeWrite, 'sibling');
-    const preorder = hostedVersionSequence(storeWrite, 'preorder');
+    await replaceIndexValue(storeWrite, 'preorder', snapshot.preorderRootId, write.occurrenceId, value);
     const siblingRoot = await readHostedVersionSiblingRoot(client, snapshot, occurrence.parentOccurrenceId);
-    await replaceIndexValue(siblings, siblingRoot?.rootNodeId ?? null, write.occurrenceId, value);
-    await replaceIndexValue(preorder, snapshot.preorderRootId, write.occurrenceId, value);
+    await replaceIndexValue(storeWrite, 'sibling', siblingRoot?.rootNodeId ?? null, write.occurrenceId, value);
     if (occurrence.value.kind === 'chapter') {
-      await replaceIndexValue(
-        hostedVersionSequence(storeWrite, 'chapter'),
-        snapshot.chapterRootId,
-        write.occurrenceId,
-        value,
-      );
+      await replaceIndexValue(storeWrite, 'chapter', snapshot.chapterRootId, write.occurrenceId, value);
     }
 
     stageHostedVersionOccurrence(storeWrite, write.occurrenceId, {

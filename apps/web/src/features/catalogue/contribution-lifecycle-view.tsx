@@ -2,6 +2,7 @@ import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { miraDefaultPointerTarget } from './catalogue-control-target';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import {
@@ -78,6 +79,8 @@ function ContributionLifecycleLive({
     return restoreOnly && admitted !== 'restore' ? null : admitted;
   }
   const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
+  // A sealed retry is not fresh evidence that Settings can still offer restoration.
+  const recoverable = state === 'deleted' && !busy && !failure && !pending.current && operation === 'restore';
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
   controls.current = { operation, confirmation };
@@ -286,7 +289,7 @@ function ContributionLifecycleLive({
           </div>
         )}
         <div data-content-item-slot="actions" className="flex min-w-0 flex-col gap-3">
-          {state === 'deleted' && (
+          {recoverable && (
             <p className="text-sm leading-relaxed text-muted-foreground">{m.contribution_window({}, o)}</p>
           )}
           {current?.actions?.state === 'unavailable' && !pending.current && (
@@ -363,6 +366,39 @@ function ContributionLifecycleLive({
               </Button>
             )}
           </div>
+          {recoverable && !restoreOnly && (
+            <div className="min-w-0 border-t pt-3 text-sm leading-relaxed">
+              <p>{m.rwproposallife_deadline({ action: m.proposal_recovery_find({}, o) }, o)}</p>
+              <div className="flex min-w-0 flex-wrap items-start gap-x-5">
+                <NativeDisclosure label={m.catalogue_statement_id({}, o)}>
+                  <code
+                    dir="ltr"
+                    tabIndex={0}
+                    className="block max-w-full select-all wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {address.candidate}
+                  </code>
+                </NativeDisclosure>
+                <a
+                  href={`/${locale}/settings#account`}
+                  className="inline-flex min-h-11 max-w-full items-center py-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+                  onClick={(event) => {
+                    if (
+                      !lifetime.active() ||
+                      running.current ||
+                      pending.current ||
+                      terminal.current ||
+                      controls.current.confirmation ||
+                      controls.current.operation !== 'restore'
+                    )
+                      event.preventDefault();
+                  }}
+                >
+                  {m.rwproposallife_settings({}, o)}
+                </a>
+              </div>
+            </div>
+          )}
         </div>
         <AlertDialog
           open={confirmation !== null}

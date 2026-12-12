@@ -6,6 +6,7 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
+import { exactRevisionHref } from '../threads/exact-revision-href';
 import { initials } from '../threads/initials';
 import type { CommunityPresentation, RealmPresentationImage } from '../threads/board-community-source';
 
@@ -212,8 +213,8 @@ export function CommunityRules({ rules }: { rules?: CommunityPresentation['rules
         <>
           <DocumentBody document={rules.value.body} locale={getLocale()} className="text-sm" />
           <a
-            href={`/${getLocale()}/posts/${rules.value.postId}/revisions/${rules.value.revisionId}`}
-            className="inline-flex h-auto max-w-full items-center text-start text-sm whitespace-normal text-primary hover:underline"
+            href={exactRevisionHref(rules.value, getLocale())}
+            className="inline-flex min-h-11 max-w-full items-center rounded-sm text-start text-sm whitespace-normal text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
           >
             {m.board_community_rules_revision()}
           </a>

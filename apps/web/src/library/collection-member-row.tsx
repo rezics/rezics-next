@@ -53,7 +53,7 @@ export function CollectionMemberDetails({
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   currentHref?: string | undefined;
   onReferenceNavigate?: ((anchor: HTMLAnchorElement) => void) | undefined;
-  referenceActions?: ((reference: { id: string; label: string; href: string }) => ReactNode) | undefined;
+  referenceActions?: ((reference: { id: string; label: string }) => ReactNode) | undefined;
 }) {
   if (!member.subject) return null;
   const locale = getLocale();
@@ -98,11 +98,7 @@ export function CollectionMemberDetails({
                   )}
                   {fact.targetId && referenceActions ? (
                     <div className="min-w-0 max-w-full shrink-0">
-                      {referenceActions({
-                        id: fact.targetId,
-                        label: fact.text,
-                        href: collectionComparisonHref(fact.targetId, fact.text, locale, currentHref, member.id),
-                      })}
+                      {referenceActions({ id: fact.targetId, label: fact.text })}
                     </div>
                   ) : null}
                 </dd>

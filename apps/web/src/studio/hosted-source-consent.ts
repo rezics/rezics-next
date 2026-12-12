@@ -108,7 +108,9 @@ export class HostedSourceConsentVisit {
     );
   };
   issue = async () => {
-    if (!this.current() || !this.selection || this.pending || this.receipt || this.request) return;
+    if (!this.current() || !this.selection || this.pending || this.request) return;
+    // Another visit may have revoked or replaced the grant. Only a fresh issue can confirm its current receipt.
+    this.receipt = null;
     this.pending = {
       kind: 'issue',
       body: { catalogueId: this.selection.catalogueId, target: { ...this.selection.target } },

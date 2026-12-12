@@ -79,7 +79,9 @@ download first. Saving the same exact chapter updates its existing entry.
 Before saving or reopening a copy, Android checks the retention permission, language, licence and
 SHA-256 of the decoded bytes. The manifest must name the same catalogue and chapter document
 or the corresponding thread and Post. Mixed targets and catalogue openings are ineligible.
-The two source kinds have separate downloads and viewer-scoped reading positions even if their IDs coincide.
+The source kind, release, revision and selected language distinguish downloads even when body IDs coincide.
+Each viewer can save a separate position in the same download. Saving or clearing one viewer’s position
+leaves the others intact. Removing the chapter removes all its device positions.
 
 `android:sync:offline` packages the existing Web reader and its assets in the debug APK. When Android starts offline,
 the app opens a retained chapter and the reader can navigate to another exact downloaded chapter through its library.

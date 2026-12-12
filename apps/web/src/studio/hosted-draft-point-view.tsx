@@ -244,8 +244,6 @@ export function HostedDraftPointView({
   const { choice, selection, intent } = state;
   const manuscript = choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target;
   const body = intent?.request.body;
-  const catalogueId = state.outlineAddress.catalogueId;
-  const existingEditor = `/studio?catalogueId=${catalogueId}`;
   const feedbackTitle =
     phase === 'acknowledged'
       ? m.studio_draft_point_acknowledged({}, options)
@@ -277,7 +275,7 @@ export function HostedDraftPointView({
           <a className="studio-toc-open" href={localizeHref('/studio?books=1', options)}>
             {m.studio_root_append_return({}, options)}
           </a>
-          <a className="studio-toc-open" href={localizeHref(existingEditor, options)}>
+          <a className="studio-toc-open" href={localizeHref(visit.editorHref, options)}>
             {m.studio_draft_point_editor({}, options)}
           </a>
         </div>

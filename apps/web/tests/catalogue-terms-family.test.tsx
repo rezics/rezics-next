@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -17,6 +18,11 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     Element: window.Element,
@@ -72,8 +78,16 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     [...scope.querySelectorAll('fieldset')].find((element) => element.querySelector('legend')?.textContent === name)!;
   const label = (scope: HTMLElement, name: string) =>
     [...scope.querySelectorAll('label')].find((element) => element.textContent === name)!;
-  const control = (scope: HTMLElement, name: string) =>
-    document.getElementById(label(scope, name).htmlFor)! as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const control = (scope: HTMLElement, name: string) => {
+    const element = document.getElementById(label(scope, name).htmlFor);
+    if (
+      element instanceof HTMLInputElement ||
+      element instanceof HTMLTextAreaElement ||
+      element instanceof HTMLButtonElement
+    )
+      return element;
+    throw new Error(`Missing Terms control for ${name}`);
+  };
   const button = (scope: HTMLElement, name: string) =>
     [...scope.querySelectorAll('button')].find((element) => element.textContent === name)!;
   const click = (scope: HTMLElement, name: string) =>
@@ -83,10 +97,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
       const confirm = [...(dialog?.querySelectorAll('button') ?? [])].find((element) => element.textContent === name);
       if (confirm) await user.click(confirm);
     });
-  const select = (scope: HTMLElement, name: string, value: string) =>
-    act(async () => {
-      await user.selectOptions(control(scope, name), value);
-    });
+  const select = (scope: HTMLElement, name: string, value: string) => chooseSelect(control(scope, name), value);
   const replace = (scope: HTMLElement, name: string, value: string) =>
     act(async () => {
       await user.clear(control(scope, name));
@@ -209,7 +220,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await replace(a, m.catalogue_terms_new_language(), 'it');
     await click(a, m.catalogue_create_add_language());
     expect(a.textContent).toContain(m.catalogue_terms_empty());
-    expect(control(b, m.catalogue_create_language()).value).toBe('en');
+    expect(selectValue(control(b, m.catalogue_create_language()))).toBe('en');
     const aliasesA = fieldset(a, m.catalogue_create_aliases());
     await select(aliasesA, m.catalogue_terms_action(), 'set');
     await replace(aliasesA, m.catalogue_create_aliases(), 'Primo\nPrimo');
@@ -234,12 +245,14 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     expect(review().textContent).toContain(`en: ${m.catalogue_create_label()}`);
     expect(review().textContent).toContain(`it: ${m.catalogue_create_aliases()}`);
     await click(a, m.catalogue_terms_discard_language({ language: 'it' }));
-    expect(control(aliasesA, m.catalogue_terms_action()).value).toBe('keep');
+    expect(selectValue(control(aliasesA, m.catalogue_terms_action()))).toBe('keep');
     expect(review().textContent).not.toContain('it:');
     expect(review().textContent).toContain('en:');
     expect(button(a, m.catalogue_create_remove_language()).disabled).toBe(false);
     await click(a, m.catalogue_create_remove_language());
-    expect([...a.querySelectorAll('option')].some((option) => option.value === 'it')).toBe(false);
+    const languageOptions = async () =>
+      (await selectOptions(control(a, m.catalogue_create_language()))).map((option) => option.dataset.value);
+    expect(await languageOptions()).not.toContain('it');
     expect(control(nameA, m.catalogue_create_label()).value).toBe('First draft');
     expect(first.calls).toHaveLength(1);
     // Even an untouched new language remains present across switches and can be removed.
@@ -248,7 +261,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await select(a, m.catalogue_create_language(), 'en');
     await select(a, m.catalogue_create_language(), 'fr');
     await click(a, m.catalogue_create_remove_language());
-    expect([...a.querySelectorAll('option')].some((option) => option.value === 'fr')).toBe(false);
+    expect(await languageOptions()).not.toContain('fr');
     // Discarding a stored language restores its original and leaves another language's edits intact.
     await replace(a, m.catalogue_terms_new_language(), 'it');
     await click(a, m.catalogue_create_add_language());
@@ -256,7 +269,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await replace(aliasesA, m.catalogue_create_aliases(), 'Primo\nSecondo');
     await click(a, `en: ${m.catalogue_create_label()}`);
     await click(a, m.catalogue_terms_discard_language({ language: 'en' }));
-    expect(control(nameA, m.catalogue_terms_action()).value).toBe('keep');
+    expect(selectValue(control(nameA, m.catalogue_terms_action()))).toBe('keep');
     expect(nameA.textContent).toContain(longName);
     expect(review().textContent).not.toContain('en:');
     expect(review().textContent).toContain('it:');
@@ -306,13 +319,46 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await select(a, m.catalogue_create_language(), 'en');
     associations(a);
     associations(b);
-    await select(
-      [...a.querySelectorAll('fieldset')].find(
-        (element) => element.querySelector('legend')?.textContent === `en: ${m.catalogue_create_label()}`,
-      )!,
-      m.catalogue_terms_resolve_choice(),
-      'draft',
-    );
+    const english = fieldset(a, `en: ${m.catalogue_create_label()}`);
+    const italian = fieldset(a, `it: ${m.catalogue_create_aliases()}`);
+    const choice = m.catalogue_terms_resolve_choice();
+    const pendingButton = (target: HTMLElement) =>
+      [...a.querySelectorAll('li button')].find((item) => item.getAttribute('aria-controls') === target.id);
+    expect(a.textContent).toContain(m.rwtermsresolve_remaining({ count: '2' }));
+    expect(pendingButton(control(english, choice))?.textContent).toContain(m.catalogue_create_label());
+    expect(pendingButton(control(italian, choice))?.textContent).toContain(m.catalogue_create_aliases());
+    expect([...italian.querySelectorAll('dd')].map((item) => item.textContent)).toEqual([
+      m.catalogue_terms_absent(),
+      'Titolo provvisorio\nPrima edizione',
+      'Primo\nSecondo',
+    ]);
+    expect(button(a, m.catalogue_terms_review()).disabled).toBe(true);
+    await select(english, choice, 'draft');
+    expect(pendingButton(control(english, choice))).toBeUndefined();
+    expect(a.textContent).toContain(m.rwtermsresolve_remaining({ count: '1' }));
+    await act(async () => {
+      pendingButton(control(italian, choice))!.focus();
+      await user.keyboard('{Enter}');
+    });
+    expect(document.activeElement).toBe(control(italian, choice));
+    await select(italian, choice, 'replacement');
+    const replacement = m.catalogue_terms_replacement();
+    expect(control(italian, replacement).value).toBe('Primo\nSecondo');
+    expect(button(a, m.catalogue_terms_review()).disabled).toBe(false);
+    await replace(italian, replacement, '');
+    expect(button(a, m.catalogue_terms_review()).disabled).toBe(true);
+    await click(a, m.rwtermsresolve_jump());
+    expect(document.activeElement).toBe(control(italian, replacement));
+    await replace(italian, replacement, 'Secondo\nPrimo');
+    await select(italian, choice, 'current');
+    await select(italian, choice, 'replacement');
+    expect(control(italian, replacement).value).toBe('Secondo\nPrimo');
+    expect(selectValue(control(english, choice))).toBe('draft');
+    await click(a, m.catalogue_terms_review());
+    expect(button(a, m.catalogue_terms_confirm()).disabled).toBe(false);
+    await select(italian, choice, 'draft');
+    expect(a.textContent).not.toContain(m.catalogue_terms_review_title());
+    expect(first.calls).toHaveLength(3);
     expect(button(a, m.catalogue_terms_confirm()).disabled).toBe(true);
     await click(a, m.catalogue_terms_review());
     expect(a.textContent).toContain('"8"');
@@ -444,7 +490,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
         submit: async (command) => {
           commands.push(structuredClone(command));
           return mode === 'comparison'
-            ? { ok: false, reason: 'stale' }
+            ? { ok: false, reason: commands.length === 1 ? 'stale' : 'invalid' }
             : {
                 ok: true,
                 id: 'confirmed-subject',
@@ -551,6 +597,12 @@ test('independent Terms forms retain stable associations, multilingual drafts an
         expect(button(page, m.catalogue_terms_confirm()).disabled).toBe(true);
         await click(page, m.catalogue_terms_review());
         expect(button(page, m.catalogue_terms_confirm()).disabled).toBe(false);
+        await click(page, m.catalogue_terms_confirm());
+        expect(commands).toHaveLength(2);
+        expect(page.textContent).toContain(m.catalogue_create_invalid());
+        expect(page.textContent).toContain(m.catalogue_terms_review_title());
+        expect(name.disabled).toBe(true);
+        expect(button(page, m.catalogue_terms_compare()).disabled).toBe(false);
       }
     }
     outside.remove();
@@ -649,7 +701,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
     const attempt = (path: string) => act(async () => void router.navigate({ to: path as never }));
     const navigate = (path: string) => act(async () => router.navigate({ to: path as never }));
-    const language = () => control(page(), m.catalogue_create_language()) as HTMLSelectElement;
+    const language = () => control(page(), m.catalogue_create_language());
     const name = () => fieldset(page(), m.catalogue_create_label());
     await select(name(), m.catalogue_terms_action(), 'set');
     await replace(name(), m.catalogue_create_label(), 'Stay title');
@@ -671,8 +723,8 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     expect(dialog()!.textContent).toContain(m.thread_authoring_leave_pending());
     await click(dialog()!, m.zone_editor_stay());
     await settle(() => dialog() === null);
-    expect(language().value).toBe('ja');
-    expect(control(fieldset(page(), m.catalogue_create_description()), m.catalogue_terms_action()).value).toBe(
+    expect(selectValue(language())).toBe('ja');
+    expect(selectValue(control(fieldset(page(), m.catalogue_create_description()), m.catalogue_terms_action()))).toBe(
       'remove',
     );
     await select(page(), m.catalogue_create_language(), 'en');
