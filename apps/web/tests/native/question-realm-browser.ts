@@ -24,6 +24,21 @@ async function waitForHydration(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
+/** The compact Realm header exposes Leave through Joined, in a menu or a phone sheet. */
+export async function openJoinedRealmActions(page: Page, activate: RealmQuestionBrowser['activate']) {
+  const joined = page
+    .locator('[data-slot="realm-home-presentation"]')
+    .getByRole('region', { name: 'Membership', exact: true })
+    .and(page.locator('[data-member-state="member"]'));
+  await activate(joined.getByRole('button', { name: 'Joined', exact: true }));
+  const sheet = page.getByRole('dialog', { name: 'Joined', exact: true });
+  const leave = page
+    .getByRole('menuitem', { name: 'Leave', exact: true })
+    .or(sheet.getByRole('button', { name: 'Leave', exact: true }));
+  await leave.waitFor({ state: 'visible' });
+  return { leave, sheet };
+}
+
 /** Open the fixture Realm through its public directory card, then wait for joined standing. */
 export async function joinQuestionRealm({
   page,
@@ -67,11 +82,17 @@ export async function joinQuestionRealm({
   await activate(join);
   stage('Confirm the browser Join through the native membership workflow');
   await waitForMembership('member');
-  stage('Read the joined standing on the same Realm');
+  stage('Reload the same Realm after the native Join');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForHydration(page);
+  stage('Read the joined standing on the same Realm');
   await membership.and(page.locator('[data-member-state="member"]')).waitFor({ state: 'visible' });
-  await membership.getByRole('button', { name: 'Leave', exact: true }).waitFor({ state: 'visible' });
+  stage('Open Joined and confirm the member can leave');
+  const { leave, sheet } = await openJoinedRealmActions(page, activate);
+  stage('Dismiss the membership actions without leaving the Realm');
+  if (await sheet.isVisible()) await activate(sheet.getByRole('button', { name: 'Done', exact: true }));
+  else await page.keyboard.press('Escape');
+  await leave.waitFor({ state: 'hidden' });
   const url = new URL(page.url());
   if (url.origin !== origin || url.pathname !== homePath) throw new Error('Joining left the canonical Realm home');
   return url.href;
