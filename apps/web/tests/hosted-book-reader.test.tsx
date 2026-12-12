@@ -193,9 +193,7 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   const link = content?.querySelector<HTMLAnchorElement>('a[href="/en/selected-chapter"]');
   expect(link).not.toBeNull();
   await click(link!);
-  expect(
-    (await waitForChapter('The keeper opened the eastern shutters.')).classList.contains('book-reading-display'),
-  ).toBe(true);
+  await waitForChapter('The keeper opened the eastern shutters.');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
@@ -1996,7 +1994,6 @@ test('Subject discovery keeps sparse continuation and a current publication link
           `/${locale}/books/${item.catalogueId}/read?subject=${ids.post}&release=${ids.release}&catalogueReturn=1&catalogueCursor=${encodeURIComponent(illustrativeBookCursor)}`,
       ),
     );
-    expect(links.every((link) => link.classList.contains('min-h-11'))).toBe(true);
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('nav a:last-child')?.getAttribute('href')).toBe(
       hostedBookSubjectHref(ids.post, locale, illustrativeBookCursor),

@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -84,17 +85,12 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     });
   }
   async function choose(type: string) {
-    await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+    const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
+    await chooseSelect(trigger, release.types[type]!.labels.en!);
   }
   async function add(property: string) {
-    const select = within(panel()).getByRole('combobox', { name: m.refinement_property() }) as HTMLSelectElement;
-    await act(async () => {
-      select.value = property;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const trigger = within(panel()).getByRole('combobox', { name: m.refinement_property() });
+    await chooseSelect(trigger, name(property));
     const addButton = [...panel().querySelectorAll<HTMLButtonElement>('button')]
       .filter((button) => button.textContent?.trim() === m.correction_add())
       .at(-1)!;

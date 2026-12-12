@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -88,11 +89,10 @@ test('publication fact confirmation preserves drafts, property targets and the o
   const type = (element: HTMLElement, value: string) => act(async () => user.type(element, value));
   const factChoice = () => canvas.getByRole('combobox', { name: m.publication_field() });
   const addButton = () => within(factChoice().closest('fieldset')!).getByRole('button', { name: m.correction_add() });
-  const add = (property: string) =>
-    act(async () => {
-      await user.selectOptions(factChoice(), property);
-      await user.click(addButton());
-    });
+  const add = async (property: string) => {
+    await chooseSelect(factChoice(), property);
+    await click(addButton());
+  };
   const create = async () => {
     await click(button(m.publication_review()));
     await canvas.findByRole('heading', { name: m.publication_review() });
@@ -140,25 +140,22 @@ test('publication fact confirmation preserves drafts, property targets and the o
     );
     await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
     expect(window.document.activeElement).toBe(window.document.body);
-    const fieldSelect = canvas.getByRole('combobox', { name: m.publication_field() }) as HTMLSelectElement;
-    await act(async () => user.selectOptions(fieldSelect, 'schema:datePublished'));
+    const fieldSelect = factChoice();
+    await chooseSelect(fieldSelect, 'schema:datePublished');
     const retiredAdd = retainedClick(addButton());
+    await chooseSelect(fieldSelect, 'schema:isbn');
     await act(async () => {
-      await user.selectOptions(fieldSelect, 'schema:isbn');
       addButton().focus();
       retiredAdd({ detail: 0, currentTarget: addButton() });
     });
-    expect(fieldSelect.value).toBe('schema:isbn');
+    expect(selectValue(fieldSelect)).toBe('schema:isbn');
     expect(region('schema:datePublished')).toBeNull();
     expect(window.document.activeElement).toBe(addButton());
-    await act(async () => {
-      await user.selectOptions(fieldSelect, 'schema:datePublished');
-      await user.click(addButton());
-    });
+    await add('schema:datePublished');
     expect(window.document.activeElement).toBe(addButton());
     await click(remove('schema:datePublished'));
+    await chooseSelect(fieldSelect, 'schema:datePublished');
     await act(async () => {
-      await user.selectOptions(fieldSelect, 'schema:datePublished');
       const trigger = addButton();
       trigger.focus();
       await user.keyboard('{Enter}');

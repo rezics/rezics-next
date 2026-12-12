@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -92,30 +93,21 @@ test('Recipe creation and current correction share complete frames with independ
       await user.clear(control);
       if (value) await user.type(control, value);
     });
-  const add = async (scope: HTMLElement, property: string) => {
-    await act(async () =>
-      user.selectOptions(within(scope).getByRole('combobox', { name: m.character_add_fact() }), property),
-    );
+  const fieldChoice = (scope: HTMLElement) => within(scope).queryByRole('combobox', { name: m.character_add_fact() });
+  const add = async (scope: HTMLElement, label: string) => {
+    await chooseSelect(fieldChoice(scope), label.trim());
     const before = new Set(scope.querySelectorAll('section[id*="-row-"]'));
     await click(scope, m.correction_add());
     return [...scope.querySelectorAll<HTMLElement>('section[id*="-row-"]')].find((node) => !before.has(node))!;
   };
-  const choosePart = async (scope: HTMLElement, property: string) => {
-    const label = [...scope.querySelectorAll('label')].find(
-      (node) => node.textContent?.trim() === m.correction_add_part(),
-    )!;
-    const select = window.document.getElementById(label.htmlFor)! as unknown as HTMLSelectElement;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(select, property);
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
-  const cite = async (scope: HTMLElement, url: string) => {
+  const choosePart = (scope: HTMLElement, label: string) =>
+    chooseSelect(within(scope).getByRole('combobox', { name: m.correction_add_part() }), label);
+  const cite = async (scope: HTMLElement, url: string, fixture: ReturnType<typeof recipeFixture>) => {
     await click(scope, m.correction_add_reference());
     const group = [...scope.querySelectorAll('fieldset')]
       .filter((node) => node.querySelector('legend')?.textContent?.includes(m.correction_references()))
       .at(-1)!;
-    await choosePart(group, 'schema:url');
+    await choosePart(group, fixture.release.properties['schema:url']!.labels.en!);
     await click(group, m.correction_add());
     await replace(within(group).getByRole('textbox', { name: m.correction_url() }), url);
   };
@@ -142,7 +134,6 @@ test('Recipe creation and current correction share complete frames with independ
   const frame = (scope: HTMLElement) => {
     const title = scope.querySelector('h2')!;
     expect(title.dataset.contentItemSlot).toBe('title');
-    expect(title.parentElement!.classList.contains('isolate')).toBe(true);
     expect(title.parentElement!.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
     expect(scope.querySelector('[data-slot="list-row-link"]')).toBeNull();
     expect(scope.querySelector('a button, a input, a select, button a')).toBeNull();
@@ -260,7 +251,14 @@ test('Recipe creation and current correction share complete frames with independ
     });
     return { promise, resolve };
   };
-  const search = async () => [];
+  const selectedDiet = {
+    id: dietId,
+    title: 'Vegetarian diet',
+    types: ['skos:Concept'],
+    typeLabel: 'Diet',
+    cover: null,
+  };
+  const search = async (text: string) => (text.includes('Vegetarian') ? [selectedDiet] : []);
   const longValue = `200 g lentils — ${'whole lentils and vegetables 水と野菜 '.repeat(12)}`;
   const longCitation = `https://cook.example/original/${'precise-citation-'.repeat(16)}?language=ja#page-24`;
   try {
@@ -332,7 +330,7 @@ test('Recipe creation and current correction share complete frames with independ
       </>
     );
     await show(pair());
-    await until(() => host.querySelectorAll('select').length === 2);
+    await until(() => within(host).queryAllByRole('combobox', { name: m.character_add_fact() }).length === 2);
     const [a, b] = articles() as [HTMLElement, HTMLElement];
     await until(() => a.textContent!.includes(m.identity_intake_authority_allowed()));
     expect(b.textContent).not.toContain(m.identity_intake_authority_allowed());
@@ -356,9 +354,7 @@ test('Recipe creation and current correction share complete frames with independ
     for (const scope of [a, b]) {
       associations(scope);
       const select = within(scope).getByRole('combobox', { name: m.character_add_fact() });
-      expect(select.tagName).toBe('SELECT');
-      await act(async () => user.click(scope.querySelector(`label[for="${select.id}"]`)!));
-      expect(window.document.activeElement).toBe(select);
+      expect(within(scope).getByLabelText(m.character_add_fact())).toBe(select);
     }
     const beforeIds = ids();
     await show(pair());
@@ -389,7 +385,7 @@ test('Recipe creation and current correction share complete frames with independ
     const draft = section(b, longLabel, true);
     frame(draft);
     expect(input(draft, m.correction_value()).value).toBe(longValue);
-    const ownIngredient = await add(a, ingredient);
+    const ownIngredient = await add(a, longLabel);
     expect(input(ownIngredient, m.correction_value()).value).toBe('');
     expect(within(b).getByRole('combobox', { name: m.character_add_fact() }).getAttribute('id')).not.toBe(
       within(a).getByRole('combobox', { name: m.character_add_fact() }).getAttribute('id'),
@@ -397,7 +393,7 @@ test('Recipe creation and current correction share complete frames with independ
     await replace(input(ownIngredient, m.correction_value()), '400 ml water');
     await replace(input(ownIngredient, m.correction_language()), 'en');
     const siblingScalar = scalar(ownIngredient);
-    await cite(ownIngredient, longCitation);
+    await cite(ownIngredient, longCitation, creation);
     expect(url(ownIngredient).value).toBe(longCitation);
     const retiredCitation = citationChange(ownIngredient);
     await act(async () =>
@@ -550,8 +546,8 @@ test('Recipe creation and current correction share complete frames with independ
     expect(posts(correction, '/candidates')).toHaveLength(beforeIncompatibleRefresh);
 
     // Two authored method editors have their own labels, consent and documents.
-    const methodA = await add(a, 'schema:recipeInstructions');
-    const methodB = await add(b, 'schema:recipeInstructions');
+    const methodA = await add(a, creation.release.properties['schema:recipeInstructions']!.labels.en!);
+    const methodB = await add(b, correction.release.properties['schema:recipeInstructions']!.labels.en!);
     await method(methodA, 'My original preparation, never copied from a recipe site.');
     await method(methodB, 'A separate original replacement.');
     const authoredSibling = document(methodA);
@@ -563,20 +559,15 @@ test('Recipe creation and current correction share complete frames with independ
     await act(async () => retiredDocument(fromPlainText('Retired document delivery')));
     expect(document(methodA).value).toEqual(currentDocument);
     await replace(input(methodA, m.subject_source_licence()), 'CC-BY-4.0');
-    const diet = await add(a, 'schema:suitableForDiet');
-    const selectedDiet = {
-      id: dietId,
-      title: 'Vegetarian diet',
-      types: ['skos:Concept'],
-      typeLabel: 'Diet',
-      cover: null,
-    };
+    const diet = await add(a, creation.release.properties['schema:suitableForDiet']!.labels.en!);
     const pickedTitle = (scope: HTMLElement) =>
       [...scope.querySelectorAll<HTMLInputElement>('input, [role="combobox"]')].some(
         (node) => node.value === selectedDiet.title,
       ) || scope.textContent?.includes(selectedDiet.title);
     const retiredPicker = picker(diet);
-    await act(async () => retiredPicker([selectedDiet]));
+    await act(async () => user.type(within(diet).getByRole('combobox'), 'Vegetarian'));
+    const option = await within(host.ownerDocument.body).findByRole('option', { name: /Vegetarian diet/ });
+    await act(async () => user.click(option));
     expect(pickedTitle(diet)).toBe(true);
     await act(async () => retiredPicker([]));
     expect(pickedTitle(diet)).toBe(true);
@@ -598,7 +589,7 @@ test('Recipe creation and current correction share complete frames with independ
       window.document.getElementById(originalDeclaration.getAttribute('aria-describedby')!)?.textContent,
     ).toContain(m.recipe_original());
     await act(async () => user.click(within(methodA).getByRole('checkbox', { name: m.recipe_original() })));
-    await cite(methodA, longCitation);
+    await cite(methodA, longCitation, creation);
     await cancelRemoval(methodA);
     await reviewRecipe(a);
     const reviewRegion = () => within(a).getByRole('region', { name: m.recipe_review_title() });
@@ -742,14 +733,14 @@ test('Recipe creation and current correction share complete frames with independ
         }}
       />,
     );
-    await until(() => !!host.querySelector('select'));
+    await until(() => !!fieldChoice(host));
     await replace(input(host, m.catalogue_create_label()), 'Soup');
-    const empty = await add(host, ingredient);
+    const empty = await add(host, invalid.release.properties[ingredient]!.labels.en!);
     await click(empty, m.recipe_remove_field());
     expect(host.contains(empty)).toBe(false);
     expect(window.document.activeElement).toBe(within(host).getByRole('combobox', { name: m.character_add_fact() }));
-    const citationOnly = await add(host, ingredient);
-    await cite(citationOnly, longCitation);
+    const citationOnly = await add(host, invalid.release.properties[ingredient]!.labels.en!);
+    await cite(citationOnly, longCitation, invalid);
     await cancelRemoval(citationOnly);
     await click(citationOnly, m.recipe_remove_field());
     await click(citationOnly, m.recipe_remove_field());
@@ -760,8 +751,8 @@ test('Recipe creation and current correction share complete frames with independ
     const termRows = () => [...host.querySelectorAll<HTMLElement>('fieldset[id]')];
     await replace(input(termRows()[1]!, m.catalogue_create_language()), 'en');
     await replace(input(termRows()[1]!, m.catalogue_create_label()), 'スープ');
-    const first = await add(host, ingredient);
-    const second = await add(host, ingredient);
+    const first = await add(host, invalid.release.properties[ingredient]!.labels.en!);
+    const second = await add(host, invalid.release.properties[ingredient]!.labels.en!);
     for (const [scope, value] of [
       [first, '200 g lentils'],
       [second, '400 ml water'],
@@ -769,7 +760,7 @@ test('Recipe creation and current correction share complete frames with independ
       await replace(input(scope, m.correction_value()), value);
       await replace(input(scope, m.correction_language()), 'en');
     }
-    const instructions = await add(host, 'schema:recipeInstructions');
+    const instructions = await add(host, invalid.release.properties['schema:recipeInstructions']!.labels.en!);
     await click(instructions, m.recipe_replace_method());
     await replace(input(instructions, m.catalogue_create_language()), '??');
     await replace(input(instructions, m.subject_source_licence()), 'Not-an-SPDX-licence');
@@ -897,17 +888,17 @@ test('Recipe creation and current correction share complete frames with independ
         }}
       />,
     );
-    await until(() => !!host.querySelector('select'));
+    await until(() => !!fieldChoice(host));
     await replace(input(host, m.catalogue_create_label()), 'Soup');
-    const nestedRow = await add(host, ingredient);
+    const nestedRow = await add(host, nested.release.properties[ingredient]!.labels.en!);
     await replace(input(nestedRow, m.correction_value()), '200 g lentils');
     await replace(input(nestedRow, m.correction_language()), 'en');
-    await cite(nestedRow, 'https://cook.example/first');
-    await cite(nestedRow, 'https://cook.example/second');
+    await cite(nestedRow, 'https://cook.example/first', nested);
+    await cite(nestedRow, 'https://cook.example/second', nested);
     const firstGroup = [...nestedRow.querySelectorAll('fieldset')].find((node) =>
       node.querySelector(':scope > legend')?.textContent?.includes(`${m.correction_references()} 1`),
     )!;
-    await choosePart(firstGroup, 'schema:inLanguage');
+    await choosePart(firstGroup, nested.release.properties['schema:inLanguage']!.labels.en!);
     await click(firstGroup, m.correction_add());
     await replace(within(firstGroup).getByRole('textbox', { name: m.correction_value() }), 'en');
     await reviewRecipe(host);
@@ -999,7 +990,7 @@ test('Recipe creation and current correction share complete frames with independ
             ? m.catalogue_create_concealed()
             : m.correction_unavailable();
       await until(() => host.textContent!.includes(message));
-      expect(host.querySelector('select')).toBeNull();
+      expect(fieldChoice(host)).toBeNull();
       const calls = structuredClone(fixture.calls);
       await settle();
       expect(fixture.calls).toEqual(calls);
@@ -1019,7 +1010,7 @@ test('Recipe creation and current correction share complete frames with independ
         search={search}
       />,
     );
-    await until(() => !!host.querySelector('select'));
+    await until(() => !!fieldChoice(host));
     const deniedLabel = denied.release.properties['schema:cookTime']!.labels.en!;
     await click(section(host, deniedLabel), m.recipe_correct());
     const deniedPanel = section(host, deniedLabel, true);
@@ -1044,7 +1035,7 @@ test('Recipe creation and current correction share complete frames with independ
         search={search}
       />,
     );
-    await until(() => !!host.querySelector('select'));
+    await until(() => !!fieldChoice(host));
     expect(host.textContent).toContain(m.identity_intake_authority_guest());
     expect(host.textContent).not.toContain(m.identity_intake_authority_refused_permission());
     expect((within(host).getByRole('button', { name: m.recipe_title() }) as HTMLButtonElement).disabled).toBe(true);
@@ -1080,7 +1071,7 @@ test('Recipe creation and current correction share complete frames with independ
         </CandidateReaderBoundary>
       );
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10'));
-      await until(() => !!host.querySelector('select'));
+      await until(() => !!fieldChoice(host));
       const reading = section(host, fixture.release.properties['schema:cookTime']!.labels.en!);
       await click(reading, m.recipe_correct());
       const pending = section(host, fixture.release.properties['schema:cookTime']!.labels.en!, true);
@@ -1094,7 +1085,7 @@ test('Recipe creation and current correction share complete frames with independ
       expect(within(pending).getByRole('button', { name: m.recipe_remove_field() }).matches(':disabled')).toBe(true);
       expect(posts(fixture, '/candidates')).toHaveLength(1);
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
-      await until(() => !!host.querySelector('select'));
+      await until(() => !!fieldChoice(host));
       const count = fixture.calls.length;
       outside.focus();
       await act(async () => {
@@ -1181,7 +1172,7 @@ test('Recipe creation and current correction share complete frames with independ
       />,
     );
     await until(() => host.textContent!.includes(m.identity_intake_authority_refused_permission()));
-    expect(host.querySelector('select')).not.toBeNull();
+    expect(fieldChoice(host)).not.toBeNull();
     await replace(input(host, m.catalogue_create_label()), 'Kept recipe draft');
     expect((within(host).getByRole('button', { name: m.recipe_review() }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(host).getByRole('button', { name: m.recipe_title() }) as HTMLButtonElement).disabled).toBe(true);

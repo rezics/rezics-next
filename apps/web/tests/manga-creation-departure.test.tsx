@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -107,7 +108,7 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
     ).onChange;
   };
   const select = (name: string, value: string, scope: HTMLElement = host) =>
-    act(async () => user.selectOptions(within(scope).getByRole('combobox', { name }), value));
+    chooseSelect(within(scope).getByRole('combobox', { name }), value);
   const blocked = () => !window.dispatchEvent(new window.Event('beforeunload', { cancelable: true }));
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
   const leaveAttempt = async () => {
@@ -156,8 +157,8 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
     await until(() => !!host.querySelector('fieldset') && !host.querySelector('fieldset')!.disabled);
     return router;
   };
-  const add = async (group: string, property: string, title: string) => {
-    await select(group, property);
+  const add = async (group: string, title: string) => {
+    await select(group, title);
     const picker = within(host).getByRole('combobox', { name: group });
     await click(m.correction_add(), picker.closest('section')!);
     return within(host).getByRole('region', { name: title });
@@ -211,15 +212,15 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
       }
       return result;
     });
-    await select(m.manga_grain(), 'schema:PublicationVolume');
+    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
     const isbnTitle = fixture.release.properties['schema:isbn']!.labels.en!;
-    const isbn = await add(m.manga_publication(), 'schema:isbn', isbnTitle);
+    const isbn = await add(m.manga_publication(), isbnTitle);
     await replace(m.correction_value(), '9781234567897', isbn);
-    await select(m.manga_grain(), 'schema:ComicSeries');
+    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
     expect(blocked()).toBe(true);
     await leaveAttempt();
     await click(m.thread_authoring_stay(), dialog()!);
-    await select(m.manga_grain(), 'schema:PublicationVolume');
+    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
     expect(
       (
         within(within(host).getByRole('region', { name: isbnTitle })).getByRole('textbox', {
@@ -227,10 +228,9 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
         }) as HTMLInputElement
       ).value,
     ).toBe('9781234567897');
-    await select(m.manga_grain(), 'schema:ComicSeries');
+    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
     const authored = await add(
       m.authored_title(),
-      'schema:abstract',
       fixture.release.properties['schema:abstract']!.labels.en!,
     );
     await replace(m.authored_language(), 'ja', authored);
@@ -242,12 +242,12 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
       await user.tab();
       await user.click(within(authored).getByRole('checkbox', { name: m.authored_original() }));
     });
-    await select(m.manga_grain(), 'schema:PublicationVolume');
+    await select(m.manga_grain(), fixture.release.types['schema:PublicationVolume']!.labels.en!);
     // The only authored work is now in the hidden holder; returning to the initial Type below must retain it.
     expect(blocked()).toBe(true);
     await leaveAttempt();
     await click(m.thread_authoring_stay(), dialog()!);
-    await select(m.manga_grain(), 'schema:ComicSeries');
+    await select(m.manga_grain(), fixture.release.types['schema:ComicSeries']!.labels.en!);
     const restored = within(host).getByRole('region', {
       name: fixture.release.properties['schema:abstract']!.labels.en!,
     });
