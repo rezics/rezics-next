@@ -64,6 +64,7 @@ import {
 import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
+import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
 import { threadPageOperation, threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadPageObservation } from './thread-page';
@@ -93,14 +94,14 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError(props: ErrorComponentProps) {
   const { id } = Route.useParams();
-  const { placeReturn } = Route.useSearch();
+  const { placeReturn, post } = Route.useSearch();
   if (
     props.error instanceof ThreadPageCallerRetired ||
     (props.error instanceof Error && props.error.name === 'CancelledError')
   )
     return <ThreadPage />;
   return isThreadPageCursorError(props.error) ? (
-    <ThreadPageError threadId={id} placeReturn={placeReturn} />
+    <ThreadPageError threadId={id} post={post} placeReturn={placeReturn} />
   ) : (
     <ClosedErrorPage {...props} />
   );
@@ -137,7 +138,11 @@ export function ThreadReadingHeader({
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
-          returnHref={origin && origin.split('?', 1)[0]?.endsWith('/discussions') ? `${origin}#discussion-${page.thread.id}` : origin}
+          returnHref={
+            origin && origin.split('?', 1)[0]?.endsWith('/discussions')
+              ? `${origin}#discussion-${page.thread.id}`
+              : origin
+          }
           prominent
         />
         <ConversationKind kind={page.thread.kind} />
@@ -186,6 +191,7 @@ export function ThreadReadingHeader({
             <FavoriteButton />
           ) : null}
           <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
+          {publicationReturnCurrent ? <SavedDiscussions /> : null}
         </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">

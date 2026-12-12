@@ -21,6 +21,7 @@ import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionRows } from '../threads/discussion-rows';
+import { SavedDiscussions } from '../threads/saved-discussions';
 import {
   discussionSearch,
   discussionWindowHref,
@@ -177,7 +178,12 @@ function GlobalDiscussions() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state === 'closed' ? null : <StartDiscussion returnTo={returnHref} />}
+        {state !== 'closed' ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <SavedDiscussions />
+            <StartDiscussion returnTo={returnHref} />
+          </div>
+        ) : null}
       </header>
       {state !== 'closed' ? (
         <DiscussionFilters
