@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
 import { bookTocRows } from './book-toc';
 import { bookDocumentCopy } from './book-document-copy';
@@ -15,6 +15,19 @@ import {
   type ArticlePublicationPresentation,
 } from './publication-body';
 import type { PublicationReview } from './contract';
+
+export function WithdrawalDetails({ revision, locale }: { revision: string; locale: Locale }) {
+  const options = { locale };
+  return (
+    <div className="studio-stack">
+      <p className="studio-break">{m.studio_withdraw_release({ revision }, options)}</p>
+      <p>{m.arc_activate_withdraw_opening({}, options)}</p>
+      <p>{m.studio_withdraw_discovery({}, options)}</p>
+      <p>{m.studio_withdraw_drafts({}, options)}</p>
+      <p>{m.studio_withdraw_history({}, options)}</p>
+    </div>
+  );
+}
 
 export function StudioPublication({
   controller,
@@ -114,12 +127,7 @@ export function StudioPublication({
         >
           <h3>{withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}</h3>
           {withdrawal ? (
-            <div className="studio-stack">
-              <p className="studio-break">{m.studio_withdraw_release({ revision: withdrawal.revision }, options)}</p>
-              <p>{m.studio_withdraw_discovery({}, options)}</p>
-              <p>{m.studio_withdraw_drafts({}, options)}</p>
-              <p>{m.studio_withdraw_history({}, options)}</p>
-            </div>
+            <WithdrawalDetails revision={withdrawal.revision} locale={locale} />
           ) : (
             <p>
               {review.expectedPublicationRevision

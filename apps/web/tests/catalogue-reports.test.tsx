@@ -445,12 +445,20 @@ test('mounted queue can dismiss a pending report with an unavailable Subject and
     expect(continued).toBe('native-cursor / exact');
     await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
     expect(mounted.host.textContent).toContain(m.moderation_queue_uncertain());
+    expect(button(mounted.host, m.moderation_queue_refresh())).toBeUndefined();
     await act(async () => button(mounted.host, m.moderation_queue_retry_action())?.click());
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(calls[0]);
     expect(calls[0]).toMatchObject({ action: 'dismiss', reportId, subjectId });
     expect(calls[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/iu);
     expect(mounted.host.textContent).toContain(m.moderation_dismissed());
+    const refresh = [...mounted.host.querySelectorAll('button')].filter(
+      (item) => item.textContent === m.moderation_queue_refresh(),
+    );
+    expect(refresh).toHaveLength(1);
+    await act(async () => refresh[0]!.click());
+    expect(mounted.host.textContent).not.toContain(m.moderation_dismissed());
+    expect(calls).toHaveLength(2);
   } finally {
     await mounted.cleanup();
   }
@@ -515,11 +523,26 @@ test('Account queue keeps exact moderator advice and dismisses the report withou
     expect(button(mounted.host, m.catalogue_reports_restore_subject())).toBeUndefined();
     canDismiss = true;
     currentProfile = true;
+    await act(async () => button(mounted.host, m.moderation_queue_refresh())!.click());
+    expect(requests[2]?.url.searchParams.get('targetKind')).toBe('account');
+    expect(requests[2]?.url.searchParams.get('cursor')).toBe(cursor);
+    expect(button(mounted.host, m.moderation_dismiss())).toBeDefined();
+    canDismiss = false;
+    currentProfile = false;
+    await act(async () => button(mounted.host, m.moderation_queue_refresh())!.click());
+    expect(button(mounted.host, m.moderation_dismiss())).toBeUndefined();
+    expect(mounted.host.querySelector('a[href$="/@current-account"]')).toBeNull();
+    canDismiss = true;
+    currentProfile = true;
     await act(async () => button(mounted.host, accountId)?.click());
     expect(mounted.host.querySelector('a[href$="/@current-account"]')?.textContent).toContain('@current-account');
     await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
     expect(mounted.host.textContent).toContain(m.moderation_dismissed());
     expect(requests.map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', '/v1/catalogue/reports'],
+      ['GET', `/v1/reports/${reportId}`],
+      ['GET', '/v1/catalogue/reports'],
+      ['GET', `/v1/reports/${reportId}`],
       ['GET', '/v1/catalogue/reports'],
       ['GET', `/v1/reports/${reportId}`],
       ['GET', `/v1/reports/${reportId}`],
@@ -697,6 +720,66 @@ test('browsing another submission retains one uncertain command and keeps its re
   }
 });
 
+test('a queue refresh cannot consume an edited reason or a later command receipt', async () => {
+  const { cache, origin } = await privateCache();
+  const initial = await preparedPage(cache, origin);
+  let reads = 0;
+  const journey = createCatalogueReportsJourney({
+    cache,
+    initial,
+    readPage: async () => {
+      reads++;
+      return initial;
+    },
+    readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
+    action: async () => ({ ok: false, state: 'forbidden' }),
+  });
+  try {
+    journey.changeReason('  ');
+    await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', reason: '  ' });
+    journey.changeReason('');
+    journey.act('dismiss', reportId);
+    expect(journey.snapshot()).toMatchObject({ action: { state: 'sending' } });
+    await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ action: { state: 'failed' } });
+    await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', action: { state: 'failed' } });
+    expect(reads).toBe(0);
+  } finally {
+    journey.retire();
+  }
+});
+
+test('refresh drops private evidence and actions while waiting and hands a stale read to restart', async () => {
+  const { cache, origin } = await privateCache();
+  const initial = await preparedPage(cache, origin);
+  const held = deferred<Awaited<ReturnType<CatalogueReportsReader>>>();
+  const mounted = await mountCurrent(cache, initial, {
+    readPage: () => held.promise,
+    readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
+    action: async () => ({ ok: false, state: 'uncertain' }),
+  });
+  const { host } = mounted;
+  try {
+    const refresh = button(host, m.moderation_queue_refresh())!;
+    refresh.focus();
+    await act(async () => refresh.click());
+    expect(host.textContent).toContain(m.moderation_queue_loading());
+    expect(host.textContent).not.toContain(report.evidence);
+    expect(button(host, m.moderation_dismiss())).toBeUndefined();
+    await act(async () => {
+      held.resolve({ cursor: null, readerOrigin: origin, result: { state: 'stale', reports: [], next: null } });
+    });
+    expect(host.textContent).not.toContain(report.evidence);
+    expect(button(host, m.moderation_queue_refresh())).toBeUndefined();
+    expect(button(host, m.moderation_queue_restart())).toBeDefined();
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
 test('refresh keeps the inspected Subject report when the new queue still admits it', async () => {
   const { cache, origin } = await privateCache();
   const other = { ...report, id: id(402), target: { ...report.target, id: id(302) } };
@@ -721,7 +804,7 @@ test('refresh keeps the inspected Subject report when the new queue still admits
   }
 });
 
-test('an empty Subject queue still offers an explicit manuscript selection', async () => {
+test('an empty Subject queue can refresh in place and still offers an explicit manuscript selection', async () => {
   const { cache, origin } = await privateCache();
   const initial = await preparedPage(cache, origin, [], 'earlier-page');
   let selection: CatalogueReportKind | undefined;
@@ -737,6 +820,12 @@ test('an empty Subject queue still offers an explicit manuscript selection', asy
     },
   });
   try {
+    const refresh = button(mounted.host, m.moderation_queue_refresh())!;
+    refresh.focus();
+    await act(async () => refresh.click());
+    expect(document.activeElement).toBe(button(mounted.host, m.moderation_queue_refresh()));
+    expect(mounted.host.textContent).toContain(m.moderation_reports_empty());
+    expect(button(mounted.host, m.threads_next_page())).toBeUndefined();
     const control = button(mounted.host, m.catalogue_reports_manuscript_reports())!;
     expect(control.getAttribute('aria-pressed')).toBe('false');
     await act(async () => control.click());

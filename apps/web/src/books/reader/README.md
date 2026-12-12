@@ -303,8 +303,9 @@ These are destinations and disclosures. The reader has no peer tab strip. Embedd
 tab lists and input methods, keep their own arrow keys.
 
 Reading appearance, the served language, chapter search, admitted discussion and pinning share a wrapping row.
-Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks describe the
-selected chapter. Device bookmarks describe the book on this device. The pinned region scrolls within a bounded
+Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks group the
+selected chapter separately from other bookmarks in this edition. Device bookmarks describe the book on this
+device. The pinned region scrolls within a bounded
 height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
 On narrow screens pinned chapter steps use arrows with full accessible names, and an unavailable step retains an
 explanation. The percentage describes the visible extent of this article. It changes neither the checkpoint nor
@@ -357,8 +358,13 @@ its requesting-row focus marker. The controls wrap and use a 44-pixel minimum ta
 
 ### Passage bookmarks
 
-The signed-in Reader offers separate account and device lists. The account list uses the installed private Library
-commands for the exact released chapter. The device list stores an explicitly supplied name and exact zero-offset
+The signed-in Reader offers separate account and device lists. A reader can save up to 32 account bookmarks
+per release, including for a Book without a Subject. The current chapter shows its own passages first.
+Other chapters and translations show only the reader's bookmark names. Selecting one rereads the private
+entry and checks present access to the exact frozen chapter and language before navigating. The block
+position stays in memory for that navigation. An inaccessible bookmark can still be removed by its owner.
+
+The device list stores an explicitly supplied name and exact zero-offset
 block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
 available releases. A saved quotation also carries its selected text offset, length and digest. The device stores
 no quoted text. Reopening requires the exact readable body, visible paragraph, and matching text at the saved

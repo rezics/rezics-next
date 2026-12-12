@@ -56,6 +56,8 @@ function Outline({
   const options = { locale };
   const choice = command.kind === 'active' ? command.choice : null;
   const parentId = choice?.parent?.item.occurrenceId ?? null;
+  const moveId = choice?.move?.item.occurrenceId;
+  const destinationLocked = locked || choice?.kind === 'update' || choice?.kind === 'remove';
   const pagingLocked = locked && !(command.kind === 'active' && command.phase === 'acknowledged');
   const positions = new Intl.NumberFormat(locale);
   const outlineId = useId();
@@ -127,7 +129,7 @@ function Outline({
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={locked}
+                        disabled={destinationLocked || moveId === item.occurrenceId}
                         aria-pressed={choice?.parent?.item.occurrenceId === item.occurrenceId}
                         onClick={() => visit.observe(item.occurrenceId, 'parent')}
                       >
@@ -137,7 +139,7 @@ function Outline({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={locked || item.parentId !== parentId}
+                      disabled={destinationLocked || moveId === item.occurrenceId || item.parentId !== parentId}
                       aria-pressed={choice?.before?.item.occurrenceId === item.occurrenceId}
                       onClick={() => visit.observe(item.occurrenceId, 'before')}
                     >

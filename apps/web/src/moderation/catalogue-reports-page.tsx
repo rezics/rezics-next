@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -89,6 +89,16 @@ function reportVisibilityLabel(visibility: string): string {
 
 export function CatalogueReportsView(props: CatalogueReportsViewProps) {
   const { page, onRestart, onRetryPage } = props;
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const noticeHeading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreFocus.current || page.state === 'loading') return;
+    restoreFocus.current = false;
+    const target = refreshButton.current ?? noticeHeading.current;
+    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [page]);
+
   if (page.state !== 'loaded') {
     const message =
       page.state === 'loading'
@@ -105,7 +115,7 @@ export function CatalogueReportsView(props: CatalogueReportsViewProps) {
         className="mx-auto w-full min-w-0 max-w-6xl space-y-4 py-4 wrap-anywhere sm:py-6"
         aria-labelledby="catalogue-reports-heading"
       >
-        <h1 id="catalogue-reports-heading" className="text-2xl font-semibold">
+        <h1 ref={noticeHeading} tabIndex={-1} id="catalogue-reports-heading" className="text-2xl font-semibold">
           {m.moderation_reports_heading()}
         </h1>
         <ModerationReadNotice message={message} role={recovering ? 'alert' : 'status'} busy={page.state === 'loading'}>
@@ -121,7 +131,16 @@ export function CatalogueReportsView(props: CatalogueReportsViewProps) {
 
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={reportReviewNavigationContext}>
-      <CatalogueReview {...props} page={page} />
+      <CatalogueReview
+        {...props}
+        page={page}
+        refreshButton={refreshButton}
+        onRefresh={() => {
+          const button = refreshButton.current;
+          restoreFocus.current = !!button && button.ownerDocument.activeElement === button;
+          props.onRefresh();
+        }}
+      />
     </AuthoringDepartureBoundary>
   );
 }
@@ -139,10 +158,11 @@ function CatalogueReview({
   onRetryAction,
   onRetrySubject,
   onRefresh,
+  refreshButton,
   onNext,
   targetKind = 'subject',
   onSelectKind,
-}: CatalogueReportsViewProps & { page: Loaded }) {
+}: CatalogueReportsViewProps & { page: Loaded; refreshButton: RefObject<HTMLButtonElement | null> }) {
   const router = useRouter({ warn: false });
   const selected = page.reports.find((report) => report.id === page.selectedId);
   const selectedButton = useRef<HTMLButtonElement>(null);
@@ -151,6 +171,7 @@ function CatalogueReview({
   const commandSource = useRef<HTMLButtonElement | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
   const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const appeals = useRef<HTMLDivElement>(null);
   const [appealUnresolved, setAppealUnresolved] = useState(false);
   const unsettled = page.action.state === 'sending' || page.action.state === 'uncertain';
   const dirty = !locked && page.reason.length > 0;
@@ -207,6 +228,21 @@ function CatalogueReview({
     else proceed();
   }
 
+  // An open appeal detail owns its own draft and receipt until the reviewer returns to the list.
+  const refresh = (
+    <Button
+      ref={refreshButton}
+      type="button"
+      className={`${control} group-has-[[data-catalogue-appeals]_article]/catalogue:hidden`}
+      variant="outline"
+      disabled={dirty || appealUnresolved}
+      onClick={() => {
+        if (!appeals.current?.querySelector('article')) onRefresh();
+      }}
+    >
+      {m.moderation_queue_refresh()}
+    </Button>
+  );
   const continuation = page.next;
   const nextControl = continuation ? (
     <Button
@@ -222,7 +258,7 @@ function CatalogueReview({
 
   return (
     <section
-      className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 wrap-anywhere sm:py-6"
+      className="group/catalogue mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 wrap-anywhere sm:py-6"
       aria-labelledby="catalogue-reports-heading"
     >
       <header className="space-y-3 border-b pb-4">
@@ -251,6 +287,7 @@ function CatalogueReview({
           <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {m.moderation_reports_heading()}
           </h1>
+          {!locked ? refresh : null}
           {onSelectKind && !exact ? (
             <div role="group" aria-label={m.moderation_scope_label()} className="flex min-w-0 flex-wrap gap-2">
               {(['subject', 'account', 'manuscript'] as const).map((kind) => (
@@ -345,7 +382,7 @@ function CatalogueReview({
                   tabIndex={-1}
                   className="min-w-0 scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <CatalogueReceipt page={page} onRefresh={onRefresh} onRetryAction={onRetryAction} />
+                  <CatalogueReceipt page={page} refresh={refresh} onRetryAction={onRetryAction} />
                 </div>
               ) : null}
               <article className="min-w-0 space-y-5" aria-label={m.moderation_queue_submission()}>
@@ -381,13 +418,15 @@ function CatalogueReview({
                 </section>
                 <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {manuscript && readerOrigin && !locked ? (
-                  <ManuscriptAppeals
-                    key={selected.id}
-                    documentId={selected.target.id}
-                    reportId={selected.id}
-                    readerOrigin={readerOrigin}
-                    onUnresolvedChange={setAppealUnresolved}
-                  />
+                  <div ref={appeals} data-catalogue-appeals="">
+                    <ManuscriptAppeals
+                      key={selected.id}
+                      documentId={selected.target.id}
+                      reportId={selected.id}
+                      readerOrigin={readerOrigin}
+                      onUnresolvedChange={setAppealUnresolved}
+                    />
+                  </div>
                 ) : null}
                 <dl className="grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
                   <div className="min-w-0">
@@ -600,11 +639,11 @@ function CatalogueTarget({
 
 function CatalogueReceipt({
   page,
-  onRefresh,
+  refresh,
   onRetryAction,
 }: {
   page: Loaded;
-  onRefresh: () => void;
+  refresh: ReactNode;
   onRetryAction: () => void;
 }) {
   const failedText =
@@ -699,11 +738,7 @@ function CatalogueReceipt({
                 })}
         </p>
       ) : null}
-      {page.action.state === 'confirmed' || page.action.state === 'failed' ? (
-        <Button type="button" className={control} variant="outline" onClick={onRefresh}>
-          {m.moderation_queue_refresh()}
-        </Button>
-      ) : null}
+      {page.action.state === 'confirmed' || page.action.state === 'failed' ? refresh : null}
     </section>
   );
 }
@@ -754,7 +789,7 @@ export function CatalogueReportsCurrent({
       onRetryAction={journey.retryAction}
       onRetryPage={journey.retryPage}
       onRetrySubject={journey.retrySubject}
-      onRefresh={journey.refresh}
+      onRefresh={() => void journey.refresh(page.state === 'loaded' ? page.command : null)}
       onNext={onNext}
       onRestart={onRestart}
       {...(onSelectKind ? { onSelectKind, targetKind: initial.targetKind ?? 'subject' } : {})}

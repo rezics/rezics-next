@@ -164,7 +164,6 @@ test('previewing a quotation selects its exact occurrence without writing a devi
           isCurrent: () => true,
           position: fixture.position,
           reopen: () => {},
-          takeReopen: () => undefined,
         }),
       ),
     );

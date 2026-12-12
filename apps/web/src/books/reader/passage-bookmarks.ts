@@ -42,16 +42,33 @@ export function samePassageChapter(left: PassageBookmarkChapter, right: PassageB
   );
 }
 
-export function readChapterPassageBookmarks(input: unknown, chapter: PassageBookmarkChapter): PassageBookmark[] | null {
+export function readEditionPassageBookmarks(input: unknown, chapter: PassageBookmarkChapter): PassageBookmark[] | null {
   const parsed = v.safeParse(list, input);
   if (!parsed.success) return null;
   const { rows } = parsed.output;
   if (
+    new Set(rows.map(({ id }) => id)).size !== rows.length ||
     rows.some(
       ({ address }) =>
         address.catalogueId !== chapter.catalogueId || address.publicationRevisionId !== chapter.publicationRevisionId,
     )
   )
     return null;
-  return rows.filter(({ address }) => samePassageChapter(address, chapter));
+  return rows;
+}
+
+/** Only the active chapter's rows may carry a block position in the list. */
+export function passageBookmarkList(bookmarks: PassageBookmark[], chapter: PassageBookmarkChapter) {
+  const rows: PassageBookmark[] = [];
+  const elsewhere: { id: string; name: string }[] = [];
+  for (const bookmark of bookmarks) {
+    if (samePassageChapter(bookmark.address, chapter)) rows.push(bookmark);
+    else elsewhere.push({ id: bookmark.id, name: bookmark.name });
+  }
+  return { rows, elsewhere };
+}
+
+export function readChapterPassageBookmarks(input: unknown, chapter: PassageBookmarkChapter): PassageBookmark[] | null {
+  const bookmarks = readEditionPassageBookmarks(input, chapter);
+  return bookmarks && passageBookmarkList(bookmarks, chapter).rows;
 }

@@ -8,6 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
 import {
   sameBookDocument,
+  sameBookSource,
   sameExact,
   type BookPlacement,
   type BookStructureChange,
@@ -28,8 +29,11 @@ import {
 } from './hosted-contract';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { isPointManuscript, readPointVersion } from './hosted-draft-point-version';
-import type { ManuscriptPage } from './manuscript-contract';
+import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
+import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { ManuscriptReadOnly } from './manuscript-editor-history';
+import { exactTarget } from './manuscript-editor-visit';
 const noConsentSubscription = () => () => {};
 const noConsentSnapshot = () => null;
 
@@ -56,25 +60,35 @@ function postCandidate(state: StudioState): StudioRevision | null {
 type OriginalVersion = { exact: HostedDocumentTarget; title: string; historical: boolean };
 type SourceChoice = ExactDocument | OriginalVersion | null;
 type LanguageRow = Extract<HostedDraftLanguages, { items: unknown }>['items'][number];
-type DraftRequest = { cursor: string | null; documentId?: string; target?: HostedDocumentTarget };
+type DraftRequest = {
+  cursor: string | null;
+  documentId?: string;
+  target?: HostedDocumentTarget;
+  inspect?: boolean;
+};
 
 /** Read one private page at a time. Only an exact authenticated read can become a candidate. */
 function ChapterDraftVersions({
   controller,
   owner,
   basis,
+  initial,
+  pinned,
   onChoose,
 }: {
   controller: StudioController;
   owner: HostedOwnedBook;
   basis: string;
+  initial: DraftRequest;
+  pinned: HostedDocumentTarget | null;
   onChoose: (version: OriginalVersion) => void;
 }) {
   const locale = getLocale();
   const options = { locale };
-  const [request, setRequest] = useState<DraftRequest>({ cursor: null });
+  const [request, setRequest] = useState(initial);
   const latest = useRef(request);
   const [page, setPage] = useState<ManuscriptPage>();
+  const [inspection, setInspection] = useState<{ source: ManuscriptView; head: ManuscriptView }>();
   const [error, setError] = useState<string>();
   const choose = useEffectEvent(onChoose);
   const { documentId, target } = request;
@@ -103,6 +117,24 @@ function ChapterDraftVersions({
         if (!result.ok) return setError(result.error.message);
         if (!('view' in result.value)) return setError(m.studio_revision_mismatch({}, { locale }));
         const { view } = result.value;
+        if (request.inspect) {
+          if (view.headRevisionId === view.revisionId) return setInspection({ source: view, head: view });
+          // The head can advance between the exact read and the current-document read.
+          const head = await manuscriptNative.readDocument(
+            { expectedViewer: owner.viewer, locale, catalogueId, documentId: view.documentId },
+            signal,
+          );
+          if (!current()) return;
+          if (!head.ok) return setError(head.error.message);
+          if (
+            head.value.authorId !== owner.viewer.accountId ||
+            !sameBookSource(view, head.value) ||
+            head.value.revisionId !== view.headRevisionId ||
+            head.value.headRevisionId !== view.headRevisionId
+          )
+            return setError(m.studio_revision_mismatch({}, { locale }));
+          return setInspection({ source: view, head: head.value });
+        }
         choose({ exact: target, title: view.title, historical: view.headRevisionId !== target.revisionId });
         return;
       }
@@ -129,6 +161,7 @@ function ChapterDraftVersions({
   function open(next: DraftRequest) {
     latest.current = next;
     setPage(undefined);
+    setInspection(undefined);
     setError(undefined);
     setRequest(next);
   }
@@ -140,6 +173,46 @@ function ChapterDraftVersions({
           <p>{error || m.studio_workspace_failure_unavailable({}, options)}</p>
           <Button type="button" variant="outline" onClick={() => open({ ...request })}>
             {m.studio_workspace_retry({}, options)}
+          </Button>
+        </div>
+      ) : inspection ? (
+        <div className="studio-stack wrap-anywhere">
+          <h4>{m.studio_book_history_pinned({}, options)}</h4>
+          <ManuscriptReadOnly
+            view={inspection.source}
+            binding={{ viewer: owner.viewer, locale }}
+            current={controller.current}
+          />
+          <h4>{m.knowledge_private_native_version({}, options)}</h4>
+          <p>{inspection.head.title}</p>
+          <p>{m.studio_book_history_version_value({ revision: inspection.head.revisionId }, options)}</p>
+          {inspection.source.revisionId !== inspection.head.revisionId ? (
+            <>
+              <ExactVersionDetails exact={inspection.head} />
+              <ManuscriptComparison
+                source={inspection.source}
+                head={inspection.head}
+                locale={locale}
+                current={controller.current}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (latest.current === request && controller.current())
+                    onChoose({ exact: exactTarget(inspection.head), title: inspection.head.title, historical: false });
+                }}
+              >
+                {m.studio_book_use_saved_version({}, options)}
+              </Button>
+            </>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => open({ documentId: inspection.source.documentId, cursor: null })}
+          >
+            {m.studio_workspace_versions({}, options)}
           </Button>
         </div>
       ) : !page ? (
@@ -161,6 +234,14 @@ function ChapterDraftVersions({
                 <time className="studio-help" dateTime={updatedAt}>
                   {new Date(updatedAt).toLocaleString(locale)}
                 </time>
+                <p className="studio-help">
+                  {pinned && sameHostedTarget(pinned, { catalogueId, documentId: id, revisionId, sha256 })
+                    ? m.studio_book_pinned_version({ revision: revisionId }, options)
+                    : m.studio_book_history_version_value({ revision: revisionId }, options)}
+                </p>
+                {!documentId && pinned?.documentId === id && pinned.revisionId !== revisionId ? (
+                  <p>{m.studio_book_pinned_version({ revision: pinned.revisionId }, options)}</p>
+                ) : null}
                 <ExactVersionDetails exact={{ catalogueId, documentId: id, revisionId, sha256 }} />
               </div>
               <div className="studio-action-row">
@@ -462,6 +543,15 @@ export function BookChapterLanguageAssociation({
   const [language, setLanguage] = useState('');
   const committedLanguage = useRef('');
   const [observed, setObserved] = useState<LanguageRow | null>(null);
+  const [pickerStart, setPickerStart] = useState<DraftRequest>({ cursor: null });
+  const pinned =
+    originalBook &&
+    observed &&
+    !observed.isDefault &&
+    'documentId' in observed.target &&
+    isPointManuscript(originalBook, observed.target)
+      ? observed.target
+      : null;
   const canonical = canonicalLanguageKey(language);
   const [title, setTitle] = useState('');
   const customTitle = useRef(false);
@@ -616,7 +706,12 @@ export function BookChapterLanguageAssociation({
     if (choice === 'browse' && next === beforeBrowse.current) return;
     setMakeDefault(false);
     const selected = next && 'exact' in next ? next : currentPost;
-    if (!customTitle.current) setTitle(selected?.title ?? '');
+    if (!customTitle.current)
+      setTitle(
+        observed && pinned && selected && sameBookSource(pinned, selected.exact)
+          ? observed.title
+          : (selected?.title ?? ''),
+      );
     onDirty();
   }
   function startReview(remove: boolean) {
@@ -714,6 +809,28 @@ export function BookChapterLanguageAssociation({
           onConfirm={confirm}
         />
       ) : null}
+      {observed && allowed && !changed && !review ? (
+        <section className="studio-stack wrap-anywhere">
+          <h4>
+            {m.studio_book_history_current_draft({}, options)} · <bdi>{observed.language}</bdi>
+          </h4>
+          <p>{observed.title}</p>
+          <p>{m.studio_book_pinned_version({ revision: observed.target.revisionId }, options)}</p>
+          <ExactVersionDetails exact={observed.target} />
+          {pinned && choice !== 'browse' ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPickerStart({ cursor: null, documentId: pinned.documentId, target: pinned, inspect: true });
+                choose('browse');
+              }}
+            >
+              {m.studio_book_history_inspect({}, options)}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
       {!reviewing && !pending && (originalBook || availablePost) ? (
         <div className="studio-action-row">
           {originalBook ? (
@@ -722,9 +839,14 @@ export function BookChapterLanguageAssociation({
               variant="outline"
               aria-expanded={choice === 'browse'}
               disabled={!allowed || changed || !!review}
-              onClick={() => choose(choice === 'browse' ? beforeBrowse.current : 'browse')}
+              onClick={() => {
+                setPickerStart({ cursor: null });
+                choose(choice === 'browse' ? beforeBrowse.current : 'browse');
+              }}
             >
-              {manuscriptCopy[locale].chapters}
+              {choice === 'browse' && pickerStart.inspect && observed
+                ? m.studio_book_history_close_title({ title: observed.title }, options)
+                : manuscriptCopy[locale].chapters}
             </Button>
           ) : null}
           {availablePost && !post ? (
@@ -742,17 +864,29 @@ export function BookChapterLanguageAssociation({
         </div>
       ) : null}
       {choice === 'browse' && originalBook && basis && allowed && !changed && !review ? (
-        <ChapterDraftVersions controller={controller} owner={originalBook} basis={basis} onChoose={choose} />
+        <ChapterDraftVersions
+          controller={controller}
+          owner={originalBook}
+          basis={basis}
+          initial={pickerStart}
+          pinned={pinned}
+          onChoose={choose}
+        />
       ) : null}
       {reviewing || pending ? null : source ? (
         <section aria-label={m.studio_book_language_source({}, options)} className="studio-stack">
           <h4>{m.studio_book_language_source({}, options)}</h4>
           <p>{source.title}</p>
-          <p className="studio-help">
-            {original?.historical || (post && state.historical && sameExact(state.historical.exact, post.exact))
-              ? m.studio_book_language_historical({}, options)
-              : m.studio_book_language_saved({}, options)}
-          </p>
+          {original ? (
+            <p className="wrap-anywhere">
+              {m.studio_book_history_version_value({ revision: original.exact.revisionId }, options)}
+            </p>
+          ) : null}
+          {original?.historical || (post && state.historical && sameExact(state.historical.exact, post.exact)) ? (
+            <p className="studio-help">{m.studio_book_language_historical({}, options)}</p>
+          ) : post ? (
+            <p className="studio-help">{m.studio_book_language_saved({}, options)}</p>
+          ) : null}
           <ExactVersionDetails exact={source.exact} />
         </section>
       ) : !choice && !availablePost ? (
