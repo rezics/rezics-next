@@ -1214,7 +1214,7 @@ test('ordinary Subject prepares the listing and native name key concurrently bef
       visible_transaction_id: expect.any(String),
     });
     expect(settled!.settled_transaction_id).toBe(settled!.visible_transaction_id);
-    expect(String(result.position)).toBe(settled?.settled_position);
+    expect(String(result.position)).toBe(settled!.settled_position!);
     expect(await relay.run(t.partition)).toMatchObject({ status: 'read', envelopes: 0, position: result.position });
     const { body } = await f.search.request<{ hits: { hits: unknown[] } }>(
       'POST',
@@ -1352,10 +1352,10 @@ async function verifySubjectReceiptsBeforeRetry(entry: 'publication' | 'ordinary
   const [lowAfter, highAfter] = await read();
   if (entry === 'publication') expect(lowAfter).toEqual(lowBefore);
   else {
-    expect(lowAfter).toEqual({ ...lowBefore, relay_rejected_action: expect.any(String) });
-    expect(decodeSubjectRelayRetry(lowAfter!.relay_rejected_action!)).toEqual(
-      decodeRejectedSubjectRelay(lowBefore!.relay_rejected_action!),
-    );
+    expect(lowAfter).toEqual({ ...lowBefore!, relay_rejected_action: expect.any(String) });
+    expect<ReturnType<typeof decodeRejectedSubjectRelay>>(
+      decodeSubjectRelayRetry(lowAfter!.relay_rejected_action!),
+    ).toEqual(decodeRejectedSubjectRelay(lowBefore!.relay_rejected_action!));
   }
   expect(highAfter).toMatchObject({
     original_id: high.id,
@@ -1436,16 +1436,20 @@ async function verifyClaimedSubjectRetry(source: 'same Source' | 'hidden before 
       recover({
         ...f.search,
         async bulk(lines) {
-          expect(lines).toEqual(originalLines);
-          expect(decodeSubjectRelayRetry((await read())!.relay_rejected_action!)).toEqual(original);
+          expect(lines).toEqual(originalLines!);
+          expect<ReturnType<typeof decodeRejectedSubjectRelay>>(
+            decodeSubjectRelayRetry((await read())!.relay_rejected_action!),
+          ).toEqual(original);
           throw cut;
         },
       }),
     ).rejects.toBe(cut);
   }
   const claimed = await read();
-  expect(claimed).toEqual({ ...before, relay_rejected_action: expect.any(String) });
-  expect(decodeSubjectRelayRetry(claimed!.relay_rejected_action!)).toEqual(original);
+  expect(claimed).toEqual({ ...before!, relay_rejected_action: expect.any(String) });
+  expect<ReturnType<typeof decodeRejectedSubjectRelay>>(
+    decodeSubjectRelayRetry(claimed!.relay_rejected_action!),
+  ).toEqual(original);
   expect(await checkpoint(t)).toBe(previous);
   if (source === 'hidden after claim') {
     await hide();
@@ -1459,7 +1463,7 @@ async function verifyClaimedSubjectRetry(source: 'same Source' | 'hidden before 
     recover({
       ...f.search,
       async bulk(lines) {
-        expect(lines).toEqual(originalLines);
+        expect(lines).toEqual(originalLines!);
         throw rejected;
       },
     }),
@@ -1470,7 +1474,7 @@ async function verifyClaimedSubjectRetry(source: 'same Source' | 'hidden before 
     recover({
       ...f.search,
       async bulk(lines, options) {
-        expect(lines).toEqual(originalLines);
+        expect(lines).toEqual(originalLines!);
         const applied = await f.search.bulk(lines, options);
         expect(applied).toMatchObject({
           errors: false,
@@ -1568,12 +1572,14 @@ test('a rejected Subject replay leaves a late original eligible for exact settle
   const claimed = await readWriter();
   if (!claimed?.relay_rejected_action) throw new Error('The rejected replay lost its durable claim');
   expect(pending).toEqual({ ...claimed, relay_rejected_action: null });
-  expect(decodeSubjectRelayRetry(claimed.relay_rejected_action)).toEqual({
-    op: 'index',
-    id: t.id,
-    version: BigInt(version),
-    document: delayed.lines[1] as SubjectDocument,
-  });
+  expect<ReturnType<typeof decodeRejectedSubjectRelay>>(decodeSubjectRelayRetry(claimed.relay_rejected_action)).toEqual(
+    {
+      op: 'index',
+      id: t.id,
+      version: BigInt(version),
+      document: delayed.lines[1] as SubjectDocument,
+    },
+  );
   expect(await checkpoint(t)).toBe(previous);
 
   const proofOnly = guard({
@@ -1640,7 +1646,7 @@ test('a concurrent receiptless Subject replay survives the initial request rejec
     const recovering = guard({
       ...f.search,
       async bulk(lines, options) {
-        expect(lines).toEqual(originalLines);
+        expect(lines).toEqual(originalLines!);
         const claimed = await ordinaryRelayWriter(t);
         release.resolve();
         expect(await initial.outcome).toMatchObject({ ok: false });
@@ -1760,7 +1766,9 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
               if (!outstanding?.relay_rejected_action)
                 throw new Error('The sibling replay sent without a durable claim');
               expect(secondPending).toEqual({ ...outstanding, relay_rejected_action: null });
-              expect(decodeSubjectRelayRetry(outstanding.relay_rejected_action)).toEqual({
+              expect<ReturnType<typeof decodeRejectedSubjectRelay>>(
+                decodeSubjectRelayRetry(outstanding.relay_rejected_action),
+              ).toEqual({
                 op: 'index',
                 id: missing,
                 version: BigInt(version!),
@@ -2675,7 +2683,7 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
       expect((await run).status).toBe('read');
       expect(afterBulkCommits).toBe(mode === 'control' ? 2 : 1);
       expect(lostCommit).toBe(mode === 'commit reply lost');
-      expect(await authority()).toEqual(atBulk);
+      expect(await authority()).toEqual(atBulk!);
     }
     expect(sends).toBe(1);
     const settled = await nativeRow();

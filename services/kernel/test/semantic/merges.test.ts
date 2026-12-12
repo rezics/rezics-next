@@ -299,7 +299,7 @@ test('the survivor inherits the earlier public Book admission without rewriting 
   expect(result.response.status).toBe(202);
   await publishMerge(result.body.operation.id, survivor.id, duplicate.id);
   expect(await listing(duplicate.id)).toBeNull();
-  expect(await listing(survivor.id)).toEqual({ ...admission, work: survivor.id });
+  expect(await listing(survivor.id)).toEqual({ ...admission!, work: survivor.id });
 });
 
 test('a merge redirects the larger id to the smallest with one revision in the redirected partition', async () => {

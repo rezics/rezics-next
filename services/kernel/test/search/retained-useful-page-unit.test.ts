@@ -434,7 +434,7 @@ test('a spent continuation reads only an actual captured prepared replacement', 
       expect(snapshot).toBe('prepared');
       expect(captured.after).toEqual([4]);
       expect(predecessor).toEqual(consumer);
-      return { status: 'captured', queried: replacement, predecessor, repair, cost };
+      return { status: 'captured', queried: replacement, predecessor: predecessor!, repair, cost };
     },
     query: async (observation, ctx, refill) => {
       requests.push({ observation, refill });

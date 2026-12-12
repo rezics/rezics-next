@@ -235,7 +235,9 @@ test('mixed postings bind every examined row to START and yield to retained cust
       ),
     );
     expect(rankedReplies).toHaveLength(4);
-    for (const { body } of rankedReplies) {
+    for (const reply of rankedReplies) {
+      if (!reply || typeof reply !== 'object' || !('body' in reply)) throw Error('Expected a ranked engine reply');
+      const { body } = reply;
       const { hits } = body as { hits: { hits: { matched_queries: string[] }[] } };
       expect(hits.hits.length).toBeGreaterThan(0);
       for (const hit of hits.hits) {

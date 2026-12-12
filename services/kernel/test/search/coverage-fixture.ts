@@ -143,7 +143,7 @@ export async function createCoverageFixture(resources?: CoverageFixtureResources
       prefixes.push(prefix);
       return prefix;
     }
-    async function post(path: string, body: unknown, key = crypto.randomUUID()) {
+    async function post(path: string, body: unknown, key: string = crypto.randomUUID()) {
       const response = await kernel.handle(
         new Request(`http://kernel.test${path}`, {
           method: 'POST',

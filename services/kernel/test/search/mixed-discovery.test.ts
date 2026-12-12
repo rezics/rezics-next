@@ -158,7 +158,7 @@ test('a losing mixed continuation cannot close the winning page or strand its su
   const send = (cursor?: string) =>
     fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...request(), limit: 1, ...(cursor && { cursor }) });
   const next = (response: HttpResponse, index: number) => {
-    expect(hits(response).map(({ id }) => id)).toEqual([expected[index]]);
+    expect(hits(response).map(({ id }) => id)).toEqual([expected[index]!]);
     const cursor = response.body.next;
     if (typeof cursor !== 'string' || !cursor) throw new Error('Expected a live mixed continuation');
     return cursor;

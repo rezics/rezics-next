@@ -61,7 +61,8 @@ function bookInput(book: Classic, author: string, characters: readonly string[],
 }
 
 function relationship(relation: ClassicRelation, target: string): StatementInput {
-  const qualifiers = relation.spoiler ? [snak(spoilerProperty, { amount: '+1', unit: '1' })] : [];
+  const qualifiers =
+    'spoiler' in relation && relation.spoiler ? [snak(spoilerProperty, { amount: '+1', unit: '1' })] : [];
   return cited(relation.property, target, relation.source, qualifiers);
 }
 
@@ -198,7 +199,8 @@ test('readers find four classics by family ID across a rename, distinct schemes 
     const propertySamples = ['wdt:P22', 'wdt:P25', 'wdt:P26', 'wdt:P3373', 'rezics:characterRival'];
     const samples = propertySamples.map((property) =>
       book.relations.find(
-        (relation) => relation.property === property && (property !== 'wdt:P26' || relation.spoiler),
+        (relation) =>
+          relation.property === property && (property !== 'wdt:P26' || ('spoiler' in relation && relation.spoiler)),
       )!,
     );
     const requiredCharacters = new Set(samples.flatMap(({ from, to }) => [from, to]));

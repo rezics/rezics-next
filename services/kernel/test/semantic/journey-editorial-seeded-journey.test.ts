@@ -367,16 +367,20 @@ test('cited competing proposals complete through acceptance, adoption and indepe
   expect(inspected.length).toBeGreaterThanOrEqual(kinds.length);
   expect(new Set(inspected.map((row) => row.partition)).size).toBe(1);
   expect(new Set(inspected.map((row) => row.transactionId)).size).toBe(inspected.length);
-  const adoptionRevision = (revisions.body as { revisions: { revision: number; kind: string }[] }).revisions.find(
+  const adoptions = (revisions.body as { revisions: { revision: number; kind: string }[] }).revisions.filter(
     (row) => row.kind === 'adopt',
   );
-  expect(adoptionRevision).toBeDefined();
-  const detail = await get('anonymous', `/v1/subjects/${created.id}/revisions/${adoptionRevision!.revision}`);
-  expect(detail.status).toBe(200);
-  expect((detail.body as { change: { kind: string; mode?: string } }).change).toMatchObject({
-    kind: 'adoption',
-    mode: 'replace',
-  });
+  expect(adoptions).toHaveLength(2);
+  const changes = [];
+  for (const { revision } of adoptions) {
+    const detail = await get('anonymous', `/v1/subjects/${created.id}/revisions/${revision}`);
+    expect(detail.status).toBe(200);
+    changes.push(detail.body.change);
+  }
+  expect(changes).toMatchObject([
+    { kind: 'adoption', context: contextId, mode: 'suppress' },
+    { kind: 'adoption', context: GLOBAL_CONTEXT, mode: 'replace' },
+  ]);
 }, 180_000);
 
 test('anonymous, outsider, delegated editor and suspended bearers keep editorial authorization at the native boundary', async () => {
@@ -392,7 +396,7 @@ test('anonymous, outsider, delegated editor and suspended bearers keep editorial
   problem(suspended, 401, 'invalid_credentials');
   expect(suspended.headers.get('www-authenticate')).toBe('Bearer error="invalid_token"');
 
-  const outsider = await driver.fixtures.person('outsider');
+  const outsider = await driver.fixtures.person('editorial-reader', { scopes: ['subject:read'] });
   const outsiderWrite = await driver.fixtures.send(
     outsider,
     'POST',

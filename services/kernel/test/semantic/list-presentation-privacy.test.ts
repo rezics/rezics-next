@@ -481,7 +481,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
         const card = storedByOriginal.get(original)!;
         expect(card.original).toBe(original);
         expect(card.coverState).toBe('available');
-        expect(card.summary).toEqual(stockSummaries.get(original));
+        expect(card.summary).toEqual(stockSummaries.get(original)!);
         expect(openPublishedBookList(deps, [originals[1 - index]!], options, evidence, card.list)).toBeUndefined();
         expect(
           openPublishedBookList(deps, [original], { ...options, languages: ['fr'] }, evidence, card.list),
@@ -491,8 +491,8 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(publication).toBeDefined();
       expect(trace.records).toHaveLength(beforeOpenPublication);
       expect([...publication!.summaries.keys()]).toEqual([lookahead, book]);
-      expect(publication!.summaries).toEqual(stockSummaries);
-      expect(publication!.facts).toEqual(await ordinaryList.finish());
+      expect(stockSummaries).toEqual(publication!.summaries);
+      expect(publication!.facts).toEqual((await ordinaryList.finish())!);
       const validateCards = async () => {
         const check = await publication!.prepare();
         return withBoundedReadOnlyTransaction(f.pool, deps.deadline, check);
@@ -600,7 +600,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
         );
         const options = { languages, workContext: true };
         const expected = (await readSubjectSummaries(deps, [localized], options)).get(localized);
-        expect(card.summary).toEqual(expected);
+        expect(card.summary).toEqual(expected!);
         expect(card.summary.label?.language).toBe(['en', 'fr', 'zh-Hans'][index]);
         expect(card.summary.cover?.media).toBe([editionCover, frenchCover, editionCover][index]);
       }
@@ -798,7 +798,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
         summary: { value: { cover: { media: directCover, variants: [{ format: 'webp', width: 960 }] } } },
       });
       expect([...(await readStored()).keys()]).toEqual([book]);
-      expect(await incarnations()).toEqual([[book, beforeEdit.get(book)]]);
+      expect(await incarnations()).toEqual([[book, beforeEdit.get(book)!]]);
       await warm(); // Wrap the sweep cursor.
       await warm();
       const afterRepair = new Map(await incarnations());
