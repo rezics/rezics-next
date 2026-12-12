@@ -251,6 +251,7 @@ test('publishes an ordered frozen catalogue while preserving Post disclosure and
     undefined,
     { anonymous: true },
   );
+  expect(previous.value.originChapter).toBe(3);
   expect(previous.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
     duplicateId,
     firstId,

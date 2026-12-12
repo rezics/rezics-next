@@ -21,7 +21,7 @@ import {
 import type { FavoriteMoveBatch } from './current';
 import { SelectedFavoriteLinks } from './selected-links';
 
-const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
+const controlClass = 'ui-control';
 
 export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post' | 'resource' | 'unavailable' };
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
@@ -370,7 +370,7 @@ export function FavoritesList({
             {m.favorites_empty()}
             <a
               href={`/${getLocale()}/discussions`}
-              className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+              className="ui-control inline-flex items-center font-medium text-primary underline-offset-4 hover:underline"
             >
               {m.board_directory_discussion()}
             </a>
@@ -586,7 +586,7 @@ function FavoriteRow({
               <CollapsibleTrigger
                 className={controlClass}
                 ref={edit}
-                render={<Button variant="ghost" size="sm" />}
+                render={<Button className="ui-control-sm" variant="ghost" size="sm" />}
                 disabled={busy}
               >
                 {entry.note === null ? m.favorites_add_note() : m.favorites_edit_note()}
@@ -599,7 +599,7 @@ function FavoriteRow({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                className={controlClass}
+                className="ui-control-sm"
                 onClick={() => onCommand({ kind: 'move', id: entry.id })}
               >
                 {m.favorites_move_first()}
@@ -611,7 +611,7 @@ function FavoriteRow({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                className={controlClass}
+                className="ui-control-sm"
                 ref={remove}
                 aria-expanded={removing}
                 onClick={() => setRemoving(!removing)}
@@ -627,7 +627,7 @@ function FavoriteRow({
                 type="button"
                 size="sm"
                 variant="outline"
-                className={controlClass}
+                className="ui-control-sm"
                 disabled={busy}
                 onClick={() => {
                   setRemoving(false);
@@ -640,7 +640,7 @@ function FavoriteRow({
                 type="button"
                 size="sm"
                 variant="destructive"
-                className={controlClass}
+                className="ui-control-sm"
                 disabled={busy}
                 onClick={() => onCommand({ kind: 'remove', id: entry.id })}
               >
@@ -682,7 +682,7 @@ function FavoriteRow({
                       type="button"
                       size="sm"
                       disabled={busy}
-                      className={controlClass}
+                      className="ui-control-sm"
                       onClick={reloadNote}
                     >
                       {m.favorites_reload_note()}
@@ -703,7 +703,7 @@ function FavoriteRow({
                       variant="destructive"
                       size="sm"
                       disabled={busy || unchanged}
-                      className={controlClass}
+                      className="ui-control-sm"
                       onClick={saveNote}
                     >
                       {m.favorites_replace_note()}
@@ -712,7 +712,7 @@ function FavoriteRow({
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
-                    <Button type="submit" size="sm" disabled={busy || unchanged} className={controlClass}>
+                    <Button type="submit" size="sm" disabled={busy || unchanged} className="ui-control-sm">
                       {m.favorites_save_note()}
                     </Button>
                   </>
@@ -722,7 +722,7 @@ function FavoriteRow({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  className={controlClass}
+                  className="ui-control-sm"
                   onClick={() => {
                     onEdit(null);
                     edit.current?.focus();

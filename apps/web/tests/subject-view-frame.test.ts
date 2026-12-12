@@ -107,7 +107,7 @@ function viewDocument(overview: SubjectPageData, view: Parameters<typeof Subject
   return renderSubject(content, currentHref).then(renderedDocument);
 }
 
-test('each named book view links back before its page heading and keeps dates, current view and counts in one disclosure', async () => {
+test('named book views keep a linked identity without a second directory for the overview tabs', async () => {
   const overview = bookShowcasePage();
   const tabs = subjectTabs(overview);
   expect(tabs.some((tab) => tab.view === 'relations')).toBe(true);
@@ -132,16 +132,6 @@ test('each named book view links back before its page heading and keeps dates, c
     expect(tools.querySelector('[lang="ja"]')?.textContent).toBe('借りた日々の地図帳');
     expect(tools.textContent).toContain('Book');
     expect(tools.textContent).toContain('2014-09-18');
-    const nav = tools.querySelector('nav[data-slot="view-tabs"]')!;
-    expect(nav.getAttribute('aria-label')).toBe(labels.views);
-    expect(nav.querySelectorAll('a')).toHaveLength(tabs.length);
-    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    for (const tab of tabs) {
-      const link = nav.querySelector(`a[href="${subjectViewHref(book, 'en', tab.view)}"]`)!;
-      expect(link.textContent).toContain(labels.names[tab.view]);
-      expect(link.getAttribute('aria-current')).toBe(view === tab.view ? 'page' : null);
-      if (tab.count) expect(link.querySelector('[data-slot="count"]')?.textContent).toBe(formatCount(tab.count, 'en'));
-    }
     if (view === 'relations') {
       expect(headings[0]!.textContent).toBe(m.subject_relations());
       expect(document.querySelector('[data-slot="view-heading"] [data-slot="count"]')?.textContent).toBe('5');
@@ -151,6 +141,21 @@ test('each named book view links back before its page heading and keeps dates, c
       expect(document.querySelector('[data-slot="next-page"]')?.getAttribute('href')).toBe(
         `${overviewHref}/relations?cursor=more-sequels`,
       );
+    }
+    if (view === 'contents' || view === 'reviews' || view === 'relations') {
+      expect(tools.querySelector('[data-slot="view-tabs"]')).toBeNull();
+      continue;
+    }
+    const nav = tools.querySelector('nav[data-slot="view-tabs"]')!;
+    expect(nav.getAttribute('aria-label')).toBe(labels.views);
+    const visible = tabs.filter((tab) => tab.view !== 'details' || view === 'details');
+    expect(nav.querySelectorAll('a')).toHaveLength(visible.length);
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    for (const tab of visible) {
+      const link = nav.querySelector(`a[href="${subjectViewHref(book, 'en', tab.view)}"]`)!;
+      expect(link.textContent).toContain(labels.names[tab.view]);
+      expect(link.getAttribute('aria-current')).toBe(view === tab.view ? 'page' : null);
+      if (tab.count) expect(link.querySelector('[data-slot="count"]')?.textContent).toBe(formatCount(tab.count, 'en'));
     }
   }
 });

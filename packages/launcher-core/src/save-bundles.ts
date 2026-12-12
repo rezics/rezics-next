@@ -4,11 +4,16 @@ import { mkdir, open, opendir, realpath, rm } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import * as v from 'valibot';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
+import { LocalSaveGuard } from './local-cloud-save.ts';
 import { copySaveTree, matchesSaveTree, portableSaveLimits, type SnapshotRoot } from './save-tree.ts';
 import { isPortableSaveName, minecraftWorldSaveRoot } from './saved-worlds.ts';
 import { fileInfo, storagePath, writeJson } from './storage.ts';
 
-export type SnapshotRecord = Snapshot & { roots: SnapshotRoot[]; newestWorldVersion?: string | null };
+export type SnapshotRecord = Snapshot & {
+  roots: SnapshotRoot[];
+  newestWorldVersion?: string | null;
+  localSave?: { source: string; imported: boolean };
+};
 
 const maxManifestBytes = 1024 * 1024;
 
@@ -55,6 +60,7 @@ const localSnapshotSchema = v.object({
   ...snapshotFields,
   ...localCounts,
   id: v.string(),
+  localSave: v.exactOptional(v.strictObject({ source: digest, imported: v.boolean() })),
   newestWorldVersion: v.exactOptional(v.nullable(v.string())),
   roots: v.pipe(
     v.array(v.object({ id: rootId, ...localCounts, sha256: v.exactOptional(digest) })),
@@ -84,7 +90,7 @@ export function parseStoredSnapshot(value: unknown, id: string): SnapshotRecord 
   }
 }
 
-function validateManifest(value: unknown): Manifest {
+export function validateManifest(value: unknown): Manifest {
   const result = v.safeParse(manifestSchema, value);
   if (!result.success) throw new Error('The folder does not contain a supported REZICS backup.');
   const { roots, snapshot } = result.output;
@@ -112,6 +118,7 @@ export async function exportSaveBundle(
   record: SnapshotRecord,
   selectedFolder: string,
   linuxRenameDirectory?: LinuxDirectoryRename,
+  localTransfer?: AbortSignal,
 ): Promise<string> {
   const destination = await portableDirectory(selectedFolder);
   if (contained(await storagePath(store), destination)) {
@@ -128,7 +135,10 @@ export async function exportSaveBundle(
     const roots: Manifest['roots'] = [];
     for (const root of record.roots) {
       if (!/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(root.id)) throw new Error('This snapshot has an invalid save root.');
-      const copied = await copySaveTree(join(source, root.id), join(data, root.id), { portable });
+      const copied = await copySaveTree(join(source, root.id), join(data, root.id), {
+        portable,
+        ...(localTransfer && { local: new LocalSaveGuard(), signal: localTransfer }),
+      });
       if (!matchesSaveTree(root, copied)) {
         throw new Error('This backup is damaged. Choose another backup.');
       }
@@ -199,6 +209,7 @@ export async function readSaveBundle(selectedFolder: string, store: string) {
 export async function copyVerifiedBundle(
   bundle: Awaited<ReturnType<typeof readSaveBundle>>,
   stage: string,
+  localTransfer?: AbortSignal,
 ): Promise<SnapshotRecord['roots']> {
   if (!(await fileInfo(bundle.data))?.isDirectory())
     throw new Error('The backup data folder is unavailable or linked.');
@@ -213,7 +224,10 @@ export async function copyVerifiedBundle(
   const portable = { entries: 0, bytes: 0 };
   const roots: SnapshotRecord['roots'] = [];
   for (const saved of bundle.manifest.roots) {
-    const copied = await copySaveTree(join(bundle.data, saved.id), join(stage, saved.id), { portable });
+    const copied = await copySaveTree(join(bundle.data, saved.id), join(stage, saved.id), {
+      portable,
+      ...(localTransfer && { local: new LocalSaveGuard(), signal: localTransfer }),
+    });
     if (!matchesSaveTree(saved, copied)) {
       throw new Error('The backup files do not match the manifest.');
     }

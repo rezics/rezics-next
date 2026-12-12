@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
+import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { NativeRealmHomeObservation } from './realm-home-native';
@@ -22,6 +23,7 @@ export function RealmHomeActions({
   locale,
   session,
   membership,
+  atlasHome,
   moreActions,
   discussion,
   discussionWatch,
@@ -32,11 +34,16 @@ export function RealmHomeActions({
   locale: string;
   session: RealmFollowSession;
   membership?: ReactNode;
+  atlasHome: NativeRealmHomeObservation | null;
   moreActions: (follow: MenuEntry | null) => ReactNode;
   discussion?: { observation: NativeRealmHomeObservation; current: () => boolean } | null;
   discussionWatch?: ReactNode;
 }) {
   const templateMode = useTemplateMode();
+  const showAtlases =
+    session === 'signed-in' &&
+    atlasHome?.viewer.state === 'member' &&
+    (atlasHome.viewer.membership === 'member' || atlasHome.actions.manage === 'admitted');
   const [accountOpen, setAccountOpen] = useState(false);
   const more = useRef<HTMLDivElement>(null);
 
@@ -55,7 +62,7 @@ export function RealmHomeActions({
         {m.board_start_thread()}
       </>
     );
-    const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
+    const className = 'ui-control';
     if (session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in') {
       return (
         <AccountActionDialog
@@ -85,6 +92,11 @@ export function RealmHomeActions({
     );
   }
 
+  const directoryLinkClass = buttonVariants({
+    variant: 'ghost',
+    className: 'ui-control',
+  });
+
   function controls({ following, entry }: FollowActionPresentation) {
     const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
     return (
@@ -95,14 +107,16 @@ export function RealmHomeActions({
             to="/templates"
             search={{ scope: 'realm', realmId: targetId }}
             preload={false}
-            className={buttonVariants({
-              variant: 'ghost',
-              className: 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11',
-            })}
+            className={directoryLinkClass}
           >
             {m.tpl_gallery_title()}
           </Link>
         ) : null}
+        {showAtlases && (
+          <a href={atlasListHref({ scope: 'realm', realmId: targetId })} className={directoryLinkClass}>
+            {m.atlas_gallery_title()}
+          </a>
+        )}
         {following ? (
           <RealmFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
         ) : null}
@@ -141,7 +155,7 @@ export function RealmHomeActions({
         />
       ) : null}
       {session === 'unavailable' ? (
-        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => window.location.reload()}>
           {m.shell_client_reload()}
         </Button>
       ) : null}
@@ -193,7 +207,7 @@ function RealmFollowNotifications({
             type="button"
             variant="outline"
             size="icon"
-            className="pointer-coarse:size-11"
+            className="ui-touch-target"
             aria-label={m.realm_follow_notifications()}
           >
             <BellIcon aria-hidden="true" />

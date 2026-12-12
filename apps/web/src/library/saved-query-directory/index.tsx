@@ -109,7 +109,7 @@ export function SavedQueryDirectory({
                         resultsHref={href}
                         className={buttonVariants({
                           variant: 'outline',
-                          className: 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9',
+                          className: 'ui-control',
                         })}
                       />
                     </div>

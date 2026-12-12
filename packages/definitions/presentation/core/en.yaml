@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: 'Platform'
   wd:Q2095: food
   wd:Q2620972: 'story arc'
   schema:Person: person
@@ -11,6 +12,12 @@ types:
   schema:Country: 'country'
   schema:Event: 'event'
 properties:
+  rezics:operatedBy: 'Operated by'
+  rezics:clientOf: 'Client of'
+  rezics:distributedOn: 'Available on'
+  rezics:market: 'Market'
+  rezics:platformItemId: 'Platform item ID'
+  rezics:purchaseUrl: 'Purchase link'
   wdt:P6942: 'animator'
   schema:editor: 'editor'
   schema:lyricist: 'lyricist'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: 'start date'
   schema:endDate: 'end date'
 inverseProperties:
+  rezics:operatedBy: 'Platforms operated'
+  rezics:clientOf: 'Client applications'
+  rezics:distributedOn: 'Items available'
   wdt:P6942: 'Animation credits'
   schema:editor: 'Editing credits'
   schema:lyricist: 'Lyric credits'
@@ -121,6 +131,12 @@ inverseProperties:
   rezics:releaseGroup: 'files from this release group'
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
+  rezics:operatedBy: 'An organization that runs this platform.'
+  rezics:clientOf: 'A service this application connects to.'
+  rezics:distributedOn: 'A platform that lists this work, edition or release.'
+  rezics:market: 'The country or region served by this listing.'
+  rezics:platformItemId: 'The public item identifier on this platform.'
+  rezics:purchaseUrl: 'The product page for this listing.'
   wdt:P6942: 'A person or organization credited with animation, with the precise source role retained on the credit.'
   schema:editor: 'A person or organization credited with editing, with the precise source role retained on the credit.'
   schema:lyricist: 'A person or organization credited with writing lyrics, including a sourced theme-song role.'
@@ -202,6 +218,7 @@ propertyDescriptions:
   schema:startDate: "The stated beginning of the subject's time span, preserving source precision and calendar."
   schema:endDate: "The stated end of the subject's time span, preserving source precision and calendar."
 typeDescriptions:
+  rezics:Platform: 'A service where people can obtain works or software. Its operator and client apps have separate entries.'
   wd:Q2095: 'A food or edible substance, such as flour; a recipe describes how to prepare it.'
   wd:Q2620972: 'A named, ordered span of episodes or chapters within a work, with first and last part numbers.'
   schema:Person: 'A real person identified in the catalogue, for example an author; distinct from a fictional character.'
@@ -213,3 +230,14 @@ typeDescriptions:
   schema:City: 'A city with a distinct name and identity in the geographic catalogue.'
   schema:Country: 'A named country represented as an administrative place.'
   schema:Event: 'A bounded occurrence with its own identity, distinct from its venue and participants.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Physical'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'Owned'
+        disposed: 'Disposed'
+      digital:
+        owned: 'Owned'

@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: 'Plateforme'
   wd:Q2095: aliment
   wd:Q2620972: 'arc narratif'
   schema:Person: 'personne'
@@ -11,6 +12,12 @@ types:
   schema:Country: 'pays'
   schema:Event: 'événement'
 properties:
+  rezics:operatedBy: 'Exploitant'
+  rezics:clientOf: 'Client de'
+  rezics:distributedOn: 'Disponible sur'
+  rezics:market: 'Marché'
+  rezics:platformItemId: 'Identifiant du produit sur la plateforme'
+  rezics:purchaseUrl: 'Lien d’achat'
   wdt:P6942: 'animateur ou animatrice'
   schema:editor: 'éditeur ou éditrice'
   schema:lyricist: 'parolier ou parolière'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: 'date de début'
   schema:endDate: 'date de fin'
 inverseProperties:
+  rezics:operatedBy: 'Plateformes gérées'
+  rezics:clientOf: 'Applications clientes'
+  rezics:distributedOn: 'Titres disponibles'
   wdt:P6942: 'Crédits d’animation'
   schema:editor: 'Crédits de montage'
   schema:lyricist: 'Crédits de paroles'
@@ -120,6 +130,7 @@ inverseProperties:
   rezics:releaseGroup: 'fichiers de ce groupe de diffusion'
   schema:containedInPlace: 'Contient des lieux'
 typeDescriptions:
+  rezics:Platform: 'Service qui propose des œuvres ou des logiciels. Son exploitant et ses applications clientes ont leurs propres fiches.'
   wd:Q2095: 'Un aliment ou une substance comestible, comme la farine ; une recette décrit sa préparation.'
   wd:Q2620972: 'Une suite nommée et ordonnée d’épisodes ou de chapitres d’une œuvre, délimitée par ses premiers et derniers numéros.'
   schema:Person: 'Une personne réelle identifiée dans le catalogue, par exemple un auteur ; les personnages fictifs ont un autre type.'
@@ -131,6 +142,12 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
+  rezics:operatedBy: 'Organisme qui gère cette plateforme.'
+  rezics:clientOf: 'Service auquel cette application se connecte.'
+  rezics:distributedOn: 'Plateforme qui propose cette œuvre, cette édition ou cette version.'
+  rezics:market: 'Pays ou région où ce produit est proposé.'
+  rezics:platformItemId: 'Identifiant public du produit sur cette plateforme.'
+  rezics:purchaseUrl: 'Lien vers la page de vente de ce produit.'
   rezics:stylisticallyComparableTo: 'Un livre ou un jeu vidéo servant de référence pour décrire le style, la structure, les mécaniques, le ton ou l’expérience de cette œuvre. La comparaison est orientée et n’affirme ni influence ni dérivation. Le genre et les mots-clés restent indépendants.'
   rezics:penNameOf: 'La personne ou organisation derrière ce pseudonyme ou nom collectif.'
   wdt:P186: 'Un aliment ou une recette préparée utilisé comme ingrédient ou composant ; sa quantité et son ordre peuvent être précisés.'
@@ -209,3 +226,14 @@ propertyDescriptions:
   schema:location: 'Le lieu où se déroule cet événement ; il n’identifie ni l’événement ni une représentation particulière.'
   schema:startDate: 'Le début déclaré de la période du sujet, en conservant la précision et le calendrier de la source.'
   schema:endDate: 'La fin déclarée de la période du sujet, en conservant la précision et le calendrier de la source.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Physique'
+      digital: 'Numérique'
+    copyStatuses:
+      physical:
+        owned: 'Possédé'
+        disposed: 'Cédé'
+      digital:
+        owned: 'Possédé'

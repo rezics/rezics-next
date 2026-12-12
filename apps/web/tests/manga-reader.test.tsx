@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -281,19 +282,9 @@ test('replacement of the current source, release, viewer, context, locale, view 
 test('first actual default preferences bind; later preference or authority replacements never revive old links', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
+  const restoreDomGlobals = installReactGlobals(browser, {
     MutationObserver: browser.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -352,8 +343,7 @@ test('first actual default preferences bind; later preference or authority repla
     }
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 });
@@ -362,19 +352,9 @@ test('first actual default preferences bind; later preference or authority repla
 test('one selected occurrence keeps its original inverse holder, qualifiers and separate reference groups', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
+  const restoreDomGlobals2 = installReactGlobals(browser, {
     MutationObserver: browser.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -382,15 +362,8 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     property: { id: 'schema:description', data_type: 'string' },
     value: { type: 'value', content: text },
   });
-  const first = inverseRow(volumeOneId, 'Repeated volume', 'schema:PublicationVolume', 'schema:isPartOf', 'first', '1');
-  const second = inverseRow(
-    volumeOneId,
-    'Repeated volume',
-    'schema:PublicationVolume',
-    'schema:isPartOf',
-    'second',
-    '2',
-  );
+  const first = inverseRow(chapterId, 'Repeated chapter', 'schema:Chapter', 'schema:isPartOf', 'first', '1');
+  const second = inverseRow(chapterId, 'Repeated chapter', 'schema:Chapter', 'schema:isPartOf', 'second', '2');
   const rows = [
     first,
     {
@@ -435,19 +408,19 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
     const evidence = host.querySelector('[data-slot="manga-occurrence-evidence"]')!;
     expect(evidence.textContent).toContain(m.manga_reader_inverse({}, { locale: 'en' }));
-    expect(evidence.querySelector('dd')?.textContent).toBe('Repeated volume');
+    expect(evidence.querySelector('dd')?.textContent).toBe('Repeated chapter');
     expect(evidence.querySelector(`a[href^="/en/subjects/${seriesId}/"]`)?.textContent).toBe('The Harbour Atlas');
     expect(evidence.querySelectorAll('[data-reference]')).toHaveLength(2);
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).toContain('Same group detail');
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).not.toContain('Second citation');
     const correction = evidence.querySelector<HTMLAnchorElement>('a[href*="/relation-edit"]')!;
     const correctionUrl = new URL(correction.href);
-    expect(correctionUrl.pathname).toBe(`/en/subjects/${volumeOneId}/repeated-volume/relation-edit`);
+    expect(correctionUrl.pathname).toBe(`/en/subjects/${chapterId}/repeated-chapter/relation-edit`);
     const origin = new URL(correctionUrl.searchParams.get('via')!, 'https://rezics.test');
     expect(origin.searchParams.get('node')).toBe('parts');
     expect(origin.searchParams.get('cursor')).toBe('opaque');
     expect(origin.hash).toContain('statement=second');
-    expect(origin.hash).toContain(`holder=${volumeOneId}`);
+    expect(origin.hash).toContain(`holder=${chapterId}`);
     expect([...correctionUrl.searchParams.keys()]).toEqual(['via']);
     await act(async () => buttons[2]!.click());
     expect(host.querySelectorAll('[data-slot="manga-occurrence-evidence"]')).toHaveLength(1);
@@ -456,8 +429,7 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     expect(host.querySelector('[data-slot="manga-occurrence-evidence"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals2();
     await browser.happyDOM.close();
   }
 });

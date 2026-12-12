@@ -176,7 +176,6 @@ for (const axis of ['combined', 'grants', 'unrelated groups', 'history'] as cons
                 [0x9876, ids],
               );
             }
-            await database.admin.query('VACUUM (ANALYZE)');
           },
           async operation(database, scale, repetition) {
             const resource: Resource = { route: 0x9876, id: newId(0x9876) };

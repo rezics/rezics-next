@@ -29,7 +29,7 @@ import {
 } from './music-reader';
 import type { SubjectRead } from '@rezics/client';
 
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'ui-control';
 
 type EditionNavigation = {
   window: AlbumEditionWindow;
@@ -292,7 +292,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={`${actionClass} min-h-11 sm:min-h-9`}
+            className={actionClass}
             disabled={pending || !navigation.window.history.length}
             onClick={(event) => navigation.move('previous', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -301,7 +301,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={`${actionClass} min-h-11 sm:min-h-9`}
+            className={actionClass}
             disabled={pending || !!failure || !editions?.ok || !editions.admitted || !editions.next}
             onClick={(event) => navigation.move('next', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -310,7 +310,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={`${actionClass} min-h-11 sm:min-h-9`}
+            className={actionClass}
             disabled={pending || failure?.reason !== 'unavailable'}
             onClick={(event) => navigation.move('retry', event.detail === 0 ? event.currentTarget : undefined)}
           >

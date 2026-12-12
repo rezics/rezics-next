@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LibraryRestoreResult, ReloadedLibraryEntry } from '../src/library/entries-read';
@@ -54,9 +53,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const locale = getLocale();
   setLocale('en', { reload: false });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const router = createRouter({
     routeTree: createRootRoute(),

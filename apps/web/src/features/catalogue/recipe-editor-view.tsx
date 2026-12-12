@@ -136,7 +136,7 @@ function RecipeOccurrenceValue({
 }
 
 const recipeActionClassName =
-  'relative z-10 h-auto min-h-7 max-w-full whitespace-normal break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const recipeInputClassName = 'relative z-10 min-w-0 max-w-full';
 const recipePanelClassName = 'min-w-0 space-y-5 p-4 [overflow-wrap:anywhere] sm:p-6';
 // Keep raised, wrapping controls local to the authoring or source-value surface.
@@ -146,7 +146,7 @@ const recipePanelControlsClassName =
   '[&_input]:relative [&_input]:z-10 [&_input]:min-w-0 ' +
   '[&_textarea]:relative [&_textarea]:z-10 [&_textarea]:min-w-0 ' +
   '[&_a]:relative [&_a]:z-10 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:break-words ' +
-  '[&_button]:relative [&_button]:z-10 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:break-words ' +
+  '[&_button]:relative [&_button]:z-10 [&_button]:break-words ' +
   '[&_:is(a,button,input,select,textarea):focus-visible]:outline-2 ' +
   '[&_:is(a,button,input,select,textarea):focus-visible]:outline-offset-2 ' +
   '[&_:is(a,button,input,select,textarea):focus-visible]:outline-ring';
@@ -1525,7 +1525,7 @@ function RecipeEditorLive({
                   <Button
                     type="submit"
                     size="lg"
-                    className={`${recipeActionClassName} self-start`}
+                    className="ui-control-lg self-start"
                     disabled={
                       busy ||
                       session !== 'signed-in' ||
@@ -2321,8 +2321,8 @@ function RecipeRouterDepartureGuard({ protect, pending }: { protect: boolean; pe
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={stayButton}>{m.thread_authoring_stay()}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => resolve(true)}>
+          <AlertDialogCancel className="ui-control" ref={stayButton}>{m.thread_authoring_stay()}</AlertDialogCancel>
+          <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
             {m.thread_authoring_discard()}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -178,7 +178,7 @@ export function useSubjectCommunityReading(input: {
   const client = useContext(QueryClientContext);
   // Keep the browser subscription mounted while a new source installs its cache witness.
   const observationStore = client ? browserObservation(client) : undefined;
-  useSyncExternalStoreWithSelector(
+  const revision = useSyncExternalStoreWithSelector(
     observationStore?.subscribe ?? noSubscribe,
     observationStore?.getSnapshot ?? unknownSnapshot,
     observationStore?.getServerSnapshot ?? unknownSnapshot,
@@ -240,6 +240,7 @@ export function useSubjectCommunityReading(input: {
   };
 
   return {
+    signedIn: typeof revision === 'number',
     available: !binding.retired && identityMatches && environment.sourceCurrent(),
     key: String(binding.generation),
     isCurrent: isBoundCurrent,

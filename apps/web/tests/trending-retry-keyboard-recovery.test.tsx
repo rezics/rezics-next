@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ComponentProps } from 'react';
 
 const { Window } = await import('happy-dom');
@@ -16,9 +15,7 @@ const restoreDomGlobals = installDomGlobals({
 const { createRoot } = await import('react-dom/client');
 const { TrendingSearchesSection } = await import('../src/search/trending-section');
 const { m } = await import('../src/paraglide/messages.js');
-const require = createRequire(import.meta.url);
-const storybook = createRequire(require.resolve('storybook/test'));
-const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
 const host = document.createElement('main');
 document.body.append(host);

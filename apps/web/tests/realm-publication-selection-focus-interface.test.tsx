@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 
 const { Window } = await import('happy-dom');
@@ -13,9 +14,7 @@ const globals = {
   getComputedStyle: window.getComputedStyle.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 
 const { act, useState } = await import('react');
 const { createRoot } = await import('react-dom/client');
@@ -110,8 +109,5 @@ afterAll(async () => {
   await act(async () => root?.unmount());
   host.remove();
   await window.happyDOM.close();
-  for (const [key, value] of previous) {
-    if (value) Object.defineProperty(globalThis, key, value);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });

@@ -14,8 +14,9 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 4. **Land on local `dev` and publish that commit.** Use the landing train for registered tasks. For other tasks,
    run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree.
    The command waits for the dev lane within the configured directory lease deadline, then checks current local
-   and Origin `dev`. If the wait expires, the task remains available to retry. When Origin has advanced beyond
-   the reviewed tip, integrate and review the new base before publishing.
+   and Origin `dev`. Each `git ls-remote` lookup has a 15-second timeout and retries once on timeout.
+   If the lease wait or both lookups time out, the task remains available to retry. When Origin has advanced
+   beyond the reviewed tip, integrate and review the new base before publishing.
    The command advances local `dev` to the exact reviewed tip before pushing that commit to Origin. Disjoint
    edits in the primary checkout can stay in place. If incoming changes overlap local edits, finish or move
    those edits first. If the push fails, retain the local integration and task branch for retry.
@@ -36,6 +37,11 @@ Keep maintained release pointers and the read-only legacy references.
 
 ## Temporary checkouts
 
+Use a named task branch for ongoing experiments, including performance research. Reserve detached
+HEAD for disposable runs against a fixed revision. If a trial needs edits that will outlive the run or
+a commit, pause writers and create a branch at the current HEAD before continuing. Verify the revision,
+index and working changes stayed intact. Keep managed frozen snapshots under the runner’s control.
+
 The person or command creating an isolated check, benchmark or replay owns its cleanup. Record the
 parent task, purpose, exact path and starting commit when creating it. Keep results outside the checkout
 and reuse an idle checkout for repeated runs when the required source and isolation match.
@@ -45,12 +51,14 @@ and reuse an idle checkout for repeated runs when the required source and isolat
   Stop writers, inspect staged, unstaged, untracked and ignored files, and review detached commits.
   Integrate outstanding product work and retain required evidence with its owner. Follow the
   [historical checkout removal procedure](#historical-check-references) for a released checkout.
-- For managed checks, keep the invocation ID. Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
+- For managed checks, record the invocation ID, any custom state directory and the preparation descriptor path.
+  Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
   and the original run's settlement commands. Resolve abandoned preparations through cancellation
   and reconciliation. Preserve frozen inputs while the runner requires them for cleanup or returns.
 - At task closeout, compare the recorded paths with `git worktree list --porcelain`. Include detached
   checkouts outside the branch directory. For each retained path, record its owner, reason and next
-  release action in the handoff. Recheck those paths when the hold clears.
+  release action in the handoff. Recheck those paths when the hold clears. Before removing the parent
+  checkout, reconcile interrupted preparations while the original candidate path still exists.
 
 ## Codex worktree list closeout
 

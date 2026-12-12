@@ -98,6 +98,7 @@ function ownerDescription(owner: OwnerLeaf['owner'], locale: string): ReactNode 
   if ('holding' in owner) {
     const fields = [
       m.search_context_owner_holding_profile({}, options),
+      ...(owner.holding.platformId === undefined ? [] : [m.library_copy_platform({}, options)]),
       ...(owner.holding.kind === undefined ? [] : [m.search_context_owner_holding_kind({}, options)]),
       ...(owner.holding.status === undefined ? [] : [m.search_context_owner_holding_status({}, options)]),
     ];

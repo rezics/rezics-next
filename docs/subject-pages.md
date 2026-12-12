@@ -121,7 +121,7 @@ source provenance, distinct from editorial acceptance. Relation pages that retur
 loaded page only; they never imply a complete tracklist or episode list.
 
 Type3 maps to MusicAlbum with no work/release/track split. The ordinary album contents reader consumes only admitted canonical containment streams; it does not publish tracks or recordings. MusicAlbum, MusicRelease and MusicRecording
-have no Library profile, so Library states, copies and progress stay unpublished. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
+support private physical and digital Copies on the selected identity. Listening progress and entry states remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
 defaults to the admitted `schema:track` window; listing-occurrence Concepts distinguish repeated recording slots and
 medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release. Type6 maps pinned movie platforms to
@@ -168,6 +168,22 @@ does not enumerate unrelated subjects, hydrate members or read historical member
 
 Admitted public containment is independently readable through the [album contents owner](../apps/web/src/features/catalogue/album-track-reader/README.md).
 
+## Browse a distribution platform
+
+An ordinary `rezics:Platform` Overview uses the current Subject read and its matching released catalogue
+metadata. The native page projection includes the platform’s operator property and incoming listing and client
+relations. The Overview links a publicly readable operator through the selected Context. It omits withheld
+operators and skips the platform section when the release pin differs.
+
+**Browse catalogue listings** opens Search with `rezics:distributedOn` set to this platform’s Subject ID.
+**Client apps** uses `rezics:clientOf`. Each link opens an independent catalogue search with its own pagination,
+empty results and recovery. A listing describes availability and makes no ownership claim.
+
+After hydration, the signed-in viewer with `copy.list` access can open My copies for this `platformId`, either
+across all statuses or with `status=owned`. The Overview reads no copies, account labels or inventory counts.
+The current session and operation admission control these links across account changes. Library authorizes
+the destination independently.
+
 ## Read a game work and its editions
 
 Decision: Comparison cards retain the native inverse-link order of the current bounded release page.
@@ -204,13 +220,21 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
-Hosted Book entry links carry the admitted public work address. A chapter opened from the online Contents tab
-returns to that tab on the same Subject and retains its current window. A chapter opened inside an inline
-published volume returns to the volume's exact membership row in the original literary or manga Contents view.
-The hosted chapter body and hosted Contents kept by the reader retain their own exact addresses.
+Overview, Contents, Reviews and Relations are local book tabs. Show their names without counts.
+Switching tabs keeps the URL, title, cover and personal controls in place. Read each panel on demand.
+The standalone Contents, Reviews and Relations pages support direct visits, specific windows and return links.
+They omit the overview tab bar. The secondary views menu offers Editions and the admitted Library destination.
+A chapter opened from Web carries the public Contents address for that book. A chapter opened inside a
+published volume returns to the exact membership row in the original literary or manga Contents view.
+The hosted chapter body and the reader's own Contents retain their exact addresses.
 
-Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
-and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
+A readable book puts **Read** beside the shelf-state arrow. Show **Continue reading** for an active entry
+or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
+open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
+only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
+content, keep the shelf-state control. Keep Add to collection and the reader's rating below it.
+
+More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
 native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
 excerpt. Book Overview links to the canonical Reviews view after the window. Review text search opens that view and
@@ -234,7 +258,7 @@ Browser Back from a review opened through the full Reviews view restores the exa
 admitted window. If the title link is no longer available there, focus returns to the Reviews heading.
 
 Book Overview opens with the synopsis and a collapsed More details control. Its expanded state shows the admitted
-bibliography, edition previews and the full Details link. The control keeps focus and switches to Fewer details.
+bibliography and edition previews. The control keeps focus and switches to Fewer details.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place.
@@ -244,31 +268,40 @@ change or clear one rating from either place. Both controls show the same value,
 Signed-out readers return to the same work after signing in. The public average and count remain separate
 beside the title and link to the distribution.
 
-The Book Overview places one **Write a Review** link beside the rating under **What do you think?**
+Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
+Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the
+rating under **What do you think?**
 On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
-The full Reviews tab places the same link by the list heading and preserves its search, filters and cursor.
+The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.
 Publication choices and the draft belong on the review page. Keep withheld or denied contributions and
 retry guidance with their source in the review list.
 
 Place the [resource More menu](development/feature-design.md#shared-interface-components) at the top end of
 the Book overview, outside the sticky cover column. Save, copy and report target the displayed Subject.
-The Reading actions disclosure holds sharing, reactions, following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,
-menus and disclosures retain their own Escape behavior.
+Place Follow, Share and Record a footprint in that same menu when available. Keep the cover column free
+of secondary action disclosures.
 Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 
 Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
 books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
-hosted Web publication. Each volume in an admitted inverse series membership links to its own Subject page.
-Expanding it reads the volume's public hosted catalogue and keeps the reader in the parent Contents view.
-The current released membership statement supplies the relationship, title admission and ordinal.
+hosted Web publication. Each volume title and chevron form one disclosure. The cover on the right
+links separately to its book. An admitted membership supplies the book identity, cover and position.
+Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
-Hosted Contents uses native discovery and child pages with the current reader. It keeps one 20-row window per
-expanded level and one open sibling per level. Each expansion or continuation loads one branch. Multiple
-available publications require a selection. A chapter link carries the exact occurrence and disclosed native
-Post, revision and digest. Multiple placements can share that chapter Post. Chapter bodies load when opened.
+Hosted Contents opens a sole publication directly and offers a choice when several are available.
+A flat list needs no additional container. Opening a volume or part reveals its immediate children below
+the title. Keep the parent, neighboring rows and other expanded branches in place. Closing a branch
+removes its descendants and stops pending child reads. No extra action label or fact sheet is needed.
+
+Each list initially shows up to eight rows. Show more appends up to eight more, using already loaded
+rows first and at most one new native window per activation. Show less returns that list to eight.
+A return link may reveal a later row in the original window so it can receive focus. Keep the footer
+at the end of its list and omit it when there is nothing to expand or collapse.
+Chapter links preserve the occurrence, native Post, revision and digest even for repeated placements.
+See [chapter navigation](../apps/web/src/books/reader/README.md#chapter-contents-and-publication-selection).
 
 The ordinary Subject page recognizes released `schema:Book`, `schema:BookSeries` and `bf:Instance` identities,
 including delivered descendants. Type names, multilingual terms and property labels come from the current native
@@ -284,22 +317,22 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents and Reviews when offered. Reach other views from More and their contextual links.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents, Reviews and Relations when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
-labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition
+labelled by its released property and direction. Contents appends membership windows on request. Editions retains one Edition
 page. Overview retains no projected stream rows. A deliberate stream change starts that exact node without a cursor.
 Rows retain statement identity, repeated occurrences, direction, source references and qualifiers; a missing target
 summary never becomes a link. Preparing, withheld, unavailable, unsupported, empty terminal, sparse, continued and
 truncated states remain distinct from missing canonical work mapping. The native row limit applies before projection.
-Overview enters a fresh existing full view, since its preview node need not be the full view's node. Older Overview
+A new panel starts at its own native node, independently of the preview node. Older Overview
 return addresses retain their node/property/direction and report unavailable focus when that row no longer appears;
 recovery never guesses another row or silently forwards its cursor.
-Full-view continuation uses the exact current node and opaque cursor, replacing the loaded page rather than
-accumulating a catalogue. A selected stream that disappears or changes its released property or direction is
+Each continuation uses the exact current node and opaque cursor. Keep each revealed row tied to its own
+window for chapter and volume returns. A selected stream that disappears or changes its released property or direction is
 unavailable until the reader explicitly reloads the current Subject.
 
-Decision: Keep stream choices in native order within their destination, render one active page, and restart a deliberate stream change at its own node without carrying another node's cursor.
+Decision: Keep stream choices in native order within their destination, render one active stream, and restart a deliberate stream change at its own node without carrying another node's cursor.
 
 Decision: the family overview keeps Works distinct from Person, Organization and Episode targets, retains und labels and citations, and lists outgoing publisher, staff and cast statements beside inverse windows. Local preview is twenty Work targets plus twenty credit targets. BookSeries inherits the CreativeWorkSeries counterparts `RelationGroups` node: inverse `rezics:crossMediaCounterpart`, limit 3, titles in all eight launch locales. Episode, person and organization kind labels complete every launch catalogue. The showcase family stories are illustrative authored responses, not recorded native proof.
 
@@ -429,7 +462,7 @@ The ordinary Subject Recording overview reads only the current disclosed identit
 performer, composition and release associations admitted by that subject's pinned immutable definition release.
 Recording, musical work, album and release remain distinct identities. Each association preserves its declared
 direction, role/time qualifiers and exact target; unsupported vocabulary keeps the existing Facts and correction path.
-A Recording has no Library profile until Commerce publishes one.
+A Recording supports a private Copy, including its platform, independently of a Copy of an album or release.
 
 Decision: A Recording overview preserves each property's declared direction and exact target identity, and carries its
 exact statement focus in the current Subject address with at most one validated nested `via` return intent.

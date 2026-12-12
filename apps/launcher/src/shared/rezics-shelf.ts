@@ -20,7 +20,11 @@ export type ShelfPage = {
 };
 
 export interface RezicsShelfApi {
-  beginRezicsShelf(request: string, kind: ShelfKind, previousRequest?: string): Promise<ShelfOffer | ShelfFailure>;
+  beginRezicsShelf(
+    request: string,
+    kind: ShelfKind,
+    previousRequest?: string,
+  ): Promise<ShelfOffer | { status: 'reading' } | ShelfFailure>;
   finishRezicsShelf(request: string): Promise<ShelfPage | ShelfFailure>;
   openRezicsShelfVerification(request: string): Promise<void>;
   cancelRezicsShelf(request: string): Promise<void>;

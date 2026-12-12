@@ -572,7 +572,12 @@ test.serial(
         };
       },
     };
-    await seed(db, { ...population, name: `${population.name}-background` }, { from: 0, to: 4096 });
+    await seed(
+      db,
+      { ...population, name: `${population.name}-background` },
+      { from: 0, to: 4096 },
+      { maintenance: false },
+    );
     const report = await checkGrowth(db, {
       name: 'Post page viewer reactions',
       scales: [256, 1024, 4096],

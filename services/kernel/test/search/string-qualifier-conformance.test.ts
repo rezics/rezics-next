@@ -13,7 +13,7 @@ import {
   reading,
   snak,
   stringQualifierFixture,
-} from '../semantic/string-qualifier-source.test.ts';
+} from '../semantic/string-qualifier-fixture.ts';
 
 test('source to real index and current matcher agree on crossed string and item qualifier tuples without coercion', async () => {
   const f = await stringQualifierFixture();

@@ -166,27 +166,21 @@ export function migrate(url: string, migrationsDirectory = 'db/migrations'): voi
   ]);
 }
 
-type CompilerMigrators = {
-  kernel?: (url: string) => void;
-  auth?: (url: string) => void;
-};
-
-/**
- * Reylo typecheck needs kernel and Auth schemas. Create that copy in the labelled Auth fixture instead of starting
- * another PostgreSQL container whose `docker rm` then races the check host daemon.
- */
+// Clone the same Kernel template as native tests. Auth migrations and the compiler run on the private copy.
 export async function withCompilerSchema<T>(
   fixture: TestDatabase,
   action: (url: string) => Promise<T>,
-  migrators: CompilerMigrators = {},
+  migrateAuth: (url: string) => void = migrate,
 ): Promise<T> {
   const url = fixture.url.replace(`/${TEMPLATE_DATABASE}?`, `/${COMPILER_DATABASE}?`);
   process.stdout.write(`Compiler schema ${COMPILER_DATABASE} on ${fixture.container} pid=${process.pid}\n`);
   run('docker', laneStatement(fixture.container, `DROP DATABASE IF EXISTS ${COMPILER_DATABASE} WITH (FORCE)`));
-  run('docker', laneStatement(fixture.container, `CREATE DATABASE ${COMPILER_DATABASE}`));
+  run(
+    'docker',
+    laneStatement(fixture.container, `CREATE DATABASE ${COMPILER_DATABASE} TEMPLATE ${KERNEL_TEMPLATE_DATABASE}`),
+  );
   try {
-    (migrators.kernel ?? migrateKernel)(url);
-    (migrators.auth ?? migrate)(url);
+    migrateAuth(url);
     return await action(url);
   } finally {
     run('docker', laneStatement(fixture.container, `DROP DATABASE IF EXISTS ${COMPILER_DATABASE} WITH (FORCE)`));

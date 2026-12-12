@@ -243,7 +243,7 @@ function ExposureView({
       {current && (
         <footer className="max-w-prose space-y-1">
           <a
-            className="inline-flex min-h-11 items-center gap-2 rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center gap-2 rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             href={localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`)}
           >
             {m.exposure_grants_link()}

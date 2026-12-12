@@ -1,3 +1,4 @@
+import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -46,7 +47,12 @@ function ManuscriptBody({ version, locale, current }: Props & { version: PointMa
   const { view, viewer } = version;
   const renderImage = useManuscriptImages({ viewer, locale }, view, current);
   return (
-    <DocumentBody document={view.body} visitKey={JSON.stringify([version.exact, locale])} renderImage={renderImage} />
+    <DocumentBody
+      renderExtension={previewBookAtlas}
+      document={view.body}
+      visitKey={JSON.stringify([version.exact, locale])}
+      renderImage={renderImage}
+    />
   );
 }
 
@@ -100,7 +106,11 @@ export function HostedPointVersion({ version, locale, current }: Props) {
       {'view' in version ? (
         <ManuscriptBody version={version} locale={locale} current={current} />
       ) : (
-        <DocumentBody document={version.body} visitKey={JSON.stringify([exact, locale])} />
+        <DocumentBody
+          renderExtension={previewBookAtlas}
+          document={version.body}
+          visitKey={JSON.stringify([exact, locale])}
+        />
       )}
     </>
   );

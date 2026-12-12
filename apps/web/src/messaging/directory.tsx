@@ -184,7 +184,7 @@ export function MessagingDirectory({
       {conversations.length || loadMore || filtering || query ? (
         <div ref={results} className="space-y-3">
           <div className="sticky top-0 z-10 space-y-1.5 border-b bg-background py-1.5">
-            <InputGroup className="pointer-coarse:min-h-11">
+            <InputGroup>
               <InputGroupAddon>
                 <Search aria-hidden />
               </InputGroupAddon>
@@ -211,7 +211,7 @@ export function MessagingDirectory({
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     size="icon-sm"
-                    className="pointer-coarse:size-11"
+                    className="ui-touch-target"
                     aria-label={m.rwmessagefind_clear()}
                     onClick={() => {
                       refine('', filter);
@@ -232,7 +232,7 @@ export function MessagingDirectory({
                   variant={filter === key ? 'secondary' : 'ghost'}
                   data-message-filter={filtering && filter === key ? '' : undefined}
                   aria-pressed={filter === key}
-                  className="h-auto min-h-8 max-w-full px-2 whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+                  className="ui-control-sm px-2"
                   onClick={() => refine(query, key)}
                 >
                   {label}
@@ -252,7 +252,7 @@ export function MessagingDirectory({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  className="ui-control"
                   onClick={() => {
                     refine('', 'all');
                     search.current?.focus();
@@ -298,7 +298,7 @@ export function MessagingDirectory({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 w-full whitespace-normal"
+          className="ui-control w-full"
           disabled={loadingMore}
           focusableWhenDisabled
           onClick={loadMore}
@@ -339,7 +339,7 @@ export function messagingRequestCopy() {
 
 export type RequestCopy = ReturnType<typeof messagingRequestCopy>;
 type Decision = 'accept' | 'reject' | 'leave';
-const requestControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const requestControl = 'ui-control';
 
 export function MessagingRequest({
   conversation,

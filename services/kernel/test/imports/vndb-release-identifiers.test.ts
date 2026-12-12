@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -7,36 +7,33 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
+import { replaceVndbRows, writeReleaseDump } from './cross-media-dump.ts';
 import { importVndbReleaseIdentifiers } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const supported = '4580123456789';
 const changed = '4901234567894';
 
+function releaseRows(gtin: string) {
+  return `r1\t${gtin}\t20200229\nr2\t0\t20200300`;
+}
+
 /** Authored COPY tables. These are not observed public dump evidence. */
-async function authoredCopy(directory: string, gtin = supported) {
-  const db = join(directory, 'db');
-  await mkdir(db, { recursive: true });
-  const files: Record<string, [string, string]> = {
+function authoredCopy(directory: string) {
+  return writeReleaseDump(directory, {
     vn: ['id\tolang\tdevstatus\talias', 'v1\tja\t1\t\\N\nv2\tja\t0\t\\N'],
     vn_titles: [
       'id\tlang\tofficial\ttitle\tlatin',
       'v1\tja\tt\tAuthored work\t\\N\nv2\tja\tt\tAuthored companion\t\\N',
     ],
     entry_meta: ['id\trevision\tlastmod', 'v1\t1\t2026-10-25 00:00:00+00\nv2\t1\t2026-10-25 00:00:00+00'],
-    releases: ['id\tgtin\treleased', `r1\t${gtin}\t20200229\nr2\t0\t20200300`],
+    releases: ['id\tgtin\treleased', releaseRows(supported)],
     releases_titles: [
       'id\tlang\tmtl\ttitle\tlatin',
       'r1\tja\tt\tAuthored barcode release\t\\N\nr2\tja\tt\tAuthored unknown barcode\t\\N',
     ],
     releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete\nr1\tv2\tcomplete\nr2\tv1\tcomplete'],
-    releases_supersedes: ['id\trid', ''],
-  };
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(db, `${name}.header`), `${header}\n`);
-    await writeFile(join(db, name), `${body}\n`);
-  }
-  return new CrossMediaDumpFiles(join(directory, 'bangumi'), directory);
+  });
 }
 
 type Candidate = {
@@ -125,7 +122,7 @@ test('A production COPY/operator import preserves a supported explicit release G
     expect(idOf(again.readings.find((row) => row.externalId === 'r1')!)).toBe(releaseId);
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
     const successor = await importVndbReleaseIdentifiers({
-      tables: await authoredCopy(directory, changed),
+      tables: await replaceVndbRows(directory, 'releases', releaseRows(changed)),
       path,
       port: runtime.importTransport,
       bindings,
@@ -147,7 +144,7 @@ test('A production COPY/operator import preserves a supported explicit release G
     });
     expect(fence.status).toBe(200);
     await importVndbReleaseIdentifiers({
-      tables: await authoredCopy(directory, '00012345678905'),
+      tables: await replaceVndbRows(directory, 'releases', releaseRows('00012345678905')),
       path,
       port: runtime.importTransport,
       bindings,

@@ -1,11 +1,10 @@
 import { configureTestReceiptKeys } from '../../kernel/test/support/receipt-keys.ts';
 import { trustedAccessPorts } from './support/trusted-access.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { Pool } from 'pg';
-import { beforeNativeKernelTests } from './support/native-kernel.ts';
+import { beforeNativeDatabase, beforeNativeKernelTests } from './support/native-kernel.ts';
 import { exportJWK, generateKeyPair } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import { withKernelUrl } from './support/native-database.ts';
 import { newId, routeOf } from '../../kernel/src/route/route.ts';
 import { createAuthService, type AuthService, type InvalidationReceipt } from '../src/index.ts';
 
@@ -15,7 +14,6 @@ let bindings: ReturnType<typeof import('../../kernel/src/access/auth-bindings.ts
 let lifecycle: ReturnType<typeof import('../../kernel/src/access/lifecycle.ts').createLifecycleInternals>;
 
 const issuer = 'https://fenced-cleanup.auth.test';
-let fixture: ReturnType<typeof testDatabase>;
 let pool: Pool;
 let service: AuthService;
 let sequence = 0;
@@ -53,14 +51,10 @@ const sessions = async (id: string) => (await pool.query('SELECT id FROM session
 const cleanup = (id: string, barrier: InvalidationReceipt) =>
   service.internal.revokeSessions(id, { boundedCleanup: true, barrier });
 
-beforeAll(async () => {
-  fixture = testDatabase();
-  migrateKernel(fixture.url);
-  pool = new Pool({ connectionString: fixture.url });
+async function setup(url: string) {
+  pool = new Pool({ connectionString: url });
   configureTestReceiptKeys(pool);
-  const previousUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = fixture.url;
-  try {
+  await withKernelUrl(url, async () => {
     const { createAuthBindings } = await import('../../kernel/src/access/auth-bindings.ts');
     const { createLifecycleInternals } = await import('../../kernel/src/access/lifecycle.ts');
     bindings = createAuthBindings({ pool });
@@ -70,10 +64,7 @@ beforeAll(async () => {
       provisioningEvidence: async () => null,
       recoveryEvidence: async () => null,
     });
-  } finally {
-    if (previousUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousUrl;
-  }
+  });
   const key = { ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)), kid: 'k' };
   service = await createAuthService({
     database: pool,
@@ -88,11 +79,8 @@ beforeAll(async () => {
     ready = (await service.internal.backfillClientIssuance({ clientId: 'target', limit: 10 })).ready;
     if (!ready) await Bun.sleep(20);
   }
-}, 60_000);
-afterAll(async () => {
-  await pool.end();
-  fixture?.close();
-});
+}
+beforeNativeDatabase(setup, { setupTimeout: 60_000, close: [() => pool?.end()] });
 
 test('after a client reduction fences an automated account its sessions are cleaned up and the reduction completes', async () => {
   const human = await seed();

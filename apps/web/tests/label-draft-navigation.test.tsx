@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
 import type { MenuProps } from '@rezics/ui/menu';
@@ -6,17 +7,11 @@ import type { LabelInput, LabelResult, LabelsPage } from '../src/library/labels-
 // Install the browser before the shared rendering preload initializes portal support.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/labels' });
-const globals = {
-  window,
-  document: window.document,
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLAnchorElement: window.HTMLAnchorElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
   Document: window.Document,
   FormData: window.FormData,
   MutationObserver: window.MutationObserver,
@@ -25,11 +20,7 @@ const globals = {
   matchMedia: window.matchMedia.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 test('Labels protects local drafts, preserves focus and original retries, and bypasses confirmed saves and retirement', async () => {
   const calls: { data: LabelInput; headers: HeadersInit }[] = [];
@@ -263,9 +254,6 @@ test('Labels protects local drafts, preserves focus and original retries, and by
     await act(async () => root.unmount());
     mock.restore();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { PoolClient, QueryConfig } from 'pg';
-import { attemptFixture } from './rate-limit.test.ts';
+import { attemptFixture, productionAttempts } from './support/attempt-fixture.ts';
 import { attemptStatement, pruneAuthAttempts } from '../src/rate-limit.ts';
 
 type Statement = { text: string; values: unknown[] };
@@ -43,7 +43,9 @@ function boundedWork(plan: Plan): { blocks: number; rows: number } {
   return { blocks: plan['Shared Hit Blocks'] + plan['Shared Read Blocks'], rows };
 }
 
-if (process.env.AUTH_ATTEMPT_TEST_CHILD === '1') {
+if (process.env.AUTH_ATTEMPT_TEST_CHILD !== '1') {
+  productionAttempts('production native attempt cost on a real Auth database', import.meta.path);
+} else {
   test('native handler statements and counter plans stay bounded at common 1x/8x/64x seeds', async () => {
     const fixture = await attemptFixture();
     const { pool } = fixture;

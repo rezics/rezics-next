@@ -42,7 +42,7 @@ export function SubjectOfferInspection({
           <p className="text-sm font-medium text-muted-foreground">
             {m.subject_choice_inspect_heading({}, { locale })}
           </p>
-          <Button type="button" variant="outline" onClick={reading.close}>
+          <Button className="ui-control" type="button" variant="outline" onClick={reading.close}>
             {m.subject_choice_close({}, { locale })}
           </Button>
         </div>
@@ -63,7 +63,7 @@ export function SubjectOfferInspection({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 whitespace-normal text-start"
+              className="ui-control text-start"
               aria-pressed={chosen}
               disabled={full}
               onClick={() => reading.toggle(offer, trigger)}

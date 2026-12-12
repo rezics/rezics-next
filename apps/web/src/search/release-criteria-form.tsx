@@ -299,7 +299,7 @@ function ReleaseSearchSubjectPicker({
             type="button"
             variant="link"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal"
+            className="ui-touch-target h-auto min-h-8 whitespace-normal"
             onClick={() => {
               cancel();
               onSelection(undefined);
@@ -315,7 +315,7 @@ function ReleaseSearchSubjectPicker({
           type="button"
           variant="link"
           size="sm"
-          className="h-auto min-h-6 w-fit! self-start whitespace-normal"
+          className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
           onClick={() => {
             cancel();
             setQuery('');
@@ -577,7 +577,7 @@ export function ReleaseSearchFormView({
             type="button"
             variant="link"
             size="sm"
-            className="h-auto min-h-6 w-fit! self-start whitespace-normal"
+            className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
             onClick={() => clear(name)}
           >
             {m.library_subject_clear({}, options)}
@@ -808,7 +808,7 @@ export function ReleaseSearchFormView({
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto min-h-6 w-fit! self-start whitespace-normal"
+                  className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
                   onClick={() => clear('condition')}
                 >
                   {m.library_subject_clear({}, options)}

@@ -46,7 +46,7 @@ export function CollectionMemberFinder({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        className="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control-sm"
         onClick={() => {
           setQuery('');
           destination.current = undefined;
@@ -85,9 +85,10 @@ export function CollectionMemberFinder({
           {results.map(({ index, title, position }) => (
             <li key={position}>
               <Button
+                size="sm"
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-11 w-full justify-start gap-3 py-2 text-start whitespace-normal"
+                className="ui-control-sm w-full justify-start gap-3 py-2 text-start"
                 onClick={() => jump(index)}
               >
                 <span className="min-w-7 shrink-0 text-end text-muted-foreground tabular-nums">{position}</span>

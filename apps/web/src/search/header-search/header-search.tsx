@@ -2,7 +2,7 @@ import { takeNativeComposition } from './native-entry';
 import { useRecentSearches } from '../recent';
 import { Cover, coverRatio, type CoverRatio } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { InputGroupInput } from '@rezics/ui/shadcn/input-group';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
@@ -202,8 +202,8 @@ export type HeaderSearchProps = {
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
   slots?: { ask?: null };
-  /** Choose the shell's full search, an icon trigger, or an explicitly full-screen sheet. */
-  presentation?: 'responsive' | 'icon' | 'sheet';
+  /** A measured Zone slot can fit the scoped input even on a phone. Opening still uses the phone sheet. */
+  presentation?: 'responsive' | 'field' | 'icon' | 'sheet';
   /** Show the server-rendered GET field while the shell is starting, including on a phone. */
   nativeEntry?: boolean;
   /** Opt in only for the default ShellSearch owner; isolated instances never claim the document shortcut. */
@@ -277,6 +277,7 @@ type ViewProps = Pick<
   syntaxError?: TextDiagnostic | undefined;
   usesSearchQueryLimit?: boolean;
   iconTrigger?: boolean;
+  inlineField?: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   recent?: React.ReactNode;
 };
@@ -321,6 +322,7 @@ export function HeaderSearchView({
   syntaxError,
   usesSearchQueryLimit,
   iconTrigger = false,
+  inlineField = false,
   nativeEntry = false,
   keyboardShortcut = false,
 }: ViewProps) {
@@ -441,7 +443,7 @@ export function HeaderSearchView({
       aria-modal={modal || undefined}
       aria-label={modal ? m.search_label({}, messageOptions) : undefined}
       data-search-panel-closing={detailsClosing || undefined}
-      className={cn('relative min-w-0 w-full', anchored && 'lg:min-h-[calc(2.25rem_+_2px)]')}
+      className="ui-touch-target relative flex min-h-10 w-full min-w-0 items-center justify-center"
       onKeyDown={onPanelKeyDown}
     >
       {keyboardShortcut && (
@@ -460,7 +462,7 @@ export function HeaderSearchView({
         aria-describedby={keyboardShortcut ? `${id}-keyboard-help` : undefined}
         title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
         className={cn(
-          'header-search-trigger',
+          'header-search-trigger ui-touch-target',
           iconTrigger
             ? buttonVariants({ variant: 'ghost', size: 'icon' })
             : cn(
@@ -468,7 +470,7 @@ export function HeaderSearchView({
                 'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
               ),
           'transition-none',
-          (expanded || nativeEntry) && 'hidden',
+          (expanded || nativeEntry || inlineField) && 'hidden',
         )}
       >
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
@@ -511,56 +513,62 @@ export function HeaderSearchView({
             action={target?.pathname}
             data-phone-sheet={phoneSheet}
             className={cn(
-              'header-search-surface bg-background text-foreground',
+              'header-search-surface min-w-0 text-foreground',
               resultsOpen
-                ? 'shrink-0 min-w-0 px-2 pt-[max(.5rem,env(safe-area-inset-top))] lg:px-4'
+                ? 'shrink-0 px-2 pt-[max(.5rem,env(safe-area-inset-top))] lg:px-4'
                 : expanded && !anchored
                   ? cn(
-                      'fixed inset-0 z-50 flex h-dvh flex-col overflow-x-hidden overflow-y-auto overscroll-contain p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
+                      'fixed inset-0 z-50 flex h-dvh flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background p-3 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(.75rem,env(safe-area-inset-bottom))] ps-[max(.75rem,env(safe-area-inset-left))] pe-[max(.75rem,env(safe-area-inset-right))]',
                       !phoneSheet &&
-                        'lg:absolute lg:inset-auto lg:top-0 lg:h-auto lg:max-h-[min(80dvh,42rem)] lg:overflow-hidden lg:rounded-lg lg:bg-popover lg:p-0 lg:text-popover-foreground lg:shadow-md lg:ring-1 lg:ring-foreground/10',
-                      !phoneSheet && 'lg:end-0 lg:w-[min(38rem,80vw)]',
+                        'lg:absolute lg:inset-auto lg:end-0 lg:top-0.5 lg:h-auto lg:w-[min(38rem,80vw)] lg:overflow-visible lg:bg-transparent lg:p-0 lg:pointer-coarse:top-0',
                     )
                   : cn(
-                      'rounded-md border border-input',
-                      !nativeEntry && 'hidden',
-                      anchored &&
-                        'overflow-hidden lg:absolute lg:inset-x-0 lg:top-0 lg:block motion-safe:transition-[border-radius,background-color,box-shadow] motion-safe:duration-150 motion-safe:ease-out',
-                      anchored && expanded
-                        ? 'z-50 rounded-lg bg-popover text-popover-foreground shadow-md'
-                        : 'bg-[color-mix(in_oklab,var(--background),var(--input)_20%)] dark:bg-[color-mix(in_oklab,var(--background),var(--input)_30%)]',
-                      detailsClosing && 'z-50',
+                      'ui-touch-target relative h-9 w-full',
+                      !nativeEntry && !inlineField && 'hidden',
+                      anchored && 'lg:block',
+                      detailsPresent && 'z-50',
                     ),
             )}
           >
             {retained.map(([name, value], index) => (
               <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
             ))}
-            <div
+            {/* The form reserves one line. Only its shared border and contents grow below that line. */}
+            <InputGroup
               data-search-composer
-              className={cn('min-w-0', expanded && !anchored && !resultsOpen && 'flex min-h-0 flex-1 flex-col')}
+              className={cn(
+                modal ? 'contents' : 'h-auto flex-col items-stretch',
+                anchored && 'absolute inset-x-0 top-0',
+                detailsPresent
+                  ? 'rounded-2xl bg-popover text-popover-foreground shadow-md'
+                  : 'rounded-full',
+              )}
             >
-              <div className={cn('flex min-w-0 shrink-0 items-center gap-2 px-2', anchored && 'lg:h-9')}>
-                {expanded ? (
+              {/* Count the frame's two border pixels inside the control height, even on touch. */}
+              <div
+                className={cn(
+                  'ui-touch-target flex h-9 min-w-0 shrink-0 items-center',
+                  !modal && '-my-px',
+                )}
+              >
+                {modal && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     onClick={onClose}
                     aria-label={m.header_search_close({}, messageOptions)}
-                    className={cn(!modal && 'lg:hidden')}
+                    className="ui-touch-target"
                   >
                     <ArrowLeft aria-hidden="true" />
                   </Button>
-                ) : null}
-                <Search
-                  aria-hidden="true"
-                  className={cn(
-                    'size-3.5 shrink-0 text-muted-foreground',
-                    expanded && (modal ? 'hidden' : 'hidden lg:block'),
-                  )}
-                />
-                {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
+                )}
+                {(!modal || scope) && (
+                  <InputGroupAddon className="order-none min-w-0 py-0">
+                    {!modal && <Search aria-hidden="true" className="size-4 shrink-0" />}
+                    {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
+                  </InputGroupAddon>
+                )}
                 <InputGroupInput
                   {...inputProps}
                   ref={inputRef}
@@ -601,15 +609,19 @@ export function HeaderSearchView({
                   value={query}
                   autoComplete="off"
                   maxLength={byteLimit ? undefined : 256}
-                  className="transition-none"
+                  className={cn('h-full min-w-16 transition-none', inlineField && anchored && 'min-w-20')}
                 />
                 {keyboardShortcut && (
-                  <Kbd
+                  <InputGroupAddon
+                    align="inline-end"
                     aria-hidden="true"
-                    className={cn('hidden shrink-0 text-foreground', !phoneSheet && 'lg:inline-flex')}
+                    className={cn(
+                      'hidden shrink-0 py-0',
+                      !phoneSheet && (!inlineField || modal) && 'lg:flex',
+                    )}
                   >
-                    Ctrl/⌘ K
-                  </Kbd>
+                    <Kbd className="text-foreground">{shortcutLabel}</Kbd>
+                  </InputGroupAddon>
                 )}
               </div>
               <div
@@ -618,7 +630,7 @@ export function HeaderSearchView({
                 inert={anchored && !expanded ? true : undefined}
                 className={cn(
                   anchored
-                    ? 'grid motion-safe:transition-[grid-template-rows] motion-safe:duration-150 motion-safe:ease-out'
+                    ? 'grid overflow-hidden rounded-b-2xl motion-safe:transition-[grid-template-rows] motion-safe:duration-150 motion-safe:ease-out'
                     : 'contents',
                   anchored && (expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'),
                 )}
@@ -627,7 +639,7 @@ export function HeaderSearchView({
                   {detailsPresent && (
                     <div
                       data-search-details
-                      className={cn('flex min-h-0 flex-col', anchored ? 'max-h-[min(70dvh,38rem)]' : 'flex-1')}
+                      className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
                       <div className="shrink-0 border-b border-border/60">
                         <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-2">
@@ -635,7 +647,7 @@ export function HeaderSearchView({
                             type="button"
                             variant="outline"
                             size="default"
-                            className="shrink-0"
+                            className="ui-touch-target h-auto min-h-9 max-w-full shrink whitespace-normal wrap-anywhere"
                             disabled={!region}
                             onClick={onFilters}
                             aria-expanded={region?.expanded}
@@ -649,6 +661,7 @@ export function HeaderSearchView({
                           <Button
                             type="submit"
                             size="icon"
+                            className="ui-touch-target"
                             disabled={!action || !hasSearchDraft(query, scope, retained)}
                             aria-label={m.search_submit({}, messageOptions)}
                           >
@@ -708,7 +721,7 @@ export function HeaderSearchView({
                             <Button
                               type="button"
                               variant="outline"
-                              className="mx-4 w-fit"
+                              className="ui-touch-target mx-4 w-fit"
                               disabled={retryWaiting}
                               onClick={(event) => {
                                 if (retryWaiting) return;
@@ -727,7 +740,7 @@ export function HeaderSearchView({
                             role="listbox"
                             aria-label={m.header_search_suggestions({}, messageOptions)}
                             aria-busy={suggestions === 'loading'}
-                            className="px-2 py-2"
+                            className="p-1 empty:p-0"
                           >
                             {pages.map((page, index) => (
                               <li
@@ -740,7 +753,7 @@ export function HeaderSearchView({
                               >
                                 <a
                                   {...linkProperties(page.href, canSelectPage, onPage)}
-                                  className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="ui-touch-target flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                                 >
                                   <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                                   <span className="truncate">{page.label}</span>
@@ -772,7 +785,7 @@ export function HeaderSearchView({
                                 >
                                   <a
                                     {...linkProperties(href, canSelectSuggestion, onSuggestion)}
-                                    className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                                    className="ui-touch-target flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                                   >
                                     <Cover
                                       subject={subject}
@@ -840,7 +853,7 @@ export function HeaderSearchView({
                   )}
                 </div>
               </div>
-            </div>
+            </InputGroup>
             {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
             {!expanded && (
               <button type="submit" className="sr-only" tabIndex={-1} disabled={!action}>
@@ -1242,7 +1255,9 @@ function HeaderSearchController({
     } else {
       const prior = priorFocus.current;
       const fallback =
-        window.matchMedia(compactSearch).matches || presentation !== 'responsive' ? trigger.current : input.current;
+        presentation === 'field' || (presentation === 'responsive' && !window.matchMedia(compactSearch).matches)
+          ? input.current
+          : trigger.current;
       const target =
         prior?.isConnected &&
         prior !== prior.ownerDocument.body &&
@@ -1281,7 +1296,10 @@ function HeaderSearchController({
     const shortcut = (event: KeyboardEvent) => {
       const field = input.current;
       const entry =
-        overlayOpen || state.expanded || (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
+        overlayOpen ||
+        state.expanded ||
+        presentation === 'field' ||
+        (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
           ? field
           : trigger.current;
       if (composing || !field || !entry || !canEnterHeaderSearch(event, field, entry)) return;
@@ -1447,6 +1465,7 @@ function HeaderSearchController({
     <HeaderSearchView
       id={id}
       iconTrigger={presentation === 'icon'}
+      inlineField={presentation === 'field'}
       nativeEntry={nativeEntry}
       keyboardShortcut={keyboardShortcut}
       history={history}

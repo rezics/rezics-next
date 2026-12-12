@@ -26,7 +26,7 @@ export function AccessScope({ page, from }: { page: AccessSnapshot | null; from?
   return (
     <header className="min-w-0 space-y-3">
       <a
-        className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         href={href}
         onClick={(event) => {
           if (!router || event.button !== 0 || event.altKey || event.metaKey || event.shiftKey || event.ctrlKey) return;
@@ -57,7 +57,7 @@ export function AccessScope({ page, from }: { page: AccessSnapshot | null; from?
           </div>
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 [&>details[open]]:basis-full">
             <details className="min-w-0 text-sm">
-              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-primary">
+              <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
                 <KeyRound className="me-2 inline size-4" aria-hidden="true" />
                 {m.rw_access_authority()}
               </NativeDisclosureSummary>

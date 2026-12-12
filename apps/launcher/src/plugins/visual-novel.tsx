@@ -12,7 +12,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { BookOpen } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
-import { InstanceNameField, PathField } from '../renderer/instance-fields';
+import { InstallSourceField, InstanceNameField, PathField } from '../renderer/instance-fields';
 import { useOfflineMode } from '../renderer/launcher-mode';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import { visualNovelImport, VisualNovelSubjectPicker } from './visual-novel-import';
@@ -25,6 +25,7 @@ type SettingsApi = Pick<
   | 'pickPath'
   | 'readVisualNovelSettings'
   | 'updateVisualNovelSettings'
+  | 'searchInstallPlatforms'
   | 'searchVisualNovelSubjects'
   | 'cancelVisualNovelSubjectSearch'
   | 'readLinkedVisualNovelSubject'
@@ -191,6 +192,12 @@ function VisualNovelForm({
           id={fields + '-name'}
           value={name}
           change={(value) => update({ name: value })}
+          disabled={locked}
+        />
+        <InstallSourceField
+          search={api.searchInstallPlatforms}
+          value={patch.installSource === undefined ? settings.installSource : patch.installSource}
+          change={(installSource) => update({ installSource })}
           disabled={locked}
         />
         <PathField

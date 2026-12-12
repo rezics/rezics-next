@@ -82,11 +82,11 @@ import { ProgressSessionWorkspace } from './progress-session-workspace';
 
 const buttonClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+  'ui-control',
 );
 const returnLink = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-11 max-w-full px-0 whitespace-normal wrap-anywhere',
+  'ui-control px-0',
 );
 
 const { Exposure } = exposure;
@@ -466,6 +466,7 @@ export function CurrentProgressDetail({
         </Link>
         {viewer && allowed ? (
           <Button
+            className="ui-control"
             variant="outline"
             disabled={query.isFetching}
             onClick={() => {
@@ -951,7 +952,7 @@ function ProgressSessionReturnControls({
         <a
           ref={chapterLink}
           href={chapterHref}
-          className={cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal')}
+          className={cn(buttonVariants(), 'ui-control')}
           onClick={openChapter}
         >
           {m.book_reader_open_chapter()}
@@ -1470,6 +1471,7 @@ function SessionEditor({
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="alert">{m.library_progress_refused()}</p>
         <Button
+          className="ui-control"
           variant="outline"
           onClick={() => {
             if (canHandle()) void refreshHistory();
@@ -1666,7 +1668,7 @@ function SessionEditor({
               </>
             )}
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-              <Button type="submit">{m.library_progress_record()}</Button>
+              <Button className="ui-control" type="submit">{m.library_progress_record()}</Button>
               {session.mode === 'cursor_position' ? (
                 <p className="text-sm text-muted-foreground">{m.library_progress_cursor_meaning()}</p>
               ) : null}
@@ -1688,7 +1690,7 @@ function SessionEditor({
                 value={addText}
                 onChange={(event) => editRecord(() => setAddText(event.target.value))}
               />
-              <Button variant="outline" onClick={() => void onUnits('add')}>
+              <Button className="ui-control" variant="outline" onClick={() => void onUnits('add')}>
                 {m.library_progress_add_units()}
               </Button>
             </div>
@@ -1702,7 +1704,7 @@ function SessionEditor({
                 value={removeText}
                 onChange={(event) => editRecord(() => setRemoveText(event.target.value))}
               />
-              <Button variant="outline" onClick={() => void onUnits('remove')}>
+              <Button className="ui-control" variant="outline" onClick={() => void onUnits('remove')}>
                 {m.library_progress_remove_units()}
               </Button>
             </div>
@@ -1711,16 +1713,16 @@ function SessionEditor({
         {session.state === 'active' && confirming ? (
           <div className="flex flex-wrap gap-3">
             {confirming === 'complete' ? (
-              <Button variant="outline" onClick={() => void onFinish('complete')}>
+              <Button className="ui-control" variant="outline" onClick={() => void onFinish('complete')}>
                 {m.library_progress_confirm_complete()}
               </Button>
             ) : null}
             {confirming === 'abandon' ? (
-              <Button variant="outline" onClick={() => void onFinish('abandon')}>
+              <Button className="ui-control" variant="outline" onClick={() => void onFinish('abandon')}>
                 {m.library_progress_confirm_abandon()}
               </Button>
             ) : null}
-            <Button variant="outline" onClick={() => edit(() => setConfirming(null))}>
+            <Button className="ui-control" variant="outline" onClick={() => edit(() => setConfirming(null))}>
               {m.library_progress_cancel()}
             </Button>
           </div>
@@ -1921,6 +1923,7 @@ function SessionEditor({
         <div className="space-y-2">
           <p role="status">{m.library_progress_recording_unavailable()}</p>
           <Button
+            className="ui-control"
             variant="outline"
             onClick={() => {
               if (canHandle()) void refreshHistory();
@@ -1943,11 +1946,12 @@ function SessionEditor({
         <>
           {offered || sessionHasIndependentMeasures(session) ? (
             <Exposure operation="progress_session.record">
-              <Button onClick={(event) => openUpdate(event.currentTarget)}>{m.library_progress_update()}</Button>
+              <Button className="ui-control" onClick={(event) => openUpdate(event.currentTarget)}>{m.library_progress_update()}</Button>
             </Exposure>
           ) : null}
           {completeAllowed ? (
             <Button
+              className="ui-control"
               variant="outline"
               onClick={() => {
                 if (canHandle() && (commandGuards.complete?.isCurrent() ?? true)) setConfirming('complete');
@@ -1958,6 +1962,7 @@ function SessionEditor({
           ) : null}
           {abandonAllowed ? (
             <Button
+              className="ui-control"
               variant="outline"
               onClick={() => {
                 if (canHandle() && (commandGuards.abandon?.isCurrent() ?? true)) setConfirming('abandon');
@@ -1969,6 +1974,7 @@ function SessionEditor({
           {!sessionHasIndependentMeasures(session) ? (
             <Exposure operation="progress_session.record">
               <Button
+                className="ui-control"
                 variant="outline"
                 onClick={(event) =>
                   stage(
@@ -1988,6 +1994,7 @@ function SessionEditor({
       ) : (
         <Exposure operation="progress_session.record">
           <Button
+            className="ui-control"
             variant="outline"
             onClick={(event) =>
               stage(
@@ -2005,10 +2012,10 @@ function SessionEditor({
       )}
       {session.state === 'active' && confirming && !editing ? (
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => void onFinish(confirming)}>
+          <Button className="ui-control" variant="outline" onClick={() => void onFinish(confirming)}>
             {confirming === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon()}
           </Button>
-          <Button variant="outline" onClick={() => edit(() => setConfirming(null))}>
+          <Button className="ui-control" variant="outline" onClick={() => edit(() => setConfirming(null))}>
             {m.library_progress_cancel()}
           </Button>
         </div>
@@ -2054,6 +2061,8 @@ function SessionEditor({
                     {record ? (
                       <Exposure operation="progress_session.record">
                         <Button
+                          className="ui-control-sm"
+                          size="sm"
                           variant="outline"
                           disabled={busy || pendingCommand}
                           onClick={(event) =>

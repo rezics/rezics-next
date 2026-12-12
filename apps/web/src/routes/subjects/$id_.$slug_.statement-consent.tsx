@@ -96,7 +96,7 @@ function ConsentRoute() {
         </SubjectEditHeading>
         {state === 'signed-out' ? (
           <a
-            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={websiteSignInHref(`${href}/statement-consent?${query}`)}
           >
             {m.account_sign_in()}

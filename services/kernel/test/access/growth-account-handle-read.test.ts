@@ -86,8 +86,6 @@ test('public profile by handle stays bounded as accounts and handle claims grow'
           patch: { avatar, publicViews: { posts: true } },
         },
       );
-      await database.admin.query('VACUUM (ANALYZE) access.account');
-      await database.admin.query('VACUUM (ANALYZE) access.handle_claim');
     },
     async operation() {
       const response = await kernel.handle(new Request(`https://kernel.test/v1/accounts?handle=${handle}`));

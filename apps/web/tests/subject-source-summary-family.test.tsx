@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { LinkProps } from '../src/features/pages/shared';
@@ -29,9 +28,7 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
   const { pageDefinitions, layoutComponents, PageRoot } = await import('../src/features/pages/layout');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const previousLocale = getLocale();
   const originalFetch = globalThis.fetch;

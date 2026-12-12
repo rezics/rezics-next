@@ -14,7 +14,7 @@ import { copyConditionDisplayText } from '../copy-condition';
 import type { CopyConditionDisplay } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'ui-control';
 
 /** Differences describe these supplied observations only; they make no claim about other holdings. */
 function Fact({ label, children, different = false }: { label: string; children: ReactNode; different?: boolean }) {
@@ -70,8 +70,17 @@ function ReceivedCopy({
         locale,
       )
     : null;
-  const different = (field: 'location' | 'source' | 'note' | 'acquiredOn' | 'disposedOn') =>
-    selected.some((other) => other[field] !== copy[field]);
+  const different = (
+    field:
+      | 'platformId'
+      | 'externalItemId'
+      | 'platformAccount'
+      | 'location'
+      | 'source'
+      | 'note'
+      | 'acquiredOn'
+      | 'disposedOn',
+  ) => selected.some((other) => other[field] !== copy[field]);
   const conditionKey = (value: CopyConditionDisplay | undefined) =>
     !value || value.state === 'not_recorded'
       ? 'not_recorded'
@@ -127,6 +136,15 @@ function ReceivedCopy({
           <HistoricalLabel value={copy.statusLabel} language={copy.statusLabelLanguage} />
           <CopyInventoryHistory copy={copy} />
         </Fact>
+        <Fact label={m.library_copy_platform()} different={different('platformId')}>
+          {copy.platformLabel ?? copy.platformId ?? null}
+        </Fact>
+        <Fact label={m.library_copy_item_id()} different={different('externalItemId')}>
+          {copy.externalItemId ?? null}
+        </Fact>
+        <Fact label={m.library_copy_platform_account()} different={different('platformAccount')}>
+          {copy.platformAccount ?? null}
+        </Fact>
         <Fact label={m.library_copy_location()} different={different('location')}>
           {copy.location === null ? null : (
             <CopyTextReader
@@ -146,14 +164,10 @@ function ReceivedCopy({
           )}
         </Fact>
         <Fact label={m.library_copy_acquired()} different={different('acquiredOn')}>
-          {copy.acquiredOn === null ? null : (
-            <time dateTime={copy.acquiredOn}>{dateText(copy.acquiredOn)}</time>
-          )}
+          {copy.acquiredOn === null ? null : <time dateTime={copy.acquiredOn}>{dateText(copy.acquiredOn)}</time>}
         </Fact>
         <Fact label={m.library_copy_disposed()} different={different('disposedOn')}>
-          {copy.disposedOn === null ? null : (
-            <time dateTime={copy.disposedOn}>{dateText(copy.disposedOn)}</time>
-          )}
+          {copy.disposedOn === null ? null : <time dateTime={copy.disposedOn}>{dateText(copy.disposedOn)}</time>}
         </Fact>
         <Fact label={m.library_copy_note()} different={different('note')}>
           {copy.note === null ? null : (
@@ -165,14 +179,14 @@ function ReceivedCopy({
           )}
         </Fact>
         <Fact label={m.library_copy_condition_media()} different={differentCondition('mediaCondition')}>
-          {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded' ? (
-            copyConditionDisplayText(copy.mediaCondition)
-          ) : null}
+          {copy.mediaCondition && copy.mediaCondition.state !== 'not_recorded'
+            ? copyConditionDisplayText(copy.mediaCondition)
+            : null}
         </Fact>
         <Fact label={m.library_copy_condition_packaging()} different={differentCondition('packagingCondition')}>
-          {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded' ? (
-            copyConditionDisplayText(copy.packagingCondition)
-          ) : null}
+          {copy.packagingCondition && copy.packagingCondition.state !== 'not_recorded'
+            ? copyConditionDisplayText(copy.packagingCondition)
+            : null}
         </Fact>
         <div className="min-w-0 border-t border-border py-3">
           <dt className="sr-only">{m.library_copy_compare_identifiers()}</dt>
@@ -203,7 +217,7 @@ function ReceivedCopy({
         <Button
           type="button"
           variant="outline"
-          className="w-full"
+          className="ui-control w-full"
           onClick={onEdit}
           disabled={editorOpen}
           aria-label={m.library_copy_compare_edit_named({
@@ -213,7 +227,7 @@ function ReceivedCopy({
         >
           {m.library_copy_compare_edit()}
         </Button>
-        <Button type="button" variant="outline" className="w-full" onClick={onRemove}>
+        <Button type="button" variant="outline" className="ui-control w-full" onClick={onRemove}>
           {m.library_copy_compare_remove()}
         </Button>
       </footer>

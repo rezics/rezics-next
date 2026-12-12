@@ -113,8 +113,8 @@ function RouterDepartureGuard({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={stayButton}>{m.curation_stay({}, options)}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => resolve(true)}>
+          <AlertDialogCancel className="ui-control" ref={stayButton}>{m.curation_stay({}, options)}</AlertDialogCancel>
+          <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
             {m.curation_leave({}, options)}
           </AlertDialogAction>
         </AlertDialogFooter>

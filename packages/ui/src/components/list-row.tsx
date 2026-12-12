@@ -1,18 +1,15 @@
 import type { AnchorHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../utils.ts';
 
-/** Shared hover, focus and press surface for ContentItem rows and tiles. */
-export const listRowFrameClassName = cn(
-  'group relative isolate before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""]',
-  '[@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100 has-[:focus-visible]:before:opacity-100 active:before:opacity-100 data-[overlay=visible]:before:opacity-100 motion-reduce:before:transition-none',
-);
+/** Position stretched links and isolate their controls without making the frame interactive. */
+export const listRowFrameClassName = 'group relative isolate list-row-frame';
 
 export type ListRowProps = (
   | (Omit<ComponentPropsWithRef<'li'>, 'children'> & { as?: 'li' })
   | (Omit<ComponentPropsWithRef<'div'>, 'children'> & { as: 'div' })
 ) & {
   children: ReactNode;
-  /** Show the row overlay in a story or visual regression capture. */
+  /** Keep the overlay visible for explicit selection or a story preview. */
   forceOverlay?: boolean;
 };
 
@@ -45,7 +42,7 @@ export function ListRowLink({ className, children, ...props }: ListRowLinkProps)
       {...props}
       data-slot="list-row-link"
       className={cn(
-        'absolute inset-1 z-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'list-row-overlay absolute inset-0 z-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >

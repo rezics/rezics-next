@@ -1,8 +1,19 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, BookOpen, ChartNoAxesColumn, FilePenLine, History, LayoutDashboard, MessagesSquare, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  ChartNoAxesColumn,
+  FilePenLine,
+  History,
+  LayoutDashboard,
+  MapPinned,
+  MessagesSquare,
+  Plus,
+} from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
+import { atlasListHref, atlasNewHref, useAtlasSession } from '../atlas/api';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
@@ -14,6 +25,25 @@ import { resumableDrafts } from './creator-drafts';
 import { workbenchCopy } from './workbench-copy';
 
 export type StudioSection = 'overview' | 'works' | 'drafts' | 'history';
+
+function StudioAtlasLinks() {
+  const { ready, reader, writable } = useAtlasSession();
+  if (!ready || !reader) return null;
+  return (
+    <>
+      <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasListHref({ scope: 'mine' })}>
+        <MapPinned aria-hidden="true" className="size-4" />
+        {m.atlas_entry_mine()}
+      </a>
+      {writable && (
+        <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasNewHref()}>
+          <Plus aria-hidden="true" className="size-4" />
+          {m.atlas_gallery_new()}
+        </a>
+      )}
+    </>
+  );
+}
 
 export function CreatorCenter({ section, children }: { section: StudioSection; children: ReactNode }) {
   const labels = {
@@ -72,10 +102,13 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
           <WorkspaceSectionButton label={m.studio_title()} current={labels[section]} compact={section !== 'overview'} />
         </div>
         {section === 'overview' ? (
-          <Link className="studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
-            <ChartNoAxesColumn aria-hidden="true" className="size-4" />
-            {m.rw_insights_title()}
-          </Link>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+            <StudioAtlasLinks />
+            <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
+              <ChartNoAxesColumn aria-hidden="true" className="size-4" />
+              {m.rw_insights_title()}
+            </Link>
+          </div>
         ) : null}
       </header>
       {children}
@@ -105,7 +138,7 @@ export function CreatorDrafts({
           <Link
             to="/studio"
             search={{ section: 'create' }}
-            className={buttonVariants({ className: 'min-h-10 h-auto whitespace-normal' })}
+            className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
           >
             <Plus aria-hidden="true" />
             {workbenchCopy[locale].newDraft}
@@ -146,11 +179,11 @@ export function CreatorDrafts({
       ) : null}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {overview && drafts.length > 1 ? (
-          <Link className="studio-skip min-h-10" to="/studio" search={{ section: 'drafts' }}>
+          <Link className="ui-touch-target studio-skip min-h-10" to="/studio" search={{ section: 'drafts' }}>
             {m.studio_workspace_drafts()}
           </Link>
         ) : null}
-        <Link className="studio-skip min-h-10" to="/drafts">
+        <Link className="ui-touch-target studio-skip min-h-10" to="/drafts">
           {m.rw_studio_all_drafts()}
         </Link>
       </div>

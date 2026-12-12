@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act } from 'react';
-import { setup } from './public-realms-window-navigation.test';
+import { setup } from './public-realms-fixture.ts';
 import { m } from '../src/paraglide/messages.js';
 
 test('failed Previous and cursor-free First retry the requested coordinate without false history; preparing and expired recovery remain truthful', async () => {

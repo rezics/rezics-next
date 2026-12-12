@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 
 export function mountedReplyEditor(canvas: ReturnType<typeof within>) {
@@ -10,4 +10,9 @@ export function mountedReplyEditor(canvas: ReturnType<typeof within>) {
     await expect(editor).toBeVisible();
     return editor;
   });
+}
+
+export async function openFullReplyEditor(canvas: ReturnType<typeof within>) {
+  await userEvent.click(await canvas.findByRole('button', { name: m.editor_formatting() }));
+  await userEvent.click(await canvas.findByRole('button', { name: m.thread_reply_full_editor() }));
 }

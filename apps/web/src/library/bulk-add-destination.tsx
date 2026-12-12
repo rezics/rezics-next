@@ -58,7 +58,7 @@ export function BulkAddDestination({
         }}
       />
       {captured ? <p>{m.library_bulk_add_captured_destination({ title: captured.destination.title })}</p> : null}
-      <Button type="submit" disabled={disabled || submitted.current || !destination}>
+      <Button className="ui-control" type="submit" disabled={disabled || submitted.current || !destination}>
         {m.library_bulk_add_review()}
       </Button>
     </form>

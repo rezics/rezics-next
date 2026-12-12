@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { View } from '@rezics/composition';
 import {
   book,
   bookAuthor,
@@ -15,6 +14,7 @@ import {
   bookRealm,
   editionSpecs,
 } from '../../../kernel/fixtures/book-showcase';
+import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -40,19 +40,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 type Context = { canvasElement: HTMLElement };
-const supportedViews: View[] = [
-  'overview',
-  'editions',
-  'contents',
-  'characters',
-  'credits',
-  'relations',
-  'reviews',
-  'discussion',
-  'lists',
-  'details',
-];
-
 function linkHref(link: HTMLElement) {
   const href = link.getAttribute('href');
   if (!href) throw new Error('Expected a destination on the Book link');
@@ -103,10 +90,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(state).toBeEnabled();
     await expect(collection).toBeEnabled();
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
-    const hosted = canvas.getByRole('link', { name: m.book_reader_open_books() });
-    await expect(hosted).toBeVisible();
-    const hostedAddress = new URL(linkHref(hosted), window.location.href);
-    await expect(hostedAddress.searchParams.get('workReturn')).toEqual(expect.stringContaining(book.id));
+    await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 
     const details = lead.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
     await expect(details).not.toHaveAttribute('open');
@@ -117,7 +101,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(details).not.toHaveAttribute('open');
     const bar = tabs(canvasElement);
     await expect(lead).not.toContainElement(bar);
-    await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-current', 'page');
+    await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-selected', 'true');
     const author = canvas.getByRole('region', { name: m.subject_about_author() });
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const rows = within(community).getAllByRole('article');
@@ -284,26 +268,33 @@ export const SectionRetry: Story = {
   },
 };
 export const TabNavigationInteraction: Story = {
-  name: 'Interaction · all Book tabs and Back/Forward',
+  name: 'Interaction · switch panels in place and open Editions',
   render: () => <BookStory />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
     const frameUrl = window.location.href;
     await bookReady(context);
-    // Visit the full route compositions, then return the main entry to its Overview.
-    await expect(
-      context.canvasElement.querySelector('[data-book-lead]')!.compareDocumentPosition(tabs(context.canvasElement)) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    for (const view of supportedViews.slice(1)) {
+    const lead = context.canvasElement.querySelector('[data-book-lead]')!;
+    const bar = tabs(context.canvasElement);
+    await expect(lead.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(bar.querySelector('[data-view="details"]')).toBeNull();
+    await expect(bar.querySelectorAll('[role="tab"] [data-slot="count"]')).toHaveLength(0);
+    for (const view of ['contents', 'reviews', 'relations', 'overview'] as const) {
       await visit(context, view);
-      await expect(tabs(context.canvasElement).querySelector(`a[data-view="${view}"]`)).toHaveAttribute(
-        'href',
-        expect.stringContaining(book.id),
-      );
+      if (view === 'relations') {
+        await waitFor(() =>
+          expect(
+            context.canvasElement.querySelector('[data-slot="relation-stream"][data-node="out-related"]'),
+          ).toHaveTextContent(atlasSimilarBooks[0]!.title),
+        );
+      }
+      await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
+      await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
+      await expect(window.location.href).toBe(frameUrl);
     }
+    await visit(context, 'editions');
     await visit(context, 'overview');
-    await historyTo(context, 'back', 'details');
+    await historyTo(context, 'back', 'editions');
     await historyTo(context, 'forward', 'overview');
     await expect(window.location.href).toBe(frameUrl);
   },
@@ -428,9 +419,8 @@ export const NestedContentsReturnInteraction: Story = {
 
     await historyTo(context, 'back', 'overview');
     await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
-    await historyTo(context, 'back', 'contents');
-    await expect(await canvas.findByRole('link', { name: interludeLabel })).toBeVisible();
     await historyTo(context, 'back', 'overview');
+    await expect(await canvas.findByRole('heading', { level: 1, name: partLabel })).toBeVisible();
     await historyTo(context, 'back', 'contents');
     await expect(await canvas.findByRole('link', { name: partLabel })).toBeVisible();
   },

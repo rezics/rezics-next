@@ -1,6 +1,7 @@
 import { isVisualNovelSaveRoot, type RestorePreview, type VisualNovelRestoreChoice } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
+import { LocalSaveGuard } from './local-cloud-save.ts';
 import { pathOverlaps } from './instances.ts';
 import type { SnapshotRecord } from './save-bundles.ts';
 import { restoreDirectory } from './save-restore-journal.ts';
@@ -73,7 +74,12 @@ export function planSaveRestore(
   };
 }
 
-export async function inspectRestoreTargets(snapshotId: string, routes: Route[], snapshotDirectory?: string) {
+export async function inspectRestoreTargets(
+  snapshotId: string,
+  routes: Route[],
+  snapshotDirectory?: string,
+  localImport = false,
+) {
   const checked: CheckedRoute[] = [];
   for (const { saved, target } of routes) {
     const path = resolve(target.path);
@@ -82,7 +88,8 @@ export async function inspectRestoreTargets(snapshotId: string, routes: Route[],
     }
     const [before, parent] = await Promise.all([restoreDirectory(path), restoreDirectory(dirname(path))]);
     // A review binds the live contents and any backup without a recorded digest.
-    const current = before && snapshotDirectory ? await hashSaveTree(path) : undefined;
+    const current =
+      before && snapshotDirectory ? await hashSaveTree(path, localImport ? new LocalSaveGuard() : undefined) : undefined;
     let replacement = saved;
     if (snapshotDirectory && saved.sha256 === undefined) {
       const inspected = await hashSaveTree(join(snapshotDirectory, pathnameId(saved.id)));

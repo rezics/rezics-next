@@ -1,0 +1,60 @@
+# Authoring an atlas
+
+Start with a published [interactive map](../threads/subject-boards/maps.md) or choose **New atlas**.
+For a new drawing, follow **Start a new thread**, use Blocks, add an interactive map and publish
+the Post. Return to **Add sheet** and paste the link to that exact Post revision. You can paste
+several links, one per line, and choose individual maps from each Post. A sheet needs its own title.
+
+## Organize the journey
+
+1. Give the atlas a title. Add a description and related Subjects for discovery. Name the calendar
+   and set its first, last and opening dates. The initial example uses days 1 through 30.
+2. Order the sheets with the arrow buttons. The first sheet must be at the top level. A parent
+   gives a reader a way back, and a floor label distinguishes levels. Add a second sheet and
+   select a marker on the map or in the list to create a link. A return link is a separate choice.
+3. Use the same location ID on two markers to combine visits and private notes for that location
+   in a reader’s playthrough. Without an ID, each marker has independent progress. Reordering
+   sheets or editing titles preserves the identities.
+4. Choose a sheet or a marker and add an event. Use a whole date or clear the field for an unknown
+   date. A display period can narrow an undated event to the known era. Link a Subject or write a note.
+   Moving an event to another sheet clears the old marker. Date ranges include both
+   endpoints. A blank range spans the calendar. A child sheet also inherits the dates and branch
+   of its ancestors. Select a story branch for a specific route.
+   Renaming a branch updates every reference. Clear its uses before deleting it.
+5. Set spoiler preferences separately for a sheet, marker or event. A chapter number and a
+   Narrata choice key can guide reveals when the story supplies that context. Readers can reveal
+   items themselves. The spoiler checkbox always requires an explicit reveal. A source map’s
+   own spoiler layers remain separate. Keep sensitive details out of independently authored text.
+
+## Sources, saving and return
+
+A sheet references one exact Post revision and map occurrence. The picker loads one selected
+Post at a time. The editor loads the active sheet and edits one event at a time. Only admitted
+drawings and visible markers supply source labels, images and Subject lookups. Losing access
+hides the map. Retry, replace the map or remove the sheet without changing the source Post.
+
+Replacing a map assigns a fresh sheet key. Links to that sheet and its children follow the
+replacement. Marker settings are cleared and event text stays on the sheet without its old
+marker association. Removing a sheet also removes its events and incoming links. Children
+move up a level. Other settings on incoming markers stay intact.
+
+**Preview** opens the [reader](reader.tsx) with the same validated draft used by **Save draft**.
+Preview leaves the reader’s exploration records alone. Save opens the exact saved revision on
+the [atlas page](gallery.md), where publication is a separate decision. Editing a historical
+revision appends a draft using the head version observed on entry. Copying pins the chosen
+atlas revision and preserves the original Post references in the same kind of home. A Realm
+copy stays in that Realm under current management.
+
+An unsuccessful save leaves the working draft in the open editor. Retry an unchanged submission
+to reuse its command key. After a conflict, open the current version separately to compare, or
+save the edits as a new atlas. Unsaved changes live only in this visit. Switching accounts
+clears the editor. [Publication contract](../../../../services/kernel/src/atlas/README.md)
+
+## Acceptance
+
+Author two linked floors from separate Post revisions on a phone and with a keyboard. Preview
+both paths, a shared location, a hidden marker and an event at an inclusive boundary. Save a
+draft, open it from the gallery, publish, copy and confirm independent progress. Repeat with a
+missing source, a stale save, a different account and lost Realm permissions. Check that a
+reader without Post access never sees the underlying drawing or its labels.
+[Draft and identity cases](studio-model.test.ts)

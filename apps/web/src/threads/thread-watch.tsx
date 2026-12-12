@@ -8,7 +8,7 @@ import { useThreadWatchCurrent, type ThreadWatchProps, type ThreadWatchView } fr
 export type { ThreadWatchProps } from './thread-watch-current';
 
 const actionClass =
-  'h-auto min-h-6 max-w-full shrink whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
+  'ui-control-sm shrink text-start leading-snug';
 
 function status(view: ThreadWatchView): string {
   const confirmation =

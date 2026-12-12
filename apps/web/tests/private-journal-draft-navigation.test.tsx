@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, useState } from 'react';
 import { emptyJournalDraft, type JournalDraft } from '@rezics/progress';
@@ -5,17 +6,11 @@ import { emptyJournalDraft, type JournalDraft } from '@rezics/progress';
 // Install the browser before the shared rendering preload initializes portal support.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/journal' });
-const globals = {
-  window,
-  document: window.document,
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLAnchorElement: window.HTMLAnchorElement,
-  Element: window.Element,
-  Node: window.Node,
   Document: window.Document,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
@@ -23,11 +18,7 @@ const globals = {
   matchMedia: window.matchMedia.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 test('journal Stay/Leave owns links, history and unload with one Progress decision', async () => {
   const { PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } =
@@ -213,8 +204,6 @@ test('journal Stay/Leave owns links, history and unload with one Progress decisi
     history.destroy();
     host.remove();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

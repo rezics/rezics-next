@@ -1097,7 +1097,7 @@ async function restoreCollection(
   await page.getByRole('button', { name: 'Review this Collection', exact: true }).click();
   await page.getByRole('button', { name: 'Toggle selection for this page', exact: true }).click();
   await page.getByRole('button', { name: 'Review selection', exact: true }).click();
-  const picker = page.getByRole('combobox', { name: 'Edition', exact: true });
+  const picker = page.getByRole('combobox', { name: 'Work or edition', exact: true });
   await picker.fill(prepared.title);
   await page.getByRole('option', { name: prepared.title }).waitFor({ state: 'visible', timeout: 30_000 });
   await page.getByRole('option', { name: prepared.title }).click();

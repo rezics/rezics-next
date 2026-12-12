@@ -27,7 +27,7 @@ export function ProfileSections({
           type="button"
           variant="link"
           aria-controls={id}
-          className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-start underline decoration-border underline-offset-4 [overflow-wrap:anywhere] hover:decoration-current"
+          className="ui-control justify-start px-0 text-start underline decoration-border underline-offset-4 hover:decoration-current"
           onClick={(event) => {
             const target = event.currentTarget.ownerDocument.getElementById(id);
             if (!target || target.closest('[hidden], [inert]')) return;

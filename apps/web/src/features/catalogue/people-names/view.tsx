@@ -19,10 +19,10 @@ import {
 
 const control = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
-const wrapTarget = 'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const wrapTarget = 'ui-control justify-start text-start';
 const live = () => true;
 
 export function PeopleNamesView({

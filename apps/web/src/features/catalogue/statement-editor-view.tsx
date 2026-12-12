@@ -76,9 +76,7 @@ export type { StatementFieldsRead };
 const gregorian = 'http://www.wikidata.org/entity/Q1985727';
 const julian = 'http://www.wikidata.org/entity/Q1985786';
 
-// Caller sizing keeps fields usable on phones and coarse pointers, with dense fine-pointer desktops.
-const actionClassName =
-  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
+const actionClassName = 'ui-control text-center';
 const inputClassName = 'min-w-0';
 // Size shared Select triggers with their neighboring editable fields.
 const selectClassName = 'w-full min-w-0 max-w-full';
@@ -91,7 +89,6 @@ const linkClassName =
 // Scope the composed review/recovery controls here without changing the other review callers.
 const reviewControlsClassName = [
   'min-w-0 space-y-4 [overflow-wrap:anywhere]',
-  '[&_[data-slot=button]]:h-auto [&_[data-slot=button]]:min-h-11',
   '[&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:whitespace-normal',
   '[&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:min-w-0',
   '[&_label]:min-w-0 [&_label]:flex-wrap',
@@ -1460,7 +1457,7 @@ function StatementEditorLive({
   }
   return (
     <article
-      className="mx-auto min-w-0 w-full max-w-4xl space-y-6 [&_[data-slot=input]]:min-h-11 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=button]]:min-h-11 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
+      className="mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
       aria-busy={busy}
     >
       <StatementEditorNavigation dirty={dirty} pending={pending.current !== null} />

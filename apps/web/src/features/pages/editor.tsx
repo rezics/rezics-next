@@ -193,8 +193,9 @@ function editorConfiguration(
   registry: CompositionRegistry,
   locale: string,
   currentDocument?: () => CompositionDocument,
+  surface: 'page' | 'zone' = 'page',
 ): Config {
-  const base = editorConfig(registry, { locale, ...(currentDocument ? { currentDocument } : {}) });
+  const base = editorConfig(registry, { locale, surface, ...(currentDocument ? { currentDocument } : {}) });
   const components: Record<string, unknown> = {};
   for (const definition of registry.components) {
     const baseComponent = (base.components as Record<string, Record<string, unknown>>)[definition.type]!;
@@ -327,7 +328,7 @@ export function PageEditor({
         dictionary={presentationEditorDictionary(locale)}
         onPublish={(edited) => handlePublish(edited as PageEditorData)}
         renderHeaderActions={({ state }) => (
-          <Button disabled={publishDisabled} onClick={() => handlePublish(state.data as PageEditorData)}>
+          <Button className="ui-control" disabled={publishDisabled} onClick={() => handlePublish(state.data as PageEditorData)}>
             {m.curation_publish({}, options)}
           </Button>
         )}

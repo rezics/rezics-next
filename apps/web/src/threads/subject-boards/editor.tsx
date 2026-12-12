@@ -9,11 +9,21 @@ import type {
   RichTextEditorProps,
 } from '@rezics/editor';
 import type { BoardLayoutKind, SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
+import { AtlasEdit, AtlasInsert } from '../../atlas/embed-editor';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
 import { TemplateLaunch } from '../../templates/insert-launch';
 import { useTemplateMode } from '../../templates/api';
 import { m } from '../../paraglide/messages.js';
-import { boardInput, boardNames, importTemplate, mapInput, pastedSubject, readInput, subjectInput } from './model';
+import {
+  readAtlasInput,
+  boardInput,
+  boardNames,
+  importTemplate,
+  mapInput,
+  pastedSubject,
+  readInput,
+  subjectInput,
+} from './model';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews, type PreviewUploader } from './preview-scope';
 import { styleChange } from './preview-model';
@@ -42,7 +52,7 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
     setPicker(null);
     start(board);
   }
-  const subject = (tools.request !== null && tools.shortcut !== '/template') || picker === 'subject';
+  const subject = tools.shortcut === '[[' || tools.shortcut === '/subject' || picker === 'subject';
   return (
     <>
       <Button
@@ -132,7 +142,7 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
                   }
                 }}
               />
-              <Button type="button" variant="ghost" className="col-span-2" onClick={() => file.current?.click()}>
+              <Button type="button" variant="ghost" className="ui-control col-span-2" onClick={() => file.current?.click()}>
                 <Upload aria-hidden />
                 {m.board_preview_import()}
               </Button>
@@ -241,7 +251,7 @@ function EditSubject({
           <DialogContent showCloseButton={!files.busy} className={panel} onKeyDown={(e) => e.stopPropagation()}>
             <DialogTitle className="pe-8">{m.board_preview_display()}</DialogTitle>
             {batch.error(entry.subjectId) ? (
-              <Button type="button" onClick={() => batch.retry()}>
+              <Button className="ui-control" type="button" onClick={() => batch.retry()}>
                 {m.document_image_retry()}
               </Button>
             ) : null}
@@ -261,14 +271,14 @@ function EditSubject({
                 type="button"
                 disabled={files.busy}
                 variant="ghost"
-                className="text-destructive"
+                className="ui-control text-destructive"
                 onClick={() => {
                   if (!controls.remove()) fail(true);
                 }}
               >
                 {m.library_remove()}
               </Button>
-              <Button type="button" disabled={files.busy} onClick={() => save(draft)}>
+              <Button className="ui-control" type="button" disabled={files.busy} onClick={() => save(draft)}>
                 {m.editor_apply()}
               </Button>
             </div>
@@ -345,23 +355,28 @@ function EditBoard({ board, controls, upload, templates }: EditProps & { board: 
 }
 
 const shortcuts = ['[[', '/subject'];
-const templateShortcuts = [...shortcuts, '/template'];
+// Template definitions also mount this editor, but only Posts support Atlas blocks.
+const postShortcuts = [...shortcuts, '/atlas'];
+const templateShortcuts = [...postShortcuts, '/template'];
 export function PostEditor({ templates = true, ...props }: RichTextEditorProps & { templates?: boolean }) {
   const mode = useTemplateMode();
   return (
     <PreviewScope>
       <PreferredRichTextEditor
         {...props}
-        extensionShortcuts={templates && mode === 'active' ? templateShortcuts : shortcuts}
+        extensionShortcuts={templates ? (mode === 'active' ? templateShortcuts : postShortcuts) : shortcuts}
         resolveExtensionPaste={pastedSubject}
         renderExtensionTools={(tools) => (
           <>
             <Tools tools={tools} upload={props.upload} />
+            {templates ? <AtlasInsert tools={tools} /> : null}
             {templates ? <TemplateLaunch tools={tools} /> : null}
             {props.renderExtensionTools?.(tools)}
           </>
         )}
         renderExtension={(occurrence, controls) => {
+          const atlas = templates && readAtlasInput(occurrence);
+          if (atlas) return <AtlasEdit view={atlas} controls={controls} />;
           const data = readInput(occurrence);
           if (!data) return null;
           if ('markers' in data) return <EditMap controls={controls} upload={props.upload} map={data} />;

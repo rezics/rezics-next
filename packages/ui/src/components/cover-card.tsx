@@ -163,7 +163,7 @@ export function CoverCard({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="hitbox-0.75"
+                className="ui-touch-target md:pointer-fine:hitbox-0.75"
                 aria-label={menuLabel ?? `More actions for ${title}`}
               >
                 <EllipsisIcon aria-hidden />
@@ -181,7 +181,7 @@ export function CoverCard({
       as="article"
       onPointerDown={onPointerDown}
       data-slot="cover-card"
-      className={`before:bg-transparent flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring ${credit ? 'items-start gap-4' : 'h-full flex-col'}`}
+      className={`flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring ${credit ? 'items-start gap-4' : 'h-full flex-col'}`}
     >
       {credit ? (
         <div
@@ -244,7 +244,7 @@ export function CoverCard({
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.
-              className={`${titleClass} static! outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
+              className={`${titleClass} static! before:bg-transparent outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
             >
               {caption}
             </ContentItemTitleLink>
@@ -277,6 +277,7 @@ export function CoverCard({
                 data-slot="cover-card-status"
                 className={cn(
                   'relative z-20 h-auto max-w-full overflow-visible whitespace-normal text-muted-foreground wrap-anywhere',
+                  status.href !== undefined && 'ui-touch-target',
                   status.href === undefined ? 'min-h-5' : small ? 'min-h-6' : 'min-h-7',
                 )}
                 {...(status.href !== undefined ? { render: <a href={status.href} /> } : {})}

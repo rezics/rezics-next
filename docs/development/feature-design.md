@@ -11,6 +11,11 @@ For a complete product structure, use the [reference-led design guide](reference
 
 Use the installed shared component for each standard control in routes and Storybook. Add missing behavior
 at the component owner. Features supply content, labels, state and destinations.
+Choose a [control role and size](../../packages/ui/README.md#control-sizes) before composing a new interaction.
+Use [Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations)
+to compare the same action in a toolbar, a list, a form and a menu. Extend the shared role when several
+callers need the same geometry or state feedback. Keep layout, wrapping and explicit accessibility targets local
+where they depend on available space.
 
 The global or replacement header owns navigation, search and account controls. The hero introduces
 the current resource. Place its toolbar in the hero, with a transparent More trigger at the upper right.

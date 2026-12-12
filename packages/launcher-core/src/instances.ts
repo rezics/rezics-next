@@ -1,5 +1,6 @@
 import {
   defaultFabricVersion,
+  parseInstallSource,
   defaultMinecraftVersion,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
@@ -80,7 +81,17 @@ type LegacyMinecraftInstance = Omit<MinecraftInstance, 'minecraft'> & {
 };
 
 function resolveStoredInstance(record: StoredInstance | LegacyMinecraftInstance): StoredInstance {
-  if (record.kind !== 'minecraft') return record;
+  if (record.kind !== 'minecraft') {
+    if (record.installSource !== undefined) {
+      try {
+        record.installSource = parseInstallSource(record.installSource);
+      } catch {
+        // An unreadable annotation must not hide the installation or expose arbitrary fields.
+        delete record.installSource;
+      }
+    }
+    return record;
+  }
   const { minecraft } = record;
   if (minecraft.loader !== 'fabric') return { ...record, minecraft };
   if (minecraft.fabricVersion === undefined && minecraft.version !== defaultMinecraftVersion) {
@@ -97,6 +108,7 @@ export function instanceView(record: StoredInstance): Instance {
     name,
     kind,
     ...(subjectId && { subjectId }),
+    ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
       openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },
@@ -128,7 +140,7 @@ export function parseSubjectId(value: string) {
   return id;
 }
 
-function pathContains(directory: string, path: string) {
+export function pathContains(directory: string, path: string) {
   const offset = relative(directory, path);
   return (
     offset === '' ||
@@ -191,6 +203,19 @@ export class Instances {
   async activeRecords() {
     await this.recoverLifecycle();
     return (await this.recordsAt(this.root)).sort(compareInstances);
+  }
+
+  // Include archived registrations and explicit save folders when considering a directory share.
+  async localGameLocations(signal?: AbortSignal) {
+    await this.recoverLifecycle();
+    return this.localChanges.run(
+      'installations',
+      async () => {
+        const records = [...(await this.recordsAt(this.root, signal)), ...(await this.recordsAt(this.archive, signal))];
+        return records.filter((game): game is LocalInstance => game.kind !== 'minecraft');
+      },
+      signal,
+    );
   }
 
   async list() {
@@ -472,11 +497,13 @@ export class Instances {
     });
   }
 
-  private async recordsAt(root: string) {
+  private async recordsAt(root: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     if (!(await instanceFolder(root))) return [];
     const homes = await readdir(root, { withFileTypes: true });
     const games: StoredInstance[] = [];
     for (const entry of homes) {
+      signal?.throwIfAborted();
       if (!entry.isDirectory() || !entry.name.startsWith('game-')) continue;
       const record = await this.read(join(root, entry.name), entry.name);
       if (record) games.push(record);
@@ -659,6 +686,8 @@ export class Instances {
       if (!isRenpySaveName(patch.renpySaveName)) throw new Error('Invalid Ren’Py save name.');
       next.renpySaveName = patch.renpySaveName;
     }
+    if (patch.installSource === null) delete next.installSource;
+    else if (patch.installSource !== undefined) next.installSource = parseInstallSource(patch.installSource);
     if (patch.subjectId === null) delete next.subjectId;
     else if (patch.subjectId !== undefined) next.subjectId = parseSubjectId(patch.subjectId);
     return next;
@@ -679,6 +708,7 @@ export class Instances {
       name,
       kind,
       ...(input.subjectId && { subjectId: parseSubjectId(input.subjectId) }),
+      ...(input.installSource !== undefined && { installSource: parseInstallSource(input.installSource) }),
       executable,
       workingDirectory,
       ...(saveDirectory && { saveDirectory }),

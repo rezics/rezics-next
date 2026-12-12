@@ -1,25 +1,15 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { m as messages } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { WorkNamesView } from '../src/features/catalogue/work-names/view';
 import { workNames } from '../src/features/catalogue/work-names/model';
-import { work } from './work-title-variants.test';
+import { work } from './work-title-fixture.ts';
 
 test('mounted disclosure exposes native language groups, copy controls and retired state without another heading', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window();
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
   document.body.append(host);
@@ -43,10 +33,7 @@ test('mounted disclosure exposes native language groups, copy controls and retir
     expect(host.textContent).toContain(messages.people_names_retired());
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

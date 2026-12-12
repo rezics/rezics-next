@@ -164,7 +164,7 @@ export function ZoneReadingSections({
                 lang={lang}
                 className={cn(
                   buttonVariants({ variant: 'link', size: 'sm' }),
-                  'h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere md:min-h-8 pointer-coarse:min-h-11',
+                  'ui-control-sm justify-start px-0 text-start',
                 )}
                 onClick={(event) => {
                   if (!ordinaryClick(event)) return;

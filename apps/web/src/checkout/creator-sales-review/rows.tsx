@@ -69,7 +69,7 @@ export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
               <Button
                 disabled={!reading.sourceIsCurrent()}
                 variant="outline"
-                className="h-auto min-h-10 whitespace-normal"
+                className="ui-control"
                 id={`inspect-sale-${sale.orderId}`}
                 aria-describedby={`sale-title-${sale.orderId}`}
                 aria-expanded={reading.selectedId === sale.orderId}

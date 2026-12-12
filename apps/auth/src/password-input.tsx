@@ -1,5 +1,4 @@
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
-import { cn } from '@rezics/ui/utils';
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState, type ComponentProps } from 'react';
 import { useHydrated } from './button';
@@ -12,17 +11,12 @@ export function PasswordInput(props: Omit<ComponentProps<'input'>, 'type'>) {
   const id = props.id ? props.id : generatedId;
   return (
     <InputGroup>
-      <InputGroupInput
-        {...props}
-        id={id}
-        type={visible ? 'text' : 'password'}
-        className={cn('pointer-coarse:min-h-11', props.className)}
-      />
+      <InputGroupInput {...props} id={id} type={visible ? 'text' : 'password'} />
       <InputGroupAddon align="inline-end">
         <InputGroupButton
           type="button"
           size="icon-sm"
-          className="pointer-coarse:size-11"
+          className="ui-touch-target"
           aria-label={visible ? m.auth_security_hide_password() : m.auth_security_show_password()}
           aria-pressed={visible}
           aria-controls={id}

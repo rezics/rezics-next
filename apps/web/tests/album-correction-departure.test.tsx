@@ -1,12 +1,11 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
 import type { EditorRead } from '../src/features/catalogue/statement-editor';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('Album departure preserves all private siblings and exact retries, then permanently retires the leaving holder', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/edit' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
@@ -15,9 +14,7 @@ test('Album departure preserves all private siblings and exact retries, then per
   ))
     globals[key] = Reflect.get(window, key);
   globals.getComputedStyle = window.getComputedStyle.bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -27,9 +24,8 @@ test('Album departure preserves all private siblings and exact retries, then per
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture, albumId } = await import('../src/kernel/fake/catalogue-album-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = albumFixture();
   const property = 'schema:datePublished',
@@ -215,9 +211,6 @@ test('Album departure preserves all private siblings and exact retries, then per
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

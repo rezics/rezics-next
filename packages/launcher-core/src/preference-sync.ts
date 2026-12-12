@@ -1,9 +1,9 @@
 import {
   createKernelClient,
   isLauncherPreferences,
-  LauncherPreferenceError,
-  readLauncherPreferences,
-  writeLauncherPreferences,
+  ApplicationDataError,
+  readApplicationData,
+  writeApplicationData,
   type LauncherPreferences,
 } from '@rezics/client';
 import { revisionOf } from './extensions/registry.ts';
@@ -46,14 +46,17 @@ export async function syncPreferences(endpoint: string, request: Record<string, 
   if (!isLauncherPreferences(local) || !local.overlay || !local.favoriteExtensions) {
     throw new Error('This profile could not supply its portable preferences.');
   }
-  const remote = await readLauncherPreferences(client, accountId);
+  const settings = { kind: 'settings', id: 'default' } as const;
+  const remote = await readApplicationData(client, accountId, settings);
+  const cloud = remote.value;
   const current = revisionOf(url.origin, accountId, local, remote);
   if (action === 'preview')
     return {
       accountId,
       local,
-      cloud: remote.launcher,
-      version: remote.version,
+      cloud,
+      recordRevision: remote.revision,
+      generation: remote.generation,
       writable: remote.writable,
       revision: current,
     };
@@ -62,23 +65,25 @@ export async function syncPreferences(endpoint: string, request: Record<string, 
     if (!remote.writable) throw new Error('This account cannot update its preferences.');
     if (typeof key !== 'string') throw new Error('Supply a unique command UUID for this cloud change.');
     try {
-      return await writeLauncherPreferences(client, accountId, {
-        expectedVersion: remote.version,
-        launcher: action === 'push' ? local : null,
+      return await writeApplicationData(client, accountId, {
+        ...settings,
+        expectedRevision: remote.revision,
+        generation: remote.generation,
+        value: action === 'push' ? local : null,
         key,
       });
     } catch (error) {
-      if (error instanceof LauncherPreferenceError && error.status === 409)
+      if (error instanceof ApplicationDataError && error.status === 409)
         throw new Error('REZICS preferences changed. Preview sync again.');
       throw error;
     }
   }
-  if (action === 'pull-overlay' && remote.launcher.overlay) {
-    return ports.applyLocal({ overlay: remote.launcher.overlay }, { overlay: local.overlay });
+  if (action === 'pull-overlay' && cloud?.overlay) {
+    return ports.applyLocal({ overlay: cloud.overlay }, { overlay: local.overlay });
   }
-  if (action === 'pull-favorites' && remote.launcher.favoriteExtensions) {
+  if (action === 'pull-favorites' && cloud?.favoriteExtensions) {
     return ports.applyLocal(
-      { favoriteExtensions: remote.launcher.favoriteExtensions },
+      { favoriteExtensions: cloud.favoriteExtensions },
       { favoriteExtensions: local.favoriteExtensions },
     );
   }

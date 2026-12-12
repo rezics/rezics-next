@@ -5,13 +5,13 @@ import { m } from './paraglide/messages.js';
 import { permissionDescription, permissionRemovalLabel } from './permission-description';
 
 /** Plain list content; the native token remains separate, visible secondary text. */
-export function Permission({ scope }: { scope: string }) {
+export function Permission({ scope, compact = false }: { scope: string; compact?: boolean }) {
   const { label, detail } = permissionDescription(scope);
   return (
     <>
       <span className="wrap-anywhere">{label}</span>
       <code className="font-mono text-sm text-muted-foreground wrap-anywhere">{scope}</code>
-      <span className="text-sm text-muted-foreground wrap-anywhere">{detail}</span>
+      {compact ? null : <span className="text-sm text-muted-foreground wrap-anywhere">{detail}</span>}
     </>
   );
 }

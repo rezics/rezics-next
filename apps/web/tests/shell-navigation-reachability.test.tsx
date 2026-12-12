@@ -2,7 +2,12 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import { createNavigation, resolveNavigation, type NavigationSession } from '../src/shell/navigation';
+import {
+  createNavigation,
+  navigationForPlacement,
+  resolveNavigation,
+  type NavigationSession,
+} from '../src/shell/navigation';
 import { threadsNavigation } from '../src/threads/navigation';
 import { siteNavigation as contributions } from '../src/shell/site-navigation';
 
@@ -44,6 +49,19 @@ test('the site navigation resolves each journey once and matches whole path segm
   );
 });
 
+test('Atlas browsing lives in Discover while creation has its own localized destination', () => {
+  const visit = { locale: 'fr' as const, pathname: '/fr/atlases/new' };
+  const discover = navigationForPlacement(defaultNavigation, 'discover', 'signed-out');
+  const tools = navigationForPlacement(defaultNavigation, 'account-tools', 'signed-in');
+  expect(resolveNavigation(discover, visit).filter((entry) => entry.href.startsWith('/fr/atlases'))).toMatchObject([
+    { href: '/fr/atlases', current: false },
+  ]);
+  expect(tools.some((entry) => entry.id === 'atlas.gallery')).toBe(false);
+  expect(resolveNavigation(defaultNavigation, visit).filter((entry) => entry.current)).toMatchObject([
+    { href: '/fr/atlases/new', kind: 'creation', signedIn: true },
+  ]);
+});
+
 test('desktop and phone offer the same admitted creation journeys; Global discussions render without JavaScript', () => {
   let hydrated = false;
   let admitted: string[] | undefined;
@@ -62,10 +80,13 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
       )}
     </NavigationProvider>
   );
-  const paths = (session: NavigationSession, phone = false) =>
-    [...renderToString(ui(session, phone)).matchAll(/href="\/en([^"?]*)"/g)]
+  const paths = (session: NavigationSession, phone = false) => {
+    const markup = renderToString(ui(session, phone));
+    expect(markup.includes('href="/en/atlases/new"')).toBe(hydrated && session === 'signed-in');
+    return [...markup.matchAll(/href="\/en([^"?]*)"/g)]
       .map((match) => match[1]!)
       .filter((path) => targets.includes(path));
+  };
   const assert = (session: NavigationSession, expected: string[]) => {
     expect(paths(session)).toEqual(expected);
     expect(paths(session, true)).toEqual(expected.filter((path) => creationPaths.includes(path)));

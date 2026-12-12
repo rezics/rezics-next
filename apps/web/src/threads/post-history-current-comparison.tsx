@@ -135,7 +135,7 @@ export function HistoryComparisonReader({
         ref={trigger}
         type="button"
         variant="outline"
-        className="h-auto max-w-full whitespace-normal"
+        className="ui-control"
         aria-expanded={open}
         onClick={() => void read()}
         disabled={!client || open}
@@ -171,7 +171,7 @@ export function HistoryComparisonReader({
             </div>
           ))}
           {ready ? <LinkChanges selected={selected.body} target={page.revision.body} /> : null}
-          <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
+          <Button type="button" variant="outline" className="ui-control" onClick={close}>
             {m.post_history_comparison_close()}
           </Button>
           <ExactRevisionView
@@ -182,7 +182,7 @@ export function HistoryComparisonReader({
             onRetry={() => void read()}
           />
           {ready ? (
-            <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
+            <Button type="button" variant="outline" className="ui-control" onClick={close}>
               {m.post_history_comparison_done()}
             </Button>
           ) : null}

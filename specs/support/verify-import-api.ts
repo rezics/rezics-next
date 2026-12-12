@@ -101,15 +101,10 @@ export function assertIndexedSqlite(
 }
 
 if (import.meta.main) {
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      fileURLToPath(new URL('./verify-outcome-suite.ts', import.meta.url)),
-      fileURLToPath(new URL('../imports-api.test.ts', import.meta.url)),
-      'IMPORT_API_DRIVER',
-      'IMPORT_API_DRIVER is required: bind the real importer and public API',
-    ],
-    { stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' },
-  );
-  process.exitCode = await child.exited;
+  const { verifyOutcomeSuite } = await import('./verify-outcome-suite.ts');
+  process.exitCode = await verifyOutcomeSuite([
+    fileURLToPath(new URL('../imports-api.test.ts', import.meta.url)),
+    'IMPORT_API_DRIVER',
+    'IMPORT_API_DRIVER is required: bind the real importer and public API',
+  ]);
 }

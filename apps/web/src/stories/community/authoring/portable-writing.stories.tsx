@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-router';
 import { fromPlainText, type DocumentNode } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
+import { openFullReplyEditor } from '../threads/reply-editor-interaction';
 import { PostComposer } from '../../../threads/composer';
 import {
   PortableWritingControls,
@@ -171,6 +172,7 @@ const choose = async (view: ReturnType<typeof within>, source = imported, name =
 };
 const journey: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
+  await openFullReplyEditor(view);
   await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
   await choose(view);
   await view.findByRole('heading', { name: m.thread_portable_preview() });
@@ -202,6 +204,7 @@ export const LongWritingKeyboardKeep: Story = {
   args: { long: true },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await openFullReplyEditor(view);
     await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
     await choose(view, '# Long imported writing\n\n' + 'Long translation text 日本語. '.repeat(240));
     const keep = await view.findByRole('button', { name: m.thread_portable_keep() });
@@ -215,6 +218,7 @@ export const EditedPreviewIsInvalid: Story = {
   args: {},
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await openFullReplyEditor(view);
     await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
     await choose(view);
     await view.findByRole('heading', { name: m.thread_portable_preview() });
@@ -227,6 +231,7 @@ export const EditedPreviewIsInvalid: Story = {
 export const MediaRepairAndInvalidJSON: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await openFullReplyEditor(view);
     await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
     await choose(view, '![Description retained](https://foreign.invalid/private.png)', 'image.md');
     await view.findByText(m.thread_portable_attachments({ count: 1 }));
@@ -240,6 +245,7 @@ export const UnknownKeepsExactCustody: Story = {
   args: { scenario: 'unknown' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await openFullReplyEditor(view);
     await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
     await userEvent.click(view.getByRole('button', { name: m.thread_write_send() }));
     await view.findByText('Prepared unknown outcome: only the original exact retry remains.');
@@ -267,6 +273,7 @@ export const AccountRetiresPreview: Story = {
   args: {},
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await openFullReplyEditor(view);
     await userEvent.click(await view.findByRole('button', { name: m.thread_portable_files() }));
     await choose(view);
     await view.findByRole('heading', { name: m.thread_portable_preview() });

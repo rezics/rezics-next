@@ -271,6 +271,7 @@ test('Realm moderator ban removes membership denies join participation and repla
   const before = await driver.commandEvidence(fixture.member, original.key!);
   expect(before.posts.length).toBe(1);
   expect(before.receipts.length).toBe(1);
+  expect(before.lastAttempt).toEqual({ authorized: true, receiptRead: true, storedResponseReturned: false });
   expect((await driver.grantModerator(c.realm.realmId, fixture.moderator)).status).toBe(201);
   const path = `${realmPath(c.realm)}/bans/${fixture.member.id}`;
   await problem(await send('PUT', path, { reason: 'Community outcome ban' }, fixture.outsider), 403);

@@ -1,5 +1,5 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EditorRead } from '../src/features/catalogue/statement-editor';
@@ -8,24 +8,15 @@ import type { ScreenRead } from '../src/features/catalogue/screen-profile';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Screen refresh keeps corrections and exact uncertain requests; refusal retires markup and recovery admits only matching current reads', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const keys =
     'window document navigator HTMLElement HTMLInputElement Element Node DocumentFragment MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { ScreenProfile } = await import('../src/features/catalogue/screen-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -252,9 +243,6 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

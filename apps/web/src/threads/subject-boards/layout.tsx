@@ -259,7 +259,7 @@ export function BoardLayout({
             variant={place ? 'secondary' : 'ghost'}
             aria-label={action}
             title={action}
-            className={`border border-dashed border-input pointer-coarse:size-11 ${items.length ? '' : 'w-full max-w-32'}`}
+            className={`border border-dashed border-input ui-touch-target ${items.length ? '' : 'w-full max-w-32'}`}
             onClick={() => (place ? move({ cell }) : onAdd?.(cell))}
           >
             {place ? <CornerDownLeftIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
@@ -289,7 +289,7 @@ export function BoardLayout({
             maxLength={160}
             aria-label={m.board_layout_title()}
             placeholder={m.board_layout_title()}
-            className="font-semibold pointer-coarse:min-h-11"
+            className="font-semibold"
             value={board.title}
             onChange={(event) => onChange({ ...board, title: event.currentTarget.value })}
           />

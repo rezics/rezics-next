@@ -38,6 +38,7 @@ import {
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
+  tasksChannel,
 } from '../shared/desktop';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
 import { createLauncherHost } from './host';
@@ -48,7 +49,7 @@ import {
 } from './release-activation';
 import { createDesktopRpc } from './rpc';
 import { liveRenderer } from './live-renderer';
-import { minecraftSecretStorage } from './minecraft-secret-storage';
+import { desktopSecretStorage } from './secret-storage';
 
 declare const __REZICS_LAUNCHER_DEBUG__: boolean;
 const development = __REZICS_LAUNCHER_DEBUG__ && !app.isPackaged;
@@ -122,6 +123,7 @@ async function start() {
     process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT = '1';
     throw new Error('The isolated desktop fixture has no network access.');
   }
+  const secretStorage = desktopSecretStorage(safeStorage);
   const host = await createLauncherHost({
     dataDir,
     ...(hiddenCheck && { fetch: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
@@ -131,7 +133,7 @@ async function start() {
     locale: app.getLocale(),
     ...(process.platform === 'linux' && { linuxRenameDirectory }),
     ...(minecraftClientId && { minecraftClientId }),
-    secretStorage: minecraftSecretStorage(safeStorage),
+    secretStorage,
     overlayExecutable: overlayPath(),
     automation: {
       onInstalledChanged(archivedInstanceIds) {
@@ -184,6 +186,8 @@ async function start() {
   let quitRequest: { confirmed: boolean } | undefined;
   const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => launcher, {
     catalogUrl,
+    dataDir,
+    secretStorage,
     issuer: process.env.REZICS_AUTH_URL,
     locale: app.getLocale(),
     ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
@@ -201,6 +205,20 @@ async function start() {
   const stopPreparation = core.subscribeMinecraftPreparation((value) => {
     if (launcher && !launcher.webContents.isDestroyed()) {
       launcher.webContents.send(minecraftPreparationChannel, value);
+    }
+  });
+  const stopTasks = host.tasks.subscribe((snapshot, finished) => {
+    if (launcher && !launcher.webContents.isDestroyed()) {
+      launcher.webContents.send(tasksChannel, snapshot, finished);
+      if (finished?.state === 'completed' && finished.kind === 'package') {
+        launcher.webContents.send(extensionsChangedChannel);
+      }
+      if (finished?.state === 'completed' && finished.instanceId) {
+        if (finished.kind === 'backup' || finished.kind === 'restore' || finished.kind === 'download') {
+          launcher.webContents.send(saveHistoryChangedChannel, finished.instanceId);
+        }
+        if (finished.kind === 'mod-install') launcher.webContents.send(modFolderChangedChannel, finished.instanceId);
+      }
     }
   });
   const stopBackup = core.subscribeAutomaticBackup((instanceId, value) => {
@@ -235,7 +253,7 @@ async function start() {
       return { ok: false, error: 'This request is unavailable from the current window.' };
     }
     if (closing) return { ok: false, error: 'The Launcher host is closing.' };
-    if (name === 'launch' && quitRequest?.confirmed) {
+    if ((name === 'launch' || name === 'launchProtectedGame') && quitRequest?.confirmed) {
       return { ok: false, error: 'Quit is scheduled. Cancel it from the Launcher tray to start another game.' };
     }
     try {
@@ -274,6 +292,7 @@ async function start() {
     stopSignIn();
     stopPreparation();
     stopBackup();
+    stopTasks();
     stopLaunchReport();
     void packagesClosed
       .then(() => host.close())
@@ -326,7 +345,7 @@ async function start() {
         type: 'question',
         title: 'Quit REZICS Launcher',
         message: 'A game is starting or still running.',
-        detail: 'Launcher can quit after the game closes and its automatic save backup completes.',
+        detail: 'Launcher waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
         buttons: ['Keep Launcher open', 'Quit after game closes'],
         defaultId: 0,
         cancelId: 0,

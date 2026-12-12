@@ -26420,6 +26420,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -26599,6 +26600,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 revisionId: string;
                                 kind: "publication" | "structure";
                                 sourceRevisionId: string | null;
+                                originChapter?: number;
                                 items: ({
                                     occurrenceId: string;
                                     parentId: string | null;
@@ -27317,6 +27319,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         revisionId: string;
                                         kind: "publication" | "structure";
                                         sourceRevisionId: string | null;
+                                        originChapter?: number;
                                         items: ({
                                             occurrenceId: string;
                                             parentId: string | null;

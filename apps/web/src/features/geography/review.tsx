@@ -102,7 +102,7 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
             <Input
               name="subject"
               type="text"
-              className="h-10 font-mono text-sm"
+              className="font-mono text-sm"
               spellCheck={false}
               defaultValue={subjectId}
               maxLength={36}
@@ -115,7 +115,7 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
             <Input
               name="candidate"
               type="text"
-              className="h-10 font-mono text-sm"
+              className="font-mono text-sm"
               spellCheck={false}
               defaultValue={candidateId}
               maxLength={36}
@@ -123,7 +123,7 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
               required
             />
           </label>
-          <Button type="submit" size="lg" className="h-auto min-h-11 whitespace-normal">
+          <Button type="submit" size="lg" className="ui-control-lg">
             {m.geography_review_open()}
           </Button>
           {(invalidTarget || read) && (
@@ -141,7 +141,7 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
       {read?.state === 'denied' && (
         <div className="space-y-2">
           <p role="status">{m.geography_access_denied()}</p>
-          <Button type="button" variant="outline" onClick={reload}>
+          <Button className="ui-control" type="button" variant="outline" onClick={reload}>
             {m.geography_check_access()}
           </Button>
         </div>
@@ -293,7 +293,7 @@ function CandidateReview({
         preload={false}
         className={buttonVariants({
           variant: command?.state === 'recorded' ? 'default' : 'outline',
-          className: 'h-auto min-h-11 max-w-full whitespace-normal',
+          className: 'ui-control',
         })}
       >
         {m.geography_open_subject()}
@@ -302,7 +302,7 @@ function CandidateReview({
         to="/geography/review"
         search={{ subject: subjectId }}
         preload={false}
-        className={buttonVariants({ variant: 'ghost', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+        className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}
       >
         {m.rwgeoentry_another()}
       </Link>
@@ -399,7 +399,7 @@ function CandidateReview({
             <Button
               type="submit"
               variant="outline"
-              className="h-auto min-h-10 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={command !== undefined || boundary?.state === 'loading'}
             >
               {m.geography_review_boundary_open()}
@@ -490,7 +490,7 @@ function CandidateReview({
             </p>
           )}
           {!command && (
-            <Button ref={reviewButton} type="submit" className="h-auto min-h-11 max-w-full whitespace-normal">
+            <Button ref={reviewButton} type="submit" className="ui-control">
               {m.geography_review_continue()}
             </Button>
           )}
@@ -500,8 +500,9 @@ function CandidateReview({
               <p id="geo-decision-help" role="status">
                 {command.state === 'confirm' ? m.geography_review_confirm_help() : m.geography_review_uncertain()}
               </p>
-              <div className="flex flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
+              <div className="flex flex-wrap gap-2">
                 <Button
+                  className="ui-control"
                   ref={confirmation}
                   type="button"
                   aria-describedby="geo-decision-help geo-selection"
@@ -511,6 +512,7 @@ function CandidateReview({
                 </Button>
                 {command.state === 'confirm' && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     onClick={() => {
@@ -530,7 +532,7 @@ function CandidateReview({
               <p role="status" ref={result} tabIndex={-1} className="scroll-mt-24">
                 {command.state === 'conflict' ? m.geography_review_conflict() : m.geography_review_invalid()}
               </p>
-              <Button type="button" variant="outline" onClick={onReload}>
+              <Button className="ui-control" type="button" variant="outline" onClick={onReload}>
                 {m.geography_review_open()}
               </Button>
             </div>

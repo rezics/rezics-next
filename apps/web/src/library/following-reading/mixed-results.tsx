@@ -20,7 +20,7 @@ type ResultsProps = {
 };
 
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
-const link = 'inline-flex min-h-11 min-w-0 max-w-full items-center py-1 underline underline-offset-4 sm:min-h-9';
+const link = 'ui-control inline-flex min-w-0 items-center py-1 underline underline-offset-4';
 
 function compareIds(a: string, b: string) {
   return a === b ? 0 : a < b ? -1 : 1;
@@ -74,10 +74,11 @@ export function MixedResults({ sources, locale, current, busy, retry, filters, c
                 </span>
                 {page.state === 'unavailable' && (
                   <Button
+                    size="sm"
                     type="button"
                     variant="outline"
                     disabled={busy}
-                    className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+                    className="ui-control-sm"
                     onClick={() => retry(page.id)}
                   >
                     {m.status_retry()}
@@ -92,7 +93,7 @@ export function MixedResults({ sources, locale, current, busy, retry, filters, c
                 <a
                   {...external}
                   href={`/${locale}${realmHomePath(page.id, page.address)}`}
-                  className="inline-flex min-h-11 min-w-0 max-w-full items-center py-1 font-semibold hover:underline sm:min-h-9"
+                  className="ui-control-sm inline-flex min-w-0 items-center py-1 font-semibold hover:underline"
                 >
                   <bdi>{page.title}</bdi>
                   {hint}

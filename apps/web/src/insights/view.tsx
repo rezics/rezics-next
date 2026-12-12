@@ -13,7 +13,7 @@ import { bookInsightsHref, caseHref, queueHref } from './links';
 import { WorkspaceNavigation, type RecordVisit } from './navigation';
 import { useInsightReadFocus } from './read-focus';
 
-const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
+const control = 'ui-control text-start';
 const link = buttonVariants({ variant: 'outline', className: control });
 const subtle = 'text-sm text-muted-foreground';
 const heading = 'text-lg font-semibold';
@@ -213,6 +213,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
           </p>
           {(result.kind === 'unavailable' || !later) && (
             <Button
+              className="ui-control"
               type="button"
               disabled={busy}
               focusableWhenDisabled
@@ -232,6 +233,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
         <div className="flex flex-wrap gap-2">
           {later && (
             <Button
+              className="ui-control"
               type="button"
               variant="ghost"
               disabled={busy}
@@ -246,6 +248,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
           )}
           {next && result?.kind === 'inventory' && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={busy}
@@ -259,6 +262,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
           )}
           {next && scope.kind === 'version' && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={busy}

@@ -72,6 +72,7 @@ test('place publications preserve an exact review vote citation without adding a
   expect(sent[0]).not.toHaveProperty('subjectIds');
   expect(sent[1]).toMatchObject({ placeId: id(1), subjectId: id(3), visibility: 'published' });
   expect(sent[1]).not.toHaveProperty('boardId');
+  expect(sent[1]).not.toHaveProperty('subjectIds');
   expect(sent[0]).not.toHaveProperty('audienceId');
   expect(sent[1]).not.toHaveProperty('audienceId');
   expect(sent[1]).not.toHaveProperty('kind');

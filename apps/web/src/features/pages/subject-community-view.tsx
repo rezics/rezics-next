@@ -312,6 +312,17 @@ function followBookReviewLink(
   void router.navigate({ href, resetScroll });
 }
 
+// The shared Global page reads reviews anonymously, even for signed-in readers.
+// This link only starts a visit. The composer checks the current account's publication advice.
+export function bookReviewEntry(region: CommunityRegion, reader: string | null | undefined, signedIn: boolean) {
+  if (region.state !== 'ready' || region.entry?.state !== 'current') return;
+  const { action } = region.entry;
+  if (action !== 'allowed' && action !== 'sign-in') return;
+  const { place } = region.context;
+  const memberOnPublicPage = signedIn && !reader && place.kind === 'global';
+  return { placeId: place.id, guest: !memberOnPublicPage && (action === 'sign-in' || reader === null) };
+}
+
 export function BookWriteReviewLink({
   subjectId,
   locale,
@@ -343,8 +354,8 @@ export function BookWriteReviewLink({
       href={guest ? websiteSignInHref(composer) : composer}
       aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
       className={cn(
-        buttonVariants(),
-        'h-auto min-h-11 max-w-full rounded-full bg-foreground px-7 py-3 text-base font-semibold whitespace-normal text-background wrap-anywhere hover:bg-foreground/85',
+        buttonVariants({ size: 'lg' }),
+        'ui-control-lg px-7 text-base font-semibold',
       )}
       onClick={(event) => {
         if (!current()) event.preventDefault();
@@ -452,7 +463,7 @@ function BookReviewSearch({
             defaultValue={active?.q ?? ''}
             className="min-w-0 flex-1"
           />
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="ui-control">
             {m.search_submit({}, options)}
           </Button>
           {active?.q && (
@@ -463,7 +474,7 @@ function BookReviewSearch({
         </form>
         {request && (
           <details className="min-w-0 max-w-full">
-            <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}>
+            <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'ui-control cursor-pointer')}>
               <SlidersHorizontal aria-hidden="true" />
               {m.search_filters({}, options)}
             </DisclosureSummary>
@@ -638,7 +649,8 @@ export function SubjectCommunityRegion({
       heading.current?.focus();
   }, [reading.key, reading.available]);
   useLayoutEffect(() => {
-    if (!bookReviews || !paged || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+    if (!bookReviews || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+    if (!paged && !currentHref.endsWith('#' + section.current.id)) return;
     const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
     if (!target || !router) return;
     const stop = router.subscribe('onRendered', ({ toLocation }) => {
@@ -650,13 +662,7 @@ export function SubjectCommunityRegion({
   }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
   const review = kind === 'review';
   // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
-  const bookEntry =
-    bookReviews &&
-    region.state === 'ready' &&
-    region.entry?.state === 'current' &&
-    (region.entry.action === 'allowed' || region.entry.action === 'sign-in')
-      ? { placeId: region.context.place.id, guest: region.entry.action === 'sign-in' || community?.reader === null }
-      : undefined;
+  const bookEntry = bookReviews ? bookReviewEntry(region, community?.reader, reading.signedIn) : undefined;
   const title =
     bookReviews && !paged
       ? m.subject_book_community_reviews({}, options)
@@ -728,7 +734,7 @@ export function SubjectCommunityRegion({
       data-state={state}
       aria-labelledby={`${id}-title`}
       aria-busy={bookReviewPending || retainPublicRows || undefined}
-      className={cn('min-w-0', review ? 'space-y-5' : 'space-y-4')}
+      className={cn('min-w-0', bookReviews && 'scroll-mt-44', review ? 'space-y-5' : 'space-y-4')}
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
         const target = event.target;
@@ -930,7 +936,6 @@ export function SubjectCommunityRegion({
                         now={now}
                         details={reviewDetails}
                         actions={actions}
-                        menu={menu}
                         book={bookReviews}
                         headingLevel={rowHeadingLevel}
                       />

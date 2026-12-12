@@ -26,6 +26,10 @@ const bunValueOptions = new Set([
   '--reporter',
   '--reporter-outfile',
   '--rerun-each',
+  '--retry',
+  '--shard',
+  '--timings',
+  '--parallel-delay',
   '--seed',
   '--test-name-pattern',
   '--timeout',
@@ -87,6 +91,7 @@ function isBunTest(command: string[]): boolean {
 function positionalTestArguments(
   command: string[],
   commandKind: ResolveWebTestSelectionOptions['commandKind'] = isBunTest(command) ? 'bun-test' : 'web-check',
+  optionIndices?: Set<number>,
 ): number[] {
   const indices: number[] = [];
   const first = commandKind === 'bun-test' ? 2 : 0;
@@ -100,22 +105,63 @@ function positionalTestArguments(
     }
     if (argument === '--') break;
     if (argument.startsWith('-')) {
+      optionIndices?.add(index);
       const equals = argument.indexOf('=');
       const option = equals < 0 ? argument : argument.slice(0, equals);
-      const optionalBailCount = option === '--bail' && /^\d+$/u.test(command[index + 1] ?? '');
+      const next = command[index + 1];
+      const optionalCount = (option === '--bail' || option === '--parallel') && /^\d+$/u.test(next ?? '');
       if (
         equals < 0 &&
-        (bunValueOptions.has(option) ||
-          optionalBailCount ||
-          (commandKind === 'web-check' && checkValueOptions.has(option)))
-      )
+        (bunValueOptions.has(option) || optionalCount || (commandKind === 'web-check' && checkValueOptions.has(option)))
+      ) {
+        if (optionIndices && (next === undefined || next === '--')) throw new Error(`${option} requires a value`);
         skipNext = true;
+      }
       continue;
     }
     indices.push(index);
   }
 
   return indices;
+}
+
+export function webCheckArguments(command: string[]) {
+  const options = new Set<number>();
+  const positional = positionalTestArguments(command, 'web-check', options);
+  const flags = new Set([...options].map((index) => command[index]!));
+  const files = positional.filter((index) => testSelector(command[index]!));
+  if (flags.has('--tests-only') && (!files.length || files.length !== positional.length))
+    throw new Error('Web tests-only mode requires explicit test files');
+
+  const consumed = new Set(files);
+  let testScript = 'bun run test';
+  for (const index of options) {
+    const flag = command[index];
+    if (flag === '--test-command') {
+      testScript = command[index + 1]!;
+      if (testScript !== 'bun run test')
+        throw new Error('Usage: bun scripts/check.ts [--stories] --test-command "bun run test"');
+      consumed.add(index);
+      consumed.add(index + 1);
+    }
+    if (flag === '--skip-format' || flag === '--tests-only' || flag === '--host') consumed.add(index);
+  }
+  return { flags, testScript, testArguments: command.filter((_, index) => !consumed.has(index)) };
+}
+
+// Per-file lanes own the JUnit reporter. Leave option values and program arguments intact.
+export function webLaneArguments(args: string[]) {
+  const options = new Set<number>();
+  const command = ['bun', 'test', ...args];
+  positionalTestArguments(command, 'bun-test', options);
+  const consumed = new Set<number>();
+  for (const index of options) {
+    const flag = command[index]!;
+    if (flag === '--reporter' || flag === '--reporter-outfile') consumed.add(index + 1);
+    if (flag === '--dots' || flag === '--only-failures' || /^--reporter(?:-outfile)?(?:=|$)/u.test(flag))
+      consumed.add(index);
+  }
+  return command.filter((_, index) => index >= 2 && !consumed.has(index));
 }
 
 export function testSelectorArgumentIndices(

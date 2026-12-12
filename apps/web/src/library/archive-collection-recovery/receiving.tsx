@@ -110,23 +110,23 @@ export function ArchiveReceivingCollection({
         </>
       ) : null}
       <nav className="flex flex-wrap gap-2" aria-label={m.library_archive_recovery_receiving_navigation()}>
-        <Button variant="outline" type="button" disabled={disabled} onClick={onFirst}>
+        <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onFirst}>
           {window.displayed || window.requested
             ? m.library_archive_recovery_first_page()
             : m.library_archive_recovery_read_collection()}
         </Button>
         {window.previous.length ? (
-          <Button variant="outline" type="button" disabled={disabled} onClick={onPrevious}>
+          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onPrevious}>
             {m.library_window_previous()}
           </Button>
         ) : null}
         {visible && visible.next !== null ? (
-          <Button variant="outline" type="button" disabled={disabled} onClick={(event) => onNext(visible.next!, event)}>
+          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={(event) => onNext(visible.next!, event)}>
             {m.library_archive_recovery_receiving_next()}
           </Button>
         ) : null}
         {window.failure ? (
-          <Button variant="outline" type="button" disabled={disabled} onClick={onRetry}>
+          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onRetry}>
             {m.library_archive_recovery_receiving_retry()}
           </Button>
         ) : null}

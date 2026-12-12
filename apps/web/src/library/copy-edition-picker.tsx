@@ -43,13 +43,16 @@ function EditionIdentity({ subject }: { subject: EntityPickerSubject }) {
 export function CopyEditionPicker({
   value,
   disabled,
+  platform = false,
   onChange,
 }: {
   value: EntityPickerSubject | null;
   disabled: boolean;
+  platform?: boolean;
   onChange: (subject: EntityPickerSubject | null) => void;
 }) {
   const hintId = useId();
+  const label = platform ? m.library_copy_platform() : m.library_copy_edition();
   const [text, setText] = useState('');
   const [results, setResults] = useState<Results>({ phase: 'idle', query: '', items: [] });
   const pending = useRef<{ timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>({});
@@ -71,7 +74,7 @@ export function CopyEditionPicker({
     setResults({ phase: 'loading', query, items: [] });
     pending.current.timer = setTimeout(async () => {
       try {
-        const items = await searchContentSubjects(query, controller.signal);
+        const items = await searchContentSubjects(query, controller.signal, platform ? 'rezics:Platform' : undefined);
         if (!controller.signal.aborted) setResults({ phase: 'ready', query, items });
       } catch (error) {
         if (!controller.signal.aborted)
@@ -133,13 +136,14 @@ export function CopyEditionPicker({
         }}
       >
         <ComboboxInput
-          aria-label={m.library_copy_edition()}
+          aria-label={label}
           aria-describedby={hintId}
+          {...(platform ? { pattern: '^$', title: m.library_copy_platform_hint() } : {})}
           showTrigger={false}
           className="w-full"
         />
         <ComboboxContent aria-busy={results.phase === 'loading'}>
-          <ComboboxList aria-label={m.library_copy_edition()} tabIndex={results.items.length ? 0 : -1}>
+          <ComboboxList aria-label={label} tabIndex={results.items.length ? 0 : -1}>
             {(subject: EntityPickerSubject) => (
               <ComboboxItem key={subject.id} value={subject}>
                 <EditionIdentity subject={subject} />
@@ -149,7 +153,7 @@ export function CopyEditionPicker({
         </ComboboxContent>
       </Combobox>
       <p id={hintId} className="text-sm text-muted-foreground">
-        {m.library_copy_edition_hint()}
+        {platform ? m.library_copy_platform_hint() : m.library_copy_edition_hint()}
       </p>
       {status ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -162,13 +166,62 @@ export function CopyEditionPicker({
           variant="link"
           size="sm"
           disabled={disabled}
-          className="h-auto min-h-6 justify-self-start px-0 whitespace-normal"
+          className="ui-control-sm justify-self-start px-0"
           onClick={() => search(text)}
         >
           {m.subject_view_retry()}
         </Button>
       ) : null}
       {value ? <EditionIdentity subject={value} /> : null}
+    </div>
+  );
+}
+
+/** Search text is never a platform reference. Only a selected result or an explicit clear changes the value. */
+export function CopyPlatformPicker({
+  id,
+  label,
+  disabled = false,
+  onChange,
+}: {
+  id: string | undefined;
+  label?: string | undefined;
+  disabled?: boolean;
+  onChange: (id: string, title: string) => void;
+}) {
+  const [selected, setSelected] = useState<EntityPickerSubject | null>(null);
+  return (
+    <div className="min-w-0 space-y-2">
+      <p className="text-sm font-medium">{m.library_copy_platform()}</p>
+      {id ? (
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="break-all">{selected?.id === id ? selected.title : (label ?? id)}</span>
+          <Button
+            type="button"
+            size="sm"
+            className="ui-control-sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              setSelected(null);
+              onChange('', '');
+            }}
+          >
+            {m.collection_workbench_clear_selection()}
+          </Button>
+        </div>
+      ) : (
+        <CopyEditionPicker
+          value={null}
+          disabled={disabled}
+          platform
+          onChange={(subject) => {
+            if (!subject) return;
+            setSelected(subject);
+            onChange(subject.id, subject.title);
+          }}
+        />
+      )}
     </div>
   );
 }

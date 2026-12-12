@@ -97,7 +97,7 @@ export function CollectionReadingToolbar({
                 aria-current={value === option.value ? 'page' : undefined}
                 className={cn(
                   buttonVariants({ variant: 'link' }),
-                  'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+                  'ui-control',
                 )}
               >
                 {option.label}

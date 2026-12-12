@@ -20,11 +20,13 @@ classes:
     class_uri: skos:Concept
     description: A classification concept, optionally standing for a subject through its focus.
     slots:
+      - abstract
       - inScheme
       - broader
       - focus
       - closeMatch
     annotations:
+      facets: inScheme broader
       schema_org_type: https://schema.org/DefinedTerm
   ConceptScheme:
     is_a: Thing

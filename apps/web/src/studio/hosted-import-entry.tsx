@@ -278,7 +278,7 @@ function ImportReview({
           disabled={!editable || loading}
           onChange={reset}
         />
-        <Button type="submit" className="w-fit" variant="outline" disabled={!editable || loading}>
+        <Button type="submit" className="ui-control w-fit" variant="outline" disabled={!editable || loading}>
           {loading ? copy.reading : copy.preview}
         </Button>
       </form>
@@ -321,6 +321,7 @@ function ImportReview({
                 <ImportNotices locale={locale} notices={row.chapter.notices} />
                 <div className="studio-action-row">
                   <Button
+                    className="ui-control-sm"
                     variant="outline"
                     size="sm"
                     disabled={!editable || index === 0}
@@ -329,6 +330,7 @@ function ImportReview({
                     {copy.earlier}
                   </Button>
                   <Button
+                    className="ui-control-sm"
                     variant="outline"
                     size="sm"
                     disabled={!editable || index === review.rows.length - 1}
@@ -337,6 +339,7 @@ function ImportReview({
                     {copy.later}
                   </Button>
                   <Button
+                    className="ui-control-sm"
                     variant="outline"
                     size="sm"
                     aria-pressed={active === row.id}
@@ -359,7 +362,7 @@ function ImportReview({
           </p>
           {editable ? (
             <Button
-              className="w-fit"
+              className="ui-control w-fit"
               aria-describedby={`${id}-destination`}
               disabled={!canStart}
               onClick={() =>
@@ -380,6 +383,7 @@ function ImportReview({
             {m.arc_import_outline_more({}, { locale })}
           </p>
           <Button
+            className="ui-control"
             variant="outline"
             aria-describedby={`${id}-outline`}
             onClick={() => void writer.continueAtCurrentHead()}
@@ -400,12 +404,12 @@ function ImportReview({
                   : copy.rejected}
           </p>
           {state.recovery === 'retry' ? (
-            <Button variant="outline" onClick={() => void writer.retry()}>
+            <Button className="ui-control" variant="outline" onClick={() => void writer.retry()}>
               {copy.retry}
             </Button>
           ) : null}
           {state.recovery === 'refresh' ? (
-            <Button variant="outline" onClick={() => void writer.continueAtCurrentHead()}>
+            <Button className="ui-control" variant="outline" onClick={() => void writer.continueAtCurrentHead()}>
               {copy.resume}
             </Button>
           ) : null}

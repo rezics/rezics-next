@@ -188,6 +188,7 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
         closeOnNavigation
         trigger={
           <Button
+            className="ui-touch-target"
             ref={trigger}
             variant="ghost"
             size="icon"
@@ -246,7 +247,7 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
                 }}
                 className="w-full min-w-0"
               />
-              <Button type="button" variant="outline" onClick={close}>
+              <Button className="ui-control" type="button" variant="outline" onClick={close}>
                 {m.board_feed_copy_close()}
               </Button>
             </>

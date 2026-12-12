@@ -15,7 +15,7 @@ type DeskProps = {
   reader: string;
   credential: () => string | null;
 };
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const control = 'ui-control';
 
 function eventLabel(kind: string) {
   switch (kind) {
@@ -243,7 +243,7 @@ function SelectedHistory({ rows, locale, reader, credential }: DeskProps) {
                   return (
                     <li key={revision} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
                       <a
-                        className="inline-flex min-h-11 min-w-0 items-center gap-2 text-primary underline underline-offset-4"
+                        className="ui-control-sm inline-flex min-w-0 items-center gap-2 text-primary underline underline-offset-4"
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"

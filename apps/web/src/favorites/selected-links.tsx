@@ -50,7 +50,7 @@ export function SelectedFavoriteLinks({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+        className="ui-control"
         disabled={result === 'pending'}
         onClick={() => void copy()}
       >

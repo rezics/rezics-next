@@ -167,6 +167,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
           <h2>{copy.manuscript}</h2>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               ref={start}
               onClick={() => {
@@ -177,6 +178,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               {copy.newChapter}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-expanded={Boolean(listing)}
@@ -185,6 +187,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               {copy.chapters}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               ref={opening}
@@ -214,7 +217,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
         </>
       ) : (
         <div className="studio-action-row">
-          <Button type="button" ref={start} onClick={() => setSelection({ kind: 'create' })}>
+          <Button className="ui-control" type="button" ref={start} onClick={() => setSelection({ kind: 'create' })}>
             {copy.newBook}
           </Button>
           <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>

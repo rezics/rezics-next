@@ -63,7 +63,8 @@ export const DetailsSignedIn: Story = {
     await within(context.canvasElement).findByRole('heading', { level: 1, name: m.subject_details() });
     const slot = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-library"]');
     if (!slot) throw new Error('The ordinary reader did not render its Library slot');
-    await within(await revealSubjectView(slot)).findByRole('navigation', { name: m.library_subject_more_options() });
+    await within(await revealSubjectView(slot)).findByRole('region', { name: m.library_subject_heading() });
+    await expect(slot.querySelector('[data-library-subject-links]')).toBeNull();
     await expect(slot.querySelector('[data-library-sign-in]')).toBeNull();
   },
 };

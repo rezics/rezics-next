@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown } from '@rezics/document';
@@ -19,7 +18,6 @@ type PublicTextResult = { ok: false } | { ok: true; document: Record<string, unk
 const readPublicSubjectDocument = mock(async (_input: unknown): Promise<PublicTextResult> => ({ ok: false }));
 mock.module('../src/features/pages/subject-queries.ts', () => ({ readPublicSubjectDocument }));
 const { Summary, OverviewContext } = await import('../src/features/pages/overview');
-const require = createRequire(import.meta.url);
 const { Window } = await import('happy-dom');
 
 function reading(text: string, language = 'en', synopsis?: ReturnType<typeof rich>, subjectId?: string): OverviewValue {
@@ -353,8 +351,7 @@ test('late text for another Subject is discarded and an available empty document
 test('the actual spoiler gate reveals and hides by keyboard and resets for a different summary statement', async () => {
   const mounted = await mountSummary(reading('', 'en', rich('Hidden story. '.repeat(60), 1)));
   const { window, host } = mounted;
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   try {
     const button = host.querySelector('button')!;

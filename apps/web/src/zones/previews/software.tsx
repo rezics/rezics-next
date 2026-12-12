@@ -2,7 +2,7 @@ import { Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react
 import { sampleHomeLink } from './address';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import { gameLists, playTogether } from './games-data';
-import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
+import { sampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
 import {
   SampleHeading,
   SampleLinks,
@@ -17,7 +17,7 @@ import { recordingTask, toolIntents, toolLists, toolPlatforms, toolWorks, tools 
 
 const catalogue = {
   path: 'tools',
-  title: 'All Tools',
+  title: 'All Applications',
   description: 'Find a tool for your task, device and workflow.',
   works: toolWorks,
   intent: { label: 'Task', options: toolIntents },
@@ -31,7 +31,7 @@ const catalogue = {
   platform: { label: 'Platform', options: toolPlatforms },
 } satisfies SampleCatalogue;
 const topics = { path: 'topics', title: 'Tasks' } as const;
-const allTools = { path: catalogue.path, label: catalogue.title };
+const allApplications = { path: catalogue.path, label: catalogue.title };
 const platforms = toolPlatforms.map(({ id, label }) => ({ label, path: catalogue.path, search: { platform: id } }));
 const mobile = toolPlatforms.find(({ id }) => id === 'mobile')!;
 const workflows = [
@@ -47,7 +47,7 @@ const menu = [
   {
     label: 'Browse',
     links: [
-      allTools,
+      allApplications,
       { label: 'Featured tools', path: 'tools/featured' },
       { label: 'Recording essentials', path: 'collections/recording-starter' },
       { label: 'Desktop picks', path: 'tools/recent' },
@@ -157,7 +157,7 @@ const home = {
   overview: {
     title: catalogue.title,
     description: catalogue.description,
-    destination: { ...allTools, label: 'Browse all tools' },
+    destination: { ...allApplications, label: 'Browse all applications' },
     secondary: { path: 'tools', label: 'Browse desktop apps', search: { platform: 'desktop' } },
     icon: MonitorPlay,
   },
@@ -167,7 +167,7 @@ const home = {
     title: 'On the go',
     description: 'Tools for recording, editing and making things on your phone or tablet.',
     marks: [Smartphone, Tablet, Smartphone],
-    destination: { ...allTools, label: 'More mobile apps', search: { platform: mobile.id } },
+    destination: { ...allApplications, label: 'More mobile apps', search: { platform: mobile.id } },
     works: samplePlatformWorks(toolWorks, mobile),
   },
   collection: {
@@ -232,10 +232,7 @@ function SoftwareTopics(visit: SampleVisit) {
 
 const pages = new Map<string, SamplePage>([
   ['', { title: home.title, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} pagedTabs /> }],
-  [
-    catalogue.path,
-    { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
-  ],
+  [catalogue.path, sampleCataloguePage(catalogue)],
   [topics.path, { title: topics.title, render: SoftwareTopics }],
 ]);
 

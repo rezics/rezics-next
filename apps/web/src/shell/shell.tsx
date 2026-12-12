@@ -28,7 +28,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
@@ -45,6 +45,7 @@ import {
   Ellipsis,
   UserPlus,
   Folders,
+  Footprints,
   Globe,
   Library,
   LogIn,
@@ -90,8 +91,6 @@ const skipLink = cn(
   // The offset keeps the ring visible against the primary fill.
   'focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background focus:outline-none',
 );
-const accountMenuLinkClass =
-  'flex min-h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:size-3.5 [&_svg]:shrink-0';
 const readAuthIssuer = createServerFn({ method: 'GET' }).handler(async () => {
   const { env } = await import('cloudflare:workers');
   return (env as Partial<SessionEnv>).AUTH_ISSUER ?? '';
@@ -108,10 +107,17 @@ function useHydrated(): boolean {
 }
 
 function Logo() {
+  const zone = useShellZoneHeader()?.origin;
   return (
-    <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
+    <Link
+      to="/"
+      aria-label="REZICS"
+      className={cn(
+        'ui-touch-target size-9 shrink-0 items-center justify-center rounded-sm md:flex',
+        zone ? 'flex' : 'hidden',
+      )}
+    >
       <RezicsMark />
-      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em]">REZICS</span>
     </Link>
   );
 }
@@ -165,23 +171,29 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
       data-shell-rail-ready={hydrated || undefined}
       className="hidden min-w-8 shrink-0 md:block"
     >
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="fixed start-[calc(var(--sidebar-width)-1.125rem)] top-[calc(var(--shell-rail-top)+.75rem)] z-20 bg-background shadow-xs transition-[inset-inline-start,top] duration-200 ease-out aria-[expanded=false]:start-3 motion-reduce:transition-none dark:bg-background"
-        data-shell-rail-toggle
-        disabled={!hydrated}
-        aria-expanded={open}
-        aria-controls="shell-navigation"
-        aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
-        onClick={toggleSidebar}
+      <div
+        data-shell-rail-divider
+        data-collapsed={!open || undefined}
+        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 -ms-px w-px bg-black/20 dark:bg-white/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
       >
-        <MenuIcon aria-hidden="true" />
-      </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          className="ui-touch-target absolute start-0 top-5 -translate-x-1/2 rounded-full border-black/50 bg-background! bg-clip-border shadow-[0_1px_2px_rgb(0_0_0/0.25)] hover:border-black disabled:opacity-100 dark:border-white/50 dark:hover:border-white"
+          data-shell-rail-toggle
+          disabled={!hydrated}
+          aria-expanded={open}
+          aria-controls="shell-navigation"
+          aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
+          onClick={toggleSidebar}
+        >
+          <MenuIcon aria-hidden="true" />
+        </Button>
+      </div>
       <Sidebar
         collapsible="offcanvas"
-        className="top-(--shell-rail-top)! h-[calc(100svh-var(--shell-rail-top))]! transition-[left,right,top] duration-200 ease-out motion-reduce:transition-none"
+        className="border-0! top-(--shell-rail-top)! h-[calc(100svh-var(--shell-rail-top))]! transition-[left,right,top] duration-200 ease-out motion-reduce:transition-none"
         data-shell-rail-panel
       >
         <nav
@@ -248,11 +260,12 @@ export function NavigationToggle({
       closeOnNavigation
       navigationAddress={navigationAddress}
       navigationScope={navigationScope}
+      sheetSide="left"
       navigationOpener={navigationOpener}
       content={navigation}
       trigger={
         <Button
-          className="relative size-11 md:hidden"
+          className="ui-touch-target relative md:hidden"
           variant="ghost"
           size="icon"
           data-open-navigation
@@ -298,8 +311,8 @@ export function AccountMenu({
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
   }, [session, lifecycle, readIssuer]);
   const settingsLink = (
-    <ShellPathLink path="/settings" href={`/${locale}/settings`} className={accountMenuLinkClass}>
-      <Settings aria-hidden="true" className="size-3.5" />
+    <ShellPathLink path="/settings" href={`/${locale}/settings`} className="ui-menu-row">
+      <Settings aria-hidden="true" />
       {m.settings_heading()}
     </ShellPathLink>
   );
@@ -317,7 +330,7 @@ export function AccountMenu({
       aria-describedby={session === 'signed-in' ? undefined : 'phone-account-state'}
       type="button"
       variant="ghost"
-      className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
+      className={`${phoneTabClass} h-auto shrink whitespace-normal`}
       aria-current={
         navigationPathMatches({ locale, pathname: location.pathname }, '/settings', 'prefix') ||
         navigationPathMatches({ locale, pathname: location.pathname }, '/accounts', 'prefix') ||
@@ -349,13 +362,13 @@ export function AccountMenu({
         closeOnNavigation
         trigger={trigger!}
         content={
-          <div className="space-y-4">
+          <div className="ui-menu-list space-y-4">
             <p role="status" aria-busy={session === 'unknown' || undefined}>
               {session === 'unknown' ? m.candidate_loading() : m.shell_account_unavailable()}
             </p>
             {session === 'unavailable' && (
-              <a href={signInHref} className={accountMenuLinkClass}>
-                <LogIn aria-hidden="true" className="size-3.5" />
+              <a href={signInHref} className="ui-menu-row">
+                <LogIn aria-hidden="true" />
                 {m.account_sign_in()}
               </a>
             )}
@@ -375,7 +388,7 @@ export function AccountMenu({
           trigger ?? (
             <Button
               id="account-menu-button"
-              className="size-10 rounded-full"
+              className="ui-touch-target"
               variant="ghost"
               size="icon"
               aria-label={m.account_menu()}
@@ -394,25 +407,25 @@ export function AccountMenu({
             id={phone ? 'phone-account-menu' : 'account-menu'}
             role="group"
             aria-labelledby={phone ? 'phone-account-menu-button' : 'account-menu-button'}
-            className="grid gap-1"
+            className="ui-menu-list grid min-w-0 gap-1"
           >
-            <a href={`/${locale}/settings#profile`} className={accountMenuLinkClass}>
+            <a href={`/${locale}/settings#profile`} className="ui-menu-row">
               <UserRound aria-hidden="true" />
               {m.settings_profile_heading()}
             </a>
-            {compactZone && <MessagesLink pathname={location.pathname} className={accountMenuLinkClass} />}
-            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className={accountMenuLinkClass}>
-              <Users aria-hidden="true" className="size-3.5" />
+            {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
+            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className="ui-menu-row">
+              <Users aria-hidden="true" />
               {m.av_accounts()}
             </ShellPathLink>
-            <ShellPathLink path="/studio" href={`/${locale}/studio`} className={accountMenuLinkClass}>
+            <ShellPathLink path="/studio" href={`/${locale}/studio`} className="ui-menu-row">
               <FilePenLine aria-hidden="true" />
               {m.studio_title()}
             </ShellPathLink>
             {!phone && settingsLink}
             {canOpenLibrary ? (
-              <ShellPathLink path="/library" href={`/${locale}/library`} className={accountMenuLinkClass}>
-                <Library aria-hidden="true" className="size-3.5" />
+              <ShellPathLink path="/library" href={`/${locale}/library`} className="ui-menu-row">
+                <Library aria-hidden="true" />
                 {m.library_nav_library()}
               </ShellPathLink>
             ) : null}
@@ -420,9 +433,9 @@ export function AccountMenu({
               <ShellPathLink
                 path="/library/collections"
                 href={`/${locale}/library/collections`}
-                className={accountMenuLinkClass}
+                className="ui-menu-row"
               >
-                <Folders aria-hidden="true" className="size-3.5" />
+                <Folders aria-hidden="true" />
                 {m.library_nav_collections()}
               </ShellPathLink>
             ) : null}
@@ -430,32 +443,33 @@ export function AccountMenu({
               <ShellPathLink
                 path="/library/following"
                 href={`/${locale}/library/following`}
-                className={accountMenuLinkClass}
+                className="ui-menu-row"
               >
-                <Users aria-hidden="true" className="size-3.5" />
+                <Users aria-hidden="true" />
                 {m.library_nav_following()}
               </ShellPathLink>
             ) : null}
             {canOpenFavorites ? (
-              <ShellPathLink path="/favorites" href={`/${locale}/favorites`} className={accountMenuLinkClass}>
-                <Bookmark aria-hidden="true" className="size-3.5" />
+              <ShellPathLink path="/favorites" href={`/${locale}/favorites`} className="ui-menu-row">
+                <Bookmark aria-hidden="true" />
                 {m.favorites_heading()}
               </ShellPathLink>
             ) : null}
-            {menuOpen && <EconomyAccountMenuLink className={accountMenuLinkClass} />}
-            <Link to="/check-in" className={accountMenuLinkClass}>
+            {menuOpen && <EconomyAccountMenuLink className="ui-menu-row" />}
+            <Link to="/check-in" className="ui-menu-row">
               <CalendarCheck aria-hidden="true" />
               {m.checkin_title()}
             </Link>
-            <Link to="/my/footprints" className={accountMenuLinkClass}>
+            <Link to="/my/footprints" className="ui-menu-row">
+              <Footprints aria-hidden="true" />
               {m.footprint_title()}
             </Link>
-            <Link to="/realms" className={accountMenuLinkClass}>
-              <Globe aria-hidden="true" className="size-3.5" />
+            <Link to="/realms" className="ui-menu-row">
+              <Globe aria-hidden="true" />
               {m.realms_heading()}
             </Link>
             <details className="group/tools min-w-0">
-              <NativeDisclosureSummary className={accountMenuLinkClass}>
+              <NativeDisclosureSummary className="ui-menu-row">
                 <Wrench aria-hidden="true" />
                 {m.shell_account_tools()}
                 <ChevronDown aria-hidden="true" className="ms-auto group-open/tools:rotate-180" />
@@ -468,12 +482,12 @@ export function AccountMenu({
                 >
                   {(entry) =>
                     entry.id === 'shell.collections' || entry.id === 'shell.studio' ? null : (
-                      <NavigationLink entry={entry} locale={locale} clientRoute />
+                      <NavigationLink entry={entry} locale={locale} clientRoute menu />
                     )
                   }
                 </NavigationEntries>
-                <Link to="/platform/staff" className={accountMenuLinkClass}>
-                  <ShieldCheck aria-hidden="true" className="size-3.5" />
+                <Link to="/platform/staff" className="ui-menu-row">
+                  <ShieldCheck aria-hidden="true" />
                   {m.staff_tools_title()}
                 </Link>
               </div>
@@ -486,9 +500,9 @@ export function AccountMenu({
                 ref={(link) => {
                   link?.setAttribute('autofocus', '');
                 }}
-                className={accountMenuLinkClass}
+                className="ui-menu-row"
               >
-                <ShieldCheck aria-hidden="true" className="size-3.5" />
+                <ShieldCheck aria-hidden="true" />
                 {m.account_security_settings()}
               </a>
             ) : security?.lifecycle === lifecycle ? (
@@ -496,22 +510,22 @@ export function AccountMenu({
                 role="link"
                 aria-disabled="true"
                 data-account-security-settings
-                className={cn(accountMenuLinkClass, 'text-muted-foreground')}
+                className="ui-menu-row text-muted-foreground"
               >
-                <ShieldCheck aria-hidden="true" className="size-3.5" />
+                <ShieldCheck aria-hidden="true" />
                 {m.account_security_unavailable()}
               </span>
             ) : null}
-            <a href={websiteAccountSwitchHref(location.publicHref)} className={accountMenuLinkClass}>
-              <LogIn aria-hidden="true" className="size-3.5" />
+            <a href={websiteAccountSwitchHref(location.publicHref)} className="ui-menu-row">
+              <LogIn aria-hidden="true" />
               {m.account_switch()}
             </a>
             <form method="post" action="/auth/sign-out" className="m-0">
               <input type="hidden" name="csrf_token" value={csrfToken ?? ''} />
-              <Button type="submit" variant="ghost" className="h-auto min-h-7 w-full justify-start whitespace-normal">
+              <button type="submit" className="ui-menu-row">
                 <LogOut aria-hidden="true" />
                 {m.account_sign_out()}
-              </Button>
+              </button>
             </form>
             {settings}
           </div>
@@ -530,7 +544,7 @@ export function AccountMenu({
             data-shell-guest-menu
             variant="ghost"
             size="icon"
-            className="size-10 rounded-md"
+            className="ui-touch-target"
             aria-label={m.account_menu()}
           >
             <Ellipsis aria-hidden="true" />
@@ -538,12 +552,12 @@ export function AccountMenu({
         )
       }
       content={
-        <div role="group" aria-label={m.account_menu()} className="grid min-w-48 gap-1">
-          <a href={signInHref} className={accountMenuLinkClass}>
-            <LogIn aria-hidden="true" className="size-3.5" />
+        <div role="group" aria-label={m.account_menu()} className="ui-menu-list grid min-w-0 gap-1">
+          <a href={signInHref} className="ui-menu-row">
+            <LogIn aria-hidden="true" />
             {m.account_sign_in()}
           </a>
-          <a href={websiteSignUpHref(returnTo)} className={accountMenuLinkClass}>
+          <a href={websiteSignUpHref(returnTo)} className="ui-menu-row">
             <UserPlus aria-hidden="true" />
             {m.shell_sign_up()}
           </a>
@@ -662,6 +676,7 @@ function ShellContent({
       <PhoneNavigationClearance>
         <HeaderSearchFilterProvider>
           <SidebarProvider
+            style={{ '--sidebar-width': '17rem' } as CSSProperties}
             className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
             open={!railCollapsed}
             onOpenChange={(open) => {

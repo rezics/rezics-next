@@ -137,7 +137,7 @@ export function SelectionReviewView({
           <p role="status">{m.library_selection_no_common()}</p>
         ) : null}
         <Button
-          className="h-auto min-h-7 w-full whitespace-normal sm:w-auto"
+          className="ui-control w-full sm:w-auto"
           disabled={!canReviewStatus}
           onClick={onReviewStatus}
         >

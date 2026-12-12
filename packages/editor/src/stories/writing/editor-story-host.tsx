@@ -10,14 +10,14 @@ import {
 import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { EditorPreferences } from '../../preferences.ts';
-import { RichTextEditor } from '../../components/rich-text-editor.tsx';
+import { RichTextEditor, type ReplyEditorMode } from '../../components/rich-text-editor.tsx';
 import type { EditorPreset } from '../../components/editor-workbench.tsx';
 
 /** Contract-shaped synthetic chapter; not a recorded or native snapshot. */
 export const editorSampleChapter = fromMarkdown('# A voyage\n\nThe sea is quiet. The sea carries our story.', 'blocks');
 
 /** Contract-shaped synthetic compact reply. */
-const reply = fromPlainText('A compact reply for this visit.', 'text');
+const reply = fromPlainText('A compact reply for this visit.', 'blocks');
 
 /** Contract-shaped synthetic knowledge notes with blocks and a table. */
 const knowledgeNotes = normalizeDocument({
@@ -111,6 +111,7 @@ export function EditorStoryHost({
 }: EditorStoryHostProps) {
   const [document, setDocument] = useState(() => initialDocument ?? reviewDocument(preset));
   const [preferences, setPreferences] = useState<EditorPreferences>(initialPreferences);
+  const [replyMode, setReplyMode] = useState<ReplyEditorMode>('quick');
   const [saves, setSaves] = useState(0);
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -149,6 +150,16 @@ export function EditorStoryHost({
         }}
         label={label}
         preset={preset}
+        {...(preset === 'compact'
+          ? {
+              replyControls: {
+                mode: replyMode,
+                onModeChange: setReplyMode,
+                fullEditor: 'Full editor',
+                quickReply: 'Quick reply',
+              },
+            }
+          : {})}
         readOnly={readOnly}
         preferences={preferences}
         onPreferencesChange={setPreferences}

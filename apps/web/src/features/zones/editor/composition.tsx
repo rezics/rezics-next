@@ -1,6 +1,8 @@
 import { Puck, createUsePuck, useGetPuck } from '@puckeditor/core';
 import { platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ListMetadata, listFilterField } from './list-filter-field';
+import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import { BookReleases } from './book-releases';
 import { editorConfiguration } from '../../pages/editor';
 import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
@@ -70,7 +72,7 @@ function PreviewFields({ children, isLoading }: { children: ReactNode; isLoading
     // Puck mounts separate phone and desktop panels, sometimes after the selection changes.
     function focusFilter() {
       if (!root || root.ownerDocument.activeElement?.id !== 'zone-composition') return true;
-      const filter = root.querySelector<HTMLTextAreaElement>('textarea[name="filter"]:enabled');
+      const filter = root.querySelector<HTMLElement>('[data-list-filter] summary, textarea[name="filter"]:enabled');
       if (!filter?.getClientRects().length) return false;
       filter.focus();
       return true;
@@ -92,31 +94,42 @@ function PreviewFields({ children, isLoading }: { children: ReactNode; isLoading
 /** The COMMON editor configuration, with Zone Save/visibility controls supplied by the resource form. */
 export default function CompositionEditor({
   document,
+  metadata,
   locale,
   onChange,
   block,
 }: {
   document: CompositionDocument;
+  metadata: ConditionMetadata | undefined;
   locale: string;
   onChange(document: CompositionDocument): void;
   block: { id: string } | null;
 }) {
   const [data] = useState(() => fromComposition(document));
   const current = useRef(document);
-  const config = useMemo(() => editorConfiguration(platformRegistry, locale, () => current.current), [locale]);
+  const config = useMemo(() => {
+    const editor = editorConfiguration(platformRegistry, locale, () => current.current, 'zone');
+    editor.components.TypeList!.resolveFields = ({ props }, { fields }) => ({
+      ...fields,
+      filter: listFilterField(props.id, props.types, locale),
+    });
+    return editor;
+  }, [locale]);
   return (
-    <EditorLocale.Provider value={locale}>
-      <BlockRequest.Provider value={block}>
-        <Puck
-          config={config}
-          data={data}
-          onChange={(edited) => {
-            current.current = toComposition(edited as PageEditorData);
-            onChange(current.current);
-          }}
-          overrides={{ headerActions: () => <></>, puck: SelectPreviewBlock, fields: PreviewFields }}
-        />
-      </BlockRequest.Provider>
-    </EditorLocale.Provider>
+    <ListMetadata.Provider value={metadata}>
+      <EditorLocale.Provider value={locale}>
+        <BlockRequest.Provider value={block}>
+          <Puck
+            config={config}
+            data={data}
+            onChange={(edited) => {
+              current.current = toComposition(edited as PageEditorData);
+              onChange(current.current);
+            }}
+            overrides={{ headerActions: () => <></>, puck: SelectPreviewBlock, fields: PreviewFields }}
+          />
+        </BlockRequest.Provider>
+      </EditorLocale.Provider>
+    </ListMetadata.Provider>
   );
 }

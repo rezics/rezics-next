@@ -1,17 +1,15 @@
-import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
+import { closeDatabaseResources } from '../../kernel/test/support/drop-test-database.ts';
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { beforeNativeKernelTests } from './support/native-kernel.ts';
 import { exportJWK, generateKeyPair } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
+import { openGrowthFixture, withKernelUrl } from './support/native-database.ts';
 import { accountOperationTransport, type AccountOperationAccess } from '../src/account-operations-transport.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
 import { newId, partitionOf, routeOf } from '../../kernel/src/route/route.ts';
 import {
   capture,
   checkGrowth,
   GrowthBoundError,
-  openGrowthDatabase,
   seed,
   type Population,
 } from '../../kernel/test/support/growth.ts';
@@ -227,19 +225,20 @@ function history(actor: string): Population {
 }
 
 test('Account operation transport stays within its bound as account and approval history grows', async () => {
-  const database = testDatabase();
-  const db = await openGrowthDatabase(database.url);
+  const { db, close } = await openGrowthFixture('auth-and-kernel');
   let fixture:
     | Awaited<ReturnType<typeof import('../../kernel/test/access/native-account-bindings-fixture.ts').nativeFixture>>
     | undefined;
   let diagnostic: (() => Promise<void>) | undefined;
   try {
-    installNativeRoleProducer(db.admin);
-    migrateKernel(database.url);
-    const { nativeFixture, issuer, password } =
-      await import('../../kernel/test/access/native-account-bindings-fixture.ts');
-    const { admitGroup } = await import('../../kernel/src/access/gates/admission.ts');
-    const { PLATFORM_RESOURCE } = await import('../../kernel/src/access/bootstrap-governance.ts');
+    const { nativeFixture, issuer, password, admitGroup, PLATFORM_RESOURCE } = await withKernelUrl(
+      db.url,
+      async () => ({
+        ...(await import('../../kernel/test/access/native-account-bindings-fixture.ts')),
+        ...(await import('../../kernel/src/access/gates/admission.ts')),
+        ...(await import('../../kernel/src/access/bootstrap-governance.ts')),
+      }),
+    );
     const key = {
       ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
       kid: 'transport-growth',
@@ -405,8 +404,6 @@ test('Account operation transport stays within its bound as account and approval
     }
     throw error;
   } finally {
-    await fixture?.close();
-    await db.close();
-    database.close();
+    await closeDatabaseResources(() => fixture?.close(), close);
   }
 }, 600000);

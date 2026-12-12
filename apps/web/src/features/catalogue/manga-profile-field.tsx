@@ -326,6 +326,7 @@ export function MangaInitialField({
                   qualifiers: row.statement.qualifiers!.map((snak, at) => (at === index ? { ...snak, value } : snak)),
                 }))}
                 <Button
+                  className="ui-control"
                   id={`${feedback.id}-qualifier-${qualifierIds[index]}-remove`}
                   type="button"
                   variant="ghost"
@@ -346,10 +347,11 @@ export function MangaInitialField({
                   >
                     <p>{m.curation_remove_title({ template: name(part.property.id) }, o)}</p>
                     <div className="flex flex-wrap gap-3">
-                      <Button type="button" autoFocus disabled={disabled} onClick={() => removeQualifier(index)}>
+                      <Button className="ui-control" type="button" autoFocus disabled={disabled} onClick={() => removeQualifier(index)}>
                         {m.contribution_confirm({}, o)}
                       </Button>
                       <Button
+                        className="ui-control"
                         type="button"
                         variant="outline"
                         disabled={disabled}
@@ -401,7 +403,7 @@ export function MangaInitialField({
                 </Select>
               </Field>
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 type="button"
                 variant="outline"
                 disabled={disabled || !qualifierAllowed}
@@ -625,10 +627,10 @@ export function MangaRowRemove({
         >
           <p>{m.candidate_confirm_title({ action: label }, o)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button ref={cancel} type="button" variant="outline" disabled={disabled} onClick={dismiss}>
+            <Button className="ui-control" ref={cancel} type="button" variant="outline" disabled={disabled} onClick={dismiss}>
               {m.candidate_cancel({}, o)}
             </Button>
-            <Button type="button" variant="destructive" disabled={disabled} onClick={() => remove(choice)}>
+            <Button className="ui-control" type="button" variant="destructive" disabled={disabled} onClick={() => remove(choice)}>
               {label}
             </Button>
           </div>
@@ -636,7 +638,7 @@ export function MangaRowRemove({
       ) : (
         <Button
           ref={trigger}
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+          className="ui-control text-start"
           type="button"
           variant="ghost"
           disabled={disabled}

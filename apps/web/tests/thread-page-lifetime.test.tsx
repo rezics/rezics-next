@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode, useReducer } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
@@ -952,8 +951,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
     return { ok: false as const, reason: 'unavailable' as const } as never;
   });
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   try {
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
@@ -1426,8 +1424,7 @@ test('remembered-slug ordinary refreshes stay healthy across repeated same-key c
     session: signedIn(),
     rememberedTitle: 'Private page title',
   });
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   let backgroundRead: Promise<unknown> | undefined;
   try {
@@ -1506,8 +1503,7 @@ test('a successful unavailable recovery can be followed by an ordinary refresh',
   const threadId = id(244);
   const restore = spyOn(actions, 'restorePost').mockImplementation(async () => ({ ok: true }) as never);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   let resume: ReturnType<typeof deferred<void>> | undefined;
   let restoreCancel: (() => void) | undefined;
@@ -1560,8 +1556,7 @@ test('a healthy restore refresh survives its own cancellation and removal of the
   const threadId = id(145);
   const restore = spyOn(actions, 'restorePost').mockImplementation(async () => ({ ok: true }) as never);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   try {
     const fixture = pageFor(threadId, { privateRead: true });
@@ -2110,8 +2105,7 @@ test('a reply completing under a retired caller cannot invalidate or navigate th
   const reply = spyOn(actions, 'replyToThread').mockImplementation(() => response.promise as never);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
   const invalidation = spyOn(page.client, 'invalidateQueries');
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   try {
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
@@ -2185,8 +2179,7 @@ test.each([
     return (commands.length === 1 ? { ok: true, post: first } : await secondReceipt.promise) as never;
   });
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   const row = (postId: string) => page.host.querySelector(`#post-${postId}`);
   const readingBody = (postId: string) => row(postId)?.querySelector('.post-reading-body')?.textContent;
@@ -2267,8 +2260,7 @@ test('a restore callback cannot start its old page refresh after the reader reti
   const restore = spyOn(actions, 'restorePost').mockImplementation(() => response.promise as never);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
   const invalidation = spyOn(page.client, 'invalidateQueries');
-  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const { default: user } = await import('@testing-library/user-event');
   const userSession = user.setup({ document: window.document });
   try {
     const fixture = pageFor(threadId, { privateRead: true });

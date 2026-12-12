@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { getByRole, getByText } from '@testing-library/dom';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type {
@@ -283,9 +282,7 @@ async function screen(strict = false) {
 }
 
 test('keyboard continuation keeps sparse pages and exact retries usable, focuses only admitted successes and retires late handoffs', async () => {
-  const { default: userEvent } = await import(
-    Bun.resolveSync('@testing-library/user-event', dirname(Bun.resolveSync('storybook/test', import.meta.dir)))
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });
   const view = await screen();
   const { client, host, pageCalls, commands } = view;

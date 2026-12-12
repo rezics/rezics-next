@@ -19,11 +19,11 @@ cannot supply a grant list. Each scope includes its contribution kind and local 
 | Contribution              | Scope reviewed                                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library layout or setting | Add one layout or store one boolean setting.                                                                                                                                                                   |
-| Game                      | Match an executable filename. Adding a collection for those games is a separate permission.                                                                                                                    |
+| Game                      | Match an executable filename and optional marker files. Suggest save folders for a separate review. Adding a collection is a separate permission.                                                                                                                    |
 | View                      | Show text at the named location for the specified game target or applicable games.                                                                                                                             |
 | Surface                   | Extend or replace a particular panel for its target. Changes to navigation, command buttons, default controls or host widgets are shown separately.                                                            |
 | Command                   | Receive the supplied input and extension settings. A game command also receives the matching game's name and kind, plus Minecraft version and loader where applicable.                                         |
-| Mod loader                | List and import selected suffixes under one game-relative folder. The strategy permits renaming or reading and editing a named state file. A script loader receives state, filenames, selections and settings. |
+| Mod loader                | List and import selected suffixes in each declared folder. The strategy permits renaming or reading and editing a named state file. A script loader receives state, filenames, selections and settings. |
 
 The host still controls file selection, previews and writes. Guest scripts have no direct file,
 network, credential or process API. Trust game mods separately. The game may execute mod code.
@@ -50,8 +50,30 @@ means an installation that passed validation and script compilation. It may stil
 
 A damaged backup cannot be restored. A damaged active record is isolated for
 [local recovery](extension-sdk.md#recover-an-installation). The profile stores checksums to detect
-damage. Anyone able to rewrite the whole profile can also replace local checksums. There is no
-publisher signature, revocation service or multi-version archive.
+damage. Anyone able to rewrite the whole profile can also replace local checksums.
+[Signed REZICS listings](marketplace.md#rezics-catalogue-boundary) retain the publisher proof with
+both copies. Launcher verifies the signature locally when reading them. Check the status of either
+copy on demand for withdrawal or revocation. A local file or direct GitHub release has no such proof.
+
+## Extension activity
+
+In **Extensions**, open **Extension activity** to see the latest 100 actions in this local profile,
+including those requested through the host. Choose **Refresh activity** to read newer entries.
+Each entry shows when the action finished, its outcome and the extension or contribution ID when
+available. Reviews, installs, settings, activation, safe mode, repair, rollback, removal, commands
+and mod operations share this history. An install includes a replacement or reload.
+
+**Timed out** means the [script deadline](extension-sdk.md#script-contract) expired. If a provider
+keeps timing out, disable it or restore a reviewed version. **Runtime busy** can be retried after other
+actions finish. **Stopped for play** means a game launch interrupted a loader script.
+For **Runtime unavailable**, check the installed host executable. **Applied, refresh needed** means
+a mod change reached disk but the following read failed. Refresh the list after closing the game.
+
+The profile stores `workbench/activity.json` locally. Entries exclude arguments, script text, results,
+settings values, game names, paths, credentials and raw errors. Launcher keeps them out of extension
+input, preference sync and automation responses. **Clear history** removes this file after confirmation
+and preserves installed extensions and their settings. New actions resume recording. A damaged history
+can be cleared separately. Storage failures can leave gaps and anyone with profile access can modify it.
 
 ## Authors and agents
 

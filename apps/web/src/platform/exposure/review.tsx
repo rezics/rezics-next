@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Action, Intent, Outcome } from './data';
 
 export const actionLabel = (action: Action) => (action === 'open' ? m.exposure_open() : m.exposure_close());
-export const controlClass = 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere';
+export const controlClass = 'ui-control';
 
 type ReviewProps = {
   ref: Ref<HTMLElement>;

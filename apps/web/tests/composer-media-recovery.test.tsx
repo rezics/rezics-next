@@ -1,5 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 import { installComposerWindow } from './helpers/composer-window';
 import { act, useState } from 'react';
@@ -48,11 +48,7 @@ async function mountComposer() {
     createImageBitmap: async () => ({ width: 2, height: 3, close() {} }),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -60,8 +56,7 @@ async function mountComposer() {
   const { PostComposer } = await import('../src/threads/composer');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -151,10 +146,7 @@ async function mountComposer() {
       client.clear();
       host.remove();
       await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

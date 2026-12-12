@@ -34,6 +34,9 @@
   "devDependencies": {
     "@base-ui/react": "1.9.0",
     "@fontsource-variable/manrope": "5.3.0",
+    "@rezics/auth-contract": "workspace:*",
+    "@rezics/client": "workspace:*",
+    "@rezics/composition": "workspace:*",
     "@rezics/launcher-contract": "workspace:*",
     "@rezics/launcher-core": "workspace:*",
     "@rezics/ui": "workspace:*",

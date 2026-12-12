@@ -96,23 +96,23 @@ export function HostedSourceConsentView({
       </div>
       <div className="studio-action-row">
         {visit.canLookup && !unknown ? (
-          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.lookup()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.lookup()}>
             {m.arc_point_consent_check({}, options)}
           </Button>
         ) : null}
         {unknown ? (
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => void visit.replay()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void visit.replay()}>
             {m.studio_source_consent_replay({}, options)}
           </Button>
         ) : (
-          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.issue()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.issue()}>
             {state.phase === 'issued'
               ? m.arc_point_renew_consent({}, options)
               : m.studio_source_consent_issue({}, options)}
           </Button>
         )}
         {state.phase === 'issued' ? (
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => void visit.revoke()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void visit.revoke()}>
             {m.studio_source_consent_revoke({}, options)}
           </Button>
         ) : null}

@@ -6,6 +6,37 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export type HostedSubjectCatalogue = HostedDiscoveryPage['items'][number];
 
+export type SubjectContentsItem = HostedSubjectCatalogue | HostedOccurrence;
+export type SubjectContentsRows<T extends SubjectContentsItem> = {
+  rows: { item: T; cursor: string | null }[];
+  nextCursor: string | null;
+  cursors: string[];
+};
+
+/** Continuations are bound to the native page size. Keep every row's own origin when revealing smaller batches. */
+export function appendSubjectContents<T extends SubjectContentsItem>(
+  previous: SubjectContentsRows<T> | null,
+  page: { items: readonly T[]; nextCursor: string | null },
+): SubjectContentsRows<T> | null {
+  const cursor = previous?.nextCursor ?? null;
+  const cursors = previous?.cursors ?? [];
+  if (previous && !cursor) return null;
+  if (page.nextCursor !== null && (!page.nextCursor || cursors.includes(page.nextCursor))) return null;
+
+  const id = (item: T) => ('occurrenceId' in item ? item.occurrenceId : item.catalogueId);
+  const rows = previous?.rows ?? [];
+  const seen = new Set(rows.map(({ item }) => id(item)));
+  for (const item of page.items) {
+    if (seen.has(id(item))) return null;
+    seen.add(id(item));
+  }
+  return {
+    rows: [...rows, ...page.items.map((item) => ({ item, cursor }))],
+    nextCursor: page.nextCursor,
+    cursors: page.nextCursor ? [...cursors, page.nextCursor] : cursors,
+  };
+}
+
 export type HostedSubjectContentsSource = {
   discover(subjectId: string, cursor: string | null, signal: AbortSignal): Promise<HostedRead<HostedDiscoveryPage>>;
   children(

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, StrictMode } from 'react';
@@ -74,9 +75,7 @@ test('installed readers alone manage Recent and History through native settlemen
     IS_REACT_ACT_ENVIRONMENT: true,
     ...Object.fromEntries(keys.map((key) => [key, window[key]])),
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { preserveWritability: true });
   const [{ useRecentHistory }, { RecentPanel }, { RecentHistoryView }, { m }, { RecentSearchBinding }] =
     await Promise.all([
       import('../src/search/recent-history-hook'),
@@ -231,8 +230,7 @@ test('installed readers alone manage Recent and History through native settlemen
     client.clear();
     reads.mockRestore();
     writes.mockRestore();
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.close();
   }
 });

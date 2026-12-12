@@ -138,7 +138,9 @@ export async function openBookThroughEdition(
   await books.close();
 
   started = performance.now();
-  await search.locator('[data-slot="literary-overview-destinations"] a[href*="/editions"]').click();
+  const moreViews = search.locator('[data-slot="subject-other-views"]');
+  await moreViews.locator(':scope > summary').click();
+  await moreViews.locator('a[data-view="editions"]').click();
   await search.waitForURL(
     (url) => url.pathname.startsWith(subjectPathPrefix(book.id)) && url.pathname.endsWith('/editions'),
   );

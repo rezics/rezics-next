@@ -28,7 +28,7 @@ import {
   type CompanionResetIntent,
 } from './curation-companion-state';
 
-const controlClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlClass = 'ui-control';
 const selectClass = 'w-full min-w-0 max-w-full';
 
 type CompanionViewControlsProps = {

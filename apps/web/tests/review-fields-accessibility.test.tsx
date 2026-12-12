@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN: mounted presentation regressions use the existing authenticated visit and deferred read seams.
 // Browser layout/focus painting and native authority acceptance remain owed after integration.
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CurrentReviewVote } from '../src/threads/review-vote';
@@ -49,8 +48,7 @@ async function mountFields(locale: 'en' | 'de' | 'es' | 'fr' | 'ja' | 'ko' | 'zh
     await import('../src/threads/thread-creation-lifetime');
   const voteRead = await import('../src/threads/review-vote-read');
   const search = await import('../src/threads/content-subject-search');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale(locale, { reload: false });
 

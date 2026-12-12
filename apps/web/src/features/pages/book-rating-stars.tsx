@@ -87,7 +87,7 @@ export function BookRatingStars({
     const displayed = locked ? rated : (preview ?? rated);
     const portion = Math.max(0, Math.min(1, displayed - star + 1));
     const mark = (
-      <span className="block text-[length:var(--book-star-size,1.75rem)] sm:text-[length:var(--book-star-size,2rem)]">
+      <span className="block text-[1.75rem] sm:text-[2rem]">
         <StarMark portion={portion} />
       </span>
     );
@@ -166,7 +166,7 @@ export function BookRatingStars({
                   : bookRatingText(score, locale)}
           </p>
           {state.kind === 'ready' && state.units !== null && onClear && (
-            <Button type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
+            <Button className="ui-control-sm" type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
               {m.subject_rating_control_clear({}, options)}
             </Button>
           )}

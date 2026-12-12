@@ -32,8 +32,8 @@ export type CopyListContextDependencies = {
   deadline: number;
 };
 
-type ContextCopy = { subjectId: string };
-type ContextRow<T> = T & { subject: SubjectSummary | null; context: CopyListContext };
+type ContextCopy = { subjectId: string; platformId?: string | null };
+type ContextRow<T> = T & { platformLabel?: string; subject: SubjectSummary | null; context: CopyListContext };
 
 const unavailable = (): CopyListContext => ({ state: 'unavailable' });
 const forbiddenAssociation = 'schema:exampleOfWork';
@@ -122,6 +122,7 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
   const validOriginals = [...new Set(originals.filter((id) => routeOf(id) !== null))];
   let before: IdentityMapping[] | null = null;
   let after: IdentityMapping[] | null = null;
+  let platforms = new Map<string, SubjectSummary | null>();
   let summaries = new Map<string, SubjectSummary | null>();
   let facts = new Map<string, { id: string; facts: Record<string, Fact[]> } | null>();
   let semanticUnavailable = false;
@@ -137,6 +138,11 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
     const summaryIds = [...new Set([...validOriginals, ...terminals])];
     const languageOptions = options.languages?.length ? { languages: options.languages } : {};
     if (!semanticUnavailable) summaries = await semantic.summaries(deps, summaryIds, languageOptions);
+
+    // A separate bounded batch discloses platform labels only to the current reader.
+    const platformIds = [...new Set(copies.flatMap(({ platformId }) => (platformId ? [platformId] : [])))];
+    if (!semanticUnavailable && platformIds.length)
+      platforms = await semantic.summaries(deps, platformIds, languageOptions);
 
     // Pass every mapped raw row, duplicates included, through one existing Semantic fact batch.
     const mappedOriginals = originals.filter((id) => byOriginal.get(id)?.state === 'mapped');
@@ -201,6 +207,13 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
       context: { state: 'unsupported', facts: disclosedFacts(presentation.facts) },
     };
   });
+
+  for (const row of rows) {
+    if (!row.platformId || semanticUnavailable) continue;
+    const platform = platforms.get(row.platformId);
+    if (platform?.type === 'rezics:Platform' && platform.id === row.platformId && platform.label)
+      row.platformLabel = platform.label.value;
+  }
 
   // Count repeated rows before applying this projection's explicit 64 KiB context byte limit.
   // Overflow refuses the whole rich projection; it never truncates identity evidence.

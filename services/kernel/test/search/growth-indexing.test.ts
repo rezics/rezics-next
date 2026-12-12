@@ -125,15 +125,18 @@ beforeAll(async () => {
      SELECT partition_no, $1, 1, 1 FROM unnest($2::integer[]) AS partition_no`,
     [reconcileConsumer, reconcilePartitions],
   );
+  // The first growth scale settles both checkpoint populations and their trigger writes.
   await seed(
-    { pool: db.pool, admin: db.admin },
+    db,
     fullConsumerPopulation('search-growth-reconcile-baseline', reconcileAnchor, reconcileBaseOthers),
     { from: 0, to: 8 * 4096 },
+    { maintenance: false },
   );
   await seed(
-    { pool: db.pool, admin: db.admin },
+    db,
     fullConsumerPopulation('search-growth-retire-baseline', retireAnchor, retireBaseOthers),
     { from: 0, to: 8 * 4096 },
+    { maintenance: false },
   );
 });
 

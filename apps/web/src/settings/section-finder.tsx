@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { SettingsSection } from './sections-navigation';
 
 type Section = SettingsSection['id'];
-type Scope = { personal: boolean; shelf: boolean };
+type Scope = { personal: boolean; shelf: boolean; gameSaves?: boolean };
 
 /** Match only section names and local control labels. Never index a panel's contents or form values. */
 function topics(id: Section, scope: Scope): string[] {
@@ -51,6 +51,7 @@ function topics(id: Section, scope: Scope): string[] {
             m.account_security_settings(),
             m.account_sign_out(),
             m.settings_account_rename_heading(),
+            ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
             m.settings_account_delete_heading(),
             m.proposal_recovery_title(),
           ]
@@ -110,7 +111,7 @@ export function useSectionFinder(sections: readonly SettingsSection[], scope: Sc
             placeholder={m.rwsettingsearch_label()}
             aria-label={m.rwsettingsearch_label()}
             aria-describedby={searching ? announce : undefined}
-            className="h-11 min-w-0 pe-11 ps-9 [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 pe-11 ps-9 [&::-webkit-search-cancel-button]:hidden"
             onChange={(event) => change(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -133,7 +134,7 @@ export function useSectionFinder(sections: readonly SettingsSection[], scope: Sc
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute end-0 top-0 size-11"
+              className="ui-touch-target absolute end-0 top-0"
               aria-label={m.rwsettingsearch_clear()}
               onClick={clear}
             >

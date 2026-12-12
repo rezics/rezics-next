@@ -898,7 +898,7 @@ function ReportActionsVisit({
           <FormActions className="gap-2 pt-3">
             <Button
               type="button"
-              className="h-auto min-h-9 py-2 text-center whitespace-normal"
+              className="ui-control text-center"
               disabled={!canReport || !retryProof || retryingReport || !isRetainedReportCurrent(uncertainReport)}
               onClick={() => void retryRetainedReport()}
             >
@@ -907,7 +907,7 @@ function ReportActionsVisit({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-9 py-2 text-center whitespace-normal"
+              className="ui-control text-center"
               disabled={retryingReport}
               onClick={discardRetainedReport}
             >
@@ -947,7 +947,7 @@ function ReportActionsVisit({
                   closeCopyRecovery();
                 }}
               />
-              <Button type="button" variant="outline" onClick={closeCopyRecovery}>
+              <Button className="ui-control" type="button" variant="outline" onClick={closeCopyRecovery}>
                 {m.report_copy_recovery_close()}
               </Button>
             </>

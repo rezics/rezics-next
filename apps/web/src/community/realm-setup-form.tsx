@@ -259,13 +259,13 @@ function RealmSetupFormVisit({
       {problem ? <p role="alert">{problemText(problem)}</p> : null}
       {saved ? <p role="status">{m.realm_setup_saved_hint()}</p> : null}
       {pending && !busy ? (
-        <Button type="button" onClick={() => void submit(pending)} disabled={!active || !commandReady}>
+        <Button className="ui-control" type="button" onClick={() => void submit(pending)} disabled={!active || !commandReady}>
           {m.realm_setup_retry()}
         </Button>
       ) : null}
       {loaded && readOnly ? <p role="status">{m.realm_claim_orphaned()}</p> : null}
       {(!loaded || needsRefresh || readOnly) && !pending ? (
-        <Button type="button" onClick={() => void refresh()} disabled={!active || !readReady || busy}>
+        <Button className="ui-control" type="button" onClick={() => void refresh()} disabled={!active || !readReady || busy}>
           {m.realm_setup_refresh()}
         </Button>
       ) : null}
@@ -392,7 +392,7 @@ function RealmSetupFormVisit({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto max-w-full whitespace-normal"
+                  className="ui-control"
                   disabled={locked}
                   onClick={(event) => {
                     picker.reset(realm?.contextId ?? null, selectionVersion);
@@ -404,7 +404,7 @@ function RealmSetupFormVisit({
               </div>
             ) : null}
           </div>
-          <Button type="submit" disabled={settingsDisabled}>
+          <Button className="ui-control" type="submit" disabled={settingsDisabled}>
             {realm ? m.realm_setup_save_settings() : m.realm_setup_create_realm()}
           </Button>
         </form>
@@ -429,7 +429,7 @@ function RealmSetupFormVisit({
             />
             <FieldDescription>{m.realm_setup_address_hint()}</FieldDescription>
           </Field>
-          <Button type="submit" disabled={locked || !address.trim() || address.trim() === realm.address}>
+          <Button className="ui-control" type="submit" disabled={locked || !address.trim() || address.trim() === realm.address}>
             {m.realm_setup_save_address()}
           </Button>
         </form>

@@ -283,7 +283,7 @@ export class OpenSourceGames {
     }
   }
 
-  async repair(instance: StoredInstance, signal?: AbortSignal) {
+  async repair(instance: StoredInstance, signal?: AbortSignal, beginCommit?: () => void) {
     const { artifact, executable, workingDirectory } = this.executable(instance);
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const root = dirname(workingDirectory);
@@ -293,7 +293,7 @@ export class OpenSourceGames {
     await reclaimLocalTree(staging);
     await mkdir(staging);
     try {
-      if (!(await this.matches(verified, artifact))) {
+      if (!(await this.matches(verified, artifact, signal))) {
         const { artifact: published, release } = await this.review(instance.openSource, signal);
         if (
           published.size !== artifact.size ||
@@ -304,14 +304,16 @@ export class OpenSourceGames {
         }
         const replacement = join(staging, verifiedGameFile);
         await this.download(published, replacement, signal);
-        await this.stageExecutable(replacement, pending, artifact);
+        await this.stageExecutable(replacement, pending, artifact, signal);
         signal?.throwIfAborted();
         await rename(replacement, verified);
       } else {
-        await this.stageExecutable(verified, pending, artifact);
+        await this.stageExecutable(verified, pending, artifact, signal);
       }
       signal?.throwIfAborted();
       await instanceFolder(workingDirectory, true);
+      signal?.throwIfAborted();
+      beginCommit?.();
       await rename(pending, executable);
       return instanceView(instance);
     } finally {

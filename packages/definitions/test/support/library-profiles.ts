@@ -230,6 +230,19 @@ export function releaseWith(profile: unknown = compiledProfile(libraryProfile())
     properties: {},
   } as unknown as Release;
 }
+export const copyOnlyTypes = [
+  'rezics:AnimeRelease',
+  'schema:ComicSeries',
+  'schema:PublicationVolume',
+  'schema:BookSeries',
+  'wd:Q7725310',
+  'schema:SoftwareApplication',
+  'rezics:SoftwareRelease',
+  'schema:MusicAlbum',
+  'schema:MusicRelease',
+  'schema:MusicRecording',
+] as const;
+
 export const launchProfiles = [
   ['book', 'Work', 'schema:Book', 'book.reading', 'page'],
   ['book', 'Edition', 'bf:Instance', 'book.edition', 'page'],

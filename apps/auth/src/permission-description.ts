@@ -14,6 +14,40 @@ export function permissionDescription(scope: string): { label: string; detail: s
         label: m.auth_consent_scope_offline_access(),
         detail: m.auth_permission_description_offline_access_detail(),
       };
+    case 'library_entry:list':
+      return { label: m.auth_device_library_entry_list(), detail: m.auth_device_scope_limit() };
+    case 'progress_session:list':
+      return { label: m.auth_device_progress_session_list(), detail: m.auth_device_scope_limit() };
+    case 'app_data:read':
+      return { label: m.auth_device_app_data_read(), detail: m.auth_device_scope_limit() };
+    case 'app_data:write':
+      return { label: m.auth_device_app_data_write(), detail: m.auth_device_scope_limit() };
+    case 'private_file:read':
+      return { label: m.auth_device_private_file_read(), detail: m.auth_device_scope_limit() };
+    case 'private_file:write':
+      return { label: m.auth_device_private_file_write(), detail: m.auth_device_scope_limit() };
+    case 'copy:list':
+      return { label: m.auth_device_copy_list(), detail: m.auth_device_scope_limit() };
+    case 'collection:read':
+      return { label: m.auth_device_collection_read(), detail: m.auth_device_scope_limit() };
+    case 'footprint:read':
+      return { label: m.auth_device_footprint_read(), detail: m.auth_device_scope_limit() };
+    case 'footprint:write':
+      return { label: m.auth_device_footprint_write(), detail: m.auth_device_scope_limit() };
+    case 'library_entry:read':
+      return { label: m.auth_device_library_entry_read(), detail: m.auth_device_scope_limit() };
+    case 'library_entry:update':
+      return { label: m.auth_device_library_entry_update(), detail: m.auth_device_scope_limit() };
+    case 'progress_session:read':
+      return { label: m.auth_device_progress_session_read(), detail: m.auth_device_scope_limit() };
+    case 'progress_session:create':
+      return { label: m.auth_device_progress_session_create(), detail: m.auth_device_scope_limit() };
+    case 'progress_session:update':
+      return { label: m.auth_device_progress_session_update(), detail: m.auth_device_scope_limit() };
+    case 'rating:vote':
+      return { label: m.auth_device_rating_vote(), detail: m.auth_device_scope_limit() };
+    case 'launcher:report':
+      return { label: m.auth_device_launcher_report(), detail: m.auth_device_scope_limit() };
     case 'subject:read':
       return {
         label: m.auth_permission_description_subject_read(),

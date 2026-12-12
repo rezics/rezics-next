@@ -169,7 +169,7 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                 value={draft}
                 maxLength={KNOWLEDGE_NOTEBOOK_TRASH_QUERY_MAX}
                 onChange={(event) => setDraft(event.currentTarget.value)}
-                className="min-h-11 min-w-0 flex-1"
+                className="min-w-0 flex-1"
               />
               <Button
                 className={`${knowledgeControl} aria-disabled:opacity-60`}

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import type { SafeStorage } from 'electron';
-import { minecraftSecretStorage } from './minecraft-secret-storage';
+import { desktopSecretStorage } from './secret-storage';
 
 type Backend = ReturnType<SafeStorage['getSelectedStorageBackend']>;
 
@@ -28,7 +28,7 @@ test('constructing the desktop adapter is lazy and only asynchronous OS calls ha
   for (const platform of ['win32', 'darwin'] as const) {
     const { storage, setTag } = fixture();
     setTag('v10');
-    const adapter = minecraftSecretStorage(storage, platform);
+    const adapter = desktopSecretStorage(storage, platform);
     expect(storage.isAsyncEncryptionAvailable).not.toHaveBeenCalled();
     expect(await adapter.isAvailable()).toBe(true);
     const encrypted = await adapter.encrypt('fixture account');
@@ -44,7 +44,7 @@ test('Linux refuses basic text and unknown backends before sending any account d
   for (const backend of ['basic_text', 'unknown'] as const) {
     const { storage, setBackend } = fixture();
     setBackend(backend);
-    const adapter = minecraftSecretStorage(storage, 'linux');
+    const adapter = desktopSecretStorage(storage, 'linux');
     expect(await adapter.isAvailable()).toBe(false);
     await expect(adapter.encrypt('not persisted')).rejects.toThrow('unavailable');
     await expect(adapter.decrypt(Buffer.from('v11-opaque-test-bytes').toString('base64'))).rejects.toThrow(
@@ -57,7 +57,7 @@ test('Linux refuses basic text and unknown backends before sending any account d
 
 test('Linux checks the actual provider even when Electron reports an available desktop keyring', async () => {
   const { storage, setTag, setBackend } = fixture();
-  const adapter = minecraftSecretStorage(storage, 'linux');
+  const adapter = desktopSecretStorage(storage, 'linux');
   for (const tag of ['v10', 'v99']) {
     setTag(tag);
     expect(await adapter.isAvailable()).toBe(false);
@@ -80,12 +80,12 @@ test('Linux checks the actual provider even when Electron reports an available d
 
 test('invalid bytes, temporary unavailability and OS failures give sanitized errors', async () => {
   const { storage } = fixture();
-  const adapter = minecraftSecretStorage(storage, 'win32');
+  const adapter = desktopSecretStorage(storage, 'win32');
   storage.isAsyncEncryptionAvailable.mockRejectedValueOnce(new Error('sensitive native error'));
   expect(await adapter.isAvailable()).toBe(false);
   storage.isAsyncEncryptionAvailable.mockResolvedValueOnce(false);
   expect(await adapter.isAvailable()).toBe(false);
-  const error = 'Protected Minecraft storage is unavailable.';
+  const error = 'Protected account storage is unavailable.';
   const encoded = Buffer.from('opaque-bytes').toString('base64');
   await expect(adapter.decrypt(encoded + '!')).rejects.toThrow(error);
   expect(storage.decryptStringAsync).not.toHaveBeenCalled();

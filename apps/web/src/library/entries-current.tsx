@@ -3,9 +3,11 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
+import { choiceGroupClass, choiceItemClass, choiceMobileEndClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { cn } from '@rezics/ui/utils';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import type { LibraryEntryStateWrite } from './entries-read';
@@ -27,7 +29,6 @@ import { ShelfColumnsControl } from './shelf-columns';
 import { useHydrated } from './shelf-rows';
 
 type Display = ShelfDisplay;
-const shelfDisplayTarget = 'min-h-11 min-w-11';
 const layoutIcons = { grid: LayoutGridIcon, list: ListIcon, table: Table2Icon };
 
 function layoutLabel(layout: ShelfLayout): string {
@@ -139,11 +140,14 @@ export function DisplayControls({
   delete clearStateView.state;
   const viewDetails = (
     <>
-      <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={restoreHref}>
+      <a className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })} href={restoreHref}>
         {m.library_shelf_restore_defaults()}
       </a>
       {compact ? (
-        <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={`/${locale}/settings#display`}>
+        <a
+          className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })}
+          href={`/${locale}/settings#display`}
+        >
           {m.settings_shelf_heading()}
         </a>
       ) : null}
@@ -162,10 +166,10 @@ export function DisplayControls({
   );
   if (!hydrated) {
     const selected = (current: boolean) =>
-      buttonVariants({ variant: current ? 'secondary' : 'outline', size: 'sm', className: shelfDisplayTarget });
+      buttonVariants({ variant: current ? 'default' : 'outline', className: 'ui-control' });
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <nav aria-label={m.library_layout()} className="flex gap-1">
+        <nav aria-label={m.library_layout()} className="flex min-w-0 flex-wrap gap-1">
           {shelfLayouts.map((layout) => (
             <a
               key={layout}
@@ -178,7 +182,7 @@ export function DisplayControls({
           ))}
         </nav>
         {display.layout === 'grid' ? (
-          <nav aria-label={m.library_size()} className="flex gap-1">
+          <nav aria-label={m.library_size()} className="flex min-w-0 flex-wrap gap-1">
             {shelfSizes.map((size) => (
               <a
                 key={size}
@@ -192,7 +196,10 @@ export function DisplayControls({
           </nav>
         ) : null}
         {state && !compact ? (
-          <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={shelfHref(locale, clearStateView)}>
+          <a
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+            href={shelfHref(locale, clearStateView)}
+          >
             {m.library_clear_state()}
           </a>
         ) : null}
@@ -204,7 +211,8 @@ export function DisplayControls({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <ToggleGroup
         aria-label={m.library_layout()}
-        spacing={compact ? 0 : 2}
+        className={choiceGroupClass}
+        spacing={0}
         value={[display.layout]}
         onValueChange={(values) => {
           const layout = values[0] as ShelfLayout | undefined;
@@ -219,7 +227,11 @@ export function DisplayControls({
               key={layout}
               value={layout}
               title={layoutLabel(layout)}
-              className={layout === 'table' ? `${shelfDisplayTarget} max-sm:hidden` : shelfDisplayTarget}
+              className={cn(
+                choiceItemClass,
+                layout === 'table' && 'max-sm:hidden',
+                layout === 'list' && choiceMobileEndClass,
+              )}
             >
               {compact ? <Icon aria-hidden="true" /> : null}
               <span className={compact ? 'sr-only' : undefined}>{layoutLabel(layout)}</span>
@@ -239,9 +251,9 @@ export function DisplayControls({
       ) : null}
       {display.layout === 'grid' ? (
         <ToggleGroup
-          className="max-w-full flex-wrap"
+          className={choiceGroupClass}
           aria-label={m.library_size()}
-          spacing={compact ? 0 : 2}
+          spacing={0}
           value={[display.size]}
           onValueChange={(values) => {
             const size = values[0] as ShelfSize | undefined;
@@ -254,14 +266,17 @@ export function DisplayControls({
           variant="outline"
         >
           {shelfSizes.map((size) => (
-            <ToggleGroupItem key={size} value={size} className={shelfDisplayTarget}>
+            <ToggleGroupItem key={size} value={size} className={choiceItemClass}>
               {sizeLabel(size)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
       ) : null}
       {state && !compact ? (
-        <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={shelfHref(locale, clearStateView)}>
+        <a
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+          href={shelfHref(locale, clearStateView)}
+        >
           {m.library_clear_state()}
         </a>
       ) : null}
@@ -384,7 +399,11 @@ export function SortControls({
             if (orderBy) setSelection({ ...selection, orderBy });
           }}
         >
-          <SelectTrigger id={orderSelectId} aria-labelledby={`${orderSelectId}-label`} className="w-full max-w-full">
+          <SelectTrigger
+            id={orderSelectId}
+            aria-labelledby={`${orderSelectId}-label`}
+            className="ui-touch-target w-full max-w-full"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
@@ -415,7 +434,7 @@ export function SortControls({
           <SelectTrigger
             id={directionSelectId}
             aria-labelledby={`${directionSelectId}-label`}
-            className="w-full max-w-full"
+            className="ui-touch-target w-full max-w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -430,7 +449,7 @@ export function SortControls({
           </SelectContent>
         </Select>
       </Field>
-      <Button type="submit" variant="outline">
+      <Button type="submit" variant="outline" className="ui-control">
         {m.library_sort_apply()}
       </Button>
     </form>
@@ -451,7 +470,7 @@ export function SortControls({
 export function EntriesFirstPage({ locale, view }: { locale: string; view: ShelfSearch }) {
   const { cursor: _cursor, ...first } = view;
   return (
-    <a href={shelfHref(locale, first)} className={buttonVariants({ variant: 'outline' })}>
+    <a href={shelfHref(locale, first)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
       {m.library_entries_first_page()}
     </a>
   );

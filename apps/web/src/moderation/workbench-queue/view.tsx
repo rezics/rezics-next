@@ -295,7 +295,7 @@ export function WorkbenchView({
       <header className="min-w-0 space-y-3 border-b pb-4">
         {realmModerationHref ? (
           <a
-            className={`${moderationLink} min-h-11`}
+            className={moderationLink}
             href={realmModerationHref}
             onClick={(event) => navigate(event, realmModerationHref)}
           >
@@ -401,7 +401,7 @@ export function WorkbenchView({
                     <Button
                       key={kind}
                       type="button"
-                      className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+                      className="ui-control"
                       variant={(search.publicationKind ?? 'discussion') === kind ? 'secondary' : 'ghost'}
                       aria-pressed={(search.publicationKind ?? 'discussion') === kind}
                       onClick={() =>

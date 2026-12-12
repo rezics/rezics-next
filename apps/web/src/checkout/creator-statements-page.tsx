@@ -128,11 +128,11 @@ export function StatementNotice({
       actions={
         kind !== 'preparing' &&
         (onRetry ? (
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button className="ui-control" type="button" variant="outline" onClick={onRetry}>
             {m.statements_retry()}
           </Button>
         ) : (
-          <a className={buttonVariants({ variant: 'outline' })} href={retryHref}>
+          <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={retryHref}>
             {m.statements_retry()}
           </a>
         ))
@@ -202,7 +202,7 @@ export function CreatorStatementsPage({
           {m.statements_heading()}
         </PageHeading>
         {page.kind === 'ready' && (
-          <a className={buttonVariants({ variant: 'outline' })} href={href}>
+          <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={href}>
             {m.statements_refresh()}
           </a>
         )}
@@ -289,7 +289,7 @@ function StatementListPagination({
     <nav aria-label={m.statements_pagination()} className="flex flex-wrap gap-3">
       {hasPrevious && (
         <Link
-          className={buttonVariants({ variant: 'outline' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           preload={false}
           to="/creator/statements"
           search={navigation!.previous ? { cursor: navigation!.previous } : {}}
@@ -300,7 +300,7 @@ function StatementListPagination({
       )}
       {restart && (
         <Link
-          className={buttonVariants({ variant: 'outline' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           preload={false}
           to="/creator/statements"
           search={{}}
@@ -311,7 +311,7 @@ function StatementListPagination({
       )}
       {next && (
         <Link
-          className={buttonVariants({ variant: 'outline' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           preload={false}
           to="/creator/statements"
           search={{ cursor: next }}

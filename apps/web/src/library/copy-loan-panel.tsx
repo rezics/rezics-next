@@ -12,8 +12,8 @@ import { CopyLabel } from './copy-reading-context/copy-label';
 import { displayLibraryTitle } from './title';
 import { loanAddressId } from './loans-query';
 
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const compactWrap = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlWrap = 'ui-control';
+const compactWrap = 'ui-control-sm';
 
 type PanelProps = {
   copy: CopyItem;
@@ -239,7 +239,7 @@ function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: Pane
                   to="/library/loans/$id"
                   params={{ id: loanId }}
                   preload={false}
-                  className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+                  className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
                   onClick={guardLoanLink}
                   onAuxClick={guardLoanLink}
                   onContextMenu={guardLoanLink}

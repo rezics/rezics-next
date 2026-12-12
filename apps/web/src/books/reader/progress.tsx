@@ -89,7 +89,7 @@ function StartProgress({
 
   return (
     <div className="grid justify-items-start gap-2">
-      <Button type="button" disabled={state === 'pending'} onClick={() => void start()}>
+      <Button className="ui-control" type="button" disabled={state === 'pending'} onClick={() => void start()}>
         {m.library_progress_start_heading({}, options)}
       </Button>
       {state === 'unavailable' ? <p role="status">{m.book_reader_progress_unavailable({}, options)}</p> : null}

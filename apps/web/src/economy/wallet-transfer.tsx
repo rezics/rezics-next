@@ -220,7 +220,7 @@ export function WalletTransferForm({
             ]}
           />
           <form className="flex flex-wrap gap-2" onSubmit={(event) => void confirm(event)}>
-            <Button size="sm" disabled={busy || insufficient} type="submit">
+            <Button className="ui-control-sm" size="sm" disabled={busy || insufficient} type="submit">
               {busy
                 ? m.economy_sending()
                 : retained
@@ -229,6 +229,7 @@ export function WalletTransferForm({
             </Button>
             {!retained && (
               <Button
+                className="ui-control-sm"
                 size="sm"
                 variant="outline"
                 type="button"
@@ -268,10 +269,11 @@ export function WalletTransferForm({
             </Field>
             <EconomyFacts entries={[[m.economy_available(), minorUnits(balance.available)]]} />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" type="submit">
+              <Button className="ui-control-sm" size="sm" type="submit">
                 {m.economy_wallet_review_transfer()}
               </Button>
               <Button
+                className="ui-control-sm"
                 size="sm"
                 variant="outline"
                 type="button"
@@ -314,7 +316,7 @@ export function WalletTransferForm({
               />
               {lookupError && <FieldError id={lookupErrorId}>{lookupMessages[lookupError]()}</FieldError>}
             </Field>
-            <Button size="sm" disabled={busy} type="submit">
+            <Button className="ui-control-sm" size="sm" disabled={busy} type="submit">
               {busy ? m.economy_wallet_finding_recipient() : m.economy_wallet_find_recipient()}
             </Button>
           </form>
@@ -322,6 +324,7 @@ export function WalletTransferForm({
             <div className="flex flex-wrap items-center gap-3">
               <RecipientIdentity recipient={candidate} />
               <Button
+                className="ui-control-sm"
                 ref={candidateControl}
                 size="sm"
                 variant="outline"

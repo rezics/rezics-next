@@ -28,6 +28,9 @@ export type * from './native-creation-context.ts';
 export type * from './auth-erasure-obligations.ts';
 export * from './management';
 
+/** The confidential first-party Website registration. */
+export const WEBSITE_CLIENT_ID = 'rezics-website';
+
 /** Nonsecret first-party identity for the two Auth-page self-operation profiles. */
 export const AUTH_PAGE_OPERATION_CLIENT_ID = 'rezics-auth-account-operations';
 export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({
@@ -35,9 +38,7 @@ export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({
   delete: Object.freeze(['account:delete'] as const),
 });
 
-/** First-party Launcher client and its complete Device Authorization scope ceiling. */
-export const DEVICE_AUTHORIZATION_CLIENT_ID = 'rezics-launcher';
-export const DEVICE_AUTHORIZATION_SCOPES = Object.freeze(['library_entry:list', 'progress_session:list'] as const);
+export * from './device.ts';
 
 export interface AccessAccount {
   accountId: string;
@@ -313,8 +314,6 @@ interface SharedAccessPorts
         openingReceiptId?: string;
         /** Exact source session of a validated native Website invalidation. */
         websiteSessionId?: string;
-        /** Exact source session of a validated Device Authorization invalidation. */
-        deviceSessionId?: string;
       }) => Promise<InvalidationReceipt>)
     | undefined;
   /** Recovery-only authoritative read may expose a fenced active human's current floor. */

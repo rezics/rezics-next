@@ -1,7 +1,7 @@
 import { mapExtent, type MapLayer, type MapMarker, type MapPoint, type SubjectMap } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Box, Flag, House, MapPin, Minus, Plus, Scan, Star, UserRound } from 'lucide-react';
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { Box, Flag, House, MapPin, Minus, NotebookPen, Plus, Scan, Star, UserRound } from 'lucide-react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { PreviewImages } from '../../editor/preview-images';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -15,7 +15,11 @@ export function MapSymbol({ icon }: { icon: MapLayer['icon'] }) {
   return <Icon aria-hidden className="size-4 shrink-0" />;
 }
 
+// Coordinates are fractions of this sheet's drawing. A visit keeps no image or annotations.
+export type MapViewport = { zoom: number; center: { x: number; y: number }; selected: string | null };
+
 type Props = {
+  position?: RefObject<MapViewport | null> | undefined;
   map: SubjectMap;
   selected: string | null;
   onSelect: (key: string) => void;
@@ -24,6 +28,7 @@ type Props = {
   localImage?: string | undefined;
   expanded?: boolean;
   visited?: ReadonlySet<string>;
+  noted?: ReadonlySet<string>;
 };
 
 export function MapCanvas(props: Props) {
@@ -55,11 +60,14 @@ function Drawing({
   image,
   expanded,
   visited,
+  noted,
+  position: savedPosition,
 }: Props & { src: string; image: DocumentImagePresentation | null }) {
   const viewport = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [restored] = useState(() => savedPosition?.current);
+  const [zoom, setZoom] = useState(restored?.zoom ?? 1);
   const [ratio, loaded] = useState<number | null>(null);
   const [size, resize] = useState({ width: 0, height: 0 });
   const failed = ratio === 0;
@@ -78,8 +86,8 @@ function Drawing({
     return () => observer.disconnect();
   }, [failed]);
 
-  const center = useRef({ x: 0.5, y: 0.5 });
-  const previousSelection = useRef<string | null>(null);
+  const center = useRef(restored?.center ?? { x: 0.5, y: 0.5 });
+  const previousSelection = useRef<string | null>(restored?.selected ?? null);
   const previousWidth = useRef(0);
   useLayoutEffect(() => {
     const root = viewport.current;
@@ -95,17 +103,23 @@ function Drawing({
     const focus = center.current;
     root.scrollLeft = drawing.offsetLeft + width * focus.x - root.clientWidth / 2;
     root.scrollTop = drawing.offsetTop + height * focus.y - root.clientHeight / 2;
-  }, [width, height, selected, current?.x, current?.y]);
+    if (savedPosition) savedPosition.current = { center: focus, zoom, selected };
+  }, [width, height, selected, current?.x, current?.y, savedPosition, zoom]);
 
-  function magnify(scale: number) {
+  function rememberPan() {
     const root = viewport.current;
     const drawing = plane.current;
+    if (!root || !drawing || !width || !height) return;
+    center.current = {
+      x: (root.scrollLeft + root.clientWidth / 2 - drawing.offsetLeft) / width,
+      y: (root.scrollTop + root.clientHeight / 2 - drawing.offsetTop) / height,
+    };
+    if (savedPosition) savedPosition.current = { center: center.current, zoom, selected };
+  }
+
+  function magnify(scale: number) {
     if (zoom === 1 && current) center.current = { x: current.x / mapExtent, y: current.y / mapExtent };
-    else if (root && drawing && width && height)
-      center.current = {
-        x: (root.scrollLeft + root.clientWidth / 2 - drawing.offsetLeft) / width,
-        y: (root.scrollTop + root.clientHeight / 2 - drawing.offsetTop) / height,
-      };
+    else rememberPan();
     setZoom(scale);
   }
   const cached = useCallback((img: HTMLImageElement | null) => {
@@ -115,7 +129,7 @@ function Drawing({
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
         {m.content_edition_image_unavailable()}
-        <Button type="button" size="sm" variant="outline" onClick={() => loaded(null)}>
+        <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => loaded(null)}>
           {m.document_image_retry()}
         </Button>
       </div>
@@ -124,6 +138,7 @@ function Drawing({
     <div className="min-w-0 space-y-1" data-slot="map-drawing">
       <div
         ref={viewport}
+        onScroll={savedPosition ? rememberPan : undefined}
         role="region"
         aria-label={map.title || m.subject_map_title()}
         tabIndex={0}
@@ -233,6 +248,14 @@ function Drawing({
                       }}
                     >
                       <MapSymbol icon={layer.icon} />
+                      {noted?.has(marker.key) ? (
+                        <span
+                          aria-hidden
+                          className="absolute -end-2 -top-2 grid size-5 place-items-center rounded-full border border-background bg-foreground text-background"
+                        >
+                          <NotebookPen className="size-3" />
+                        </span>
+                      ) : null}
                     </Button>
                   );
                 })}
@@ -254,6 +277,7 @@ function Drawing({
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"
@@ -265,6 +289,7 @@ function Drawing({
         </Button>
         <span className="min-w-12 text-center text-xs tabular-nums">{zoom * 100}%</span>
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"
@@ -275,6 +300,7 @@ function Drawing({
           <Plus aria-hidden />
         </Button>
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"

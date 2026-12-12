@@ -1,49 +1,14 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { beforeNativeKernelTests } from './support/native-kernel.ts';
+import { expect, test } from 'bun:test';
+import { beforeNativeDatabase, beforeNativeKernelTests } from './support/native-kernel.ts';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate, POSTGRES_IMAGE, run } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import type { Pool } from 'pg';
+import { withKernelUrl } from './support/native-database.ts';
 
 beforeNativeKernelTests();
 
 const client = 'opening-ext';
 const sessionScope = ['account:manage', 'read'];
 const consented = ['account:manage', 'read', 'write'];
-
-/** Each fixture owns exactly the container it starts. */
-function ownDatabase() {
-  const container = run('docker', [
-    'run',
-    '-d',
-    '--rm',
-    '-p',
-    '127.0.0.1::5432',
-    '--tmpfs',
-    '/var/lib/postgresql:rw,size=2g',
-    '-e',
-    'POSTGRES_USER=rezics',
-    '-e',
-    'POSTGRES_PASSWORD=rezics',
-    '-e',
-    'POSTGRES_DB=rezics',
-    POSTGRES_IMAGE,
-    '-c',
-    'fsync=off',
-    '-c',
-    'synchronous_commit=off',
-  ]);
-  try {
-    const port = run('docker', ['port', container, '5432/tcp']).match(/127\.0\.0\.1:(\d+)/)![1];
-    const url = `postgres://rezics:rezics@127.0.0.1:${port}/rezics?sslmode=disable`;
-    migrateKernel(url);
-    migrate(url);
-    return { url, close: () => run('docker', ['rm', '-f', container]) };
-  } catch (error) {
-    run('docker', ['rm', '-f', container]);
-    throw error;
-  }
-}
 
 type Kernel = {
   nativeFixture: typeof import('../../kernel/test/access/native-account-bindings-fixture.ts').nativeFixture;
@@ -57,7 +22,6 @@ type Kernel = {
 };
 type Person = { accountId: string; email: string; bearer: string; headers: Headers };
 
-let database: ReturnType<typeof ownDatabase>;
 let k: Kernel;
 let pool: Pool;
 let f: Awaited<ReturnType<Kernel['nativeFixture']>>;
@@ -183,13 +147,10 @@ async function untouched(subject: string) {
   expect(await consentOf(subject)).toBeUndefined();
 }
 
-beforeAll(async () => {
-  database = ownDatabase();
-  const previous = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = database.url;
-  try {
+async function setup(url: string) {
+  k = await withKernelUrl(url, async () => {
     const fixture = await import('../../kernel/test/access/native-account-bindings-fixture.ts');
-    k = {
+    return {
       nativeFixture: fixture.nativeFixture,
       cookies: fixture.cookies,
       password: fixture.password,
@@ -198,14 +159,11 @@ beforeAll(async () => {
       ...(await import('../../kernel/src/access/account-data.ts')),
       ...(await import('../../kernel/src/route/route.ts')),
     };
-  } finally {
-    if (previous === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previous;
-  }
-  pool = k.createPool(database.url);
+  });
+  pool = k.createPool(url);
   const pair = await generateKeyPair('ES256', { extractable: true });
   f = await k.nativeFixture(pool, undefined, {
-    database: { url: database.url, container: '', close() {} },
+    database: { url, close() {} },
     privateKey: { ...(await exportJWK(pair.privateKey)), kid: 'opening-consent' },
   });
   const management = ['subject:create', 'subject:batch_write', 'source_fence:read', 'media:import_from_url'];
@@ -255,15 +213,12 @@ beforeAll(async () => {
     key: key(),
   });
   await membership(owner, 'owner');
-}, 180000);
-afterAll(async () => {
-  try {
-    await f?.close();
-  } finally {
-    await pool?.end();
-    database?.close();
-  }
-}, 60000);
+}
+beforeNativeDatabase(setup, {
+  setupTimeout: 180000,
+  cleanupTimeout: 60000,
+  close: [() => f?.close(), () => pool?.end()],
+});
 
 test('consuming an approved operator opening for a third-party client issues the automated account session and records its consent for exactly the approved scopes', async () => {
   const subject = await automated();

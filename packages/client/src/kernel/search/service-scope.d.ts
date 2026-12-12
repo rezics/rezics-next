@@ -22,7 +22,7 @@ export type BoundScopeRuntime = ScopeRuntime & {
  */
 export declare function registerSearchScopeRuntime(service: SearchService, runtime: BoundScopeRuntime): void;
 /** Only the constructor's installed public runtime can admit a complete Zone window. */
-export declare function readCompleteBookWindow(service: SearchService, options: LeafOptions, releaseDigest: string, pageSize: number, allowance: WorkAllowance): Promise<CompleteBookWindow>;
+export declare function readCompleteBookWindow(service: SearchService, options: LeafOptions, releaseDigest: string, pageSize: number, allowance: WorkAllowance, type?: 'schema:Book' | 'bf:Instance'): Promise<CompleteBookWindow>;
 /**
  * Reuse the constructor's runtime and the caller's actual reader context. Runtime ownership
  * permits admission, not native readiness; the Source owns capability checks during preparation.

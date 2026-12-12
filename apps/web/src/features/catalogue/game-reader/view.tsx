@@ -29,6 +29,7 @@ import { action, linkClass } from './reading/controls';
 import { WorkReleaseComparison } from './reading/comparison';
 import { GameFact, GameEvidence } from './reading/evidence';
 import { useEditionWindow } from './reading/window';
+import { GameExternalLinks } from './reading/external';
 import { useReaderFocus } from './reading/focus';
 import { EditionInspection, type EditionSelection } from './reading/edition';
 import { RetiredReading, SafeNavigation } from './reading/recovery';
@@ -472,7 +473,7 @@ function GameWindow({
                       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
                         {destination && (
                           <Link
-                            className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
+                            className="inline-flex ui-touch-target min-h-9 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
                             href={subjectUrlForView(destination, 'release')}
                           >
                             {m.game_reader_release_detail({}, o)}
@@ -484,7 +485,7 @@ function GameWindow({
                           size="sm"
                           aria-expanded={!!inspection}
                           aria-controls={inspection ? inspectionId : undefined}
-                          className={cn(action, 'min-h-11 md:pointer-fine:min-h-8')}
+                          className="ui-control-sm justify-start text-start"
                           onClick={(event) => {
                             if (!current()) return;
                             setSelected(
@@ -552,27 +553,44 @@ function GameWindow({
       </details>
     </div>
   ) : null;
+  const header = lead ? (
+    <GameLeadMediaContext value={page?.admitted ? media : null}>
+      <GameLeadContext
+        value={
+          page?.admitted ? (
+            <GameLeadFactRows
+              page={page}
+              locale={locale}
+              spoiler={spoiler}
+              link={Link}
+              destinations={destinations}
+            />
+          ) : null
+        }
+      >
+        {lead}
+      </GameLeadContext>
+    </GameLeadMediaContext>
+  ) : null;
   return (
     <div className="min-w-0 space-y-6" aria-busy={busy}>
-      {lead ? (
-        <GameLeadMediaContext value={page?.admitted ? media : null}>
-          <GameLeadContext
-            value={
-              page?.admitted ? (
-                <GameLeadFactRows
-                  page={page}
-                  locale={locale}
-                  spoiler={spoiler}
-                  link={Link}
-                  destinations={destinations}
-                />
-              ) : null
-            }
-          >
-            {lead}
-          </GameLeadContext>
-        </GameLeadMediaContext>
-      ) : null}
+      {page?.admitted &&
+      page.destinationFields?.length &&
+      !page.public.account &&
+      page.public.subject.id === id &&
+      page.public.subject.context === context &&
+      page.public.subject.type === type ? (
+        <GameExternalLinks
+          subject={page.public.subject}
+          fields={page.destinationFields}
+          locale={locale}
+          current={current}
+        >
+          {header}
+        </GameExternalLinks>
+      ) : (
+        header
+      )}
       <div
         className={cn(
           'min-w-0 space-y-6',

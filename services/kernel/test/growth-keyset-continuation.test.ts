@@ -81,8 +81,9 @@ async function prove(state: 'deep' | 'empty', axis: 'selected history' | 'unrela
   const unrelated = population('keyset-unrelated', partition + 1, (ordinal) => ordinal + 1);
   const tailKey = (ordinal: number) => 0xf0000000 + ordinal;
   const tail = population('keyset-tail', partition, tailKey);
-  await seed(db, history, { from: 0, to: unit });
-  await seed(db, unrelated, { from: 0, to: unit });
+  // The tail seed settles all three populations before the initial cursor walk.
+  await seed(db, history, { from: 0, to: unit }, { maintenance: false });
+  await seed(db, unrelated, { from: 0, to: unit }, { maintenance: false });
   await seed(db, tail, { from: 0, to: 5 });
 
   // Walk real pages to obtain the continuation; no offset or hand-built after-key enters the paginator.

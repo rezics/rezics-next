@@ -227,11 +227,11 @@ export function GrantReview({
           endsAt={nativeDate(endsAt)}
         />
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
-        <Button type="button" variant="outline" onClick={onBack}>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+        <Button className="ui-control" type="button" variant="outline" onClick={onBack}>
           {m.access_review_edit()}
         </Button>
-        <Button type="button" onClick={onConfirm}>
+        <Button className="ui-control" type="button" onClick={onConfirm}>
           {m.access_review_confirm()}
         </Button>
       </div>

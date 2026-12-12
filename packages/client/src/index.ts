@@ -1,3 +1,4 @@
+import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
@@ -32,6 +33,19 @@ import type {
   ViewerPersonalActionsPage,
 } from './kernel/library/contract/index.ts';
 
+export {
+  PRIVATE_FILE_CHUNK_BYTES,
+  PrivateFileError,
+  beginPrivateFile,
+  completePrivateFile,
+  deletePrivateFile,
+  downloadPrivateFileChunk,
+  listPrivateFiles,
+  uploadPrivateFileChunk,
+  type PrivateFileInput,
+  type PrivateFileSnapshot,
+  type PrivateFileList,
+} from './private-files.ts';
 export type {
   ContributionAttribution,
   DeletedContributionAttribution,
@@ -111,13 +125,36 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { isLauncherPreferences, type LauncherPreferences } from './kernel/access/launcher-preferences.ts';
 export {
-  LauncherPreferenceError,
-  readLauncherPreferences,
-  writeLauncherPreferences,
-  type LauncherPreferenceSnapshot,
-} from './launcher-preferences.ts';
+  applicationDataLimits,
+  isApplicationDataKey,
+  isApplicationDataValue,
+  isLauncherPreferences,
+  type ApplicationDataKey,
+  type ApplicationDataKind,
+  type ApplicationDataPage,
+  type ApplicationDataRecord,
+  type ApplicationDataValues,
+  type LauncherPreferences,
+} from './kernel/application-data/contract.ts';
+export {
+  gameSaveLimits,
+  isGameSaveKey,
+  isGameSaveValue,
+  type GameSaveReceipt,
+  type GameSaveRecord,
+  type GameSaveValue,
+} from './kernel/application-data/game-saves.ts';
+export {
+  ApplicationDataError,
+  clearApplicationData,
+  exportApplicationData,
+  listApplicationData,
+  readApplicationData,
+  readGameSave,
+  writeApplicationData,
+  writeGameSave,
+} from './application-data.ts';
 export type {
   PersonalEntry,
   PersonalEntryAnnotationWrite,
@@ -339,6 +376,8 @@ type ClientApp = Elysia<
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
       ? Omit<
           Routes,
+          | 'copies'
+          | 'launcher'
           | 'subjects'
           | 'zones'
           | 'definitions'
@@ -349,6 +388,8 @@ type ClientApp = Elysia<
           | 'paymentMethods'
           | 'realms'
         > & {
+          copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
+          launcher: LauncherRegistryRoutes<Routes['launcher']>;
           subjects: SubjectRoutes;
           realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;
@@ -417,6 +458,7 @@ export type SourceClassificationClearResult = MethodResult<ClassificationMethod<
 export type KernelClient = GeneratedKernelClient;
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
+  CopyPlatformFields,
   CopyConditionChoice,
   CopyConditionDisplay,
   CopyConditionEditing,

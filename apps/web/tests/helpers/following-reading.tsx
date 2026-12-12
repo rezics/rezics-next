@@ -1,3 +1,4 @@
+import { installDomGlobals } from '../support/dom-globals.ts';
 import { mock } from 'bun:test';
 import { act, useState } from 'react';
 import * as start from '../../.storybook/react-start';
@@ -62,9 +63,7 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
     globals[name] = Reflect.get(window, name);
   for (const name of ['scrollTo', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[name] = Reflect.get(window, name).bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
@@ -177,10 +176,7 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
       overwriteGetLocale(getLocale);
       host.remove();
       await window.happyDOM.close();
-      for (const [key, value] of previous) {
-        if (value) Object.defineProperty(globalThis, key, value);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       mock.restore();
     },
   };

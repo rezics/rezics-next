@@ -41,11 +41,18 @@ async function ok<T>(reply: Reply<T>): Promise<T> {
 }
 async function problem(
   reply: Reply<unknown>,
-  code: 'not_found' | 'invalid_cursor' | 'invalid_request' | 'forbidden' | 'idempotency_conflict',
+  code:
+    | 'not_found'
+    | 'partition_unavailable'
+    | 'invalid_cursor'
+    | 'invalid_request'
+    | 'forbidden'
+    | 'idempotency_conflict',
   write = code === 'forbidden' || code === 'idempotency_conflict',
 ) {
   const status = {
     not_found: 404,
+    partition_unavailable: 503,
     invalid_cursor: 400,
     invalid_request: 400,
     forbidden: 403,
@@ -59,7 +66,7 @@ async function problem(
     type: `https://rezics.com/problems/${code}`,
     code,
     status,
-    retryable: false,
+    retryable: code === 'partition_unavailable',
     effect_status: write ? 'not_applied' : 'not_applicable',
   });
   expect(typeof body.request_id).toBe('string');
@@ -231,19 +238,32 @@ test('nested replies cannot bypass protected or taken down containing post chain
   for (const persona of ['anonymous', 'unrelated'] as const) await hidden(persona, reply);
 });
 
-test('removed or unavailable container evidence fails closed despite stale visible candidates', async () => {
-  for (const failure of ['removed', 'unavailable'] as const) {
+test('missing discussion policy conceals a stale listing even when the Realm is public', async () => {
+  const { place, thread } = await fixture('missing-policy-evidence');
+  expect((await listed('anonymous', place)).items.map((item) => item.id)).toEqual([thread.id]);
+  await d().projection('pause');
+  const before = await d().observe(thread);
+  await d().dropDiscussionPolicy(place, thread.id);
+  expect(await ok(await d().readPlace('anonymous', place.realmId))).toEqual({ realmId: place.realmId });
+  const page = await d().list('anonymous', place, { limit: 10 });
+  await problem(page, 'not_found');
+  expect(await wire(page)).not.toContain(thread.revision.body!);
+  expect(await d().observe(thread)).toEqual(before);
+});
+
+test('removed Realms and moved partitions fail closed despite stale visible candidates', async () => {
+  for (const failure of ['removed', 'moved'] as const) {
     const { place, thread } = await fixture(`evidence-${failure}`);
     await d().projection('pause');
     if (failure === 'removed') await d().changePlace(place, 'removal');
     else await d().movePlacePartition(place);
     const read = await d().read('anonymous', thread);
-    expect([404, 503]).toContain(read.response.status);
-    expect(await wire(read)).not.toContain(thread.revision.body!);
     const page = await d().list('anonymous', place, { limit: 10 });
-    expect(await wire(page)).not.toContain(thread.revision.body!);
-    if (page.response.ok) expect((await ok(page)).items).toEqual([]);
-    else expect([404, 503]).toContain(page.response.status);
+    for (const result of [read, page]) {
+      await problem(result, failure === 'removed' ? 'not_found' : 'partition_unavailable');
+      if (failure === 'moved') expect(result.response.headers.get('retry-after')).toBeTruthy();
+      expect(await wire(result)).not.toContain(thread.revision.body!);
+    }
   }
 });
 

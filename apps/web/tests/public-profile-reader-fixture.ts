@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { mock } from 'bun:test';
 import type { Window } from 'happy-dom';
 import { act } from 'react';
@@ -78,7 +79,7 @@ mock.module('../src/kernel/client', () => ({
 export function installWindow(window: Window) {
   // This DOM has no image decoder. Keep images pending instead of treating its zero natural width as a failure.
   Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
-  const values = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     // The story server adapter wraps Request to preserve cookies on copies.
     Request: globalThis.Request,
@@ -98,19 +99,13 @@ export function installWindow(window: Window) {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(values).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(values))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const releaseRequests = start.prepareStoryServerRequests();
   nativeReads.length = 0;
   return () => {
     releaseRequests();
     preparedReader = null;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   };
 }
 

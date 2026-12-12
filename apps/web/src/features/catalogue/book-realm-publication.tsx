@@ -183,7 +183,6 @@ function BookRealmPublicationVisit({
           </label>
           <Input
             id={formId}
-            className="min-h-11"
             placeholder="/realms/by-address/…"
             value={text}
             maxLength={2048}
@@ -208,7 +207,7 @@ function BookRealmPublicationVisit({
         <Button
           type="submit"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           disabled={!signedIn || uncertain || !!lookup}
         >
           {m.realm_publication_read()}
@@ -225,7 +224,7 @@ function BookRealmPublicationVisit({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  className="ui-control"
                   disabled={!signedIn || uncertain || !!lookup}
                   onClick={() => reopen(previous)}
                 >

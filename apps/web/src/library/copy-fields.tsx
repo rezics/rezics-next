@@ -17,6 +17,9 @@ import {
 import type { CopyConditionDisplay, CopyConditionEditing } from '@rezics/client';
 
 export type CopyDraft = {
+  platformId: string;
+  externalItemId: string;
+  platformAccount: string;
   status: string;
   location: string;
   source: string;
@@ -75,7 +78,7 @@ export function CopyValidationSummary({
             <Button
               variant="link"
               size="sm"
-              className="h-auto min-h-6 max-w-full justify-start px-0 whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control-sm justify-start px-0"
               nativeButton={false}
               render={
                 <a
@@ -199,7 +202,7 @@ export function CopyOptionalFields({
         type="button"
         variant="link"
         size="sm"
-        className="h-auto min-h-6 max-w-full justify-start px-0 text-left whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control-sm justify-start px-0 text-left"
         aria-controls={`${prefix}-optional`}
         aria-expanded={expanded}
         onClick={() => onExpandedChange(!expanded)}
@@ -280,11 +283,7 @@ export function CopyConditionFields({
   onChange: <K extends keyof CopyDraft>(field: K, value: CopyDraft[K]) => void;
 }) {
   const supported = editing?.state === 'supported';
-  if (
-    !supported &&
-    (!media || media.state === 'not_recorded') &&
-    (!packaging || packaging.state === 'not_recorded')
-  )
+  if (!supported && (!media || media.state === 'not_recorded') && (!packaging || packaging.state === 'not_recorded'))
     return null;
   const choices =
     supported && editing.choices.length

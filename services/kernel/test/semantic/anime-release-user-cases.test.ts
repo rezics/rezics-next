@@ -4,6 +4,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { HttpResponse, Statement, StatementInput, Subject } from '../../../../specs/semantic-driver.ts';
 import {
   compiledProfile,
+  copyOnlyTypes,
   launchProfiles,
   legacyProfile,
   libraryProfile,
@@ -95,7 +96,7 @@ async function members(id: string, persona: DiscoveryPersona = 'anonymous') {
 
 // The expected 201 is deliberate: an absent bundled type answering 422 is a native red,
 // not a successful unsupported-feature control. No replacement release or fixture database.
-test('anime release is a distinct publicly readable catalogue subject with work and anthology relations and no library profile', async () => {
+test('anime release is a distinct publicly readable catalogue subject with work and anthology relations and private copies', async () => {
   const single = await fixture.createSubject(releaseType, 'Identified bilingual publication');
   const definition = fixture.release.definition;
   expect(fixture.release.digest).toBe(bundledDigest);
@@ -107,7 +108,7 @@ test('anime release is a distinct publicly readable catalogue subject with work 
   expect(type.bases).toEqual(['schema:CreativeWork', 'schema:Thing']);
   expect(type.schemaOrgType).toBe('https://schema.org/CreativeWork');
   expect(type.mappings).toEqual([]);
-  expect(type.library).toBeUndefined();
+  expect(type.library).toEqual({ profileId: 'catalogue.copies' });
   labels(type.labels);
   for (const property of [
     'schema:exampleOfWork',
@@ -282,7 +283,10 @@ test('anime release is a distinct publicly readable catalogue subject with work 
 test('release grain preserves independent work season episode identities and existing eleven tracking profiles', async () => {
   const definition = fixture.release.definition;
   // This checks actual HTTP bundle data, not a synthetic launch profile registry.
-  const expectedProfiles = Object.fromEntries(launchProfiles.map(([, , type, id]) => [type, { profileId: id }]));
+  const expectedProfiles: Record<string, { profileId: string }> = Object.fromEntries(
+    launchProfiles.map(([, , type, id]) => [type, { profileId: id }]),
+  );
+  for (const key of copyOnlyTypes) expectedProfiles[key] = { profileId: 'catalogue.copies' };
   const actualProfiles = Object.fromEntries(
     Object.entries(definition.types)
       .filter(([, type]) => type.library !== undefined)
@@ -295,7 +299,7 @@ test('release grain preserves independent work season episode identities and exi
   }
   expect<unknown>(definition.libraryProfiles?.['legacy-fixed-v1']).toEqual(compiledProfile(legacyProfile()));
   expect(Object.keys(definition.libraryProfiles ?? {}).sort()).toEqual(
-    [...launchProfiles.map(([, , , id]) => id), 'legacy-fixed-v1'].sort(),
+    [...launchProfiles.map(([, , , id]) => id), 'catalogue.copies', 'legacy-fixed-v1'].sort(),
   );
 
   const work = await fixture.createSubject('schema:TVSeries', 'Independent work without mandatory season');
@@ -336,10 +340,11 @@ test('release grain preserves independent work season episode identities and exi
     expect(facts(read, 'schema:isPartOf')).toEqual([]);
     expect(facts(read, 'schema:version')).toEqual([]);
   }
-  expect(definition.types[releaseType]!.library).toBeUndefined();
-  // Production selector returns no descriptor at all: no entry states, sessions or holdings,
-  // including no inheritance/fallback to Movie, Book Edition, game release or legacy-fixed-v1.
-  expect(selectLibraryProfile(definition, releaseType)).toBeNull();
+  const profile = selectLibraryProfile(definition, releaseType);
+  expect(profile?.id).toBe('catalogue.copies');
+  expect(profile?.copies).toEqual(definition.libraryProfiles?.['anime.film']?.copies);
+  expect(profile?.entryStateSet).toBeUndefined();
+  expect(profile?.progress).toBeUndefined();
   expect(definition.types['bf:Instance']!.iri).toBe('http://id.loc.gov/ontologies/bibframe/Instance');
   expect(definition.types['wd:Q20631656']!.iri).toBe('http://www.wikidata.org/entity/Q20631656');
   expect(definition.types['schema:Movie']!.library?.profileId).toBe('anime.film');

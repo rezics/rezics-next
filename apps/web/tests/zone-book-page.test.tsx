@@ -844,3 +844,59 @@ test('a Books page with no eligible terms retires links and sample portals befor
     await window.happyDOM.close();
   }
 });
+
+test('the Hero count follows the exact filtered list across different page sizes, without forwarding a cursor', () => {
+  const works = list('works', 'All books');
+  const unit = { en: 'Books', 'zh-Hant': '書籍' };
+  const section = {
+    type: 'Section',
+    props: {
+      id: 'browse',
+      title: 'Browse',
+      moreRoute: 'all',
+      children: [{ ...works, props: { ...works.props, statisticLabel: unit } }],
+    },
+  };
+  const input = {
+    ...page,
+    zone: { ...page.zone, navigation: [{ route: '' }, { route: 'all' }] },
+    document: { ...page.document, content: [section] },
+  };
+  const visible = {
+    ...book,
+    summary: { id: book.id, type: book.type, types: [book.type], label: null, creativeWork: true, cover: null },
+  };
+  const hint = { section: 'browse', node: 'works', route: 'all' };
+  const exact = { count: 7, relation: 'exact' };
+  const body = { subjects: [visible], next: 'later', bookContinuation: hint, zoneStatistic: exact };
+  const statistic = (data: unknown, status = 200) =>
+    render({ ...input, reads: { r0: { status, body: data } } }).querySelector('[data-zone-statistic]');
+  const count = statistic(body)!;
+  expect(count.getAttribute('aria-label')).toBe('7 書籍');
+  expect(parseZoneVisit(count.getAttribute('href')!)).toEqual({
+    locale,
+    zoneId,
+    target: { kind: 'route', route: 'all' },
+    selection: { filters: [tag] },
+    focus: 'works',
+  });
+  const local = statistic({ ...body, bookContinuation: { ...hint, route: 'unrelated' } })!;
+  const address = new URL(local.getAttribute('href')!, 'https://example.org');
+  expect(address.pathname).toBe('/zh-Hant/zones/' + zoneId);
+  expect(address.searchParams.get('cursor')).toBeNull();
+  expect(address.hash).toBe('#works-title');
+  expect(
+    statistic({ ...body, next: null, subjects: [], zoneStatistic: { ...exact, count: 0 } })?.getAttribute('aria-label'),
+  ).toBe('0 書籍');
+  for (const zoneStatistic of [
+    undefined,
+    { ...exact, relation: 'lower_bound' },
+    { ...exact, count: -1 },
+    { ...exact, count: 0 },
+    { ...exact, count: 2.5 },
+  ])
+    expect(statistic({ ...body, zoneStatistic })).toBeNull();
+  expect(statistic({ ...body, subjects: [book] })).toBeNull();
+  expect(statistic(body, 403)).toBeNull();
+  expect(render({ ...page, reads: { r0: { status: 200, body } } }).querySelector('[data-zone-statistic]')).toBeNull();
+});

@@ -116,7 +116,7 @@ export function ProfileAvatarCrop({
       <div className="flex min-w-0 flex-wrap gap-3">
         <Button
           type="button"
-          className="h-auto max-w-full whitespace-normal break-words min-h-7"
+          className="ui-control"
           disabled={controlsDisabled}
           onClick={(event) => {
             onPendingAction(event.currentTarget);
@@ -128,7 +128,7 @@ export function ProfileAvatarCrop({
         <Button
           type="button"
           variant="outline"
-          className="h-auto max-w-full whitespace-normal break-words min-h-7"
+          className="ui-control"
           disabled={controlsDisabled}
           onClick={(event) => {
             onPendingAction(event.currentTarget);

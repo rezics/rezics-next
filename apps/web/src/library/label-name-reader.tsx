@@ -58,7 +58,7 @@ export function LabelNameReader({
             variant="link"
             aria-expanded={expanded}
             aria-controls={textId}
-            className="h-auto min-h-7 max-w-full justify-start whitespace-normal px-0 text-left [overflow-wrap:anywhere]"
+            className="ui-control justify-start px-0 text-left"
             onClick={() => setExpanded((value) => !value)}
             onBlur={() => {
               const text = textRef.current;

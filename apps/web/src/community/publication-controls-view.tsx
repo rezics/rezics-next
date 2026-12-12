@@ -432,7 +432,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
         <h3>
           <Button
             ref={opener}
-            className="h-auto min-h-7 max-w-full whitespace-normal"
+            className="ui-control"
             variant="outline"
             aria-expanded={open}
             onClick={() => {
@@ -468,7 +468,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                 {!fixedWork && (
                   <ListRowControl data-content-item-slot="actions" className="min-w-0">
                     <Button
-                      className="h-auto min-h-7 max-w-full whitespace-normal"
+                      className="ui-control"
                       variant="ghost"
                       onClick={(event) => {
                         const scope = control.scope;
@@ -551,7 +551,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                   ).map((action) => (
                     <Button
                       key={action}
-                      className="h-auto min-h-7 max-w-full whitespace-normal"
+                      className="ui-control"
                       disabled={!selected || control.locked || !admittedPublicationCommand(preparation, action)}
                       onClick={(event) => {
                         onCommand?.(event);
@@ -578,7 +578,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
           ) : null}
           {(selected || control.preparationState) && !control.busy && control.outcome?.kind !== 'conflict' ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               variant="outline"
               disabled={control.preparationState === 'loading'}
               onClick={() => void control.inspect()}
@@ -614,7 +614,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                   <p>{m.realm_publication_uncertain()}</p>
                   <ListRowControl data-content-item-slot="actions">
                     <Button
-                      className="h-auto min-h-7 max-w-full whitespace-normal"
+                      className="ui-control"
                       variant="outline"
                       onClick={(event) => {
                         onCommand?.(event);
@@ -632,7 +632,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                   <div className="space-y-2">
                     <ListRowControl data-content-item-slot="actions">
                       <Button
-                        className="h-auto min-h-7 max-w-full whitespace-normal"
+                        className="ui-control"
                         variant="outline"
                         disabled={control.preparationState === 'loading'}
                         onClick={() => {
@@ -646,7 +646,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                     {!fixedWork && (
                       <ListRowControl data-content-item-slot="actions">
                         <Button
-                          className="h-auto min-h-7 max-w-full whitespace-normal"
+                          className="ui-control"
                           variant="outline"
                           onClick={() => void refresh()}
                         >
@@ -775,7 +775,7 @@ export function ShelfContinuation({
         {failure === 'stale' || failure === 'denied' ? (
           <Button
             ref={recoveryRef}
-            className="h-auto min-h-7 max-w-full whitespace-normal"
+            className="ui-control"
             variant="outline"
             disabled={busy}
             onClick={(event) => activate(event, (intent) => load(true, intent))}
@@ -785,7 +785,7 @@ export function ShelfContinuation({
         ) : failure === 'unavailable' ? (
           <Button
             ref={recoveryRef}
-            className="h-auto min-h-7 max-w-full whitespace-normal"
+            className="ui-control"
             variant="outline"
             disabled={busy}
             onClick={(event) => activate(event, retry)}
@@ -795,7 +795,7 @@ export function ShelfContinuation({
         ) : next ? (
           <Button
             ref={recoveryRef}
-            className="h-auto min-h-7 max-w-full whitespace-normal"
+            className="ui-control"
             variant="outline"
             disabled={busy}
             onClick={(event) => activate(event, (intent) => load(undefined, intent))}

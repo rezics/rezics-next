@@ -9,7 +9,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 export const insightLink = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-11 px-0 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+  className: 'ui-control px-0',
 });
 const cell = 'border-b border-border py-3 pe-2 text-start align-top tabular-nums [overflow-wrap:anywhere]';
 export function Facts({ values }: { values: readonly (readonly [string, ReactNode])[] }) {

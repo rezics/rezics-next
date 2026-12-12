@@ -1,5 +1,9 @@
+import { searchPublicPlatforms } from './library-source-reader';
+import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
+  parseInstallSource,
+  gameAtlasLinkLimit,
   isDestinationId,
   isLauncherReleaseActivation,
   type BundledPluginId,
@@ -8,6 +12,7 @@ import {
 import { clipboard, dialog, shell, type BrowserWindow } from 'electron';
 import {
   extensionsChangedChannel,
+  rezicsDeviceChannel,
   modFolderChangedChannel,
   installedChangedChannel,
   packageInstallProgressChannel,
@@ -15,7 +20,9 @@ import {
 } from '../shared/desktop';
 import { workbenchRpc } from './workbench-rpc';
 import { libraryImportDesktop } from './library-import';
-import { createRezicsShelf, type RezicsShelfOptions } from './rezics-shelf';
+import { createRezicsDevice, type DeviceOptions } from './rezics-device';
+import { createRezicsShelf } from './rezics-shelf';
+import { protectedGameDesktop } from './protected-game';
 import { localGameDesktop } from './plugins/local-game';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
@@ -55,12 +62,12 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 }
 
 export function createDesktopRpc(
-  { core, overlay, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'importVisualNovels'>,
+  { core, overlay, tasks, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'tasks' | 'importVisualNovels'>,
   getWindow: () => BrowserWindow | null,
-  shelfOptions: RezicsShelfOptions,
+  shelfOptions: DeviceOptions,
 ) {
   const selected = new Map<Picker, string>();
-  const packageInstalls = createPackageInstallations((attemptId, progress) => {
+  const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(packageInstallProgressChannel, attemptId, progress);
   });
@@ -101,6 +108,7 @@ export function createDesktopRpc(
       executable: chosen(fields.executable, 'executable'),
       ...subject(fields),
     };
+    if (fields.installSource !== undefined) input.installSource = parseInstallSource(fields.installSource);
     if (fields.workingDirectory !== undefined) {
       input.workingDirectory = chosen(fields.workingDirectory, 'workingDirectory');
     }
@@ -111,6 +119,13 @@ export function createDesktopRpc(
     return instance;
   }
 
+  const device = createRezicsDevice(shelfOptions);
+  const shelf = createRezicsShelf(shelfOptions, () => core.listInstances(), undefined, device);
+  device.subscribe(() => {
+    void shelf.abandonRendererRequests();
+    const contents = getWindow()?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(rezicsDeviceChannel);
+  });
   const workbench = workbenchRpc(
     core.workbench,
     pick,
@@ -122,10 +137,43 @@ export function createDesktopRpc(
       const contents = getWindow()?.webContents;
       if (contents && !contents.isDestroyed()) contents.send(modFolderChangedChannel, id);
     },
+    device.authorize,
   );
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
-  const shelf = createRezicsShelf(shelfOptions, () => core.listInstances());
+  const cloud = cloudRpc({
+    core,
+    overlay,
+    tasks,
+    dataDir: shelfOptions.dataDir,
+    catalogUrl: shelfOptions.catalogUrl,
+    locale: shelfOptions.locale,
+    currentAccount: device.currentAccount,
+    authorize: device.authorize,
+    changed: publishInstalled,
+  });
+  const protectedGame = protectedGameDesktop(core, async (message, detail, accept) => {
+    const window = getWindow();
+    if (!window || window.isDestroyed() || !window.isVisible()) return false;
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      buttons: ['Cancel', accept],
+      defaultId: 0,
+      cancelId: 0,
+      message,
+      detail,
+    });
+    return response === 1 && window === getWindow() && !window.isDestroyed() && window.isVisible();
+  });
+  let platformSearch: AbortController | undefined;
   const host: HostRpcHandlers = {
+    ...protectedGame.handlers,
+    searchInstallPlatforms(text) {
+      platformSearch?.abort();
+      platformSearch = new AbortController();
+      return searchPublicPlatforms(shelfOptions, text, platformSearch.signal);
+    },
+    runCloudCommand: cloud.runCloudCommand,
+    ...device.handlers,
     ...shelf.handlers,
     ...gameImport.handlers,
     ...workbench.handlers,
@@ -155,7 +203,11 @@ export function createDesktopRpc(
       if (await shell.openPath(await core.instanceFolder(text(id))))
         throw new Error('Could not open the instance folder.');
     },
-    launch: (id) => core.launch(text(id)),
+    launch(id, mode, ...extra) {
+      if (extra.length || (mode !== undefined && mode !== 'handoff' && mode !== 'confirm'))
+        throw new Error('Invalid tracking mode.');
+      return core.launch(text(id), mode);
+    },
     stopGame: (id) => core.stopGame(text(id)),
     currentSession: () => core.currentSession(),
     openDestination(id, destination) {
@@ -164,13 +216,42 @@ export function createDesktopRpc(
     },
     openRezicsLibrary: () => core.openRezicsLibrary(),
     openGameInfo: (id) => core.openGameInfo(text(id)),
+    readGameAtlas: (id) => core.readGameAtlas(text(id)),
+    setGameAtlas: (id, version, href) =>
+      core.setGameAtlas(
+        text(id),
+        version === null ? null : reviewRevision(version, 'Atlas link'),
+        href === null ? null : text(href, gameAtlasLinkLimit),
+      ),
+    openGameAtlas: (id, version) => core.openGameAtlas(text(id), reviewRevision(version, 'Atlas link')),
+    discoverGameAtlases: (id, expected) =>
+      core.discoverGameAtlases(text(id), expected === null ? null : text(expected, 36)),
+    readTasks: async () => tasks.snapshot(),
+    cancelTask: async (id) => tasks.cancel(text(id, 36)),
+    dismissTask: async (id) => tasks.dismiss(text(id, 36)),
+    async retryTask(id) {
+      await tasks.retryRepair(text(id, 36), core.repairOpenSourceGame);
+      publishInstalled();
+    },
     listSnapshots: (id) => core.listSnapshots(text(id)),
     readSnapshotHistory: (id) => core.readSnapshotHistory(text(id)),
     lastBackupFailure: (id) => core.lastBackupFailure(text(id)),
     automaticBackupStatus: (id) => core.automaticBackupStatus(text(id)),
-    retryAutomaticBackup: (id) => core.retryAutomaticBackup(text(id)),
-    createSnapshot: (id, label, selection) =>
-      core.createSnapshot(text(id), optionalText(label, 160), saveSelection(selection)),
+    retryAutomaticBackup(id) {
+      const instanceId = text(id);
+      return tasks.run({ kind: 'backup', instanceId }, ({ commit }) => {
+        commit();
+        return core.retryAutomaticBackup(instanceId);
+      });
+    },
+    createSnapshot(id, label, selection) {
+      const instanceId = text(id);
+      const name = optionalText(label, 160);
+      const scope = saveSelection(selection);
+      return tasks.run({ kind: 'backup', instanceId }, ({ signal, commit }) =>
+        core.createSnapshot(instanceId, name, scope, signal, commit),
+      );
+    },
     setSnapshotPinned: (id, snapshot, pinned) => core.setSnapshotPinned(text(id), text(snapshot), pinnedBackup(pinned)),
     deleteSnapshot: (id, snapshot) => core.deleteSnapshot(text(id), text(snapshot)),
     async exportSnapshot(id, snapshot) {
@@ -186,13 +267,16 @@ export function createDesktopRpc(
     },
     previewRestore: (id, snapshot, choices) =>
       core.previewRestore(text(id), text(snapshot), visualNovelRestoreChoices(choices)),
-    restoreSnapshot: (id, snapshot, confirmation, review) =>
-      core.restoreSnapshot(
-        text(id),
-        text(snapshot),
-        minecraftRestoreConfirmation(confirmation),
-        saveRestoreReview(review),
-      ),
+    restoreSnapshot(id, snapshot, confirmation, review) {
+      const instanceId = text(id);
+      const snapshotId = text(snapshot);
+      const risk = minecraftRestoreConfirmation(confirmation);
+      const reviewed = saveRestoreReview(review);
+      return tasks.run({ kind: 'restore', instanceId }, ({ commit }) => {
+        commit();
+        return core.restoreSnapshot(instanceId, snapshotId, risk, reviewed);
+      });
+    },
     listPackages(kind, query, cursor) {
       return core.listPackages(catalogKind(kind), optionalText(query, 120), optionalText(cursor, 4096));
     },
@@ -229,17 +313,24 @@ export function createDesktopRpc(
       if (instance) publishInstalled();
       return instance;
     },
-    repairOpenSourceGame: (id) => core.repairOpenSourceGame(text(id)),
+    repairOpenSourceGame(id) {
+      const instanceId = text(id);
+      return tasks.run({ kind: 'game-repair', instanceId }, ({ signal, commit }) =>
+        core.repairOpenSourceGame(instanceId, signal, commit),
+      );
+    },
     listInstalled: (id) => core.listInstalled(optionalText(id)),
     previewCatalogInstall: (ref, id) => core.previewCatalogInstall(releaseReference(record(ref)), optionalText(id)),
-    installReviewedCatalogPackage: (ref, revision, attempt, id) =>
-      packageInstalls.run(text(attempt, 64), (control) =>
-        core.installReviewedCatalogPackage(
-          releaseReference(record(ref)),
-          { revision: reviewRevision(revision, 'package installation'), ...control },
-          optionalText(id),
-        ),
-      ),
+    installReviewedCatalogPackage(ref, revision, attempt, id) {
+      const instanceId = optionalText(id);
+      const target = releaseReference(record(ref));
+      const reviewed = reviewRevision(revision, 'package installation');
+      return packageInstalls.run(
+        text(attempt, 64),
+        (control) => core.installReviewedCatalogPackage(target, { revision: reviewed, ...control }, instanceId),
+        instanceId,
+      );
+    },
     cancelPackageInstall: async (attempt) => packageInstalls.cancel(text(attempt, 64)),
     listOverlayExtensions: () => core.listOverlayExtensions(),
     reorderOverlayExtensions: (ids, revision) =>
@@ -294,10 +385,17 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      protectedGame.abandon();
+      platformSearch?.abort();
       workbench.abandon();
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
-      return Promise.all([packageInstalls.abandon(), shelf.abandonRendererRequests()]).then(() => undefined);
+      return Promise.all([
+        cloud.abandonRendererRequests(),
+        packageInstalls.abandon(),
+        shelf.abandonRendererRequests(),
+        device.abandonRendererRequests(),
+      ]).then(() => undefined);
     },
   };
 }

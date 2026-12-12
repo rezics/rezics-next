@@ -214,7 +214,7 @@ export function CommunityRules({ rules }: { rules?: CommunityPresentation['rules
           <DocumentBody document={rules.value.body} locale={getLocale()} className="text-sm" />
           <a
             href={exactRevisionHref(rules.value, getLocale())}
-            className="inline-flex min-h-11 max-w-full items-center rounded-sm text-start text-sm whitespace-normal text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+            className="inline-flex ui-control max-w-full items-center rounded-sm text-start text-sm whitespace-normal text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {m.board_community_rules_revision()}
           </a>

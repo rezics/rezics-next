@@ -51,6 +51,12 @@ function fixture(): ComponentProps<typeof WorkbenchGame>['api'] {
     onExtensionsChanged: () => () => {},
     onModFolderChanged: () => () => {},
     runWorkbenchCommand: async () => '',
+    previewProviderSave: async () => {
+      throw new Error('Unexpected save preview.');
+    },
+    applyProviderSave: async () => {
+      throw new Error('Unexpected save change.');
+    },
     readWorkbenchMods: async () => files,
     chooseWorkbenchMod: async () => review,
     applyWorkbenchMods: async () => review,
@@ -127,4 +133,38 @@ test('a pending rescan preserves results and a conflict blocks restore without h
     expect(button('Apply changes')).toBeUndefined();
     expect(button('Rescan mods')?.disabled).toBe(false);
     expect(button('Disable clouds.pak')?.disabled).toBe(false);
+  }));
+
+test('a game provider alone offers save review, cancellation and explicit application', () =>
+  withDesktop(async ({ root, text, click }) => {
+    const { WorkbenchGame, hasGameContributions } = await import('./workbench-game');
+    const target = {
+      id: 'example.orchard/dawn',
+      extension: 'example.orchard',
+      title: 'Dawn',
+      executable: 'Game.exe',
+      evidence: ['Data/Dawn.dat'],
+      saveDirectories: ['Player/Dawn'],
+    };
+    const gameOnly = { ...context, games: [target], loaders: [] };
+    expect(hasGameContributions(gameOnly)).toBe(true);
+    const selection = { instanceId: instance.id, game: target.id, directory: 'Player/Dawn' };
+    const value = { ...selection, current: '/old', proposed: '/new/Player/Dawn', revision: 'reviewed' };
+    const previewProviderSave = mock(async (_request: unknown) => value);
+    const applyProviderSave = mock(async (_revision: string) => value);
+    const api = { ...fixture(), previewProviderSave, applyProviderSave };
+    await act(async () =>
+      root.render(<WorkbenchGame api={api} instance={instance} running={false} context={gameOnly} />),
+    );
+    expect(text()).toContain('Data/Dawn.dat');
+    await click('Review folder');
+    expect(previewProviderSave).toHaveBeenCalledWith(selection);
+    expect(text()).toContain('/old');
+    expect(text()).toContain('/new/Player/Dawn');
+    await click('Cancel');
+    expect(applyProviderSave).not.toHaveBeenCalled();
+    await click('Review folder');
+    await click('Use save folder');
+    expect(applyProviderSave).toHaveBeenCalledWith('reviewed');
+    expect(text()).toContain('Now using');
   }));

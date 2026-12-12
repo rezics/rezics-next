@@ -13,6 +13,7 @@ import {
 import { fromPlainText, normalizeDocument, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import { RichTextEditor } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
+import { openFullReplyEditor } from '../threads/reply-editor-interaction';
 import { InlinePostEditor, PostComposer } from '../../../threads/composer';
 import {
   WritingInspectionControls,
@@ -251,6 +252,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const inspect: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   const view = within(canvasElement);
+  if (args.caller === 'reply' && args.scenario === 'empty') await openFullReplyEditor(view);
   if (args.caller === 'new-thread')
     await userEvent.type(
       await view.findByRole('textbox', { name: m.thread_title_label() }),

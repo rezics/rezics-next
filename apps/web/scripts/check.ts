@@ -46,13 +46,13 @@ import {
   readWebTestSelectionContext,
   resolveWebTestSelection,
   testSelectorArgumentIndices,
+  webCheckArguments,
+  webLaneArguments,
   webTestSelectionContextEnvironment,
   writeWebTestSelectionContext,
   type WebTestSelection,
   type WebTestSelectionContext,
 } from './selection.ts';
-
-export { ensureLocalWorkerVars };
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(app, '../..');
@@ -143,6 +143,7 @@ async function runWebFiles(options: WebTestLanesOptions, sharedBrowser: boolean)
   const browserConcurrency = concurrency('WEB_BROWSER_CHECK_CONCURRENCY', 6, sourceEnvironment);
   const unitConcurrency = concurrency('WEB_UNIT_CHECK_CONCURRENCY', 10, sourceEnvironment);
   const stackConcurrency = sourceEnvironment.REZICS_STACK_SLOT === undefined ? browserConcurrency : 1;
+  const testArguments = webLaneArguments(options.testArgs ?? []);
   const { browserFiles, unitFiles } = splitWebTests(options.files, directory);
   // A worker's report must not publish another lane's old durations over fresh measurements.
   const measured = readTimings(timingsFile) ?? {};
@@ -172,12 +173,6 @@ async function runWebFiles(options: WebTestLanesOptions, sharedBrowser: boolean)
         const invocation = browserFiles.includes(file) ? ['bun', ...wrapper, 'bun', 'test'] : ['bun', 'test'];
         recordRunMarker(env.WEB_CHECK_EVENTS, 'start', file);
         try {
-          const testArguments = (options.testArgs ?? []).filter((argument, index, all) => {
-            if (argument === '--reporter' || argument === '--reporter-outfile') return false;
-            if (argument.startsWith('--reporter=') || argument.startsWith('--reporter-outfile=')) return false;
-            if (all[index - 1] === '--reporter' || all[index - 1] === '--reporter-outfile') return false;
-            return argument !== '--dots' && argument !== '--only-failures';
-          });
           const argv = [...invocation, ...testCommand(file, report, undefined, testArguments).slice(1)];
           const attempt = {
             argv,
@@ -443,7 +438,7 @@ export function browserWorkerRequest(
   const checkArgs = separator < 0 ? args : args.slice(0, separator);
   const testArgs = separator < 0 ? [] : args.slice(separator + 1);
   if (!checkArgs.includes('--browser') && checkArgs[0] !== '--shared-browser') return null;
-  const testScript = testScriptArgument(checkArgs);
+  const { testScript } = webCheckArguments(checkArgs);
   const reportAt = checkArgs.indexOf('--report');
   const report = reportAt >= 0 ? checkArgs[reportAt + 1] : undefined;
   if (!report || report.startsWith('--')) throw new Error('--browser needs --report <directory>');
@@ -655,27 +650,6 @@ export type WebNativeHostExecution = {
   selection?: WebTestSelectionContext;
 };
 
-function selectionTestArguments(selection: WebTestSelectionContext | undefined): string[] {
-  if (!selection) return [];
-  const argv = selection.normalizedArgv;
-  const separator = argv.indexOf('--');
-  const checkArgs = separator < 0 ? argv : argv.slice(0, separator);
-  const selectors = new Set(testSelectorArgumentIndices(checkArgs, 'web-check'));
-  const arguments_: string[] = [];
-  for (let index = 0; index < checkArgs.length; index += 1) {
-    if (selectors.has(index)) continue;
-    const argument = checkArgs[index]!;
-    if (argument === '--test-command') {
-      index += 1;
-      continue;
-    }
-    if (argument === '--skip-format' || argument === '--tests-only' || argument === '--host') continue;
-    arguments_.push(argument);
-  }
-  if (separator >= 0) arguments_.push('--', ...argv.slice(separator + 1));
-  return arguments_;
-}
-
 function bunTestFilesCommand(files: string[], testArgs: string[]): string[] {
   const separator = testArgs.indexOf('--');
   const bunArgs = separator < 0 ? testArgs : testArgs.slice(0, separator);
@@ -702,7 +676,7 @@ export async function runWebHostTests(
   const directory = runtime.directory ?? app;
   const selectedFiles = selection?.selectedFiles ?? [];
   const files = selectedFiles.length ? selectedFiles.slice() : discoverWebHostFiles(directory);
-  const testArguments = selectionTestArguments(selection);
+  const testArguments = selection ? webCheckArguments(selection.normalizedArgv).testArguments : [];
   const authFile = 'tests/auth-binding.host.test.ts';
   const nativeFiles = files.filter((file) => file !== authFile);
   const failures: string[] = [];
@@ -760,9 +734,14 @@ export type WebCheckRuntime = {
   invocationDirectory?: string;
 };
 
+async function prepareGeneratedInputs(env: NodeJS.ProcessEnv): Promise<void> {
+  const code = await ensureMessagesReady(app, env);
+  if (code !== 0) throw new Error(`Paraglide generation failed with status ${code}`);
+  await runCommand('route generation', 'bun', ['run', 'generate:routes', '--reuse'], env);
+}
+
 async function prepare(env: NodeJS.ProcessEnv): Promise<void> {
-  await runCommand('generate', 'bun', ['run', 'generate'], env);
-  await runCommand('route generation', 'bun', ['run', 'generate:routes'], env);
+  await prepareGeneratedInputs(env);
   await runCommand('dependency optimization', 'bun', ['x', 'vite', 'optimize', '--config', 'vite.config.ts'], env);
 }
 
@@ -791,9 +770,7 @@ async function runWebReleaseCheck(env: NodeJS.ProcessEnv): Promise<void> {
   const browserFile = releaseUnitFiles.find((file) => isBrowserTest(file, app));
   if (browserFile) throw new Error(`Web release unit selection requires a browser-free test: ${browserFile}`);
   await runCommand('format', 'oxfmt', ['--check', '.', '!src/kernel/recorded/*.json'], env);
-  const code = await ensureMessagesReady(app, env);
-  if (code !== 0) throw new Error(`Paraglide generation failed with status ${code}`);
-  await runCommand('route generation', 'bun', ['run', 'generate:routes', '--reuse'], env);
+  await prepareGeneratedInputs(env);
   await runWebSelectedChecks([
     () => runWebTypecheck(env),
     () => runTests(releaseUnitFiles, env, 'bun run test'),
@@ -843,14 +820,6 @@ async function withPrebuiltWebBundle(
   } finally {
     rmSync(output, { recursive: true, force: true });
   }
-}
-
-function testScriptArgument(args: string[]): string {
-  const index = args.indexOf('--test-command');
-  const command = index < 0 ? 'bun run test' : args[index + 1];
-  if (command !== 'bun run test')
-    throw new Error('Usage: bun scripts/check.ts [--stories] --test-command "bun run test"');
-  return command;
 }
 
 async function runTests(
@@ -930,15 +899,16 @@ export async function main(args: string[], runtime: WebCheckRuntime = {}): Promi
   if (routedSelection && !inheritedSelection)
     throw new Error('--routed-selection requires the placed Web test selection context');
   const currentArgs = routedSelection ? inheritedSelection!.normalizedArgv.slice() : args.slice();
+  const { flags, testArguments, testScript } = webCheckArguments(currentArgs);
   const release = currentArgs[0] === '--release';
   if (release && currentArgs.length !== 1) throw new Error('Usage: bun run check:release');
   const isSpecialRoute =
     release ||
     currentArgs[0] === '--personal-host' ||
     currentArgs[0] === '--auth-binding-host' ||
-    currentArgs.includes('--browser') ||
-    currentArgs.includes('--stories') ||
-    currentArgs.includes('--prepare-only');
+    flags.has('--browser') ||
+    flags.has('--stories') ||
+    flags.has('--prepare-only');
   const selection: WebTestSelection | undefined = isSpecialRoute
     ? undefined
     : inheritedSelection
@@ -950,14 +920,17 @@ export async function main(args: string[], runtime: WebCheckRuntime = {}): Promi
           source: 'apps/web/scripts/check.ts',
           commandKind: 'web-check',
         });
+  if (flags.has('--tests-only') && !selection?.selectedFiles.length)
+    throw new Error('Web tests-only mode requires explicit test files');
   const routeEnvironment = selection ? writeWebTestSelectionContext(selection) : process.env;
   const routeCommand = selection ? ['--routed-selection'] : currentArgs;
-  const workerReport = browserWorkerRequest(currentArgs)?.report;
+  const worker = flags.has('--browser') ? browserWorkerRequest(currentArgs) : null;
+  const workerReport = worker?.report;
   // Match the execution branches below: host-only modes never enter the timing lanes.
   const hostOnly = ['--personal-host', '--auth-binding-host', '--host'].includes(currentArgs[0] ?? '');
   const returned = hostOnly
     ? []
-    : currentArgs.includes('--prepare-only')
+    : flags.has('--prepare-only')
       ? ['apps/web/.dev.vars']
       : workerReport
         ? [workspacePath(root, workerReport)]
@@ -1007,12 +980,11 @@ export async function main(args: string[], runtime: WebCheckRuntime = {}): Promi
     await runWebHostTests(process.env, runtime.hostTests, selection);
     return;
   }
-  if (currentArgs.includes('--prepare-only')) {
+  if (flags.has('--prepare-only')) {
     ensureLocalWorkerVars();
     await prepare(process.env);
     return;
   }
-  const worker = browserWorkerRequest(currentArgs);
   if (worker) {
     await prepare(process.env);
     const code = await runBrowserWorker(worker);
@@ -1025,18 +997,20 @@ export async function main(args: string[], runtime: WebCheckRuntime = {}): Promi
   }
 
   const env = process.env;
-  const testScript = testScriptArgument(currentArgs);
-  const testArgs = selectionTestArguments(selection);
-  if (currentArgs.includes('--stories')) {
+  const testArgs = selection ? testArguments : [];
+  if (flags.has('--stories')) {
     await runTests(['tests/page-stories.test.ts'], env, testScript, testArgs);
     return;
   }
 
-  if (!currentArgs.includes('--skip-format'))
+  if (!flags.has('--tests-only') && !flags.has('--skip-format'))
     await runCommand('format', 'oxfmt', ['--check', '.', '!src/kernel/recorded/*.json'], env);
-  await prepare(env);
-
   const requestedFiles = selection?.selectedFiles ?? [];
+  const unitOnly =
+    flags.has('--tests-only') && requestedFiles.every((file) => !isWebHostTestFile(file) && !isBrowserTest(file, app));
+  if (unitOnly) await prepareGeneratedInputs(env);
+  else await prepare(env);
+
   const files =
     requestedFiles.length > 0
       ? requestedFiles

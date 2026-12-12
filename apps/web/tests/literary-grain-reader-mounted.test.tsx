@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -24,9 +25,7 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     'ResizeObserver',
   ])
     globals[key] = Reflect.get(window, key);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { LiteraryReaderEntry } = await import('../src/features/catalogue/literary-reader/entry');
@@ -35,7 +34,8 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
-  let input: ReturnType<typeof literaryGrainExample> & { reader?: Reader } = literaryGrainExample();
+  let input: ReturnType<typeof literaryGrainExample> & { reader?: Reader; compactContents?: boolean } =
+    literaryGrainExample();
   const occurrence = structuredClone(literaryGrainRow(input.windows[0]!.rows[0]));
   occurrence.statement = occurrence.assertion.id = 'later-occurrence';
   const spoiler = {
@@ -94,6 +94,32 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     input = { ...input, locale: 'en' };
     await render();
     expect(host.querySelector('[data-slot="literary-window"]')).toBeNull();
+    // Identical member titles retain separate assertions, destinations and controls across the fold.
+    input = { ...literaryGrainExample(), compactContents: true };
+    const members = input.windows[0]!;
+    const first = literaryGrainRow(members.rows[0]);
+    members.rows = Array.from({ length: 10 }, (_, index) => {
+      const other = structuredClone(first);
+      other.statement = other.assertion.id = `other-member-${index}`;
+      return other;
+    });
+    await render();
+    const volumeRows = () => host.querySelectorAll('[data-slot="volume-contents"]');
+    expect(volumeRows()).toHaveLength(8);
+    const volume = volumeRows()[0]!;
+    expect(volume.querySelector('button')?.textContent).toBe('Harbour work');
+    expect(volume.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(volume.querySelector('details')).toBeNull();
+    expect(volume.querySelector('a[data-slot="volume-cover"]')?.getAttribute('href')).toContain(literaryIds.member);
+    const disclosure = () => host.querySelector<HTMLButtonElement>('[data-slot="native-contents-disclosure"] button')!;
+    await act(async () => disclosure().click());
+    expect(volumeRows()).toHaveLength(10);
+    const last = volumeRows()[9]!.querySelector<HTMLAnchorElement>('a')!;
+    const via = new URL(new URL(last.href).searchParams.get('via')!, 'https://site.test');
+    expect(via.searchParams.get('focus')).toBe('members:other-member-9');
+    await act(async () => disclosure().click());
+    expect(volumeRows()).toHaveLength(8);
+    expect(volumeRows()[0]).toBe(volume);
     await fresh('schema:Book');
     expect(host.textContent).toContain('Supplied author');
     expect(host.textContent).not.toContain('Harbour series');
@@ -217,9 +243,6 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     await act(async () => root.unmount());
     client.clear();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

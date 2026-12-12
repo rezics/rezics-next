@@ -393,21 +393,17 @@ async function inspectReadingExamples(canvasElement: HTMLElement, layout: 'list'
     opener.scrollIntoView({ block: 'center' });
     let pointerTarget: Element = opener;
     if (touchTarget) {
-      const rect = opener.getBoundingClientRect();
+      const { left: x, top: y, width, height } = opener.getBoundingClientRect();
       const itemRect = item.getBoundingClientRect();
-      const hitbox = view.getComputedStyle(opener, '::before');
-      const width = Number.parseFloat(hitbox.width);
-      const height = Number.parseFloat(hitbox.height);
       await expect(width).toBeGreaterThanOrEqual(44);
       await expect(height).toBeGreaterThanOrEqual(44);
-      const x = rect.left + opener.clientLeft + Number.parseFloat(hitbox.left);
-      const y = rect.top + opener.clientTop + Number.parseFloat(hitbox.top);
       await expect(y).toBeGreaterThanOrEqual(itemRect.top);
       await expect(y + height).toBeLessThanOrEqual(itemRect.bottom + 1);
       for (const hitX of [x + 1, x + width / 2, x + width - 1]) {
-        for (const hitY of [y + 1, y + height / 2, y + height - 1]) {
-          await expect(doc.elementFromPoint(hitX, hitY)).toBe(opener);
-        }
+        await expect(doc.elementFromPoint(hitX, y + height / 2)).toBe(opener);
+      }
+      for (const hitY of [y + 1, y + height - 1]) {
+        await expect(doc.elementFromPoint(x + width / 2, hitY)).toBe(opener);
       }
       pointerTarget = doc.elementFromPoint(x + width / 2, y + height - 1)!;
     }

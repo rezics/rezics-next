@@ -8,7 +8,7 @@ import type { LoansPageData, LoanWriteResult } from './loans-read';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanItem = LoansPageData['items'][number];
-const loanWrap = 'h-auto min-h-11 max-w-full whitespace-normal text-center sm:min-h-9';
+const loanWrap = 'ui-control text-center';
 export const loanButton = cn(buttonVariants(), loanWrap);
 export const loanQuiet = cn(buttonVariants({ variant: 'outline' }), loanWrap);
 

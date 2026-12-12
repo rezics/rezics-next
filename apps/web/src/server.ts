@@ -471,6 +471,25 @@ async function fetchRequest(request: Request): Promise<Response> {
     );
     return refused ?? desktopBookDownloadViewer(request, sessionEnv);
   }
+  if (url.pathname === '/game-saves/connect' || url.pathname === '/api/game-saves') {
+    const limited = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `game-saves:${readLimitKey(request)}`,
+    );
+    if (limited) return limited;
+    try {
+      const { gameSaveResponse } = await import('./game-saves/bridge.server');
+      return await gameSaveResponse(
+        request,
+        env,
+        await extractLocaleFromRequestAsync(request),
+        async () => (await import('./styles.css?url')).default,
+      );
+    } catch (error) {
+      return problemResponse(error, { 'cache-control': 'private, no-store' });
+    }
+  }
   if (url.pathname.startsWith('/api/narrata/')) {
     const limited = await limitRead(request, env as typeof env & ReadRateLimitEnv, `narrata:${readLimitKey(request)}`);
     if (limited) return limited;

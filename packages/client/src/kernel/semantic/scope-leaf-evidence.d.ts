@@ -8,6 +8,8 @@ import { type ScopeWorkContext } from '../search/scope-work-context.ts';
 export { createNativeKindTypeEvidence } from './kind-type-evidence.ts';
 export type { NativeKindTypeEvidence, KindTypeEvidenceReference, KindTypeEvidenceProgress, KindTypeEvidenceAudienceInput, KindTypeEvidenceReadInput, KindTypeEvidenceReadResult, KindTypeEvidenceVerifyInput, KindTypeEvidenceVerifyResult, } from './kind-type-evidence.ts';
 export type LeafWork = Readonly<{
+    /** Optional signed-in inverse/grant probes billed to the caller's metadata allowance. */
+    authorityKeys?: number;
     keys: number;
     points: number;
     witnesses: number;

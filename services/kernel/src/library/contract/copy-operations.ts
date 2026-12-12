@@ -26,6 +26,9 @@ export type CopyMutationOperationInput = Readonly<{
   deletionId?: string | undefined;
   kind?: string | undefined;
   status?: string | undefined;
+  platformId?: string | null | undefined;
+  externalItemId?: string | null | undefined;
+  platformAccount?: string | null | undefined;
   location?: string | null | undefined;
   source?: string | null | undefined;
   acquiredOn?: string | null | undefined;
@@ -42,6 +45,7 @@ export type CopyInventoryOperationInput = Readonly<{
   subjectId: string | null;
   kind: string | null;
   status: string | null;
+  platformId?: string;
   location?: string | null;
   cursor: string | null;
 }>;

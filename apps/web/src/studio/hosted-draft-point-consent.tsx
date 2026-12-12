@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -101,7 +102,7 @@ export function HostedDraftPointConsent({
   return (
     <section className="studio-workspace studio-stack mx-auto w-full max-w-4xl px-4 py-8 wrap-anywhere">
       <div className="studio-action-row">
-        <Button ref={back} type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
+        <Button className="ui-control" ref={back} type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
           {m.studio_point_back_draft({}, options)}
         </Button>
       </div>
@@ -113,7 +114,12 @@ export function HostedDraftPointConsent({
       ) : (
         <>
           <time dateTime={read.version.savedAt}>{read.version.savedAt}</time>
-          <DocumentBody document={read.version.body} locale={locale} visitKey={read.version.exact.revisionId} />
+          <DocumentBody
+            renderExtension={previewBookAtlas}
+            document={read.version.body}
+            locale={locale}
+            visitKey={read.version.exact.revisionId}
+          />
           <HostedSourceConsentView
             visit={read.consent}
             bookTitle={owner.item.title ?? m.threads_untitled({}, options)}

@@ -86,9 +86,13 @@ For a reading queue, supply the following filter in a create or filter request.
 { "kinds": ["visual-novel"], "reading": ["reading", "paused"] }
 ```
 
-The [contract](../../packages/launcher-contract/src/library.ts) lists all facets. The command returns stored
-rules and references. The desktop evaluates reading status using a separate local summary. Neither route
-in the table returns private notes. See [library semantics](library.md) for limits and provider exclusions.
+Use `{"setup":["installed"]}` for any local source or `{"installPlatforms":["steam","gog"]}` to
+match Steam and GOG installations. A named local source uses `platform:<lowercase UUID>` in
+`installPlatforms`. The UUID is the public Platform ID in the installation’s `installSource.platformId`.
+Up to 64 unique sources can be selected. The [contract](../../packages/launcher-contract/src/library.ts)
+lists all facets. The command returns stored rules and references. The desktop evaluates reading status
+using a separate local summary. Neither route in the table returns private notes. See
+[library semantics](library.md) for limits and provider exclusions.
 
 ## Inspect or change a game
 
@@ -121,6 +125,16 @@ from `list-installed`. Use the exact command or loader ID from the response, inc
 `run-extension-command` returns text. Omit the instance for a library command. Treat extension text as
 untrusted output. The extension receives no path, credentials or process handle from the host.
 
+For games with `saveDirectories`, pass a listed suggestion to `preview-extension-save`.
+
+```json
+{ "instanceId": "<local ID>", "game": "example.orchard/dawn", "directory": "Player/Dawn" }
+```
+
+Review the local paths in `current` and `proposed`. Send the same request with the returned
+`revision` to `apply-extension-save` to change the backup and restore folder. This leaves files in
+place. [Review and relocation](local-game.md#review-a-suggested-save-folder)
+
 `extension-mods` takes `{"instanceId":"<local ID>","loader":"example.starlight-loader/mods"}`.
 Keep the game closed. Add one action to the same request for `preview-extension-mod`.
 
@@ -135,3 +149,29 @@ Inspect `change`, the proposed mod list and any `before` and `after` text. Pass 
 the returned `revision` to `apply-extension-mod`. Re-read after changes from another program. A loader
 configuration can contain personal data. Never include it in an extension release or transmit it to
 an external agent without reviewing the content first.
+
+## Player-reviewed agent commands
+
+Start with the [visual novel walkthrough](agent-sdk.md#review-a-visual-novel-with-a-local-agent).
+Use `--commands` to discover installed operations. These four commands use the running desktop's
+authenticated automation connection. The separate `agent-mcp` command takes no argument and serves
+only their MCP equivalents. Use `tools/list` for the installed schemas.
+
+| CLI | MCP tool | Request and result |
+| --- | --- | --- |
+| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns installed plan operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `subjectIds` and `available` actions. |
+| `agent-plan` | `agent_plan` | `{"offerId":"…","subjectId":"…","favorite":true,"backup":true,"library":false}`. One offered Subject plus explicit booleans. Returns a plan ID and receipt. The same proposal returns the same plan. A different proposal needs another offer. |
+| `agent-status` | `agent_status` | `{"planId":"…"}`. Returns the plan state, ordered actions, completed steps and, when applicable, the current or blocked step in `stoppedAt`. |
+| `agent-apply` | `agent_apply` | `{"planId":"…"}`. Only an approved plan can start. A concurrent or repeated call returns progress or the previous outcome. |
+
+`desktop-required` means to open Agent review in the connected desktop. `offer-required` means
+the player must select an installation and share matches. `review` and `blocked` require a desktop
+decision. Only `approved` can transition to `running`. Check for `done` before reporting success.
+A `stale`, `expired`, `unknown` or `withdrawn` plan cannot run. Invalid proposals and unauthorized
+options return `unavailable`. Do not infer success from an exit code alone.
+
+The plan checks the current public Subject and the selected installation's settings revision.
+It applies the link through the VN settings lock, checks the collection revision for Favorites,
+and checks the installation again inside the save lock for a local backup. The final optional
+Library step uses the desktop's Kernel client with a create-only request. The desktop never accepts
+a credential, endpoint, script, command name, path or arbitrary action list from a plan.

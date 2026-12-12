@@ -103,8 +103,11 @@ test('collection edits are atomic, stale writes fail and dynamic filters cannot 
     const dynamic = await api.edit({
       action: 'create',
       title: 'Favorites today',
-      filter: { favorite: true },
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown', 'platform:018943aa-abcd-4abc-9abc-0123456789ad'] },
       revision: favorites.revision,
+    });
+    expect((await store().list()).collections[1]).toMatchObject({
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown', 'platform:018943aa-abcd-4abc-9abc-0123456789ad'] },
     });
     await expect(api.edit({ ...write, id: dynamic.collections[1]!.id, revision: dynamic.revision })).rejects.toThrow(
       /dynamic/i,
@@ -128,6 +131,15 @@ test('invalid filters and damaged preferences leave installations readable and t
     const request = { action: 'create', title: 'Filter', revision: (await api.list()).revision };
     for (const filter of [
       { kinds: ['unknown'] },
+      { installPlatforms: ['steam', 'steam'] },
+      { installPlatforms: ['toString'] },
+      { installPlatforms: ['platform:not-an-id'] },
+      {
+        installPlatforms: Array.from(
+          { length: 65 },
+          (_, i) => `platform:018943aa-abcd-4abc-9abc-${String(i).padStart(12, '0')}`,
+        ),
+      },
       { loaders: ['forge', 'forge'] },
       { reading: ['finished'] },
       { reading: ['plan', 'plan'] },
@@ -158,4 +170,32 @@ test('creating a collection from a game is atomic and a stored reading filter co
     expect((await store().list()).collections).toEqual(withQueue.collections);
     expect(withQueue.collections[1]).toMatchObject({ mode: 'dynamic', filter });
     expect(await readFile(path, 'utf8')).not.toMatch(/notes|routes|workingDirectory|executable/);
+  }));
+
+test('portable import uses the reviewed revision, rejects missing members and preserves unrelated groups', () =>
+  fixture(async ({ store }) => {
+    const api = store();
+    const signal = new AbortController().signal;
+    const before = await api.list();
+    const manual = {
+      id: 'collection-018943aa-abcd-4abc-9abc-0123456789ac',
+      title: 'Story',
+      mode: 'manual',
+      members: ['game-b'],
+    } as const;
+    const item = { ...manual, members: [...manual.members] };
+    await api.importCollection(item, before.revision, signal);
+    const local = await api.list();
+    await expect(api.importCollection({ ...item, title: 'Stale' }, before.revision, signal)).rejects.toThrow('Review');
+    await expect(api.importCollection({ ...item, members: ['game-missing'] }, local.revision, signal)).rejects.toThrow(
+      'Link',
+    );
+    const dynamic = {
+      id: 'collection-018943aa-abcd-4abc-9abc-0123456789ad',
+      title: 'Local games',
+      mode: 'dynamic' as const,
+      filter: { linked: false },
+    };
+    await api.importCollection(dynamic, local.revision, signal);
+    expect((await store().list()).collections).toEqual([item, dynamic]);
   }));

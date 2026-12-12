@@ -166,10 +166,10 @@ export function useLabelDraftNavigation(options: {
                 <AlertDialogDescription>{m.library_label_draft_navigation_description()}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel ref={stayButton} onClick={() => choose(false)}>
+                <AlertDialogCancel className="ui-control" ref={stayButton} onClick={() => choose(false)}>
                   {m.library_label_draft_navigation_stay()}
                 </AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => choose(true)}>
+                <AlertDialogAction className="ui-control" variant="destructive" onClick={() => choose(true)}>
                   {m.library_label_draft_navigation_discard()}
                 </AlertDialogAction>
               </AlertDialogFooter>

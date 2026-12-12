@@ -149,7 +149,7 @@ export function Gallery({
                 lang={item.lang}
                 aria-label={item.title}
                 aria-pressed={item.id === entry.id}
-                className="grid h-11 w-6 cursor-pointer place-content-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                className="ui-touch-target grid h-11 w-6 cursor-pointer place-content-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={() => setSelected(item.id)}
               >
                 <span

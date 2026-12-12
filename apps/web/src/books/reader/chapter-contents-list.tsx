@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useId, type ReactNode, type Ref } from 'react';
+import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 export function ChapterContentsList({ children, start }: { children: ReactNode; start?: number }) {
   return (
@@ -22,6 +22,24 @@ type ChapterContentsBranch = {
   children: ReactNode;
 };
 
+export function contentsBranchKeyDown(event: KeyboardEvent<HTMLElement>, expanded: boolean, toggle: () => void) {
+  if (
+    event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.repeat ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+  )
+    return;
+  const open = event.key === (getComputedStyle(event.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+  if (open === expanded) return;
+  event.preventDefault();
+  toggle();
+}
+
 export function ChapterContentsRow({
   occurrenceId,
   chapter,
@@ -40,32 +58,16 @@ export function ChapterContentsRow({
       {branch ? (
         <>
           <Button
+            size="sm"
             ref={branch.triggerRef}
             type="button"
             variant="ghost"
-            className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 px-2 text-start font-normal whitespace-normal sm:min-h-8"
+            className="ui-control-sm w-full min-w-0 justify-start gap-2 px-2 text-start font-normal"
             aria-expanded={branch.expanded}
             aria-controls={branchId}
             disabled={branch.disabled}
             onClick={branch.toggle}
-            onKeyDown={(event) => {
-              if (
-                event.defaultPrevented ||
-                event.nativeEvent.isComposing ||
-                event.repeat ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
-              )
-                return;
-              const open =
-                event.key === (getComputedStyle(event.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
-              if (open === branch.expanded) return;
-              event.preventDefault();
-              branch.toggle();
-            }}
+            onKeyDown={(event) => contentsBranchKeyDown(event, branch.expanded, branch.toggle)}
           >
             {branch.expanded ? (
               <ChevronDown aria-hidden="true" className="size-4 shrink-0" />

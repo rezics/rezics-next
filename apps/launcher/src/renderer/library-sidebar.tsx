@@ -138,6 +138,7 @@ export function GameSidebar({
         </Button>
       </div>
       <LibraryFilters
+        instances={index.all}
         filter={filter}
         change={change}
         matches={matched.length}

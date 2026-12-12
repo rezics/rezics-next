@@ -1,4 +1,8 @@
 import {
+  installPlatforms,
+  installSourceLabel,
+  type InstallPlatform,
+  installedFrom,
   minecraftLoaderNames,
   minecraftLoaderVersion,
   type GameLibrary,
@@ -54,8 +58,34 @@ export const collator = new Intl.Collator(undefined, { numeric: true, sensitivit
 export const byName = (a: Instance, b: Instance) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id);
 export const byKind = (a: Instance, b: Instance) => collator.compare(kinds[a.kind], kinds[b.kind]) || byName(a, b);
 
+/** A filter follows a Platform ID even when two services have the same display name. */
+export function installationLabels(instances: readonly Instance[], selected: readonly InstallPlatform[] = []) {
+  const labels: Record<InstallPlatform, string> = { ...installPlatforms };
+  const custom = new Map<InstallPlatform, string>();
+  for (const game of instances) {
+    const source = game.installSource;
+    if (source?.platform !== 'custom') continue;
+    const key = installedFrom(game);
+    if (key?.startsWith('platform:') && !custom.has(key)) custom.set(key, source.title);
+  }
+  const names = new Set(Object.values(installPlatforms).map((label) => label.toLowerCase()));
+  const repeated = new Set<string>();
+  for (const label of custom.values()) {
+    const name = label.toLowerCase();
+    if (names.has(name)) repeated.add(name);
+    names.add(name);
+  }
+  for (const [key, label] of custom) {
+    labels[key] = repeated.has(label.toLowerCase()) ? `${label} · ${key.slice(9)}` : label;
+  }
+  // Keep saved rules removable even when the last matching installation was archived or relabelled.
+  for (const key of selected) labels[key] ??= key.slice(9);
+  return labels;
+}
+
 export function gameTerms(game: Instance) {
   const data = game.minecraft;
+  const platform = installedFrom(game);
   return [
     game.name,
     kinds[game.kind],
@@ -64,6 +94,10 @@ export function gameTerms(game: Instance) {
     data && minecraftLoaderVersion(data),
     game.openSource && 'Open-source game',
     game.openSource?.version,
+    platform === 'minecraft' || platform === 'rezics'
+      ? installPlatforms[platform]
+      : platform && installSourceLabel(game.installSource),
+    game.installSource?.platform === 'steam' && game.installSource.steamAppId,
   ]
     .filter(Boolean)
     .join(' ')
@@ -96,20 +130,25 @@ export function predicate(
   journals?: ReadingIndex,
 ) {
   const needle = filter.query?.normalize('NFKC').trim().toLowerCase();
-  return (game: Instance) =>
-    (!filter.kinds?.length || filter.kinds.includes(game.kind)) &&
-    (!filter.loaders?.length || (!!game.minecraft && filter.loaders.includes(game.minecraft.loader))) &&
-    (!filter.setup?.length ||
-      filter.setup.includes(game.minecraft && !game.minecraft.prepared ? 'unprepared' : 'installed')) &&
-    (!filter.history?.length || filter.history.includes(played[game.id] ? 'played' : 'unplayed')) &&
-    (!filter.reading?.length ||
-      (game.kind === 'visual-novel' &&
-        !!journals &&
-        filter.reading.includes(journals.get(game.id)?.status ?? 'plan'))) &&
-    (filter.favorite === undefined || favorites.has(game.id) === filter.favorite) &&
-    (filter.linked === undefined || !!game.subjectId === filter.linked) &&
-    (filter.openSource === undefined || !!game.openSource === filter.openSource) &&
-    (!needle || gameTerms(game).includes(needle));
+  const sources = new Set(filter.installPlatforms);
+  return (game: Instance) => {
+    const platform = installedFrom(game);
+    return (
+      (!filter.kinds?.length || filter.kinds.includes(game.kind)) &&
+      (!filter.loaders?.length || (!!game.minecraft && filter.loaders.includes(game.minecraft.loader))) &&
+      (!filter.setup?.length || filter.setup.includes(platform ? 'installed' : 'unprepared')) &&
+      (!sources.size || (!!platform && sources.has(platform))) &&
+      (!filter.history?.length || filter.history.includes(played[game.id] ? 'played' : 'unplayed')) &&
+      (!filter.reading?.length ||
+        (game.kind === 'visual-novel' &&
+          !!journals &&
+          filter.reading.includes(journals.get(game.id)?.status ?? 'plan'))) &&
+      (filter.favorite === undefined || favorites.has(game.id) === filter.favorite) &&
+      (filter.linked === undefined || !!game.subjectId === filter.linked) &&
+      (filter.openSource === undefined || !!game.openSource === filter.openSource) &&
+      (!needle || gameTerms(game).includes(needle))
+    );
+  };
 }
 
 export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {

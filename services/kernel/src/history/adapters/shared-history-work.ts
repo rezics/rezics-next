@@ -13,7 +13,11 @@ import {
 } from '../../access/shared-history-context.ts';
 import { registerZoneHistoryConsumers } from './zone-consumers.ts';
 import { registerLibraryBulkReceiptConsumer } from './composition.ts';
-import { registerFavoriteHistoryConsumers, registerWatchHistoryConsumers } from './watch-consumers.ts';
+import {
+  registerFavoriteHistoryConsumers,
+  registerPrivateFileHistoryConsumers,
+  registerWatchHistoryConsumers,
+} from './watch-consumers.ts';
 import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
 import { advanceDueSemanticLinkHistory } from './semantic-link-history-work.ts';
@@ -31,6 +35,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerLibraryBulkReceiptConsumer({ history });
     registerWatchHistoryConsumers({ history });
     registerFavoriteHistoryConsumers(history);
+    registerPrivateFileHistoryConsumers(history);
     registerCommunityPollHistoryConsumers(history);
     registerSemanticLinkHistoryConsumer(history);
     history.registerOwner({

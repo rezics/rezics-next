@@ -114,7 +114,7 @@ function CopyMenu({ title, onCopy }: { title: string; onCopy: () => void | Promi
     <Menu
       title={`${m.library_collection_actions()}: ${title}`}
       trigger={
-        <Button type="button" aria-label={`${m.library_collection_actions()}: ${title}`} variant="ghost" size="icon">
+        <Button className="ui-touch-target" type="button" aria-label={`${m.library_collection_actions()}: ${title}`} variant="ghost" size="icon">
           <EllipsisIcon aria-hidden="true" />
         </Button>
       }

@@ -211,6 +211,13 @@ watch, favorite and reading position actions. Test a guest, the question author 
 [Thread Page](../stories/community/threads/thread-page.stories.tsx), and exercise delayed order changes, paging
 and return in [Global](../stories/community/discussions/global-discussions.stories.tsx) at desktop and phone widths.
 
+## Writing a reply
+
+A reply starts with the [quick reply controls](../../../../docs/editor.md#complete-authoring). **Aa** reveals
+formatting and **Full editor** opens the writing workspace in place. Keep the same reply target, draft,
+attachments and send action through every mode. A refusal retains the current mode and writing. A confirmed
+send that clears the draft returns to quick reply. New discussions and reviews start in the full workspace.
+
 ## Authoring departure and caller lifetime
 
 Decision: stale-edit recovery reads the current post with the same author credential as the rejected revision;
@@ -449,7 +456,7 @@ claiming completion.
 
 ## Publication slow mode
 
-New-thread and reply composers show the native posting interval and the reader's next permitted attempt. An
+New-thread and reply composers show applicable posting intervals and known waits. Missing advice stays silent. An
 admitted moderator can change the place's interval. The [slow-mode contract](slow-mode.md) records eligibility,
 private caller retirement and refusal recovery. The publication place owns the read and command.
 
@@ -789,7 +796,9 @@ text. They remove Post uploads and count the repair. Unknown components keep the
 
 ## Local writing files
 
-Admitted signed-in new-thread and reply composers expose **Writing files** in the existing editor action row.
+Admitted signed-in writers can open **Writing files** below a new thread or a full reply editor.
+A failed snapshot exposes raw recovery even in quick reply. Existing browser drafts, save failures and
+replacement decisions stay accessible while the writing tools are collapsed.
 This journey owns local file reads, previews and explicit replacement, never browser autosave, native submissions,
 inline stale-edit recovery or publication. The original rich editor, upload controls, mention lookup, Send and exact
 uncertain-command retry remain their owners. Inline edits keep their existing recovery surface.
@@ -863,6 +872,7 @@ desktop 1280, light/dark, long writing, file inspection, cancellation, export fa
 ## Inspecting current unsent writing
 
 New-thread, reply, private draft and inline-edit composers offer **Inspect writing** beside Send or Save.
+Quick replies show its preview icon once there is writing or an upload to inspect.
 Show the draft and its destination first, followed by repair controls and optional measurements. Inspection
 captures one immutable current body and the applicable title; its single read-only `DocumentBody` is separate from
 the mounted editor. Board/thread/reply context and an edit's source revision remain distinct from draft text. It adds

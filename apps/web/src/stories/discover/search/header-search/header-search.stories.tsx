@@ -206,11 +206,12 @@ async function populated(canvasElement: HTMLElement) {
   const composer = input.closest('[data-search-composer]');
   if (!composer) throw new globalThis.Error('The input must share the composer surface.');
   await expect(input).toHaveFocus();
-  await expect(getComputedStyle(composer).boxShadow).toBe('none');
+  const details = composer.querySelector('[data-search-details]')!;
+  await expect(getComputedStyle(details).boxShadow).toBe('none');
   const history = canvas.getByRole('button', { name: m.header_search_history() });
   history.focus();
   await expect(history).toHaveFocus();
-  await expect(getComputedStyle(composer).boxShadow).toBe('none');
+  await expect(getComputedStyle(details).boxShadow).toBe('none');
   await userEvent.click(input);
   await userEvent.keyboard('{Tab}{Shift>}{Tab}{/Shift}');
   await expect(input).toHaveFocus();
@@ -228,6 +229,16 @@ export const Rest: Story = {
       ? await within(context.canvasElement).findByRole('combobox', { name: m.search_label() })
       : null;
     const bounds = entry?.getBoundingClientRect().toJSON();
+    const frame = entry?.closest('[data-search-composer]');
+    const slot = entry?.closest('[data-header-search]');
+    if (entry && frame && slot) {
+      const box = frame.getBoundingClientRect();
+      const track = slot.getBoundingClientRect();
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      await expect(box.height).toBe(coarse ? 44 : 36);
+      await expect(track.height).toBe(coarse ? 44 : 40);
+      await expect(box.top + box.height / 2).toBeCloseTo(track.top + track.height / 2);
+    }
     const { canvas, input } = await expand(context);
     if (entry) {
       await expect(input).toBe(entry);
@@ -248,7 +259,8 @@ export const Rest: Story = {
       await expand(context);
       const form = input.closest('form')!;
       const details = form.querySelector('[data-search-details]')!;
-      await expect(getComputedStyle(form).boxShadow).not.toBe('none');
+      await expect(getComputedStyle(frame!).boxShadow).not.toBe('none');
+      await expect(getComputedStyle(form).boxShadow).toBe('none');
       await expect(getComputedStyle(details).boxShadow).toBe('none');
       await userEvent.click(context.canvasElement);
       await expect(input).toHaveAttribute('aria-expanded', 'false');

@@ -120,7 +120,6 @@ const paths = {
 const probes = [
   { path: paths.subject, group: 'personal_library', selector: '[data-library-entry]' },
   { path: paths.subject, group: 'collections', selector: '[data-add-to-collection]' },
-  { path: paths.subject, group: 'collections', selector: '[data-public-collections]' },
   { path: paths.library, group: 'personal_library', selector: 'main button[aria-label^="Actions for"]' },
   { path: paths.progress, group: 'reading_progress', selector: 'main button[type="submit"]' },
   { path: paths.session, group: 'reading_progress', selector: 'main button[type="submit"]' },
@@ -155,6 +154,7 @@ async function assertProbes(groups: string[]) {
     const page = await open(path);
     try {
       if (path === paths.subject) {
+        expect(await page.locator('[data-public-collections]').count()).toBe(0);
         const requests = calls.slice(start).map((call) => call.path);
         if (!groups.includes('purchases')) {
           expect(requests).not.toContain(`/v1/subjects/${subject.subject.id}/offers`);
@@ -214,13 +214,9 @@ test(
         const start = calls.length;
         const page = await open(path, false);
         try {
-          if (path === paths.subject && group === 'collections')
-            await page.locator('[data-public-collections]').waitFor();
           if (path === paths.offer && group === 'purchases')
             await page.getByRole('button', { name: 'Buy', exact: true }).waitFor();
-          expect((await page.locator('[data-public-collections]').count()) > 0).toBe(
-            path === paths.subject && group === 'collections',
-          );
+          expect(await page.locator('[data-public-collections]').count()).toBe(0);
           if (path === paths.offer)
             expect(await page.getByRole('button', { name: 'Buy', exact: true }).count()).toBe(
               group === 'purchases' ? 1 : 0,

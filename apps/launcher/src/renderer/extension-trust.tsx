@@ -7,6 +7,7 @@ import {
   type ExtensionReview,
   type WorkbenchExtension,
 } from '@rezics/launcher-contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useState } from 'react';
 
@@ -21,6 +22,31 @@ function Origin({ source }: { source: ExtensionOrigin }) {
           <p className="muted">
             Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
           </p>
+          {source.catalogue && (
+            <>
+              <p>
+                REZICS publisher ·{' '}
+                <strong>
+                  <bdi>{source.catalogue.publisher}</bdi>
+                </strong>
+              </p>
+              <p>Signed release · Verify that you trust the author before granting permissions.</p>
+              <NativeDisclosure label="Publisher and signature">
+                <p>
+                  Account · <code>{source.catalogue.accountId}</code>
+                </p>
+                <p>
+                  Ed25519 public key · <code>{source.catalogue.publicKey}</code>
+                </p>
+                <p>
+                  Signature · <code>{source.catalogue.signature}</code>
+                </p>
+                <p>
+                  Asset · <code>{source.url}</code>
+                </p>
+              </NativeDisclosure>
+            </>
+          )}
         </>
       ) : (
         <p>Local file · Only install files from authors you trust.</p>
@@ -40,12 +66,31 @@ function effect(permission: ExtensionPermission) {
       return (
         <>
           Recognize games by <code>{permission.executable}</code>.
+          {permission.evidence && (
+            <>
+              {' '}
+              Check for files <code>{permission.evidence.join(', ')}</code>.
+            </>
+          )}
+          {permission.saveDirectories && (
+            <>
+              {' '}
+              Suggest save folders for review <code>{permission.saveDirectories.join(', ')}</code>.
+            </>
+          )}
         </>
       );
     case 'collection':
       return (
         <>
-          Add a collection for games matching <code>{permission.executable}</code>.
+          Add a collection for games matching <code>{permission.executable}</code>
+          {permission.evidence && (
+            <>
+              {' '}
+              and <code>{permission.evidence.join(', ')}</code>
+            </>
+          )}
+          .
         </>
       );
     case 'settings':
@@ -120,6 +165,8 @@ function effect(permission: ExtensionPermission) {
           for <code>{permission.game}</code>.{' '}
           {permission.strategy === 'rename' ? (
             'Rename files to enable or disable mods.'
+          ) : !permission.stateFile ? (
+            'Include these names in the primary load order.'
           ) : (
             <>
               Read and edit{' '}
@@ -143,7 +190,11 @@ function PermissionList({ title, items }: { title: string; items: ExtensionPermi
       <h4 className="font-semibold">{title}</h4>
       <ul className="grid list-disc gap-1 pl-5">
         {items.map((item) => (
-          <li key={item.kind + '/' + item.id + (item.kind === 'surfaces' ? '/' + (item.control ?? '') : '')}>
+          <li
+            key={[item.kind, item.id, 'directory' in item && item.directory, 'control' in item && item.control].join(
+              '/',
+            )}
+          >
             <bdi>{item.title}</bdi> <code className="muted">({item.id})</code> · {effect(item)}
           </li>
         ))}
@@ -187,7 +238,9 @@ export function ExtensionTrust({ review, installed = false }: { review: Extensio
           <bdi>{manifest.description}</bdi>
         </p>
       )}
-      <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+      {(source.kind !== 'github' || !source.catalogue) && (
+        <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+      )}
       <Origin source={source} />
       <Permissions
         review={installed || !permissions ? reviewExtensionPermissions(manifest) : permissions}

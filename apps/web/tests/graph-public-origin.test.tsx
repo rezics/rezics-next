@@ -1,5 +1,5 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { useSyncExternalStore } from 'react';
 
 const subject = '00000000-0000-4000-8000-00000000d101';
@@ -134,24 +134,17 @@ test('the production graph route gates unsupported origins and a fresh Global ch
   const originalActions = await import('../src/features/pages/graph-browser/actions');
   mock.module('../src/features/pages/graph-browser/actions', () => ({ readSubjectGraphBrowser: read }));
 
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test' + base });
   const names =
     'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const restoreDomGlobals = installWindowGlobals(window, names);
 
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { waitFor } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { Outlet, createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
@@ -280,10 +273,7 @@ test('the production graph route gates unsupported origins and a fresh Global ch
     queryClient.clear();
     mock.module('../src/features/pages/graph-browser/actions', () => originalActions);
     mock.module('../src/session/query', () => originalSession);
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

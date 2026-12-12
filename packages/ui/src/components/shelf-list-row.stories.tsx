@@ -41,6 +41,13 @@ export const IndependentControls: Story = {
     const canvas = within(row);
     const checkbox = canvas.getByRole('checkbox', { name: 'Select book' });
     const increment = canvas.getByRole('button', { name: 'Increase progress' });
+    const touch = matchMedia('(width < 768px), (pointer: coarse)').matches;
+    const decrement = canvas.getByRole('button', { name: 'Decrease progress' });
+    for (const action of [decrement, increment, canvas.getByRole('button', { name: 'Reading' })]) {
+      const { height, width } = action.getBoundingClientRect();
+      await expect(height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+      await expect(width).toBeGreaterThanOrEqual(touch ? 44 : 32);
+    }
     increment.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByText('Ch 4/12')).toBeVisible();

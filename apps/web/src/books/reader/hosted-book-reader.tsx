@@ -21,6 +21,9 @@ import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
+import { AtlasDisclosureProvider } from '../../atlas/disclosure';
+import { renderBookAtlas } from './atlas';
+import { hostedChapterNumber } from './chapter-number';
 import { BookOutlineView } from './outline';
 import { dismissReadingDisclosure, ReaderWorkspace } from './reader-workspace';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from './display-settings';
@@ -47,8 +50,8 @@ import {
 import { ChapterFind } from './chapter-find';
 import { ChapterManuscriptDetails } from './book-subjects';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
-const readingControl = 'min-h-11 sm:min-h-8';
+const control = 'ui-control text-start';
+const readingControl = 'ui-control-sm text-start';
 const offlinePublicRevision = () => 0;
 const focusable = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 export type HostedBookReaderProps = {
@@ -370,16 +373,16 @@ function BookReaderView({
     const variant = extra?.selected ? 'secondary' : appearance === 'control' ? 'outline' : 'ghost';
     const layout =
       appearance === 'breadcrumb'
-        ? 'min-h-11 min-w-0 shrink justify-start px-1 font-normal sm:min-h-8 text-muted-foreground [&_bdi]:min-w-0 [&_bdi]:wrap-anywhere'
+        ? 'min-w-0 shrink justify-start px-1 font-normal text-muted-foreground [&_bdi]:min-w-0 [&_bdi]:wrap-anywhere'
         : appearance === 'row'
           ? 'w-full min-w-0 justify-between gap-3 rounded-md px-2 py-2 font-normal aria-current:font-medium'
           : appearance === 'step'
             ? 'book-step w-full min-w-0 flex-col justify-center gap-1 rounded-md px-2 py-2 font-normal'
             : appearance === 'tool'
-              ? 'min-h-11 gap-2 px-2 sm:min-h-8'
+              ? 'gap-2 px-2'
               : '';
-    const className =
-      appearance === 'row' || appearance === 'step' ? cn(control, layout, readingControl) : `${control} ${layout}`;
+    const size = appearance === 'control' ? 'default' : 'sm';
+    const className = cn(size === 'sm' ? readingControl : control, layout);
     const ref = (element: HTMLElement | null) => {
       if (!extra?.row) return;
       if (element) rows.current.set(extra.row, element);
@@ -389,7 +392,7 @@ function BookReaderView({
       <a
         href={href}
         ref={ref}
-        className={cn(buttonVariants({ variant, size: appearance === 'breadcrumb' ? 'sm' : 'default' }), className)}
+        className={cn(buttonVariants({ variant, size }), className)}
         aria-current={extra?.selected ? 'location' : undefined}
         onClick={(event) => {
           if (
@@ -412,6 +415,7 @@ function BookReaderView({
         ref={ref}
         type="button"
         variant={variant}
+        size={size}
         className={className}
         aria-current={extra?.selected ? 'location' : undefined}
         onClick={(event) => {
@@ -441,7 +445,7 @@ function BookReaderView({
         !(event.target instanceof Element) ||
         !root.current?.contains(event.target) ||
         event.target.closest(
-          'input, textarea, select, button, a, summary, audio[controls], video[controls], ' +
+          'input, textarea, select, button, a, summary, audio[controls], video[controls], [data-slot="subject-map"], ' +
             '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="combobox"], ' +
             '[role="menu"], [role="listbox"], [role="tree"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="grid"]',
         )
@@ -629,11 +633,8 @@ function BookReaderView({
                 {!offline ? renderDiscussion?.(page, isPageCurrent) : null}
                 {!offline && state.state === 'ready' ? renderChapterActions?.(page, isPageCurrent) : null}
                 <Button
-                  className={cn(
-                    control,
-                    readingControl,
-                    'ms-auto min-w-11 gap-2 px-2 text-muted-foreground sm:min-w-8',
-                  )}
+                  size="sm"
+                  className={cn(readingControl, 'ms-auto min-w-8 gap-2 px-2 text-muted-foreground')}
                   variant="ghost"
                   title={
                     pinNavigation ? m.book_reader_hide_controls({}, options) : m.book_reader_show_controls({}, options)
@@ -693,17 +694,20 @@ function BookReaderView({
               tabIndex={-1}
               className={`book-reading-display min-w-0 py-2 sm:py-4 ${focusable}`}
             >
-              <PostReadingBody
-                {...page.body}
-                documentLanguage={page.language}
-                documentDirection={page.direction}
-                pinDocumentTools={!pinCheckpoint}
-                readerIdentity={state}
-                isReaderCurrent={isPageCurrent}
-                wideVisitKey={JSON.stringify(page.address)}
-                locale={locale}
-                returnFromFootnotes
-              />
+              <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(page) }}>
+                <PostReadingBody
+                  {...page.body}
+                  {...(!offline && state.state === 'ready' ? { renderExtension: renderBookAtlas } : {})}
+                  documentLanguage={page.language}
+                  documentDirection={page.direction}
+                  pinDocumentTools={!pinCheckpoint}
+                  readerIdentity={state}
+                  isReaderCurrent={isPageCurrent}
+                  wideVisitKey={JSON.stringify(page.address)}
+                  locale={locale}
+                  returnFromFootnotes
+                />
+              </AtlasDisclosureProvider>
             </article>
             {!offline && state.state === 'ready' && page.manuscript && isLocale(locale) ? (
               <div className="contents" onClick={chapterReturn.followReference}>
@@ -744,7 +748,8 @@ function BookReaderView({
                 {step(page.previous, false)}
                 <Button
                   variant="ghost"
-                  className={cn(control, readingControl, 'min-w-0 self-center px-2')}
+                  size="sm"
+                  className={cn(readingControl, 'min-w-0 self-center px-2')}
                   onClick={(event) =>
                     act((focus) => reader.openContents(undefined, 'exact', focus), event.detail === 0)
                   }
@@ -896,7 +901,7 @@ function ChapterTrail({
           <li className="min-w-0 max-w-full has-[details[open]]:basis-full">
             <details>
               <NativeDisclosureSummary
-                className="flex min-h-11 min-w-11 w-fit items-center justify-center text-muted-foreground hover:bg-muted sm:min-h-8"
+                className="ui-control-sm flex min-w-8 w-fit items-center justify-center text-muted-foreground hover:bg-muted"
                 title={label}
               >
                 <Ellipsis aria-hidden="true" className="size-4" />

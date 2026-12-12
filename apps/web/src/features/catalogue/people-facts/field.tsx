@@ -8,7 +8,7 @@ import type { PersonField } from '../person-reader/model';
 import { factFieldAnchor, factVisitBounds } from './model';
 import { factControl, useFactVisit } from './visit';
 
-const factButton = 'h-auto min-h-10 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const factButton = 'ui-control';
 
 /** Read only visible assertion text: closed evidence and unrevealed spoilers never enter a filter. */
 function displayedText(node: Node): string {

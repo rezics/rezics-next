@@ -37,7 +37,10 @@ loses its presentation; a pending explicit occurrence return resolves once actua
 claimed focus. Equal actual values preserve the visit; later changes to either field, or a return to unresolved
 preferences, retire it permanently. First preparation never excuses a source or authority replacement.
 
-Each relation window keeps its own heading, admitted count, rows and continuation. Counts are omitted if any row
+Each relation window keeps its own heading, admitted count, rows and continuation.
+In Contents, the volume title toggles its chapters and its cover links to the exact volume. Each group
+shows up to eight rows and can reveal another batch in place. Each appended native window retains its
+own cursor for returns. Show less discards appended windows and restores the first eight rows. Counts are omitted if any row
 is concealed. Overview offers one link for each available destination. The inspector identifies the original holder,
 relation and direction. It renders the assertion through the ordinary value surface. The known Subject or row label
 can name that assertion's exact endpoint when the related summaries lack a label. Qualifiers keep their supplied

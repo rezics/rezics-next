@@ -80,7 +80,7 @@ export function OwnVotesInspection({
                   {ownVoteValue(entry, locale)}
                 </p>
                 <Button
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  className="ui-control"
                   aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}
                   variant={selected ? 'secondary' : 'outline'}
                   aria-pressed={selected}

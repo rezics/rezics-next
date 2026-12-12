@@ -154,7 +154,7 @@ function WorkspacePreview() {
                 type="button"
                 variant={selected === index ? 'secondary' : 'ghost'}
                 size="sm"
-                className="h-auto min-h-6 w-full min-w-0 justify-start whitespace-normal"
+                className="ui-control-sm w-full min-w-0 justify-start"
                 aria-current={selected === index ? 'location' : undefined}
                 nativeButton={false}
                 render={<a href="#shell-workspace-canvas" />}
@@ -241,8 +241,16 @@ export const Navigation: Story = {
 export const SignedIn: Story = {
   play: async (context) => {
     const { canvas, header } = await shellReady(context);
+    const account = await header.findByRole('button', { name: m.account_menu() });
+    const touch = compactPhone() || window.matchMedia('(pointer: coarse)').matches;
+    const target = touch ? 44 : 36;
+    expect(account.offsetHeight).toBe(target);
+    expect(account.offsetWidth).toBe(target);
+    expect(account.querySelector<HTMLElement>('[data-slot="avatar"]')?.offsetHeight).toBe(32);
+    expect(header.getByRole('button', { name: m.shell_create() }).offsetHeight).toBeGreaterThanOrEqual(target);
     const name = compactPhone() ? m.shell_you() : m.account_menu();
-    await userEvent.click((compactPhone() ? canvas : header).getByRole('button', { name }));
+    const trigger = compactPhone() ? canvas.getByRole('button', { name }) : account;
+    await userEvent.click(trigger);
     const menu = within(await within(document.body).findByRole('dialog', { name }));
     await expect(menu.getByRole('link', { name: m.settings_heading() })).toHaveAttribute(
       'href',
@@ -250,6 +258,12 @@ export const SignedIn: Story = {
     );
     await expect(await menu.findByRole('button', { name: m.shell_theme() })).toBeVisible();
     await expect(await menu.findByRole('button', { name: new RegExp(m.shell_language()) })).toBeVisible();
+    const tools = menu.getByText(m.shell_account_tools());
+    tools.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(menu.getByRole('link', { name: m.staff_tools_title() })).toBeVisible();
+    expect(menu.getByRole('button', { name: m.account_sign_out() }).offsetHeight).toBeGreaterThanOrEqual(target);
+    await closeToTrigger(trigger);
   },
 };
 export const SignedOut: Story = {
@@ -525,6 +539,7 @@ export const WorkspaceNavigationDrawer: Story = {
       trigger.focus();
       await userEvent.keyboard('{Enter}');
       const dialog = await within(document.body).findByRole('dialog', { name: m.shell_navigation() });
+      await expect(dialog).toHaveAttribute('data-swipe-direction', 'left');
       const region = await within(dialog).findByRole('region', { name: m.studio_workspace_navigation() });
       expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
       return within(region);

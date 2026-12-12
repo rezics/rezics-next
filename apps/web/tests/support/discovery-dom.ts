@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './dom-globals.ts';
 import { QueryClient } from '@tanstack/react-query';
 import { act } from 'react';
 
@@ -10,16 +11,10 @@ export async function mountDiscovery(path: string, scrollY = 0) {
   window.scrollTo = (_x: number, y: number) => {
     scrollY = y;
   };
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     DOMParser: window.DOMParser,
     Range: window.Range,
@@ -27,18 +22,7 @@ export async function mountDiscovery(path: string, scrollY = 0) {
     scrollTo: window.scrollTo.bind(window),
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main') as HTMLElement;
@@ -51,10 +35,7 @@ export async function mountDiscovery(path: string, scrollY = 0) {
       client.clear();
       await window.happyDOM.close();
     } finally {
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     }
   }
   return { window, host, root, client, close };

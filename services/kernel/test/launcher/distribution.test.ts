@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, sign, verify } from 'node:crypto';
+import { validateExtensionManifest } from '@rezics/launcher-contract';
+import {
+  extensionRelease,
+  extensionSigningPayload,
+  type ExtensionSubmission,
+} from '@rezics/launcher-contract/registry';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId } from '../../src/route/route.ts';
@@ -15,15 +21,27 @@ async function distributionFixture() {
   const growth = await openGrowthDatabase(database);
   const pool = growth.pool;
   try {
-    const auth = await createRealAccess(pool, { steward: newId(0x7102), outsider: newId(0x7103) }, [
+    const accounts = { steward: newId(0x7102), outsider: newId(0x7103) };
+    const auth = await createRealAccess(pool, accounts, [
       'exposure:open',
       'launcher:read',
+      'launcher:report',
+      'launcher:submit',
+      'launcher:moderate',
+      'launcher:revoke',
       'launcher:publish',
       'launcher:withdraw',
       'subject:create',
     ]);
     await bootstrapRelease(pool, bundledRelease);
-    for (const action of ['exposure:open', 'launcher:publish', 'launcher:withdraw', 'subject:create'])
+    for (const action of [
+      'exposure:open',
+      'launcher:publish',
+      'launcher:withdraw',
+      'launcher:moderate',
+      'launcher:revoke',
+      'subject:create',
+    ])
       await auth.grant(PLATFORM_RESOURCE, 'steward', action);
     let clockOffsetMs = 0;
     const kernel = createKernel({
@@ -60,6 +78,7 @@ async function distributionFixture() {
       growth,
       pool,
       auth,
+      accounts,
       send,
       setClockOffset: (offset: number) => {
         clockOffsetMs = offset;
@@ -512,19 +531,158 @@ test('cursor pages use title order and exact release order and reject reuse unde
           expect(continued.items).toEqual(remaining.items);
           expect(continued.nextCursor).toBeNull();
           expect(await status(await fixture.send('anonymous', 'GET', exactRelease), 200)).toEqual(exact);
-          await status(
-            await fixture.send('anonymous', 'GET', `${modReleases('1')}/withdrawn-1`),
-            404,
-            'not_found',
-          );
+          await status(await fixture.send('anonymous', 'GET', `${modReleases('1')}/withdrawn-1`), 404, 'not_found');
         }
       },
     });
-    console.info('Launcher mounted growth', axis, report.samples.map(({ scale, cost }) => ({
-      scale,
-      rows: cost.rows,
-      blocks: cost.blocks,
-      statements: cost.statements,
-    })));
+    console.info(
+      'Launcher mounted growth',
+      axis,
+      report.samples.map(({ scale, cost }) => ({
+        scale,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        statements: cost.statements,
+      })),
+    );
   }
 }, 120_000);
+
+test('publication needs the author, signing key, exact release and curator, while retirement keeps public evidence', async () => {
+  const { send, accounts } = fixture;
+  await status(await send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  function submission(
+    id: string,
+    version: string,
+    accountId = accounts.outsider,
+    repositoryId = 12,
+  ): ExtensionSubmission {
+    const manifest = validateExtensionManifest({
+      id,
+      version,
+      schemaVersion: 1,
+      name: 'Field guide',
+      dependencies: [{ id: 'helper.api', version: '^2.0.0', optional: true }],
+      contributes: {
+        views: [{ id: 'details', location: 'game', game: 'rezics.local', title: 'Details', text: 'Hello' }],
+      },
+    });
+    const bytes = Buffer.from(JSON.stringify(manifest));
+    const tag = 'v' + version;
+    const artifact = {
+      kind: 'github' as const,
+      repository: 'studio/guides',
+      repositoryId,
+      tag,
+      releaseId: 28,
+      asset: 'field.rezext',
+      assetId: 13,
+      url: `https://github.com/studio/guides/releases/download/${tag}/field.rezext`,
+      size: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
+    const provenance = { accountId, publicKey: publicKey.export({ format: 'jwk' }).x!, signature: '' };
+    const release = extensionRelease(manifest, artifact, provenance);
+    provenance.signature = sign(null, Buffer.from(extensionSigningPayload(release)), privateKey).toString('base64url');
+    return {
+      package: { id, kind: 'workbench-extension', title: 'Field guide', publisher: 'Studio', summary: 'Reference' },
+      artifact,
+      provenance,
+      content: bytes.toString('base64url'),
+    };
+  }
+  const id = label + '.field';
+  const pkgPath = collection + '/' + id;
+  const publish = pkgPath + '/releases:publishExtension';
+  const author = '/v1/launcher/submissions';
+  const input = submission(id, '1.0.0');
+  const exact = pkgPath + '/releases/v1.0.0';
+  await status(await send('steward', 'POST', publish, input), 409);
+  await status(await send('steward', 'POST', author, input), 403);
+  await status(
+    await send('outsider', 'POST', author, {
+      ...input,
+      content: Buffer.from(Buffer.from(input.content, 'base64url').toString().replace('Hello', 'World')).toString(
+        'base64url',
+      ),
+    }),
+    400,
+  );
+  await status(await send('outsider', 'POST', author, { ...input, artifact: { ...input.artifact, assetId: 77 } }), 400);
+  await status(await send('outsider', 'POST', author, input), 201);
+  await status(await send('outsider', 'POST', publish, input), 403);
+  await status(
+    await send('steward', 'POST', publish, { ...input, package: { ...input.package, publisher: 'Somebody else' } }),
+    409,
+  );
+  const publishKey = randomUUID();
+  const release = await status(await send('steward', 'POST', publish, input, publishKey), 201);
+  expect(await status(await send('steward', 'POST', publish, input, publishKey), 201)).toEqual(release);
+  const read = await status(await send('anonymous', 'GET', exact), 200);
+  expect(read).toEqual(release);
+  expect(
+    verify(
+      null,
+      Buffer.from(extensionSigningPayload(read)),
+      publicKey,
+      Buffer.from(input.provenance.signature, 'base64url'),
+    ),
+  ).toBe(true);
+  expect(read).toMatchObject({
+    artifact: input.artifact,
+    compatibility: { kind: 'workbench-extension', schemaVersion: 1, targets: ['rezics.local'] },
+    permissions: [{ id: 'details', kind: 'views', location: 'game', game: 'rezics.local', title: 'Details' }],
+    dependencies: [{ id: 'helper.api', version: '^2.0.0', optional: true }],
+  });
+  expect(
+    (await status(await send('anonymous', 'GET', collection + '?kind=workbench-extension&q=Field'), 200)).items,
+  ).toContainEqual(input.package);
+  const usurper = submission(label + '.other', '1.0.0', accounts.steward);
+  await status(await send('steward', 'POST', author, usurper), 201);
+  await status(
+    await send('steward', 'POST', collection + '/' + usurper.package.id + '/releases:publishExtension', usurper),
+    409,
+  );
+  const transferred = submission(id, '2.0.0', accounts.outsider, 546);
+  await status(await send('outsider', 'POST', author, transferred), 201);
+  await status(await send('steward', 'POST', publish, transferred), 409);
+  const next = submission(id, '2.0.0');
+  await status(await send('outsider', 'POST', author, next), 201);
+  await status(await send('steward', 'POST', publish, next), 201);
+
+  const reports = '/v1/launcher/reports';
+  const reason = { reason: 'The repository may have changed owners.' };
+  const key = randomUUID();
+  const report = await status(await send('outsider', 'POST', exact + '/reports', reason, key), 201);
+  expect(await status(await send('outsider', 'POST', exact + '/reports', reason, key), 201)).toEqual(report);
+  await status(await send('outsider', 'POST', exact + '/reports', reason), 409);
+  await status(await send('outsider', 'GET', reports), 403);
+  const queue = await status(await send('steward', 'GET', reports), 200);
+  expect(queue.items[0]).toMatchObject({ ...report, ...reason, packageId: id, releaseId: 'v1.0.0' });
+  expect(queue.items[0]).not.toHaveProperty('reporter');
+  const close = reports + '/' + report.reportId + ':resolve';
+  await status(await send('steward', 'POST', close, { decision: 'revoked' }), 409);
+  await status(await send('steward', 'POST', exact + ':withdraw'), 200);
+  expect(await status(await send('anonymous', 'GET', exact + '/status'), 200)).toEqual({ state: 'withdrawn', release });
+  const warning = { reason: 'Unsafe downloaded content.' };
+  await status(await send('outsider', 'POST', exact + ':revoke', warning), 403);
+  await status(await send('steward', 'POST', exact + ':revoke', warning), 200);
+  await status(await send('steward', 'POST', close, { decision: 'revoked' }), 200);
+  expect((await status(await send('steward', 'GET', reports), 200)).items).toEqual([]);
+  await status(await send('anonymous', 'GET', exact), 404);
+  expect(await status(await send('anonymous', 'GET', exact + '/status'), 200)).toEqual({
+    state: 'revoked',
+    release,
+    ...warning,
+  });
+  expect(await status(await send('anonymous', 'GET', pkgPath), 200)).toEqual(input.package);
+  await status(await send('steward', 'POST', pkgPath + '/releases/v2.0.0:revoke', warning), 200);
+  await status(await send('anonymous', 'GET', pkgPath), 404);
+  const history = await status(await send('anonymous', 'GET', pkgPath + '/history'), 200);
+  expect(history.items).toHaveLength(2);
+  expect(history.items).toContainEqual(
+    expect.objectContaining({ release, withdrawnAt: expect.any(String), revokedAt: expect.any(String) }),
+  );
+  expect(JSON.stringify(history)).not.toContain(reason.reason);
+}, 30000);

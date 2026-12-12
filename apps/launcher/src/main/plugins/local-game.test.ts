@@ -59,3 +59,12 @@ test('local settings accept only the latest native choice for each field and req
   expect(publish).toHaveBeenCalledTimes(1);
   await expect(edit(patch)).rejects.toThrow('Choose the path again');
 });
+
+test('built-in save selections carry only a reviewed evidence revision and provider selection', async () => {
+  const { providerSave } = await import('../workbench-values');
+  const selection = { instanceId: 'game-id', game: 'rezics.local', directory: 'www/save' };
+  expect(() => providerSave(selection)).toThrow('detected saves');
+  expect(() => providerSave({ ...selection, evidenceRevision: 'bad' })).toThrow('detected saves');
+  const reviewed = { ...selection, evidenceRevision: '7'.repeat(64) };
+  expect(providerSave({ ...reviewed, proposed: '/other' })).toEqual(reviewed);
+});

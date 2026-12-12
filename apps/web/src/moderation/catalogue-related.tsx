@@ -80,7 +80,7 @@ export function RelatedCatalogueReports({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  className="ui-control"
                   aria-label={m.moderation_workbench_related_case({ id: row.id })}
                   aria-controls="catalogue-inspection"
                   disabled={disabled}

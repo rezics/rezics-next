@@ -67,9 +67,9 @@ import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } fr
 
 const width = '@container/contexts mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]';
 const actionClassName =
-  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName =
-  'inline-flex min-h-11 min-w-11 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const options = (locale: string) => ({ locale: locale as never });
 function failureText(kind: Failure['kind'], locale: string) {
   const o = options(locale);
@@ -206,8 +206,8 @@ function ContextRouterDeparture({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={stayButton}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => resolve(true)}>
+          <AlertDialogCancel className="ui-control" ref={stayButton}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+          <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
             {unsettled ? m.thread_authoring_leave({}, o) : m.zone_editor_discard({}, o)}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -325,7 +325,7 @@ export function ContextDirectoryView({
           {canCreate ? (
             <ShellPathLink
               path="/my/contexts/new"
-              className={cn(buttonVariants({ size: 'lg' }), actionClassName)}
+              className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
               href={`${directoryHref(locale)}/new`}
             >
               <Plus aria-hidden="true" />
@@ -384,7 +384,6 @@ export function ContextDirectoryView({
               id={searchId}
               name="query"
               type="search"
-              className="min-h-11"
               placeholder={m.ctxw_search({}, o)}
               maxLength={256}
               defaultValue={input.query ?? ''}
@@ -732,7 +731,7 @@ export function ContextCreateView({
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Button
-                className={actionClassName}
+                className="ui-control-lg"
                 size="lg"
                 type="submit"
                 disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !draftLabels}

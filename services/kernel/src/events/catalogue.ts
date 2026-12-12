@@ -1,3 +1,4 @@
+import { ATLAS_EVENTS } from '../atlas/events.ts';
 import { TEMPLATE_EVENTS } from '../templates/events.ts';
 import { PLACE_EVENTS } from '../geo/gazetteer/events.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -42,6 +43,7 @@ function productEventTypes() {
         ),
         'com.rezics.history.minimized.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.economy.market.repair_accepted.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.application-data.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...RECENT_SEARCH_EVENTS,
         ...SEARCH_ERASURE_EVENTS,
         ...TRENDING_SEARCH_EVENTS,
@@ -51,11 +53,13 @@ function productEventTypes() {
         ...COMMUNITY_EVENTS(),
         ...contentDeclaredEvents(),
         ...FOOTPRINT_EVENTS,
+        'com.rezics.access.private-file.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...PLACE_EVENTS,
         ...spatialEvents,
         ...LIBRARY_EVENTS,
         ...GEO_SUBSCRIPTION_EVENTS,
         ...launcherEvents(),
+        ...ATLAS_EVENTS,
         ...TEMPLATE_EVENTS,
         ...RATING_EVENTS(),
         ...SEMANTIC_EVENTS,

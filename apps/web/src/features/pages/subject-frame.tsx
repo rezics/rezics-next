@@ -162,7 +162,7 @@ export function SubjectFrame({
   const libraryActions = library ? (
     <div
       data-slot="subject-library"
-      className="min-w-0 [&_[data-library-sign-in]]:hitbox-y-[5px] [&_[data-library-sign-in]]:min-h-9 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
+      className="min-w-0 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere"
     >
       {book && <p className="mb-2 text-sm font-medium">{m.library_subject_heading({}, { locale: locale as never })}</p>}
       {library}
@@ -177,12 +177,16 @@ export function SubjectFrame({
     returnTo,
     zoneListReturn,
     labels: tabLabels,
-    tabs: withCurrent(tabs, view),
+    tabs: withCurrent(book ? tabs.filter(({ view }) => view !== 'details') : tabs, view),
   };
   const questions = activeTab === 'questions';
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
-    <div data-slot="subject-frame" className="group/frame @container relative min-w-0 border-b border-border pb-3">
+    <div
+      data-slot="subject-frame"
+      data-view-page={activeTab ?? view}
+      className="group/frame @container relative min-w-0 border-b border-border pb-3"
+    >
       <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
@@ -216,7 +220,7 @@ export function SubjectFrame({
             <a
               data-slot="subject-discussion-return"
               href={viewNavigationHref(destinations, 'discussion')}
-              className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             >
               <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
               {tabLabels.names.discussion}
@@ -254,7 +258,9 @@ export function SubjectFrame({
             {facts.length > 0 && <MetaLine items={facts} />}
           </div>
         )}
-        {!navigation && <SubjectViewDirectory {...destinations} active={activeTab ?? view} />}
+        {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
+          <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
+        )}
         {libraryActions}
         {!realm && (
           <div data-slot="actions">
@@ -444,7 +450,7 @@ export function SubjectViewPage({
   const ownHeading = visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
-    <div className="flex w-full min-w-0 flex-col gap-8 [&_#write-review>a]:hitbox-y-[5px] [&_#write-review>a]:min-h-9">
+    <div className="flex w-full min-w-0 flex-col gap-8">
       {frame}
       {!catalogueDetail && (
         <SubjectStreamDirectory
@@ -456,7 +462,7 @@ export function SubjectViewPage({
       )}
       {ownHeading ? (
         actions ? (
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere">
             {actions}
           </div>
         ) : null
@@ -487,7 +493,7 @@ export function SubjectViewPage({
           rel="next"
           className={cn(
             buttonVariants({ variant: 'outline' }),
-            'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'ui-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring',
           )}
         >
           {m.subject_view_continue({ label }, { locale: page.locale as never })}

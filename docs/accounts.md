@@ -431,7 +431,7 @@ not personal access tokens. Device authorization provides cross-device approval 
 CIBA and token exchange remain unsupported. [Auth][auth-service] and the [kernel verifier][authenticate] reject
 `act`. See [Public HTTP contract][auth-http].
 
-Refresh rotation is linearized per family across processes: reuse permanently revokes that family, including a
+Website refresh rotation is linearized per family across processes. Reuse permanently revokes that family, including a
 child racing with replay, and triggers Access invalidation. The approved provider patch uses an exact family
 key rather than scanning token history; bounded cleanup never revives a revoked or missing family. See
 [website.ts][website], the [provider patch][refresh-patch] and [Refresh families][auth-refresh] for the defect,
@@ -446,32 +446,41 @@ and container. See [Website client][auth-website], [session routes][web-session-
 
 ## 4. Clients, consent, requests and permission
 
-Keep account, operator, credential, client and grant distinct. The website, importer, launcher and CLI are
-first-party clients with standing consent within their registered scope ceilings, visible as product sessions in
-Security. Third-party clients require explicit consent and can be revoked. A client or signed-in identity confers
-no resource grant.
+Keep account, operator, credential, client and grant distinct. The website and importer use first-party standing
+consent within their registered ceilings. Each Launcher session needs explicit approval. Third-party clients
+require explicit consent and can be revoked. A client or signed-in identity confers no resource grant.
 
 ### Launcher device authorization
 
-The headless Launcher CLI can use [OAuth 2.0 Device Authorization Grant](https://www.rfc-editor.org/rfc/rfc8628.html)
-to read the selected human's Library. A trusted issuer operator registers `rezics-launcher` with the exact scopes
-`library_entry:list` and `progress_session:list`. The browser actor requires an explicit direct Global
-`gate:device_authorization` grant. The gate starts closed and the issuer checks it again during approval and
-redemption. Library visibility and the ordinary Library and Progress gates and grants still apply independently.
+The desktop Launcher and headless CLI share the public first-party client `rezics-launcher`. A trusted operator
+registers the [Launcher ceiling](../packages/auth-contract/src/device.ts) and separately grants the human account
+`gate:device_authorization` directly on Global. The gate starts closed. Auth checks the gate at review, approval,
+redemption, renewal and API use. Normal API scopes, feature gates, grants and resource visibility still apply.
 
-The CLI displays the issuer's verification URL and a ten-minute user code. The user signs in to Auth in a browser,
-enters the code and reviews the registered Launcher name, selected account and scopes before choosing Allow or
-Deny. No code travels in a URL. The review is bound to the exact human browser session. Another account or a
-replacement session needs its own explicit review. Automated and operator-opened sessions cannot approve.
+Sign in to Auth in a browser, enter the ten-minute code shown on the initiating device and check the selected
+account, registered application, device label if supplied, duration and exact permissions. Only approve a request
+you started. The label helps identify the request and can repeat across devices. Auth binds the review to this
+human browser session. Switching accounts or sessions requires another review. Automated and operator-opened
+sessions cannot approve. The verification URL contains no code.
 
-The CLI polls using a separate high-entropy code, starting after five seconds and slowing down on early polls.
-Approval can establish one native Launcher session and one API bearer. The issuer copies the browser session's
-verified authentication time, methods and epoch, then signs with the existing API issuer and audience. The CLI holds
-the bearer in memory for the command. It has no refresh token, and the Launcher session appears in Security for
-the lifetime of the bearer, up to five minutes. An explicit revocation through Launcher or the selected Security
-session advances the existing Access account floor before cleaning up the Launcher session. Other sessions and
-tokens at that earlier epoch for the same account require sign-in again. Other accounts retain their sessions.
-See [issuer protocol](../services/auth/README.md#device-authorization).
+- The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds one bearer in memory for the
+  command and cannot renew. Its session lasts at most five minutes.
+- [Settings sync](../apps/launcher/README.md#native-preference-sync) with `--device` uses a named approval
+  for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
+- A named approval creates a separate renewable session, even for the same account, installation or label. The
+  application can renew for up to 90 days. After 30 days without renewal the person approves again. The session
+  retains the original authentication time, methods and account epoch. Every access token lasts at most five minutes.
+- Security lists sessions with the application and expiry. Each named session shows its label and approved
+  permissions. Removing a permission invalidates broader bearers and limits the next renewal. Adding permissions
+  requires fresh approval. Sign out to remove the entire grant. Signing out the approving browser cancels pending
+  approvals and leaves already established sessions independent.
+
+A device sign-out or detected refresh reuse prevents new API admissions and renewal for that session. Other
+devices and the browser stay signed in. Account-wide security actions and Sign out other sessions still have
+their ordinary, wider effect. A device label or local installation identifier never identifies an account or
+authorizes an API request. See the [issuer protocol](../services/auth/README.md#device-authorization).
+
+### Importer and account-wide consent
 
 The platform-owned importer authenticates as its automated actor through the ordinary key/token endpoint.
 Its adopted authorities are `subject:create`, `subject:batch_write`, `source_fence:read` and
@@ -481,7 +490,7 @@ differences remain explicit gaps. Website-only `media:complete` is not importer 
 requests stay proposal-only; explicit local review acceptance and adoption are separate exact-intent native commands.
 
 Consent means current consent. Issuance requires a registered ready client and readable current consent. Every
-reduction of consent or client rights is Access-first: prevent new issuance, fence each live credential owner and
+account-wide reduction of consent or client rights is Access-first: prevent new issuance, fence each live credential owner and
 advance its floor before the reducing Auth write. Deleted owners need no new barrier. Automated consent can be
 widened only by an approved operator opening for its exact client/scopes; consent endpoints and an operator-opened
 session may reduce it. Barrier completion clears only its own fence, and fresh sign-in while fenced is refused.
@@ -734,7 +743,11 @@ for optional kinds. Sending a reviewed reset requires current reset advice. Fail
 defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
 candidates, not the Access-filtered visible inbox population.
 
-Reading, notifications, shelf, editor and [Launcher](launcher/cloud-sync.md) share one preferences version.
+Reading, notifications, shelf and editor share one preferences version.
+[Application Data](../services/kernel/src/application-data/README.md) stores Launcher choices under separate
+record revisions and dedicated read and write permissions.
+[Browser game save privacy](../apps/web/src/settings/README.md#browser-game-save-privacy) covers
+per-game review and deletion in personal Account settings, independently of connection permissions.
 Reading defaults to `spoilerLevel: 0` (0/1/2) and `suitability: blur` (blur/show). Summaries remain spoiler-safe.
 Reset uses PATCH with those defaults, the reviewed `expectedVersion` and `account:update`. Shelf stores only
 overrides. URL choices take precedence, absent fields inherit consumer defaults and `shelf: null` resets

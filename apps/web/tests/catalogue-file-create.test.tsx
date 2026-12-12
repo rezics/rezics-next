@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useMemo, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -56,9 +55,8 @@ test('A contributor reviews a file grain, repairs a nested citation, copies evid
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { CatalogueFileCreateFields } = await import('../src/features/catalogue/catalogue-file-create-fields');
   const { CatalogueFileCreateReview } = await import('../src/features/catalogue/catalogue-file-create-review');
@@ -248,9 +246,8 @@ async function fileCreateSession() {
   const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { CatalogueFileCreateSession } = await import('../src/features/catalogue/catalogue-file-create-session');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

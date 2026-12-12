@@ -36,14 +36,15 @@ export function rememberBookReviewReturn(address: string, link: HTMLAnchorElemen
   replaceEntry(window, { ...entryState(window), [historyKey]: { address, href } });
 }
 
-/** Resolve the opener only among title links in the supplied current review window. */
+/** A composer returns to the named section. A review detail returns to its exact opener in the same window. */
 export function restoreBookReviewReturn(address: string, section: HTMLElement, heading: HTMLElement) {
   const { ownerDocument: document } = section;
   const window = document.defaultView;
   if (!window) return;
   const { [historyKey]: saved, ...state } = entryState(window);
-  if (!saved || typeof saved !== 'object' || !('address' in saved) || saved.address !== address) return;
-  replaceEntry(window, state);
+  const opener = saved && typeof saved === 'object' && 'address' in saved && saved.address === address ? saved : null;
+  if (opener) replaceEntry(window, state);
+  else if (!section.id || !address.endsWith('#' + section.id)) return;
 
   const active = document.activeElement;
   if (
@@ -54,9 +55,9 @@ export function restoreBookReviewReturn(address: string, section: HTMLElement, h
   )
     return;
   const matches =
-    'href' in saved && typeof saved.href === 'string'
+    opener && 'href' in opener && typeof opener.href === 'string'
       ? [...section.querySelectorAll<HTMLAnchorElement>(titleLink)].filter(
-          (link) => link.getAttribute('href') === saved.href,
+          (link) => link.getAttribute('href') === opener.href,
         )
       : [];
   // A withdrawn or ambiguous occurrence returns to the region without revealing the previous title.

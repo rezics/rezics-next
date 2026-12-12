@@ -12,11 +12,10 @@ import { isReleaseType, relatedReadable, releaseGroups, selectedStatements } fro
 import type { ReleaseRow } from '../read';
 import type { AdmittedReleasePage, ReleaseOccurrence } from './state';
 
-const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
 const linkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 

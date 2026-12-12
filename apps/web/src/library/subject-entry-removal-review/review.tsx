@@ -110,7 +110,7 @@ export function SubjectEntryRemovalReview({
         <Button
           type="button"
           variant="default"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           disabled={!valid || busy}
           onClick={() => onConfirm(review)}
         >
@@ -119,7 +119,7 @@ export function SubjectEntryRemovalReview({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={onKeep}
         >
           {m.library_entry_removal_keep()}

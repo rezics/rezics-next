@@ -12,11 +12,16 @@ export class ContentSubjectSearchError extends Error {
 }
 
 /** Discussions and reviews use the same bounded, authenticated suggestion route. */
-export async function searchContentSubjects(text: string, signal: AbortSignal): Promise<EntityPickerSubject[]> {
+export async function searchContentSubjects(
+  text: string,
+  signal: AbortSignal,
+  subjectType?: string,
+): Promise<EntityPickerSubject[]> {
   signal.throwIfAborted();
   const locale = getLocale();
+  const filter = subjectType ? '&filter=' + encodeURIComponent(JSON.stringify({ type: { in: [subjectType] } })) : '';
   const response = await fetch(
-    `/api/search/suggestions?q=${encodeURIComponent(text)}&locale=${encodeURIComponent(locale)}`,
+    `/api/search/suggestions?q=${encodeURIComponent(text)}&locale=${encodeURIComponent(locale)}${filter}`,
     { signal },
   );
   if (!response.ok) {
@@ -31,17 +36,19 @@ export async function searchContentSubjects(text: string, signal: AbortSignal): 
   }
   const result = (await response.json()) as SuggestionResult;
   signal.throwIfAborted();
-  return result.subjects.map((subject) => {
-    const title = pickText(subject.labels, locale).text;
-    return {
-      id: subject.id,
-      title,
-      types: coverSubject(subject.id, title, subject.summary, subject.type).types,
-      typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
-      year: hitYear(subject.facts) ?? null,
-      cover: coverOf(subject.summary),
-    };
-  });
+  return result.subjects
+    .filter((subject) => !subjectType || subject.type === subjectType)
+    .map((subject) => {
+      const title = pickText(subject.labels, locale).text;
+      return {
+        id: subject.id,
+        title,
+        types: coverSubject(subject.id, title, subject.summary, subject.type).types,
+        typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
+        year: hitYear(subject.facts) ?? null,
+        cover: coverOf(subject.summary),
+      };
+    });
 }
 
 /** A query title is only a display hint; creation validates the reference natively. */

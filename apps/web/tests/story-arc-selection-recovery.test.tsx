@@ -1,6 +1,5 @@
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { RelationTransport, RelationResult } from '../src/subject/relation-candidates';
 import { act } from 'react';
 import type { FactsTransport, FactResult } from '../src/features/catalogue/subject-facts';
@@ -32,9 +31,8 @@ test('refused readings retire markup and callbacks, recovery retains sealed draf
     await import('../src/kernel/fake/catalogue-story-arc-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const fixture = storyArcProfileFixture('reader-unavailable');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const relationCommands: Parameters<RelationTransport['propose']>[0][] = [];
   let finishRelation!: (result: RelationResult) => void;

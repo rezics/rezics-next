@@ -1,6 +1,6 @@
 import { useId, type ComponentProps, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
-import { BottomSheet } from './bottom-sheet.tsx';
+import { DrawerPanel } from './bottom-sheet.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group.tsx';
@@ -8,9 +8,8 @@ import { Separator } from '../shadcn/separator.tsx';
 import { EntryLabel, entryLinkProps } from './menu-entry-label.tsx';
 import type { MenuEntry } from './menu.tsx';
 
-const sheetEntryClassName = 'min-w-0 whitespace-normal text-start h-auto min-h-11 w-full justify-start py-2';
-
-export function MenuBottomSheet({
+export function MenuSheet({
+  side,
   open,
   onOpenChange,
   title,
@@ -25,8 +24,9 @@ export function MenuBottomSheet({
   close,
   select,
 }: {
+  side: 'bottom' | 'left';
   open: boolean;
-  onOpenChange: ComponentProps<typeof BottomSheet>['onOpenChange'];
+  onOpenChange: ComponentProps<typeof DrawerPanel>['onOpenChange'];
   title: string;
   page?: { label: string; entries: MenuEntry[] } | undefined;
   resolvedBackLabel: string;
@@ -41,14 +41,15 @@ export function MenuBottomSheet({
 }) {
   const radioName = useId();
   return (
-    <BottomSheet
+    <DrawerPanel
+      side={side}
       finalFocus={false}
       open={open}
       onOpenChange={onOpenChange}
       title={page?.label ?? title}
       before={
         page ? (
-          <Button variant="ghost" size="sm" className="shrink-0" onClick={goBack}>
+          <Button variant="ghost" size="sm" className="ui-control-sm shrink-0" onClick={goBack}>
             ‹ {resolvedBackLabel}
           </Button>
         ) : undefined
@@ -59,7 +60,7 @@ export function MenuBottomSheet({
         className="flex min-w-0 max-w-full flex-col"
         onClickCapture={closeAfterNavigation}
       >
-        {content && entries.length === 0 && !page
+        {content !== undefined && !page
           ? content
           : (page?.entries ?? entries).map((entry, index) => {
               if (entry.type === 'separator') return <Separator key={index} className="my-1" />;
@@ -76,7 +77,11 @@ export function MenuBottomSheet({
                     className="min-w-0 gap-0"
                   >
                     {entry.options.map((option) => (
-                      <Field key={option.value} orientation="horizontal" className="min-w-0 items-center px-2">
+                      <Field
+                        key={option.value}
+                        orientation="horizontal"
+                        className="min-w-0 items-center gap-2.5 rounded-xl px-3 hover:bg-muted"
+                      >
                         <RadioGroupItem id={`${radioName}-${index}-${option.value}`} value={option.value} />
                         <FieldLabel
                           htmlFor={`${radioName}-${index}-${option.value}`}
@@ -94,7 +99,7 @@ export function MenuBottomSheet({
                   <Button
                     key={index}
                     variant="ghost"
-                    className={sheetEntryClassName}
+                    className="ui-menu-row min-h-11"
                     onClick={() => {
                       openSubmenu(entry);
                     }}
@@ -108,7 +113,7 @@ export function MenuBottomSheet({
                   <Button
                     key={index}
                     variant="ghost"
-                    className={`${sheetEntryClassName} aria-disabled:pointer-events-none aria-disabled:opacity-50`}
+                    className="ui-menu-row min-h-11 aria-disabled:pointer-events-none"
                     nativeButton={false}
                     disabled={entry.disabled}
                     render={
@@ -126,7 +131,8 @@ export function MenuBottomSheet({
                 <Button
                   key={index}
                   variant={entry.type === 'destructive' ? 'destructive' : 'ghost'}
-                  className={sheetEntryClassName}
+                  data-variant={entry.type}
+                  className="ui-menu-row min-h-11"
                   disabled={entry.disabled}
                   aria-current={entry.current ? 'page' : undefined}
                   onClick={() => select(entry)}
@@ -140,6 +146,6 @@ export function MenuBottomSheet({
               );
             })}
       </div>
-    </BottomSheet>
+    </DrawerPanel>
   );
 }

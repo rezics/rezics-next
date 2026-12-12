@@ -198,7 +198,7 @@ function ReopenBook({
   if (state === 'ended') return <p role="alert">{m.studio_books_ended({}, { locale })}</p>;
   return (
     <div>
-      <Button type="button" disabled={state === 'loading'} onClick={() => void reopen()}>
+      <Button className="ui-control" type="button" disabled={state === 'loading'} onClick={() => void reopen()}>
         {state === 'loading' ? m.studio_draft_point_loading({}, { locale }) : manuscriptCopy[locale].openBook}
       </Button>
       {state === 'failed' ? <p role="alert">{m.studio_workspace_book_unavailable({}, { locale })}</p> : null}

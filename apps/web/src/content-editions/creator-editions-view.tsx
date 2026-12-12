@@ -28,7 +28,7 @@ export function creatorEditionsHref(cursor?: string): string {
 
 const inventoryBoundaryId = 'creator-editions-inventory';
 const inventoryLink = (variant: 'default' | 'outline' | 'ghost' = 'default') =>
-  buttonVariants({ variant, className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal' });
+  buttonVariants({ variant, className: 'ui-control text-center' });
 
 /** Native document navigation hands focus to an admitted page, including without hydration. */
 export function creatorEditionsContinuationHref(cursor?: string): string {

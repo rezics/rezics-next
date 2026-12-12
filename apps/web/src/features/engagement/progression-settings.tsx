@@ -93,7 +93,7 @@ export function ContributionProgressSettings({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+        className="ui-control"
         disabled={pending}
         onClick={() => {
           if (current()) setRefresh((value) => value + 1);

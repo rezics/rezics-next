@@ -33,7 +33,7 @@ export function HomeFeedRealmControl({
   };
   return (
     <section
-      className="space-y-3 [&_button]:whitespace-normal"
+      className="space-y-3"
       aria-label={m.home_realm_label({}, options)}
       aria-busy={busy}
     >
@@ -55,7 +55,7 @@ export function HomeFeedRealmControl({
             onChange={(event) => setAddress(event.target.value)}
           />
         </div>
-        <Button type="submit" variant="outline" disabled={busy || !address}>
+        <Button className="ui-control" type="submit" variant="outline" disabled={busy || !address}>
           {m.home_realm_lookup({}, options)}
         </Button>
       </form>
@@ -68,10 +68,10 @@ export function HomeFeedRealmControl({
             {m.home_realm_selected({}, options)}: {snapshot.selected.title}
             {snapshot.selected.address ? ` /realms/by-address/${snapshot.selected.address}` : ''}
           </p>
-          <Button variant="outline" disabled={busy} onClick={() => void selection.refresh()}>
+          <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void selection.refresh()}>
             {m.home_realm_refresh({}, options)}
           </Button>
-          <Button variant="ghost" onClick={() => selection.clear()}>
+          <Button className="ui-control" variant="ghost" onClick={() => selection.clear()}>
             {m.home_realm_clear({}, options)}
           </Button>
         </div>
@@ -82,7 +82,7 @@ export function HomeFeedRealmControl({
             {snapshot.candidate.title}
             {snapshot.candidate.address ? ` /realms/by-address/${snapshot.candidate.address}` : ''}
           </p>
-          <Button variant="secondary" onClick={() => selection.select()}>
+          <Button className="ui-control" variant="secondary" onClick={() => selection.select()}>
             {m.home_realm_select({}, options)}
           </Button>
         </div>
@@ -92,7 +92,7 @@ export function HomeFeedRealmControl({
         <div role="alert" className="space-y-2">
           <p>{messages[snapshot.status as keyof typeof messages]({}, options)}</p>
           {snapshot.status !== 'invalid' ? (
-            <Button variant="outline" onClick={() => void selection.retry()}>
+            <Button className="ui-control" variant="outline" onClick={() => void selection.retry()}>
               {m.home_realm_retry({}, options)}
             </Button>
           ) : null}

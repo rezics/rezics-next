@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { PublishInput, PublishResult } from '../src/features/pages/curate';
@@ -73,8 +72,7 @@ async function mountedEditors() {
   const runtime = await import('../src/paraglide/runtime.js');
   const originalLocale = runtime.getLocale();
   runtime.setLocale('en', { reload: false });
-  const storybook = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

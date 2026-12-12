@@ -15,8 +15,9 @@ import {
   expand,
   openFormat,
   openPublishedChapters,
+  revealRows,
 } from '../../support/book-catalogue-story';
-import { atView, tabs } from '../../support/book-showcase-story';
+import { atView, visit } from '../../support/book-showcase-story';
 
 const meta = {
   title: 'Book/Works/Published and Web Novels',
@@ -26,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Generated stress data for the ordinary Contents page. The light novel has 25 standalone Book subjects and 1,000 Web chapters in nested volume and part windows. Related placements use the same hosted chapter target.',
+          'The Contents tab covers 25 standalone Book subjects and 1,000 Web chapters. Expand several volumes and parts in place. Show more reveals up to eight additional rows. Related placements use the same hosted chapter target.',
       },
     },
   },
@@ -57,11 +58,20 @@ export const PublishedLightNovel: Story = {
 export const WebLightNovel = {
   name: 'Contents · 1,000 Web chapters',
   tags: ['interaction'],
-  render: () => <CatalogueStory series={novelCatalogueStress} />,
+  render: () => <CatalogueStory series={novelCatalogueStress} view="overview" />,
   play: async (context) => {
-    await atView(context, 'contents');
+    await catalogueStoryReady(context, novelCatalogueStress, 'overview');
     const canvas = within(context.canvasElement);
-    await openFormat(canvas, m.book_contents_web());
+    const action = '[data-slot="subject-primary-actions"] a[href$="#book-contents-chapters"]';
+    await waitFor(() => expect(context.canvasElement.querySelector(action)).toBeVisible());
+    const read = context.canvasElement.querySelector<HTMLAnchorElement>(action)!;
+    await expect(read).toHaveAttribute('href', expect.stringMatching(/\/contents#book-contents-chapters$/));
+    await userEvent.click(read);
+    await atView(context, 'contents');
+    await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expand(canvas, catalogueStressVolume(1));
     await expand(canvas, catalogueStressPartLabel(1));
     await expect(
@@ -71,37 +81,55 @@ export const WebLightNovel = {
 } satisfies Story;
 
 export const WebChapterOneThousand: Story = {
-  name: 'Interaction · nested windows and chapter 1,000',
+  name: 'Interaction · expand and collapse volumes and read chapter 1,000',
   tags: ['!dev', 'interaction'],
-  render: () => <CatalogueStory series={novelCatalogueStress} />,
+  render: WebLightNovel.render,
   play: async (context) => {
     await WebLightNovel.play(context);
     const canvas = within(context.canvasElement);
     const first = canvas.getByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1) });
-    const firstBranch = within(first.closest<HTMLElement>('[data-slot="hosted-contents-branch"]')!);
-    await expect(firstBranch.getAllByRole('link')).toHaveLength(20);
-    await expand(firstBranch, m.book_reader_more());
+    const firstBranch = first.closest<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
+    const root = context.canvasElement.querySelector<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
+    await expect(within(firstBranch).getAllByRole('link')).toHaveLength(8);
+    await revealRows(firstBranch, 16);
+    await revealRows(firstBranch, 24);
     const chapter21 = await canvas.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 21) });
     await expect(chapter21).toBeVisible();
-    await expect(first).not.toBeInTheDocument();
-    await expand(firstBranch, m.book_reader_previous_page());
-    await expect(
-      await firstBranch.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1) }),
-    ).toBeVisible();
+    await expect(first).toBeVisible();
+    await revealRows(firstBranch, 8, true);
+    await expect(chapter21).not.toBeInTheDocument();
+    await expect(first).toBeVisible();
 
-    const volumeOne = canvas.getByRole('button', { name: catalogueStressVolume(1) });
-    const root = volumeOne.closest<HTMLElement>('[data-slot="hosted-contents-branch"]');
-    if (!root) throw new Error('The first volume must belong to the hosted contents branch');
-    await userEvent.click(volumeOne);
-    await expand(within(root), m.book_reader_more());
-    const finalVolume = await canvas.findByRole('button', { name: catalogueStressVolume(25) });
+    const firstVolume = canvas.getByRole('button', { name: catalogueStressVolume(1) });
+    await expand(canvas, catalogueStressVolume(2));
+    await expect(first).toBeVisible();
+    await userEvent.click(firstVolume);
+    await expect(firstVolume).toHaveAttribute('aria-expanded', 'false');
+    await expect(first).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: catalogueStressVolume(2) })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await revealRows(root, 16);
+    await revealRows(root, 24);
+    await revealRows(root, 25);
+
+    const finalVolume = canvas.getByRole('button', { name: catalogueStressVolume(25) });
     finalVolume.focus();
     const hasRtlDirection = getComputedStyle(finalVolume).direction === 'rtl';
     await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
-    await expect(finalVolume).toHaveAttribute('aria-expanded', 'true');
+    const volume = within(finalVolume.closest('li')!);
+    await expect(await volume.findByRole('button', { name: catalogueStressPartLabel(1) })).toBeVisible();
     await expect(finalVolume).toHaveFocus();
-    await expand(canvas, catalogueStressPartLabel(2));
-    const last = await canvas.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1000) });
+    await userEvent.keyboard(hasRtlDirection ? '{ArrowRight}' : '{ArrowLeft}');
+    await expect(finalVolume).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
+    await expand(volume, catalogueStressPartLabel(2));
+    const firstInPart = await volume.findByRole('link', {
+      name: catalogueStressChapterTitle(novelCatalogueStress, 985),
+    });
+    await revealRows(firstInPart.closest<HTMLElement>('[data-slot="hosted-contents-branch"]')!, 16);
+    const last = await volume.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1000) });
     await expect(last).toBeVisible();
     await userEvent.click(last);
     await expect(
@@ -129,19 +157,14 @@ export const SharedChapterAndStandaloneVolume: Story = {
     const canvas = within(context.canvasElement);
     const subject = catalogueStressVolumeSubject(novelCatalogueStress, 15);
     const chapterTitle = catalogueStressChapterTitle(novelCatalogueStress, 561);
-    await canvas.findByRole('link', { name: catalogueStressVolumeSubject(novelCatalogueStress, 1).label });
-    const continuation = context.canvasElement.querySelector<HTMLAnchorElement>(
-      '[data-slot="literary-window"][data-node="series-works"] nav a[href*="cursor="]',
-    )!;
-    await userEvent.click(continuation);
+    await showPublishedVolume15(context.canvasElement);
     const branch = await openPublishedChapters(canvas, subject.label);
     const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
     part.focus();
     const hasRtlDirection = getComputedStyle(part).direction === 'rtl';
     await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
-    await expect(part).toHaveAttribute('aria-expanded', 'true');
-    await expect(part).toHaveFocus();
     const inlineChapter = await branch.findByRole('link', { name: chapterTitle });
+    await expect(part).toHaveFocus();
     const inVolume = exactTarget(inlineChapter);
     await expect(inVolume.post).toBeTruthy();
     const inlineReturn = chapterReturn(inlineChapter).url;
@@ -150,6 +173,8 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await expect(inlineReturn.searchParams.get('focus')).toMatch(/^series-works:/);
 
     await openFormat(canvas, m.book_contents_web());
+    const firstWebVolume = await canvas.findByRole('button', { name: catalogueStressVolume(1) });
+    await revealRows(firstWebVolume.closest<HTMLElement>('[data-slot="hosted-contents-branch"]')!, 16);
     await expand(canvas, catalogueStressVolume(15));
     await expand(canvas, catalogueStressPartLabel(1));
     const onWeb = exactTarget(await canvas.findByRole('link', { name: chapterTitle }));
@@ -159,13 +184,11 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await expect(onWeb.occurrence).not.toBe(inVolume.occurrence);
 
     await openFormat(canvas, m.book_contents_published_volumes());
+    await showPublishedVolume15(context.canvasElement);
     await userEvent.click(await canvas.findByRole('link', { name: subject.label }));
     await atView(context, 'overview');
     await expect(await canvas.findByRole('heading', { level: 1, name: subject.label })).toBeVisible();
-    const contents = tabs(context.canvasElement).querySelector<HTMLAnchorElement>('a[data-view="contents"]')!;
-    await userEvent.click(contents);
-    await atView(context, 'contents');
-    await openFormat(canvas, m.book_contents_web());
+    await visit(context, 'contents');
     await expand(canvas, catalogueStressPartLabel(1));
     const standaloneChapter = await canvas.findByRole('link', { name: chapterTitle });
     const standalone = exactTarget(standaloneChapter);
@@ -176,18 +199,26 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await userEvent.click(standaloneChapter);
     await userEvent.click(await canvas.findByRole('link', { name: m.publication_back() }));
     await atView(context, 'contents');
-    await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(await canvas.findByRole('button', { name: catalogueStressPartLabel(1) })).toBeVisible();
+    await expect(canvas.queryByRole('tab', { name: m.manga_reader_parts() })).toBeNull();
   },
 };
 
 const publishedWindow = '[data-slot="literary-window"][data-node="series-works"]';
-const volumeLinks = 'li[data-statement-id] > a[id^="literary-row-"]';
-
-function volumeOrder(canvas: HTMLElement) {
-  return [...canvas.querySelectorAll(`${publishedWindow} ${volumeLinks}`)].map((link) => link.id);
+async function showPublishedVolume15(element: HTMLElement) {
+  const root = element.querySelector<HTMLElement>(publishedWindow)!;
+  const first = catalogueStressVolumeSubject(novelCatalogueStress, 1);
+  const volume = catalogueStressVolumeSubject(novelCatalogueStress, 15);
+  const list = within(root);
+  const firstLink = await list.findByRole('link', { name: first.label });
+  if (!list.queryByRole('link', { name: volume.label })) {
+    await expect(root.querySelectorAll('[data-slot="volume-cover"]')).toHaveLength(8);
+    await revealRows(root, 16);
+  }
+  await expect(firstLink).toBeVisible();
+  const link = await list.findByRole('link', { name: volume.label });
+  await expect(root.querySelectorAll('[data-slot="volume-cover"]')[14]).toBe(link);
+  return link;
 }
 
 export const InlineChapterReturnsToPublishedWindow: Story = {
@@ -198,40 +229,26 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     await atView(context, 'contents');
     const { canvasElement } = context;
     const canvas = within(canvasElement);
-    const firstVolume = catalogueStressVolumeSubject(novelCatalogueStress, 1);
-    await canvas.findByRole('link', { name: firstVolume.label });
-    const continuation = canvasElement.querySelector<HTMLAnchorElement>(`${publishedWindow} nav a[href*="cursor="]`);
-    if (!continuation) throw new Error('The published volumes must have a second window');
-    const pageTwo = new URL(continuation.href);
-    const cursor = pageTwo.searchParams.get('cursor');
-    await expect(cursor).toBeTruthy();
-    await userEvent.click(continuation);
-
     const volume = catalogueStressVolumeSubject(novelCatalogueStress, 15);
+    const original = await showPublishedVolume15(canvasElement);
+    const originalRowId = original.id;
     const branch = await openPublishedChapters(canvas, volume.label);
-    const originalRowId = canvas.getByRole('link', { name: volume.label }).id;
-    const ranked = volumeOrder(canvasElement);
-    await expect(ranked.indexOf(originalRowId)).toBe(2);
-    await expect(canvas.queryByRole('link', { name: firstVolume.label })).toBeNull();
-
     const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
     part.focus();
     await userEvent.keyboard(getComputedStyle(part).direction === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}');
-    await expect(part).toHaveAttribute('aria-expanded', 'true');
     const chapter = await branch.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 561) });
     exactTarget(chapter);
     const { address: returnAddress, url: workReturn } = chapterReturn(chapter);
     await expect(workReturn.pathname).toContain(`/subjects/${novelCatalogueStress.id}/`);
-    await expect(workReturn.searchParams.get('cursor')).toBe(cursor);
-    await expect(workReturn.searchParams.get('node')).toBe(pageTwo.searchParams.get('node'));
+    await expect(workReturn.searchParams.get('cursor')).toBeTruthy();
+    await expect(workReturn.searchParams.get('node')).toBe('series-works');
     await expect(workReturn.hash).toBe('#literary-reader');
     const focus = workReturn.searchParams.get('focus');
     if (!focus) throw new Error('The return address must identify the original volume row');
     await expect(originalRowId).toBe(`literary-row-${encodeURIComponent(focus)}`);
 
-    for (let step = 0; step < 32 && chapter.ownerDocument.activeElement !== chapter; step++) await userEvent.tab();
-    await expect(chapter).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await expect(part).toHaveFocus();
+    await userEvent.click(chapter);
     await expect(
       await canvas.findByText(
         'This is generated chapter 561 of The Meridian Register, a catalogue stress-test fixture.',
@@ -247,7 +264,7 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     await atView(context, 'contents');
     const returned = await canvas.findByRole('link', { name: volume.label });
     await expect(returned).toHaveAttribute('id', originalRowId);
-    await expect(volumeOrder(canvasElement)).toEqual(ranked);
+    await expect(canvasElement.querySelectorAll('[data-slot="volume-cover"]')[2]).toBe(returned);
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };

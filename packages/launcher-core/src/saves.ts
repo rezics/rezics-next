@@ -14,6 +14,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import {
+  localSaveChanged,
+  localSaveFolder,
+  LocalSaveGuard,
+  LocalSaveProblem,
+  type LocalSaveContext,
+} from './local-cloud-save.ts';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
 import {
   copyVerifiedBundle,
@@ -38,7 +45,7 @@ import { isPortableSaveName, minecraftWorldSaveRoot, newestMinecraftWorldVersion
 import { checkLocalDirectory, fileInfo, isMissing, pathnameId, readJson, writeJson } from './storage.ts';
 
 export type SaveRoot = { id: string; path: string };
-type AutomaticBackupRecord = { message: string | null; snapshotId?: string };
+type AutomaticBackupRecord = { message: string | null; snapshotId?: string; protectedDestination?: string };
 const noSaveFolderMessage = 'No save folder is available for this instance.';
 
 export class NoSaveFolderError extends Error {
@@ -81,7 +88,25 @@ function confirmRestoreVersion(risk?: MinecraftRestoreVersionRisk, confirmation?
   }
 }
 
-function snapshotView({ roots: _roots, newestWorldVersion: _version, ...snapshot }: SnapshotRecord): Snapshot {
+function localSnapshot(record: SnapshotRecord, source: string) {
+  return (
+    record.localSave?.source === source &&
+    !record.minecraft &&
+    !record.selection &&
+    record.files > 0 &&
+    record.bytes > 0 &&
+    record.roots.length === 1 &&
+    record.roots[0]?.id === 'selected' &&
+    !!record.roots[0].sha256
+  );
+}
+
+function snapshotView({
+  roots: _roots,
+  newestWorldVersion: _version,
+  localSave: _local,
+  ...snapshot
+}: SnapshotRecord): Snapshot {
   return snapshot;
 }
 
@@ -95,6 +120,7 @@ export class Saves {
     private readonly saveRoots: SaveRoots,
     private readonly kind?: Instance['kind'],
     private readonly linuxRenameDirectory?: LinuxDirectoryRename,
+    private readonly local?: LocalSaveContext,
   ) {
     this.path = join(instanceDir, 'snapshots');
     this.journal = join(instanceDir, 'restore-journal.json');
@@ -157,17 +183,45 @@ export class Saves {
     return (await this.history()).snapshots;
   }
 
+  async localCloudHistory() {
+    const folder = await localSaveFolder(this.local);
+    if (!folder) return { folder, snapshots: [], excluded: 0 };
+    const history = await this.readHistory(folder.source);
+    return { folder, snapshots: history.snapshots, excluded: history.excluded };
+  }
+
+  async checkLocalCloudFolder(revision: string) {
+    const folder = await localSaveFolder(this.local);
+    if (!folder || folder.revision !== revision) throw new LocalSaveProblem(localSaveChanged);
+    return folder;
+  }
+
+  private async checkImportedTarget(record: SnapshotRecord) {
+    if (!record.localSave?.imported) return;
+    const folder = await localSaveFolder(this.local);
+    if (!folder || !localSnapshot(record, folder.source))
+      throw new LocalSaveProblem('The selected save folder changed. Review the folder and download this backup again.');
+  }
+
   async history(): Promise<SnapshotHistory> {
+    const { snapshots, issues } = await this.readHistory();
+    return { snapshots, issues };
+  }
+
+  private async readHistory(source?: string) {
     await this.checkStorage();
     const entries = await readdir(this.path, { withFileTypes: true }).catch((error) => {
       if (isMissing(error)) return [];
       throw error;
     });
     const history: SnapshotHistory = { snapshots: [], issues: [] };
+    let excluded = 0;
     for (const entry of entries) {
       if (!/^snapshot-[a-z0-9_-]{1,111}$/iu.test(entry.name)) continue;
       try {
-        history.snapshots.push(snapshotView(await this.readSnapshot(entry.name)));
+        const record = await this.readSnapshot(entry.name);
+        if (source && !localSnapshot(record, source)) excluded++;
+        else history.snapshots.push(snapshotView(record));
       } catch (error) {
         if (!(error instanceof SnapshotReadError)) throw error;
         history.issues.push({ id: entry.name, reason: error.reason });
@@ -175,17 +229,24 @@ export class Saves {
     }
     history.snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
     history.issues.sort((a, b) => a.id.localeCompare(b.id));
-    return history;
+    return { ...history, excluded };
   }
 
   private async automaticRecord(): Promise<AutomaticBackupRecord | undefined> {
     const info = await fileInfo(this.automaticRecordPath);
     if (!info) return undefined;
     if (!info.isFile() || info.size > 4096) throw new Error('The automatic backup status is unavailable.');
-    const record = await readJson<{ message?: unknown; snapshotId?: unknown }>(this.automaticRecordPath);
+    const record = await readJson<Partial<Record<keyof AutomaticBackupRecord, unknown>>>(this.automaticRecordPath);
     if (!record) return undefined;
-    const snapshotId = record.snapshotId;
+    const { snapshotId, protectedDestination } = record;
+    if (
+      protectedDestination !== undefined &&
+      (typeof protectedDestination !== 'string' || !/^[a-f0-9]{64}$/u.test(protectedDestination))
+    ) {
+      throw new Error('The protected backup destination could not be verified.');
+    }
     return {
+      ...(protectedDestination && { protectedDestination }),
       message: typeof record.message === 'string' ? record.message : null,
       ...(typeof snapshotId === 'string' && /^snapshot-[a-f0-9-]{36}$/u.test(snapshotId) && { snapshotId }),
     };
@@ -196,9 +257,13 @@ export class Saves {
     return message === noSaveFolderMessage ? null : message;
   }
 
-  async recordFailure(message: string) {
+  async protectedDestination() {
+    return (await this.automaticRecord())?.protectedDestination;
+  }
+
+  async recordFailure(message: string, protectedDestination?: string) {
     const previous = await this.automaticRecord().catch(() => undefined);
-    await writeJson(this.automaticRecordPath, { ...previous, message });
+    await writeJson(this.automaticRecordPath, { ...previous, message, protectedDestination });
   }
 
   private async matchesAutomaticSnapshot(record: SnapshotRecord, roots: SaveRoot[], context: Snapshot['minecraft']) {
@@ -241,6 +306,7 @@ export class Saves {
     label?: string,
     selection?: SaveSelection,
     signal?: AbortSignal,
+    beginCommit?: () => void,
   ): Promise<Snapshot> {
     signal?.throwIfAborted();
     if (
@@ -259,17 +325,23 @@ export class Saves {
       if (label) record.label = label;
       if (context) record.minecraft = context;
       if (selection) record.selection = selection;
+      const folder =
+        roots.length === 1 && roots[0]?.id === 'selected' ? await localSaveFolder(this.local, 'capture') : undefined;
+      const local = folder && folder.path === roots[0]?.path ? new LocalSaveGuard(false) : undefined;
       for (const root of roots) {
         if (!(await fileInfo(root.path))) continue;
-        const copied = await copySaveTree(root.path, join(stage, pathnameId(root.id)), { signal });
+        const copied = await copySaveTree(root.path, join(stage, pathnameId(root.id)), { signal, local });
         record.roots.push({ id: root.id, ...copied });
         record.files += copied.files;
         record.bytes += copied.bytes;
       }
       if (!record.roots.length) throw new NoSaveFolderError();
+      if (folder && local?.eligible && folder.revision === (await localSaveFolder(this.local, 'capture'))?.revision)
+        record.localSave = { source: folder.source, imported: false };
       if (context) record.newestWorldVersion = await this.worldVersion(record, stage, signal);
       await writeJson(join(stage, 'snapshot.json'), record);
       signal?.throwIfAborted();
+      beginCommit?.();
       await moveDirectoryIfVacant(stage, this.snapshotPath(id), this.linuxRenameDirectory);
       return snapshotView(record);
     } catch (error) {
@@ -294,16 +366,27 @@ export class Saves {
     await rm(stage, { recursive: true, force: true });
   }
 
-  async exportSnapshot(id: string, destinationFolder: string): Promise<string> {
+  async exportSnapshot(id: string, destinationFolder: string, local?: { revision: string; signal: AbortSignal }) {
     const record = await this.read(id);
-    return exportSaveBundle(this.snapshotPath(id), this.path, record, destinationFolder, this.linuxRenameDirectory);
+    if (local && !localSnapshot(record, (await this.checkLocalCloudFolder(local.revision)).source))
+      throw new LocalSaveProblem(localSaveChanged);
+    return exportSaveBundle(
+      this.snapshotPath(id),
+      this.path,
+      record,
+      destinationFolder,
+      this.linuxRenameDirectory,
+      local?.signal,
+    );
   }
 
   async importSnapshot(
     sourceFolder: string,
     receivingKind: Instance['kind'],
     rootsFor: (selection?: SaveSelection) => Promise<SaveRoot[]>,
+    local?: { revision: string; signal: AbortSignal; beforeCommit: () => Promise<void> },
   ): Promise<Snapshot> {
+    if (local) await this.checkLocalCloudFolder(local.revision);
     const bundle = await readSaveBundle(sourceFolder, this.path);
     const { snapshot, roots: sourceRoots } = bundle.manifest;
     if (Boolean(snapshot.minecraft) !== (receivingKind === 'minecraft')) {
@@ -325,7 +408,7 @@ export class Saves {
     const stage = join(this.path, '.pending');
     await mkdir(stage);
     try {
-      const roots = await copyVerifiedBundle(bundle, stage);
+      const roots = await copyVerifiedBundle(bundle, stage, local?.signal);
       const record: SnapshotRecord = {
         id,
         createdAt: snapshot.createdAt,
@@ -337,8 +420,15 @@ export class Saves {
         ...(snapshot.selection && { selection: snapshot.selection }),
         roots,
       };
+      if (local) {
+        const folder = await this.checkLocalCloudFolder(local.revision);
+        record.localSave = { source: folder.source, imported: true };
+        if (receivingKind !== 'local' || !localSnapshot(record, folder.source))
+          throw new LocalSaveProblem(localSaveChanged);
+      }
       if (snapshot.minecraft) record.newestWorldVersion = await this.worldVersion(record, stage);
       await writeJson(join(stage, 'snapshot.json'), record);
+      await local?.beforeCommit();
       await moveDirectoryIfVacant(stage, this.snapshotPath(id), this.linuxRenameDirectory);
       return snapshotView(record);
     } catch (error) {
@@ -354,8 +444,14 @@ export class Saves {
     choices?: VisualNovelRestoreChoice[],
   ): Promise<RestorePreview> {
     const record = await this.read(id);
+    await this.checkImportedTarget(record);
     const plan = planSaveRestore(record, roots, this.kind === 'visual-novel', choices);
-    const { checked, revision } = await inspectRestoreTargets(id, plan.routes, this.snapshotPath(id));
+    const { checked, revision } = await inspectRestoreTargets(
+      id,
+      plan.routes,
+      this.snapshotPath(id),
+      record.localSave?.imported,
+    );
     const targets = checked.map(({ saved, target }) => ({
       path: target.path,
       files: saved.files,
@@ -400,12 +496,20 @@ export class Saves {
     const record = await this.read(id);
     confirmRestoreVersion(await this.previewVersionRisk(id, record, context?.version), confirmation);
     const roots = allowedRoots ?? (await this.saveRoots(record.selection));
+    if (record.localSave?.imported && !review) throw new Error(restoreReviewChanged);
+    await this.checkImportedTarget(record);
     const isVisualNovel = this.kind === 'visual-novel';
     const plan = planSaveRestore(record, roots, isVisualNovel, review?.choices);
     if (!plan.complete) throw new Error('Preview this backup and choose the save destinations before restoring.');
-    const { checked, revision } = await inspectRestoreTargets(id, plan.routes, review && this.snapshotPath(id));
+    const { checked, revision } = await inspectRestoreTargets(
+      id,
+      plan.routes,
+      review && this.snapshotPath(id),
+      record.localSave?.imported,
+    );
     if (review && review.revision !== revision) throw new Error(restoreReviewChanged);
     const confirmDestinations = async () => {
+      await this.checkImportedTarget(record);
       const current = planSaveRestore(record, await this.saveRoots(record.selection), isVisualNovel, review?.choices);
       if (
         !current.complete ||
@@ -449,7 +553,9 @@ export class Saves {
         item.stagingDirectory = stagingDirectory;
         await writeJson(this.journal, journal);
         const next = join(stage, 'next');
-        const copied = await copySaveTree(join(this.snapshotPath(id), pathnameId(saved.id)), next);
+        const copied = await copySaveTree(join(this.snapshotPath(id), pathnameId(saved.id)), next, {
+          ...(record.localSave?.imported && { local: new LocalSaveGuard() }),
+        });
         const incoming = await restoreDirectory(next);
         if (!incoming) throw new Error('The staged save could not be verified.');
         item.incoming = incoming;

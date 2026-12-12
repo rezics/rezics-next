@@ -19,7 +19,7 @@ import {
 } from './contract';
 import { rememberSlowModeRead, useSlowModePort, useSlowModeRead, type SlowModeVisit } from './caller';
 
-const actionClass = 'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'ui-control shrink leading-snug';
 
 function intervalLabel(seconds: SlowModeInterval): string {
   return seconds === 0 ? m.slow_mode_interval_off() : m.slow_mode_interval_seconds({ seconds });
@@ -42,7 +42,6 @@ export function SlowModeEligibility(props: EligibilityProps) {
     <EligibilityCopy
       refusal={props.refusal}
       policy={props.advice.state === 'current' ? props.advice : undefined}
-      unavailable={props.advice.state === 'unavailable'}
     />
   );
 }
@@ -55,9 +54,7 @@ function PointEligibility({ boardId, refusal, scopeKey, credentialMode, source, 
       key={visit.id}
       refusal={refusal}
       policy={read?.kind === 'available' ? read.policy : undefined}
-      unavailable={read?.kind === 'unavailable'}
-      preparing={preparing}
-      reload={reload}
+      {...(preparing ? {} : { reload })}
     />
   );
 }
@@ -65,14 +62,10 @@ function PointEligibility({ boardId, refusal, scopeKey, credentialMode, source, 
 function EligibilityCopy({
   refusal,
   policy,
-  unavailable,
-  preparing,
   reload,
 }: {
   refusal: WriteFailure | null;
   policy: SlowModePolicy | undefined;
-  unavailable: boolean;
-  preparing?: boolean;
   reload?: () => void;
 }) {
   // A refusal supplies one deadline for both labels, even if the page still carries older advice.
@@ -86,20 +79,15 @@ function EligibilityCopy({
     : policy
       ? waitUntilFromPolicy(policy, received.current.at)
       : null;
-  const pending = policy?.admissionState === 'pending';
-  const showInterval = policy && policy.intervalSeconds > 0;
-  if (!preparing && !pending && !showInterval && !unavailable && !refused) return null;
+  const pending = !refused && policy?.admissionState === 'pending';
+  const showInterval = policy && !policy.exempt && policy.intervalSeconds > 0;
+  if (!pending && !showInterval && waitUntil === null) return null;
   return (
     <div className="mb-4 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]" data-slot="board-slow-mode" role="status">
       {showInterval ? <p>{m.slow_mode_interval_label({ label: intervalLabel(policy.intervalSeconds) })}</p> : null}
-      {preparing || pending ? <p>{m.slow_mode_preparing()}</p> : null}
-      {(unavailable || refused) && waitUntil === null ? <p>{m.slow_mode_next_unavailable()}</p> : null}
-      {waitUntil !== null ? (
-        <Cooldown key={waitUntil} waitUntil={waitUntil} pending={pending} />
-      ) : !refused && !pending && !preparing && showInterval ? (
-        <p>{m.slow_mode_next_now()}</p>
-      ) : null}
-      {reload && !preparing && (unavailable || pending) ? (
+      {pending ? <p>{m.slow_mode_preparing()}</p> : null}
+      {waitUntil !== null ? <Cooldown key={waitUntil} waitUntil={waitUntil} pending={pending} /> : null}
+      {reload && pending ? (
         <Button type="button" variant="outline" className={actionClass} onClick={reload}>
           {m.slow_mode_retry()}
         </Button>

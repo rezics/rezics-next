@@ -68,6 +68,18 @@ contracts linked above. An active progress session can coexist with a non-active
 progress mode retains its accepted unit semantics; no provider value, session, historic activity or counted use is
 inferred from import mapping metadata.
 
+## Platform holdings
+
+In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can
+optionally name a Platform Subject. Record a platform item ID and a private account nickname only when useful.
+Never enter credentials. A book and a game use the same Copy contract. An owner may record several copies of
+one Subject, even on the same platform. Filtering by Steam and Owned selects only matching copies. An order,
+a purchase link, a catalogue availability claim and a local installation are separate facts. None creates a
+holding and no holding grants an entitlement.
+
+The [native Copy contract](../services/kernel/src/library/README.md#platform-references-on-copies) owns admission,
+retention and list windows. [Owner filters](library-owner-queries.md) define matching in saved rules.
+
 ## Subject applications
 
 A Subject application associates an existing Subject with a target for a stated purpose in a particular scope.
@@ -1097,8 +1109,9 @@ One capability suite varies definitions and fixtures across curated, Everything,
 mounted Zone surfaces. It covers membership, filtering, bulk, export, follow, mount, lifecycle and actual cost.
 Examples are harem-tagged light novels, books strictly over 1,000,000 words (equality and absent counts excluded),
 both together, sparse matches, and withheld harem under positive and NOT predicates. Catalogue owns concepts,
-properties/mappings and fixture configuration; holding-derived game-platform filters and user-saved queries remain
-deferred. Manual platform filtering uses the admitted catalogue contract.
+properties, mappings and fixture configuration. [Platform holdings](#platform-holdings) filter a person's own copies
+across media. Catalogue `schema:gamePlatform` describes where a game runs. A matching runtime never establishes
+that a person holds that game on a service. User-saved queries remain deferred.
 
 Required membership/filter measurements cover actual first/deep pages under
 [the shared three-scale checks](filtered-lists.md#three-scale-checks), with duplicate

@@ -1,10 +1,17 @@
 import type { Window } from 'happy-dom';
 
-type Options = { preserveWritability?: boolean };
+type Options = {
+  preserveWritability?: boolean;
+  // A fixture may replace e.g. fetch only after importing the application.
+  restoreAlso?: readonly string[];
+};
 
 // Install only the globals needed by this fixture. Restore the original descriptor,
 // including getters on host globals such as navigator, even if setup fails part way.
-export function installDomGlobals(globals: Record<string, unknown>, { preserveWritability = false }: Options = {}) {
+export function installDomGlobals(
+  globals: Record<string, unknown>,
+  { preserveWritability = false, restoreAlso = [] }: Options = {},
+) {
   const previous = new Map<string, PropertyDescriptor | undefined>();
   function restore() {
     for (const [key, descriptor] of previous) {
@@ -23,11 +30,25 @@ export function installDomGlobals(globals: Record<string, unknown>, { preserveWr
         preserveWritability ? { configurable: true, value } : { configurable: true, writable: true, value },
       );
     }
+    for (const key of restoreAlso) {
+      if (!previous.has(key)) previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    }
   } catch (error) {
     restore();
     throw error;
   }
   return restore;
+}
+
+// Copy the named window properties as-is. Layout fixtures that need bound methods use installLayoutGlobals.
+export function installWindowGlobals(window: Window, names: readonly string[], options?: Options) {
+  const globals = Object.fromEntries(
+    names.map((name) => [
+      name,
+      name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
+    ]),
+  );
+  return installDomGlobals(globals, options);
 }
 
 export function installReactGlobals(window: Window, extra: Record<string, unknown> = {}, options?: Options) {

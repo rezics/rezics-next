@@ -219,7 +219,7 @@ export function LiteraryReaderEntry({
           directions,
           digest,
           reader,
-          literaryFields(presentationView),
+          compactContents ? [] : literaryFields(presentationView),
           activeWindow,
         ).map(literaryFocusId)
       : [],
@@ -360,7 +360,6 @@ export function LiteraryReaderEntry({
       factsHref={factsHref ?? undefined}
       retired={readingRetired}
       recoveryHref={recoveryHref}
-      workReturn={selectionLost ? undefined : returnTo}
       sourcesHref={sourcesHref}
       shelfType={descriptorState === 'released' && grain ? work.type : undefined}
       scopeText={m.literary_grain_scope({}, o)}
@@ -401,11 +400,7 @@ export function LiteraryReaderEntry({
               <p>{m.literary_grain_stream_missing({}, o)}</p>
               <a
                 href={freshAddress}
-                className={cn(
-                  buttonVariants({ variant: 'link' }),
-                  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-                  'underline',
-                )}
+                className={cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline')}
               >
                 {m.literary_grain_stream_recover({}, o)}
               </a>
@@ -437,7 +432,13 @@ export function LiteraryReaderEntry({
                   };
                   const nextHistory = appendLiteraryPrevious(currentPrevious, currentPage);
                   const rowContinuation = continuation?.node === native.node ? continuation : undefined;
-                  const rowReturnTo = (focus: string) => returnAddressFor(focus, streamView, rowContinuation, native);
+                  const rowReturnTo = (focus: string, cursor?: string) =>
+                    returnAddressFor(
+                      focus,
+                      streamView,
+                      cursor ? { node: native.node, cursor } : rowContinuation,
+                      native,
+                    );
                   const previous = currentPrevious.at(-1);
                   const previousHref =
                     current && previous
@@ -506,6 +507,9 @@ export function LiteraryReaderEntry({
                       key={`${native.node}:${native.property}:${native.direction}`}
                       comparison={comparison}
                       window={projected}
+                      rootId={work.id}
+                      reader={reader}
+                      currentFocus={currentFocus}
                       definitions={definitions}
                       locale={locale}
                       returnToFor={rowReturnTo}
@@ -550,20 +554,22 @@ export function LiteraryReaderEntry({
               })}
             </div>
           )}
-          <LiteraryFacts
-            work={work}
-            related={related}
-            definitions={definitions}
-            directions={directions}
-            digest={digest}
-            reader={reader}
-            locale={locale}
-            view={presentationView}
-            returnToFor={returnAddressFor}
-            linkFor={linkFor}
-            currentFocus={currentFocus}
-            secondary={presentationView !== 'overview'}
-          />
+          {!compactContents && (
+            <LiteraryFacts
+              work={work}
+              related={related}
+              definitions={definitions}
+              directions={directions}
+              digest={digest}
+              reader={reader}
+              locale={locale}
+              view={presentationView}
+              returnToFor={returnAddressFor}
+              linkFor={linkFor}
+              currentFocus={currentFocus}
+              secondary={presentationView !== 'overview'}
+            />
+          )}
         </>
       )}
     </LiteraryReader>

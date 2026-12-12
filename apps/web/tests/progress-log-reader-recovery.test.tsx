@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { GatedOperation } from '../src/kernel/exposure';
@@ -44,9 +43,8 @@ const { subjectOf } = await import('../src/library/reads');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 const { fullDateTime } = await import('../src/threads/byline');
-const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-const { within } = await import(require.resolve('@testing-library/dom'));
-const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const originalLocale = getLocale();
 afterAll(async () => {
   setLocale(originalLocale, { reload: false });

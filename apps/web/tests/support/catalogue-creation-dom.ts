@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './dom-globals.ts';
 import { act } from 'react';
 import { afterAll } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -7,41 +8,23 @@ export function installCatalogueCreationDom() {
   const require = createRequire(import.meta.url);
   const { Window } = require('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   afterAll(async () => {
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    try {
+      await window.happyDOM.close();
+    } finally {
+      restoreDomGlobals();
     }
   });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = testing('@testing-library/dom');
-  const { default: userEvent } = testing('@testing-library/user-event');
+  const { within } = require('@testing-library/dom');
+  const { default: userEvent } = require('@testing-library/user-event');
   function contributor() {
     const user = userEvent.setup({ document: window.document, delay: null });
     const click = (control: HTMLElement) => act(async () => user.click(control));

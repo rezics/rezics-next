@@ -84,6 +84,7 @@ type Props = {
   outlineWordTarget?: EditorOutlineWordTarget | undefined;
   preset?: EditorPreset;
   onInvalidContent?: () => void;
+  toolsCollapsed?: boolean;
   toolbarHidden?: boolean;
   readOnly?: boolean;
   ref?: Ref<EditorWorkbenchHandle>;
@@ -113,6 +114,7 @@ export function EditorWorkbench({
   outlineWordTarget,
   preset = 'writing',
   onInvalidContent,
+  toolsCollapsed = false,
   toolbarHidden = false,
   readOnly = false,
   ref,
@@ -296,7 +298,7 @@ export function EditorWorkbench({
   return (
     <div
       data-slot="editor-workbench"
-      className="mb-3 flex min-w-0 flex-col gap-1 md:gap-3"
+      className={toolsCollapsed ? 'contents' : 'mb-3 flex min-w-0 flex-col gap-1 md:gap-3'}
       onKeyDown={(event) => {
         // These inputs can be nested in a publish form. Native composition still owns its Enter.
         if (
@@ -312,7 +314,7 @@ export function EditorWorkbench({
       }}
     >
       <div
-        className="relative flex min-w-0 items-center gap-1 py-0.5 md:py-1"
+        className={toolsCollapsed ? 'hidden' : 'relative flex min-w-0 items-center gap-1 py-0.5 md:py-1'}
         role="group"
         aria-label={text.commandPalette}
       >
@@ -452,7 +454,7 @@ export function EditorWorkbench({
           </details>
         ) : null}
       </div>
-      {pinned.length && !toolbarHidden && !readOnly ? (
+      {pinned.length && !toolsCollapsed && !toolbarHidden && !readOnly ? (
         <TooltipProvider>
           <div
             role="toolbar"
@@ -491,7 +493,7 @@ export function EditorWorkbench({
             {...(onInvalidContent ? { onInvalidContent } : {})}
           />
         </div>
-      ) : outlineOpen ? (
+      ) : outlineOpen && !toolsCollapsed ? (
         <div className="editor-navigation-panel w-[min(22rem,calc(100%_-_2rem))]">
           <EditorOutline
             editor={editor}

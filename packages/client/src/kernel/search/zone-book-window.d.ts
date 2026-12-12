@@ -18,5 +18,5 @@ export type CompleteBookWindow = (Window & {
 /** A complete, bounded public Book population, before the Zone applies its own
  * pinned predicate and reader authority. A Collection rank only proves the set.
  * Only the actual exhausted NAME query supplies order and keys. */
-export declare function readZoneBookWindow(runtime: BoundScopeRuntime, options: LeafOptions, releaseDigest: string, pageSize: number, allowance: WorkAllowance): Promise<CompleteBookWindow>;
+export declare function readZoneBookWindow(runtime: BoundScopeRuntime, options: LeafOptions, releaseDigest: string, pageSize: number, allowance: WorkAllowance, type?: 'schema:Book' | 'bf:Instance'): Promise<CompleteBookWindow>;
 export {};

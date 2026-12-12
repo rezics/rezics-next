@@ -1,5 +1,6 @@
+import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown } from 'lucide-react';
+import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { BookOverviewLead, bookCreditProperties } from './book-overview';
@@ -151,7 +152,7 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; edition: boolean; reader: ReactNode; menu: ReactNode } | undefined;
+  bookLead?: { body: ReactNode; edition: boolean; menu: ReactNode; showRatings(): void } | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -495,6 +496,22 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
   const literary = options.literaryOverview && options.subject === subject.id;
+  const purchase = options.subject === subject.id && (
+    <SubjectPurchaseSlot
+      context={{
+        subjectId: subject.id,
+        subjectType: subject.type,
+        locale: options.locale,
+        channels: subjectPurchaseChannels(
+          subject.statements['rezics:distributedOn'] ?? [],
+          read.related,
+          options.locale,
+          options.reader.spoilerLevel,
+        ),
+      }}
+      region={literary ? 'public' : 'both'}
+    />
+  );
   if (literary && options.bookLead) {
     return (
       <BookOverviewLead
@@ -518,7 +535,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 <MetaLine items={facts} />
               </p>
             )}
-            <WorkRatingHeadline locale={options.locale} />
+            <WorkRatingHeadline locale={options.locale} showRatings={options.bookLead.showRatings} />
           </>
         }
         cover={
@@ -530,17 +547,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         actions={
           <>
             {headerActions}
-            {options.bookLead.reader}
-            <details className="group hidden min-w-0 has-[[data-slot=subject-purchase]:not(:empty)]:block">
-              <NativeDisclosureSummary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-md border px-3 py-2 text-center text-sm font-medium wrap-anywhere marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
-                {m.subject_purchase_heading({}, { locale: options.locale as never })}
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-              </NativeDisclosureSummary>
-              <SubjectPurchaseSlot
-                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-                region="public"
-              />
-            </details>
+            {purchase}
             <BookPersonalRating />
           </>
         }
@@ -581,21 +588,14 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
                 ))
               : null}
           </SoftwareDeveloperLine>
-          <SoftwareSecondaryActions locale={options.locale}>
-            {headerActions}
-            {options.subject === subject.id && (
-              <SubjectPurchaseSlot
-                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-                region="both"
-              />
-            )}
-          </SoftwareSecondaryActions>
+          <SoftwareSecondaryActions locale={options.locale}>{headerActions}</SoftwareSecondaryActions>
         </div>
         <div
           data-slot="subject-primary-actions"
           className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3 sm:ms-auto sm:w-auto sm:max-w-full"
         >
           <SoftwareProjectAction reading={software} locale={options.locale} />
+          {purchase}
         </div>
       </header>
     );
@@ -613,7 +613,12 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         identity={<GameLeadFacts />}
         summary={gameLead ? <p lang={gameLead.lang}>{gameLead.text}</p> : null}
         rating={<WorkRatingHeadline locale={options.locale} />}
-        actions={headerActions}
+        actions={
+          <>
+            {headerActions}
+            {purchase}
+          </>
+        }
       />
     );
   }
@@ -694,6 +699,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           )}
         >
           {headerActions}
+          {purchase}
         </div>
         {aliases.length > 0 && !literary && (
           <details data-slot="subject-aliases" className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1">
@@ -711,20 +717,14 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         )}
       </div>
       {options.subject === subject.id && (
-        <>
-          <SubjectPurchaseSlot
-            context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-            region={literary ? 'public' : 'both'}
-          />
-          <CharacterRelationshipsSlot
-            context={{
-              subjectId: subject.id,
-              subjectType: subject.type,
-              locale: options.locale,
-              label: title,
-            }}
-          />
-        </>
+        <CharacterRelationshipsSlot
+          context={{
+            subjectId: subject.id,
+            subjectType: subject.type,
+            locale: options.locale,
+            label: title,
+          }}
+        />
       )}
     </div>
   );
@@ -836,6 +836,8 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           for (const part of reference.parts) {
             if (
               part.property.data_type === 'url' &&
+              !isGameDestinationProperty(part.property.id) &&
+              part.property.id !== 'rezics:purchaseUrl' &&
               part.value.type === 'value' &&
               typeof part.value.content === 'string'
             )

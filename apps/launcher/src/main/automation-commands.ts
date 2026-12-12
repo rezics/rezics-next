@@ -1,5 +1,6 @@
 import {
   bundledPluginManifests,
+  parseInstallSource,
   type BundledHostCommand,
   type BundledPluginId,
   type HostCommandDeclaration,
@@ -13,6 +14,7 @@ import type {
   PluginAutomationHandlers,
 } from './automation-types';
 import { automationError } from './automation-types';
+import { agentCommands } from './agent-commands';
 import { catalogCommands } from './catalog-automation';
 import { workbenchCommands } from './workbench-automation';
 import type { OverlayBridge } from './overlay-bridge';
@@ -84,6 +86,7 @@ const pluginCommands = {
 type PluginCommand = { [Id in BundledPluginId]: BundledHostCommand<Id> }[BundledPluginId];
 type AutomationCommand =
   | keyof typeof hostCommands
+  | keyof typeof agentCommands
   | keyof typeof catalogCommands
   | keyof typeof workbenchCommands
   | PluginCommand;
@@ -98,6 +101,7 @@ function register(name: string, entry: RegisteredCommand) {
 
 for (const [name, declaration] of Object.entries(hostCommands)) register(name, { declaration });
 for (const [name, { run, ...declaration }] of [
+  ...Object.entries(agentCommands),
   ...Object.entries(catalogCommands),
   ...Object.entries(workbenchCommands),
 ]) {
@@ -197,6 +201,7 @@ export async function runAutomation(
         ...('workingDirectory' in input && { workingDirectory: text(input.workingDirectory, 32_767) }),
         ...('saveDirectory' in input && { saveDirectory: text(input.saveDirectory, 32_767) }),
         ...('subjectId' in input && { subjectId: text(input.subjectId, 36) }),
+        ...('installSource' in input && { installSource: parseInstallSource(input.installSource) }),
       });
       return { value, installedChanged: true };
     }

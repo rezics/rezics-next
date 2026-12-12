@@ -1,6 +1,5 @@
 import {
   createContext,
-  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -44,6 +43,7 @@ export interface MenuProps {
   trigger: ReactElement;
   title: string;
   backLabel?: string;
+  sheetSide?: 'left' | 'bottom';
   /** Close after a link or an explicitly admitted contextual selection. */
   closeOnNavigation?: boolean;
   /** The router's current public address when it differs from the browser address. */
@@ -110,52 +110,13 @@ function navigationLink(event: NavigationClick) {
     : null;
 }
 
-function legacyEntries(content: ReactNode): MenuEntry[] {
-  const output: MenuEntry[] = [];
-  for (const node of Array.isArray(content) ? content : [content]) {
-    if (!isValidElement<Record<string, unknown>>(node)) continue;
-    const name =
-      (node.type as { displayName?: string; name?: string }).displayName ?? (node.type as { name?: string }).name ?? '';
-    const props = node.props;
-    if (name.includes('Separator')) {
-      output.push({ type: 'separator' });
-      continue;
-    }
-    if (name.includes('RadioGroup')) {
-      const children = Array.isArray(props.children) ? props.children : [props.children];
-      const options = children
-        .filter(isValidElement<Record<string, unknown>>)
-        .map((child) => ({ value: String(child.props.value ?? ''), label: String(child.props.children ?? '') }));
-      output.push({
-        type: 'radio',
-        label: String(props['aria-label'] ?? ''),
-        value: String(props.value ?? ''),
-        options,
-        onValueChange: props.onValueChange as (value: string) => void,
-      });
-      continue;
-    }
-    if (name.includes('RadioItem')) continue;
-    if (name.includes('Item')) {
-      output.push({
-        type: props.variant === 'destructive' ? 'destructive' : 'item',
-        label: String(props.children ?? ''),
-        onSelect: (props.onClick as (() => void) | undefined) ?? (() => {}),
-        ...(props.disabled ? { disabled: true } : {}),
-      });
-      continue;
-    }
-    output.push(...legacyEntries(props.children as ReactNode));
-  }
-  return output;
-}
-
 export function Menu({
-  entries: entryProps,
+  entries = [],
   content,
   trigger,
   title,
   backLabel,
+  sheetSide = 'bottom',
   closeOnNavigation = false,
   navigationAddress,
   onOpenChange,
@@ -164,7 +125,6 @@ export function Menu({
   children,
   triggerSlot = false,
 }: MenuProps) {
-  const entries = entryProps ?? legacyEntries(content);
   const resolvedBackLabel =
     backLabel ??
     (
@@ -373,108 +333,84 @@ export function Menu({
       {trigger}
     </span>
   );
-  const slot = triggerSlot ? (
-    form === 'dropdown' ? (
-      <DropdownMenu
-        open={open}
-        onOpenChange={(value) => {
-          if (value) openMenu();
-          else if (formRef.current === 'dropdown') close();
-        }}
-      >
-        <DropdownMenuTrigger
-          ref={rememberTrigger}
-          render={trigger}
-          onFocus={preparePresentation}
-          onPointerDownCapture={preparePresentation}
-        />
-        {dropdown && (
-          <dropdown.DropdownMenuContent className={dropdown.entryPanelClassName}>
-            <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />
-          </dropdown.DropdownMenuContent>
-        )}
-      </DropdownMenu>
-    ) : (
-      triggerNode
-    )
-  ) : null;
+  const presentation = customContent ? (
+    <Popover
+      open={open && form === 'dropdown'}
+      onOpenChange={(value, details) => {
+        if (value) {
+          openMenu();
+          return;
+        }
+        if (ignoreOpeningDismiss(details.reason)) return;
+        if (details.reason === 'outside-press' || details.reason === 'focus-out') {
+          // A focus-out event starts inside the popup. Its related target already owns focus.
+          const target =
+            details.reason === 'focus-out' ? (details.event as FocusEvent).relatedTarget : details.event.target;
+          if (target instanceof Element && target.closest('nav a[href]')) details.cancel();
+          else close(false, false);
+          return;
+        }
+        close();
+      }}
+    >
+      <PopoverTrigger
+        ref={rememberTrigger}
+        render={trigger}
+        onFocus={preparePresentation}
+        onPointerDownCapture={preparePresentation}
+      />
+      {form === 'dropdown' && dropdown && (
+        <dropdown.PopoverContent
+          ref={physicalNavigationHost}
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          role="dialog"
+          aria-label={title}
+          initialFocus
+          finalFocus={false}
+          onClickCapture={closeAfterNavigation}
+          className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain [&:has(>.ui-menu-list)]:p-1"
+        >
+          {content}
+        </dropdown.PopoverContent>
+      )}
+    </Popover>
+  ) : form === 'sheet' || (triggerSlot && !form) ? (
+    triggerNode
+  ) : (
+    <DropdownMenu
+      open={open && form === 'dropdown'}
+      onOpenChange={(value) => {
+        if (value) openMenu();
+        else if (formRef.current === 'dropdown') close();
+      }}
+    >
+      <DropdownMenuTrigger
+        ref={rememberTrigger}
+        render={trigger}
+        onFocus={preparePresentation}
+        onPointerDownCapture={preparePresentation}
+      />
+      {form === 'dropdown' && dropdown && (
+        <dropdown.DropdownMenuContent
+          className={dropdown.entryPanelClassName}
+          ref={physicalNavigationHost}
+          finalFocus={false}
+          onClickCapture={closeAfterNavigation}
+        >
+          <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />
+        </dropdown.DropdownMenuContent>
+      )}
+    </DropdownMenu>
+  );
   return (
-    <TriggerContext.Provider value={slot}>
+    <TriggerContext.Provider value={triggerSlot ? presentation : null}>
       {children}
-      {!triggerSlot &&
-        (customContent ? (
-          <Popover
-            open={open && form === 'dropdown'}
-            onOpenChange={(value, details) => {
-              if (value) {
-                openMenu();
-                return;
-              }
-              if (ignoreOpeningDismiss(details.reason)) return;
-              if (details.reason === 'outside-press' || details.reason === 'focus-out') {
-                // A focus-out event starts inside the popup. Its related target already owns focus.
-                const target =
-                  details.reason === 'focus-out' ? (details.event as FocusEvent).relatedTarget : details.event.target;
-                if (target instanceof Element && target.closest('nav a[href]')) details.cancel();
-                else close(false, false);
-                return;
-              }
-              close();
-            }}
-          >
-            <PopoverTrigger
-              ref={rememberTrigger}
-              render={trigger}
-              onFocus={preparePresentation}
-              onPointerDownCapture={preparePresentation}
-            />
-            {form === 'dropdown' && dropdown && (
-              <dropdown.PopoverContent
-                ref={physicalNavigationHost}
-                side="bottom"
-                align="start"
-                sideOffset={4}
-                role="dialog"
-                aria-label={title}
-                initialFocus
-                finalFocus={false}
-                onClickCapture={closeAfterNavigation}
-                className="max-h-[var(--available-height)] w-max min-w-[min(16rem,var(--available-width))] max-w-[min(32rem,var(--available-width))] overflow-x-hidden overflow-y-auto overscroll-contain"
-              >
-                {content}
-              </dropdown.PopoverContent>
-            )}
-          </Popover>
-        ) : form === 'sheet' ? (
-          triggerNode
-        ) : (
-          <DropdownMenu
-            open={open && form === 'dropdown'}
-            onOpenChange={(value) => {
-              if (value) openMenu();
-              else if (formRef.current === 'dropdown') close();
-            }}
-          >
-            <DropdownMenuTrigger
-              ref={rememberTrigger}
-              render={trigger}
-              onFocus={preparePresentation}
-              onPointerDownCapture={preparePresentation}
-            />
-            {form === 'dropdown' && dropdown && (
-              <dropdown.DropdownMenuContent
-                className={dropdown.entryPanelClassName}
-                ref={physicalNavigationHost}
-                finalFocus={false}
-                onClickCapture={closeAfterNavigation}
-              >
-                {content ?? <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />}
-              </dropdown.DropdownMenuContent>
-            )}
-          </DropdownMenu>
-        ))}
+      {!triggerSlot && presentation}
       {form === 'sheet' && sheet && (
-        <sheet.MenuBottomSheet
+        <sheet.MenuSheet
+          side={sheetSide}
           open={open}
           onOpenChange={(value, details) => {
             if (value) openMenu();

@@ -8,9 +8,11 @@ import { ReplyIntent } from '../src/threads/reply-context-intent';
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const subjects = Array.from({ length: 128 }, (_, n) => id(n + 1));
 
-test('discussion references accept zero, the existing single preset, and exactly 128 ordered unique native IDs', () => {
+test('discussion references keep the primary subject separate and accept up to 128 ordered unique native IDs', () => {
   expect(discussionSubjectIds({})).toEqual([]);
-  expect(discussionSubjectIds({ subjectId: id(4) })).toEqual([id(4)]);
+  const scope = { placeId: id(130), subjectId: id(4) };
+  expect(discussionSubjectIds(scope)).toEqual([]);
+  expect(discussionSubjectIds({ ...scope, subjectIds: [id(3), id(2)] })).toEqual([id(3), id(2)]);
   expect(discussionSubjectIds({ subjectIds: [] })).toEqual([]);
   expect(discussionSubjectIds({ subjectIds: subjects })).toEqual(subjects);
   for (const invalid of [
@@ -22,6 +24,7 @@ test('discussion references accept zero, the existing single preset, and exactly
     { subjectIds: ['0192f3a0-6c1e-4b2a-9d4e-000000000001'] },
     { subjectIds: id(1) },
     { subjectIds: undefined },
+    { subjectId: id(1) },
     { subjectId: id(1), subjectIds: [] },
   ])
     expect(() => discussionSubjectIds(invalid)).toThrow();

@@ -3,6 +3,8 @@ import type { Page } from 'playwright';
 import { m } from '../src/paraglide/messages.js';
 import { renderedDocument } from './support/rendered-document';
 import {
+  bookId,
+  bookPath,
   createSubjectReactionPages,
   subjectPath,
   subjectId,
@@ -13,7 +15,7 @@ import {
 const timeout = 300_000;
 const state: SubjectReactionState = { calls: [], counts: {}, own: null };
 const { open, reset, signIn } = await createSubjectReactionPages(state);
-const primary = '[data-slot="subject-primary-actions"]';
+const primary = '[data-slot="subject-header-actions"]';
 const counts = '/v1/subjects/' + subjectId + '/reactions';
 const selection = '/v1/subjects/' + subjectId + '/reaction';
 // Keep the dev server warm-up out of the subject read budget, including focused runs.
@@ -22,9 +24,8 @@ beforeAll(async () => {
 }, timeout);
 const like = (total: number) => `${m.reaction_like()} ${total}`;
 
-async function revealCounts(page: Page) {
+async function visibleCounts(page: Page) {
   const rail = page.locator(primary);
-  await rail.locator('summary').filter({ hasText: m.subject_book_reading_actions() }).click();
   const group = rail.locator('[data-slot="reactions"]');
   await group.waitFor({ state: 'visible' });
   return group;
@@ -50,7 +51,7 @@ test(
     reset(undefined, 'insightful');
     const { page, access } = await open(subjectPath);
     try {
-      const group = await revealCounts(page);
+      const group = await visibleCounts(page);
       const stored = group.getByRole('img', { name: `${m.reaction_insightful()} 4`, exact: true });
       const other = group.getByRole('img', { name: like(6), exact: true });
       await stored.and(page.locator('[data-pressed="true"]')).waitFor();
@@ -73,7 +74,7 @@ test(
       reset(undefined, 'like');
       const { page } = await open(subjectPath, options);
       try {
-        const group = await revealCounts(page);
+        const group = await visibleCounts(page);
         expect(await group.getByRole('img').count()).toBe(5);
         expect(await group.getByRole('img', { name: like(6), exact: true }).getAttribute('data-pressed')).toBe('false');
         expect(await group.locator('button,a,[data-pressed="true"]').count()).toBe(0);
@@ -110,12 +111,13 @@ test(
 );
 
 test(
-  'a guest can report the subject without opening reading actions or changing a reaction',
+  'a guest can share or report a book without loading reactions or seeing private actions',
   async () => {
     reset();
-    const { page } = await open(subjectPath, { signedIn: false });
+    const { page } = await open(bookPath, { signedIn: false });
     try {
-      const rail = page.locator(primary);
+      const rail = page.locator('[data-slot="subject-primary-actions"]');
+      expect(await rail.locator('[data-slot="reactions"]').count()).toBe(0);
       expect(await rail.getByRole('button', { name: m.report_action(), exact: true }).count()).toBe(0);
       expect(await rail.getByRole('button', { name: m.report_more(), exact: true }).count()).toBe(0);
       await page
@@ -123,6 +125,8 @@ test(
         .getByRole('button', { name: m.report_more(), exact: true })
         .click();
       await page.getByRole('menuitem', { name: m.report_copy(), exact: true }).waitFor();
+      await page.getByRole('menuitem', { name: m.book_share_open(), exact: true }).waitFor();
+      expect(await page.getByRole('menuitem', { name: m.footprint_add(), exact: true }).count()).toBe(0);
       await page.getByRole('menuitem', { name: m.report_action(), exact: true }).click();
       const dialog = page.getByRole('dialog', { name: m.report_title(), exact: true });
       await dialog.getByRole('radio', { name: m.report_spam(), exact: true }).click();
@@ -136,11 +140,11 @@ test(
       expect(reports[0]!.authorization).toBeNull();
       expect(reports[0]!.key).toBeTruthy();
       expect(reports[0]!.body).toEqual({
-        target: { kind: 'subject', id: subjectId },
+        target: { kind: 'subject', id: bookId },
         reason: 'spam',
         botToken: expect.stringMatching(/^token-/),
       });
-      expectReactionReads();
+      expect(state.calls.filter(({ path }) => path.startsWith(`/v1/subjects/${bookId}/reaction`))).toHaveLength(0);
     } finally {
       await page.context().close();
     }
@@ -162,7 +166,7 @@ test(
       reset({ like: total }, 'like');
       const { page, access } = await open(subjectPath);
       try {
-        const group = await revealCounts(page);
+        const group = await visibleCounts(page);
         await group
           .getByRole('img', { name: like(total), exact: true })
           .and(page.locator('[data-pressed="true"]'))

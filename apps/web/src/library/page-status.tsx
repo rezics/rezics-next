@@ -8,7 +8,7 @@ export function LibrarySignInLink({ pathname }: { pathname: string }) {
   return (
     <a
       href={sessionRecoverySignInHref(pathname)}
-      className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+      className="ui-control inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
     >
       {m.library_sign_in()}
     </a>
@@ -29,7 +29,7 @@ export function LibraryPageStatus({
       {locale ? (
         <a
           href={`/${locale}/library`}
-          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="ui-control inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           {m.library_heading({}, { locale: locale as never })}

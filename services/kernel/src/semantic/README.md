@@ -966,7 +966,7 @@ Book/Game `rezics:stylisticallyComparableTo` uses these same rules and citation 
 Shared typed filters preserve unknown evidence under NOT/OR and disclosure reduction; neither
 inverse previews nor names establish equality or complete coverage. Identity merges retain provenance.
 
-Decision: the current 17-facet VideoGame Work profile retains `wdt:P179` and adds the comparison facet;
+Decision: the current 18-facet VideoGame Work profile retains series and comparison alongside distribution;
 historical releases retain their original 16-facet data and exact bytes.
 
 Relation slots project to `semantic.outbound_link` in the holder's partition and to

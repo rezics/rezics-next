@@ -75,7 +75,7 @@ export function ReadingCommunity({
     navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`) ? (
       <a
         href={subjectUrlForView({ href: navigation.base }, 'questions')}
-        className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <CircleHelp aria-hidden="true" className="size-4 shrink-0" />
         {m.subject_questions({}, { locale: locale as never })}

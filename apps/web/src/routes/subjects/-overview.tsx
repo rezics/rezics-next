@@ -4,7 +4,7 @@ import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useContext } from 'react';
+import { useContext, type ComponentProps } from 'react';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { SubjectPage } from '../../features/pages/subject';
 import { subjectBody } from '../../features/pages/subject-read';
@@ -34,7 +34,7 @@ import {
 import { SubjectLibrarySlot } from '../../library/subject-slot-view';
 import { ClassificationAssessmentProviders } from '../../features/pages/subject-classification-assessment-view';
 import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
-import { BookShareDialog } from '../../media/book-share-dialog';
+import { ReadingDomainContext } from '../../features/pages/reading-overview';
 import { shareCardPath } from '../../media/share-card';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import { pageHeadContext } from '../../shell/head-context';
@@ -73,8 +73,6 @@ export function SubjectOverview({
   const frame = data.type ?? {};
   const relationsQuery = useQuery(subjectRelationsQuery(pageRelationProperties(page), locale));
   const relations = relationsQuery.data ?? {};
-  const reactionsQuery = useQuery(subjectReactionsQuery(id, locale));
-  const publicReactions = reactionsQuery.data;
   const [questionQuery, figureQuery, globalQuery, statisticsQuery] = [
     useQuery(subjectRatingQuery(id, locale, 'question')),
     useQuery(subjectRatingQuery(id, locale, 'figure')),
@@ -109,19 +107,11 @@ export function SubjectOverview({
     enabled: currentReader,
     includeOwnRating: ratingAdmission === 'available',
   });
-  const subjectReaction = useSubjectReactionReader({
-    subjectId: id,
-    locale,
-    view: 'overview',
-    session: browserSession,
-    enabled: currentReader,
-  });
   const reader = personal.reader;
   const ownRating =
     ratingAdmission === 'denied' || ratingAdmission === 'unavailable'
       ? { reader: personal.readerId, kind: 'unavailable' as const }
       : personal.ownRating;
-  const reactions = publicReactions ? { ...publicReactions, value: subjectReaction.ownReaction?.value ?? null } : null;
   const ratings = publicRatings;
   const location = useLocation();
   const currentHref = useContext(ReadingUpdateContext) ? data.currentHref : location.publicHref;
@@ -217,50 +207,29 @@ export function SubjectOverview({
                 invitation={m.subject_empty()}
                 {...(nonce !== undefined ? { nonce } : {})}
                 renderJsonLd={false}
+                bookActions={{
+                  title: share?.title,
+                  footprintHref:
+                    session === 'signed-in'
+                      ? `/${locale}/my/footprints?targetId=${encodeURIComponent(id)}&add=true`
+                      : undefined,
+                  share: share?.book
+                    ? {
+                        href: new URL(share.book.href, pageHeadContext(share.book.href).origin).href,
+                        poster: share.book.edition ? undefined : shareCardPath(share, 'poster'),
+                        title: share.title,
+                      }
+                    : undefined,
+                }}
                 actions={(subject) => (
-                  <SubjectHeaderActions
+                  <OverviewHeaderActions
                     id={subject.id}
                     canonicalHref={subjectHref({ id: subject.id, label: subjectPageTitle(page, locale) }, locale).href}
-                    reactions={reactions}
                     locale={locale}
-                    publicRecovery={{
-                      pending: reactionsQuery.isFetching,
-                      retry: () => {
-                        void reactionsQuery.refetch();
-                      },
-                    }}
-                    signedIn={session === 'signed-in'}
-                    personalReady={session !== 'signed-in' || subjectReaction.ready}
-                    reactionOrigin={subjectReaction.origin}
-                    reactionRecovery={{
-                      failed: subjectReaction.recoveryFailed,
-                      pending: subjectReaction.recoveryPending,
-                      retry: subjectReaction.retryOwnReaction,
-                    }}
+                    session={browserSession}
                     returnTo={returnTo}
                     verification={verification}
                     {...(coverReport ? { coverReport } : {})}
-                    bookExtras={
-                      <>
-                        {session === 'signed-in' && (
-                          <Link
-                            to="/my/footprints"
-                            search={{ targetId: id, add: true }}
-                            className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
-                          >
-                            {m.footprint_add()}
-                          </Link>
-                        )}
-                        {share?.book && (
-                          <BookShareDialog
-                            key={`${share.id}/${share.locale}`}
-                            href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
-                            poster={share.book.edition ? undefined : shareCardPath(share, 'poster')}
-                            title={share.title}
-                          />
-                        )}
-                      </>
-                    }
                   >
                     {session === 'signed-in' &&
                       (subject.type === 'schema:SoftwareApplication' || subject.type === 'schema:ProductModel') && (
@@ -294,7 +263,7 @@ export function SubjectOverview({
                       }
                       {...(library && undoKey ? { data: { ...library, labelUndoKey: undoKey } } : {})}
                     />
-                  </SubjectHeaderActions>
+                  </OverviewHeaderActions>
                 )}
               />
             </RatingsContext.Provider>
@@ -302,5 +271,54 @@ export function SubjectOverview({
         </RatingsRecoveryContext.Provider>
       </RatingControlContext.Provider>
     </ClassificationAssessmentProviders>
+  );
+}
+
+/** Book headers mount only the library controls. Skip both reaction reads for that presentation. */
+function OverviewHeaderActions({
+  id,
+  locale,
+  session,
+  ...props
+}: Pick<
+  ComponentProps<typeof SubjectHeaderActions>,
+  'canonicalHref' | 'verification' | 'coverReport' | 'returnTo' | 'children'
+> & {
+  id: string;
+  locale: string;
+  session: ReturnType<typeof useSession>;
+}) {
+  const book = useContext(ReadingDomainContext) === 'book';
+  const signedIn = session.state === 'signed-in';
+  const counts = useQuery({ ...subjectReactionsQuery(id, locale), enabled: !book });
+  const selected = useSubjectReactionReader({ subjectId: id, locale, view: 'overview', session, enabled: !book });
+  return (
+    <SubjectHeaderActions
+      {...props}
+      id={id}
+      locale={locale}
+      reactions={counts.data ? { ...counts.data, value: selected.ownReaction?.value ?? null } : null}
+      publicRecovery={{ pending: counts.isFetching, retry: () => void counts.refetch() }}
+      signedIn={signedIn}
+      personalReady={!signedIn || selected.ready}
+      reactionOrigin={selected.origin}
+      reactionRecovery={{
+        failed: selected.recoveryFailed,
+        pending: selected.recoveryPending,
+        retry: selected.retryOwnReaction,
+      }}
+      secondaryActions={
+        signedIn &&
+        !book && (
+          <Link
+            to="/my/footprints"
+            search={{ targetId: id, add: true }}
+            className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
+          >
+            {m.footprint_add()}
+          </Link>
+        )
+      }
+    />
   );
 }

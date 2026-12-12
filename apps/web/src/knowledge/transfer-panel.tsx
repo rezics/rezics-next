@@ -11,7 +11,7 @@ import {
   type KnowledgeTransferSaver,
 } from './transfer-visit';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
+const control = 'ui-control text-start leading-snug';
 
 export type PrivateTransferState = 'retired' | 'unavailable' | 'ready' | 'busy' | 'command' | 'readback';
 

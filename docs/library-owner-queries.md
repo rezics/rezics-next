@@ -27,8 +27,8 @@ valid instantiated wire values. Every object is closed. `owner` contains exactly
 only `true`. State requires exactly `profileId`, `stateSetId` and `in`; `in` contains one or more distinct state IDs
 within the accepted descriptor's bounds. Label requires exactly `id`. Session requires exactly `profileId` and
 `lifecycle`, whose values are `active`, `completed` or `abandoned`. Holding requires `profileId` and permits only
-the optional `kind` and `status` fields, each a released data identifier. Omitting both means any retained holding
-accepted by that profile; no additional qualifier is required.
+optional `kind` and `status` released identifiers and a `platformId` Subject UUID. Omitting all three selects any
+retained holding accepted by that profile. Item IDs and account nicknames are private metadata and cannot be queried.
 
 Profile, state-set, state, kind and status IDs use native released-data identifier validation. Label IDs use native
 opaque identifier/UUID validation. The existing shared AST bounds apply, including expansion and Boolean nesting;
@@ -127,7 +127,8 @@ that native session ceases to qualify. No recipe-specific `notCooked` flag or st
 ### Holding
 
 `owner.holding` is `EXISTS` a retained, nondeleted own copy accepted by the requested profile, matching each supplied
-kind/status against that copy's stored accepted data. Both qualifiers, when supplied, must match the same copy.
+kind, status and platform against that copy's stored data. A Steam order and a GOG-owned copy cannot together
+satisfy a request for a Steam-owned copy.
 Copies remain independent identities, including multiple copies of one subject. A holding does not imply an entry,
 session, payment, entitlement or platform; kind/status are profile data, not inferred from a purchase or current type.
 
@@ -348,7 +349,7 @@ large distinct scopes or descriptors require bounded retained work, not a claim 
 
 One million sessions on a subject requires native indexed EXISTS/top-one and then the next structural supporter,
 not history sorting/counting, raw-session deduplication or an alias sweep. Accepted profile/lifecycle prefixes and
-actual activity order must match the seek. Both holding qualifiers constrain the SAME native copy; omitted
+actual activity order must match the seek. All holding qualifiers constrain the same native copy; omitted
 qualifiers remain valid through matching indexed paths without scanning unselected prefix values. Keep separate
 copy/session identities, exact SQL timestamp precision, active-session ID tie order and sparse BASIC session values;
 do not enumerate units/history for display or invent unknown historic activity.

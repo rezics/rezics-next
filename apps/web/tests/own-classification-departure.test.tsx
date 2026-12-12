@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 
@@ -16,9 +17,7 @@ test('Stay keeps the exact draft; confirmed Leave retires the original visit bef
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { preserveWritability: true });
   const router = await import('@tanstack/react-router');
   let block!: (attempt: { current: { pathname: string }; next: { pathname: string } }) => boolean | Promise<boolean>;
   mock.module('@tanstack/react-router', () => ({
@@ -121,10 +120,7 @@ test('Stay keeps the exact draft; confirmed Leave retires the original visit bef
     await act(async () => root.unmount());
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
   }
 });

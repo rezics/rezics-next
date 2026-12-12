@@ -145,7 +145,7 @@ function FillVersion({
             type="button"
             size="sm"
             variant="outline"
-            className={actionClass}
+            className="ui-control-sm"
             disabled={command.busy}
             onClick={() => choose(alternate)}
           >
@@ -291,7 +291,7 @@ function Contents(props: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          className={actionClass + ' justify-self-start'}
+          className="ui-control-sm justify-self-start"
           onClick={() => select(null)}
         >
           <ArrowLeft aria-hidden />

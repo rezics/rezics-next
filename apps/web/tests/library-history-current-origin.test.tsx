@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, startTransition, Suspense, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { MineFollowingRead } from '../src/library/mine-following-actions';
@@ -79,8 +78,7 @@ const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
 const { m } = await import('../src/paraglide/messages.js');
 const previousLocale = getLocale();
-const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 const viewer = (subject: string, csrfToken = `${subject}-csrf`) => ({ state: 'signed-in', subject, csrfToken });
 const key = '123e4567-e89b-42d3-a456-426614174000';

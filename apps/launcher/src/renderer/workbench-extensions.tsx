@@ -1,4 +1,5 @@
 import type {
+  CatalogueSelection,
   ExtensionDependency,
   ExtensionEdit,
   ExtensionReview,
@@ -16,6 +17,8 @@ import { FileUp, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import type { MarketplaceApi, MarketplaceRepository } from '../shared/marketplace';
+import { InstalledListing } from './extension-catalogue';
+import { ExtensionActivityPanel } from './extension-activity';
 import { ExtensionRollbackAction, ExtensionTrust } from './extension-trust';
 import { Marketplace, ShareExtension, TargetNotice } from './marketplace';
 import {
@@ -34,6 +37,8 @@ import { useConnection } from './launcher-mode';
 type ExtensionApi = Pick<
   DesktopApi,
   | 'listWorkbenchExtensions'
+  | 'listExtensionActivity'
+  | 'clearExtensionActivity'
   | 'onExtensionsChanged'
   | 'chooseWorkbenchExtension'
   | 'previewGitHubExtension'
@@ -62,6 +67,9 @@ function Review({
   cancel: () => void;
 }) {
   const disconnected = review.source.kind === 'github' && !online;
+  const previous = state?.extensions.find(({ manifest }) => manifest.id === review.manifest.id)?.source;
+  const previousProof = previous?.kind === 'github' && previous.catalogue;
+  const proof = review.source.kind === 'github' && review.source.catalogue;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -83,11 +91,27 @@ function Review({
           . Check the publisher and permissions independently.
         </p>
       )}
+      {previousProof && !proof && (
+        <p role="alert">This direct update has no REZICS listing proof. Check the publisher independently.</p>
+      )}
+      {previousProof &&
+        proof &&
+        (previousProof.accountId !== proof.accountId || previousProof.publicKey !== proof.publicKey) && (
+          <p role="alert">
+            The publisher account or signing key changed. Check the new publisher before replacing this extension.
+          </p>
+        )}
       <DependencyReview plan={review.dependencyPlan} />
       <ExtensionTrust review={review} />
       {state && <TargetNotice manifest={review.manifest} state={state} />}
       <ShareExtension source={review.source} copy={copy} />
-      {disconnected && <p role="status">Reconnect to verify and install this GitHub release.</p>}
+      {disconnected && (
+        <p role="status">
+          {proof
+            ? 'Reconnect to verify the REZICS listing and GitHub release.'
+            : 'Reconnect to verify and install this GitHub release.'}
+        </p>
+      )}
       <div className="actions">
         <Button disabled={pending || disconnected} onClick={install}>
           {review.replaces ? 'Replace extension' : 'Install extension'}
@@ -110,6 +134,7 @@ function InstalledExtension({
   edit,
   remove,
   update,
+  listing,
   toggleFavorite,
 }: {
   extension: WorkbenchExtension;
@@ -121,6 +146,7 @@ function InstalledExtension({
   edit: (value: ExtensionEdit) => void;
   remove: () => Promise<unknown>;
   update: (() => void) | undefined;
+  listing: React.ReactNode;
   toggleFavorite: () => void;
 }) {
   const { state } = dependencies;
@@ -181,7 +207,7 @@ function InstalledExtension({
           )}
           {source.kind === 'github' && (
             <Button variant="outline" size="sm" disabled={locked || !update} onClick={update}>
-              Check for update
+              {source.catalogue ? 'Check GitHub directly' : 'Check for update'}
             </Button>
           )}
           <ConfirmAction
@@ -200,6 +226,7 @@ function InstalledExtension({
           />
         </div>
       </div>
+      {listing}
       <InstalledDependencies plan={dependencyPlan} actions={dependencies} />
       {manifest.contributes.settings?.map((setting) => (
         <label key={setting.id} className="flex items-center gap-2 py-1 text-sm wrap-anywhere">
@@ -313,6 +340,11 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       }
       setReview({ ...next, ...(example && { example: true }), ...(requested && { requested }) });
     });
+  }
+
+  function previewListing(selection: CatalogueSelection) {
+    const read = api.previewListedExtension;
+    if (read && online && !locked) preview(() => read(selection));
   }
 
   function install(revision: string) {
@@ -509,6 +541,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
           {notice}
         </p>
       )}
+      <ExtensionActivityPanel api={api} />
       {state.pending && !installed && <Pending>Reading installed extensions…</Pending>}
       <Failure error={state.error} retry={reload} />
       {installed && (
@@ -521,6 +554,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
               locked={locked}
               filter={filter}
               setFilter={setFilter}
+              previewListing={previewListing}
               previewExample={(id) => preview(() => previewExample(id), { example: id })}
               previewRepository={(repository) =>
                 preview(() => api.previewGitHubExtension('https://github.com/' + repository.repository), { repository })
@@ -572,6 +606,9 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
                 <InstalledExtension
                   key={manifest.id}
                   extension={item}
+                  listing={
+                    <InstalledListing extension={item} api={api} disabled={!online || locked} review={previewListing} />
+                  }
                   dependencies={dependencyActions(installed)}
                   disable={() => change({ action: 'disable', id: manifest.id, revision })}
                   copy={api.copyMarketplaceLink}

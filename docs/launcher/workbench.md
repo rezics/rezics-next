@@ -17,18 +17,18 @@ of that game's assumptions. An author can add a loader after the game has alread
 
 ## Startup and identity
 
-A fresh or unreadable mode preference opens exactly two choices. **Sign in to REZICS** selects a labeled
-mock in development. The distribution build opens the Web Library for browser-managed sign-in and
-identifies the result as Web access. **Offline mode** goes directly to the device's library. There is
-no account creation, catalogue lookup or metadata prerequisite for local play. A failed or pending
-browser handoff leaves the offline choice available.
+On first use, choose **Sign in to REZICS** or **Offline mode**. Installed builds ask for a
+[device name and permissions](rezics-shelf.md) and let the player approve the request in a browser.
+The Web Library has a separate browser session. Development opens a labeled mock with **Device access**
+available separately. Offline mode opens the local library without registration or a catalogue lookup.
 
 | Event | Local outcome | Connected services |
 | --- | --- | --- |
 | First import without connectivity | Pick an executable, name it and optionally select saves. The installation gets a local ID. | No Subject or remote record required. |
-| Restart | Reuse the remembered mode and library. A read-only preference store can use a temporary choice. | A remembered choice carries no token. |
+| Restart | Reuse the remembered mode and library. A read-only preference store can use a temporary choice. | The mode alone carries no token. Remembering a device requires separate consent and protected storage. |
+| Sign out or revoke a device | Continue playing with local settings and saves. | Close its private views and cancel its work. Other devices keep their own grants. |
 | Mock sign-out or simulated expiry | Continue in the same local library with settings and files intact. | The mock has no Kernel authority. |
-| Disconnect and reconnect | Keep using installed games, extensions, backups and prepared assets. | Resume available online controls. Reconnection alone authorizes no transfer. |
+| Disconnect and reconnect | Keep using installed games, extensions, backups and prepared assets. | While disconnected, review cached edits under the original device account. Reconnection alone authorizes no transfer. |
 | Select an online operation in offline mode | An explicit GitHub, catalogue, repair or Web action can request the network. | No background account requirement. Show what needs connectivity. |
 | Launch a game with its own account | The game provider decides whether prepared assets and authorization are sufficient. | REZICS sign-in never grants Minecraft ownership or replaces Microsoft authorization. |
 
@@ -99,7 +99,7 @@ profile. Completing a later desktop feature never implies release approval or li
 | 3. Use game providers | Open Visual novels to import an edition or Minecraft to create an instance. Move either out and keep playing. | [Compiled contributions](../launcher.md#bundled-plugins) and [game providers](plugin-architecture.md) |
 | 4. Add independent game support | Let one extension recognize a game and another manage its mods. Inspect the proposed file change before applying it. | [Loader operations](mod-providers.md) and [mod-owned resources](minecraft-models.md) |
 | 5. Author and share | Generate a project, test on fixtures, debug, package, and review it in a second offline profile. | [Agent SDK](agent-sdk.md), [commands](commands.md) and [live debugging](debugging.md) |
-| 6. Find and distribute | Search included packages offline, search GitHub by topic on request, install a public release or exchange a file. | [Marketplace](marketplace.md) and [GitHub Releases](github-releases.md). Native REZICS extension indexing still needs service work. |
+| 6. Find and distribute | Search installed packages, GitHub or REZICS. Review a signed release or exchange a file. | [Marketplace](marketplace.md) and [GitHub Releases](github-releases.md). |
 
 ## Capabilities and gaps
 
@@ -110,14 +110,16 @@ classes, including saves, conflict handling and retention.
 | Player or author outcome | Available | Missing capability and decisive next check |
 | --- | --- | --- |
 | Play offline after a clean install | Local startup, mode persistence, import, sessions, diagnostics, archiving, backups and local extension files. | Qualify the packaged Windows build with network blocked from first launch, including a real game restart and restore. |
-| Sign in inside the application | Development mock, browser sign-in and a separate device grant for authorized shelf reads. | A desktop account session with secure renewal, revocation, account selection and separately consented sync scopes. Check expiry and switching users without local data loss. |
+| Sign in inside the application | Named devices, optional protected renewal, per-device permission review and revocation. | Run two real accounts through offline startup, renewal, a lost reply, switching users and revocation. |
 | Replace a workbench surface | Library layouts, setting and command contributions, game and Overlay views, composed game and download panels with an explicit default. | Stock widgets stay host-owned. Prove independently authored complex workflows and restoration after a provider disappears during a long operation. |
-| Add a game | Local paths, Steam and folder import, executable matching, provider collections, selectable settings and scoped loader rules. | Public discovery evidence and movable save root proposals for third-party games. Check ambiguous executables across different editions. |
-| Read a visual novel | [Engine inspection](visual-novel-engines.md), catalog, Subject links, reviewed direct-child launch presets, per-installation journals, backups and portable copies. | Verify a real patched release, external save location and process lifetime. Browser storage and launchers that exit before their children need separate adapters. |
-| Add a loader | Independent providers, plain files, reviewed ZIPs, renames, ordered lists and script-produced configuration under the mod directory. | Multi-root transactions and custom native tools need further design. Check interrupted updates on a moved installation. |
+| Add a game | Steam and folder import, provider evidence, edition matching, reviewed save folders and scoped loader rules. | Check ambiguous executables across two patched editions with the same Subject. |
+| Read a visual novel | [Engine inspection](visual-novel-engines.md), Subject links, launch presets, journals, portable saves, optional Windows process tracking and manual finish. | Verify a patched release and external save location. Check a launcher that exits before the game, a detached process and lost tracking. |
+| Add a loader | Independent providers, reviewed files and ZIPs, renames, ordered lists and scripted configuration across approved roots. | Check interrupted updates on a moved installation. Native third-party tools need a distinct trust model. |
 | Reuse Minecraft capabilities | Scoped Microsoft and offline player selection, Java, Vanilla, Fabric, Forge, NeoForge, versioned mods, packs, worlds, local resource ZIPs and mod-owned data. | Qualify licensed play and real model compatibility. Runtime and loader installers remain compiled adapters. Prove a new loader installation through a public provider contract. |
 | Author with an agent | Typed SDK, schema, examples, local project generation, CLI and scoped MCP, fixture debugging and package preparation. | A second local profile exercises transfer. Repeat with the installed CLI on a separate disconnected computer. |
-| Install and update independently | Local files and GitHub Releases, digest review, pinned repository, reviewed permissions, dependency plans, rollback and safe mode. | Verified publishers, private repositories, signed provenance and a deeper release history. Check repository transfer and compromised releases. |
-| Discover support in REZICS | [Device-authorized shelf](rezics-shelf.md), Subject links, Web game handoff and curated releases for existing package kinds. | [Extension indexing](marketplace.md#rezics-catalogue-boundary) needs service admission and withdrawal rules. Preserve installed files and alternative release sources. |
-| Extend privileged behavior safely | QuickJS calls with JSON input, scoped file previews, permission changes and restricted writes by the host. | Process isolation, audit history and emergency revocation before admitting higher-privilege APIs. Verify a hung provider cannot block play. |
+| Install and update independently | Local files, GitHub Releases and signed REZICS listings, repository identity, reviewed permissions, rollback and safe mode. | Verify repository transfer, key custody and retirement on an installed build. Private repositories are outside the public catalogue. |
+| Discover support in REZICS | [Authorized shelves](rezics-shelf.md), Subject links, Web handoff, [publisher review and release history](marketplace.md#rezics-catalogue-boundary), reporting, withdrawal and revocation. | Check an already installed release after revocation and an independent file update while offline. |
+| Extend privileged behavior safely | Isolated QuickJS execution, bounded activity history, reviewed file operations, cancellation and interruption for play. | Verify a hung provider cannot block play on packaged Windows. Keep additional native privileges out of guest scripts. |
+| Move a game to a second computer | [Data and sync](cloud-sync.md), selected Library sources, linked installations, private save branches and reviewed Activity. | Complete the two-computer journey after a conflict, a clear, an interrupted transfer and a lost acknowledgement. |
+| Review background work | [Task Hub](tasks.md) collects Host work and local recovery choices. Agents request a reviewed plan for a selected installation. | Interrupt a backup and resume from the installed desktop with the network disconnected. |
 | Operate across platforms | Windows x64 is the release target. Local development fixtures cover additional environments. | Independent Linux and macOS packaging, path, shortcut, account-storage and Overlay evidence before claiming support. |

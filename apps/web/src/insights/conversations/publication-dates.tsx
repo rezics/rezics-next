@@ -87,7 +87,7 @@ export function useConversationFilters(page: Observation, owner: string, current
           id={label}
           aria-controls={results}
           value={date}
-          className="w-full max-w-full @md:w-fit pointer-coarse:[&_select]:min-h-11"
+          className="w-full max-w-full @md:w-fit"
           onChange={(event) => {
             const option = options.find(([value]) => value === event.currentTarget.value);
             if (current() && option) choose({ ...filters, date: option[0] });

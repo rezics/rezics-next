@@ -3,16 +3,7 @@ import { documentVersion, subjectExtension, type SubjectMap } from '@rezics/docu
 import { prepareWriting } from '../local-writing-draft';
 import { admitWriting, exportWriting } from '../portable-writing';
 import { revisionDocumentImageIds } from '../exact-revision-media';
-import {
-  initialLayers,
-  markerHref,
-  markerTarget,
-  progressKey,
-  readProgress,
-  searchMarkers,
-  toggleKey,
-  writeProgress,
-} from './map-reading';
+import { linkedMapView, mapChecks, markerHref, searchMarkers, toggleKey, visibleMarkers } from './map-reading';
 import { mapInput, readInput } from './model';
 
 const subjectId = '11111111-1111-4111-8111-111111111111';
@@ -39,37 +30,36 @@ const map: SubjectMap = {
   ],
 };
 
-test('search matches a current Subject title, alias and note only in the revealed layers', () => {
-  const visible = initialLayers(map);
-  const markers = map.markers.filter((marker) => visible.has(marker.layer));
+test('search matches a current Subject title, alias and note', () => {
   for (const term of ['STAtion', 'platform', 'ＭＩＲＡ']) {
-    expect(searchMarkers(markers, term, () => 'Mira')).toEqual([map.markers[0]!]);
+    expect(searchMarkers(map.markers, term, () => 'Mira')).toEqual([map.markers[0]!]);
   }
-  expect(searchMarkers(markers, 'Mira', () => undefined)).toEqual([]);
-  expect(searchMarkers(markers, 'vault', () => undefined)).toEqual([]);
-  expect(toggleKey(visible, 'end').has('end')).toBe(true);
-  expect(visible.has('end')).toBe(false);
+  expect(searchMarkers(map.markers, 'Mira', () => undefined)).toEqual([]);
 });
 
 test('links to overlapping pins use the exact revision and occurrence without revealing the layer', () => {
   const url = new URL(markerHref(source, 2, 'en'), 'https://example.test');
   expect(url.pathname).toBe('/en/posts/post/revisions/first');
   expect(url.hash).not.toContain('secret');
-  expect(markerTarget(source, map, url.hash)).toBe(map.markers[1]!);
-  expect(markerTarget({ ...source, occurrenceId: 'other' }, map, url.hash)).toBeUndefined();
-  expect(markerTarget(source, map, markerHref(source, 3, 'en').slice(url.pathname.length))).toBeUndefined();
-  expect(initialLayers(map).has('end')).toBe(false);
-});
-
-test('progress cannot cross readers, revisions or map occurrences, and stores no authored text', () => {
-  const key = progressKey(source, 'reader');
-  expect(progressKey(source, 'other')).not.toBe(key);
-  expect(progressKey({ ...source, revisionId: 'second' }, 'reader')).not.toBe(key);
-  expect(progressKey({ ...source, occurrenceId: 'other' }, 'reader')).not.toBe(key);
-  const visited = new Set(['secret']);
-  expect(writeProgress(map, visited)).toBe('01');
-  expect(readProgress(map, '01')).toEqual(visited);
-  for (const value of ['1', '10x', '2a', null]) expect(readProgress(map, value).size).toBe(0);
+  expect(linkedMapView({ ...source, occurrenceId: 'other' }, map, url.hash)).toBeUndefined();
+  expect(linkedMapView(source, map, markerHref(source, 3, 'en').slice(url.pathname.length))).toBeUndefined();
+  const linked = linkedMapView(source, map, url.hash)!;
+  expect(linked.selection).toBe('secret');
+  const revealed = toggleKey(linked.layers, 'end');
+  expect(linked.layers).toEqual(new Set(['day']));
+  expect(revealed).toEqual(new Set(['day', 'end']));
+  const privateNotes = new Map([['secret', 'missed train']]);
+  for (const { layers, expected } of [
+    { layers: linked.layers, expected: [] },
+    { layers: revealed, expected: [map.markers[1]!] },
+  ]) {
+    const markers = visibleMarkers(map, layers);
+    const { notes } = mapChecks(markers, new Set(), undefined, privateNotes);
+    expect(notes.size).toBe(expected.length);
+    for (const term of ['vault', 'missed train']) {
+      expect(searchMarkers(markers, term, () => undefined, notes)).toEqual(expected);
+    }
+  }
 });
 
 test('a map survives draft repair without borrowing an attachment from another revision', () => {

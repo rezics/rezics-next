@@ -2,6 +2,8 @@ import type { RatingQuestion } from './votes.ts';
 /** The immutable Global provider supports a question-bound write; conditional providers require their held guard. */
 export type VoteObservation = Readonly<{
     subjectId: string;
+    /** null means no visible vote, including a cleared vote. */
+    ownVoteRevision?: number | null;
     question: Readonly<{
         id: string;
         revision: number;

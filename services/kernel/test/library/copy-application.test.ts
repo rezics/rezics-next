@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createCopyApplication } from '../../src/library/application/index.ts';
 import { CopyConflictError, CopyInvalidError } from '../../src/library/contract/index.ts';
 import type { CopyApplicationPorts, CopyNativeTypes, LibraryAccountActor } from '../../src/library/contract/index.ts';
-import { copyOperationPlan, parseCreate } from '../../src/library/core/index.ts';
+import { copyOperationPlan, mergeCopyPlatform, parseCreate, parseUpdate } from '../../src/library/core/index.ts';
 
 const accountId = '00000000-0000-7000-8000-112200000001';
 const subjectId = '00000000-0000-7000-8000-112200000002';
@@ -42,6 +42,7 @@ function fixture() {
     revision: 1,
     createdAt: '2026-11-01T00:00:00.000Z',
     status: 'owned',
+    location: null,
     disposedOn: null,
   };
   const tx = { id: 'original-transaction' };
@@ -116,6 +117,7 @@ function fixture() {
       calls.push('source');
       return { subjectId };
     },
+    platform: async (_actor, id) => id,
     currentSource: (before, after) => {
       expect(before).toEqual(after);
       return after;
@@ -326,4 +328,59 @@ test('restore terminal authority precedes deferred retained-meaning failure; del
   ).rejects.toThrow('copy_restore_expired');
   expect(calls).not.toContain('restore');
   await expect(application.deleteCopy(owner, copyId, undefined, 'delete')).rejects.toBeInstanceOf(CopyConflictError);
+});
+
+test('item and account references belong only to the selected platform', () => {
+  const platformId = '00000000-0000-7000-8000-112200000004';
+  const current = parseCreate({ subjectId, platformId, externalItemId: ' 123 ', platformAccount: ' Home ' });
+  expect(mergeCopyPlatform(current, parseUpdate({ revision: 1, externalItemId: null }))).toEqual({
+    platformId,
+    externalItemId: null,
+    platformAccount: 'Home',
+  });
+  for (const replacement of [null, '00000000-0000-7000-8000-112200000005']) {
+    expect(mergeCopyPlatform(current, { platformId: replacement })).toEqual({
+      platformId: replacement,
+      externalItemId: null,
+      platformAccount: null,
+    });
+  }
+  expect(() => parseCreate({ subjectId, externalItemId: '123' })).toThrow(CopyInvalidError);
+  expect(() => parseCreate({ subjectId, platformId, platformAccount: 'x'.repeat(201) })).toThrow(CopyInvalidError);
+  expect(() => parseCreate({ subjectId, platformId, password: 'secret' })).toThrow(CopyInvalidError);
+});
+
+test('a platform refusal aborts a new command before insertion', async () => {
+  const { ports, calls } = fixture();
+  ports.platform = async () => {
+    throw new CopyInvalidError('platformId');
+  };
+  await expect(
+    createCopyApplication(ports).createCopy(
+      owner,
+      { subjectId, kind: 'digital', status: 'owned', platformId: subjectId },
+      'key',
+    ),
+  ).rejects.toThrow(CopyInvalidError);
+  expect(calls).not.toContain('insert');
+});
+
+test('platform windows bind the cursor and match kind, location and status on one copy', async () => {
+  const { ports, copy } = fixture();
+  const platformId = '00000000-0000-7000-8000-112200000004';
+  const target = { ...copy, platformId, kind: 'digital', location: 'Home' };
+  ports.page = async (_tx, _route, _account, page, _subject, _kind, _status, _location, selected) => {
+    expect(selected).toBe(platformId);
+    return page.after
+      ? [target]
+      : [{ ...target, status: 'ordered' }, { ...target, location: 'Office' }, { ...target, kind: 'physical' }, target];
+  };
+  ports.encodeCursor = (binding) => {
+    expect(binding.parameters.platformId).toBe(platformId);
+    return 'next';
+  };
+  const options = { platformId, subjectId, limit: 3, kind: 'digital', status: 'owned', location: 'Home' };
+  const app = createCopyApplication(ports);
+  expect(await app.listCopies(owner, options)).toEqual({ copies: [], next: 'next' });
+  expect(await app.listCopies(owner, { ...options, cursor: 'next' })).toEqual({ copies: [target], next: null });
 });

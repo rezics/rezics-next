@@ -1,4 +1,4 @@
-import { isInteractiveAuthenticationMethods } from '@rezics/auth-contract';
+import { isInteractiveAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -12,7 +12,7 @@ import { publicCredential } from './key-credentials.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import type { deviceAuthorization } from './device-authorization.ts';
 
-export const WEBSITE_CLIENT_ID = 'rezics-website';
+export { WEBSITE_CLIENT_ID };
 const protocolScopes = ['openid', 'offline_access'];
 const hash = (value: string) => createHash('sha256').update(value).digest('base64url');
 const assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
@@ -610,6 +610,7 @@ export function websiteRoutes(input: {
           // Native discovery is third-party JSON; only records can supply website metadata.
           if (!metadata) return failure('temporarily_unavailable');
           const device = await input.device?.discovery();
+          const scopes = (await client()).scopes;
           return Response.json(
             {
               ...metadata,
@@ -621,13 +622,14 @@ export function websiteRoutes(input: {
               jwks_uri: `${options.issuer}/.well-known/jwks.json`,
               token_endpoint_auth_methods_supported: ['private_key_jwt'],
               token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-              scopes_supported: (await client()).scopes,
+              scopes_supported: device ? [...new Set([...scopes, ...LAUNCHER_DEVICE_SCOPES])] : scopes,
               ...(device && {
                 device_authorization_endpoint: device.endpoint,
                 grant_types_supported: [
                   ...new Set([
                     ...(Array.isArray(metadata.grant_types_supported) ? metadata.grant_types_supported : []),
                     device.grantType,
+                    'refresh_token',
                   ]),
                 ],
                 token_endpoint_auth_methods_supported: ['private_key_jwt', 'none'],

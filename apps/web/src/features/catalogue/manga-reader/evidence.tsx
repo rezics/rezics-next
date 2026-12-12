@@ -11,7 +11,7 @@ import { mangaCorrectionAddress } from './navigation';
 export type MangaPropertyLabels = Record<string, { labels?: Record<string, string> }>;
 const action = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 

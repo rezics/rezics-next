@@ -80,7 +80,7 @@ export function ZoneNameFields({
               id="zone-primary-language"
               aria-invalid={!!descriptions?.['zone-primary-language']}
               aria-describedby={['zone-name-help', descriptions?.['zone-primary-language']].filter(Boolean).join(' ')}
-              className="min-h-11 w-full"
+              className="w-full"
             >
               <SharedSelect.SelectValue />
             </SharedSelect.SelectTrigger>
@@ -99,7 +99,7 @@ export function ZoneNameFields({
           <FieldLabel htmlFor={`zone-label-${primary}`}>{m.zone_name_primary({}, options)}</FieldLabel>
           <Input
             id={`zone-label-${primary}`}
-            className="min-h-11 text-base sm:text-sm"
+            className="text-base sm:text-sm"
             lang={primary}
             value={labels[primary] ?? ''}
             required
@@ -120,7 +120,7 @@ export function ZoneNameFields({
             <FieldLabel htmlFor={`zone-label-${language}`}>{languageName(language)}</FieldLabel>
             <Input
               id={`zone-label-${language}`}
-              className="min-h-11 text-base sm:text-sm"
+              className="text-base sm:text-sm"
               lang={language}
               value={labels[language] ?? ''}
               aria-invalid={invalid(language)}
@@ -132,7 +132,7 @@ export function ZoneNameFields({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal break-words text-start"
+              className="ui-control text-start"
               onClick={() => {
                 const next = { ...labels };
                 delete next[language];

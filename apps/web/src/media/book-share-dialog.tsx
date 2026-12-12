@@ -1,32 +1,44 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { DownloadIcon, ImageIcon, LinkIcon, Share2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
 import { bookPosterSize } from './share-card';
 
-type BookShareProps = { href: string; poster?: string | undefined; title: string };
+export type BookShareProps = { href: string; poster?: string | undefined; title: string };
 type Poster = { kind: 'idle' | 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File };
 
-export function BookShareDialog({ trigger, ...props }: BookShareProps & { trigger?: ReactElement }) {
+export function BookShareDialog({
+  trigger,
+  ...props
+}: BookShareProps & { trigger: ReactElement | ((open: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <DialogTrigger render={trigger} />
-      ) : (
-        <DialogTrigger render={<Button variant="outline" size="sm" />}>
-          <Share2Icon data-icon="inline-start" />
-          {m.book_share_open()}
-        </DialogTrigger>
+    <>
+      {typeof trigger === 'function' && (
+        <div ref={menu} className="contents">
+          {trigger(() => setOpen(true))}
+        </div>
       )}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{m.book_share_title()}</DialogTitle>
-        </DialogHeader>
-        {open && <BookShareActions {...props} />}
-      </DialogContent>
-    </Dialog>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {typeof trigger !== 'function' && <DialogTrigger render={trigger} />}
+        <DialogContent
+          {...(typeof trigger === 'function'
+            ? {
+                finalFocus: () =>
+                  menu.current?.querySelector<HTMLElement>('[data-slot="content-action-trigger"]') ?? null,
+              }
+            : {})}
+          className="max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle>{m.book_share_title()}</DialogTitle>
+          </DialogHeader>
+          {open && <BookShareActions {...props} />}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -99,25 +111,25 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
         />
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => void copyLink()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => void copyLink()}>
           <LinkIcon data-icon="inline-start" />
           {m.book_share_copy()}
         </Button>
         {image.kind === 'ready' ? (
           <>
-            <Button render={<a href={image.url} download={image.file.name} />} nativeButton={false}>
+            <Button className="ui-control" render={<a href={image.url} download={image.file.name} />} nativeButton={false}>
               <DownloadIcon data-icon="inline-start" />
               {m.book_share_save()}
             </Button>
             {typeof navigator.share === 'function' && navigator.canShare?.({ files: [image.file] }) && (
-              <Button type="button" variant="outline" onClick={() => void shareFile(image.file)}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void shareFile(image.file)}>
                 <Share2Icon data-icon="inline-start" />
                 {m.book_share_send()}
               </Button>
             )}
           </>
         ) : poster ? (
-          <Button type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
+          <Button className="ui-control" type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
             <ImageIcon data-icon="inline-start" />
             {image.kind === 'loading' ? m.book_share_pending() : m.book_share_create()}
           </Button>

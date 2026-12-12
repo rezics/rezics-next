@@ -8,6 +8,7 @@ import type { OverlayStatus } from '../shared/desktop';
 import { runAutomation, type AutomationRequest } from './automation-commands';
 import { visualNovels } from './plugins/visual-novel-automation';
 import { listenForAutomation } from './automation-transport';
+import { TaskHub } from './task-hub';
 import { OverlayBridge } from './overlay-bridge';
 
 export type LauncherHostOptions = LauncherOptions & {
@@ -61,7 +62,13 @@ export async function createLauncherHost({
     // SQLite releases the write lock if the process exits unexpectedly.
     ownership.exec('PRAGMA busy_timeout = 0; BEGIN IMMEDIATE');
     const preferences = await openOverlayPreferences(dataDir);
-    const core = createLauncher({ ...options, dataDir });
+    const core = createLauncher({
+      ...options,
+      dataDir,
+      ...(process.platform === 'win32' && process.arch === 'x64' && overlayExecutable
+        ? { gameObserver: overlayExecutable }
+        : {}),
+    });
     const overlay = new OverlayBridge(
       overlayExecutable,
       (sessionId, destination) => core.openDestination(sessionId, destination),
@@ -74,9 +81,11 @@ export async function createLauncherHost({
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
     const stopAutomation = automation && (await listenForAutomation(dataDir, automate));
+    const tasks = new TaskHub(dataDir);
     let closing: Promise<void> | undefined;
     return {
       core,
+      tasks,
       overlay,
       automate,
       importVisualNovels,
@@ -147,7 +156,11 @@ export async function createLauncherHost({
         await overlay.waitForPreferences();
         await Promise.all([overlay.stop(), core.cancelMinecraftSignIn(), core.waitForPreparationWork()]);
       } finally {
-        ownership.close();
+        try {
+          await tasks.close();
+        } finally {
+          ownership.close();
+        }
       }
     }
   } catch (error) {

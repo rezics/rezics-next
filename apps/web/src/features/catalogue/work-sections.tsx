@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 
 export const workSelectClass =
-  'min-h-11 w-full min-w-0 max-w-full whitespace-normal text-start wrap-anywhere data-[size=default]:h-auto md:pointer-fine:min-h-9 *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal';
+  'w-full min-w-0 max-w-full whitespace-normal text-start wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal';
 
 export const workSectionTarget =
   'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
@@ -33,7 +33,7 @@ export function WorkSections({
           type="button"
           variant="link"
           aria-controls={id}
-          className="h-auto min-h-11 min-w-11 md:pointer-fine:min-h-8 md:pointer-fine:min-w-0 max-w-full justify-start whitespace-normal px-0 text-start text-sm font-medium text-foreground underline decoration-border underline-offset-4 wrap-anywhere hover:decoration-current"
+          className="ui-control md:pointer-fine:min-w-0 justify-start px-0 text-start text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
           onClick={({ currentTarget }) => {
             if (!currentTarget.isConnected) return;
             const target = currentTarget.ownerDocument.getElementById(id);

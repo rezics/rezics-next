@@ -1,7 +1,10 @@
+import { TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { View } from '@rezics/composition';
-import { useEffect, useRef } from 'react';
-import { Check, ChevronDown, Languages } from 'lucide-react';
+import { useEffect, useRef, type Ref } from 'react';
+import { Check, ChevronDown, Ellipsis, Languages } from 'lucide-react';
+import { BookShelfLink } from '../../books/catalogue/shelf-link';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
 import type { ViewTab } from './views';
@@ -56,7 +59,7 @@ const destinations = {
   },
   list: {
     item: 'min-w-0',
-    link: 'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1 text-sm wrap-anywhere text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground',
+    link: 'ui-menu-row flex items-center justify-between gap-3 text-muted-foreground data-active:bg-muted data-active:font-semibold data-active:text-foreground',
   },
 };
 
@@ -105,28 +108,34 @@ function readerLinks(tabs: readonly ViewTab[], book: boolean) {
   const find = (view: View) => tabs.find((tab) => tab.view === view);
   const structure = book ? find('contents') : (find('contents') ?? find('works') ?? find('appearances'));
   const community = book ? find('reviews') : (find('reviews') ?? find('discussion'));
-  return [find('overview'), structure, community].filter((tab): tab is ViewTab => !!tab);
+  return [find('overview'), structure, community, book && find('relations')].filter((tab): tab is ViewTab => !!tab);
 }
 
 export function ViewTabs({
   active,
+  local = false,
+  contentsTab,
   book = false,
   account = false,
   workLanguage,
+  shelfType,
   ...navigation
 }: ViewNavigation & {
   active: View;
+  local?: boolean;
+  contentsTab?: Ref<HTMLButtonElement>;
   book?: boolean;
   account?: boolean;
+  shelfType?: string | undefined;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {
   const { tabs, locale, labels } = navigation;
   const primary = account ? tabs : readerLinks(tabs, book);
-  const secondary = account ? [] : tabs.filter((tab) => !primary.includes(tab));
+  const secondary = account ? [] : tabs.filter((tab) => !primary.includes(tab) && (!book || tab.view !== 'details'));
   const activeSecondary = secondary.find(({ view }) => view === active);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!account) return;
+    if (!account && !local) return;
     const rail = bar.current;
     const current = rail?.querySelector<HTMLElement>('[data-active]');
     if (!rail || !current) return;
@@ -135,19 +144,52 @@ export function ViewTabs({
     if (item.left < track.left || item.right > track.right) {
       rail.scrollBy?.({ left: item.left - track.left - (track.width - item.width) / 2 });
     }
-  }, [account, active]);
+  }, [account, local, active]);
 
-  if (!account && !workLanguage && tabs.length === 1 && tabs[0]?.view === active) return null;
+  if (
+    !account &&
+    !workLanguage &&
+    !shelfType &&
+    !secondary.length &&
+    primary.length === 1 &&
+    primary[0]?.view === active
+  )
+    return null;
 
   return (
     <nav aria-label={labels.views} data-slot="view-tabs" className={barClass}>
       <div className="flex min-w-0 items-stretch">
-        <div ref={bar} className={account ? 'min-w-0 flex-1 overflow-x-auto overscroll-x-contain' : 'min-w-0 flex-1'}>
-          <ul className={account ? 'flex w-max min-w-full flex-nowrap' : 'flex min-w-0 items-stretch'}>
-            {primary.map((tab) => destination(navigation, active, tab, account ? 'account' : 'reader'))}
-          </ul>
+        <div
+          ref={bar}
+          className={account || local ? 'min-w-0 flex-1 overflow-x-auto overscroll-x-contain' : 'min-w-0 flex-1'}
+        >
+          {local ? (
+            <TabsList
+              variant="line"
+              aria-label={labels.views}
+              className="min-h-11 w-max min-w-full justify-start gap-0 p-0 @lg:min-w-0"
+            >
+              {primary.map(({ view }) => (
+                <TabsTrigger
+                  key={view}
+                  ref={view === 'contents' ? contentsTab : undefined}
+                  data-view={view}
+                  value={view}
+                  className="min-h-11 flex-auto scroll-mt-[var(--shell-header-height,4rem)] rounded-none px-1 text-center text-[13px] whitespace-nowrap text-muted-foreground group-data-horizontal/tabs:after:bottom-0 @sm:px-2 @sm:text-sm @lg:flex-none @lg:px-3"
+                >
+                  {labels.names[view]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          ) : (
+            <ul className={account ? 'flex w-max min-w-full flex-nowrap' : 'flex min-w-0 items-stretch'}>
+              {primary.map((tab) =>
+                destination(navigation, active, book ? { view: tab.view } : tab, account ? 'account' : 'reader'),
+              )}
+            </ul>
+          )}
         </div>
-        {(secondary.length > 0 || workLanguage) && (
+        {(secondary.length > 0 || workLanguage || shelfType) && (
           <details
             key={active}
             data-slot="subject-other-views"
@@ -168,23 +210,32 @@ export function ViewTabs({
               open.querySelector('summary')?.focus();
             }}
           >
-            <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm px-1 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring @lg:px-3">
-              <span className="min-w-0 wrap-anywhere">
+            <NativeDisclosureSummary className="no-underline flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 rounded-sm px-1 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring @lg:px-3">
+              <span className={local ? 'sr-only @sm:not-sr-only' : 'min-w-0 wrap-anywhere'}>
                 {activeSecondary
                   ? labels.names[activeSecondary.view]
                   : m.subject_more_views({}, { locale: locale as never })}
               </span>
+              {local && <Ellipsis aria-hidden="true" className="size-5 @sm:hidden" />}
               <ChevronDown
                 aria-hidden="true"
-                className="size-3.5 shrink-0 transition-transform group-open/more:rotate-180"
+                className={cn(
+                  'size-3.5 shrink-0 transition-transform group-open/more:rotate-180',
+                  local && 'hidden @sm:block',
+                )}
               />
             </NativeDisclosureSummary>
-            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] ui-menu-list overflow-y-auto border border-border bg-popover text-popover-foreground shadow-lg">
               {secondary.map((tab) => destination(navigation, active, tab, 'list'))}
+              {shelfType && (
+                <li className="[&_a]:w-full [&_a]:justify-start [&_a]:px-2 [&_a]:text-popover-foreground">
+                  <BookShelfLink locale={locale} type={shelfType} />
+                </li>
+              )}
               {workLanguage && (
-                <li className={secondary.length ? 'mt-1 border-t border-border pt-1' : undefined}>
+                <li className={secondary.length || shelfType ? 'mt-1 border-t border-border pt-1' : undefined}>
                   <details className="group/languages" data-slot="book-language">
-                    <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="ui-menu-row no-underline flex cursor-pointer list-none items-center gap-2 font-medium marker:content-none">
                       <Languages aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                       {m.subject_book_language({}, { locale: locale as never })}
                       <ChevronDown
@@ -198,7 +249,7 @@ export function ViewTabs({
                           <button
                             type="button"
                             aria-pressed={language === workLanguage.current}
-                            className="flex min-h-9 w-full items-center justify-between gap-2 rounded px-2 text-start text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                            className="ui-menu-row flex w-full items-center justify-between gap-2 text-start"
                             onClick={(event) => {
                               workLanguage.choose(language);
                               const submenu = event.currentTarget.closest<HTMLDetailsElement>('details');

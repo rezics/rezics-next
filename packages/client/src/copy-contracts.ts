@@ -45,3 +45,38 @@ export type CopyInventoryChoice = {
 };
 export type CopyInventoryFacet = { state: 'available' | 'unavailable'; choices: CopyInventoryChoice[] };
 export type CopyInventoryOptions = { kinds: CopyInventoryFacet; statuses: CopyInventoryFacet };
+
+/** Owner-only references on the mounted Copy operations. No account credentials. */
+export type CopyPlatformFields = {
+  platformId?: string | null;
+  externalItemId?: string | null;
+  platformAccount?: string | null;
+};
+
+type CopyResult<Value> = Value extends { copies: (infer Item)[] }
+  ? Omit<Value, 'copies'> & { copies: (Item & CopyPlatformFields & { platformLabel?: string })[] }
+  : Value extends { copy: infer Item }
+    ? Omit<Value, 'copy'> & { copy: Item & CopyPlatformFields }
+    : Value;
+
+type WithPlatform<Route> = Route extends { response: infer Response }
+  ? {
+      [K in keyof Route]: K extends 'response'
+        ? { [Code in keyof Response]: CopyResult<Response[Code]> }
+        : K extends 'body'
+          ? Route[K] extends { location?: string | null }
+            ? Route[K] & CopyPlatformFields
+            : Route[K]
+          : K extends 'query'
+            ? Route[K] extends { location?: string }
+              ? Route[K] & { platformId?: string }
+              : Route[K]
+            : Route[K];
+    }
+  : { [K in keyof Route]: WithPlatform<Route[K]> };
+
+export type CopyRoutes<Routes> = Routes extends { get: { query: infer Query } }
+  ? 'platformId' extends keyof Query
+    ? Routes
+    : WithPlatform<Routes>
+  : Routes;

@@ -306,7 +306,7 @@ function OfferCommands({
         aria-label={m.creator_offer_controls_manage_offer({ title: observed.title })}
         aria-disabled={keepOpen}
         aria-describedby={keepOpen ? `${controlsId}-retained` : undefined}
-        className="h-auto min-h-10 max-w-full whitespace-normal text-start"
+        className="ui-control text-start"
         onClick={() => {
           if (!keepOpen) setOpen((value) => !value);
         }}
@@ -369,6 +369,7 @@ function OfferCommands({
             )}
             {uncertain ? (
               <Button
+                className="ui-control"
                 type="button"
                 onClick={() => {
                   if (pending.current?.operation !== 'create') void change(pending.current?.operation ?? 'reprice');
@@ -380,12 +381,14 @@ function OfferCommands({
             ) : (
               <div className="flex flex-wrap gap-3">
                 <Button
+                  className="ui-control"
                   type="submit"
                   disabled={!editable || frozen || requiresReview || parsedPrice(text, rule) === null}
                 >
                   {m.creator_reprice()}
                 </Button>
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="destructive"
                   disabled={!editable || frozen}
@@ -399,7 +402,7 @@ function OfferCommands({
         )}
         {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
         {(requiresReview || (result?.kind === 'saved' && !confirmed)) && confirmOffer && (
-          <Button type="button" variant="outline" disabled={checking} onClick={() => void refreshSaved(requiresReview)}>
+          <Button className="ui-control" type="button" variant="outline" disabled={checking} onClick={() => void refreshSaved(requiresReview)}>
             {checking
               ? m.creator_offers_preparing()
               : requiresReview
@@ -488,17 +491,17 @@ export function CreatorOffersPage({
             <PageHeading id="creator-offers-heading">{m.creator_offers_heading()}</PageHeading>
             <div className="flex min-w-0 flex-wrap gap-2">
               {page.kind === 'ready' && data?.selling && (
-                <a href={`/${locale}/creator/offers/new`} className={buttonVariants()}>
+                <a href={`/${locale}/creator/offers/new`} className={buttonVariants({ className: 'ui-control' })}>
                   {m.creator_new_offer()}
                 </a>
               )}
               {page.kind === 'ready' &&
                 (onRefresh ? (
-                  <Button variant="outline" onClick={onRefresh} disabled={refreshing}>
+                  <Button className="ui-control" variant="outline" onClick={onRefresh} disabled={refreshing}>
                     {m.creator_offers_refresh()}
                   </Button>
                 ) : (
-                  <a href={href} className={buttonVariants({ variant: 'outline' })}>
+                  <a href={href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
                     {m.creator_offers_refresh()}
                   </a>
                 ))}
@@ -511,7 +514,7 @@ export function CreatorOffersPage({
             <CreatorOfferWorkspacePanel role={page.kind === 'preparing' ? 'status' : 'alert'} className="space-y-3">
               <p>{notice}</p>
               {page.kind !== 'preparing' && (
-                <a href={restart ? creatorOffersHref(locale) : href} className={buttonVariants({ variant: 'outline' })}>
+                <a href={restart ? creatorOffersHref(locale) : href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
                   {restart ? m.creator_offers_restart({}, messageOptions) : m.creator_offers_retry({}, messageOptions)}
                 </a>
               )}
@@ -594,7 +597,7 @@ export function CreatorOffersPage({
                                   role="group"
                                   aria-label={offer.title}
                                   aria-describedby={`${revisionPrefix}-${offer.id}`}
-                                  className="flex w-full min-w-0 flex-wrap items-stretch gap-2 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-[1_1_9rem] sm:[&>button]:min-h-10 [&>section]:basis-full"
+                                  className="flex w-full min-w-0 flex-wrap items-stretch gap-2 [&>button]:min-w-0 [&>button]:flex-[1_1_9rem] [&>section]:basis-full"
                                 >
                                   <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
                                   {retained[offer.id] && (
@@ -635,12 +638,12 @@ export function CreatorOffersPage({
               {(cursor || page.next) && (
                 <nav aria-label={m.creator_offers_pagination({}, messageOptions)} className="flex flex-wrap gap-3">
                   {cursor && (
-                    <a href={creatorOffersHref(locale)} className={buttonVariants({ variant: 'outline' })}>
+                    <a href={creatorOffersHref(locale)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
                       {m.creator_offers_restart({}, messageOptions)}
                     </a>
                   )}
                   {page.next && (
-                    <a href={creatorOffersHref(locale, page.next)} className={buttonVariants({ variant: 'outline' })}>
+                    <a href={creatorOffersHref(locale, page.next)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
                       {m.creator_offers_next({}, messageOptions)}
                     </a>
                   )}

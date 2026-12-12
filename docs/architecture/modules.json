@@ -1054,6 +1054,16 @@
       "postgresPaths": ["services/kernel/src/footprint/**"]
     },
     {
+      "id": "kernel-atlas",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/atlas/**", "services/kernel/db/atlas/**"],
+      "publicEntries": ["services/kernel/src/atlas/events.ts", "services/kernel/src/atlas/routes.ts"],
+      "allowedDependencies": ["kernel-platform", "kernel-community", "kernel-access", "document"],
+      "capabilities": ["atlas-publication"],
+      "postgresPaths": ["services/kernel/src/atlas/**"]
+    },
+    {
       "id": "kernel-messaging",
       "kind": "adapter",
       "owner": "messaging",
@@ -1090,11 +1100,14 @@
         "services/kernel/src/request/**",
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
+        "services/kernel/src/application-data/**",
+        "services/kernel/src/private-files/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
         "services/kernel/src/memoized.ts",
         "services/kernel/db/migrations/**",
+        "services/kernel/db/application_data/**",
         "services/kernel/db/launcher/**",
         "services/kernel/db/schema.sql"
       ],
@@ -1181,6 +1194,7 @@
         "definitions-compiler-adapter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-atlas",
         "kernel-commerce",
         "kernel-economy-contract",
         "kernel-economy-core",
@@ -1214,6 +1228,8 @@
         "services/kernel/src/request/**",
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
+        "services/kernel/src/application-data/**",
+        "services/kernel/src/private-files/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts"
@@ -2346,7 +2362,7 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/document/src/**", "packages/document/schema/**"],
-      "publicEntries": ["@rezics/document", "@rezics/document/schema/*.json"],
+      "publicEntries": ["@rezics/document", "@rezics/document/atlas", "@rezics/document/schema/*.json"],
       "allowedDependencies": [],
       "capabilities": ["document-rendering"]
     },

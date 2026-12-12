@@ -1,12 +1,10 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { CollectionDescriptionReader } from '../src/library/collection-description-reader';
 import { m } from '../src/paraglide/messages.js';
 
 test('description disclosure preserves exact text and keyboard focus, and only offers expansion for overflow', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.example/en' });
   let narrow = true;
@@ -38,9 +36,7 @@ test('description disclosure preserves exact text and keyboard focus, and only o
       disconnect() {}
     },
   });
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');

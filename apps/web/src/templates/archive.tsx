@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { archiveTemplate } from './api';
-import { actionClass, templateFailure, useTemplateVisit } from './visit';
+import { templateFailure, useTemplateVisit } from './visit';
 
 export function TemplateArchiveDownload({ card }: { card: TemplateCard }) {
   const visit = useTemplateVisit();
@@ -48,7 +48,7 @@ export function TemplateArchiveDownload({ card }: { card: TemplateCard }) {
         variant="ghost"
         size="sm"
         type="button"
-        className={actionClass}
+        className="ui-control-sm"
         disabled={pending}
         onClick={() => void download()}
       >

@@ -1,6 +1,8 @@
 import schema from '@rezics/launcher-contract/extension.schema.json';
 import { once } from 'node:events';
 import { version } from '../package.json';
+import { agentOperations, type AgentCommand } from '../src/main/agent-commands';
+import { sendAutomation } from '../src/main/automation-transport';
 import { record } from '../src/main/rpc-values';
 import { checkInline, companionLimit, fields } from './extension-fixture';
 
@@ -25,7 +27,11 @@ const fixture = {
       oneOf: [
         {
           type: 'object',
-          properties: { executable: { type: 'string' }, name: { type: 'string' } },
+          properties: {
+            executable: { type: 'string' },
+            name: { type: 'string' },
+            evidence: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 180 } },
+          },
           required: ['executable', 'name'],
           additionalProperties: false,
         },
@@ -128,7 +134,35 @@ function failure(id: unknown, code: number, message: string) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
-function session(dataDir: string) {
+const id = { type: 'string', format: 'uuid' };
+const option = { type: 'boolean' };
+const agentInputs = {
+  'agent-discover': {},
+  'agent-plan': { offerId: id, subjectId: id, favorite: option, backup: option, library: option },
+  'agent-apply': { planId: id },
+  'agent-status': { planId: id },
+} satisfies Record<AgentCommand, Record<string, unknown>>;
+const agentTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) => ({
+  command,
+  tool: tool(command.replace('-', '_'), agentOperations[command], agentInputs[command]),
+}));
+
+async function callAgent(dataDir: string, params: unknown) {
+  const { name, arguments: args } = record(params);
+  const entry = agentTools.find(({ tool }) => tool.name === name);
+  if (!entry) throw new Error('Unknown tool.');
+  const required = entry.tool.inputSchema.required;
+  const input = fields(args === undefined ? {} : args, required);
+  if (!required.every((key) => Object.hasOwn(input, key))) throw new Error('Missing input.');
+  try {
+    const reply = await sendAutomation(dataDir, { command: entry.command, argument: input });
+    return content(reply.value, !!reply.partial);
+  } catch {
+    return content({ state: 'desktop-required' }, true);
+  }
+}
+
+function session(dataDir: string, agent: boolean) {
   let phase: 'new' | 'initializing' | 'ready' = 'new';
   return async (line: Buffer) => {
     let value: unknown;
@@ -162,13 +196,13 @@ function session(dataDir: string) {
           protocolVersion: ['2025-06-18', '2025-03-26', '2024-11-05'].includes(protocolVersion)
             ? protocolVersion
             : '2025-11-25',
-          serverInfo: { name: 'rezics-extension-author', version },
+          serverInfo: { name: agent ? 'rezics-launcher-agent' : 'rezics-extension-author', version },
           capabilities: { tools: {} },
         });
       }
       if (phase !== 'ready') return failure(id, -32002, 'Initialize the session first');
-      if (method === 'tools/list') return reply({ tools });
-      if (method === 'tools/call') return reply(await callTool(dataDir, params));
+      if (method === 'tools/list') return reply({ tools: agent ? agentTools.map((entry) => entry.tool) : tools });
+      if (method === 'tools/call') return reply(await (agent ? callAgent : callTool)(dataDir, params));
       return failure(id, -32601, 'Method not found');
     } catch {
       return failure(id, -32602, 'Invalid tool or parameters');
@@ -177,8 +211,8 @@ function session(dataDir: string) {
 }
 
 // Bound the frame before parsing, including when a peer never sends a newline.
-export async function serveExtensionMcp(dataDir: string) {
-  const handle = session(dataDir);
+export async function serveMcp(dataDir: string, mode: 'extension-mcp' | 'agent-mcp') {
+  const handle = session(dataDir, mode === 'agent-mcp');
   const frame = Buffer.alloc(1024 * 1024);
   let length = 0;
   for await (const chunk of process.stdin) {

@@ -95,7 +95,7 @@ export function FavoriteButton({ postId }: { postId?: string }) {
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+          className="ui-control-sm"
           disabled={context.busy}
           onClick={context.retry}
         >
@@ -145,7 +145,7 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
         type="button"
         variant="ghost"
         size="sm"
-        className={card ? props.className : 'min-h-9 px-2 whitespace-normal sm:px-3'}
+        className={card ? props.className : 'ui-control-sm px-2 sm:px-3'}
         title={label}
         aria-label={label}
         aria-haspopup="dialog"

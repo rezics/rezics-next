@@ -115,7 +115,7 @@ export function RealmDiscoverySection({
             <PopoverTrigger
               aria-label={m.board_feed_order_help({}, options)}
               openOnHover
-              render={<Button type="button" variant="ghost" size="icon-sm" className="pointer-coarse:size-11" />}
+              render={<Button type="button" variant="ghost" size="icon-sm" className="ui-touch-target" />}
             >
               <CircleHelp aria-hidden="true" />
             </PopoverTrigger>
@@ -153,7 +153,7 @@ export function RealmDiscoverySection({
             <Button
               data-realm-page-action
               variant="outline"
-              className={directory ? 'min-h-11 w-full' : undefined}
+              className={directory ? 'ui-control w-full' : 'ui-control'}
               disabled={pending}
               onClick={onNext}
             >
@@ -166,7 +166,7 @@ export function RealmDiscoverySection({
             </p>
           ) : null}
           {retry && !pending && onRetry ? (
-            <Button data-realm-page-action variant="outline" onClick={onRetry}>
+            <Button className="ui-control" data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}
@@ -185,7 +185,7 @@ export function RealmDiscoverySection({
                 : m.realm_discovery_unavailable({}, options)}
           </p>
           {(state.kind === 'unavailable' || state.kind === 'restart') && onRetry ? (
-            <Button data-realm-page-action variant="outline" onClick={onRetry}>
+            <Button className="ui-control" data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}

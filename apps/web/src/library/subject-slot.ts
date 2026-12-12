@@ -5,7 +5,13 @@ import { isPlatformClosedError } from '../session/reading-policy';
 import { configured, type SessionEnv } from '../session/client';
 import { cookie, SESSION_COOKIE, validId } from '../session/cookies';
 import { type LibraryEntryStateWrite } from './entries-read';
-import { libraryStateLabel, libraryStateOptions, type LibraryStateChoice } from './profiles';
+import {
+  libraryStateLabel,
+  libraryStateOptions,
+  libraryStateRole,
+  type LibraryStateChoice,
+  type LibraryStateRole,
+} from './profiles';
 import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
 import { operationIsAdmitted } from '../kernel/exposure';
@@ -56,6 +62,7 @@ export type SubjectLabelUndo = { labelId: string; assignmentId: string; revision
 /** Identity of the session actually used by this read, never an expected browser identity. */
 export type SubjectLibraryReadIdentity = { viewer: string; csrfToken: string | null };
 export type SubjectLibraryReadProvenance = SubjectLibraryReadIdentity & { subjectId: string; readId: string };
+type SubjectStateChoice = LibraryStateChoice & { role?: LibraryStateRole };
 export type SubjectLibrarySlotData = {
   provenance?: SubjectLibraryReadProvenance;
   session: 'signed-in' | 'signed-out' | 'unavailable';
@@ -66,7 +73,7 @@ export type SubjectLibrarySlotData = {
   labelRemoveKeys?: Record<string, string>;
   entryAvailable: boolean;
   entry: SubjectSlotEntry | null;
-  stateOptions?: LibraryStateChoice[];
+  stateOptions?: SubjectStateChoice[];
   entryStateLabel?: string;
   publicCollections: SubjectPublicCollection[] | null;
   publicCollectionsNext: string | null;
@@ -345,7 +352,7 @@ export async function loadSubjectLibrarySlot(
   let entryAvailable = false;
   let entry: SubjectSlotEntry | null = null;
   let entryType = subjectType;
-  let stateOptions: LibraryStateChoice[] = [];
+  let stateOptions: SubjectStateChoice[] = [];
   let entryStateLabel: string | undefined;
   let collections: SubjectSlotCollection[] | null = null;
   let collectionsNext: string | null = null;
@@ -380,7 +387,11 @@ export async function loadSubjectLibrarySlot(
       const release = await readRelease().catch(() => undefined);
       if (release) {
         const locale = requestLocale() ?? 'en';
-        stateOptions = libraryStateOptions(release, entryType, locale);
+        const type = entryType;
+        stateOptions = libraryStateOptions(release, type, locale).map((choice) => {
+          const role = libraryStateRole(release, type, choice.id);
+          return role ? { ...choice, role } : choice;
+        });
         if (entry)
           entryStateLabel = libraryStateLabel(release, entryType, entry.state, locale)?.text ?? m.library_other();
       }

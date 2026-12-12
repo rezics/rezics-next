@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ContentItem, ContentItemFrame, ContentItemTitleLink } from '../../src/components/content-item.tsx';
 import { CoverCard, CoverGrid } from '../../src/components/cover-card.tsx';
 import { MemberListRow, MemberReadingItem } from '../../src/components/list-presentation.tsx';
 import { ShelfList, ShelfListRow } from '../../src/components/shelf-list.tsx';
@@ -84,6 +85,16 @@ function ReadingShelf() {
           detail={expanded && <p id="translation-detail">Translator notes</p>}
         />
       </ul>
+      <ContentItemFrame as="div" role="region" aria-label="Reader review">
+        <ContentItemTitleLink href="#review" stretch={false}>
+          The two endings
+        </ContentItemTitleLink>
+        <p>Reading the last chapter again changed my mind.</p>
+        <ul>
+          <ContentItem title="Closing discussion" href="#discussion" preview="Read the replies" />
+          <ContentItem title="Archived discussion" />
+        </ul>
+      </ContentItemFrame>
     </>
   );
 }

@@ -50,7 +50,7 @@ function AccountDetails({ accountId }: { accountId: string }) {
 
 type IO = { read(signal: AbortSignal): Promise<Page>; change(intent: Intent, signal: AbortSignal): Promise<Outcome> };
 const actionLabel = (action: Action) => (action === 'suspend' ? m.lifecycle_suspend() : m.lifecycle_reinstate());
-const reviewButton = 'h-auto min-h-11 w-full max-w-full whitespace-normal wrap-anywhere sm:min-h-9 sm:w-fit';
+const reviewButton = 'ui-control w-full sm:w-fit';
 const focusTarget =
   'scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 

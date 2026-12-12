@@ -5,7 +5,8 @@ REZICS Launcher is a [local game workbench](launcher/workbench.md) for players, 
 agents. Start with [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity).
 An unfamiliar game can gain support through the [extension marketplace](launcher/marketplace.md).
 [Delivery stages](launcher/workbench.md#delivery-stages) · [Extension SDK](launcher/extension-sdk.md) ·
-[GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md)
+[GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md) ·
+[External games and player services](launcher/player-services.md)
 
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
@@ -68,7 +69,10 @@ empty match list or a row error. Equal trimmed queries share one lookup, up to f
 run concurrently per batch, and interruption cancels the in-flight lookups. The batch sends query
 text or a Subject ID through the shared public Subject client. The agent chooses which results to
 apply separately through `link-vn`.
+For cross-device profiles, saves and reviewed transfers, see [Data and sync](launcher/cloud-sync.md).
 On first use, choose **Sign in to REZICS** or **Offline mode**. Both open the local Library.
+Use [device access](launcher/rezics-shelf.md) to select permissions. [Task Hub](launcher/tasks.md)
+shows work and recovery options on this computer, including interrupted transfers.
 The [startup contract](launcher/workbench.md#startup-and-identity) separates the remembered choice, network
 availability and account authority. The local Subject link joins records on the device. Agents can use authorized
 REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Launcher host for local
@@ -87,8 +91,10 @@ Launcher keeps the authorized Subject IDs, cursor and local matches and marks th
 An installed Launcher reads the Microsoft public-client ID packaged with the candidate. Development Launcher
 can take the ID from its environment. Windows qualification binds the packaged client file to the other
 candidate artifacts and requires an approved application for the licensed checks.
-The host can force stop the current game after explicit confirmation. A stop request is bound to its exact live
-session and child process.
+In direct play the host can force stop the current game after explicit confirmation. A stop request
+is bound to its exact live session and child process. [Child tracking and manual confirmation](launcher/local-game.md#when-another-program-starts-the-game)
+keep imported games active after the starter closes. Only desktop can opt into these modes and confirm
+closure. They reject stop requests from every caller.
 Through the desktop or terminal host, the command line can start an installed game, read the live session
 and Overlay status, read filtered launch diagnostics, and stop the exact session. Overlay restart and
 shortcut changes use that session ID and the same sidecar bridge as desktop.
@@ -271,7 +277,8 @@ of the Launcher build.
 
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
-report. Each attempt publishes one completion. The observed child's close settles the result and final output.
+report. Each attempt publishes one completion. In direct play the observed child's close settles the result
+and final output. Child tracking reports the starter's exit code at job completion or player confirmation.
 If no child was observed, the startup failure completes the attempt directly. The diagnostics plugin notifies the
 desktop with the instance ID, and the panel reads the updated report through its existing command. Logs shows up
 to two completed launches in start order, with the finish time,
@@ -308,7 +315,7 @@ responsibilities. The
 ## Local saves
 
 The [local save contract](launcher/saves.md) owns backup, world selection, import, restore and crash recovery.
-The [cloud sync inventory](launcher/cloud-sync.md) tracks the separate work needed for cross-device saves.
+Use [Cloud saves](launcher/cloud-sync.md) to move a reviewed backup between explicitly linked installations.
 
 ## Online package distribution
 

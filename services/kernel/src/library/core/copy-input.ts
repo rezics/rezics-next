@@ -14,6 +14,9 @@ const CREATE_FIELDS = [
   'subjectId',
   'kind',
   'status',
+  'platformId',
+  'externalItemId',
+  'platformAccount',
   'location',
   'source',
   'acquiredOn',
@@ -25,6 +28,9 @@ const CREATE_FIELDS = [
 const UPDATE_FIELDS = [
   'revision',
   'status',
+  'platformId',
+  'externalItemId',
+  'platformAccount',
   'location',
   'source',
   'acquiredOn',
@@ -156,10 +162,54 @@ export function revisionValue(value: unknown): number {
   return value;
 }
 
+function platformFields(value: Record<string, unknown>) {
+  const fields: Pick<CopyPatch, 'platformId' | 'externalItemId' | 'platformAccount'> = {};
+  if (Object.hasOwn(value, 'platformId')) {
+    if (value.platformId !== null && (typeof value.platformId !== 'string' || routeOf(value.platformId) === null))
+      throw new CopyInvalidError('platformId');
+    fields.platformId = value.platformId;
+  }
+  for (const field of ['externalItemId', 'platformAccount'] as const) {
+    if (!Object.hasOwn(value, field)) continue;
+    const item = value[field];
+    if (item === null) fields[field] = null;
+    else {
+      if (
+        typeof item !== 'string' ||
+        !within(item, 200) ||
+        !item.trim() ||
+        !item.isWellFormed() ||
+        /\p{Cc}/u.test(item)
+      )
+        throw new CopyInvalidError(field);
+      fields[field] = item.trim();
+    }
+  }
+  return fields;
+}
+
+/** An item or account belongs to the selected platform. Never carry it to a different platform. */
+export function mergeCopyPlatform(
+  current: ReturnType<typeof platformFields>,
+  patch: ReturnType<typeof platformFields>,
+) {
+  const platformId = patch.platformId === undefined ? (current.platformId ?? null) : patch.platformId;
+  const same = platformId === current.platformId;
+  const externalItemId =
+    patch.externalItemId === undefined ? (same ? (current.externalItemId ?? null) : null) : patch.externalItemId;
+  const platformAccount =
+    patch.platformAccount === undefined ? (same ? (current.platformAccount ?? null) : null) : patch.platformAccount;
+  if (!platformId && (externalItemId || platformAccount)) throw new CopyInvalidError('platformId');
+  return { platformId, externalItemId, platformAccount };
+}
+
 export function parseCreate(input: unknown): CopyInput {
   const value = plain(input);
   const foreign = unexpected(value, CREATE_FIELDS);
   if (foreign !== null) throw new CopyInvalidError(foreign);
+  const platform = platformFields(value);
+  if (!platform.platformId && (platform.externalItemId || platform.platformAccount))
+    throw new CopyInvalidError('platformId');
   return {
     subjectId: subjectId(value.subjectId),
     ...(Object.hasOwn(value, 'kind') ? { kind: vocabularyValue(value.kind, 'kind') } : {}),
@@ -169,6 +219,7 @@ export function parseCreate(input: unknown): CopyInput {
     acquiredOn: dateValue(Object.hasOwn(value, 'acquiredOn') ? value.acquiredOn : null, 'acquiredOn'),
     disposedOn: dateValue(Object.hasOwn(value, 'disposedOn') ? value.disposedOn : null, 'disposedOn'),
     note: textValue(Object.hasOwn(value, 'note') ? value.note : null, 'note'),
+    ...platform,
     ...conditionPatch(value),
   };
 }
@@ -184,7 +235,7 @@ export function parseUpdate(input: unknown): CopyPatch {
   if (Object.hasOwn(value, 'acquiredOn')) patch.acquiredOn = dateValue(value.acquiredOn, 'acquiredOn');
   if (Object.hasOwn(value, 'disposedOn')) patch.disposedOn = dateValue(value.disposedOn, 'disposedOn');
   if (Object.hasOwn(value, 'note')) patch.note = textValue(value.note, 'note');
-  Object.assign(patch, conditionPatch(value));
+  Object.assign(patch, platformFields(value), conditionPatch(value));
   return patch;
 }
 

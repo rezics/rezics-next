@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref, type Locale } from '../../paraglide/runtime.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import type { SubjectOffersPage } from '../subject-offers';
 import { SubjectOfferComparison } from './comparison';
 import { SubjectOfferInspection } from './inspection';
-import { capturedPageLabels, subjectOfferKey, type CaptureLabel } from './model';
+import { capturedPageLabels, offerReviewHref, subjectOfferKey, type CaptureLabel } from './model';
 import { useSubjectOfferReading, type SubjectOfferReading } from './reading';
 import { SubjectOfferRows } from './rows';
 import { OfferCaptureLabel, OfferObservedRevision, OfferPriceSummary } from './terms';
@@ -37,7 +37,7 @@ function SelectionSummary({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+            className="ui-control text-start"
             aria-label={m.subject_choice_remove_label({ position: index + 1, title: offer.title }, { locale })}
             onClick={() => reading.remove(offer)}
           >
@@ -76,7 +76,7 @@ function ChoiceControls({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+          className="ui-control text-start"
           disabled={count !== 2}
           aria-expanded={comparing}
           aria-controls={comparing ? reading.id : undefined}
@@ -84,7 +84,7 @@ function ChoiceControls({
         >
           {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
         </Button>
-        <Button type="button" variant="outline" onClick={reading.clear}>
+        <Button className="ui-control" type="button" variant="outline" onClick={reading.clear}>
           {m.subject_choice_clear({}, { locale })}
         </Button>
       </div>
@@ -114,8 +114,7 @@ export function SubjectOfferChoice({
 }) {
   const reading = useSubjectOfferReading({ page, locale, version, current, origin });
   const labels = useMemo(() => capturedPageLabels(page.offers), [page]);
-  const destination = (offer: SubjectOffersPage['offers'][number]) =>
-    localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
+  const destination = (offer: SubjectOffersPage['offers'][number]) => offerReviewHref(offer, locale);
   return (
     <div className="min-w-0 space-y-5" data-subject-offer-choice="">
       {labels.size > 1 && (

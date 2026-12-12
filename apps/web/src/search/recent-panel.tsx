@@ -20,8 +20,8 @@ export type SearchDiscovery = {
   trendingRealms?: readonly SearchRealmDiscovery[];
 };
 const rowClass = cn(
-  buttonVariants({ variant: 'ghost', size: 'sm' }),
-  'h-auto min-h-6 min-w-0 flex-1 justify-start gap-3 whitespace-normal px-2 text-start',
+  buttonVariants({ variant: 'ghost' }),
+  'h-auto min-w-0 flex-1 justify-start gap-3 rounded-xl px-3 py-1 whitespace-normal text-start',
 );
 export function RecentPanel({
   expanded = true,
@@ -74,7 +74,7 @@ export function RecentPanel({
   if (expanded && !shown) setShown(true);
   if (!shown) return null;
   return (
-    <div data-search-discovery className="px-2 py-4">
+    <div data-search-discovery className="p-1">
       {recent ?? (
         <section
           ref={focus.regionRef}
@@ -82,22 +82,29 @@ export function RecentPanel({
           aria-label={all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
           className="space-y-2"
         >
-          <div className="flex items-center justify-between gap-2 px-2">
-            <h2 className="font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-2 ps-3">
+            <h2 className="font-semibold wrap-anywhere">
               {all ? m.header_search_history({}, options) : m.header_search_recent({}, options)}
             </h2>
-            <Button type="button" variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            >
               {all ? m.header_search_recent({}, options) : m.header_search_history({}, options)}
               <ChevronRight aria-hidden="true" />
             </Button>
           </div>
-          {status && <p className="px-2 text-xs text-muted-foreground">{status}</p>}
+          {status && <p className="px-3 text-xs text-muted-foreground">{status}</p>}
           {history?.failure && history.retry && (
             <Button
               ref={retry.reloadRef}
               type="button"
               variant="ghost"
               size="sm"
+              className="ui-touch-target"
               onClick={(event) => {
                 retry.requestReloadFocus(event.currentTarget);
                 history.retry?.();
@@ -120,10 +127,7 @@ export function RecentPanel({
                       type={Tag === 'button' ? 'button' : undefined}
                       href={href}
                       disabled={Tag === 'button' && scoped}
-                      className={cn(
-                        rowClass,
-                        entry.query && entry.scope ? 'pointer-coarse:min-h-14' : 'pointer-coarse:min-h-11',
-                      )}
+                      className={cn(rowClass, entry.query && entry.scope ? 'min-h-14' : 'ui-touch-target min-h-9')}
                       onClick={(event) => {
                         if (history?.owner && !history.owner()) {
                           event.preventDefault();
@@ -171,8 +175,8 @@ export function RecentPanel({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
-                      className="pointer-coarse:size-11"
+                      size="icon"
+                      className="ui-touch-target"
                       aria-label={m.header_search_remove_recent({ name }, options)}
                       data-history-action=""
                       data-history-id={entry.id}
@@ -193,7 +197,7 @@ export function RecentPanel({
               })}
             </ul>
           ) : (
-            <p className="px-2 py-4 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
+            <p className="px-3 py-4 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
           )}
           <p className="sr-only" role="status" aria-live="polite">
             {announcement}
@@ -202,7 +206,7 @@ export function RecentPanel({
       )}
       {global ? <CurrentTrendingSearches language={language} onSelect={onQuery} /> : null}
       {global ? (
-        <div className="px-2 pt-5">
+        <div className="px-3 pt-5">
           <SearchRealmDiscoverySection
             key={JSON.stringify([language, query])}
             locale={language}

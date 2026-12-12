@@ -4,6 +4,9 @@ import { type Validator } from 'typebox/compile';
 export declare function initializeEventTypes(): void;
 /** Schema view retained for consumers that inspect event contracts. */
 export declare function EVENT_TYPES(): Readonly<{
+    readonly 'com.rezics.atlas.changed.v1': Type.TObject<{
+        atlasId: Type.TString;
+    }>;
     readonly 'com.rezics.template.changed.v1': Type.TObject<{
         templateId: Type.TString;
     }>;
@@ -397,9 +400,6 @@ export declare function EVENT_TYPES(): Readonly<{
         accountId: Type.TString;
     }>;
     readonly 'com.rezics.access.authenticator-floor-advanced.v1': Type.TObject<{
-        accountId: Type.TString;
-    }>;
-    readonly 'com.rezics.access.device-session-floor-advanced.v1': Type.TObject<{
         accountId: Type.TString;
     }>;
     readonly 'com.rezics.access.authentication-fenced.v1': Type.TObject<{
@@ -1566,6 +1566,20 @@ export declare function EVENT_TYPES(): Readonly<{
         beforeVersionId: Type.TUnion<[Type.TString, Type.TNull]>;
         afterVersionId: Type.TUnion<[Type.TString, Type.TNull]>;
     }>]>;
+    readonly 'com.rezics.launcher.release.submitted.v1': Type.TObject<{
+        packageId: Type.TString;
+        releaseId: Type.TString;
+    }>;
+    readonly 'com.rezics.launcher.release.revoked.v1': Type.TObject<{
+        packageId: Type.TString;
+        releaseId: Type.TString;
+    }>;
+    readonly 'com.rezics.launcher.report.created.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
+    readonly 'com.rezics.launcher.report.resolved.v1': Type.TObject<{
+        reportId: Type.TString;
+    }>;
     readonly 'com.rezics.launcher.release.published.v1': Type.TObject<{
         packageId: Type.TString;
         releaseId: Type.TString;
@@ -1789,6 +1803,11 @@ export declare function EVENT_TYPES(): Readonly<{
         after: Type.TInteger;
         limit: Type.TInteger;
         unannouncedOnly: Type.TOptional<Type.TLiteral<true>>;
+    }>;
+    readonly "com.rezics.semantic.identity-public-capture.progress.v1": Type.TObject<{
+        captureId: Type.TString;
+        version: Type.TString;
+        phase: Type.TUnion<[Type.TLiteral<"opened">, Type.TLiteral<"exported">, Type.TLiteral<"advanced">, Type.TLiteral<"completed">]>;
     }>;
     readonly "com.rezics.semantic.identity-scope.retirement.v1": Type.TObject<{
         sourceKey: Type.TString;
@@ -2074,6 +2093,8 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.history.minimized.v1': Type.TObject<{}>;
     readonly 'com.rezics.economy.market.repair_accepted.v1': Type.TObject<{}>;
+    readonly 'com.rezics.application-data.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.access.private-file.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.definitions.published.v1': Type.TObject<{
         digest: Type.TString;
     }>;

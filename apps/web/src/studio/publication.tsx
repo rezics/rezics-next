@@ -209,6 +209,7 @@ export function StudioPublication({
           </label>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               variant={withdrawal ? 'destructive' : 'default'}
               disabled={!confirmed || blocked || expired || Boolean(unsaved)}
@@ -220,7 +221,7 @@ export function StudioPublication({
                   ? m.studio_release_publish_chapters({}, options)
                   : m.studio_release_publish_article({}, options)}
             </Button>
-            <Button type="button" variant="outline" disabled={blocked} onClick={controller.cancelReview}>
+            <Button className="ui-control" type="button" variant="outline" disabled={blocked} onClick={controller.cancelReview}>
               {m.library_collection_move_cancel_review({}, options)}
             </Button>
           </div>
@@ -229,7 +230,7 @@ export function StudioPublication({
       {!withdrawal ? (
         <Button
           type="button"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+          className="ui-control text-start"
           variant={review ? 'outline' : 'default'}
           disabled={blocked || privateOpening || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
           onClick={() => void controller.reviewPublication()}
@@ -239,6 +240,7 @@ export function StudioPublication({
       ) : null}
       {controller.canWithdrawBook() ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={blocked || Boolean(unsaved)}
@@ -292,7 +294,7 @@ export function StudioPublication({
           <p>{m.studio_release_history_empty({}, options)}</p>
         )}
         {state.publications.nextCursor ? (
-          <Button type="button" variant="outline" disabled={blocked} onClick={() => void controller.loadPublications()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={blocked} onClick={() => void controller.loadPublications()}>
             {m.studio_release_next({}, options)}
           </Button>
         ) : null}

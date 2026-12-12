@@ -5,7 +5,7 @@ import type { SubjectLabelReview } from './choice';
 import { shelfHref } from '../shelf-params';
 import { LabelRelationship } from './relationship';
 
-const actionClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const actionClass = 'ui-control min-w-0';
 
 export function SubjectLabelAssignmentReview({
   review,

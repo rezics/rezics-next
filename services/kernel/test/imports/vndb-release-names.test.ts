@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -8,37 +8,27 @@ import { convertCrossMediaEntity } from '../../../../packages/conversion/src/cro
 import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
+import { replaceVndbRows, writeReleaseDump } from './cross-media-dump.ts';
 import { importVndbReleaseFidelity } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 
 /** Authored COPY tables. These are not observed public dump evidence. */
-async function authoredCopy(
-  directory: string,
-  titles = [
+function authoredCopy(directory: string) {
+  const titles = [
     'r9\ten\tf\tOther owner\t\\N',
     'r1\ten\tt\tHarbor Soft\t\\N',
     'r1\tja\tf\t港の題名\tMinato no Daimei',
     'r1\tja\tf\t港別題\t\\N',
-  ],
-  released = '20200229',
-) {
-  const db = join(directory, 'db');
-  await mkdir(db, { recursive: true });
-  const files: Record<string, [string, string]> = {
+  ];
+  return writeReleaseDump(directory, {
     vn: ['id\tolang\tdevstatus\talias', 'v1\tja\t1\t\\N'],
     vn_titles: ['id\tlang\tofficial\ttitle\tlatin', 'v1\tja\tt\tAuthored work\t\\N'],
     entry_meta: ['id\trevision\tlastmod', 'v1\t1\t2026-10-25 00:00:00+00'],
-    releases: ['id\treleased', `r1\t${released}\nr2\t20200300`],
+    releases: ['id\treleased', 'r1\t20200229\nr2\t20200300'],
     releases_titles: ['id\tlang\tmtl\ttitle\tlatin', titles.join('\n')],
     releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete\nr2\tv1\tcomplete'],
-    releases_supersedes: ['id\trid', ''],
-  };
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(db, `${name}.header`), `${header}\n`);
-    await writeFile(join(db, name), `${body}\n`);
-  }
-  return new CrossMediaDumpFiles(join(directory, 'bangumi'), directory);
+  });
 }
 
 type Candidate = {
@@ -152,11 +142,15 @@ test('production operator imports authored VNDB release titles through ordinary 
     });
     expect(idOf(again.readings.find((row) => row.externalId === 'r1')!)).toBe(releaseId);
     const changed = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory, [
-        'r1\ten\tt\tHarbor Soft Revised\t\\N',
-        'r1\tja\tf\t港の題名\tMinato no Daimei',
-        'r1\tja\tf\t港別題\t\\N',
-      ]),
+      tables: await replaceVndbRows(
+        directory,
+        'releases_titles',
+        [
+          'r1\ten\tt\tHarbor Soft Revised\t\\N',
+          'r1\tja\tf\t港の題名\tMinato no Daimei',
+          'r1\tja\tf\t港別題\t\\N',
+        ].join('\n'),
+      ),
       path,
       port: runtime.importTransport,
       bindings,
@@ -166,6 +160,7 @@ test('production operator imports authored VNDB release titles through ordinary 
     const names = await editor.http(
       `/v1/subjects/${releaseId}/candidates?${new URLSearchParams({ property: 'schema:name', context: globalContext, limit: '100' })}`,
     );
+    expect(names.status).toBe(200);
     expect(
       (names.body as { candidates: Candidate[] }).candidates.some(
         (item) =>
@@ -181,7 +176,7 @@ test('production operator imports authored VNDB release titles through ordinary 
     });
     expect(fence.status).toBe(200);
     await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory, ['r1\ten\tt\tHarbor Soft Hidden\t\\N']),
+      tables: await replaceVndbRows(directory, 'releases_titles', 'r1\ten\tt\tHarbor Soft Hidden\t\\N'),
       path,
       port: runtime.importTransport,
       bindings,
@@ -190,6 +185,7 @@ test('production operator imports authored VNDB release titles through ordinary 
     const fenced = await editor.http(
       `/v1/subjects/${releaseId}/candidates?${new URLSearchParams({ property: 'schema:name', context: globalContext, limit: '100' })}`,
     );
+    expect(fenced.status).toBe(200);
     expect(
       (fenced.body as { candidates: Candidate[] }).candidates.some(
         (item) =>

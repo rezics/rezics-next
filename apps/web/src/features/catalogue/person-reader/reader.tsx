@@ -35,7 +35,7 @@ import { personCreditOrigin } from './credit-origin';
 export { personReaderAnchor };
 const control = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start px-0 text-start',
   'underline',
 );
 const options = (locale: string) => ({ locale: locale as never });
@@ -377,7 +377,7 @@ export function ProfileDefinitions({
       <Button
         variant="outline"
         type="button"
-        className="h-auto min-h-10 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control"
         aria-disabled={!result}
         onClick={() => {
           if (result) {

@@ -51,12 +51,12 @@ export function CreatorOfferAddressPage({
                 autoComplete="off"
               />
             </label>
-            <Button variant="outline" type="submit">
+            <Button className="ui-control" variant="outline" type="submit">
               {m.creator_offer_address_open_edition()}
             </Button>
           </form>
         ) : (
-          <a href={`/${locale}/creator/offers`} className={buttonVariants({ variant: 'outline' })}>
+          <a href={`/${locale}/creator/offers`} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
             {m.creator_offer_address_first_page()}
           </a>
         ))}

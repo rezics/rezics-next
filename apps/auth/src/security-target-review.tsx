@@ -58,7 +58,7 @@ function TargetDescription({ selected, locale }: { selected: TargetRow; locale: 
   return (
     <div className="space-y-2 wrap-anywhere">
       <p className="font-semibold">
-        {device ? m.auth_security_device(device) : m.auth_security_unknown_device()}{' '}
+        <bdi>{row.device?.name ?? (device ? m.auth_security_device(device) : m.auth_security_unknown_device())}</bdi>{' '}
         {row.current ? <Badge variant="secondary">{m.auth_security_this_device()}</Badge> : null}
       </p>
       <p>{client}</p>

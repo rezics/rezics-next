@@ -125,7 +125,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal"
+        className="ui-control"
         aria-describedby={hint}
         aria-disabled={result === 'loading'}
         onClick={check}
@@ -178,7 +178,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
             target="_blank"
             rel="noopener noreferrer"
             aria-describedby={newTab}
-            className="inline-flex min-h-11 items-center gap-1 text-primary underline underline-offset-4"
+            className="inline-flex ui-control items-center gap-1 text-primary underline underline-offset-4"
           >
             {m.thread_related_browse()}
             <ExternalLinkIcon aria-hidden="true" className="size-4" />
@@ -189,7 +189,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
         <Button
           type="button"
           variant="secondary"
-          className="h-auto min-h-11 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={resume}
         >
           {m.thread_related_continue()}

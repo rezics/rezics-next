@@ -63,33 +63,45 @@ function desktop(profile: Profile) {
     ...journalsFor(library, false),
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
+    searchInstallPlatforms: async (term) =>
+      [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }].filter(({ title }) =>
+        title.toLowerCase().includes(term.toLowerCase()),
+      ),
+    readRezicsDevice: async () => ({ connected: false }),
     async editGameLibrary(change) {
       library = editLibrary(library, change);
       return structuredClone(library);
     },
     listInstances: async () => library.instances,
     listArchivedInstances: async () => [],
-    readLocalGameSettings: async (id) => ({
-      name: instance(id).name,
-      revision: '1',
-      executable: 'D:/Games/' + id + '/play.exe',
-      workingDirectory: 'D:/Games/' + id,
-      defaultWorkingDirectory: true,
-      saveDirectory: 'D:/Games/' + id + '/saves',
-      defaultSaveDirectory: true,
-      launchArguments: [],
-      issues: {},
-    }),
-    async readVisualNovelSettings(id) {
-      const { name, subjectId } = instance(id);
+    async readLocalGameSettings(id) {
+      const { name, subjectId, installSource } = instance(id);
       return {
         name,
         ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
+        revision: '1',
+        executable: 'D:/Games/' + id + '/play.exe',
+        workingDirectory: 'D:/Games/' + id,
+        defaultWorkingDirectory: true,
+        saveDirectory: 'D:/Games/' + id + '/saves',
+        defaultSaveDirectory: true,
+        launchArguments: [],
+        issues: {},
+      };
+    },
+    async readVisualNovelSettings(id) {
+      const { name, subjectId, installSource } = instance(id);
+      return {
+        name,
+        ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
         revision: '1',
         executable: 'D:/Novels/' + id + '/story.exe',
         metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
+    readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
     minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
@@ -100,15 +112,36 @@ function desktop(profile: Profile) {
     footprintStatus: async () => ({ enabled: false, error: null }),
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
+    listExtensionActivity: async () => [],
+    clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],
     listPackages: async () => ({ items: [], nextCursor: null }),
     currentSession: async () => session,
     onSession: sessions.subscribe,
-    async launch(id) {
-      session = playing(id);
+    async reviewProtectedGame(id) {
+      return { ticket: id, platform: 'win32', executable: 'play.exe', directory: id };
+    },
+    async discardProtectedGame() {},
+    async launchProtectedGame(id, network) {
+      session = {
+        ...playing(id),
+        lifetime: 'confirm',
+        pid: 0,
+        protection: { platform: 'win32', executable: 'play.exe', network },
+      };
+      sessions.publish(session);
+      return true;
+    },
+    async launch(id, mode) {
+      session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;
+    },
+    async confirmGameClosed(id) {
+      if (session?.sessionId !== id || session.lifetime !== 'confirm') throw new Error('This session has ended.');
+      session = null;
+      sessions.publish(null);
     },
     async stopGame(id) {
       if (session?.sessionId !== id) throw new Error('This session has ended.');

@@ -1,4 +1,4 @@
-import type { Instance, LocalInstanceInput } from '@rezics/launcher-contract';
+import type { InstallSource, Instance, LocalInstanceInput } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -9,7 +9,7 @@ import type { DesktopApi, Picker } from '../shared/desktop';
 import { Failure, Pending, useAction } from './actions';
 import { LibraryImport } from './library-import';
 import { useImportCollection, type ImportLibrary } from './import-collection';
-import { InstanceNameField, InstanceSubjectField, PathField } from './instance-fields';
+import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from './instance-fields';
 
 const gameKinds = [
   ...bundledLocalImports.map(({ kind, label }) => ({ value: kind, label })),
@@ -40,6 +40,7 @@ export function ImportGame({
   const [showScan, setShowScan] = useState(false);
   const [paths, setPaths] = useState<LocalImportPaths>({});
   const [options, setOptions] = useState<LocalImportOptions>({});
+  const [source, setSource] = useState<InstallSource | null>(null);
   const [subjectId, setSubjectId] = useState('');
   const [showBatch, setShowBatch] = useState(batchMode ?? false);
   const action = useAction();
@@ -77,6 +78,7 @@ export function ImportGame({
         ...(paths.saveDirectory && { saveDirectory: paths.saveDirectory }),
         ...localImport?.instanceOptions(options, paths),
         ...(subject && { subjectId: subject }),
+        ...(source && { installSource: source }),
       };
       done(await api.importInstance(input));
     });
@@ -168,6 +170,12 @@ export function ImportGame({
             disabled={action.pending}
             pick={() => pick('saveDirectory')}
             clear={() => setPaths(({ saveDirectory: _, ...rest }) => rest)}
+          />
+          <InstallSourceField
+            search={api.searchInstallPlatforms}
+            value={source}
+            change={setSource}
+            disabled={action.pending}
           />
           {ImportFields ? (
             <ImportFields

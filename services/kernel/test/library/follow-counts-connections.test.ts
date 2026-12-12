@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { once } from 'node:events';
 import { Pool, type PoolClient } from 'pg';
 import { withQueryAccounting } from '../../src/database/pool.ts';
@@ -7,19 +7,42 @@ import {
   requireFollowCountHealth,
   withFollowCountReadConnection,
 } from '../../src/library/adapters/follow-count-observation.ts';
-import { createFollowCountsDriver } from './support/follow-counts-driver.ts';
+import { createFollowCountsDriver, type NativeFollowCountsDriver } from './support/follow-counts-driver.ts';
 
-test('private Follow admission bounds owner and home locks and discards expired checkouts', async () => {
-  const driver = await createFollowCountsDriver();
+let driver: NativeFollowCountsDriver;
+beforeAll(async () => {
+  driver = await createFollowCountsDriver();
+}, 120_000);
+afterAll(async () => {
+  await driver?.close();
+}, 60_000);
+
+function singleConnection() {
   const pool = new Pool({
     connectionString: driver.world.native.databaseUrl,
     max: 1,
     connectionTimeoutMillis: 2_000,
     query_timeout: 2_000,
   });
-  const owner = await driver.world.native.accountActor('owner');
-  let held: PoolClient | undefined;
   const removed = () => once(pool, 'remove', { signal: AbortSignal.timeout(5_000) });
+  async function close(held?: PoolClient) {
+    try {
+      held?.release();
+    } finally {
+      try {
+        await driver.fault('clear');
+      } finally {
+        await pool.end();
+      }
+    }
+  }
+  return { pool, removed, close };
+}
+
+test.serial('private Follow admission bounds owner and home locks and discards expired checkouts', async () => {
+  const owner = await driver.world.native.accountActor('owner');
+  const { pool, removed, close } = singleConnection();
+  let held: PoolClient | undefined;
   const observe = (startedAt: number, expected?: Awaited<ReturnType<typeof admitPrivateFollowRead>>) => {
     const cost = { connections: 0, queries: [] as string[] };
     const run = () => admitPrivateFollowRead(pool, owner, startedAt + 100, expected);
@@ -81,106 +104,85 @@ test('private Follow admission bounds owner and home locks and discards expired 
     expect(pool.waitingCount).toBe(0);
     expect(await admitPrivateFollowRead(pool, owner, Date.now() + 2_000, initial)).toEqual(initial);
   } finally {
-    held?.release();
-    try {
-      await driver.fault('clear');
-    } finally {
-      try {
-        await pool.end();
-      } finally {
-        await driver.close();
-      }
-    }
+    await close(held);
   }
 });
 
-test('expired health, total, outgoing and queued reads release capacity and retain work accounting', async () => {
-  const driver = await createFollowCountsDriver();
-  const pool = new Pool({
-    connectionString: driver.world.native.databaseUrl,
-    max: 1,
-    connectionTimeoutMillis: 2_000,
-    query_timeout: 2_000,
-  });
-  let held: PoolClient | undefined;
-  const read = () => requireFollowCountHealth(pool, Date.now() + 1_000);
-  const removed = () => once(pool, 'remove', { signal: AbortSignal.timeout(5_000) });
-  const blockedCountRead = (statement: string) => (deadline: number) =>
-    withFollowCountReadConnection(pool, deadline, async (tx) => {
-      await tx.query(statement);
-      // Expiry must stop a multi-query callback before its next SQL.
-      return tx.query('SELECT 42 AS answer');
-    });
-  try {
-    await driver.observeHealth();
-    expect((await read()).sampledAt).toBeString();
-    for (const [fault, observe, queries] of [
-      ['projection_unready', (deadline: number) => requireFollowCountHealth(pool, deadline), 1],
-      ['consumer_lag_unavailable', (deadline: number) => requireFollowCountHealth(pool, deadline), 2],
-      ['total_unavailable', blockedCountRead('SELECT total FROM library.follow_count_total LIMIT 1'), 1],
-      [
-        'outgoing_unavailable',
-        blockedCountRead('SELECT observed_live_count FROM library.follow_count_owner LIMIT 1'),
-        1,
-      ],
-    ] as const) {
-      await driver.fault(fault);
-      const cost = { connections: 0, queries: 0 };
+test.serial(
+  'expired health, total, outgoing and queued reads release capacity and retain work accounting',
+  async () => {
+    const { pool, removed, close } = singleConnection();
+    let held: PoolClient | undefined;
+    const read = () => requireFollowCountHealth(pool, Date.now() + 1_000);
+    const blockedCountRead = (statement: string) => (deadline: number) =>
+      withFollowCountReadConnection(pool, deadline, async (tx) => {
+        await tx.query(statement);
+        // Expiry must stop a multi-query callback before its next SQL.
+        return tx.query('SELECT 42 AS answer');
+      });
+    try {
+      await driver.observeHealth();
+      expect((await read()).sampledAt).toBeString();
+      for (const [fault, observe, queries] of [
+        ['projection_unready', (deadline: number) => requireFollowCountHealth(pool, deadline), 1],
+        ['consumer_lag_unavailable', (deadline: number) => requireFollowCountHealth(pool, deadline), 2],
+        ['total_unavailable', blockedCountRead('SELECT total FROM library.follow_count_total LIMIT 1'), 1],
+        [
+          'outgoing_unavailable',
+          blockedCountRead('SELECT observed_live_count FROM library.follow_count_owner LIMIT 1'),
+          1,
+        ],
+      ] as const) {
+        await driver.fault(fault);
+        const cost = { connections: 0, queries: 0 };
+        const released = removed();
+        const startedAt = Date.now();
+        await expect(
+          withQueryAccounting<unknown>(
+            {
+              connection(dispatch) {
+                cost.connections++;
+                return dispatch();
+              },
+              query(_sql, _operands, dispatch) {
+                cost.queries++;
+                return dispatch();
+              },
+            },
+            () => observe(startedAt + 100),
+          ),
+        ).rejects.toThrow();
+        expect(Date.now() - startedAt).toBeLessThan(1_000);
+        await released;
+        expect(cost).toEqual({ connections: 1, queries });
+        expect(pool.totalCount).toBe(0);
+        // Keep the dependency locked: even a blocked server query cannot hold
+        // the only checkout needed by a subsequent independent reader.
+        expect((await pool.query('SELECT 42 AS answer')).rows).toEqual([{ answer: 42 }]);
+        await driver.fault('clear');
+        expect((await read()).consumerObservedAt).toBeString();
+      }
+      held = await pool.connect();
+      const client = held;
+      const query = client.query;
+      let dispatched = 0;
+      held.query = ((...args: unknown[]) => {
+        dispatched++;
+        return Reflect.apply(query, client, args);
+      }) as PoolClient['query'];
       const released = removed();
       const startedAt = Date.now();
-      await expect(
-        withQueryAccounting<unknown>(
-          {
-            connection(dispatch) {
-              cost.connections++;
-              return dispatch();
-            },
-            query(_sql, _operands, dispatch) {
-              cost.queries++;
-              return dispatch();
-            },
-          },
-          () => observe(startedAt + 100),
-        ),
-      ).rejects.toThrow();
+      await expect(requireFollowCountHealth(pool, startedAt + 100)).rejects.toThrow();
       expect(Date.now() - startedAt).toBeLessThan(1_000);
+      held.release();
+      held = undefined;
       await released;
-      expect(cost).toEqual({ connections: 1, queries });
-      expect(pool.totalCount).toBe(0);
-      // Keep the dependency locked: even a blocked server query cannot hold
-      // the only checkout needed by a subsequent independent reader.
-      expect((await pool.query('SELECT 42 AS answer')).rows).toEqual([{ answer: 42 }]);
-      await driver.fault('clear');
-      expect((await read()).consumerObservedAt).toBeString();
-    }
-    held = await pool.connect();
-    const client = held;
-    const query = client.query;
-    let dispatched = 0;
-    held.query = ((...args: unknown[]) => {
-      dispatched++;
-      return Reflect.apply(query, client, args);
-    }) as PoolClient['query'];
-    const released = removed();
-    const startedAt = Date.now();
-    await expect(requireFollowCountHealth(pool, startedAt + 100)).rejects.toThrow();
-    expect(Date.now() - startedAt).toBeLessThan(1_000);
-    held.release();
-    held = undefined;
-    await released;
-    expect(dispatched).toBe(0);
-    expect(pool.waitingCount).toBe(0);
-    expect((await read()).sampledAt).toBeString();
-  } finally {
-    held?.release();
-    try {
-      await driver.fault('clear');
+      expect(dispatched).toBe(0);
+      expect(pool.waitingCount).toBe(0);
+      expect((await read()).sampledAt).toBeString();
     } finally {
-      try {
-        await pool.end();
-      } finally {
-        await driver.close();
-      }
+      await close(held);
     }
-  }
-});
+  },
+  120_000,
+);

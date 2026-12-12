@@ -1,14 +1,12 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readVndbReleaseBindings } from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { identitySupport } from './identity-fixture.ts';
-import { openApiObserver } from './api-observer.ts';
-import { openCrossMediaRuntime } from './cross-media-fixture.ts';
+import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
+import { replaceVndbRows, writeReleaseDump } from './cross-media-dump.ts';
 import { importVndbReleaseFidelity } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const context = GLOBAL_CONTEXT;
@@ -23,52 +21,29 @@ type Candidate = {
   source?: unknown;
 };
 
-async function authoredCopy(directory: string, age = '15') {
-  const db = join(directory, 'db');
-  await mkdir(db, { recursive: true });
-  const files: Record<string, [string, string]> = {
+function releaseRows(age: string) {
+  return `r1\t\\N\t${age}`;
+}
+
+function authoredCopy(directory: string) {
+  return writeReleaseDump(directory, {
     vn: ['id\tolang\tdevstatus\talias', 'v1\tja\t\\N\t\\N\nv2\tja\t\\N\t\\N'],
     vn_titles: [
       'id\tlang\tofficial\ttitle\tlatin',
       'v1\tja\tt\tAuthored work one\t\\N\nv2\tja\tt\tAuthored work two\t\\N',
     ],
     entry_meta: ['id\trevision\tlastmod', 'v1\t1\t2026-10-25 00:00:00+00\nv2\t1\t2026-10-25 00:00:00+00'],
-    releases: ['id\treleased\tminage', `r1\t\\N\t${age}`],
+    releases: ['id\treleased\tminage', releaseRows('15')],
     releases_titles: ['id\tlang\tmtl\ttitle\tlatin', 'r1\tja\tt\tAuthored release\t\\N'],
     releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete\nr1\tv2\tpartial'],
-    releases_supersedes: ['id\trid', ''],
-  };
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(db, `${name}.header`), `${header}\n`);
-    await writeFile(join(db, name), `${body}\n`);
-  }
-  return new CrossMediaDumpFiles(join(directory, 'bangumi'), directory);
+  });
 }
 
 test('release age candidate is independently adopted, current, cited, fenced and idempotent after reopen', async () => {
   const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'vndb-release-age-native-'));
   try {
-    expect(
-      (
-        await runtime.request(
-          `/v1/accounts/${runtime.identity.governance.accountId}:setRateTier`,
-          { key: randomUUID(), tier: 'trusted' },
-          identitySupport(runtime.identity).managementBearer,
-        )
-      ).status,
-    ).toBe(200);
-    const editor = await openApiObserver(runtime);
-    expect(
-      (
-        await editor.http('/v1/grants', {
-          resource: { route: 0, id: context },
-          subject: { kind: 'account', id: runtime.identity.governance.accountId },
-          actions: ['context:accept', 'context:adopt'],
-          valid: '(,)',
-        })
-      ).status,
-    ).toBe(201);
+    const editor = await openTrustedEditor(runtime);
     const path = join(directory, 'state.sqlite');
     const bindings = await readVndbReleaseBindings(runtime.importTransport, []);
     const first = await importVndbReleaseFidelity({
@@ -83,10 +58,13 @@ test('release age candidate is independently adopted, current, cited, fenced and
     const releaseId = idOf(first.readings.find((row) => row.externalId === 'r1')!);
     const workIds = ['v1', 'v2'].map((id) => idOf(first.readings.find((row) => row.externalId === id)!));
     expect(releaseId && workIds.every(Boolean)).toBeTruthy();
-    const page = (id: string, property: string) =>
-      editor.http(`/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context, limit: '100' })}`);
+    async function page(id: string, property: string) {
+      const query = new URLSearchParams({ property, context, limit: '100' });
+      const result = await editor.http(`/v1/subjects/${id}/candidates?${query}`);
+      expect(result.status).toBe(200);
+      return result;
+    }
     const agePage = await page(releaseId!, 'wdt:P2899');
-    expect(agePage.status).toBe(200);
     const candidate = (agePage.body as { candidates: Candidate[] }).candidates.find((item) => item.source)!;
     expect(candidate.statement.value.content).toEqual({ amount: '+15', unit: 'http://www.wikidata.org/entity/Q577' });
     expect(
@@ -144,7 +122,7 @@ test('release age candidate is independently adopted, current, cited, fenced and
     });
     expect(fence.status).toBe(200);
     await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory, '18'),
+      tables: await replaceVndbRows(directory, 'releases', releaseRows('18')),
       path,
       port: runtime.importTransport,
       bindings,

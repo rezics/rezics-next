@@ -21,13 +21,28 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
-Use [Launcher preferences](../../docs/launcher/cloud-sync.md) through `readLauncherPreferences(client, accountId)`
-and `writeLauncherPreferences(client, accountId, { expectedVersion, launcher, key })`. Both accept an optional
-final abort signal. Supply an authorized client per viewer and a raw UUID for each new change. The helper quotes
-the key, sends only the reviewed Launcher section, returns `{ version, launcher, writable }` and reports
-`LauncherPreferenceError.status` for HTTP refusals. Transport errors can leave delivery unknown. Retry the same
-change and key, then read again for current state. Access ships its pure settings validator through the same
-runtime generator as the rating schemas.
+Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
+for the account's private journal. Both use the mounted Kernel declarations and shared document types.
+See [World atlases](../../docs/atlas.md).
+
+[Application Data](../../services/kernel/src/application-data/README.md) stores typed private Launcher records.
+Use `readApplicationData(client, accountId, { kind: 'settings', id: 'default' })` for a review. Send the
+reviewed `generation`, `expectedRevision`, `kind`, `id`, replacement `value` and a fresh UUID `key` to
+`writeApplicationData`. A null value deletes only the selected record. Both helpers accept a final abort signal.
+`listApplicationData` and `exportApplicationData` accept `{ cursor, limit, signal }` and return bounded pages.
+`clearApplicationData` requires a final reviewed cursor and its own command UUID.
+
+For [browser game saves](../../services/kernel/src/application-data/README.md#browser-game-saves), the Website
+uses `readGameSave(client, accountId, gameKey, signal?)` with the lowercase UUID it derived from the registered
+game and HTTPS origin. Check `writable` on the review and the player's current consent before relaying a write.
+Call `writeGameSave(client, accountId, { gameKey, generation, expectedRevision, value, key }, signal?)`
+with all slots or null to erase the game. The helper quotes the command UUID in the header and returns only
+the generation and new revision. Keep a conflicting local save while reading the current revision.
+`isGameSaveKey`, `isGameSaveValue` and `gameSaveLimits` expose the same bounds as Kernel.
+
+`ApplicationDataError.status` reports refusals without copying private response contents. A transport failure
+can leave delivery unknown. Retry the same input and key and read again for current state. The installed
+package ships the same closed value validators as Kernel.
 
 Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
 paths while declarations are pending and prefers the generated methods after publication.
@@ -56,6 +71,11 @@ Decision: merge admission and poll types derive from the generated `subjects.$me
 Decision: until declaration emission succeeds, the Copy list compatibility seam mirrors the mounted native
 kind/status query and filterOptions schema; Web derives its wire types only from this official client.
 The seam automatically yields to the generated method when its filterOptions envelope is published.
+
+The Copy binding also publishes private `platformId`, `externalItemId` and `platformAccount` on create, update and
+read. `copies.get` accepts a platform UUID with the usual filters and supplies a readable `platformLabel` when
+available in FULL. Continue through empty windows while `next` is present. The binding yields to generated
+declarations when the platform query is emitted.
 
 Decision: the Copy write and condition display types derive from the generated copy-condition declarations. The FULL
 presentation editing choices and inventory options remain a mirror until a generated declaration publishes them.

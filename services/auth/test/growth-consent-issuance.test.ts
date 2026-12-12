@@ -1,12 +1,10 @@
-import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
-import { configureTestReceiptKeys } from '../../kernel/test/support/receipt-keys.ts';
+import { closeDatabaseResources } from '../../kernel/test/support/drop-test-database.ts';
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { expect, test } from 'bun:test';
 import { beforeNativeKernelTests } from './support/native-kernel.ts';
 import { setImmediate } from 'node:timers/promises';
 import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
+import { openGrowthFixture, withKernelUrl } from './support/native-database.ts';
 import { routeOf } from '../../kernel/src/route/route.ts';
 import type { GrowthDatabase } from '../../kernel/test/support/growth.ts';
 import {
@@ -39,11 +37,12 @@ function signal() {
   return { promise, resolve };
 }
 
-async function loadKernel(url: string) {
-  const previous = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = url;
+// Selected identities, floors and receipts come only from native lifecycle
+// commands. SQL below grows unrelated history, never a replacement authority.
+async function fixture() {
+  const { db, close } = await openGrowthFixture('auth-and-kernel');
   try {
-    return {
+    const native = await withKernelUrl(db.url, async () => ({
       ...(await import('../../kernel/src/access/account-data.ts')),
       ...(await import('../../kernel/src/access/auth-bindings.ts')),
       ...(await import('../../kernel/src/access/auth-barriers.ts')),
@@ -51,25 +50,7 @@ async function loadKernel(url: string) {
       ...(await import('../../kernel/src/access/registration-proof.ts')),
       ...(await import('../../kernel/src/access/index.ts')),
       ...(await import('../../kernel/src/request/access.ts')),
-    };
-  } finally {
-    if (previous === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previous;
-  }
-}
-
-// Selected identities, floors and receipts come only from native lifecycle
-// commands. SQL below grows unrelated history, never a replacement authority.
-async function fixture() {
-  // Growth support imports Kernel partition SQL through the pool. Load it after the Reylo test preload.
-  const { openGrowthDatabase } = await import('../../kernel/test/support/growth.ts');
-  const postgres = testDatabase();
-  const db = await openGrowthDatabase(postgres.url);
-  try {
-    installNativeRoleProducer(db.admin);
-    migrateKernel(postgres.url);
-    configureTestReceiptKeys(db.pool);
-    const native = await loadKernel(postgres.url);
+    }));
     const authPool = db.openPool({ max: 1, connectionTimeoutMillis: 5000, application_name: 'consent-growth-auth' });
     const proofs = createBarrierProofVerifier({ database: authPool });
     const lifecycle = native.createLifecycleInternals({
@@ -240,14 +221,10 @@ async function fixture() {
       async restart() {
         auth = await createAuthService(options);
       },
-      async close() {
-        await db.close();
-        postgres.close();
-      },
+      close,
     };
   } catch (error) {
-    await db.close();
-    postgres.close();
+    await close();
     throw error;
   }
 }
@@ -382,8 +359,7 @@ test('all current native issuance paths deny removed scope before cookie, JWT or
     expect((await f.pending()).pending_reference).toBeNull();
   } finally {
     release.resolve();
-    await reduction;
-    await f.close();
+    await closeDatabaseResources(() => reduction, f.close);
   }
 }, 90000);
 

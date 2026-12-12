@@ -33,7 +33,7 @@ export function CopyLabel({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control-sm"
           disabled={disabled}
           onClick={() => {
             if (!disabled && canDownload()) downloadCopyLabel(copyId, `${idLabel}: ${copyId}`, title);

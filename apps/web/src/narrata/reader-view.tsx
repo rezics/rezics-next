@@ -7,17 +7,19 @@ import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-selec
 import { cn } from '@rezics/ui/utils';
 import { ChevronDown, Map, Route } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { renderBookAtlas } from '../books/reader/atlas';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
 import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
 import { DocumentBody } from '../document-body';
 import type { Locale } from '../paraglide/runtime';
 import '../threads/post-reading.css';
+import { StoryAtlasDisclosure, type ConfirmedChoices } from './atlas-choices';
 import type { NarrataLanguage } from './book';
 import type { NarrataReaderCopy } from './reader-copy';
 
 const readerButton = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere disabled:opacity-50',
+  'ui-control min-w-0',
 );
 const readerClasses = {
   reader: 'grid min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',
@@ -35,7 +37,7 @@ const readerClasses = {
   ),
   choiceCheck: 'flex items-start gap-3 [&>input]:mt-1 [&>input]:shrink-0',
   reason: 'px-4 pb-1 text-sm leading-relaxed text-muted-foreground',
-  submit: cn(buttonVariants(), 'h-auto min-h-11 w-fit max-w-full whitespace-normal'),
+  submit: cn(buttonVariants(), 'ui-control w-fit'),
   footer: 'mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-4 wrap-anywhere',
   previous: readerButton,
   next: readerButton,
@@ -45,6 +47,7 @@ const readerClasses = {
 
 export function NarrataReaderView({
   controller,
+  choices,
   native,
   language,
   onLanguage,
@@ -53,6 +56,7 @@ export function NarrataReaderView({
   disabled = false,
 }: {
   controller: ReaderController;
+  choices?: ConfirmedChoices | undefined;
   native: NativeContentAdapter<DocumentNode>;
   language: NarrataLanguage;
   onLanguage: (language: NarrataLanguage) => void;
@@ -83,6 +87,13 @@ export function NarrataReaderView({
             <DocumentBody
               className="post-reading-document"
               locale={served}
+              renderExtension={(occurrence) => {
+                const atlas = renderBookAtlas(occurrence);
+                if (!atlas) return null;
+                // A page can retain presentations from older artifacts after an edition change.
+                const source = choices?.artifact === props.context.realization ? choices : undefined;
+                return <StoryAtlasDisclosure source={source}>{atlas}</StoryAtlasDisclosure>;
+              }}
               visitKey={JSON.stringify([served, body.revision, props.presentation])}
               document={{
                 version: 'rezics-document-v1',
@@ -96,14 +107,14 @@ export function NarrataReaderView({
       option: text,
       reference: text,
     };
-  }, [copy, native]);
+  }, [copy, native, choices]);
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-9">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2" onKeyDown={dismissReadingDisclosure}>
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium wrap-anywhere">
           {copy.language}
           <NativeSelect
-            className="max-w-full [&>select]:min-h-11 sm:[&>select]:min-h-9"
+            className="max-w-full"
             value={language}
             onChange={(event) => onLanguage(event.target.value === 'zh-Hans' ? 'zh-Hans' : 'en')}
           >
@@ -152,7 +163,7 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
       <Button
         type="button"
         variant="ghost"
-        className="h-auto min-h-11 max-w-full gap-2 text-start whitespace-normal wrap-anywhere"
+        className="ui-control gap-2 text-start"
         disabled={kind === 'route' && !route}
         aria-expanded={selected === kind && !!current}
         aria-controls={panelId}

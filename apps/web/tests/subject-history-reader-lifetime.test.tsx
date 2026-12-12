@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -162,9 +161,7 @@ const signedIn = (subject = alice, csrfToken = csrfA) => ({ state: 'signed-in' a
 const anonymous = { state: 'signed-out' as const, subject: null, csrfToken: null };
 
 async function mount() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/subjects/${fixture.id}/title/changes` });
   const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: window.scrollTo.bind(window),
@@ -257,8 +254,11 @@ async function mount() {
       await settle();
       await act(async () => root.unmount());
       client.clear();
-      window.close();
-      restoreDomGlobals();
+      try {
+        window.close();
+      } finally {
+        restoreDomGlobals();
+      }
     },
   };
 }

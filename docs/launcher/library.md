@@ -4,6 +4,37 @@ Every installation has one stable identity. A collection holds references to tha
 renaming, filtering or removing a collection never changes an installation, a save or a running game.
 This rule applies to the default collection a game provider supplies as well as to a player's collections.
 
+Connected players can also [choose online Library sources](library-sources.md) and open linked installations.
+
+## Installation and ownership
+
+Use **Library filters → Installed** for all local installations on this device. A standalone game, a
+game with an unknown source, a managed release and a prepared Minecraft instance all qualify. An
+unprepared Minecraft instance needs installation. Archived instances stay out until restored. A local
+record can still need a moved executable or a license before it will launch.
+
+Choose **Installed from → Steam** to narrow the list to Steam installations. Multiple choices include any
+selected source. Save the filter as a dynamic collection to follow imports and edits. Source belongs to
+each installation. Two installations of one Subject can appear in different source collections.
+
+[Steam scans](library-import.md) retain the source and numeric AppID. Single-file imports and the settings
+of imported games and visual novels let you choose a source offline. Existing records without one appear
+under **Unknown**. A generic folder scan leaves the source unknown. The host keeps these labels and IDs
+on this device, separate from public distribution facts and private Library copies. A Steam installation
+never adds an owned copy. To browse games you own without requiring an installation, use
+[Games I own](library-sources.md#games-i-own).
+
+To name another source, choose **Installed from → Other platform** while online. Enter a platform name,
+choose **Find platform**, then select the matching public REZICS Platform and save. The lookup needs no
+sign-in. Only the search text you enter goes to the catalogue along with the language and Platform type.
+Launcher stores the selected Platform ID and display name locally. You can leave **Other platform**
+unnamed, or use **Clear platform** to remove a selection.
+
+Named sources appear individually in local filters and linked shelf filters. Their labels remain available
+offline. A saved rule matches the stable ID even if a display name changes, and can be removed when there
+are no matching installations. Preset sources remain separate from catalogue selections with similar names.
+Each filter can include up to 64 distinct sources.
+
 ## Navigation
 
 Library opens on the local device. The left side keeps a searchable game list while the right side changes
@@ -19,7 +50,7 @@ survives restoration. If an edit removes a game from the current search or colle
 open, going back also reveals that game in **All games**.
 **Collections** shows square covers. Create a collection there, from a game's menu or by saving a
 search. Use the list options above the search field for grouping and game types. Use **Library filters**
-for installation, history, reading status, Minecraft loader, favorites, Subject links and release source.
+for installation status and source, history, reading status, Minecraft loader, favorites, Subject links and release source.
 Select several values within a group to include any of them. Search matches normalized names, types,
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
 membership and cover art. The Settings page stores the theme, cover size and motion choice locally.
@@ -50,8 +81,9 @@ from active game contributions and retain exclusions when a provider disappears.
 Corrupt preferences leave play available and cannot be silently overwritten.
 
 Local profile budgets are 128 custom collections, 32,768 explicit membership or exclusion edges and a
-4 MiB document. One library load scans the existing local instance records once. A basename index matches
-active game providers without sending executable paths to the renderer. A manual membership lookup uses
+4 MiB document. One library load scans the existing local instance records once. A basename index narrows the candidates for
+active game providers. The Host checks any [edition markers](extension-sdk.md#recognize-an-edition-and-suggest-saves)
+for these candidates without sending executable paths to the renderer. A manual membership lookup uses
 an instance ID set. A dynamic collection scans the local games when its inputs change. The sidebar orders
 by title and stable ID. Bounded rendering keeps artwork and controls proportional to the visible page.
 The grid starts at 60 games. The sidebar initially expands groups until about 180 rows are visible.

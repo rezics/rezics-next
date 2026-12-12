@@ -103,6 +103,7 @@ function MediaStage({
           </div>
           <div className={style.navigation}>
             <Button
+              className="ui-touch-target"
               type="button"
               size="icon-sm"
               variant="outline"
@@ -116,6 +117,7 @@ function MediaStage({
               {title}
             </span>
             <Button
+              className="ui-touch-target"
               type="button"
               size="icon-sm"
               variant="outline"

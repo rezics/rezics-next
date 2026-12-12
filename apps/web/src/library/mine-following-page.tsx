@@ -717,7 +717,7 @@ function MineFollowingPageState({
         <div className="space-y-3">
           <p role="status">{status === 'preparing' ? m.library_follow_loading() : m.library_follow_unavailable()}</p>
           {onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button className="ui-control" variant="outline" onClick={onRetry}>
               {m.library_follow_retry()}
             </Button>
           ) : null}
@@ -872,7 +872,7 @@ function MineFollowingPageState({
         >
           {navigation?.previous ? (
             navigationDisabled ? (
-              <Button variant="outline" disabled>
+              <Button className="ui-control" variant="outline" disabled>
                 {m.following_navigation_previous()}
               </Button>
             ) : (
@@ -891,7 +891,7 @@ function MineFollowingPageState({
           ) : null}
           {nextCursor ? (
             navigationDisabled ? (
-              <Button disabled>{m.library_collection_more()}</Button>
+              <Button className="ui-control" disabled>{m.library_collection_more()}</Button>
             ) : (
               <Link
                 to="/library/following"
@@ -905,7 +905,7 @@ function MineFollowingPageState({
           ) : null}
           {restart ? (
             navigationDisabled ? (
-              <Button variant="outline" disabled>
+              <Button className="ui-control" variant="outline" disabled>
                 {m.library_collections_first_page()}
               </Button>
             ) : (

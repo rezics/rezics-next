@@ -437,7 +437,7 @@ export function HostedBookVisitView({
     );
   const options = { locale };
   const linkClass =
-    'inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground whitespace-normal underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring wrap-anywhere sm:min-h-9';
+    'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
   const failure =
@@ -470,7 +470,7 @@ export function HostedBookVisitView({
         data-slot="hosted-book-catalogues"
       >
         <a
-          className="inline-flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-control inline-flex w-fit items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           href={workReturn ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -558,7 +558,7 @@ export function HostedBookVisitView({
       </section>
     );
   }
-  const catalogueReturnHref = catalogueReturn
+  const catalogueReturnHref = catalogueReturn && !workReturn
     ? hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined, workReturn)
     : null;
   const catalogueReturnLink = catalogueReturnHref ? (
@@ -674,7 +674,7 @@ export function HostedBookVisitView({
           {workReturnLink}
           {catalogueReturnLink}
           <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             variant="outline"
             onClick={(event) => reread(event.detail === 0 ? { kind: 'heading' } : null)}
           >
@@ -703,7 +703,7 @@ export function HostedBookVisitView({
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
     buttonVariants({ variant: 'ghost' }),
-    'h-auto min-h-11 max-w-full gap-2 px-2 whitespace-normal text-start wrap-anywhere sm:min-h-9',
+    'ui-control gap-2 px-2 text-start',
   );
   const publicationActions = (leave: (href: string) => void) => (
     <div

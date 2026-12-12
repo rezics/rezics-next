@@ -43,6 +43,7 @@ const config: StorybookConfig = {
       locales: 'en',
       order: [
         'Overview',
+        'Design Foundations',
         'Actions',
         'Forms',
         'Navigation',

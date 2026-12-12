@@ -76,7 +76,7 @@ export function CoverViewer({
           </p>
         ) : null}
         {available && cover.credit ? <CoverCreditLine credit={cover.credit} via={labels.via} /> : null}
-        <DialogClose render={<Button variant="outline" className="self-end" />}>{labels.close}</DialogClose>
+        <DialogClose render={<Button variant="outline" className="ui-control self-end" />}>{labels.close}</DialogClose>
       </DialogContent>
     </Dialog>
   );

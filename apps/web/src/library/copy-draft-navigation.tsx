@@ -157,11 +157,11 @@ export const CopyDraftNavigation = forwardRef<
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="min-w-0 flex-col-reverse sm:flex-row sm:flex-wrap">
-            <AlertDialogCancel ref={stayButton} className="h-auto min-h-7 whitespace-normal" onClick={stay}>
+            <AlertDialogCancel ref={stayButton} className="ui-control" onClick={stay}>
               {m.library_copy_draft_navigation_stay()}
             </AlertDialogCancel>
             {dirty && !locked ? (
-              <AlertDialogAction className="h-auto min-h-7 whitespace-normal" onClick={discard}>
+              <AlertDialogAction className="ui-control" onClick={discard}>
                 {m.library_copy_draft_navigation_discard()}
               </AlertDialogAction>
             ) : null}

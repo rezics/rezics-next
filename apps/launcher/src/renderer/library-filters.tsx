@@ -1,4 +1,5 @@
 import {
+  type Instance,
   libraryLimits,
   minecraftLoaderNames,
   visualNovelJournalLabels,
@@ -11,9 +12,9 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/u
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { ChevronDown, ListFilter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
-import { hasFilter, kinds, type Grouping } from './library-model';
+import { hasFilter, installationLabels, kinds, type Grouping } from './library-model';
 
-type Selection = { filter: LibraryFilter; change: (value: LibraryFilter) => void };
+type Selection = { instances: readonly Instance[]; filter: LibraryFilter; change: (value: LibraryFilter) => void };
 
 const groups: Record<Grouping, string> = { collection: 'Collection', kind: 'Game type', alphabetical: 'No grouping' };
 const setup = { installed: 'Installed', unprepared: 'Needs installation' };
@@ -22,11 +23,13 @@ const history = { played: 'Played', unplayed: 'Unplayed' };
 function CheckOptions<Key extends string>({
   title,
   labels,
+  maximum,
   value = [],
   change,
 }: {
   title: string;
   labels: Record<Key, string>;
+  maximum?: number;
   value?: Key[] | undefined;
   change: (next: Key[] | undefined) => void;
 }) {
@@ -36,20 +39,21 @@ function CheckOptions<Key extends string>({
       {(Object.keys(labels) as Key[]).map((key) => (
         <label key={key}>
           <Checkbox
+            disabled={maximum !== undefined && value.length >= maximum && !value.includes(key)}
             checked={value.includes(key)}
             onCheckedChange={(checked) => {
               const next = checked ? [...value, key] : value.filter((item) => item !== key);
               change(next.length ? next : undefined);
             }}
           />
-          {labels[key]}
+          <bdi className="min-w-0 wrap-anywhere">{labels[key]}</bdi>
         </label>
       ))}
     </fieldset>
   );
 }
 
-export function FilterFields({ filter, change, full = false }: { full?: boolean } & Selection) {
+export function FilterFields({ instances, filter, change, full = false }: { full?: boolean } & Selection) {
   return (
     <>
       {full && (
@@ -71,18 +75,27 @@ export function FilterFields({ filter, change, full = false }: { full?: boolean 
             change={(setup) => change({ ...filter, setup })}
           />
           <CheckOptions
+            title="Installed from"
+            labels={installationLabels(instances, filter.installPlatforms)}
+            maximum={libraryLimits.installPlatforms}
+            value={filter.installPlatforms}
+            change={(installPlatforms) => change({ ...filter, installPlatforms })}
+          />
+        </div>
+        <div className="grid content-start gap-4">
+          <CheckOptions
             title="Play history"
             labels={history}
             value={filter.history}
             change={(history) => change({ ...filter, history })}
           />
+          <CheckOptions
+            title="Reading status"
+            labels={visualNovelJournalLabels}
+            value={filter.reading}
+            change={(reading) => change({ ...filter, reading })}
+          />
         </div>
-        <CheckOptions
-          title="Reading status"
-          labels={visualNovelJournalLabels}
-          value={filter.reading}
-          change={(reading) => change({ ...filter, reading })}
-        />
         <CheckOptions
           title="Minecraft loader"
           labels={minecraftLoaderNames}
@@ -134,6 +147,7 @@ export function FilterFields({ filter, change, full = false }: { full?: boolean 
 }
 
 export function LibraryFilters({
+  instances,
   filter,
   change,
   grouping,
@@ -219,7 +233,7 @@ export function LibraryFilters({
           </PopoverTrigger>
           <PopoverContent align="start" className="rail-popup library-filters">
             <PopoverTitle>Library filters</PopoverTitle>
-            <FilterFields filter={filter} change={change} />
+            <FilterFields instances={instances} filter={filter} change={change} />
             <div className="filter-result">
               <span role="status">
                 {matches} {matches === 1 ? 'match' : 'matches'}

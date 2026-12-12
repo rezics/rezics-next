@@ -40,7 +40,10 @@ Imports refresh the world list when the desktop owns the profile. The export com
 portable ZIP as desktop.
 [Minecraft world commands](../../apps/launcher/README.md#minecraft-worlds-without-a-window)
 
-Game exit schedules an instance backup even when the process reports a failed exit. Launcher shows the
+Game exit schedules an instance backup even when the process reports a failed exit.
+[Child tracking](local-game.md#when-another-program-starts-the-game) waits for the launch tree to
+finish or for explicit confirmation if tracking is unavailable. After a host restart, clear the interrupted
+session and create the backup manually. Launcher shows the
 backup while it runs and provides a retry in Save history if it fails. Manual backups leave the last
 automatic result in place. Play remains available when snapshot storage is obstructed. Launcher recovers
 live restore transactions before starting the game.
@@ -116,3 +119,95 @@ restore. The preview shows the exact targets. The desktop restore requires a cur
 and the identities of existing folders. The host rechecks the configured destinations before committing the
 staged files. A changed destination requires another preview. The recovery backup contains the live folders
 the restore will replace.
+
+## Private cloud backups
+
+Open **Cloud saves** in the connected Library and choose the local installation linked in **Game profiles**.
+The device needs private file read permission to list or download backups and write permission to upload
+or delete them. A portable profile identifies one edition. Two installations with the same Subject can
+keep independent histories. Signing in and closing a game never transfer a save.
+
+1. Choose an existing local backup or create one with the game closed. For Minecraft, choose one world.
+   Full-instance Minecraft backups stay local. For a visual novel, check every listed save root before
+   uploading. For an [imported local game](#imported-local-games), choose its dedicated folder first.
+   Each root includes all its files, so use a manually selected folder only for saves.
+2. Review the game, portable profile, scope, file counts and transfer size. If another copy exists, identify
+   the generation you continued playing or keep the new copy as a separate variant. A completed identical
+   backup already satisfies the upload. Each new generation stays available until explicitly deleted.
+   A partial upload reserves space too.
+3. On the receiving device, link the intended installation to the same profile. Choose the generation by
+   world, date, size and checksum. When the world is missing from both local saves and history, its short
+   identifier appears until the verified download supplies the folder name. Download each diverging
+   variant separately to keep both in Save history.
+4. **Download to Save history** imports a new local backup labeled with the cloud generation. Live saves
+   stay unchanged. Choose **Preview restore** to inspect the world, version risk, current saves and
+   replacement, or map visual novel folders. The [local restore](#interrupted-restores) checks the
+   reviewed destinations again and keeps a recovery backup of any live saves it replaces.
+5. Review deletion for the exact cloud generation. This also lets you cancel an unfinished upload or
+   finish an interrupted deletion. Other generations and local backups remain independently recoverable.
+
+### Imported local games
+
+1. In the imported game's **Settings**, select an existing **Save folder** used only by this
+   installation. For cloud transfer, explicitly select the folder even when the game already uses
+   `saves` or `game/saves` during ordinary or protected play. Starting a protected run does not
+   select a cloud source. Accepting a built-in or [provider suggestion](local-game.md#review-a-suggested-save-folder)
+   after reviewing its destination also counts.
+   Keep the executable, shared data, accounts and unrelated files outside this folder.
+2. In **Profile and sync**, link this installation to its edition. In **Cloud saves**, check the
+   folder, close the game and create a local backup or select an eligible one. **Review upload**
+   lists the files and subfolders in that snapshot and the size of the complete archive. Confirm that
+   these are the files you want to send. Playing further does not change the reviewed snapshot.
+3. On the other PC, configure its own dedicated folder, which can be empty. Link the matching
+   installation to the same profile. Check the generation and confirm the receiving folder before
+   downloading. **Preview restore** shows exactly what will be replaced. If the selected folder
+   changes, return to the original settings or download again for the new destination.
+
+A local fingerprint ties each eligible backup to the installation, executable, working directory and
+chosen save path. It stays out of portable files. Transfer and restore also check for overlaps with
+other installed games’ configured save folders. Earlier snapshots without this record, default-folder
+backups, ordinary portable imports and managed package installs stay local. A cloud download carries a
+distinct `local-save` header because visual novels can also have a manually selected folder.
+
+The [file checks](../../packages/launcher-core/src/local-cloud-save.ts) accept one nonempty save tree,
+up to 2,048 entries, 12 nested folders and 2 GiB including archive details. Supported extensions include
+`.sav`, `.save`, `.dat`, `.srm`, `.sl2` and RPG Maker saves. Recognizable slot and checkpoint
+names can also be extensionless or use JSON.
+
+A portable Ren'Py slot can travel with `persistent` and `persistent.bak`. RPG Maker MV and MZ can
+include `config`, `global` and numbered `file` saves with the matching `.rpgsave` or `.rmmzsave`
+extension and their `.bak` copies. Keep these companion files alongside at least one matching
+slot, with no subfolders or other files. Launcher checks names during discovery and examines
+contents at cloud review. A ZIP-based save, including a Ren'Py slot with a ZIP signature, stays
+local because Launcher cannot inspect its contents. A link, program, hidden entry, suspected
+credential or unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
+Only confirm saves you trust. The same restrictions protect existing files at restore. Keep unsupported
+games in local Save history. **Show all backups** still allows removal and profile recovery independently
+of the local folder.
+
+### Integrity and interruption
+
+The desktop authorizes each transfer in Main and checks the account, current installation binding and
+reviewed generation list for that save scope. A changed list requires a new review. Concurrent children
+of the same generation remain separate. Tasks reports transfer progress and cancellation. After an
+interruption or lost response, refresh and review the same copy again. A completed upload may already
+be visible. Retry an upload from the unchanged local snapshot to resume the matching reservation. If
+the local snapshot was lost, discard the incomplete reservation and use a completed generation.
+
+[Private save encoding](../../packages/launcher-core/src/cloud-save.ts) frames the verified portable
+manifest and its ordered root trees. The manifest carries the profile ID, save time, root counts and
+hashes, and applicable world name, game and loader versions. Launcher omits machine paths, labels,
+pins and mod lists. Save file contents travel verbatim and can contain data written by the game.
+The private file index uses the SHA-256 of the normalized world name within that profile.
+
+[Desktop transfer](../../apps/launcher/src/main/save-transfer.ts) checks each outgoing chunk against
+the reviewed bytes. The client verifies incoming chunks. An account- and service-specific cache keeps
+partial downloads across restarts. A torn chunk is retried. A failed whole-file SHA-256 discards the
+partial copy. Only a verified file reaches a fresh staging folder, where the decoder rejects unsafe
+names, conflicting entries and mismatched profiles or worlds. Native import verifies the save roots
+again before publishing the backup. The cache drops successful downloads and retired copies.
+
+[Desktop fixtures](../../apps/launcher/src/main/saves-cloud.test.ts) exercise interruption, rebinding,
+divergence, deletion and restoring on a second installation. [Desktop interaction fixtures](../../apps/launcher/src/renderer/saves-cloud.test.tsx)
+cover local file confirmation and the separate restore decision. [Archive fixtures](../../packages/launcher-core/test/cloud-save.test.ts) cover
+missing worlds, sibling isolation, invalid paths, game family mismatches and damaged payloads.

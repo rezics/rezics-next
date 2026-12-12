@@ -41,6 +41,10 @@ decisions. Never fill a denied or unready list with Global results or sample dat
 
 ## One identity from the homepage to the catalogue
 
+The [Zone Hero count](zones.md#hero-statistics) uses the current selection of works on Home and Works.
+The separate Editions list has its own unit. Both rely on complete native observations. Clearing the optional
+label or losing the evidence removes the link. An editorial preview uses its own complete fixture catalogue.
+
 Use the released [Book](../packages/definitions/catalogue/book.yaml) and
 [classification](../packages/definitions/catalogue/classification.yaml) definitions. Derive the
 population **B** once for each admitted observation. It is the canonical union of the Zone's

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement as h, type ReactNode } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { ConceptCreateFact } from '../src/features/catalogue/concept-create';
@@ -243,9 +242,8 @@ async function conceptCreateSession(options?: { token?: string; prepare?: (stora
   globalThis.fetch = window.fetch;
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { ConceptCreateSession } = await import('../src/features/catalogue/concept-create-session');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

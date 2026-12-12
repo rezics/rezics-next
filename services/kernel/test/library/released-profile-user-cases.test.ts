@@ -17,7 +17,14 @@ import {
 // native binding. Two actual immutable renamed/retired bundled releases remain a separate fixture prerequisite;
 // neither this single bundled world nor the existing synthetic compiler fixtures establish that control.
 type World = ReleasedDiscoveryFixture;
-type Entry = { subjectId: string; state: string; revision: number; createdAt: string; updatedAt: string };
+type Entry = {
+  subjectId: string;
+  incarnationId: string;
+  state: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
 type Session = {
   id: string;
   subjectId: string;
@@ -83,6 +90,7 @@ function nativeCase(title: string, run: (world: World, release: Release, pin: Pi
       const world = await createReleasedDiscoveryFixture({ version: 1 });
       let reader: pg.Pool | undefined;
       try {
+        await world.setup.openFeatures(['personal_library', 'reading_progress']);
         // Inspect the HTTP object itself, not base.profiles (which is only a prerequisite descriptor).
         const raw = await world.request('anonymous', 'GET', `/v1/definitions/releases/${world.release.digest}`);
         http(raw, 200, 'Read actual bundled release');
@@ -210,6 +218,7 @@ async function putEntry(world: World, target: CreatedSubject, state: string, pin
   expect(first.body).toEqual({
     libraryEntry: {
       subjectId: target.id,
+      incarnationId: expect.any(String),
       state,
       revision: 1,
       createdAt: expect.any(String),
@@ -242,7 +251,7 @@ async function sessions(world: World, id: string, persona: DiscoveryPersona = 'a
 async function copies(world: World, id: string, persona: DiscoveryPersona = 'alice') {
   const read = await world.request(persona, 'GET', `/v1/copies?subjectId=${id}&limit=100`);
   http(read, 200, 'Read native subject copies');
-  expect(Object.keys(read.body).sort()).toEqual(['copies', 'next']);
+  expect(Object.keys(read.body).sort()).toEqual(['copies', 'filterOptions', 'next']);
   expect(read.body.next).toBeNull();
   privateFree(world, read.body);
   return read.body.copies as Copy[];
@@ -294,7 +303,7 @@ nativeCase(
         'alice',
         'PUT',
         entryPath(book.id),
-        { state: invalid, revision: own.revision },
+        { state: invalid, revision: own.revision, incarnationId: own.incarnationId },
         discoveryKey(),
       ),
       422,
@@ -543,9 +552,38 @@ nativeCase(
 );
 
 nativeCase(
-  'bundled recording listener uses released state mode and unit through original start201 record200 and complete200',
+  'bundled film viewer uses released state mode and unit through original start201 record200 and complete200',
   async (world, release, pin) => {
-    await verticalJourney(world, release, 'schema:MusicAlbum', 'Bundled listener', pin);
+    await verticalJourney(world, release, 'schema:Movie', 'Bundled film viewer', pin);
+  },
+);
+
+nativeCase(
+  'a bundled album accepts a holding while state and progress remain unsupported',
+  async (world, release, pin) => {
+    const type = 'schema:MusicAlbum';
+    const album = await subject(world, type, 'Bundled album');
+    const selected = profile(world, release, type);
+    expect(selected.entryStateSet).toBeUndefined();
+    expect(selected.progress).toBeUndefined();
+    const input = { subjectId: album.id, kind: 'physical', status: 'owned' };
+    const copy = copyReceipt(world, await world.request('alice', 'POST', '/v1/copies', input, discoveryKey()), 201);
+    await pin('copy', copy.id, type);
+    for (const [method, path, body] of [
+      ['PUT', entryPath(album.id), { state: 'planned' }],
+      ['POST', '/v1/progressSessions', { subjectId: album.id, mode: 'scalar_amount', unit: 'minute' }],
+    ] as const) {
+      problem(
+        world,
+        await world.request('alice', method, path, body, discoveryKey()),
+        422,
+        'unsupported_library_profile',
+      );
+    }
+    expect(await copies(world, album.id)).toEqual([copy]);
+    await absentEntry(world, album.id);
+    expect(await sessions(world, album.id)).toEqual([]);
+    await entitlements(world);
   },
 );
 

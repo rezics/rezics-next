@@ -138,8 +138,7 @@ export function MemberReadingItem({
       aria-controls={detailId}
       data-collection-detail-opener
       size="sm"
-      // The nearest grid sibling has an 8px gap. A 28px box plus 8px on each side fits without covering it.
-      className="h-auto min-h-6 max-w-full justify-start px-0 whitespace-normal text-left [--hitbox-l:-1px] [--hitbox-r:-1px] max-md:min-h-7 max-md:min-w-11 max-md:hitbox-y-[9px] pointer-coarse:min-h-7 pointer-coarse:min-w-11 pointer-coarse:hitbox-y-[9px]"
+      className="ui-control-sm justify-start px-0 text-left"
       onClick={(event) => onInspect(event.currentTarget)}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && expanded && onClose && !event.defaultPrevented) {
@@ -300,7 +299,7 @@ export function MemberReadingDetail({
         <h3 id={titleId} className="min-w-0 text-lg font-semibold">
           {title}
         </h3>
-        <Button type="button" variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={close}>
+        <Button type="button" variant="ghost" className="ui-touch-target h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere" onClick={close}>
           {closeLabel}
         </Button>
       </div>

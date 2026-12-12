@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Toggle } from '@rezics/ui/shadcn/toggle';
+import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -202,7 +203,7 @@ function SavedDiscussionsDialog({
         {items.length && tracked ? (
           <Toggle
             variant="outline"
-            className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+            className={choiceToggleClass}
             pressed={unreadOnly}
             onPressedChange={(pressed) => {
               if (!page.signal.aborted && current()) setUnreadOnly(pressed);
@@ -243,7 +244,7 @@ function SavedDiscussionsDialog({
         {result.state !== 'loading' ? (
           <div className="flex flex-wrap gap-2">
             {(address.cursor && previous !== null) || result.state === 'expired' ? (
-              <Button type="button" size="sm" variant="ghost" onClick={() => void load(firstPage)}>
+              <Button type="button" size="sm" className="ui-control-sm" variant="ghost" onClick={() => void load(firstPage)}>
                 {m.library_collections_first_page()}
               </Button>
             ) : null}
@@ -251,6 +252,7 @@ function SavedDiscussionsDialog({
               <Button
                 type="button"
                 size="sm"
+                className="ui-control-sm"
                 variant="ghost"
                 onClick={() => void load({ cursor: previous, predecessors: address.predecessors.slice(0, -1) })}
               >
@@ -258,12 +260,12 @@ function SavedDiscussionsDialog({
               </Button>
             ) : null}
             {result.state !== 'expired' ? (
-              <Button type="button" size="sm" variant="ghost" onClick={() => void load(address)}>
+              <Button type="button" size="sm" className="ui-control-sm" variant="ghost" onClick={() => void load(address)}>
                 {result.state === 'ready' ? m.thread_saved_discussions_refresh() : m.changes_retry()}
               </Button>
             ) : null}
             {next ? (
-              <Button type="button" size="sm" variant="outline" onClick={() => void load(next)}>
+              <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => void load(next)}>
                 {m.threads_next_page()}
               </Button>
             ) : null}
@@ -282,7 +284,7 @@ function SavedDiscussionsDialog({
         aria-haspopup="dialog"
         aria-expanded={!!page}
         aria-controls={page ? id : undefined}
-        className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+        className="ui-control-sm"
         onClick={() => void load(firstPage)}
       >
         {title}
@@ -310,10 +312,10 @@ function SavedDiscussionsDialog({
             }}
           >
             <TabsList aria-label={title} activateOnFocus={false} className="w-full group-data-horizontal/tabs:h-auto">
-              <TabsTrigger value="saved" className="h-auto min-h-9 whitespace-normal wrap-anywhere">
+              <TabsTrigger value="saved" className="ui-control">
                 {m.gaptracked_places()}
               </TabsTrigger>
-              <TabsTrigger value="tracked" className="h-auto min-h-9 whitespace-normal wrap-anywhere">
+              <TabsTrigger value="tracked" className="ui-control">
                 {m.gaptracked_title()}
               </TabsTrigger>
             </TabsList>
@@ -337,6 +339,7 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
           id={id}
           ref={search}
           type="search"
+          className="ui-touch-target"
           dir="auto"
           autoComplete="off"
           spellCheck={false}
@@ -349,17 +352,17 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
         <ToggleGroup
           aria-label={m.thread_saved_discussions_position()}
           variant="outline"
-          size="sm"
-          className="max-w-full flex-wrap"
+          spacing={0}
+          className={choiceGroupClass}
           value={filters.position ? [filters.position] : []}
           onValueChange={([value]) =>
             change({ ...filters, position: value === 'saved' || value === 'restart' ? value : null })
           }
         >
-          <ToggleGroupItem value="saved" className="h-auto min-h-9 max-w-full whitespace-normal">
+          <ToggleGroupItem value="saved" className={choiceItemClass}>
             {m.thread_saved_discussions_resumable()}
           </ToggleGroupItem>
-          <ToggleGroupItem value="restart" className="h-auto min-h-9 max-w-full whitespace-normal">
+          <ToggleGroupItem value="restart" className={choiceItemClass}>
             {m.thread_saved_discussions_missing()}
           </ToggleGroupItem>
         </ToggleGroup>
@@ -368,6 +371,7 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
             variant="ghost"
             type="button"
             size="sm"
+            className="ui-control-sm"
             onClick={() => {
               if (change(unfiltered)) search.current?.focus();
             }}

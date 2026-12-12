@@ -86,8 +86,9 @@ merge stops only dependent ref publication. Product, urgent, stabilize, specific
 can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
 [checkout discipline](#checkout-and-landing-discipline).
 
-Preserve [meaningful coverage](verification.md#test-value), product contracts, authorization, money invariants
-and production input validation.
+For changed tests, [review the behavior and setup](verification.md#test-value) against current `dev` and the
+other handoffs. Fold duplicate cases and fixture startup into the owning suite as part of this review.
+Preserve product contracts, authorization, money invariants and production input validation.
 Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
 the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
 [Public exposure](../scope.md) follows its own scope rules.
@@ -138,7 +139,8 @@ checks control-plane, stabilize-target and verification briefs before dispatch o
 Verify:
 
 - paths, counts, package owners, exports, fixtures, Storybook locations and code dependencies on the recorded base;
-- acceptance against current contracts, risk areas against paths, and target in parsed metadata;
+- acceptance against current contracts, the [nearest existing case](verification.md#test-value) for each
+  changed behavior, risk areas against paths, and target in parsed metadata;
 - skill reads and commands against the installed skill. [Skill instructions](#skill-instructions)
 - `after` with `afterSource` only for indispensable unlanded implementation, linked to its Goal contract;
 - the defect, boundary and repair rationale for each guard. [Agent conduct](agent-conduct.md#briefs)
@@ -173,6 +175,8 @@ changes outside `tools/goal/` in a separate task targeting `dev`; integrating a 
 does not make it live. Follow the [control-plane landing mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing).
 
 Use the [contribution workflow](../../CONTRIBUTING.md#worktree-lifecycle) for worktrees and cleanup.
+Keep ongoing benchmark work on a named branch. Follow [temporary checkout cleanup](../../CONTRIBUTING.md#temporary-checkouts)
+for isolated runs and record any remaining holds at task closeout.
 Address Git operations explicitly to the assigned worktree and preserve other writers' unfinished changes.
 [Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
 publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.

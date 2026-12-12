@@ -25,7 +25,7 @@ export function CreditInspectionAction({
     <>
       <Button
         variant="outline"
-        className="mt-2 h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere] max-md:min-h-11"
+        className="ui-control mt-2 justify-start py-1 text-start"
         data-credit-statement={statement}
         onClick={(event) => onOpen(event.currentTarget)}
       >

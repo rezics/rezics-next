@@ -115,7 +115,7 @@ function LibraryDialog({ library, dialog }: { library: LibraryState; dialog: Lib
         )}
         {editing && dynamic && (
           <>
-            <FilterFields filter={filter} change={setFilter} full />
+            <FilterFields instances={index.all} filter={filter} change={setFilter} full />
             <p role="status" className="muted">
               {hasFilter(filter) ? count + ' matching games' : 'Choose a filter or enter a search term.'}
             </p>

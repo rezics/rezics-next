@@ -122,7 +122,7 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   const initial = libraryNavigationEntries('tracked', { state: 'closed' }, collections, 'en');
   expect(initial.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections', 'liked']);
   expect(initial.overflow.map((entry) => entry.id)).toEqual(['reading']);
-  expect(initial.tools.map((entry) => entry.id)).toEqual(['insights', 'goals', 'logs', 'follow-counts']);
+  expect(initial.tools.map((entry) => entry.id)).toEqual(['exploration', 'insights', 'goals', 'logs', 'follow-counts']);
   const pins: LibraryPinsRead = {
     state: 'loaded',
     revision: 2,
@@ -139,6 +139,15 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections']);
   expect(model.overflow).toEqual([]);
   expect(model.tools.map((entry) => entry.id)).toContain('progress');
+});
+
+test('exploration stays reachable independently of reading sessions and collection availability', () => {
+  for (const progressAvailable of [true, false]) {
+    const tools = libraryNavigationMenuEntries('exploration', { state: 'denied' }, [], 'ja', progressAvailable);
+    expect(tools.filter((entry) => entry.type === 'link' && entry.current)).toEqual([
+      { type: 'link', label: m.atlas_entry_exploration(), href: '/ja/library/exploration', current: true },
+    ]);
+  }
 });
 
 test('Shared Library selector accessible name includes actual selected visible title without losing navigation focus or private pin semantics', () => {

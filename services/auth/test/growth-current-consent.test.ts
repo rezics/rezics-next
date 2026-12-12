@@ -1,23 +1,19 @@
-import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
-import { configureTestReceiptKeys } from '../../kernel/test/support/receipt-keys.ts';
 import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { expect, test } from 'bun:test';
 import { beforeNativeKernelTests } from './support/native-kernel.ts';
 import { setImmediate } from 'node:timers/promises';
 import { exportJWK, generateKeyPair } from 'jose';
-import { testDatabase } from '../scripts/database.ts';
+import { openGrowthFixture, withKernelUrl } from './support/native-database.ts';
 import { createCurrentConsentReader } from '../src/current-consent.ts';
 import { createAuthService, createBarrierProofVerifier, createProvisioningEvidenceVerifier } from '../src/index.ts';
-import { migrate as migrateKernel } from '../../kernel/scripts/database.ts';
 import { routeOf } from '../../kernel/src/route/route.ts';
-import { capture, checkGrowth, costOf, openGrowthDatabase } from '../../kernel/test/support/growth.ts';
+import { capture, checkGrowth, costOf } from '../../kernel/test/support/growth.ts';
 
 beforeNativeKernelTests();
 
 test('native exact consent cost stays fixed as unrelated and same-person other-client/history rows grow', async () => {
-  const fixture = testDatabase();
-  const db = await openGrowthDatabase(fixture.url);
+  const { db, close } = await openGrowthFixture('auth');
   try {
     await db.admin.query(`INSERT INTO auth_client VALUES ('selected',false,ARRAY['read']);
       INSERT INTO auth_client_coverage (client_id,ready) VALUES ('selected',true);
@@ -77,35 +73,22 @@ test('native exact consent cost stays fixed as unrelated and same-person other-c
     await Bun.write('.temp/current-consent-growth.json', JSON.stringify({ report, raw }, null, 2));
     console.info('Native current consent:', JSON.stringify(report));
   } finally {
-    await db.close();
-    fixture.close();
+    await close();
   }
 }, 120000);
 
 test('durable consent point reader honors native pending reduction ceiling before Access floor and after lost acknowledgement, no extra statements or history scan', async () => {
-  const fixture = testDatabase();
-  const db = await openGrowthDatabase(fixture.url);
+  const { db, close } = await openGrowthFixture('auth-and-kernel');
   let release!: () => void;
   let reduction: Promise<Response> | undefined;
   try {
-    installNativeRoleProducer(db.admin);
-    migrateKernel(fixture.url);
-    configureTestReceiptKeys(db.pool);
-    const previousUrl = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = fixture.url;
-    let native;
-    try {
-      native = {
-        ...(await import('../../kernel/src/access/lifecycle.ts')),
-        ...(await import('../../kernel/src/access/account-data.ts')),
-        ...(await import('../../kernel/src/access/registration-proof.ts')),
-        ...(await import('../../kernel/src/access/auth-bindings.ts')),
-        ...(await import('../../kernel/src/access/auth-barriers.ts')),
-      };
-    } finally {
-      if (previousUrl === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = previousUrl;
-    }
+    const native = await withKernelUrl(db.url, async () => ({
+      ...(await import('../../kernel/src/access/lifecycle.ts')),
+      ...(await import('../../kernel/src/access/account-data.ts')),
+      ...(await import('../../kernel/src/access/registration-proof.ts')),
+      ...(await import('../../kernel/src/access/auth-bindings.ts')),
+      ...(await import('../../kernel/src/access/auth-barriers.ts')),
+    }));
     const database = db.openPool({ max: 1, connectionTimeoutMillis: 5000 });
     const proofs = createBarrierProofVerifier({ database });
     const lifecycle = native.createLifecycleInternals({
@@ -384,14 +367,12 @@ test('durable consent point reader honors native pending reduction ceiling befor
   } finally {
     release?.();
     await reduction?.catch(() => undefined);
-    await db.close();
-    fixture.close();
+    await close();
   }
 }, 120000);
 
 test('current consent keeps one point statement and fixed rows at 8, 64 and 512 scopes', async () => {
-  const fixture = testDatabase();
-  const db = await openGrowthDatabase(fixture.url);
+  const { db, close } = await openGrowthFixture('auth');
   try {
     await db.admin.query(`INSERT INTO auth_client VALUES ('scope-bound',false,ARRAY['read']);
       INSERT INTO auth_client_coverage (client_id,ready) VALUES ('scope-bound',true);
@@ -418,7 +399,6 @@ test('current consent keeps one point statement and fixed rows at 8, 64 and 512 
     expect(costs[0]![0]).toBe(1);
     expect(costs).toEqual([costs[0]!, costs[0]!, costs[0]!, costs[0]!]);
   } finally {
-    await db.close();
-    fixture.close();
+    await close();
   }
 });

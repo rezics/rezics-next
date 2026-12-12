@@ -1,6 +1,5 @@
 import { installReactGlobals } from '../support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { candidateContext } from '../../src/subject/candidates.ts';
 import {
@@ -37,9 +36,8 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { RelationEditor } = await import('../../src/features/catalogue/relation-editor');
   const { RelatedWorkCreate } = await import('../../src/features/catalogue/related-work-handoff-view');
   const { relationFixture } = await import('../../src/kernel/fake/catalogue-relations');

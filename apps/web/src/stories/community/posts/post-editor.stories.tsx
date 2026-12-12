@@ -51,7 +51,11 @@ async function replyControls(canvasElement: HTMLElement) {
 }
 
 const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const { canvas, editor, send } = await replyControls(canvasElement);
+  const { canvas, composer, editor, send } = await replyControls(canvasElement);
+  await expect(composer.queryByRole('toolbar')).toBeNull();
+  await expect(composer.queryByRole('button', { name: m.thread_inspection_open() })).toBeNull();
+  await expect(composer.queryByRole('button', { name: m.editor_workbench_command_palette() })).toBeNull();
+  await expect(composer.queryByRole('button', { name: m.board_preview_board() })).toBeNull();
   const write = canvas.getByRole('button', { name: m.conversation_write_reply() });
   write.focus();
   await userEvent.keyboard('{Enter}');
@@ -59,11 +63,27 @@ const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await expect(send).toBeDisabled();
 };
 const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const { editor, send } = await replyControls(canvasElement);
+  const { composer, editor, send } = await replyControls(canvasElement);
   await userEvent.click(editor);
   await userEvent.keyboard('The first time I followed the journey.{Enter}This time I listened for the pauses.');
   await expect(editor).toHaveTextContent('The first time I followed the journey.');
   await expect(editor).toHaveTextContent('This time I listened for the pauses.');
+  await waitFor(() => expect(send).toBeEnabled());
+  const format = composer.getByRole('button', { name: m.editor_formatting() });
+  await expect(format).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(format);
+  await expect(format).toHaveAttribute('aria-expanded', 'true');
+  const toolbar = composer.getByRole('toolbar', { name: m.editor_toolbar() });
+  await userEvent.click(within(toolbar).getByRole('button', { name: m.editor_bold() }));
+  await userEvent.keyboard(' A new detail.');
+  await userEvent.click(composer.getByRole('button', { name: m.thread_reply_full_editor() }));
+  await expect(composer.getByRole('button', { name: m.editor_workbench_command_palette() })).toBeVisible();
+  await expect(composer.getByRole('button', { name: m.board_preview_board() })).toBeVisible();
+  await userEvent.click(composer.getByRole('button', { name: m.thread_reply_quick() }));
+  await expect(composer.queryByRole('toolbar')).toBeNull();
+  await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
+  await expect(editor).toHaveFocus();
+  await expect(editor.querySelector('strong')).toHaveTextContent('A new detail.');
   await waitFor(() => expect(send).toBeEnabled());
 };
 function imageFile(name: string) {

@@ -1,0 +1,122 @@
+# Private Application Data
+
+Players can keep selected [Launcher records](../../../../docs/launcher/cloud-sync.md) on more than one
+computer. They can also save progress for an [enrolled browser game](../../../../docs/launcher/player-services.md#games-that-request-saves).
+The [installed client](../../../../packages/client/README.md) provides separate operations for each.
+
+## Authority and ownership
+
+This module owns small private records, revisions, cursors and storage limits. A product installs its own
+namespace with closed key and value validators, static routes and a [trusted client policy](access.ts).
+The server selects the namespace. A payload, path parameter, OAuth client name or extension cannot create one.
+The namespace participates in the database key, command identity and cursor signature. A separate product
+must supply its own admission policy and typed contract before it can use the [store](store.ts).
+
+Every operation under `/v1/accounts/{accountId}/application-data` requires a direct Global identity grant
+for `gate:application_data`, an active nondelegated credential for that exact account and the mounted
+own-account action. Discovery checks the same product client and scope. Reads and writes have independent
+scopes. Read advice reports `writable` for the current credential and never grants permission. Replay
+checks current authority. All responses use private, no-store caching. Error responses omit stored values.
+
+| Namespace | Path | Exact client | Read | Write |
+| --- | --- | --- | --- | --- |
+| `launcher` | `/launcher` | `rezics-launcher` | `app_data:read` | `app_data:write` |
+| `atlas` | `/atlas/exploration` | `rezics-website` | `app_data:read` | `app_data:write` |
+| `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |
+
+## Atlas exploration
+
+The [Atlas journal](atlas.ts) stores a single private [exploration record](../../../../packages/document/src/atlas.ts).
+A read returns the journal or null, its generation and revision, and current write advice. A write replaces
+the journal against both counters. A null replacement clears the singleton namespace under the same lock.
+The new generation invalidates old clients even if a later record reaches the previous revision. Launcher
+credentials, Atlas editors and Realm roles cannot grant access to a player's journal. Clearing a namespace
+preserves the others. See [World atlases](../../../../docs/atlas.md) for consent and recovery.
+
+## Browser game saves
+
+The trusted Website resolves the registered game identity and exact HTTPS origin to a lowercase UUID.
+It checks the live player session and connection consent before relaying a game request. The game never
+receives an account credential. A signed-in owner can also inspect or erase the selected game's saves
+directly. Kernel validates the key's shape and enforces account access. The Website owns the registry,
+origin check and per-connection decision. There is no game listing, namespace export or bulk clear route.
+
+GET returns `{ generation, revision, value, writable }`. The [value](game-saves.ts) is
+`{ slots: [{ name, data }] }`. Each of 1–16 distinct, case-sensitive names matches
+`^[a-zA-Z0-9_-]{1,48}$`. Data is opaque canonical RFC 4648 base64 with required padding and zero pad
+bits. Empty data is valid. The decoded total across slots may reach 96 KiB. Kernel checks lengths and
+padding in one bounded pass without decoding the contents. A missing record has revision zero and
+null value. A deletion has a positive revision and null value.
+
+PUT replaces all slots atomically with `{ generation, expectedRevision, value }` and a structured string
+`Idempotency-Key` containing a UUID. Use null to erase that game. Success returns only
+`{ generation, revision }`. A stale generation or revision returns 409. Keep the local attempt and read
+again before resolving the conflict. After uncertain delivery, retry the same game, input and UUID.
+Reusing that UUID for another game or input returns 422. A successful replay acknowledges the original
+write even after deletion. The receipt contains counters and the event payload is empty.
+
+## Launcher records
+
+Each device decides which installation corresponds to a [portable profile](contract.ts).
+
+Account Preferences owns reading, notifications, shelf and editor choices independently. The Launcher namespace
+does not transfer executable settings, local bindings, installation paths, credentials, extension grants,
+logs, binaries, saves or play history. A player can intentionally include private free text in a journal.
+Review notes before transfer. A Subject reference identifies a work and confers no access to its contents.
+
+| Kind | ID | Value |
+| --- | --- | --- |
+| `settings` | `default` | Optional Overlay enabled state and shortcut, plus up to 100 distinct ordered extension favorites. A favorite is a hint only. |
+| `sources` | `default` | Up to 32 distinct ordered shelf or collection references. Source results and access remain with Library. |
+| `profile` | Portable profile UUID | A label, game kind, optional Subject, edition and patch. Each edition may have a separate UUID. |
+| `collection` | Portable collection UUID | A title and up to 2,048 distinct profile UUIDs, or a closed dynamic Library filter. |
+| `journal` | Portable profile UUID | Reading status, whole rating or null, up to 100 distinct named routes and optional private notes of up to 16,000 characters. |
+| `mods` | Portable profile UUID | Game, loader, versions and an ordered list of up to 512 artifacts with exact digests, origin, selection and up to 64 dependencies per artifact. |
+
+An artifact selection describes desired state for a local review. Missing dependencies can be represented.
+Only the device can approve an installation, launch, change to a game file or activation of an extension.
+
+### Read, edit and recover
+
+1. GET `/{kind}/{id}` returns the key with `value`, `revision`, `generation` and `writable`. A missing
+   record has revision zero and null value. A positive revision with null value is a deletion marker.
+   A damaged stored value fails the read and cannot be replaced using a fabricated default.
+2. PUT the same path with `{ generation, expectedRevision, value }` and a structured string
+   `Idempotency-Key` containing a UUID. The complete reviewed replacement must match the requested record
+   kind. Use null to delete. Each new accepted command advances that record by one, including a deletion
+   of a previously empty key. Other records retain their revisions. A stale base returns 409.
+3. A lost response leaves the outcome unknown. Retry the same body, target and UUID. A matching receipt
+   acknowledges the original revision even after later edits or a full clear. A changed command using that
+   UUID returns 422. Read current state before treating a receipt as a fresh copy. Receipts keep the input
+   digest, normal principal metadata and counters. The event payload is empty. Neither copies the value.
+4. GET the namespace with an optional `cursor` and `limit` of 1 through 50 (default 20). Apply each page's
+   `items` before saving the returned cursor. Continue while `hasMore` is true. Keep the last cursor for
+   subsequent incremental reads. Multiple changes to a key coalesce at its newest position. A key edited
+   during paging can reappear at its later revision. An invalid or foreign cursor returns 400.
+5. GET `/export` pages the same records and deletion markers. Use its own cursors. An intervening write
+   returns 409 on continuation. Discard the partial export and begin again.
+6. POST `/clear` with a fresh command UUID and `{ cursor }` from the end of the reviewed list or export.
+   An incomplete review or an intervening write returns 409. Success removes this namespace's records
+   and tombstones, releases its quota and advances its generation even when empty. An older cursor or
+   queued write now conflicts, including a queued creation with revision zero. Refresh and review before
+   uploading again. Cloud deletion leaves local data untouched.
+
+## Transaction and cost
+
+The account's route selects its partition. A serializable command takes the account share lock and orders
+the namespace counter and quota update with the record, outbox and receipt. The [account tombstone barrier](../access/lifecycle-fence.sql)
+deletes all its namespace rows and cascades to their records in the same transaction. A temporary account
+fence preserves the data. Ordinary command attribution and request digests remain under Kernel retention.
+
+Each namespace has an independent quota of 4,096 keys including tombstones, 8 MiB of live compact UTF-8
+JSON and 192 KiB per record. Larger inputs fail validation or the body limit. Exceeding storage capacity
+returns 413. A deletion frees value bytes. Launcher clear releases its key slots and leaves game saves
+intact. A point operation seeks one namespace and one record. Listing seeks by namespace and change
+number with at most one lookahead row. Read work is logarithmic
+in stored keys plus the returned page. A full clear or erasure visits at most the namespace cap per
+installed product. There is no per-device history table or unbounded append-only copy of values.
+
+[Native scenarios](../../test/application-data/native.test.ts) cover authorization, concurrent writes,
+independent editions, replay, cursor stability, quota and deletion. [Contract scenarios](../../test/application-data/contract.test.ts)
+cover the portable shapes. [Client scenarios](../../../../packages/client/tests/application-data.test.ts)
+cover transport, retry boundaries and malformed responses.

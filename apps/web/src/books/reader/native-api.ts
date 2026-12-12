@@ -2,6 +2,7 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
+import type { ChapterOrder } from './chapter-number';
 import { sameBookBody } from './source';
 
 /** Validate the third-party wire boundary against Content's installed response contract. */
@@ -74,6 +75,10 @@ const pageSchema = v.strictObject({
   ...revision,
   items: v.pipe(v.array(occurrence), v.maxLength(20)),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
+});
+const previousPageSchema = v.strictObject({
+  ...pageSchema.entries,
+  originChapter: v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
 });
 const metadataSchema = v.strictObject({ ...revision, occurrence });
 const publishedRevision = { ...revision, kind: v.literal('publication') };
@@ -166,7 +171,7 @@ export type HostedCatalogueApi = Readonly<{
     id: string,
     occurrenceId: string,
     query: HostedQuery & { direction: 'previous' | 'next' },
-  ): Promise<HostedRead<HostedPage>>;
+  ): Promise<HostedRead<HostedPage & ChapterOrder>>;
 }>;
 
 /** Generated mounted operations retain the existing client's fetch and session-token handling. */
@@ -200,12 +205,13 @@ export function createHostedCatalogueApi(
   }
   const validRow = (row: HostedOccurrence, catalogueId: string) =>
     row.kind !== 'chapter' || row.availability !== 'available' || chapterTargetInBook(row.target, catalogueId);
-  const decodePage = (data: unknown): HostedPage | null => {
-    const result = v.safeParse(pageSchema, data);
+  const decodeNavigation = (data: unknown, previous: boolean): (HostedPage & ChapterOrder) | null => {
+    const result = v.safeParse(previous ? previousPageSchema : pageSchema, data);
     if (!result.success) return null;
     const page = result.output;
     return page.items.every((row) => validRow(row, page.catalogueId)) ? page : null;
   };
+  const decodePage = (data: unknown): HostedPage | null => decodeNavigation(data, false);
   const decodeMetadata = (data: unknown): HostedMetadata | null => {
     const result = v.safeParse(metadataSchema, data);
     return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;
@@ -325,7 +331,7 @@ export function createHostedCatalogueApi(
             .hostedCatalogues({ id })
             .occurrences({ occurrenceId })
             .navigation.get({ ...options, query }),
-        decodePage,
+        (data) => decodeNavigation(data, query.direction === 'previous'),
       ),
   };
 }

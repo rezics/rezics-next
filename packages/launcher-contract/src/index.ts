@@ -1,3 +1,5 @@
+import type { InstallPlatform, InstallSource } from './install-source.ts';
+export * from './install-source.ts';
 import type {
   MinecraftInPlaceUpgradeBlocker,
   MinecraftPreparation,
@@ -36,19 +38,30 @@ export * from './local-game.ts';
 export * from './library-import.ts';
 import type { LocalGameApi } from './local-game.ts';
 
-export type DestinationId = 'info' | 'guide' | 'community';
+export * from './game-atlas.ts';
+import type { GameAtlasApi } from './game-atlas.ts';
+
+export type DestinationId = 'info' | 'guide' | 'community' | 'atlas';
 
 export type OverlayPanel = {
   id: string;
   title: string;
   text: string;
-  destination?: DestinationId;
+  destination?: Exclude<DestinationId, 'atlas'>;
 };
 
 export type Session = {
   sessionId: string;
   instanceId: string;
+  protection?: {
+    platform: 'linux' | 'win32';
+    executable?: string;
+    network?: boolean;
+    failed?: boolean;
+  };
+  /** Direct process, sandbox client or Job Object observer. Zero while no verified process is attached. */
   pid: number;
+  lifetime?: 'sandbox' | 'job' | 'manual' | 'confirm' | 'lost' | 'interrupted' | 'cleanup';
   title: string;
   startedAt: number;
   destinations: { id: DestinationId; label: string }[];
@@ -70,7 +83,11 @@ export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
   return typeof value === 'string' && Object.hasOwn(overlayShortcutLabels, value);
 }
 
-export type OverlayInput = { v: 1; type: 'session'; session: Session | null };
+export type OverlayInput = {
+  v: 1;
+  type: 'session';
+  session: (Omit<Session, 'lifetime' | 'protection'> & { gameJob?: true }) | null;
+};
 export type OverlayOutput =
   | { v: 1; type: 'ready'; sessionFrameLimit?: typeof overlaySessionFrameLimit; shortcut?: OverlayShortcut }
   | { v: 1; type: 'hotkey-unavailable' }
@@ -79,6 +96,7 @@ export type OverlayOutput =
   | { v: 1; type: 'open-destination'; sessionId: string; destination: DestinationId };
 
 export type LocalInstanceInput = {
+  installSource?: InstallSource;
   kind: 'visual-novel' | 'local';
   name: string;
   executable: string;
@@ -128,7 +146,7 @@ export type VisualNovelDiscovery = {
   }[];
   errors: { path: string; message: string }[];
 };
-export const rezicsSubjectIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export { rezicsSubjectIdPattern } from './subject-id.ts';
 export const maxVisualNovelSubjectQueryLength = 2048;
 export type VisualNovelSubjectMatch = { id: string; title: string; type: string };
 export type VisualNovelAssociationChange = {
@@ -144,6 +162,7 @@ export type VisualNovelSettings = Omit<LocalInstanceInput, 'kind'> & {
   metadata: VisualNovelInspection | null;
 };
 export type VisualNovelSettingsPatch = {
+  installSource?: InstallSource | null;
   name?: string;
   executable?: string;
   workingDirectory?: string | null;
@@ -257,6 +276,7 @@ export type ModrinthPackPreview = {
 };
 
 export type Instance = {
+  installSource?: InstallSource;
   id: string;
   name: string;
   kind: 'minecraft' | 'visual-novel' | 'local';
@@ -273,6 +293,7 @@ export type RezicsLibraryQuery = {
   kind: 'visual-novels' | 'video-games';
   cursor?: string;
   installedOnly?: boolean;
+  installPlatform?: InstallPlatform;
 };
 export type RezicsLibraryPage =
   | { status: 'authorization-required' | 'denied' | 'unavailable' | 'installations-unavailable' | 'stale-cursor' }
@@ -541,7 +562,8 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
-export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
+export interface LauncherApi
+  extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
   exportFootprints(destination: string, replace?: boolean): Promise<void>;
@@ -648,7 +670,8 @@ export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNo
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string): Promise<Session>;
+  launch(instanceId: string, mode?: 'handoff' | 'confirm'): Promise<Session>;
+  confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;
   readLaunchReport(instanceId: string): Promise<LaunchReport | null>;
@@ -752,7 +775,7 @@ export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNo
 }
 
 export function isDestinationId(value: unknown): value is DestinationId {
-  return value === 'info' || value === 'guide' || value === 'community';
+  return value === 'info' || value === 'guide' || value === 'community' || value === 'atlas';
 }
 
 export function parseOverlayOutput(frame: string): OverlayOutput | undefined {

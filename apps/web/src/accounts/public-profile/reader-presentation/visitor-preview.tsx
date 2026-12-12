@@ -31,7 +31,7 @@ export function VisitorProfilePreview({ accountId, handle }: PreviewAddress) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        render={<Button type="button" variant="outline" className="h-auto min-h-7 max-w-full whitespace-normal" />}
+        render={<Button type="button" variant="outline" className="ui-control" />}
       >
         {m.settings_profile_visitor_preview()}
       </DialogTrigger>
@@ -39,7 +39,7 @@ export function VisitorProfilePreview({ accountId, handle }: PreviewAddress) {
         <DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DialogTitle>{m.settings_profile_visitor_preview()}</DialogTitle>
-            <DialogClose render={<Button type="button" variant="outline" className="h-auto min-h-7 whitespace-normal" />}>
+            <DialogClose render={<Button type="button" variant="outline" className="ui-control" />}>
               {m.settings_profile_preview_close()}
             </DialogClose>
           </div>

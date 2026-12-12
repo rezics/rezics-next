@@ -339,7 +339,7 @@ export function AuthoringDepartureProvider({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full shrink text-center leading-snug whitespace-normal [overflow-wrap:anywhere] sm:w-fit"
+            className="ui-control shrink text-center leading-snug sm:w-fit"
             onClick={() => window.location.reload()}
           >
             <span className="min-w-0">{m.settings_reload()}</span>
@@ -438,13 +438,13 @@ function DepartureDialog({
       <AlertDialogFooter className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 sm:grid-cols-2">
         <AlertDialogCancel
           ref={stayButton}
-          className="h-auto min-h-7 max-w-full shrink text-center leading-snug whitespace-normal [overflow-wrap:anywhere]"
+          className="ui-control shrink text-center leading-snug"
         >
           <span className="min-w-0">{m.thread_authoring_stay()}</span>
         </AlertDialogCancel>
         <AlertDialogAction
           variant="destructive"
-          className="h-auto min-h-7 max-w-full shrink text-center leading-snug whitespace-normal [overflow-wrap:anywhere]"
+          className="ui-control shrink text-center leading-snug"
           onClick={navigation.leave}
         >
           <span className="min-w-0">

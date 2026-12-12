@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
-import { dirname } from 'node:path';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { RelationTransport, RelationConfirmation } from '../src/subject/relation-candidates';
 
@@ -24,9 +23,8 @@ async function mounted() {
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { RelationEditor, QualifierInput } = await import('../src/features/catalogue/relation-editor');
   const { relationFixture, relationProperty, relationActor, relationRole } =
     await import('../src/kernel/fake/catalogue-relations');
@@ -1455,6 +1453,76 @@ test('mounted relationship preparation uses fresh proposal authority, participan
     expect(fixture.adopted).toBe(true);
     expect(region().textContent).toContain(m.candidate_selected());
     expect(region().textContent).not.toContain(m.candidate_accepted());
+  } finally {
+    await ui.close();
+  }
+});
+
+test('A platform listing allows one of each qualifier and only proposes an optional product link when safe', async () => {
+  const ui = await mounted();
+  const { user, within, render, click, region, RelationEditor, relationFixture, m } = ui;
+  try {
+    const fixture = relationFixture('empty');
+    const initial = await fixture.transport.read();
+    if (!initial.ok) throw new Error('Missing relation fixture');
+    const property = 'rezics:distributedOn';
+    const url = 'rezics:purchaseUrl';
+    initial.fields = [
+      {
+        id: property,
+        label: 'Available on',
+        datatype: 'wikibase-item',
+        targets: ['rezics:Platform'],
+        group: 'distribution',
+        slotKey: 'rezics:market',
+        qualifiers: [
+          { id: url, label: 'Purchase URL', datatype: 'url', targets: [] },
+          { id: 'rezics:platformItemId', label: 'Product ID', datatype: 'string', targets: [] },
+        ],
+      },
+    ];
+    initial.names[url] = { en: 'Purchase URL' };
+    await render(
+      h(RelationEditor, {
+        id: fixture.id,
+        locale: 'en',
+        initial,
+        initialProperty: property,
+        initialTarget: { id: '00000000-0000-8000-8000-000000000290', title: 'Bookshop', types: ['rezics:Platform'] },
+        transport: fixture.transport,
+        search: async () => [],
+      }),
+    );
+    const scope = region();
+    const form = within(scope);
+    const chooser = () => form.getByRole('combobox', { name: m.relation_qualifier() });
+    const propose = () => form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement;
+    const addUrl = async () => {
+      await chooseSelect(chooser(), 'Purchase URL');
+      await click(scope, m.relation_add_qualifier());
+    };
+    await act(async () => user.type(form.getByLabelText(m.relation_citation()), 'https://example.org/catalogue'));
+    await click(scope, m.relation_add_citation());
+    expect(propose().disabled).toBe(false);
+    await addUrl();
+    const choices = (await selectOptions(chooser())).map((item) => item.textContent?.trim());
+    expect(choices).toContain('Product ID');
+    expect(choices).not.toContain('Purchase URL');
+    expect(propose().disabled).toBe(true);
+    await click(scope, `${m.relation_remove()}: Purchase URL`);
+    expect(propose().disabled).toBe(false);
+    await addUrl();
+    const input = form.getByRole('textbox', { name: 'Purchase URL', description: m.relation_purchase_url_hint() });
+    expect(input.getAttribute('type')).toBe('url');
+    for (const unsafe of ['http://store.example/item', 'https://user:pass@store.example/item']) {
+      await act(async () => user.type(input, unsafe));
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(propose().disabled).toBe(true);
+      await act(async () => user.clear(input));
+    }
+    await act(async () => user.type(input, 'https://store.example/item'));
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(propose().disabled).toBe(false);
   } finally {
     await ui.close();
   }

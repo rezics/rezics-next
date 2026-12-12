@@ -23,7 +23,7 @@ type DeviceAction =
   | { kind: 'open'; row: DevicePassageBookmark }
   | (() => Promise<DevicePassageChange | null | undefined>);
 
-const bookmarkActionClassName = 'h-auto min-h-11 max-w-full py-1 sm:min-h-8 text-start wrap-anywhere whitespace-normal';
+const bookmarkActionClassName = 'ui-control-sm py-1 text-start';
 
 export function DevicePassageBookmarks({
   chapter,
@@ -238,7 +238,6 @@ export function DevicePassageBookmarks({
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
               <Input
-                className="min-h-11 sm:min-h-9"
                 readOnly={busy}
                 value={name}
                 maxLength={passageBookmarkNameLimit}
@@ -248,7 +247,6 @@ export function DevicePassageBookmarks({
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_quotation_label({}, options)}
               <Input
-                className="min-h-11 sm:min-h-9"
                 readOnly={busy}
                 value={quotation}
                 maxLength={quotationLengthLimit}
@@ -306,7 +304,7 @@ export function DevicePassageBookmarks({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
+                    className="ui-control-sm min-w-0 flex-wrap justify-start text-start"
                     disabled={busy}
                     onClick={() => void access({ kind: 'open', row: { id, address, name } })}
                   >
@@ -321,7 +319,7 @@ export function DevicePassageBookmarks({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-11 shrink-0 sm:size-9"
+                    className="ui-touch-target shrink-0"
                     disabled={busy}
                     aria-label={m.book_reader_bookmarks_remove({ name }, options)}
                     onClick={() => void access({ kind: 'remove', id })}

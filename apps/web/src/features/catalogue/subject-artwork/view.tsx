@@ -20,7 +20,7 @@ import type { Stmt } from '../../pages/shared';
 import { PreviewSource } from './preview-source';
 import { ArtworkReaderContext } from './session';
 
-const compactWrap = 'h-auto min-h-6 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const compactWrap = 'ui-control-sm justify-start text-start';
 import { canonicalMediaId, type ArtworkResult, type ArtworkTransport } from './read';
 
 type Selection = { key: string; id: string };

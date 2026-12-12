@@ -63,7 +63,7 @@ type ScreenOverviewDestinations = {
   afterEpisodes?: ReactNode;
 };
 
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'ui-control';
 
 function options(locale: string) {
   return { locale: locale as never };

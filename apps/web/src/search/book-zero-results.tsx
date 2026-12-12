@@ -38,7 +38,7 @@ export function BookZeroResults({
 }) {
   return (
     <a
-      className={cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere')}
+      className={cn(buttonVariants({ variant: 'outline' }), 'ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere')}
       href={href}
       onClick={(event) => {
         if (

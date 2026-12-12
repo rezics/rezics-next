@@ -31,13 +31,16 @@ function ImportedFiles({ review }: { review: ModReview }) {
         <span className="muted">{bytes.format(total)} total</span>
       </div>
       <ul aria-label="Files to import" className="rows max-h-56 overflow-auto pr-2">
-        {files.map(({ name, bytes: size }) => {
+        {files.map(({ name, directory, bytes: size }) => {
           const enabled = active.has(name);
           return (
             <li key={name} className="row-item row-content">
               <div className="row-text">
                 <strong>
-                  <bdi>{name}</bdi>
+                  <bdi>
+                    {directory && directory + '/'}
+                    {name}
+                  </bdi>
                 </strong>
                 <span className="muted">{bytes.format(size)}</span>
               </div>

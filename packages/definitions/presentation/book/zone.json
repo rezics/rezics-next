@@ -74,6 +74,16 @@
                             "fr": "Tous les livres",
                             "es": "Todos los libros"
                           },
+                          "statisticLabel": {
+                            "en": "Books",
+                            "zh-Hant": "書籍",
+                            "zh-Hans": "图书",
+                            "ja": "書籍",
+                            "ko": "도서",
+                            "de": "Bücher",
+                            "fr": "Livres",
+                            "es": "Libros"
+                          },
                           "types": ["schema:Book"],
                           "sort": "name",
                           "limit": 6
@@ -146,6 +156,16 @@
                   "props": {
                     "id": "editions",
                     "title": { "en": "All editions", "zh-Hant": "全部版本" },
+                    "statisticLabel": {
+                      "en": "Editions",
+                      "zh-Hant": "版本",
+                      "zh-Hans": "版本",
+                      "ja": "版",
+                      "ko": "판본",
+                      "de": "Ausgaben",
+                      "fr": "Éditions",
+                      "es": "Ediciones"
+                    },
                     "types": ["bf:Instance"],
                     "sort": "name",
                     "limit": 12,
@@ -221,6 +241,16 @@
               "title": {
                 "en": "Book works",
                 "zh-Hant": "書籍作品"
+              },
+              "statisticLabel": {
+                "en": "Books",
+                "zh-Hant": "書籍",
+                "zh-Hans": "图书",
+                "ja": "書籍",
+                "ko": "도서",
+                "de": "Bücher",
+                "fr": "Livres",
+                "es": "Libros"
               },
               "types": ["schema:Book"],
               "sort": "name",

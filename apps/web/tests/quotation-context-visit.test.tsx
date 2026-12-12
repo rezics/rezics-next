@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -106,13 +107,7 @@ async function harness(url: string) {
     'Node',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key as keyof typeof window],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const host = document.createElement('main');
   document.body.append(host);
   const root = (await import('react-dom/client')).createRoot(host);
@@ -150,10 +145,7 @@ async function harness(url: string) {
       client.clear();
       stopObservation();
       await window.happyDOM.abort();
-      for (const [key, descriptor] of saved) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

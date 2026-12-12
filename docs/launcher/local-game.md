@@ -15,7 +15,7 @@ as `local`. Visual novels and [Minecraft Java](minecraft.md) have their own sett
 3. Check the save location before playing. By default Launcher looks for `saves` inside the working
    folder. Select an existing custom folder when the game saves elsewhere. A missing save folder
    leaves play available. Games often create it on the first save.
-4. Choose **Save settings**. An edit keeps the installation ID, Subject link, collection references and
+4. Choose **Save settings**. Moving a game keeps the installation ID, Subject link, collection references and
    backup history. Renaming the entry changes its display name. The next launch uses the updated
    settings and the same session and Overlay controls.
 
@@ -25,6 +25,30 @@ Launcher data and filesystem root. Clear the override to return to the default. 
 match a backup's location type. To restore a default-location backup after choosing a custom folder,
 clear the override first. To restore a custom-location backup, choose its intended custom folder.
 Check the destination in the restore preview before continuing.
+
+## Associate an installation
+
+In **Settings**, choose **Installed from** for this installation and optionally paste the game's REZICS
+Subject ID. Clear the field to unlink the game. These changes preserve the installation ID, saves and
+manual collection memberships. [Saved searches](library.md#installation-and-ownership) and linked
+matches update from the new values. Ownership on any store is independent of these local settings.
+
+## Review a suggested save folder
+
+Open **Settings** for [built-in save discovery](save-discovery.md). Launcher can suggest an existing
+portable save folder without an extension. You can ignore the suggestion or review it before use.
+
+For an imported local game, **Game extensions** lists active game providers and the files that
+identified each [edition](extension-sdk.md#recognize-an-edition-and-suggest-saves). Close the game,
+choose **Review folder** beside a suggestion and compare its full path with the current backup folder.
+Select **Use save folder** only for a dedicated folder you recognize. **Cancel** leaves settings untouched.
+Launcher checks the existing directory and active provider again on approval. Links, Launcher data,
+overlap with the provider's markers or an active mod folder, and stale reviews block the change.
+
+The accepted folder becomes the normal local custom setting. Disabling the provider leaves this
+setting in place. After moving the installation, select its new executable in **Settings**, then review
+the suggestion again against the new location. No backup destination changes silently. You can always
+select a different folder or clear the override from **Settings**.
 
 ## Launch arguments
 
@@ -43,15 +67,55 @@ characters in total. Blank entries and control characters are invalid. **Clear a
 the entire list on save. Arguments are stored in the local profile and visible to the game. Keep
 secrets out of this field.
 
+## Protected play
+
+Choose [Protected play](protected-play.md) beside **Play** to review a single sandboxed run of a
+compatible portable game. Keep network access off unless the game needs it and you trust it with
+access to the host network, including the LAN. This choice leaves the ordinary tracking settings intact.
+
+## When another program starts the game
+
+Choose **Game session tracking** beside **Play** for an imported local game or visual novel. This choice
+lasts while that game page is open. It leaves the installation and [launch preset](visual-novel-presets.md)
+unchanged. The terminal host, Minecraft and managed releases keep direct play.
+
+- **Direct play** is the default. Choose it when the selected executable stays open while you play.
+  Closing that process ends the session. **Force stop** targets only the exact process Launcher started.
+- **Track child processes** is for a starting program that opens the game as a child and exits.
+  On Windows x64 the session follows the entire launch, including helpers and further descendants.
+  Close any remaining helper normally. Overlay can open on a game window in this launch.
+  If no child remains when the starter exits, Launcher asks you to confirm closure.
+- **Confirm manually** is for a game opened through an existing desktop client or an external service.
+  Its game process may be outside the launch tree even when a short-lived helper is inside.
+  Close the starting program and finish playing. Choose **Game is closed** in **Active game** and
+  confirm only after saving has finished. Overlay follows only the starting program in this mode.
+
+The last two modes disable force stop and keep the installation, overlapping save locations and new
+launches locked until completion. Closing the window leaves tracking active in the tray. A scheduled
+quit also waits for confirmation if needed. Reopen Launcher from the tray to finish. Only a measured
+process exit can produce a [Footprint](../footprint.md#local-game-capture). Time spent waiting for a
+manual confirmation cannot become play time. The launch log identifies the starting program's exit
+code when available. These modes omit game output and arguments from the log.
+
+If the observer is missing or Windows refuses a job before launch, Launcher uses manual confirmation.
+A lost observer leaves the session waiting for confirmation, releases Overlay and never starts a
+second copy. If Launcher cannot clear its session record after a verified exit, restore write access
+to the profile and choose **Retry finish**. This preserves the original measured interval.
+If Launcher itself restarts unexpectedly, **Active game** keeps an interrupted session.
+Check the game and its helpers, confirm closure, then make a manual backup in **Saves**. Restart
+recovery has no trusted process handle or elapsed time. It clears the local guard without adopting a
+process, running an automatic backup or recording a Footprint.
+
 ## Safeguards and recovery
 
 - A managed open-source game shows its package, version, release and local folders in **Overview**.
   Use **Repair game** for missing launch files. The host verifies this release when starting it.
   The editor refuses managed games even if a caller submits an update directly.
-- Desktop edits use only native picker selections for each path. Opening a folder takes an instance
-  ID. The host checks the stored working folder again. Launch checks the executable, working folder
-  and arguments again before spawning. Windows requires an `.exe` file.
-- A settings read checks three locations without scanning their contents. The host serializes an
+- Manual path edits use native picker selections. Built-in and extension suggestions use a separate
+  Host review. Opening a folder takes an instance ID. The host checks the stored working folder
+  again. Launch checks the executable, working folder and arguments again before spawning. Windows
+  requires an `.exe` file.
+- A settings read checks the launch and save locations and eligible portable save evidence. The host serializes an
   edit with launch and save operations for the same game. A change of location also recovers any
   interrupted restore against the previous settings. If recovery fails, the previous settings remain.
 - A failed selection or edit keeps the draft for correction. If another edit changed the stored

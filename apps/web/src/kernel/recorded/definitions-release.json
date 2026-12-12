@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:41d40b12947f103ef208516345e733d7fba965e7d9f6655d846a133de58047fe",
+  "digest": "sha256:68a3843b227deea585489b45ce377a4b45109ee32d0583c712559980074305e6",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -112,7 +112,8 @@
           "wdt:P178",
           "schema:publisher",
           "schema:character",
-          "wdt:P179"
+          "wdt:P179",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Add-on",
@@ -135,6 +136,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
@@ -196,6 +198,7 @@
         "bases": ["schema:VideoGame", "schema:CreativeWork", "schema:Thing"],
         "facets": [
           "rezics:stylisticallyComparableTo",
+          "rezics:distributedOn",
           "schema:genre",
           "schema:keywords",
           "schema:character",
@@ -230,10 +233,13 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
           "rezics:galleryVideo",
+          "rezics:gamePlayUrl",
+          "rezics:gameStoreUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -250,6 +256,7 @@
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:director",
+          "schema:downloadUrl",
           "schema:genre",
           "schema:illustrator",
           "schema:image",
@@ -303,7 +310,8 @@
           "schema:productionCompany",
           "wdt:P58",
           "wdt:P178",
-          "wdt:P725"
+          "wdt:P725",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Ausgabe",
@@ -326,6 +334,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:sameCharacters",
@@ -393,7 +402,8 @@
           "schema:inLanguage",
           "schema:wordCount",
           "wdt:P7937",
-          "rezics:stylisticallyComparableTo"
+          "rezics:stylisticallyComparableTo",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Buch",
@@ -416,6 +426,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:representativeEdition",
@@ -522,7 +533,7 @@
       "wd:Q7725310": {
         "iri": "http://www.wikidata.org/entity/Q7725310",
         "bases": ["schema:CreativeWorkSeries", "schema:CreativeWork", "schema:Thing"],
-        "facets": ["schema:genre", "schema:keywords", "schema:contributor", "wdt:P179"],
+        "facets": ["schema:genre", "schema:keywords", "schema:contributor", "wdt:P179", "rezics:distributedOn"],
         "labels": {
           "de": "Reihe",
           "en": "series",
@@ -543,6 +554,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:representativeEdition",
@@ -574,7 +586,8 @@
           "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다."
         },
         "schemaOrgType": "https://schema.org/CreativeWorkSeries",
-        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" }
+        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Movie": {
         "iri": "http://schema.org/Movie",
@@ -595,7 +608,8 @@
           "wdt:P725",
           "schema:contributor",
           "schema:character",
-          "wdt:P179"
+          "wdt:P179",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Film",
@@ -618,6 +632,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
@@ -678,7 +693,7 @@
       "skos:Concept": {
         "iri": "http://www.w3.org/2004/02/skos/core#Concept",
         "bases": ["schema:Thing"],
-        "facets": [],
+        "facets": ["skos:inScheme", "skos:broader"],
         "labels": {
           "de": "Begriff",
           "en": "Concept",
@@ -693,6 +708,7 @@
         "coverRatio": "5:7",
         "properties": [
           "foaf:focus",
+          "schema:abstract",
           "schema:image",
           "schema:name",
           "schema:sameAs",
@@ -733,7 +749,8 @@
           "schema:musicBy",
           "wdt:P58",
           "wdt:P725",
-          "schema:contributor"
+          "schema:contributor",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Release",
@@ -749,8 +766,11 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:distributedOn",
           "rezics:gameMinimumSystemRequirements",
+          "rezics:gamePlayUrl",
           "rezics:gameRecommendedSystemRequirements",
+          "rezics:gameStoreUrl",
           "rezics:releaseSupersedes",
           "schema:alternateName",
           "schema:author",
@@ -758,6 +778,7 @@
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:director",
+          "schema:downloadUrl",
           "schema:exampleOfWork",
           "schema:gamePlatform",
           "schema:gtin",
@@ -770,6 +791,7 @@
           "schema:productionCompany",
           "schema:publisher",
           "schema:sameAs",
+          "schema:softwareVersion",
           "schema:translator",
           "schema:url",
           "wdt:P155",
@@ -847,7 +869,8 @@
           "schema:datePublished",
           "schema:cookTime",
           "schema:recipeYield",
-          "schema:suitableForDiet"
+          "schema:suitableForDiet",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Kochrezept",
@@ -863,6 +886,7 @@
         "mappings": ["wd:Q219239"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:distributedOn",
           "schema:abstract",
           "schema:author",
           "schema:cookTime",
@@ -910,7 +934,8 @@
           "schema:author",
           "schema:illustrator",
           "wdt:P58",
-          "schema:producer"
+          "schema:producer",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Episode",
@@ -933,6 +958,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
@@ -1008,7 +1034,8 @@
           "wdt:P178",
           "wdt:P725",
           "schema:character",
-          "wdt:P179"
+          "wdt:P179",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Staffel",
@@ -1031,6 +1058,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
@@ -1107,7 +1135,8 @@
           "wdt:P178",
           "wdt:P725",
           "schema:character",
-          "wdt:P179"
+          "wdt:P179",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Fernsehserie",
@@ -1130,6 +1159,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
@@ -1198,6 +1228,7 @@
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "facets": [
           "rezics:stylisticallyComparableTo",
+          "rezics:distributedOn",
           "schema:gamePlatform",
           "schema:genre",
           "schema:keywords",
@@ -1236,10 +1267,13 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:galleryImage",
           "rezics:galleryVideo",
+          "rezics:gamePlayUrl",
+          "rezics:gameStoreUrl",
           "rezics:representativeEdition",
           "rezics:sameCharacters",
           "rezics:sameSetting",
@@ -1256,6 +1290,7 @@
           "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:director",
+          "schema:downloadUrl",
           "schema:gamePlatform",
           "schema:genre",
           "schema:illustrator",
@@ -1303,7 +1338,8 @@
           "schema:startDate",
           "schema:publisher",
           "schema:contributor",
-          "wdt:P179"
+          "wdt:P179",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Buchreihe",
@@ -1325,6 +1361,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:representativeEdition",
@@ -1366,12 +1403,20 @@
           "ko": "책 시리즈입니다. 각 구성원이 시리즈 소속 관계로 연결하며 필요하면 순번을 기록합니다.",
           "zh-Hans": "一组书籍组成的丛书，各成员用所属系列关系连接，并可记录位置。",
           "zh-Hant": "由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MusicAlbum": {
         "iri": "http://schema.org/MusicAlbum",
         "bases": ["schema:CreativeWork", "schema:Thing"],
-        "facets": ["schema:contributor", "wdt:P179", "schema:genre", "schema:keywords", "schema:inLanguage"],
+        "facets": [
+          "schema:contributor",
+          "wdt:P179",
+          "schema:genre",
+          "schema:keywords",
+          "schema:inLanguage",
+          "rezics:distributedOn"
+        ],
         "labels": {
           "de": "Album",
           "en": "album",
@@ -1392,6 +1437,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:representativeEdition",
@@ -1427,7 +1473,8 @@
           "ko": "여러 곡을 묶은 음악 앨범 작품입니다. 특정 소장본이나 유통 판본과는 독립적입니다.",
           "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
           "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:ComicSeries": {
         "iri": "http://schema.org/ComicSeries",
@@ -1443,7 +1490,8 @@
           "schema:contributor",
           "schema:character",
           "wdt:P179",
-          "schema:inLanguage"
+          "schema:inLanguage",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Mangaserie",
@@ -1465,6 +1513,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:representativeEdition",
@@ -1510,7 +1559,8 @@
         "listPresentation": {
           "keyFacts": ["schema:author", "schema:datePublished", "schema:genre"],
           "imageAspect": "portrait"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "skos:ConceptScheme": {
         "iri": "http://www.w3.org/2004/02/skos/core#ConceptScheme",
@@ -1561,7 +1611,8 @@
           "schema:producer",
           "schema:productionCompany",
           "wdt:P58",
-          "wdt:P725"
+          "wdt:P725",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Anime-Veröffentlichung",
@@ -1585,6 +1636,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:sameCharacters",
@@ -1634,7 +1686,8 @@
           "zh-Hant": "具有獨立識別身分的動畫出版或發行版本，與作品本身分開。也與單集、播放檔案及個人副本區別，不因語言或格式不同就自動建立多個發行版。"
         },
         "schemaOrgType": "https://schema.org/CreativeWork",
-        "listPresentation": { "keyFacts": ["schema:datePublished", "schema:director"], "imageAspect": "portrait" }
+        "listPresentation": { "keyFacts": ["schema:datePublished", "schema:director"], "imageAspect": "portrait" },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Organization": {
         "iri": "http://schema.org/Organization",
@@ -1691,7 +1744,8 @@
           "schema:contributor",
           "schema:character",
           "wdt:P179",
-          "schema:inLanguage"
+          "schema:inLanguage",
+          "rezics:distributedOn"
         ],
         "labels": {
           "de": "Band",
@@ -1713,6 +1767,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:sameCharacters",
@@ -1757,12 +1812,13 @@
           "ko": "독립적으로 참조할 수 있는 만화의 출판 권입니다. 소속 시리즈를 연결하고 위치로 권 번호를 기록합니다.",
           "zh-Hans": "可独立引用的漫画出版卷，通过所属系列关联作品，以位置记录卷号。",
           "zh-Hant": "可獨立參照的漫畫出版卷，透過所屬系列連結作品，以位置記錄卷號。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:SoftwareApplication": {
         "iri": "http://schema.org/SoftwareApplication",
         "bases": ["schema:Thing"],
-        "facets": [],
+        "facets": ["rezics:distributedOn", "rezics:clientOf"],
         "labels": {
           "de": "Softwareanwendung",
           "en": "software application",
@@ -1776,7 +1832,9 @@
         "mappings": ["wd:Q166142"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:clientOf",
           "rezics:currentSoftwareRelease",
+          "rezics:distributedOn",
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:softwareLicense",
@@ -1796,7 +1854,8 @@
           "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
           "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
           "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MediaObject": {
         "iri": "http://schema.org/MediaObject",
@@ -1925,6 +1984,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:sameCharacters",
@@ -1950,7 +2010,13 @@
           "wdt:P179",
           "wdt:P361"
         ],
-        "facets": ["schema:byArtist", "schema:datePublished", "schema:duration", "schema:inLanguage"],
+        "facets": [
+          "schema:byArtist",
+          "schema:datePublished",
+          "schema:duration",
+          "schema:inLanguage",
+          "rezics:distributedOn"
+        ],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": ["schema:duration", "schema:datePublished"] },
         "schemaOrgType": "https://schema.org/MusicRecording",
@@ -1963,7 +2029,8 @@
           "ko": "음악 작품의 식별된 녹음, 예를 들어 한 곡의 테이크입니다. 앨범 묶음, 발행판, 재생 파일, 개인 소장본과는 별개입니다.",
           "zh-Hans": "可识别的音乐作品录音，例如某一首歌的一次录制。与专辑汇总、发行版本、播放文件和个人藏本分开。",
           "zh-Hant": "可識別的音樂作品錄音，例如某一首歌的一次錄製。與專輯彙總、發行版本、播放檔和個人藏本分開。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MusicRelease": {
         "iri": "http://schema.org/MusicRelease",
@@ -1987,6 +2054,7 @@
           "rezics:bangumiRelatedTo",
           "rezics:collaborationWith",
           "rezics:crossMediaCounterpart",
+          "rezics:distributedOn",
           "rezics:editionCounterpart",
           "rezics:expansionCounterpart",
           "rezics:sameCharacters",
@@ -2017,7 +2085,14 @@
           "wdt:P361",
           "wdt:P437"
         ],
-        "facets": ["schema:releaseOf", "schema:datePublished", "wdt:P437", "schema:recordLabel", "schema:inLanguage"],
+        "facets": [
+          "schema:releaseOf",
+          "schema:datePublished",
+          "wdt:P437",
+          "schema:recordLabel",
+          "schema:inLanguage",
+          "rezics:distributedOn"
+        ],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": ["schema:datePublished", "wdt:P437"] },
         "schemaOrgType": "https://schema.org/MusicRelease",
@@ -2030,7 +2105,8 @@
           "ko": "카탈로그 번호, 형식, 날짜와 정렬된 녹음을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
           "zh-Hans": "带有目录号、载体、日期和有序录音的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
           "zh-Hant": "帶有目錄號、載體、日期與有序錄音的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Quotation": {
         "iri": "http://schema.org/Quotation",
@@ -2305,6 +2381,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:distributedOn",
           "rezics:releaseOfSoftware",
           "rezics:softwareLicense",
           "schema:datePublished",
@@ -2314,10 +2391,11 @@
           "schema:softwareVersion",
           "schema:url"
         ],
-        "facets": [],
+        "facets": ["rezics:distributedOn"],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
-        "schemaOrgType": "https://schema.org/Thing"
+        "schemaOrgType": "https://schema.org/Thing",
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:City": {
         "iri": "http://schema.org/City",
@@ -2377,6 +2455,44 @@
           "ko": "행정 구역으로 나타낸 이름 있는 국가입니다.",
           "zh-Hans": "以行政区表示的具名国家。",
           "zh-Hant": "以行政區表示的具名國家。"
+        }
+      },
+      "rezics:Platform": {
+        "iri": "https://rezics.com/vocab/Platform",
+        "labels": {
+          "de": "Plattform",
+          "en": "Platform",
+          "es": "Plataforma",
+          "fr": "Plateforme",
+          "ja": "プラットフォーム",
+          "ko": "플랫폼",
+          "zh-Hans": "平台",
+          "zh-Hant": "平台"
+        },
+        "mappings": [],
+        "bases": ["schema:Thing"],
+        "properties": [
+          "rezics:operatedBy",
+          "schema:abstract",
+          "schema:alternateName",
+          "schema:image",
+          "schema:name",
+          "schema:sameAs",
+          "schema:url"
+        ],
+        "facets": ["rezics:operatedBy"],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/Service",
+        "descriptions": {
+          "de": "Ein Dienst, über den Werke oder Software erhältlich sind. Betreiber und Client-Apps haben eigene Einträge.",
+          "en": "A service where people can obtain works or software. Its operator and client apps have separate entries.",
+          "es": "Servicio donde se pueden obtener obras o aplicaciones. La entidad operadora y las aplicaciones cliente tienen fichas propias.",
+          "fr": "Service qui propose des œuvres ou des logiciels. Son exploitant et ses applications clientes ont leurs propres fiches.",
+          "ja": "作品やソフトウェアを入手できるサービス。運営組織とクライアントアプリは別の項目で扱います。",
+          "ko": "작품이나 소프트웨어를 구할 수 있는 서비스입니다. 운영사와 클라이언트 앱은 별도 항목으로 다룹니다.",
+          "zh-Hans": "提供作品或软件的服务。运营方和客户端应用各有独立条目。",
+          "zh-Hant": "提供作品或軟體的服務。營運者與用戶端應用程式各有獨立條目。"
         }
       }
     },
@@ -2808,6 +2924,97 @@
           "zh-Hant": "音樂場館"
         },
         "filter": { "type": { "in": ["schema:MusicVenue"] } }
+      },
+      "catalogue/concepts": {
+        "labels": {
+          "de": "Begriffe",
+          "en": "Concepts",
+          "es": "Conceptos",
+          "fr": "Concepts",
+          "ja": "概念",
+          "ko": "개념",
+          "zh-Hans": "概念",
+          "zh-Hant": "概念"
+        },
+        "filter": { "type": { "in": ["skos:Concept"] } }
+      },
+      "catalogue/organizations": {
+        "labels": {
+          "de": "Organisationen",
+          "en": "Organizations",
+          "es": "Organizaciones",
+          "fr": "Organisations",
+          "ja": "組織",
+          "ko": "조직",
+          "zh-Hans": "组织",
+          "zh-Hant": "組織"
+        },
+        "filter": { "type": { "in": ["schema:Organization"] } }
+      },
+      "catalogue/people": {
+        "labels": {
+          "de": "Personen",
+          "en": "People",
+          "es": "Personas",
+          "fr": "Personnes",
+          "ja": "人物",
+          "ko": "인물",
+          "zh-Hans": "人物",
+          "zh-Hant": "人物"
+        },
+        "filter": { "type": { "in": ["schema:Person"] } }
+      },
+      "catalogue/platforms": {
+        "labels": {
+          "de": "Vertriebsplattformen",
+          "en": "Distribution platforms",
+          "es": "Plataformas de distribución",
+          "fr": "Plateformes de distribution",
+          "ja": "配信プラットフォーム",
+          "ko": "유통 플랫폼",
+          "zh-Hans": "分发平台",
+          "zh-Hant": "分發平台"
+        },
+        "filter": { "type": { "in": ["rezics:Platform"] } }
+      },
+      "catalogue/software": {
+        "labels": {
+          "de": "Anwendungen und Softwareversionen",
+          "en": "Applications and software releases",
+          "es": "Aplicaciones y versiones de software",
+          "fr": "Applications et versions logicielles",
+          "ja": "アプリとソフトウェアリリース",
+          "ko": "앱 및 소프트웨어 릴리스",
+          "zh-Hans": "应用程序和软件发行版",
+          "zh-Hant": "應用程式與軟體發行版"
+        },
+        "filter": { "type": { "in": ["schema:SoftwareApplication", "rezics:SoftwareRelease"] } }
+      },
+      "catalogue/music": {
+        "labels": {
+          "de": "Alben, Aufnahmen und Musikveröffentlichungen",
+          "en": "Albums, recordings and music releases",
+          "es": "Álbumes, grabaciones y ediciones musicales",
+          "fr": "Albums, enregistrements et éditions musicales",
+          "ja": "アルバム・録音・音楽リリース",
+          "ko": "앨범, 녹음 및 음악 발매판",
+          "zh-Hans": "专辑、录音和音乐发行版",
+          "zh-Hant": "專輯、錄音與音樂發行版"
+        },
+        "filter": { "type": { "in": ["schema:MusicAlbum", "schema:MusicRecording", "schema:MusicRelease"] } }
+      },
+      "catalogue/television": {
+        "labels": {
+          "de": "Staffeln und Folgen",
+          "en": "Seasons and episodes",
+          "es": "Temporadas y episodios",
+          "fr": "Saisons et épisodes",
+          "ja": "シーズンとエピソード",
+          "ko": "시즌 및 에피소드",
+          "zh-Hans": "剧集季度与单集",
+          "zh-Hant": "影集季度與單集"
+        },
+        "filter": { "type": { "in": ["schema:TVSeason", "schema:Episode"] } }
       }
     },
     "contexts": {
@@ -2926,7 +3133,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.19" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.21" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -9406,6 +9613,310 @@
           "zh-Hans": "以焦点为中心，在 100% 到 300% 之间缩放。",
           "zh-Hant": "以焦點為中心，在 100% 到 300% 之間縮放。"
         }
+      },
+      "schema:downloadUrl": {
+        "iri": "http://schema.org/downloadUrl",
+        "labels": {
+          "de": "Download-URL",
+          "en": "Download URL",
+          "es": "URL de descarga",
+          "fr": "URL de téléchargement",
+          "ja": "ダウンロードURL",
+          "ko": "다운로드 URL",
+          "zh-Hans": "下载网址",
+          "zh-Hant": "下載網址"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel"],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "HTTPS-Link zum Bezug dieses Spiels oder genau dieser Ausgabe.",
+          "en": "HTTPS link to get this game or this exact release.",
+          "es": "Enlace HTTPS para obtener este juego o esta edición concreta.",
+          "fr": "Lien HTTPS pour obtenir ce jeu ou cette édition précise.",
+          "ja": "このゲームまたはこの版を入手できるHTTPSリンク。",
+          "ko": "이 게임 또는 해당 출시 버전을 받을 수 있는 HTTPS 링크입니다.",
+          "zh-Hans": "获取本游戏或此发行版本的 HTTPS 链接。",
+          "zh-Hant": "取得本遊戲或此發行版本的 HTTPS 連結。"
+        }
+      },
+      "rezics:gamePlayUrl": {
+        "iri": "https://rezics.com/vocab/gamePlayUrl",
+        "labels": {
+          "de": "URL zum Spielen im Browser",
+          "en": "Browser play URL",
+          "es": "URL para jugar en el navegador",
+          "fr": "URL pour jouer en ligne",
+          "ja": "ブラウザーで遊べるURL",
+          "ko": "브라우저 플레이 URL",
+          "zh-Hans": "网页游玩网址",
+          "zh-Hant": "網頁遊玩網址"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel"],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "HTTPS-Seite, auf der dieses Spiel im Browser gespielt werden kann.",
+          "en": "HTTPS page where people can play this game in a browser.",
+          "es": "Página HTTPS para jugar en el navegador.",
+          "fr": "Page HTTPS où ce jeu est jouable dans le navigateur.",
+          "ja": "このゲームをブラウザーで遊べるHTTPSページ。",
+          "ko": "브라우저에서 이 게임을 플레이할 수 있는 HTTPS 페이지입니다.",
+          "zh-Hans": "可在浏览器中游玩本游戏的 HTTPS 页面。",
+          "zh-Hant": "可在瀏覽器中遊玩本遊戲的 HTTPS 頁面。"
+        }
+      },
+      "rezics:gameStoreUrl": {
+        "iri": "https://rezics.com/vocab/gameStoreUrl",
+        "labels": {
+          "de": "Shop-URL",
+          "en": "Store URL",
+          "es": "URL de la tienda",
+          "fr": "URL de la boutique",
+          "ja": "ストアURL",
+          "ko": "스토어 URL",
+          "zh-Hans": "商店网址",
+          "zh-Hant": "商店網址"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": true,
+        "qualifiers": ["rezics:spoilerLevel"],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "HTTPS-Angebotsseite für dieses Spiel oder genau diese Ausgabe.",
+          "en": "HTTPS store listing for this game or this exact release.",
+          "es": "Página HTTPS de la tienda para este juego o esta edición concreta.",
+          "fr": "Fiche HTTPS de la boutique pour ce jeu ou cette édition précise.",
+          "ja": "このゲームまたはこの版のストアのHTTPSページ。",
+          "ko": "이 게임 또는 해당 출시 버전의 HTTPS 스토어 페이지입니다.",
+          "zh-Hans": "本游戏或此发行版本的 HTTPS 商店页面。",
+          "zh-Hant": "本遊戲或此發行版本的 HTTPS 商店頁面。"
+        }
+      },
+      "rezics:clientOf": {
+        "iri": "https://rezics.com/vocab/clientOf",
+        "labels": {
+          "de": "Client für",
+          "en": "Client of",
+          "es": "Cliente de",
+          "fr": "Client de",
+          "ja": "接続先",
+          "ko": "연결 플랫폼",
+          "zh-Hans": "连接平台",
+          "zh-Hant": "連接平台"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:hasClient",
+          "inverseLabels": {
+            "de": "Client-Anwendungen",
+            "en": "Client applications",
+            "es": "Aplicaciones cliente",
+            "fr": "Applications clientes",
+            "ja": "クライアントアプリ",
+            "ko": "클라이언트 앱",
+            "zh-Hans": "客户端应用",
+            "zh-Hant": "用戶端應用程式"
+          }
+        },
+        "targets": ["rezics:Platform"],
+        "descriptions": {
+          "de": "Dienst, mit dem sich diese Anwendung verbindet.",
+          "en": "A service this application connects to.",
+          "es": "Servicio al que se conecta esta aplicación.",
+          "fr": "Service auquel cette application se connecte.",
+          "ja": "このアプリが接続するサービス。",
+          "ko": "이 앱이 연결되는 서비스입니다.",
+          "zh-Hans": "此客户端应用连接的服务。",
+          "zh-Hant": "此用戶端應用程式連接的服務。"
+        }
+      },
+      "rezics:distributedOn": {
+        "iri": "https://rezics.com/vocab/distributedOn",
+        "labels": {
+          "de": "Erhältlich auf",
+          "en": "Available on",
+          "es": "Disponible en",
+          "fr": "Disponible sur",
+          "ja": "取扱プラットフォーム",
+          "ko": "유통 플랫폼",
+          "zh-Hans": "上架平台",
+          "zh-Hant": "上架平台"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": ["rezics:market", "rezics:platformItemId", "rezics:purchaseUrl", "schema:inLanguage"],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:distributes",
+          "filter": "rezics:market",
+          "slotKey": "rezics:market",
+          "inverseLabels": {
+            "de": "Verfügbare Titel",
+            "en": "Items available",
+            "es": "Títulos disponibles",
+            "fr": "Titres disponibles",
+            "ja": "取扱作品",
+            "ko": "유통 항목",
+            "zh-Hans": "上架项目",
+            "zh-Hant": "上架項目"
+          }
+        },
+        "targets": ["rezics:Platform"],
+        "descriptions": {
+          "de": "Plattform, die dieses Werk oder diese Ausgabe anbietet.",
+          "en": "A platform that lists this work, edition or release.",
+          "es": "Plataforma que ofrece esta obra, edición o versión.",
+          "fr": "Plateforme qui propose cette œuvre, cette édition ou cette version.",
+          "ja": "この作品や版を取り扱うプラットフォーム。",
+          "ko": "이 작품이나 판본을 제공하는 플랫폼입니다.",
+          "zh-Hans": "提供该作品、版本或发行版的平台。",
+          "zh-Hant": "提供這部作品、版本或發行版的平台。"
+        }
+      },
+      "rezics:market": {
+        "iri": "https://rezics.com/vocab/market",
+        "labels": {
+          "de": "Markt",
+          "en": "Market",
+          "es": "Mercado",
+          "fr": "Marché",
+          "ja": "対象地域",
+          "ko": "판매 지역",
+          "zh-Hans": "销售地区",
+          "zh-Hant": "銷售地區"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "association", "order": "name", "inverse": "none" },
+        "targets": ["schema:AdministrativeArea"],
+        "descriptions": {
+          "de": "Land oder Region, für die dieses Angebot gilt.",
+          "en": "The country or region served by this listing.",
+          "es": "País o región donde se ofrece este producto.",
+          "fr": "Pays ou région où ce produit est proposé.",
+          "ja": "この商品の販売対象となる国や地域。",
+          "ko": "이 상품을 판매하는 국가나 지역입니다.",
+          "zh-Hans": "商品上架的国家或地区。",
+          "zh-Hant": "此商品上架的國家或地區。"
+        }
+      },
+      "rezics:operatedBy": {
+        "iri": "https://rezics.com/vocab/operatedBy",
+        "labels": {
+          "de": "Betreiber",
+          "en": "Operated by",
+          "es": "Operador",
+          "fr": "Exploitant",
+          "ja": "運営元",
+          "ko": "운영사",
+          "zh-Hans": "运营方",
+          "zh-Hant": "營運者"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": {
+          "group": "association",
+          "order": "name",
+          "inverse": "rezics:operates",
+          "inverseLabels": {
+            "de": "Betriebene Plattformen",
+            "en": "Platforms operated",
+            "es": "Plataformas gestionadas",
+            "fr": "Plateformes gérées",
+            "ja": "運営するプラットフォーム",
+            "ko": "운영하는 플랫폼",
+            "zh-Hans": "运营的平台",
+            "zh-Hant": "營運的平台"
+          }
+        },
+        "targets": ["schema:Organization"],
+        "descriptions": {
+          "de": "Organisation, die diese Plattform betreibt.",
+          "en": "An organization that runs this platform.",
+          "es": "Organización que gestiona esta plataforma.",
+          "fr": "Organisme qui gère cette plateforme.",
+          "ja": "このプラットフォームを運営する組織。",
+          "ko": "이 플랫폼을 운영하는 조직입니다.",
+          "zh-Hans": "负责运营此平台的组织。",
+          "zh-Hant": "負責營運此平台的組織。"
+        }
+      },
+      "rezics:platformItemId": {
+        "iri": "https://rezics.com/vocab/platformItemId",
+        "labels": {
+          "de": "Artikel-ID der Plattform",
+          "en": "Platform item ID",
+          "es": "ID del producto en la plataforma",
+          "fr": "Identifiant du produit sur la plateforme",
+          "ja": "プラットフォーム内の商品ID",
+          "ko": "플랫폼 상품 ID",
+          "zh-Hans": "平台商品编号",
+          "zh-Hant": "平台商品編號"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "descriptions": {
+          "de": "Öffentliche Kennung des Artikels auf dieser Plattform.",
+          "en": "The public item identifier on this platform.",
+          "es": "Identificador público del producto en esta plataforma.",
+          "fr": "Identifiant public du produit sur cette plateforme.",
+          "ja": "このプラットフォームで公開されている商品の識別子。",
+          "ko": "이 플랫폼에서 공개하는 상품 식별자입니다.",
+          "zh-Hans": "平台为商品分配的公开标识符。",
+          "zh-Hant": "此平台為商品編定的公開識別碼。"
+        }
+      },
+      "rezics:purchaseUrl": {
+        "iri": "https://rezics.com/vocab/purchaseUrl",
+        "labels": {
+          "de": "Kauflink",
+          "en": "Purchase link",
+          "es": "Enlace de compra",
+          "fr": "Lien d’achat",
+          "ja": "購入リンク",
+          "ko": "구매 링크",
+          "zh-Hans": "购买链接",
+          "zh-Hant": "購買連結"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" },
+        "descriptions": {
+          "de": "Link zur Produktseite für dieses Angebot.",
+          "en": "The product page for this listing.",
+          "es": "Enlace a la ficha de este producto.",
+          "fr": "Lien vers la page de vente de ce produit.",
+          "ja": "この商品の販売ページへのリンク。",
+          "ko": "이 상품의 판매 페이지 링크입니다.",
+          "zh-Hans": "该商品在平台上的详情页链接。",
+          "zh-Hant": "前往此商品頁面的連結。"
+        }
       }
     },
     "libraryProfiles": {
@@ -12097,6 +12608,82 @@
           ]
         },
         "importSources": []
+      },
+      "catalogue.copies": {
+        "id": "catalogue.copies",
+        "copies": {
+          "kinds": [
+            {
+              "id": "physical",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                },
+                {
+                  "id": "disposed",
+                  "labels": {
+                    "en": "Disposed",
+                    "de": "Abgegeben",
+                    "es": "Desprendido",
+                    "fr": "Cédé",
+                    "ja": "手放した",
+                    "ko": "처분함",
+                    "zh-Hans": "已处置",
+                    "zh-Hant": "已處置"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Physical",
+                "de": "Physisch",
+                "es": "Físico",
+                "fr": "Physique",
+                "ja": "物理",
+                "ko": "실물",
+                "zh-Hans": "实体",
+                "zh-Hant": "實體"
+              }
+            },
+            {
+              "id": "digital",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Digital",
+                "de": "Digital",
+                "es": "Digital",
+                "fr": "Numérique",
+                "ja": "デジタル",
+                "ko": "디지털",
+                "zh-Hans": "数字",
+                "zh-Hant": "數位"
+              }
+            }
+          ]
+        }
       }
     }
   },

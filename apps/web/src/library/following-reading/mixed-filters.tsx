@@ -12,7 +12,7 @@ type Rule = { exclude: string; hidePins: boolean };
 export type MixedFilters = { include: string; rules: ReadonlyMap<string, Rule> };
 type Source = Extract<MixedSource, { state: 'ready' | 'end' }>;
 const emptyRule: Rule = { exclude: '', hidePins: false };
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const control = 'ui-control';
 const inputOptions = { type: 'search', autoComplete: 'off', maxLength: 128, dir: 'auto' } as const;
 
 export function clearMixedFilters(): MixedFilters {
@@ -76,7 +76,7 @@ function SourceFilter({ source, rule, change }: { source: Source; rule: Rule; ch
             variant="link"
             size="sm"
             aria-label={m.following_mix_clear_source({ realm })}
-            className={control}
+            className="ui-control-sm"
             onClick={() => {
               input.current?.focus();
               change(emptyRule);
@@ -108,7 +108,7 @@ export function MixedFilterPanel({
       <div className="flex flex-wrap items-center gap-x-3">
         <CollapsibleTrigger
           ref={trigger}
-          className="group inline-flex min-h-11 items-center gap-2 py-1 font-medium hover:underline sm:min-h-9"
+          className="ui-control group inline-flex items-center gap-2 py-1 font-medium hover:underline"
         >
           <ListFilter aria-hidden="true" className="size-4" />
           {m.following_mix_filter()}

@@ -124,7 +124,7 @@ function OwnerShelfTypes({
       }}
     >
       <DialogTrigger
-        render={<Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere" />}
+        render={<Button variant="outline" className="ui-control" />}
         disabled={!hydrated}
         onClick={() => {
           if (currentChoice() && !page && !busy) void read();
@@ -146,7 +146,7 @@ function OwnerShelfTypes({
         <a
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+            className: 'ui-control',
           })}
           href={href()}
           onClick={(event) => {
@@ -166,7 +166,7 @@ function OwnerShelfTypes({
                     key={choice.type}
                     className={buttonVariants({
                       variant: choice.type === view.type ? 'secondary' : 'outline',
-                      className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+                      className: 'ui-control',
                     })}
                     href={href(choice.type)}
                     onClick={(event) => {
@@ -185,7 +185,7 @@ function OwnerShelfTypes({
               <p className="text-sm">{m.library_type_name_unavailable()}</p>
             ) : null}
             {page.next ? (
-              <Button variant="outline" onClick={() => void read('next', page.next!)}>
+              <Button className="ui-control" variant="outline" onClick={() => void read('next', page.next!)}>
                 {m.library_types_next()}
               </Button>
             ) : null}
@@ -203,22 +203,22 @@ function OwnerShelfTypes({
                       ? m.library_types_preparing()
                       : m.library_types_unavailable()}
             </p>
-            <Button variant="outline" onClick={() => void read('retry')}>
+            <Button className="ui-control" variant="outline" onClick={() => void read('retry')}>
               {m.library_types_retry()}
             </Button>
           </div>
         ) : null}
         {navigation.current.hasPrevious && !busy ? (
-          <Button variant="outline" onClick={() => void read('previous')}>
+          <Button className="ui-control" variant="outline" onClick={() => void read('previous')}>
             {m.library_collections_previous()}
           </Button>
         ) : null}
         {navigation.current.hasFirst && !busy ? (
-          <Button variant="outline" onClick={() => void read('first')}>
+          <Button className="ui-control" variant="outline" onClick={() => void read('first')}>
             {m.library_types_first()}
           </Button>
         ) : null}
-        <DialogClose render={<Button variant="outline" />}>{m.action_cancel()}</DialogClose>
+        <DialogClose render={<Button className="ui-control" variant="outline" />}>{m.action_cancel()}</DialogClose>
       </DialogContent>
     </Dialog>
   );

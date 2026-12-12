@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
 import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -12,7 +13,8 @@ import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
-import { atView } from '../../support/book-showcase-story';
+import { revealRows } from '../../support/book-catalogue-story';
+import { atView, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
 const openingTail = /The household looks different when the poems lead the way/;
@@ -46,7 +48,19 @@ export const Home: Story = {
     const canvas = within(context.canvasElement);
     const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
     await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
-    await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
+    const write = await invitation.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toBeVisible();
+    const composer = new URL(write.getAttribute('href')!, 'https://rezics.invalid');
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+    const rail = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!;
+    const resume = await within(rail).findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const chapter = new URL(resume.getAttribute('href')!, document.baseURI);
+    await expect(chapter.searchParams.get('occurrence')).toBe(catalogueStressId(220202));
+    await expect(chapter.searchParams.get('subject')).toBe(id);
+    await waitFor(() => expect(within(rail).getByRole('combobox', { name: m.library_subject_entry() })).toBeEnabled());
+    await expect(rail.querySelector('[data-library-subject-links], [data-slot="subject-header-actions"]')).toBeNull();
+    await expect(rail.querySelectorAll('[data-slot="book-rating-star"]')).toHaveLength(5);
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
     await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
@@ -66,11 +80,13 @@ export const Home: Story = {
     const bar = context.canvasElement.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
     await expect(bar.querySelector('a[href$="/questions"]')).toBeNull();
     await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth + 1);
-    for (const link of bar.querySelectorAll('ul > li > a[data-view]')) {
+    for (const link of bar.querySelectorAll('[role="tab"]')) {
       if (link.closest('details')) continue;
       await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 1);
     }
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${community.id}`);
     const reviews = within(community);
     await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
@@ -87,6 +103,51 @@ export const Home: Story = {
     await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};
+
+export const BookReading: Story = {
+  name: 'Interaction · book menu, chapters and saved place',
+  tags: ['!dev', 'interaction'],
+  parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+    const more = within(menu).getByRole('button', { name: m.report_more() });
+    await userEvent.click(more);
+    const footprint = await portal.findByText(m.footprint_add(), { exact: true });
+    const actions = within(footprint.closest<HTMLElement>('[role="menu"], [role="dialog"]')!);
+    await expect(await actions.findByText(m.library_follow(), { exact: true })).toBeVisible();
+    await expect(await actions.findByText(m.book_share_open(), { exact: true })).toBeVisible();
+    await expect(footprint.closest('a')).toHaveAttribute(
+      'href',
+      expect.stringContaining(classicBook(frontPageClassic).id),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+    const lead = context.canvasElement.querySelector('[data-book-lead]');
+    await expect(lead).toBeVisible();
+    await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await visit(context, 'contents');
+    await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
+    await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await waitFor(() =>
+      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(8),
+    );
+    const branch = context.canvasElement.querySelector<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
+    const first = branch.querySelector('a');
+    await revealRows(branch, 16);
+    await revealRows(branch, 24);
+    await expect(branch.querySelector('a')).toBe(first);
+    await revealRows(branch, 8, true);
+    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() }));
+    await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
   },
 };
 
@@ -110,6 +171,7 @@ export const ReviewActions: Story = {
       await waitFor(() => expect(menu).toHaveFocus());
     };
     const save = within(review).getByRole('button', { name: m.favorites_save() });
+    await expect(menu.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const openPicker = async () => {
       await userEvent.click(save);
       const picker = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
@@ -154,6 +216,7 @@ export const SaveBookState: Story = {
     await waitFor(() => expect(trigger).toBeEnabled());
     await chooseSelectOptionByName(trigger, planned);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
+    await expect(await canvas.findByRole('link', { name: m.book_subject_read(), exact: true })).toBeVisible();
     const linkLabel = m.library_tracked_entries_state({ status: planned });
     const link = await canvas.findByRole('link', { name: linkLabel });
     await expect(canvas.getByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();
@@ -251,20 +314,16 @@ export const OverviewDetailsAndDiscussion: Story = {
     const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
     const disclosure = within(details);
     const toggle = details.querySelector('summary')!;
-    const full = disclosure.getByText(m.subject_details(), { selector: 'a' });
+    await expect(disclosure.queryByText(m.subject_details(), { selector: 'a' })).toBeNull();
     const facts = details.querySelector('[data-slot="subject-facts"]')!;
-    await expect(full).not.toBeVisible();
     await expect(facts).not.toBeVisible();
     await userEvent.click(disclosure.getByText(m.subject_book_details_more(), { exact: true }));
     await expect(disclosure.getByText(m.subject_book_details_fewer(), { exact: true })).toBeVisible();
     await expect(toggle).toHaveFocus();
-    await expect(full).toBeVisible();
     await expect(facts).toBeVisible();
     await expect(facts).toHaveTextContent('1791');
-    await expect(full).toHaveAttribute('href', expect.stringContaining('/details'));
     await userEvent.click(disclosure.getByText(m.subject_book_details_fewer(), { exact: true }));
     await expect(details).not.toHaveAttribute('open');
-    await expect(full).not.toBeVisible();
     await expect(toggle).toHaveFocus();
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await userEvent.click(discussion.querySelector('[data-view="discussion"]')!);
@@ -407,9 +466,11 @@ export const Contents: Story = {
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
-    const outline = context.canvasElement.querySelector('[data-slot="literary-window"]');
+    const outline = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-window"]')!;
     await expect(outline).toBeVisible();
-    await expect(outline?.querySelectorAll('li[data-statement-id]')).toHaveLength(12);
+    await expect(outline.querySelectorAll('li[data-statement-id]')).toHaveLength(8);
+    await revealRows(outline, 16);
+    await revealRows(outline, 8, true);
   },
 };
 
@@ -425,6 +486,8 @@ export const Reviews: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
+    const write = await canvas.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toHaveAttribute('href', expect.stringContaining(`/publish/${PAGE_GLOBAL_CONTEXT}/review`));
     const title = await canvas.findByRole('link', { name: 'A family seen from inside its household' });
     const row = title.closest('article')!;
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
@@ -448,6 +511,8 @@ export const SignedOut: Story = {
   play: async (context) => {
     await classicBookReady(false)(context);
     const canvas = within(context.canvasElement);
+    const start = await canvas.findByRole('link', { name: m.book_subject_read() });
+    await expect(start).toHaveAttribute('href', expect.stringContaining(catalogueStressId(220201)));
     const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
     const link = await invitation.findByRole('link', { name: m.thread_review_sign_in() });
     const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
@@ -498,10 +563,10 @@ export const CommunityReviewInteraction: Story = {
     const summary = detail.querySelector('summary')!;
     await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
-    await expect(summary).toHaveFocus();
     await expect(full.getByText(openingTail)).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(full.getByText(openingTail)).not.toBeVisible();
   },
@@ -520,7 +585,7 @@ export const ExpandReview: Story = {
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_more()));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).toBeVisible();
-    await userEvent.click(row.getByText(m.disclosure_show_less()));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(title);
     await expect(

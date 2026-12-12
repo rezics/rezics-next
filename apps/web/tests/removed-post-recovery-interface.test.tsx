@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createRef, type ComponentProps } from 'react';
 import accounts from '../src/kernel/recorded/accounts.json';
 import recorded from '../src/kernel/recorded/thread-posts.json';
@@ -249,8 +248,7 @@ test('Complete usable removed post recovery and write prompts: independent callb
   const { RemovedPost } = await import('../src/threads/post-removed');
   const { ExistingReviewNotice, SignInPrompt } = await import('../src/threads/write-prompts');
   const { createRoot } = await import('react-dom/client');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div');
   window.document.body.append(host);

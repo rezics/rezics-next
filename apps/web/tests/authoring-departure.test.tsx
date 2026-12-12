@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test, mock } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useEffect, useState } from 'react';
 
 test('default thread composers preserve drafts on Stay, allow Leave and success navigation, protect unknown results, and bypass sign-out', async () => {
@@ -24,8 +23,7 @@ test('default thread composers preserve drafts on Stay, allow Leave and success 
   const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
   const { fromPlainText } = await import('@rezics/document');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const openingCalls: unknown[] = [];
   const replyCalls: unknown[] = [];

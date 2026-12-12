@@ -231,6 +231,7 @@ export function CommunityPoll({
           {m.thread_poll_read_failed()}
         </p>
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -331,6 +332,7 @@ export function CommunityPoll({
       </p>
       {retry ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -345,6 +347,7 @@ export function CommunityPoll({
           {ballot ? (
             <>
               <Button
+                className="ui-control-sm"
                 type="button"
                 size="sm"
                 disabled={busy || selection === null || selection === ballot.optionId}
@@ -354,6 +357,7 @@ export function CommunityPoll({
               </Button>
               {ballot.hasSelection ? (
                 <Button
+                  className="ui-control-sm"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -368,15 +372,15 @@ export function CommunityPoll({
           ) : null}
           {canClose && confirmClose ? (
             <>
-              <Button type="button" variant="destructive" size="sm" onClick={() => void send({ kind: 'close' })}>
+              <Button className="ui-control-sm" type="button" variant="destructive" size="sm" onClick={() => void send({ kind: 'close' })}>
                 {m.thread_poll_confirm_close()}
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmClose(false)}>
+              <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => setConfirmClose(false)}>
                 {m.thread_poll_cancel_close()}
               </Button>
             </>
           ) : canClose ? (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setConfirmClose(true)}>
+            <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={busy} onClick={() => setConfirmClose(true)}>
               {m.thread_poll_close()}
             </Button>
           ) : null}

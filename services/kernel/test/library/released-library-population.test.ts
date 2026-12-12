@@ -354,10 +354,9 @@ native(
 );
 
 native(
-  'Bundled Book game Recipe and record choices are actual release bindings without a universal active state or synthetic pin',
+  'Bundled Book game Recipe and film state choices use the actual released profile for each accepting type',
   async (f) => {
-    // MusicAlbum is a work without a Library profile binding (its semantic definition has no library entry).
-    for (const type of ['schema:Book', 'schema:VideoGame', 'schema:Recipe']) {
+    for (const type of ['schema:Book', 'schema:VideoGame', 'schema:Recipe', 'schema:Movie']) {
       const accepted = f.profile(type);
       expect(accepted.profile.id).toBe(accepted.pin.profileId);
       expect(accepted.pin.releaseDigest).toBe(f.base.release.digest);

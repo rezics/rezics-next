@@ -40,7 +40,6 @@ for (const delegated of [false, true]) {
              FROM unnest($2::uuid[]) WITH ORDINALITY x(id,n)) rows`,
               [routeOf(f.principal), ids, f.actor.accountId, f.principal],
             );
-            await database.admin.query('VACUUM (ANALYZE)');
           },
           async operation() {
             const captured = await captureDurableInitiator(context, f.actor);

@@ -24,7 +24,7 @@ type Owner = { lease: CurationAdmissionLease; read: DraftPreviewRead };
 type Capture = { owner: Owner; input: DraftPreviewInput; digest: string };
 type Kind = 'subject' | 'account' | 'route';
 const sameOwner = (a: Owner, b: Owner) => a.lease === b.lease && a.read === b.read;
-const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'ui-control';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const accountPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 

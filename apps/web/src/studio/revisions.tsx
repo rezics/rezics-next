@@ -3,6 +3,7 @@ import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@r
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingBody } from '../threads/post-reading-body';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { fullDateTime } from '../threads/byline-time';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
@@ -15,7 +16,7 @@ import { revisionConflictCopy } from './revision-conflict-copy';
 import { RevisionHunks } from './revision-hunks';
 import { RevisionSummary } from './revision-summary';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const control = 'ui-control text-start';
 
 function textBlocks(document: DocumentSnapshot) {
   const blocks = new Map<string, DocumentNode>();
@@ -271,6 +272,7 @@ export function RevisionBody({
       </p>
       <ExactVersionDetails exact={revision.exact} />
       <PostReadingBody
+        renderExtension={previewBookAtlas}
         {...presentation.reader?.(revision.exact)}
         document={revision.body}
         readerIdentity={revision}

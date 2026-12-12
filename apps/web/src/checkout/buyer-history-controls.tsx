@@ -33,7 +33,7 @@ export function BuyerHistoryControls({
       onClick={(event) => navigation?.move(movement, cursor, event)}
       className={buttonVariants({
         variant: movement === 'first' ? 'ghost' : 'outline',
-        className: 'h-auto min-h-11 max-w-full whitespace-normal text-center sm:min-h-9',
+        className: 'ui-control text-center',
       })}
     >
       {text}

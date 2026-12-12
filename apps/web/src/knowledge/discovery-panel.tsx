@@ -18,8 +18,7 @@ import {
 
 const ignoreSubscribe = () => () => {};
 const idleSnapshot: KnowledgeDiscoverySnapshot = { state: 'preparing', cursor: null, busy: true };
-const controlClass =
-  'h-auto min-h-7 max-w-full whitespace-normal break-words text-start leading-snug [overflow-wrap:anywhere]';
+const controlClass = 'ui-control text-start leading-snug';
 const linkClass =
   'inline-flex max-w-full items-center rounded-sm text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 

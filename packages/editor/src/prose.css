@@ -425,6 +425,37 @@ img.ProseMirror-separator {
   }
 }
 
+/* Quick replies share one input boundary with the footer and the optional formatting bar. */
+.rezics-editor[data-reply-mode] > [data-editor-surface] {
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.rezics-editor[data-reply-mode]:has(.tiptap:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.rezics-editor[data-reply-mode] > [data-editor-surface]:has(.tiptap:focus-visible) {
+  outline: none;
+}
+
+.rezics-editor:is([data-reply-mode='quick'], [data-reply-mode='formatting']) .ProseMirror {
+  min-height: calc(1lh + 1.5rem);
+  padding-inline: 1rem;
+  padding-block-end: 0.375rem;
+}
+
+.rezics-editor[data-reply-mode='full'] .ProseMirror {
+  min-height: calc(8lh + 1.5rem);
+}
+
+.rezics-editor[data-reply-mode='full'] > [data-slot='editor-workbench'] {
+  margin-block-end: 0;
+  padding-inline: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
 .editor-find-match {
   background: color-mix(in oklab, var(--primary) 12%, transparent);
   text-decoration: underline;

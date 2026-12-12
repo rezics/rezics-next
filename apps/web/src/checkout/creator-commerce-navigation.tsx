@@ -32,7 +32,7 @@ export function CreatorCommerceNavigation({
     ['statements', m.statements_heading()],
   ] as const;
   const linkClass =
-    'flex min-h-10 items-center rounded-md px-2 py-2 text-sm wrap-anywhere hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring';
+    'ui-touch-target flex min-h-10 items-center rounded-md px-2 py-2 text-sm wrap-anywhere hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <ShellContextNavigation workspace label={m.creator_sales_navigation()}>
       <div className="grid min-w-0 gap-1">

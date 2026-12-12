@@ -105,7 +105,7 @@ export function ImportReturn({ currentLibrary = false }: { currentLibrary?: bool
     <ShellPathLink
       className={buttonVariants({
         variant: 'link',
-        className: 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]',
+        className: 'ui-control shrink',
       })}
       path={currentLibrary ? undefined : '/library'}
       href={currentLibrary ? importLibraryReturnHref(getLocale()) : `/${getLocale()}/library`}

@@ -61,7 +61,7 @@ export function ThreadTailEntry({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal"
+        className="ui-control"
         disabled={state === 'loading'}
         onClick={locate}
       >

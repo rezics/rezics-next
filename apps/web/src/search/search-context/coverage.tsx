@@ -17,7 +17,7 @@ import { resultFreshness } from './observation';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { searchQuantityUnitText } from '../condition-quantity';
 
-const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere ui-touch-target';
 
 /** Result context always consumes the executed state, independently of the editable form. */
 export function SearchCoverage({
@@ -156,7 +156,7 @@ export function SearchCoverage({
     >
       {showStatus && indexStatus}
       <details className="min-w-0 open:w-full">
-        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 pointer-coarse:min-h-11">
+        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
           {m.search_context_about({}, options)}
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">

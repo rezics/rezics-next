@@ -105,7 +105,7 @@ test('thread publication carries the exact Character reference with its empty op
   });
   const result = await startThreadRequest(
     {
-      boardId: id(4),
+      placeId: id(4),
       title: 'Favourite character',
       body,
       idempotencyKey: key,
@@ -127,8 +127,13 @@ test('thread publication carries the exact Character reference with its empty op
   expect(requests).toHaveLength(1);
   const request = requests[0]!;
   expect(new URL(request.url).pathname).toBe('/v1/threads');
-  expect(await request.json()).toMatchObject({
+  expect(request.method).toBe('POST');
+  expect(await request.json()).toEqual({
+    placeId: id(4),
+    title: 'Favourite character',
     body,
+    licence: 'LicenseRef-rezics-terms',
+    visibility: 'published',
     poll: {
       question: 'Who is your favourite?',
       options: [

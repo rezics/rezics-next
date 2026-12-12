@@ -26,7 +26,7 @@ function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: NonN
       <Button
         ref={arrival.setControl}
         variant="outline"
-        className="max-md:min-h-11 pointer-coarse:min-h-11"
+        className="ui-control"
         onClick={() => {
           if (!lifetime.active() || client.getQueryState(sessionQuery.queryKey)?.fetchStatus === 'fetching') return;
           void client.fetchQuery({ ...sessionQuery, staleTime: 0 }).catch(() => {});
@@ -65,7 +65,7 @@ function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & 
             ref={arrival.setControl}
             className={buttonVariants({
               variant: 'outline',
-              className: 'h-auto min-h-9 max-w-full whitespace-normal max-md:min-h-11 pointer-coarse:min-h-11',
+              className: 'ui-control',
             })}
             href={websiteSignInHref(arrival.href)}
           >

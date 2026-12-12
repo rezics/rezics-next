@@ -24,6 +24,28 @@ The fixture suite is `scripts/workspace-imports.test.ts`. Its repository-wide as
 because it parses every workspace and generated declaration; the small syntax and dependency fixtures retain the
 default test deadline.
 
+## UI control lint
+
+Run `bun run lint:ui` at the repository root. The same review runs in `bun run lint`. It reports the file, line,
+control and offending style and exits with status 1 for new overrides. Follow the
+[shared control sizes](../packages/ui/README.md#control-sizes) when resolving a finding.
+
+- By default, compare the working tree, including untracked sources, with the merge base of HEAD and local
+  `dev`. If local `dev` is missing, use `origin/dev` or, if neither exists, HEAD.
+- Use `bun run lint:ui --base <ref>` for an exact Git revision, such as a PR base commit. The comparison counts
+  each control and token per file, including Git-detected renames. Moving a line keeps its allowance. An extra
+  occurrence of the same override is a finding.
+- Use `bun run lint:ui --all` to include existing findings. This mode takes no base.
+
+The review covers TypeScript in app and package source trees and the Overlay UI, excluding generated shadcn
+primitives, stories, tests and declarations. It follows named shadcn imports and aliases for Button,
+buttonVariants, Input, SelectTrigger, ToggleGroup, ToggleGroupItem and Toggle. It looks for local height, radius
+and pressed-state utilities in class strings, including common class merges, conditional branches, template
+fragments and module constants. It also checks literal inline heights and corner radii on JSX controls.
+
+Layout, interaction feedback, wrapping at standard sizes, icon and overlay sizing, and explicit 44 px targets
+remain available. Review dynamic values, imported styles, prop spreads and CSS selectors manually.
+
 ## Page data check
 
 Run `bun scripts/page-data-check.ts --base-url <web> --kernel <kernel> [--auth-origin <auth>] [--database-url <seed-db>]`.

@@ -2,7 +2,7 @@ import { resetGrowthTables } from './growth-reset.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { newId } from '../../src/route/route.ts';
-import { capture, checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { capture, checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 
 await import('reylo/register');
 const { default: record } = await import('../../src/access/resource-denial-record.sql');
@@ -109,11 +109,52 @@ function expectIndexedOpenLookup(plans: readonly unknown[], table: Table) {
   }
 }
 
+async function checkIntervals(
+  table: Table,
+  statistics: Statistics,
+  name: string,
+  seed: (scale: number, previous: number) => Promise<void>,
+  operation: (scale: number) => Promise<void>,
+) {
+  const relation = `access.${table}`;
+  async function analysisCount() {
+    const { rows } = await db.admin.query<{ count: number }>(
+      'SELECT analyze_count::integer AS count FROM pg_stat_user_tables WHERE relid = $1::regclass',
+      [relation],
+    );
+    return rows[0]!.count;
+  }
+  await settle(db, { relations: [relation], analyze: true });
+  const initial = await analysisCount();
+  const baseline = statistics === 'leave growth unanalyzed';
+  const report = await checkGrowth(db, {
+    name: `${name} (${statistics})`,
+    scales: scaleValues,
+    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
+    slack: { rows: { absolute: 0, relative: 0 } },
+    // The harness normally analyzes every table after grow. In the baseline series,
+    // vacuum the same database without replacing the initial column statistics.
+    ...(baseline ? { seededRelations: [] } : {}),
+    async grow(database, scale, previous) {
+      await seed(scale, previous);
+      if (baseline) await settle(database, { analyze: false });
+    },
+    operation: (_database, scale) => operation(scale),
+  });
+  expect((await analysisCount()) - initial).toBe(baseline ? 0 : scaleValues.length);
+  const expected = table === 'resource_denial' ? 4 : 1;
+  for (const { cost } of report.samples) {
+    expect(cost.rows).toBe(expected);
+    expect(cost.statements).toBe(expected);
+  }
+  const observed = await capture(db, () => operation(scaleValues.at(-1)!));
+  expectIndexedOpenLookup(observed.capture.plans, table);
+}
+
 async function checkDenialHistory(statistics: Statistics) {
   const table = 'resource_denial';
   await resetGrowthTables(db.admin, [`access.${table}`]);
   await seedUnrelated(table, 4096);
-  await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
 
   let cursor = historyStart;
   let openAt: number | undefined;
@@ -128,12 +169,11 @@ async function checkDenialHistory(statistics: Statistics) {
       expect((await record.run(client, { ...key, at: nextAt })).outcome).toBe('open');
     });
 
-  const report = await checkGrowth(db, {
-    name: `denial closed history (${statistics})`,
-    scales: scaleValues,
-    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-    slack: { rows: { absolute: 0, relative: 0 } },
-    async grow(_database, scale, previous) {
+  await checkIntervals(
+    table,
+    statistics,
+    'denial closed history',
+    async (scale, previous) => {
       if (openAt !== undefined) {
         const closeAt = openAt + 1000;
         expect((await end.run(db.admin, { ...key, at: at(closeAt) })).outcome).toBe('closed');
@@ -147,17 +187,9 @@ async function checkDenialHistory(statistics: Statistics) {
       times.set(scale, at(openAt));
       expect((await record.run(db.admin, { ...key, at: at(openAt) })).outcome).toBe('inserted');
       cursor = openAt;
-      if (statistics === 'analyze after growth') await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
     },
-    operation: (_database, scale) => operation(scale),
-  });
-
-  for (const { cost } of report.samples) {
-    expect(cost.rows).toBe(4);
-    expect(cost.statements).toBe(4);
-  }
-  const observed = await capture(db, () => operation(64));
-  expectIndexedOpenLookup(observed.capture.plans, table);
+    operation,
+  );
 }
 
 async function checkDenialUnrelated(statistics: Statistics) {
@@ -166,7 +198,6 @@ async function checkDenialUnrelated(statistics: Statistics) {
   await seedUnrelated(table, 4096);
   await addDenialCycle(historyStart);
   await record.run(db.admin, { ...key, at: unrelatedAt });
-  await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
 
   const operation = () =>
     rolledBack(async (client) => {
@@ -177,24 +208,15 @@ async function checkDenialUnrelated(statistics: Statistics) {
       expect((await record.run(client, { ...key, at: nextAt })).outcome).toBe('open');
     });
 
-  const report = await checkGrowth(db, {
-    name: `denial unrelated keys (${statistics})`,
-    scales: scaleValues,
-    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-    slack: { rows: { absolute: 0, relative: 0 } },
-    async grow(_database, scale, previous) {
+  await checkIntervals(
+    table,
+    statistics,
+    'denial unrelated keys',
+    async (scale, previous) => {
       await seedUnrelated(table, (scale - previous) * 512);
-      if (statistics === 'analyze after growth') await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
     },
-    operation: () => operation(),
-  });
-
-  for (const { cost } of report.samples) {
-    expect(cost.rows).toBe(4);
-    expect(cost.statements).toBe(4);
-  }
-  const observed = await capture(db, operation);
-  expectIndexedOpenLookup(observed.capture.plans, table);
+    operation,
+  );
 }
 
 async function checkGroupUnrelated(statistics: Statistics) {
@@ -202,31 +224,21 @@ async function checkGroupUnrelated(statistics: Statistics) {
   await resetGrowthTables(db.admin, [`access.${table}`]);
   await seedUnrelated(table, 4096);
   await grant.run(db.admin, { ...groupKey, at: unrelatedAt });
-  await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
 
   const operation = (scale: number) =>
     rolledBack(async (client) => {
       const measuredAt = at(Date.parse(unrelatedAt) + scale * 1000);
       expect((await grant.run(client, { ...groupKey, at: measuredAt })).outcome).toBe('open');
     });
-  const report = await checkGrowth(db, {
-    name: `group role grant unrelated keys (${statistics})`,
-    scales: scaleValues,
-    bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-    slack: { rows: { absolute: 0, relative: 0 } },
-    async grow(_database, scale, previous) {
+  await checkIntervals(
+    table,
+    statistics,
+    'group role grant unrelated keys',
+    async (scale, previous) => {
       await seedUnrelated(table, (scale - previous) * 512);
-      if (statistics === 'analyze after growth') await db.admin.query(`VACUUM (ANALYZE) access.${table}`);
     },
-    operation: (_database, scale) => operation(scale),
-  });
-
-  for (const { cost } of report.samples) {
-    expect(cost.rows).toBe(1);
-    expect(cost.statements).toBe(1);
-  }
-  const observed = await capture(db, () => operation(64));
-  expectIndexedOpenLookup(observed.capture.plans, table);
+    operation,
+  );
 }
 
 for (const statistics of ['analyze after growth', 'leave growth unanalyzed'] as const) {

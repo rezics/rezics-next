@@ -1,4 +1,10 @@
-import { localGamePlugin, type Instance, type LocalGameSettings } from '@rezics/launcher-contract';
+import {
+  installSourceLabel,
+  installPlatforms,
+  localGamePlugin,
+  type Instance,
+  type LocalGameSettings,
+} from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CircleAlert, CircleCheck, FolderOpen, Gamepad2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId } from 'react';
@@ -9,7 +15,14 @@ import { LocalGameForm } from './local-game-settings';
 type PanelProps = {
   api: Pick<
     DesktopApi,
-    'readLocalGameSettings' | 'updateLocalGameSettings' | 'onInstalledChanged' | 'pickPath' | 'openInstanceFolder'
+    | 'readLocalGameSettings'
+    | 'updateLocalGameSettings'
+    | 'previewProviderSave'
+    | 'applyProviderSave'
+    | 'onInstalledChanged'
+    | 'pickPath'
+    | 'openInstanceFolder'
+    | 'searchInstallPlatforms'
   >;
   instance: Instance;
   running: boolean;
@@ -36,6 +49,13 @@ function Detail({ label, value, note }: { label: string; value: string; note?: s
 
 function Installation({ data, running }: { data: LocalGameSettings; running: boolean }) {
   const { issues, openSource, launchArguments } = data;
+  const saveNote = data.saveSuggestion
+    ? `Review detected ${data.saveSuggestion.engine} saves in Settings.`
+    : data.defaultSaveDirectory
+      ? issues.saveDirectory
+        ? 'No accessible save folder yet. Check again after saving in the game.'
+        : 'Default location'
+      : (issues.saveDirectory ?? 'Custom location');
   const blocked = issues.executable || issues.workingDirectory || issues.launchArguments;
   const status = running
     ? 'Running'
@@ -60,6 +80,17 @@ function Installation({ data, running }: { data: LocalGameSettings; running: boo
         </p>
       )}
       <dl className="min-w-0 divide-y">
+        <Detail
+          label="Installed from"
+          value={openSource ? installPlatforms.rezics : installSourceLabel(data.installSource)}
+          note={
+            data.installSource?.platform === 'steam' && data.installSource.steamAppId
+              ? 'Steam AppID ' + data.installSource.steamAppId
+              : data.installSource?.platform === 'custom'
+                ? data.installSource.platformId
+                : undefined
+          }
+        />
         {openSource && (
           <>
             <Detail label="Version" value={openSource.version} />
@@ -77,19 +108,7 @@ function Installation({ data, running }: { data: LocalGameSettings; running: boo
           value={data.workingDirectory}
           note={issues.workingDirectory && (openSource ? 'Folder unavailable.' : issues.workingDirectory)}
         />
-        <Detail
-          label="Save folder"
-          value={data.saveDirectory}
-          note={
-            issues.saveDirectory
-              ? data.defaultSaveDirectory
-                ? 'No accessible save folder yet. Check again after saving in the game.'
-                : issues.saveDirectory
-              : data.defaultSaveDirectory
-                ? 'Default location'
-                : 'Custom location'
-          }
-        />
+        <Detail label="Save folder" value={data.saveDirectory} note={saveNote} />
         {!openSource && (
           <Detail
             label="Launch arguments"

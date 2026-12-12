@@ -13,7 +13,7 @@ import {
   type WritingScope,
 } from './local-writing-draft';
 
-const action = 'h-auto min-h-7 max-w-full whitespace-normal text-left leading-snug [overflow-wrap:anywhere]';
+const action = 'ui-control text-left leading-snug';
 const date = (value: number) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(value);
 
@@ -102,8 +102,10 @@ export function LocalWritingDraftControls({
   onRestore,
   hasLiveWriting,
   publication = false,
+  quickReply = false,
 }: {
   publication?: boolean;
+  quickReply?: boolean;
   draft: LocalWritingDraft;
   read: () => WritingPayload;
   live: () => { title: string; body: DocumentSnapshot };
@@ -138,6 +140,7 @@ export function LocalWritingDraftControls({
   const blocked = suspended || state.pending;
   const preview = state.preview;
   const unavailable = state.issue !== null;
+  const showRecovery = preview || unavailable || state.replacement || state.enabled || state.saved;
   const canRestore = !blocked && !restoreDisabled && !unavailable && preview?.state === 'unsent';
   const reviewed = (current: ReturnType<typeof live>) =>
     confirmRestore?.draft === draft &&
@@ -344,6 +347,7 @@ export function LocalWritingDraftControls({
   return (
     <div
       ref={host}
+      hidden={draft.signal.aborted || (quickReply && !showRecovery)}
       className="mt-4 min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]"
       aria-label={m.thread_draft_heading()}
     >

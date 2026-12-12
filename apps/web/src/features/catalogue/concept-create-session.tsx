@@ -549,7 +549,7 @@ function ConceptCreateSessionLive({
             currentHandoff.createdId === disclosedIdentity.id &&
             currentHandoff.identity?.id === disclosedIdentity.id)) && (
           <div className="mx-auto max-w-3xl px-4">
-            <Button type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
+            <Button className="ui-control" type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
               {m.classification_create_return_to_draft({}, o)}
             </Button>
           </div>
@@ -564,7 +564,7 @@ function ConceptCreateSessionLive({
         !currentHandoff.createdId &&
         !restoredAcknowledgementId && (
           <div className="mx-auto max-w-3xl px-4">
-            <Button type="button" variant="outline" onClick={() => setConfirmLeave(true)}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => setConfirmLeave(true)}>
               {m.classification_create_cancel({}, o)}
             </Button>
           </div>
@@ -576,8 +576,8 @@ function ConceptCreateSessionLive({
             <AlertDialogDescription>{m.classification_create_cancel_confirm({}, o)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={returnDraft}>
+            <AlertDialogCancel className="ui-control">{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+            <AlertDialogAction className="ui-control" variant="destructive" onClick={returnDraft}>
               {m.classification_create_cancel({}, o)}
             </AlertDialogAction>
           </AlertDialogFooter>

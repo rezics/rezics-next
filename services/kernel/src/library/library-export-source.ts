@@ -163,7 +163,7 @@ function queries(): Partial<Record<LibraryExportSection, string>> {
     FROM library.progress_session WHERE state <> 'retired' AND route=$1 AND account_id=$2 AND session_id > $3::uuid
     ORDER BY session_id LIMIT ${FETCH_ROWS()}`,
     holdings: `SELECT copy_id::text AS key,copy_id,subject_id,kind,status,library_profile_pin,kind_profile_pin,
-    status_profile_pin,location,source,acquired_on::text,disposed_on::text,note,revision,created_at::text,updated_at::text
+    status_profile_pin,platform_id,external_item_id,platform_account,location,source,acquired_on::text,disposed_on::text,note,revision,created_at::text,updated_at::text
     FROM library.copy WHERE route=$1 AND account_id=$2 AND deletion_id IS NULL AND copy_id > $3::uuid
     ORDER BY copy_id LIMIT ${FETCH_ROWS()}`,
     collections: `SELECT c.collection_id::text AS key,c.collection_id,c.title,c.description,c.visibility,

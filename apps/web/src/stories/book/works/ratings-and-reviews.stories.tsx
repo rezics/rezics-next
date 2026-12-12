@@ -169,10 +169,10 @@ export const CommunityReviewDisclosure: Story = {
     await expect(tail).not.toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
-    await expect(summary).toHaveFocus();
     await expect(tail).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(tail).not.toBeVisible();
     const follow = `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}`;
@@ -307,7 +307,7 @@ export const PermissionLimitedInteraction: Story = {
     rating.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.getAllByText(m.subject_rating_control_error())).toHaveLength(2));
-    await visit(context, 'details');
+    await visit(context, 'editions');
     await visit(context, 'overview');
     await expect(await coverActions(context).findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
   },
@@ -333,7 +333,7 @@ export const MemberReadbackInteraction: Story = {
     rating.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
-    await visit(context, 'details');
+    await visit(context, 'editions');
     await visit(context, 'overview');
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
     await expectSelectValue(

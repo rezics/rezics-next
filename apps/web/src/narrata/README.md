@@ -26,6 +26,17 @@ into view. My route and Full story map are optional disclosures. Mount only the 
 a ready, confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus
 to its opener. The Storm Ledger preview keeps its in-memory save separate from the confirmed map fixture.
 
+## Atlas blocks in a passage
+
+Use the stable Narrata option ID (`option:` followed by 32 hexadecimal characters) as an Atlas choice
+condition. A visible Atlas block can check the confirmed route for the current saved cursor. Only options
+on traversed edges count. An offered option, a pending selection and a choice in another artifact provide
+no evidence. Checkout or an unconfirmed save retires the previous result. If the route cannot be read,
+the passage stays available with the Atlas spoiler controls intact.
+
+The check shares one lazy route read across blocks in the same saved passage. It neither opens the
+interactive story map nor requests the publisher's full graph. [Hosted book reading](../books/reader/README.md)
+
 ## Storybook acceptance
 
 The Storm Ledger is a backend-free Harbor Lights story. Its atlas lets the reviewer drill from eight districts

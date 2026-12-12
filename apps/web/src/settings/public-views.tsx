@@ -127,7 +127,7 @@ export function PublicViewsCard({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 w-full max-w-sm justify-start whitespace-normal break-words text-left sm:w-auto"
+                  className="ui-control w-full max-w-sm justify-start text-left sm:w-auto"
                   disabled={closed || !!state.attempt || commandWaiting || !canSubmitPatch}
                   onClick={() => void editor.submit('views')}
                 >

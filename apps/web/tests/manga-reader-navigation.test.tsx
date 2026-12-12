@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { m } from '../src/paraglide/messages.js';
@@ -137,9 +138,7 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     fetch: mock(() => Promise.reject(new Error('Manga preparation must use supplied evidence'))),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -215,8 +214,12 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     const part = host.querySelector(`a[href*="${volumeId}"]`)!;
     const partUrl = new URL(part.getAttribute('href')!, 'https://rezics.test');
     expect(partUrl.searchParams.get('via')).toBe(origin);
-    const correction = host.querySelector('a[href*="relation-edit"]')!;
-    expect(new URL(correction.getAttribute('href')!, 'https://rezics.test').searchParams.get('via')).toBe(origin);
+    expect(part.getAttribute('data-slot')).toBe('volume-cover');
+    expect(part.getAttribute('aria-label')).toBe('Volume 1');
+    expect(partUrl.searchParams.get('realm')).toBe(realmId);
+    expect(selectedControl?.textContent).toBe('Volume 1');
+    expect(selectedControl?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('a[href*="relation-edit"]')).toBeNull();
 
     // An equal successful source replacement retires this instance, even with the same row object.
     await act(async () => root.render(createElement(MangaReaderEntry, { ...props, source: {} })));
@@ -241,6 +244,25 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     await act(async () => browser.dispatchEvent(new browser.Event('pageshow')));
     expect(host.querySelector('[data-state="stale"]')).not.toBeNull();
     expect(host.querySelector('button')).toBeNull();
+
+    // The same target occurs on both sides of the fold. Only the requested statement may claim focus.
+    const repeated = Array.from({ length: 8 }, (_, index) => {
+      const statement = `other-${index}`;
+      return { ...nativeRow, statement, assertion: { ...nativeRow.assertion, id: statement } };
+    });
+    await act(async () =>
+      root.render(
+        createElement(MangaReaderEntry, {
+          ...props,
+          key: 'later-volume',
+          windows: [{ ...props.windows[0]!, rows: [...repeated, nativeRow] }],
+        }),
+      ),
+    );
+    const returned = host.querySelector('[data-statement-id="original-assertion"] button');
+    expect(returned).not.toBeNull();
+    expect(browser.document.activeElement).toBe(returned);
+    expect(host.querySelectorAll('[data-slot="volume-cover"]')).toHaveLength(9);
 
     const unrelated = browser.document.createElement('button');
     browser.document.body.append(unrelated);
@@ -300,15 +322,15 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
       }
       await act(async () => root.render(createElement(MangaReaderEntry, { ...pending, reader })));
       expect(host.querySelectorAll('[data-selected="true"]')).toHaveLength(index ? 1 : 0);
-      expect(host.querySelectorAll('[data-slot="manga-occurrence-evidence"]')).toHaveLength(index ? 1 : 0);
+      expect(host.querySelector('[data-slot="manga-occurrence-evidence"]')).toBeNull();
+      expect(host.querySelectorAll('[data-slot="volume-cover"]')).toHaveLength(index ? 1 : 0);
       expect(browser.document.activeElement).toBe(index === 2 ? claimed : host.querySelector(index ? 'button' : 'h2'));
       claimed.remove();
     }
     expect(globals.fetch).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 });

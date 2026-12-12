@@ -17,7 +17,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 
 type Journey = ProgressRecoveryJourney<ProgressChoices>;
 type View = Snapshot<ProgressChoices>;
-const action = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const action = 'ui-control';
 const uuid = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}';
 
 export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }) {

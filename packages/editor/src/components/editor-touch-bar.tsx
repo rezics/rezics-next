@@ -120,6 +120,7 @@ export function EditorTouchBar({
   docked,
   touch,
   preset,
+  embedded = false,
   onFocusChange,
   onSheetOpenChange,
   isCurrent,
@@ -133,6 +134,7 @@ export function EditorTouchBar({
   docked: boolean;
   touch: boolean;
   preset: EditorPreset;
+  embedded?: boolean;
   onFocusChange: (focused: boolean) => void;
   onSheetOpenChange: (open: boolean) => void;
   isCurrent: () => boolean;
@@ -325,7 +327,7 @@ export function EditorTouchBar({
 
   return (
     <TooltipProvider delay={600}>
-      <div className="mb-2 min-h-10">
+      <div className={embedded ? 'min-w-0' : 'mb-2 min-h-10'}>
         <div
           ref={bar}
           role="toolbar"
@@ -352,7 +354,11 @@ export function EditorTouchBar({
           }}
           className={cn(
             'flex min-h-10 items-center bg-popover px-1.5 text-popover-foreground',
-            docked ? 'fixed inset-x-0 z-40 border-t border-border' : 'rounded-lg border border-border',
+            docked
+              ? 'fixed inset-x-0 z-40 border-t border-border'
+              : embedded
+                ? 'rounded-t-2xl bg-transparent'
+                : 'rounded-lg border border-border',
           )}
         >
           <div

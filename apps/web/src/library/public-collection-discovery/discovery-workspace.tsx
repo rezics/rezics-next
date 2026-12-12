@@ -35,7 +35,7 @@ export function PublicCollectionDiscoveryWorkspace({
         </div>
       </header>
       <details className="border-y border-border" data-slot="public-collection-discovery-refine-region">
-        <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           <SlidersHorizontal aria-hidden="true" className="size-4 text-muted-foreground" />
           {m.collection_filters({}, options)}
           <span className="ms-auto min-w-0 text-end font-normal text-muted-foreground">

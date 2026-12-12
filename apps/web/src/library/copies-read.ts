@@ -6,6 +6,7 @@ import { copyListContextFromNativeRow } from './copy-reading-context/read';
 import { deletionEvidence, type DeletionEvidence } from './copies-receipt';
 import {
   COPY_CONDITION_VALUES,
+  type CopyPlatformFields,
   type CopyConditionDisplay,
   type CopyConditionEditing,
   type CopyConditionPatch,
@@ -22,12 +23,7 @@ import {
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import {
-  copiesLocationSearch,
-  copiesSubjectId,
-  matchesCopiesLocation,
-  type CopiesLocationFilter,
-} from './copies-query';
+import { copiesLocationSearch, copiesSubjectId, matchesInventory, type CopiesLocationFilter } from './copies-query';
 import {
   type LibraryLabel,
   LibraryReadForbiddenError,
@@ -41,8 +37,8 @@ import {
 export type CopyStatusWrite = string;
 export type CopyStatusRead = string;
 
-/** A copy the page can render. Subject ids stay off this object so a hidden subject is never serialized. */
-export type CopyItem = {
+/** A copy the page can render. Only disclosed work summaries and the viewer’s private platform references are carried forward. */
+export type CopyItem = CopyPlatformFields & {
   id: string;
   status: CopyStatusRead;
   kind: string | null;
@@ -52,6 +48,7 @@ export type CopyItem = {
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
+  platformLabel?: string | undefined;
   subject: LibrarySubject | null;
   idempotencyKey: string;
   profile?: CopyProfile | undefined;
@@ -78,6 +75,7 @@ export type LoadedCopiesPageData = Omit<CopiesPageData, 'copies'> & { copies: Lo
 export type CopiesPageData = CopiesLocationFilter & {
   signedIn: boolean;
   subjectId: string | null;
+  platformLabel?: string | undefined;
   selectedSubject?: LibrarySubject;
   kind?: string | null;
   status?: string | null;
@@ -95,7 +93,7 @@ export type CopiesPageData = CopiesLocationFilter & {
   csrfToken?: string | null;
 };
 
-export type SavedCopy = {
+export type SavedCopy = CopyPlatformFields & {
   id: string;
   status: CopyStatusRead;
   kind?: string | null;
@@ -131,7 +129,7 @@ type RawSubject = {
   label?: LibraryLabel;
   cover?: unknown;
 } | null;
-type RawCopy = {
+type RawCopy = CopyPlatformFields & {
   id: string;
   subjectId: string;
   status: CopyStatusRead;
@@ -144,7 +142,7 @@ type RawCopy = {
   note: string | null;
   subject?: RawSubject;
 };
-type CopyFields = {
+type CopyFields = CopyPlatformFields & {
   status: CopyStatusWrite;
   location: string | null;
   source: string | null;
@@ -226,8 +224,28 @@ function conditionOf(
   return false;
 }
 
+function platformFields(copy: CopyPlatformFields): CopyPlatformFields {
+  return {
+    ...(copy.platformId === undefined ? {} : { platformId: copy.platformId }),
+    ...(copy.externalItemId === undefined ? {} : { externalItemId: copy.externalItemId }),
+    ...(copy.platformAccount === undefined ? {} : { platformAccount: copy.platformAccount }),
+  };
+}
+
 function fieldsOf(record: Record<string, unknown>): CopyFields | undefined {
   const status = statusWriteOf(record.status);
+  const platform: CopyPlatformFields = {};
+  if (Object.hasOwn(record, 'platformId')) {
+    const id = record.platformId === null || record.platformId === '' ? null : copiesSubjectId(record.platformId);
+    if (id === undefined) return undefined;
+    platform.platformId = id;
+  }
+  for (const field of ['externalItemId', 'platformAccount'] as const) {
+    if (!Object.hasOwn(record, field)) continue;
+    const item = textOf(record[field], 200);
+    if (item === undefined) return undefined;
+    platform[field] = item;
+  }
   const location = textOf(record.location, textLimit.location);
   const source = textOf(record.source, textLimit.source);
   const acquiredOn = dateOf(record.acquiredOn);
@@ -248,6 +266,7 @@ function fieldsOf(record: Record<string, unknown>): CopyFields | undefined {
     return undefined;
   return {
     status,
+    ...platform,
     location,
     source,
     acquiredOn,
@@ -301,6 +320,7 @@ function present(copy: RawCopy): CopyItem {
     status: copy.status,
     kind: typeof copy.kind === 'string' ? copy.kind : null,
     revision: copy.revision,
+    ...platformFields(copy),
     location: copy.location,
     source: copy.source,
     acquiredOn: copy.acquiredOn,
@@ -312,7 +332,11 @@ function present(copy: RawCopy): CopyItem {
 }
 
 function presentListCopy(copy: NativeCopyListRow): LoadedCopyItem {
-  return { ...present(copy), nativeReadingContext: copyListContextFromNativeRow(copy) };
+  return {
+    ...present(copy),
+    platformLabel: copy.platformLabel,
+    nativeReadingContext: copyListContextFromNativeRow(copy),
+  };
 }
 
 function saved(copy: SavedCopy): SavedCopy {
@@ -321,6 +345,7 @@ function saved(copy: SavedCopy): SavedCopy {
     status: copy.status,
     ...(copy.kind === undefined ? {} : { kind: copy.kind }),
     revision: copy.revision,
+    ...platformFields(copy),
     location: copy.location,
     source: copy.source,
     acquiredOn: copy.acquiredOn,
@@ -380,11 +405,13 @@ async function readCopyPage(client: KernelClient, authorization: string, input: 
     });
     const body = problemBody(result.error);
     if (result.status === 400 && isRecord(body) && body.code === 'invalid_cursor') throw new StaleCursorError();
-    if (result.status === 400 && (input.kind || input.status || input.location !== undefined || input.locationState))
+    if (
+      result.status === 400 &&
+      (input.platformId || input.kind || input.status || input.location !== undefined || input.locationState)
+    )
       throw new CopyFilterUnavailableError();
     const page = readLibraryResult(result);
-    if (page.copies.some((copy) => !matchesCopiesLocation(copy.location, input)))
-      throw new CopyFilterUnavailableError();
+    if (page.copies.some((copy) => !matchesInventory(copy, input))) throw new CopyFilterUnavailableError();
     return page;
   };
   try {
@@ -556,6 +583,7 @@ export async function submitCopy(
         subjectId: draft.subjectId,
         ...(draft.kind ? { kind: draft.kind } : {}),
         status: draft.status,
+        ...platformFields(draft),
         location: draft.location,
         source: draft.source,
         acquiredOn: draft.acquiredOn,
@@ -594,6 +622,7 @@ export async function saveCopy(
       {
         revision: draft.revision,
         ...(draft.status === undefined ? {} : { status: draft.status }),
+        ...platformFields(draft),
         location: draft.location,
         source: draft.source,
         acquiredOn: draft.acquiredOn,

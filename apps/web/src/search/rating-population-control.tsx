@@ -87,7 +87,7 @@ export function RatingPopulationControl({
         <NativeSelect
           id={id}
           aria-describedby={descriptionId}
-          className="w-full min-w-0 max-md:min-h-11 pointer-coarse:min-h-11"
+          className="w-full min-w-0 [&>select]:ui-touch-target"
           name={disabled ? undefined : RATING_POPULATION_FIELD}
           disabled={disabled}
           defaultValue={selected ?? ''}

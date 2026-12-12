@@ -154,7 +154,7 @@ function Section(props: Record<string, unknown>) {
           href={href}
           id={id + '-more'}
           aria-labelledby={id + '-more ' + id}
-          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'min-h-11 self-start px-0')}
+          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm self-start px-0')}
         >
           {m.library_more({}, { locale: locale as never })}
         </a>
@@ -235,7 +235,7 @@ function SearchBox(props: Record<string, unknown>) {
         lang={placeholder.lang}
         className="min-w-0 max-w-full flex-[1_1_16rem]"
       />
-      <Button type="submit" className="h-auto min-h-7 max-w-full shrink whitespace-normal">
+      <Button type="submit" className="ui-control shrink">
         <span className="min-w-0 wrap-anywhere">{messages.search}</span>
       </Button>
     </form>
@@ -258,7 +258,7 @@ function LinkGrid(props: Record<string, unknown>) {
               lang={label.lang}
               className={cn(
                 buttonVariants({ variant: 'outline' }),
-                'h-auto min-h-7 w-full max-w-full whitespace-normal text-center',
+                'ui-control w-full text-center',
               )}
             >
               <span className="min-w-0 wrap-anywhere">{label.text}</span>

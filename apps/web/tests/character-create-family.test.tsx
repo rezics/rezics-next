@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { CharacterCommand, CharacterTransport } from '../src/features/catalogue/character-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
@@ -16,12 +15,10 @@ const { window, contributor } = installCatalogueCreationDom();
 // Production consumer with supplied generated-client responses. This does not establish browser geometry,
 // native authorization, SSR or current-reading acceptance; those keep their existing independent witnesses.
 test('Character creation keeps multilingual identity, initial facts, correction and exact recovery in one family', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/catalogue/character');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { CharacterProfile } = await import('../src/features/catalogue/character-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture, characterCreatedId } =

@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import type { SubjectPageData } from './page-model';
+import { NativeContentsContext } from '../../books/reader/native-contents';
+import { BookReadActionContext } from '../../books/reader/book-read-action-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { HostedSubjectContents } from '../../books/reader/subject-contents';
 import { m } from '../../paraglide/messages.js';
@@ -6,32 +9,40 @@ import { m } from '../../paraglide/messages.js';
 export type BookContentsFormat = 'book' | 'series' | 'manga';
 
 export function BookContentsFormats({
+  page,
   subjectId,
   locale,
   kind,
   onlineFirst = false,
+  onlineOnly = false,
   workReturn,
   children,
 }: {
+  page: SubjectPageData;
   subjectId: string;
   locale: string;
   kind: BookContentsFormat;
   onlineFirst?: boolean;
+  onlineOnly?: boolean;
   workReturn?: string | undefined;
   children: ReactNode;
 }) {
+  const reading = useContext(BookReadActionContext);
+  const showChapters = onlineFirst || onlineOnly || (kind === 'book' && !!reading);
+  const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
+  if (onlineOnly && kind === 'book') return chapters;
   const options = { locale: locale as never };
   const published =
     kind === 'manga'
       ? m.book_contents_manga_volumes({}, options)
       : kind === 'series'
         ? m.book_contents_published_volumes({}, options)
-        : m.subject_contents({}, options);
+        : m.manga_reader_parts({}, options);
   const online = kind === 'manga' ? m.book_contents_manga_chapters({}, options) : m.book_contents_web({}, options);
 
   return (
     <section data-slot="book-contents-formats" className="min-w-0 space-y-5">
-      <Tabs defaultValue={onlineFirst ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
+      <Tabs defaultValue={showChapters ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
         <TabsList
           aria-label={m.subject_contents({}, options)}
           className="h-auto max-w-full flex-wrap justify-start p-1"
@@ -44,10 +55,10 @@ export function BookContentsFormats({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="volumes" className="min-w-0">
-          {children}
+          <NativeContentsContext value={page}>{children}</NativeContentsContext>
         </TabsContent>
         <TabsContent value="chapters" className="min-w-0">
-          <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />
+          {chapters}
         </TabsContent>
       </Tabs>
     </section>

@@ -322,8 +322,8 @@ export function ResultRow({
                       {fact.id ? (
                         <a
                           className={cn(
-                            buttonVariants({ variant: 'link' }),
-                            'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start underline',
+                            buttonVariants({ variant: 'link', size: 'sm' }),
+                            'ui-touch-target h-auto min-h-8 max-w-full justify-start whitespace-normal text-start underline',
                           )}
                           href={
                             subjectHrefFor?.({ id: fact.id, label: fact.text }) ??

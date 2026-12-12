@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { Loader2Icon } from 'lucide-react';
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { LibraryStateChoice } from '../profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse, LibraryEntryStateWrite } from '../subject-slot';
@@ -100,6 +100,7 @@ type Props = {
   stateOptions: readonly LibraryStateChoice[];
   canRemove: boolean;
   bookLayout?: boolean;
+  readAction?: ReactNode;
   originKey: string;
   lifetime: SlotLifetime;
   disabled: boolean;
@@ -115,6 +116,7 @@ type SelectChoice = { value: string; label: string; disabled?: boolean };
 
 function LibraryStateSelect({
   bookLayout,
+  readAction,
   disabled,
   busy,
   entry,
@@ -128,6 +130,7 @@ function LibraryStateSelect({
   control,
 }: {
   bookLayout: boolean;
+  readAction?: ReactNode;
   disabled: boolean;
   busy: boolean;
   entry: SubjectSlotEntry | null;
@@ -154,7 +157,12 @@ function LibraryStateSelect({
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
 
   return (
-    <div ref={control} data-entry-state-control className={cn('min-w-0 max-w-full', bookLayout && 'w-full')}>
+    <div
+      ref={control}
+      data-entry-state-control
+      className={cn('min-w-0 max-w-full', bookLayout && 'w-full', readAction && 'flex')}
+    >
+      {readAction}
       <Select
         disabled={disabled}
         items={choices.map(({ value: choice, label }) => ({ value: choice, label }))}
@@ -168,24 +176,32 @@ function LibraryStateSelect({
         <SelectTrigger
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
+          title={readAction ? (selectedState ? unknownLabel : m.library_subject_add()) : undefined}
           data-entry-state-trigger
           data-book-action={bookLayout ? 'state' : undefined}
           className={
             bookLayout
               ? cn(
-                  bookActionClassName,
-                  'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground data-[size=default]:h-11 dark:hover:bg-primary/85',
+                  readAction
+                    ? 'min-h-11 w-11 shrink-0 justify-center self-stretch rounded-s-none rounded-e-full border-transparent border-s-primary-foreground/20 p-0 [&>svg:last-child]:text-current'
+                    : cn(bookActionClassName, 'border-primary'),
+                  'bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85',
+                  readAction ? 'data-[size=default]:h-auto' : 'data-[size=default]:h-11',
                 )
-              : 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]'
+              : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9'
           }
         >
-          {busy ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
+          {busy && !readAction ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
           <SelectValue
-            className={bookLayout ? 'justify-center text-center' : undefined}
+            className={readAction ? 'sr-only' : bookLayout ? 'justify-center text-center' : undefined}
             placeholder={m.library_subject_add()}
           />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectContent
+          alignItemWithTrigger={false}
+          align={readAction ? 'end' : 'center'}
+          className={readAction ? 'w-max max-w-(--available-width)' : undefined}
+        >
           {choices.map((choice) => (
             <Fragment key={choice.value}>
               {choice.value === reviewCurrentValue || (!onReviewCurrent && choice.value === removeStateValue) ? (
@@ -265,7 +281,7 @@ function ConflictReview({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 mt-3 max-w-full whitespace-normal"
+          className="ui-control mt-3"
           onClick={onReview}
         >
           {m.library_entry_review_conflict_review()}
@@ -283,6 +299,7 @@ export function SubjectEntryStateReview({
   stateOptions,
   canRemove,
   bookLayout = false,
+  readAction,
   originKey,
   lifetime,
   disabled,
@@ -520,7 +537,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="default"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={
                 disabled || busy || uncertain || saving || !lifetime.current('library_entry.get', 'library_entry.put')
               }
@@ -534,7 +551,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || busy || uncertain || saving}
               onClick={editChoice}
             >
@@ -543,7 +560,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={saving}
               onClick={discardChoice}
             >
@@ -557,6 +574,7 @@ export function SubjectEntryStateReview({
         <>
           <LibraryStateSelect
             bookLayout={bookLayout}
+            readAction={readAction}
             disabled={disabled || busy || uncertain || saving}
             busy={busy || saving}
             entry={entry}
@@ -578,7 +596,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="default"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={disabled || busy || uncertain || saving}
                 onClick={() => {
                   if (
@@ -596,7 +614,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={saving}
                 onClick={discardChoice}
               >
@@ -608,7 +626,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || busy || saving}
               onClick={keepCurrent}
             >

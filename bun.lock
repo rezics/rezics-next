@@ -67,6 +67,9 @@
       "devDependencies": {
         "@base-ui/react": "1.9.0",
         "@fontsource-variable/manrope": "5.3.0",
+        "@rezics/auth-contract": "workspace:*",
+        "@rezics/client": "workspace:*",
+        "@rezics/composition": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/launcher-core": "workspace:*",
         "@rezics/ui": "workspace:*",
@@ -269,6 +272,7 @@
         "@rezics/editor": "workspace:*",
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
+        "@rezics/launcher-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",
@@ -556,6 +560,7 @@
       "dependencies": {
         "@dbos-inc/dbos-sdk": "5.5.3-preview",
         "@elysia/openapi": "2.0.0-rc.1",
+        "@noble/hashes": "2.4.0",
         "@opentelemetry/api": "1.10.0",
         "@opentelemetry/exporter-logs-otlp-proto": "0.301.2",
         "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
@@ -573,6 +578,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
+        "@rezics/launcher-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",

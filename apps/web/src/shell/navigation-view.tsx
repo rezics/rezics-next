@@ -12,6 +12,7 @@ import {
   Library,
   LayoutTemplate,
   Map,
+  MapPinned,
   ReceiptText,
   ShieldCheck,
 } from 'lucide-react';
@@ -64,6 +65,25 @@ export const defaultNavigation = createNavigation([
     icon: LayoutTemplate,
     signedIn: true,
     label: ({ locale }) => m.tpl_gallery_new({}, { locale }),
+  },
+  {
+    id: 'atlas.gallery',
+    kind: 'navigation',
+    group: 'primary',
+    order: 23,
+    href: '/atlases',
+    icon: MapPinned,
+    label: ({ locale }) => m.atlas_gallery_title({}, { locale }),
+  },
+  {
+    id: 'atlas.create',
+    kind: 'creation',
+    group: 'create',
+    order: 23,
+    href: '/atlases/new',
+    signedIn: true,
+    icon: MapPinned,
+    label: ({ locale }) => m.atlas_gallery_new({}, { locale }),
   },
   {
     id: 'semantic.catalogue',
@@ -293,17 +313,20 @@ function NavigationEntry({
 }
 
 export const shellNavigationLinkClass =
-  'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
+  'ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
 
 export function NavigationLink({
   entry,
   locale,
   clientRoute = false,
+  menu = false,
 }: {
   entry: ResolvedNavigationEntry;
   locale: NavigationVisit['locale'];
   clientRoute?: boolean;
+  menu?: boolean;
 }) {
+  const className = menu ? 'ui-menu-row' : shellNavigationLinkClass;
   const Icon = entry.icon;
   const current = entry.current ? 'page' : undefined;
   const content = (
@@ -320,7 +343,7 @@ export function NavigationLink({
         aria-disabled="true"
         aria-current={current}
         title={unavailable}
-        className={`${shellNavigationLinkClass} text-muted-foreground`}
+        className={`${className} text-muted-foreground`}
       >
         {content}
         <span className="sr-only">{`: ${unavailable}`}</span>
@@ -332,7 +355,7 @@ export function NavigationLink({
       href={entry.href}
       path={clientRoute && !/[?#]/.test(entry.path) ? entry.path : undefined}
       aria-current={current}
-      className={shellNavigationLinkClass}
+      className={className}
     >
       {content}
     </ShellPathLink>

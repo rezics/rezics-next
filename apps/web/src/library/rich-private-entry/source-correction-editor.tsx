@@ -618,7 +618,7 @@ export function SourceCorrectionEditor({
         <div className="space-y-2 rounded-md border border-amber-500/50 p-3" role="status">
           <p>{m.library_rich_entry_source_unknown_outcome()}</p>
           {pending ? (
-            <Button type="button" variant="default" disabled={disabled} onClick={onRetry}>
+            <Button className="ui-control" type="button" variant="default" disabled={disabled} onClick={onRetry}>
               {m.library_rich_entry_source_retry_original()}
             </Button>
           ) : null}
@@ -632,11 +632,11 @@ export function SourceCorrectionEditor({
             <CurrentFacts observation={current} />
           </div>
           {current && current.revision !== conflictRevision ? (
-            <Button type="button" variant="default" onClick={onReviewLatest}>
+            <Button className="ui-control" type="button" variant="default" onClick={onReviewLatest}>
               {m.library_rich_entry_review_latest()}
             </Button>
           ) : (
-            <Button type="button" variant="outline" onClick={onRefresh}>
+            <Button className="ui-control" type="button" variant="outline" onClick={onRefresh}>
               {m.library_selection_retry()}
             </Button>
           )}
@@ -648,7 +648,7 @@ export function SourceCorrectionEditor({
           <p>{m.library_rich_entry_source_revision_changed()}</p>
           <CurrentFacts observation={current} />
           {current && basisIsCurrent ? (
-            <Button type="button" variant="default" onClick={onReviewLatest}>
+            <Button className="ui-control" type="button" variant="default" onClick={onReviewLatest}>
               {m.library_rich_entry_review_latest()}
             </Button>
           ) : null}
@@ -724,10 +724,10 @@ export function SourceCorrectionEditor({
       </section>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" variant="default" className="w-full sm:w-auto" disabled={!canSubmit}>
+        <Button type="submit" variant="default" className="ui-control w-full sm:w-auto" disabled={!canSubmit}>
           {m.library_rich_entry_save_source_correction()}
         </Button>
-        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onCancel}>
+        <Button type="button" variant="outline" className="ui-control w-full sm:w-auto" onClick={onCancel}>
           {m.library_rich_entry_cancel()}
         </Button>
       </div>

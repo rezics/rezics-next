@@ -152,7 +152,7 @@ function AcceptedAnswerFeedback({ phase, retry }: { phase: Phase; retry: () => v
       <p role="alert" className="text-sm text-muted-foreground">
         {message()}
       </p>
-      <Button variant="outline" size="sm" onClick={retry}>
+      <Button className="ui-control-sm" variant="outline" size="sm" onClick={retry}>
         {m.thread_answer_refresh()}
       </Button>
     </div>

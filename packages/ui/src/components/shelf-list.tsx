@@ -70,7 +70,7 @@ export function ShelfListRow({
       <Menu
         title={labels.status ?? 'Status'}
         trigger={
-          <Button variant="outline" size="sm" className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere">
+          <Button variant="outline" size="sm" className="ui-control-sm">
             {status}
           </Button>
         }
@@ -91,8 +91,9 @@ export function ShelfListRow({
         <div className="flex shrink-0 items-center gap-3">
           {selectable && (
             <ListRowControl>
-              <Field orientation="horizontal" className="w-auto">
+              <Field orientation="horizontal" className="ui-touch-target w-auto justify-center">
                 <Checkbox
+                  className="max-md:after:-inset-[15px] pointer-coarse:after:-inset-[15px]"
                   aria-label={labels.select}
                   checked={selected}
                   onCheckedChange={(checked) => onSelectedChange?.(checked === true)}
@@ -129,10 +130,11 @@ export function ShelfListRow({
               </div>
             )}
             {stepper != null && (
-              <div data-slot="shelf-list-row-stepper" className="flex shrink-0">
+              <div data-slot="shelf-list-row-stepper" className="flex max-w-full flex-wrap">
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  className="ui-touch-target"
                   aria-label={stepper.decreaseLabel}
                   onClick={() => stepper.onStep(-1)}
                 >
@@ -141,6 +143,7 @@ export function ShelfListRow({
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  className="ui-touch-target"
                   aria-label={stepper.increaseLabel}
                   onClick={() => stepper.onStep(1)}
                 >
@@ -164,7 +167,7 @@ export function ShelfListRow({
           <Menu
             title={labels.menu}
             trigger={
-              <Button variant="ghost" size="icon-sm" aria-label={labels.menu}>
+              <Button variant="ghost" size="icon-sm" className="ui-touch-target" aria-label={labels.menu}>
                 <EllipsisIcon aria-hidden />
               </Button>
             }

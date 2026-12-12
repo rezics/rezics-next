@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
 import type { ValuePage, ValueRead } from '../src/features/catalogue/value-explanation';
@@ -9,14 +10,7 @@ test('selected-value evidence has independent family sections, complete supplied
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const globals = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'IS_REACT_ACT_ENVIRONMENT'];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals) {
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, globals);
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ConnectedStory } = await import('../src/stories/support/connected-story');
@@ -556,9 +550,6 @@ test('selected-value evidence has independent family sections, complete supplied
     focusSentinel.remove();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

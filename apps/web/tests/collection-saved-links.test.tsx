@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext } from 'react';
 import * as start from '../.storybook/react-start';
 import type { FavoriteEntry, FavoriteRead, FavoriteWrite } from '../src/favorites/contract';
@@ -10,9 +9,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 const preview = createContext<object | null>(null);
 mock.module('../src/favorites/menu', () => ({ SavedPagesContext: preview }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/alpha' });
 const restoreGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -60,8 +57,11 @@ const { CollectionSavedLinks } = await import('../src/favorites/collection-links
 
 afterAll(async () => {
   mock.restore();
-  await window.happyDOM.close();
-  restoreGlobals();
+  try {
+    await window.happyDOM.close();
+  } finally {
+    restoreGlobals();
+  }
 });
 
 test('only the active destination gets direct links, cursor reads and removal of its own hidden row', async () => {

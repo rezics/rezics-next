@@ -536,7 +536,7 @@ export function ReferenceRepairVisit({
                   <Input
                     id={id}
                     name={field}
-                    className={`${referenceInput} min-h-11 scroll-mt-24 font-mono`}
+                    className={`${referenceInput} scroll-mt-24 font-mono`}
                     dir="ltr"
                     autoComplete="off"
                     autoCapitalize="none"

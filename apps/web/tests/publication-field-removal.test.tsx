@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import type { PublicationCommand } from '../src/features/catalogue/publication-editor';
@@ -24,9 +24,7 @@ test('publication fact confirmation preserves drafts, property targets and the o
     globals[key] = Reflect.get(window, key);
   for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = Reflect.get(window, key).bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -34,9 +32,8 @@ test('publication fact confirmation preserves drafts, property targets and the o
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
   const { publicationFixture } = await import('../src/kernel/fake/publication-editor');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const fixture = publicationFixture(),
     commands: PublicationCommand[] = [];
   let finish!: (result: CreateResult) => void;
@@ -279,10 +276,7 @@ test('publication fact confirmation preserves drafts, property targets and the o
     await act(async () => root.unmount());
     client.clear();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
   }
 }, 30_000);

@@ -1,3 +1,4 @@
+import { DEVICE_STATUS_PATH } from '@rezics/auth-contract';
 import { ConfigError } from '../commerce/config.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
@@ -10,6 +11,7 @@ type AuthJwksConfig = {
   audience: string;
   jwksUrl: string;
   fetch?: (url: string | URL, init?: RequestInit) => Promise<Response>;
+  deviceStatusFetch?: (request: Request) => Promise<Response>;
 };
 export const MEMBERSHIP_WORK_DEADLINE_MS = 30_000;
 export type MembershipWorkConfig = { routeKey: Buffer; referenceKeys: KeyRing; auth: AuthJwksConfig };
@@ -127,8 +129,8 @@ function requestedHref(url: string | URL | Request): string {
 }
 
 /**
- * Local stacks keep AUTH_JWKS_URL on the issuer origin. Native Auth is only the
- * loopback transport for that exact public document; other URLs are not forwarded.
+ * Local stacks keep AUTH_JWKS_URL on the issuer origin. Route the exact public
+ * document and the separate device status request through narrow loopback ports.
  * A different loopback port is not an allowed JWKS identity.
  */
 export function localJwksTransport(env: Environment, auth: AuthJwksConfig): AuthJwksConfig {
@@ -147,6 +149,11 @@ export function localJwksTransport(env: Environment, auth: AuthJwksConfig): Auth
   const transport = auth.fetch ?? globalThis.fetch;
   return {
     ...auth,
+    async deviceStatusFetch(request) {
+      if (request.url !== auth.issuer + DEVICE_STATUS_PATH || request.method !== 'POST')
+        throw new TypeError('Invalid local device status request');
+      return fetch(new Request(origin + DEVICE_STATUS_PATH, request), { redirect: 'error' });
+    },
     fetch: async (url, init) => {
       if (requestedHref(url) !== auth.jwksUrl)
         throw new TypeError('Local JWKS transport serves only the configured issuer JWKS URL');

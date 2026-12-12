@@ -8,8 +8,8 @@ import type { CopyProfile } from '../copies-profiles';
 import { Button } from '@rezics/ui/shadcn/button';
 import { csrfHeaders } from '../../threads/composer';
 
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const compactWrap = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlWrap = 'ui-control';
+const compactWrap = 'ui-control-sm';
 
 export type ConfiguredCopyOrigin = CopiesOrigin;
 
@@ -101,6 +101,12 @@ export function ConfiguredCopyPanel({
                 {copy.kindLabel ?? copy.kind ?? m.library_other()}
                 {' · '}
                 {copy.statusLabel ?? copy.status}
+                {copy.platformId ? (
+                  <>
+                    {' · '}
+                    <bdi>{copy.platformLabel ?? copy.platformId}</bdi>
+                  </>
+                ) : null}
               </span>
               <Exposure operation="copy.get">
                 <Button

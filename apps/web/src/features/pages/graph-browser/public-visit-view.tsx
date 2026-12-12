@@ -25,7 +25,7 @@ export function GraphPublicVisitNotice({
           <a
             className={cn(
               buttonVariants({ variant: 'outline' }),
-              'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+              'ui-control text-start',
             )}
             href={returnHref}
           >
@@ -34,7 +34,7 @@ export function GraphPublicVisitNotice({
           <a
             className={cn(
               buttonVariants({ variant: 'default' }),
-              'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+              'ui-control text-start',
             )}
             href={graphGlobalVisitHref(path, returnHref)}
           >

@@ -29,7 +29,7 @@ import {
 } from './conversation-page-model';
 
 const controlClass =
-  'h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'ui-control-sm shrink text-left leading-snug';
 
 type ParentNavigation = { exactHref: (parentId: string) => string };
 const ParentNavigationContext = createContext<ParentNavigation | undefined>(undefined);
@@ -266,7 +266,7 @@ export function ConversationBranches({
   const first = readableReplies[0];
   const last = readableReplies.at(-1);
   const jumpClass =
-    'inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
+    'ui-touch-target inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <ParentNavigationContext.Provider value={navigation}>
       <div data-slot="conversation-branches" className="min-w-0">
@@ -354,7 +354,7 @@ export function ConversationBranches({
             aria-label={returnPoint.index === null ? m.thread_find_return() : m.thread_branch_return_navigation()}
             className="sticky top-[var(--shell-header-height,4rem)] z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
           >
-            <Button type="button" variant="outline" className={controlClass} onClick={returnToOrigin}>
+            <Button type="button" variant="outline" size="sm" className={controlClass} onClick={returnToOrigin}>
               {returnPoint.index === null
                 ? m.thread_find_return()
                 : m.thread_branch_return({ position: returnPoint.index + 1 })}

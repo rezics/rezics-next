@@ -196,7 +196,6 @@ async function grow(scale: number, previous: number) {
       [partitionOf(route), f.actor, Buffer.alloc(32), ids],
     );
   }
-  await db.admin.query('VACUUM (ANALYZE)');
 }
 test('native creation, provenance, grant writes and replay stay bounded as unrelated and same partition history grows', async () => {
   const report = await checkGrowth(db, {
@@ -221,9 +220,8 @@ test('manifest changed resources add at most linear native work including initia
     scales: [1, 4, 16],
     bounds: { rows: 'linear', statements: 'linear', blocks: 'linear' },
     repetitions: 3,
-    async grow(_, scale, previous) {
+    async grow(_, _scale, previous) {
       if (previous === 0) await grow(8, 0);
-      await db.admin.query('VACUUM (ANALYZE)');
     },
     async operation(_, scale) {
       await createAndReplay(scale);

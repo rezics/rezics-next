@@ -10,7 +10,12 @@ import {
 } from './work.ts';
 import { readNativePermissionAccount } from './account-authority.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
-import { MAX_CONSENTED_SCOPES, MAX_CONSENTED_SCOPE_OCTETS } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  MAX_CONSENTED_SCOPES,
+  MAX_CONSENTED_SCOPE_OCTETS,
+} from '@rezics/auth-contract';
+import { activeDevice } from './device-status.ts';
 import { identityExpired, type IdentityExpiry } from './identity-expiry.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
@@ -59,6 +64,8 @@ export type AuthenticationConfig = {
   jwksUrl: string;
   /** Public JWKS transport only. No credential, token or private key is passed. */
   fetch?: FetchImplementation;
+  /** Private same-issuer transport for non-redeemable device status proofs. */
+  deviceStatusFetch?: (request: Request) => Promise<Response>;
 };
 
 type Identity = IdentityExpiry & {
@@ -477,6 +484,8 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (protectedHeader.typ !== 'at+jwt' || typeof protectedHeader.kid !== 'string' || !protectedHeader.kid)
         throw invalid();
       claims(payload, config, at, scopeClaimLimit);
+      if (payload.client_id === DEVICE_AUTHORIZATION_CLIENT_ID && !(await activeDevice(config, payload, context)))
+        throw invalid();
       const accountId = payload.sub!;
       // Authentication keeps its single actor point read on the account anchor.
       const observedAt = Date.now();

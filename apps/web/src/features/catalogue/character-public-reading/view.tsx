@@ -22,7 +22,7 @@ const noSubscribe = () => () => {};
 const noBinding = () => undefined;
 const action = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
 );
 
 export type CharacterAssociations = { source: object; viewer: string | null; read?: CharacterConnectionRead };

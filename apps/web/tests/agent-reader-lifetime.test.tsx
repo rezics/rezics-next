@@ -1,40 +1,20 @@
+import { agentReaderSession, alice, bob, requestFor } from './support/agent-reader-session.ts';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import preferenceRecording from '../src/kernel/recorded/settings-preferences.json';
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-};
+const { env, delayNextPreparation, releasePreparation } = agentReaderSession();
 
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
-
-const alice = 'reader-a';
-const bob = 'reader-b';
-const ids = new Map([
-  [alice, 'a'.repeat(43)],
-  [bob, 'b'.repeat(43)],
-]);
-const readers = new Map([...ids].map(([reader, id]) => [id, reader]));
 let sessionReader: string | null = null;
 let bffReader: string | null = null;
 let currentRequest = new Request('https://rezics.test/en/@alice');
-let nextSessionGate: { entered: Deferred<void>; release: Deferred<void> } | undefined;
-let nextPreparationGate: { entered: Deferred<void>; release: Deferred<void> } | undefined;
+let nextSessionGate: { entered: PromiseWithResolvers<void>; release: PromiseWithResolvers<void> } | undefined;
 let failNextAgentAction = false;
 let failNextSessionAction = false;
-let nextAgentActionGate: { entered: Deferred<void>; release: Deferred<unknown> } | undefined;
+let nextAgentActionGate: { entered: PromiseWithResolvers<void>; release: PromiseWithResolvers<unknown> } | undefined;
 
 type PreferenceResult = {
   status: number;
@@ -47,46 +27,9 @@ const nativeReads: Array<{
   accountId: string;
   authorization?: string;
   signal?: AbortSignal;
-  work: Deferred<PreferenceResult>;
+  work: PromiseWithResolvers<PreferenceResult>;
 }> = [];
 const readerEnvelopes: Array<Record<string, unknown>> = [];
-
-function requestFor(reader: string | null, signal?: AbortSignal): Request {
-  const id = reader ? ids.get(reader) : undefined;
-  const init: RequestInit = {};
-  if (id) init.headers = { cookie: `__Host-rezics_session=${id}` };
-  if (signal) init.signal = signal;
-  return new Request('https://rezics.test/en/_server/agent-reader', init);
-}
-
-const env = {
-  AUTH_ISSUER: 'https://auth.test',
-  API_RESOURCE: 'https://api.test',
-  WEBSITE_SCOPES: 'openid',
-  WEBSITE_CLIENT_ID: 'website',
-  WEBSITE_CLIENT_KEY: '{}',
-  SESSIONS: {
-    idFromName: (id: string) => id,
-    get: (id: string) => ({
-      signedIn: async () => {
-        const subject = readers.get(id);
-        return { signedIn: Boolean(subject), ...(subject ? { subject } : {}), csrfToken: null };
-      },
-      credential: async () => {
-        const gate = nextPreparationGate;
-        if (gate) {
-          nextPreparationGate = undefined;
-          gate.entered.resolve(undefined);
-          await gate.release.promise;
-        }
-        const subject = readers.get(id);
-        return subject
-          ? { status: 'active' as const, subject, accessToken: `${subject}-access-token`, csrfToken: null }
-          : { status: 'absent' as const };
-      },
-    }),
-  },
-};
 
 function createServerFn() {
   let validate: ((input: unknown) => unknown) | undefined;
@@ -152,7 +95,7 @@ mock.module('../src/kernel/client', () => ({
     accounts: ({ accountId }: { accountId: string }) => ({
       preferences: {
         get: (options?: { headers?: { authorization?: string }; fetch?: { signal?: AbortSignal } }) => {
-          const work = deferred<PreferenceResult>();
+          const work = Promise.withResolvers<PreferenceResult>();
           nativeReads.push({
             accountId,
             authorization: options?.headers?.authorization,
@@ -169,34 +112,11 @@ mock.module('../src/kernel/client', () => ({
 function installWindow(window: InstanceType<typeof import('happy-dom').Window>) {
   // This DOM has no image decoder. Keep images pending instead of treating its zero natural width as a failure.
   Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
-  const values = {
-    window,
+  return installLayoutGlobals(window, {
     scrollTo: window.scrollTo.bind(window),
-    document: window.document,
-    navigator: window.navigator,
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(values).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(values))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  return () => {
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-  };
+  });
 }
 
 function markCoversWithheld(value: unknown): void {
@@ -371,7 +291,7 @@ test('public account readers retire old admissions across sign-out, replacement,
     JSON.stringify([path.kind, path.kind === 'view' ? path.view : null]);
   const privateKeyForRoute = (route: string) => privateQueries().find((query) => query.queryKey[3] === route)?.queryKey;
 
-  const initialSession = { entered: deferred<void>(), release: deferred<void>() };
+  const initialSession = { entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
   nextSessionGate = initialSession;
   sessionReader = null;
   bffReader = null;
@@ -535,7 +455,7 @@ test('public account readers retire old admissions across sign-out, replacement,
     expectAdmittedReader(secondHost);
 
     const reviewsPath = { kind: 'view' as const, view: 'reviews' };
-    const delayedRemovalAction = { entered: deferred<void>(), release: deferred<unknown>() };
+    const delayedRemovalAction = { entered: Promise.withResolvers<void>(), release: Promise.withResolvers<unknown>() };
     nextAgentActionGate = delayedRemovalAction;
     await act(async () => renderInto(secondRoot, { path: reviewsPath }, true));
     const delayedRemoval = await nextRead(16);
@@ -682,8 +602,7 @@ test('public account readers retire old admissions across sign-out, replacement,
 
     secondRoot = createRoot(secondHost as unknown as HTMLElement);
     secondRootMounted = true;
-    const preparation = { entered: deferred<void>(), release: deferred<void>() };
-    nextPreparationGate = preparation;
+    const preparation = delayNextPreparation();
     const delayedPath = { kind: 'view' as const, view: 'posts' };
     await act(async () => renderInto(secondRoot, { path: delayedPath }, true));
     await preparation.entered.promise;
@@ -714,19 +633,22 @@ test('public account readers retire old admissions across sign-out, replacement,
     expectAdmittedReader();
     expect(nativeReads).toHaveLength(26);
   } finally {
-    await act(async () => {
-      root.unmount();
-      if (secondRootMounted) secondRoot.unmount();
-      nextPreparationGate?.release.resolve(undefined);
-      nextPreparationGate = undefined;
-      failNextAgentAction = false;
-      failNextSessionAction = false;
-      nextAgentActionGate = undefined;
-    });
-    await settle();
-    client.clear();
-    serverClient.clear();
-    restoreGlobals();
+    try {
+      await act(async () => {
+        root.unmount();
+        if (secondRootMounted) secondRoot.unmount();
+        failNextAgentAction = false;
+        failNextSessionAction = false;
+        nextAgentActionGate = undefined;
+      });
+      await settle();
+      client.clear();
+      serverClient.clear();
+    } finally {
+      releasePreparation();
+      restoreGlobals();
+      await window.happyDOM.close();
+    }
   }
 }, 15000);
 
@@ -765,34 +687,3 @@ function PublicReaderConsumer({
     renderJsonLd: false,
   });
 }
-
-/** Both focused files use the same prepared-session/native transport boundary. */
-export const readerTestRuntime = {
-  installWindow,
-  settle,
-  markCoversWithheld,
-  result,
-  nativeReads,
-  delayNextPreparation() {
-    const gate = { entered: deferred<void>(), release: deferred<void>() };
-    nextPreparationGate = gate;
-    return gate;
-  },
-  async readSettings(signal: AbortSignal) {
-    const [{ kernelClient }, { loadSettingsPage }] = await Promise.all([
-      import('../src/kernel/client'),
-      import('../src/settings/preferences'),
-    ]);
-    const request = requestFor(sessionReader, signal);
-    return loadSettingsPage(kernelClient(), request, env, { signal: request.signal });
-  },
-  setReader(reader: string | null) {
-    sessionReader = reader;
-    bffReader = reader;
-  },
-  reset() {
-    nativeReads.length = 0;
-    readerEnvelopes.length = 0;
-    nextPreparationGate = undefined;
-  },
-};

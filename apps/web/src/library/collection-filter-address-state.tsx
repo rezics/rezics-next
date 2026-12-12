@@ -49,7 +49,7 @@ export function CollectionFilterAddressState({
           </ul>
           <div className="flex flex-wrap items-center gap-2">
             <a
-              className={buttonVariants({ variant: 'link', size: 'sm' })}
+              className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })}
               href={collectionFilterAddress(
                 getLocale(),
                 id,
@@ -63,7 +63,7 @@ export function CollectionFilterAddressState({
               {m.collection_filter_address_correct()}
             </a>
             <a
-              className={buttonVariants({ variant: 'link', size: 'sm' })}
+              className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })}
               href={collectionFilterAddress(getLocale(), id, {}, {}, {}, type, context)}
             >
               {m.collection_filter_clear()}
@@ -73,7 +73,7 @@ export function CollectionFilterAddressState({
       ) : null}
       <details>
         <LibraryDisclosureSummary>{m.collection_filter_address_inspect()}</LibraryDisclosureSummary>
-        <a className={buttonVariants({ variant: 'link', size: 'sm' })} href={original}>
+        <a className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })} href={original}>
           {m.collection_filter_address_original()}
         </a>
         <pre className="whitespace-pre-wrap break-all">{search}</pre>

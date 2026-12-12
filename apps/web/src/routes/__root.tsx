@@ -23,12 +23,12 @@ import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '..
 import { pageHead, pageLinks, type PagePaths } from '../shell/head.ts';
 import { validatePublicOrigin } from '../shell/origin.ts';
 import '../styles.css';
-import { Exposure, prepareExposure } from '../kernel/exposure';
+import { Exposure, prepareExposure, useOperation } from '../kernel/exposure';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
 import { m } from '../paraglide/messages.js';
-import { subjectPurchaseRegions } from './-subject-purchase';
+import { ExternalSubjectChannels, subjectPurchaseRegions } from './-subject-purchase';
 import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
 import { LibraryApplicationBoundary } from '../session/library-application';
 import { PageVisitBinding } from '../subject/page-visit-binding';
@@ -128,11 +128,13 @@ ${nativeSearchComposition}`;
 // Consult the existing viewer observation only where the page actually mounts a region.
 // The private region also retains the slot's signed-in session boundary.
 const siteSubjectRegions = {
-  publicRegion: (props) => (
-    <Exposure operation="subject_offers.list">
+  publicRegion: function SiteSubjectOffers(props) {
+    return useOperation('subject_offers.list') ? (
       <subjectPurchaseRegions.publicRegion {...props} />
-    </Exposure>
-  ),
+    ) : (
+      <ExternalSubjectChannels {...props} />
+    );
+  },
   privateRegion: (props) => (
     <Exposure operation="entitlement.list">
       <subjectPurchaseRegions.privateRegion {...props} />
@@ -240,7 +242,7 @@ export function Root({ children }: { children: ReactNode }) {
           className="border-b border-border bg-background p-4 text-foreground"
         >
           <p>{m.shell_client_unavailable({}, options)}</p>
-          <Button type="button" variant="outline" className="mt-2">
+          <Button type="button" variant="outline" className="ui-control mt-2">
             {m.shell_client_reload({}, options)}
           </Button>
         </div>

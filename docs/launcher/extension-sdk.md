@@ -150,6 +150,39 @@ ranges, blocker chains and the impact of changes on other extensions.
    to recover both without reinstalling the loader. Inspect `dependencyPlan` in `list-extensions`
    at each step. For an offline check, use the [two-file fixture](agent-sdk.md#test-a-loader-with-its-game-provider).
 
+## Recognize an edition and suggest saves
+
+Several games install as `Game.exe`. Declare the distinctive files for each edition in `evidence`.
+Launcher checks the executable name and **all** listed files. It walks the named path segments from
+the executable directory without listing other files or reading marker contents. A missing, linked
+or inaccessible marker leaves that contribution inactive. This applies equally to its collection,
+commands, views and dependent loaders. The same name alone still works for a distinctive executable.
+Multiple valid contributions stay visible. Use separate IDs for editions with different loaders.
+
+The [Orchard game](../../examples/launcher/extensions/orchard/manifest.json) and
+[Dawn scenery loader](../../examples/launcher/extensions/orchard-loader/manifest.json) are independent
+portable examples. Try them from the included examples in **Extensions** while offline.
+
+1. Import a disposable local fixture named `Game.exe` with `Data/Orchard.dat`, `Data/Dawn.dat` and
+   a dedicated `Player/Dawn` directory alongside it. Open **Game extensions**. Check the matched files,
+   then [review the proposed save folder](local-game.md#review-a-suggested-save-folder).
+2. Under **Manage mods**, import a flat ZIP with `valley.scene` and `rain.sound`. Check the two
+   [destinations](mod-providers.md#route-one-batch-to-several-folders) before applying.
+3. Import another fixture in a different directory with the same executable name and
+   `Data/Orchard.dat`, this time with `Data/Dusk.dat` and `Player/Dusk`. Only the first installation
+   should offer the Dawn loader. Removing the game provider leaves both installations playable.
+
+`evidence` and `saveDirectories` are optional lists of one to eight distinct relative paths each.
+Use up to six portable segments joined by `/` and up to 180 characters in each path. Each marker
+is a regular file outside Launcher data and the current save folder. Each save suggestion identifies
+a possible directory, with no grant to read or change saves. Only manually imported local games can
+offer these suggestions. Keep save locations separate from markers and loader folders.
+
+For an isolated Host check use the [Orchard fixture](../../examples/launcher/extensions/orchard/fixture.json)
+with `extension-test` or `extension-debug`. The fixture's `game.evidence` creates empty marker files
+in the scratch installation. The Host routes loader fixture files by suffix. Removing a required marker
+should make the loader check fail. Inline MCP fixtures use the same field.
+
 ## Editing with an agent
 
 Use the [agent walkthrough](agent-sdk.md) to scaffold, test and package an extension or run a local MCP server.
@@ -167,7 +200,7 @@ copy the schema beside the manifest and use workspace settings like these.
 Keep schema metadata outside the manifest. The [runtime validator](../../packages/launcher-contract/src/workbench.ts)
 rejects extra fields, repeated IDs across contribution types, oversized UTF-8 documents, invalid UTF-16
 lengths and overlapping state and content suffixes. Run `validate-extension` on the file and exercise
-scripts in the host. The schema checks structure. Command results and loader behavior need real inputs.
+scripts with a local fixture. The schema checks structure. Command results and loader behavior need real inputs.
 
 Use a stable lowercase `publisher.name` ID and an `X.Y.Z` version. Each identifier part starts with a
 letter and contains up to 48 lowercase letters, digits or hyphens. Every contribution has a unique local
@@ -177,13 +210,13 @@ nonempty contribution lists you use, up to 32 items per list.
 | Contribution | Activation and data                                                                                                                                                     |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `libraries`  | Choose `grid`, `list` or `compact`, sort by `name` or `kind`, optionally set `descending` or `groupBy` to group by kind.                                                |
-| `games`      | Match an imported executable filename, ignoring case on Windows. The match supplies a game target. Set `collection: true` to offer a [provider collection](library.md). |
+| `games`      | Match a filename and optional [edition evidence](#recognize-an-edition-and-suggest-saves). Offer save suggestions or a [collection](library.md) with `collection: true`. |
 | `surfaces`   | Compose a supported panel with text, navigation, commands and host controls. See [Compose a panel](#compose-a-panel).                                                   |
 | `views`      | Plain text for `library`, `game` or `overlay`. Library views have no game target. Other views can target one game. Overlay text fits 500 characters, other text 4,096.  |
 | `commands`   | Omit `game` for a library command. Supply a target for an instance command. Return text.                                                                                |
 | `settings`   | A boolean `default` for each setting. Scripts get their own extension's settings by local ID.                                                                           |
 | `resources`  | Declare a Minecraft mod's resource folder with `game: "rezics.minecraft"`, `modId`, `folder` and `format: "zip"`. See [mod resources](minecraft-models.md#contribute-a-data-zip-collection).                |
-| `loaders`    | Target a contributed game on a manually imported local instance. Each loader names one content directory and its file suffixes.                                         |
+| `loaders`    | Target a contributed game on a manually imported local instance. Name a primary directory and optional [additional roots](mod-providers.md#route-one-batch-to-several-folders).                                         |
 
 Views, commands and surfaces can also use `rezics.local`, `rezics.visual-novel` and `rezics.minecraft`. The
 [Minecraft example](../../examples/launcher/extensions/minecraft-info/manifest.json) reads the version
@@ -238,9 +271,24 @@ separated by forward slashes. Declare lowercase dotted file suffixes in `extensi
 
 ## Script contract
 
-Each `script` string is a synchronous JavaScript function expression. The [QuickJS runtime](../../packages/launcher-core/src/extensions/runtime.ts)
-passes JSON values into a fresh context. Scripts have no module loader, Node, filesystem, network,
-process or account APIs. Keep them deterministic. A preview and its application can both call a provider.
+Each `script` string is a synchronous JavaScript function expression. Launcher compiles a manifest's
+scripts in a separate process during review, installation and rollback. Each command or loader call
+starts a new [worker](../../packages/launcher-core/src/extensions/provider-child.ts) with a fresh QuickJS
+context. Scripts have no module loader, Node, filesystem, network, process or account APIs. Keep them
+deterministic. A preview and its application can both call a provider.
+
+The guest gets 12 MiB of memory, a 256 KiB stack and a 100 ms execution deadline, including getters
+and serialization. Input and output each fit in 512 KiB of JSON. The [host](../../packages/launcher-core/src/extensions/runtime.ts)
+allows four workers at a time and stops a worker after two seconds including startup. If the worker
+is missing, stalls or returns a malformed response, the operation fails without running the script
+inside the host. A later request starts fresh. Starting a game interrupts pending loader scripts
+while the host still serializes any file publication already in progress.
+
+The Windows desktop runs the installed `rezics-launcher-host.exe` beside it in worker mode. The
+standalone author kit uses the same executable for its own workers. Worker mode opens no profile.
+Only the host validates results, manages reviews and writes files. See
+[Extension activity](extension-trust.md#extension-activity) for local diagnostics.
+
 A command receives the following data and returns a string up to 16,384 characters.
 
 ```ts

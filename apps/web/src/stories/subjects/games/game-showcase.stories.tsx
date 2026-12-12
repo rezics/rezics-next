@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
+import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
@@ -12,6 +12,7 @@ import {
   gameRelated,
   gameReleases,
   gameSummary,
+  gameSource,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -38,7 +39,7 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'short';
+  entry?: 'work' | 'release' | 'visitor' | 'short';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
@@ -54,7 +55,7 @@ function GameShowcase({
           : game.id;
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
-  const signedIn = state !== 'sparse';
+  const signedIn = state !== 'sparse' && entry !== 'visitor';
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
@@ -97,7 +98,7 @@ function GameShowcase({
   }, []);
 
   const page = (
-    <GameDemoBundlesContext.Provider value={state === 'rich' ? demo : null}>
+    <GameDemoBundlesContext.Provider value={state === 'rich' && signedIn ? demo : null}>
       <PageStory
         key={`${state}:${entry}:${view}:${locale}`}
         visitor={signedIn ? 'Signed In' : 'Signed Out'}
@@ -189,11 +190,14 @@ export const Main: Story = {
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
-    await toggleSubjectDisclosure(toggle, true);
-    await expect(content.getByText(m.disclosure_show_less())).toBeVisible();
+    await userEvent.click(more);
+    const collapse = await content.findByRole('button', { name: m.disclosure_show_less() });
+    await expect(collapse).toBeVisible();
+    await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
-    await toggleSubjectDisclosure(toggle, false);
+    await userEvent.click(collapse);
+    await expect(toggle).toHaveFocus();
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
@@ -284,6 +288,57 @@ export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
+export const DownloadRelease: Story = {
+  name: 'Signed-out work to release downloads',
+  args: { entry: 'visitor' },
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const id = gameReleases[0]!.id;
+    const address = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale);
+    const card = () => canvasElement.querySelector<HTMLAnchorElement>('[data-slot="game-edition-preview"] a');
+    await waitFor(() => expect(card()).toHaveAttribute('href', address.href), { timeout: 15_000 });
+    await userEvent.click(card()!);
+    const downloads = await within(canvasElement).findAllByRole(
+      'link',
+      { name: /files\.north-quay\.example/ },
+      { timeout: 15_000 },
+    );
+    await expect(downloads).toHaveLength(2);
+    const link = downloads[0]!;
+    await expect(link).toHaveTextContent('files.north-quay.example/harbour/pc/1.0');
+    await expect(downloads[1]).toHaveTextContent('HarbourLightsStandaloneWindowsOfflineEdition.zip');
+    for (const item of downloads) await expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
+    await expect(link).toHaveAttribute('href', 'https://files.north-quay.example/harbour/pc/1.0');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveTextContent(m.game_reader_external_download());
+    await expect(link.closest('[data-slot="game-external-links"]')).toHaveTextContent('1.0');
+  },
+};
+export const StoreRelease: Story = {
+  name: 'Buy from the exact game release',
+  args: { entry: 'visitor' },
+  play: async ({ canvasElement }) => {
+    const release = gameReleases[1]!.id;
+    const address = subjectHref({ id: release, label: gameSummary(release, getLocale()).label.value }, getLocale());
+    const card = await waitFor(() => {
+      const link = canvasElement.querySelector<HTMLAnchorElement>(`[data-slot="game-edition-preview"] a[href="${address.href}"]`);
+      if (!link) throw new Error('Waiting for the card release');
+      return link;
+    }, { timeout: 15_000 });
+    await userEvent.click(card);
+    const buy = await within(canvasElement).findByRole('button', { name: m.offer_buy() }, { timeout: 15_000 });
+    await expect(canvasElement.querySelector('a[href^="https://store.north-quay.example/"]')).toBeNull();
+    await userEvent.click(buy);
+    const chooser = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const store = chooser.getByRole('link', { name: /store\.north-quay\.example/ });
+    await expect(store).toHaveTextContent(m.game_reader_external_store());
+    await expect(store).toHaveAttribute('target', '_blank');
+    await expect(store).toHaveAttribute('href', 'https://store.north-quay.example/harbour/card');
+    const source = chooser.getAllByRole('link').find((item) => item.getAttribute('href') === gameSource);
+    await expect(source).toHaveTextContent(m.subject_source());
+  },
+};
+
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {

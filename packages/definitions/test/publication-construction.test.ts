@@ -104,9 +104,9 @@ test('ordinary native outcomes retain catalogue, one-level facets and cheap limi
   expect(validateRelease(release)).toEqual([{ pointer: '/types/grow:Root/properties', code: 'limit' }]);
 });
 
-test('current construction admits 17 facets while historical construction snapshots retain 16', () => {
-  expect(RELEASE_LIMITS.facetsPerType).toBe(17);
-  expect(bundledRelease.types['schema:VideoGame']?.facets).toHaveLength(17);
+test('current construction admits 18 facets while historical construction snapshots retain 16', () => {
+  expect(RELEASE_LIMITS.facetsPerType).toBe(18);
+  expect(bundledRelease.types['schema:VideoGame']?.facets).toHaveLength(18);
 
   const historical = historicalBundle as Release;
   expect(Object.values(historical.types).every(({ facets }) => facets.length <= 16)).toBe(true);

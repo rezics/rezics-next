@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
@@ -117,12 +117,15 @@ export function BookOverviewLead({
         )}
       >
         {identity}
+        {menu && (
+          <div
+            data-slot="book-more-actions"
+            className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+          >
+            {menu}
+          </div>
+        )}
       </div>
-      {menu && (
-        <div data-slot="book-more-actions" className="absolute end-0 top-0">
-          {menu}
-        </div>
-      )}
       <div
         data-slot="book-cover-rail"
         className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"
@@ -147,17 +150,9 @@ export function BookOverviewLead({
   );
 }
 
-export function BookDetailsDisclosure({
-  locale,
-  href,
-  children,
-}: {
-  locale: string;
-  href: string | undefined;
-  children?: ReactNode;
-}) {
+export function BookDetailsDisclosure({ locale, children }: { locale: string; children?: ReactNode }) {
   const facts = useContext(OverviewContext)?.about?.facts;
-  if (!href && !facts && !children) return null;
+  if (!facts && !children) return null;
   const options = { locale: locale as never };
   return (
     <details data-slot="book-details-disclosure" className="group/book-details min-w-0">
@@ -172,15 +167,6 @@ export function BookDetailsDisclosure({
       <div className="hidden min-w-0 space-y-5 pt-2 pb-1 group-open/book-details:block">
         {facts}
         {children}
-        {href && (
-          <a
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            href={href}
-          >
-            {m.subject_details({}, options)}
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
-        )}
       </div>
     </details>
   );

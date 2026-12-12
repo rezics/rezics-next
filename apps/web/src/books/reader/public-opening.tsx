@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { renderBookAtlas } from './atlas';
 import { DocumentBody } from '../../document-body';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../../paraglide/runtime.js';
@@ -72,13 +73,14 @@ function OpeningRead({
         </p>
         {replaced ? (
           <a
-            className="inline-flex min-h-11 items-center underline"
+            className="ui-control inline-flex items-center underline"
             href={hostedBookHref(catalogueId, locale, { view: 'opening' })}
           >
             {m.arc_opening_latest({}, options)}
           </a>
         ) : (
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             onClick={() => {
@@ -122,6 +124,7 @@ function OpeningRead({
       </header>
       <DocumentBody
         document={opening.body}
+        renderExtension={renderBookAtlas}
         locale={locale}
         visitKey={opening.revisionId}
         renderImage={(occurrence) => (
@@ -189,7 +192,7 @@ export function PublicBookOpening({
     (browser.state === 'signed-in' && !!subject && browser.subject === subject);
   if (!isCurrent()) return null;
   const fromBook = ready && !restore && !expectedRevisionId && origin?.generation === generation ? origin : undefined;
-  const backClass = 'inline-flex min-h-11 w-fit items-center gap-2 text-sm text-muted-foreground hover:underline';
+  const backClass = 'ui-control inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:underline';
   return (
     <section className="mx-auto grid max-w-3xl gap-5 px-4 py-8" lang={locale} data-slot="hosted-book-opening">
       <div className="flex flex-wrap items-center gap-x-5">
@@ -215,6 +218,7 @@ export function PublicBookOpening({
         <div className="grid justify-items-start gap-3">
           <p role="alert">{m.book_reader_unavailable({}, { locale })}</p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             onClick={() => {
