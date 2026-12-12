@@ -90,7 +90,7 @@ export type CheckpointView =
       revision: string;
       address: CheckpointAddress;
       resume:
-        | ({ availability: 'available'; title: string } & ReturnType<typeof nativeBodySource>)
+        | ({ availability: 'available'; title: string; canonicalLanguage?: string } & ReturnType<typeof nativeBodySource>)
         | { availability: 'unavailable'; publicContentsHref?: string };
     };
 export const checkpointCommandSchema = v.variant('kind', [
@@ -141,7 +141,15 @@ export async function readHostedCheckpoint(
       address,
       resume:
         metadata.availability === 'available'
-          ? { availability: 'available', title: metadata.title, ...nativeBodySource(metadata.target) }
+          ? {
+              availability: 'available',
+              title: metadata.title,
+              ...nativeBodySource(metadata.target),
+              // Content resolves an omitted selector to the release's canonical body. Keep the saved address intact.
+              ...(address.bodyLanguage === undefined && metadata.bodyLanguage !== undefined
+                ? { canonicalLanguage: metadata.bodyLanguage }
+                : {}),
+            }
           : { availability: 'unavailable' },
     },
   };

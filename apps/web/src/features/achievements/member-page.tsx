@@ -1,11 +1,13 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Award, LockKeyhole, CircleDashed } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { AchievementDate, AchievementWindow } from './achievement-date';
 import type { AchievementMemberRow, AchievementVisibility } from './contracts';
 import { AchievementEvidenceList } from './notice-proof';
@@ -17,20 +19,49 @@ export type AchievementsPageProps = Readonly<{
   navigation?: ReactNode;
 }>;
 
+type Display = Pick<AchievementVisibility, 'profile' | 'inbox'>;
+type Filter = 'all' | 'earned' | 'editable' | 'corrections';
+type TrackDraft = (identity: string, pending: boolean) => void;
+
+function identity(row: AchievementMemberRow) {
+  return `${row.key}:${row.version}`;
+}
+
+function editable(row: AchievementMemberRow) {
+  return row.state === 'earned' && !row.hidden && (row.canShowProfile || row.canShowInbox);
+}
+
+function audience(row: AchievementMemberRow, choices: Display) {
+  const places = [
+    row.canShowProfile && choices.profile && m.settings_profile_heading(),
+    row.canShowInbox && choices.inbox && m.nav_inbox(),
+  ].filter(Boolean);
+  return row.hidden || !places.length ? m.settings_privacy_private() : places.join(' · ');
+}
+
 function DisplaySettings({
   row,
+  titleId,
   onSave,
+  trackDraft,
 }: {
   row: AchievementMemberRow;
+  titleId: string;
   onSave: AchievementsPageProps['onSetVisibility'];
+  trackDraft: TrackDraft;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState<Pick<AchievementVisibility, 'profile' | 'inbox'> | null>(null);
+  const [draft, setDraft] = useState<Display | null>(null);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const profile = row.canShowProfile && (draft ?? row).profile;
   const inbox = row.canShowInbox && (draft ?? row).inbox;
-  if (row.hidden || (!row.canShowProfile && !row.canShowInbox)) return null;
-  const changed = profile !== row.profile || inbox !== row.inbox;
+  const changed = (row.canShowProfile && profile !== row.profile) || (row.canShowInbox && inbox !== row.inbox);
+  const key = identity(row);
+  useEffect(() => {
+    if (!changed) return;
+    trackDraft(key, true);
+    return () => trackDraft(key, false);
+  }, [changed, key, trackDraft]);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -46,9 +77,17 @@ function DisplaySettings({
   }
 
   return (
-    <details>
-      <NativeDisclosureSummary className="min-h-11 w-fit content-center rounded-md text-sm font-medium text-primary outline-offset-4">
-        Display settings
+    <details data-award-display="">
+      <NativeDisclosureSummary
+        aria-describedby={titleId}
+        className="min-h-11 w-fit max-w-full cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
+      >
+        <span>{m.rwearned_settings()}</span>
+        {changed && (
+          <span className="ms-2 text-sm text-foreground">
+            {m.rwearned_draft({ audience: audience(row, { profile, inbox }) })}
+          </span>
+        )}
       </NativeDisclosureSummary>
       <form className="pb-3" onSubmit={save}>
         <fieldset className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1" disabled={status === 'saving'}>
@@ -64,7 +103,7 @@ function DisplaySettings({
                 }}
               />
               <label className="flex min-h-11 items-center text-sm" htmlFor={`${id}-profile`}>
-                Show on my profile
+                {m.rwearned_profile()}
               </label>
             </div>
           )}
@@ -79,24 +118,24 @@ function DisplaySettings({
                 }}
               />
               <label className="flex min-h-11 items-center text-sm" htmlFor={`${id}-inbox`}>
-                Show in my inbox
+                {m.rwearned_inbox()}
               </label>
             </div>
           )}
           <div className="flex basis-full flex-wrap gap-2">
             <Button
-              className="min-h-11 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
               disabled={status === 'saving' || !changed}
               type="submit"
               variant="outline"
             >
-              {status === 'saving' ? 'Saving…' : 'Save display settings'}
+              {status === 'saving' ? m.settings_saving() : m.rwearned_save()}
             </Button>
             {changed && (
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                 disabled={status === 'saving'}
                 onClick={() => {
                   setDraft(null);
@@ -109,12 +148,12 @@ function DisplaySettings({
           </div>
           {status === 'saved' && (
             <p className="text-sm text-muted-foreground" role="status">
-              Display settings saved.
+              {m.rwearned_saved()}
             </p>
           )}
           {status === 'failed' && (
             <p className="text-sm text-destructive" role="alert">
-              Couldn’t save display settings. Try again.
+              {m.rwearned_failed()}
             </p>
           )}
         </fieldset>
@@ -126,28 +165,35 @@ function DisplaySettings({
 function AchievementRow({
   row,
   onSetVisibility,
+  visible,
+  trackDraft,
+  returnToSearch,
 }: {
   row: AchievementMemberRow;
   onSetVisibility: AchievementsPageProps['onSetVisibility'];
+  visible: boolean;
+  trackDraft: TrackDraft;
+  returnToSearch: () => void;
 }) {
+  const titleId = useId();
   const Icon = row.hidden ? LockKeyhole : row.state === 'in-progress' ? CircleDashed : Award;
-  const audience = [
-    row.canShowProfile && row.profile && m.settings_profile_heading(),
-    row.canShowInbox && row.inbox && m.nav_inbox(),
-  ].filter(Boolean);
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-5 sm:gap-4">
+    <li
+      aria-labelledby={titleId}
+      hidden={!visible}
+      className={visible ? 'grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-5 sm:gap-4' : 'hidden'}
+    >
       <Icon
         aria-hidden="true"
         className={row.state === 'earned' ? 'mt-1 size-5 text-primary' : 'mt-1 size-5 text-muted-foreground'}
       />
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="min-w-0 text-lg font-semibold leading-snug wrap-anywhere">{row.title}</h2>
+          <h2 id={titleId} className="min-w-0 text-lg font-semibold leading-snug wrap-anywhere">{row.title}</h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            {row.state === 'earned' && <span className="font-medium text-primary">Earned</span>}
-            {row.state === 'revoked' && <Badge variant="destructive">Revoked</Badge>}
-            {row.hidden && <Badge variant="outline">Hidden</Badge>}
+            {row.state === 'earned' && <span className="font-medium text-primary">{m.rwearned_earned()}</span>}
+            {row.state === 'revoked' && <Badge variant="destructive">{m.rwearned_revoked()}</Badge>}
+            {row.hidden && <Badge variant="outline">{m.rwearned_hidden()}</Badge>}
           </div>
         </div>
         <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground wrap-anywhere">
@@ -162,37 +208,45 @@ function AchievementRow({
           <>
             <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span>
-                {row.state === 'revoked' && 'Earned '}
+                {row.state === 'revoked' && `${m.rwearned_earned()} `}
                 <AchievementDate value={row.earnedAt} />
               </span>
-              <span>Version {row.version}</span>
+              <span>{m.rwearned_version({ version: row.version })}</span>
               {row.state === 'earned' && (
-                <span>{row.hidden || !audience.length ? m.settings_privacy_private() : audience.join(' · ')}</span>
+                <span>{m.rwearned_current({ audience: audience(row, row) })}</span>
               )}
             </p>
-            {row.state === 'earned' && (
+            {editable(row) && (
               <DisplaySettings
                 key={String(row.canShowProfile) + String(row.canShowInbox)}
                 row={row}
+                titleId={titleId}
                 onSave={onSetVisibility}
+                trackDraft={trackDraft}
               />
             )}
-            <details>
-              <NativeDisclosureSummary className="min-h-11 w-fit content-center rounded-md text-sm font-medium text-primary outline-offset-4">
-                Evidence and history
+            <details data-award-history="">
+              <NativeDisclosureSummary
+                aria-describedby={titleId}
+                className="min-h-11 w-fit max-w-full cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
+              >
+                <span>{m.rwearned_history()}</span>
+                {row.corrections.length > 0 && (
+                  <Badge className="ms-2" variant="outline">
+                    {m.rwearned_corrections()}
+                  </Badge>
+                )}
               </NativeDisclosureSummary>
               <div className="grid gap-4 pb-1 text-sm">
-                <div>
-                  <h3 className="mb-1 font-medium">Qualifying contributions</h3>
-                  <AchievementEvidenceList evidence={row.evidence} />
-                </div>
                 {row.corrections.length > 0 && (
                   <div>
-                    <h3 className="mb-1 font-medium">Corrections</h3>
+                    <h3 className="mb-1 font-medium">{m.rwearned_corrections()}</h3>
                     <ol className="grid gap-2">
                       {row.corrections.map(({ status, reason, occurredAt }, index) => (
                         <li key={`${occurredAt}:${index}`}>
-                          <span className="font-medium">{status === 'revoked' ? 'Revoked' : 'Restored'}</span>
+                          <span className="font-medium">
+                            {status === 'revoked' ? m.rwearned_revoked() : m.rwearned_restored()}
+                          </span>
                           {' · '}
                           <AchievementDate value={occurredAt} />
                           <p className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>
@@ -201,6 +255,18 @@ function AchievementRow({
                     </ol>
                   </div>
                 )}
+                <div>
+                  <h3 className="mb-1 font-medium">{m.rwearned_contributions()}</h3>
+                  <AchievementEvidenceList evidence={row.evidence} />
+                </div>
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto min-h-11 max-w-full justify-self-start px-0 whitespace-normal"
+                  onClick={returnToSearch}
+                >
+                  {m.rwearned_back()}
+                </Button>
               </div>
             </details>
           </>
@@ -212,20 +278,152 @@ function AchievementRow({
 
 export function AchievementsPage({ rows, onSetVisibility, navigation }: AchievementsPageProps) {
   const headingId = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [drafts, setDrafts] = useState<ReadonlySet<string>>(() => new Set());
+  const [history, setHistory] = useState<string | null>(null);
+  const [jump, setJump] = useState<{ key: string; section: 'display' | 'history' } | null>(null);
+  const [firstKey, setFirstKey] = useState(rows[0]?.key);
+  // A new native window has its own search. A refresh of this window keeps its controls.
+  if (firstKey !== rows[0]?.key) {
+    setFirstKey(rows[0]?.key);
+    setFilter('all');
+    setQuery('');
+    setHistory(null);
+  }
+  const trackDraft = useCallback<TrackDraft>((key, pending) => {
+    setDrafts((current) => {
+      const next = new Set(current);
+      if (pending) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const normalize = (text: string) => text.normalize('NFC').toLocaleLowerCase(getLocale());
+  const term = normalize(query.trim());
+  const matches = (row: AchievementMemberRow) =>
+    (!term || normalize(row.title).includes(term)) &&
+    (filter === 'all' ||
+      (filter === 'earned' && row.state === 'earned') ||
+      (filter === 'editable' && editable(row)) ||
+      (filter === 'corrections' && row.state !== 'in-progress' && row.corrections.length > 0));
+  const filters: [Filter, string][] = [
+    ['all', m.rwearned_all()],
+    ['earned', m.rwearned_earned()],
+    ['corrections', m.rwearned_corrections()],
+  ];
+  if (rows.some(editable)) filters.push(['editable', m.rwearned_editable()]);
+  else if (filter === 'editable') setFilter('all');
+  const clear = () => {
+    setQuery('');
+    setFilter('all');
+    search.current?.focus();
+  };
+  const resume = (row: AchievementMemberRow, section: 'display' | 'history') => (
+    <Button
+      key={section + identity(row)}
+      type="button"
+      variant="link"
+      className="h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere sm:min-h-9"
+      onClick={() => {
+        if (!matches(row)) {
+          setQuery('');
+          setFilter('all');
+        }
+        setJump({ key: identity(row), section });
+      }}
+    >
+      {section === 'display'
+        ? m.rwearned_resume({ title: row.title })
+        : row.hidden
+          ? m.rwearned_history()
+          : m.rwearned_return({ title: row.title })}
+    </Button>
+  );
+  useLayoutEffect(() => {
+    if (!jump) return;
+    const index = rows.findIndex((row) => identity(row) === jump.key);
+    const details = list.current?.children[index]?.querySelector<HTMLDetailsElement>(`[data-award-${jump.section}]`);
+    if (details) {
+      details.open = true;
+      details.querySelector('summary')?.focus();
+    } else search.current?.focus();
+    setJump(null);
+  }, [jump, rows]);
+  const previous = rows.find((row) => row.state !== 'in-progress' && identity(row) === history);
+  const pending = rows.filter((row) => editable(row) && drafts.has(identity(row)));
+  const hasResults = rows.some(matches);
   return (
     <section aria-labelledby={headingId} className="mx-auto w-full min-w-0 max-w-3xl pb-8 wrap-anywhere">
       <PageHeading id={headingId} tabIndex={-1}>
-        Achievements
+        {m.rwearned_title()}
       </PageHeading>
       {rows.length ? (
-        <ul className="mt-5 divide-y divide-border border-y border-border">
-          {rows.map((row) => (
-            <AchievementRow key={`${row.key}:${row.version}`} row={row} onSetVisibility={onSetVisibility} />
-          ))}
-        </ul>
+        <>
+          <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+            <Input
+              ref={search}
+              type="search"
+              autoComplete="off"
+              aria-label={m.rwearned_search()}
+              placeholder={m.rwearned_search()}
+              className="min-h-11 min-w-0 flex-1 basis-64 sm:min-h-9"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+            />
+            <div className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={m.rwearned_title()}>
+              {filters.map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  variant={filter === value ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={filter === value}
+                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {previous && resume(previous, 'history')}
+          {pending.length > 0 && (
+            <div className="grid max-h-40 min-w-0 justify-items-start overflow-y-auto">
+              {pending.map((row) => resume(row, 'display'))}
+            </div>
+          )}
+          {!hasResults && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.rwearned_no_match()}
+              </p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={clear}>
+                {m.rw_personal_clear()}
+              </Button>
+            </div>
+          )}
+          <ul ref={list} className="mt-3 divide-y divide-border border-y border-border" hidden={!hasResults}>
+            {rows.map((row) => (
+              <AchievementRow
+                key={identity(row)}
+                row={row}
+                visible={matches(row)}
+                trackDraft={trackDraft}
+                onSetVisibility={onSetVisibility}
+                returnToSearch={() => {
+                  setHistory(identity(row));
+                  search.current?.focus();
+                }}
+              />
+            ))}
+          </ul>
+        </>
       ) : (
         <p role="status" className="mt-5 border-t py-6 text-sm text-muted-foreground">
-          You have no achievements to view yet.
+          {m.rwearned_empty()}
         </p>
       )}
       {navigation}

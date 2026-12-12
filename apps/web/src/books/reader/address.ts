@@ -37,9 +37,12 @@ const searchSchema = v.pipe(
     (input) =>
       typeof input === 'object' &&
       input !== null &&
-      (!('view' in input) || input.view !== 'opening' || Object.keys(input).length === 1),
+      ('view' in input && input.view === 'opening'
+        ? Object.keys(input).every((key) => key === 'view' || key === 'openingRevision')
+        : !('openingRevision' in input)),
   ),
   v.object({
+    openingRevision: v.optional(hostedId),
     release: v.optional(hostedId),
     bodyLanguage: v.optional(language),
     bodyPost: v.optional(hostedId),
@@ -92,6 +95,10 @@ export const hostedBookVisitSchema = v.pipe(
     search: searchSchema,
   }),
   v.check(({ catalogueId, search }) => search.bodyDocument !== catalogueId),
+  v.check(
+    ({ catalogueId, search }) =>
+      !search.openingRevision || catalogueId.slice(24, 28) === search.openingRevision.slice(24, 28),
+  ),
 );
 export type HostedBookVisitInput = v.InferOutput<typeof hostedBookVisitSchema>;
 

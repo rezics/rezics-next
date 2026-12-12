@@ -313,8 +313,9 @@ function DecisionFreshRecovery({
   return <DecisionReadStatus state={state} onRetry={() => void retry()} />;
 }
 
-function ownPostAppeal(decision: DecisionPage['decision']) {
-  if (decision.targetKind !== 'post' || !decision.viewer?.affectedAuthor || !decision.appeal) return null;
+function trackedAuthorAppeal(decision: DecisionPage['decision']) {
+  if (decision.targetKind !== 'post' && decision.targetKind !== 'manuscript') return null;
+  if (!decision.viewer?.affectedAuthor || !decision.appeal) return null;
   const { id, outcome } = decision.appeal;
   return { id, outcome };
 }
@@ -337,7 +338,7 @@ function DecisionVisit({
   replace?: (state?: DecisionReadState) => void;
 }) {
   const [current, setCurrent] = useState<DecisionPage | null>(page);
-  const [confirmedAppeal, setConfirmedAppeal] = useState(() => ownPostAppeal(page.decision));
+  const [confirmedAppeal, setConfirmedAppeal] = useState(() => trackedAuthorAppeal(page.decision));
   const [readState, setReadState] = useState<DecisionReadState>('unavailable');
   const [composition] = useState(createDecisionAppealIntent);
   const [, redraw] = useState(0);
@@ -441,8 +442,8 @@ function DecisionVisit({
   const displayed = current ?? page;
   const { decision } = displayed;
   const appeal = decision.appeal;
-  const reviewOutcome =
-    appeal?.outcome ?? (confirmedAppeal && confirmedAppeal.id === appeal?.id ? confirmedAppeal.outcome : null);
+  const trackedAppeal = confirmedAppeal?.id === appeal?.id ? confirmedAppeal : null;
+  const reviewOutcome = appeal?.outcome ?? trackedAppeal?.outcome ?? null;
   // A status-only receipt can settle the outcome, never the review text or target visibility.
   const needsDecisionRead = !!reviewOutcome && !appeal?.outcome;
   const manuscript = decision.targetKind === 'manuscript';
@@ -529,7 +530,7 @@ function DecisionVisit({
 
   function matchesAppeal(next: DecisionPage['decision']) {
     if (!confirmedAppeal) return true;
-    const receipt = ownPostAppeal(next);
+    const receipt = trackedAuthorAppeal(next);
     return (
       receipt !== null &&
       receipt.id === confirmedAppeal.id &&
@@ -538,7 +539,7 @@ function DecisionVisit({
   }
 
   function admit(next: DecisionPage) {
-    if (!confirmedAppeal?.outcome) setConfirmedAppeal(ownPostAppeal(next.decision));
+    if (!confirmedAppeal?.outcome) setConfirmedAppeal(trackedAuthorAppeal(next.decision));
     setCurrent(next);
     adopt?.(next);
   }
@@ -836,10 +837,10 @@ function DecisionVisit({
                   selection={{ id: appeal.id, decisionId: decision.id }}
                   readerOrigin={displayed.readerOrigin}
                   isCurrent={() => active() && statusVersion === lifetime.current.statusVersion}
-                  knownOutcome={decision.targetKind === 'post' ? reviewOutcome : null}
+                  knownOutcome={trackedAppeal ? reviewOutcome : null}
                   onResolved={(outcome) => {
-                    if (decision.targetKind !== 'post' || reviewOutcome) return;
-                    setConfirmedAppeal({ id: appeal.id, outcome });
+                    if (!trackedAppeal || reviewOutcome) return;
+                    setConfirmedAppeal({ id: trackedAppeal.id, outcome });
                     setReadback(null);
                   }}
                 />

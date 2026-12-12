@@ -6,7 +6,7 @@ import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { ManuscriptList } from './manuscript-editor-history';
+import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
@@ -123,20 +123,19 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
   const [current] = useState(() => manuscriptReaderCurrent(binding));
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
-  const [listing, setListing] = useState(false);
+  const [listing, setListing] = useState<{ returnTo?: ChapterReturn }>();
   const [selection, setSelection] = useState<ManuscriptSelection>();
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
-  const listButton = useRef<HTMLButtonElement>(null);
   const returning = useRef<ManuscriptSelection['kind'] | null>(null);
   const alive = useSyncExternalStore(source.subscribe, current, current);
   useLayoutEffect(() => {
     if (!selection && returning.current) {
-      const trigger = listing ? listButton : returning.current === 'opening' ? opening : start;
+      const trigger = returning.current === 'opening' ? opening : start;
       returning.current = null;
       trigger.current?.focus();
     }
-  }, [selection, listing]);
+  }, [selection]);
   if (!alive || ended || source !== props.source || binding.csrfToken !== props.csrfToken)
     return <ManuscriptEnded locale={locale} />;
   const active = point?.selection ?? selection;
@@ -151,9 +150,13 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
           current={point?.current ?? current}
           onBack={
             point?.back ??
-            (() => {
+            ((refresh: boolean, revisionId?: string) => {
               if (!current()) return;
-              returning.current = active.kind;
+              const row = listing?.returnTo;
+              if (!row) returning.current = active.kind;
+              // Chapter drafts are ordered by last update. A new head can precede the old page.
+              else if (refresh || (revisionId && revisionId !== row.revisionId))
+                setListing({ returnTo: { ...row, cursor: null } });
               setSelection(undefined);
             })
           }
@@ -167,7 +170,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               type="button"
               ref={start}
               onClick={() => {
-                setListing(false);
+                setListing(undefined);
                 setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId });
               }}
             >
@@ -176,9 +179,8 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
             <Button
               type="button"
               variant="outline"
-              ref={listButton}
-              aria-expanded={listing}
-              onClick={() => setListing(!listing)}
+              aria-expanded={Boolean(listing)}
+              onClick={() => setListing(listing ? undefined : {})}
             >
               {copy.chapters}
             </Button>
@@ -187,7 +189,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               variant="outline"
               ref={opening}
               onClick={() => {
-                setListing(false);
+                setListing(undefined);
                 setSelection({ kind: 'opening', catalogueId: owner.item.catalogueId });
               }}
             >
@@ -201,8 +203,11 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               binding={binding}
               current={current}
               denied={denied}
-              open={(documentId) => {
-                if (current()) setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId, documentId });
+              returnTo={listing.returnTo}
+              open={(row) => {
+                if (!current()) return;
+                setListing({ returnTo: row });
+                setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId, documentId: row.documentId });
               }}
             />
           ) : null}

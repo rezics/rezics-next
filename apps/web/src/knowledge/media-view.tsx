@@ -3,7 +3,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
-import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
+import { parseKnowledgeMediaSource, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { m } from '../paraglide/messages.js';
 import { readerSessionSource } from '../reader/lifetime';
 import type { DocumentImagePresentation } from '../threads/document-media';
@@ -21,11 +21,22 @@ export function useKnowledgeImagePresentations(
   const client = useContext(QueryClientContext),
     sessionSource = readerSessionSource(client);
   const revision = useSyncExternalStore(sessionSource.subscribe, sessionSource.snapshot, sessionSource.serverSnapshot);
-  const index = useMemo(() => knowledgeImageSources(body), [body]);
+  const publicView = own?.representation === 'public';
+  const index = useMemo(() => {
+    const indexed = knowledgeImageSources(body);
+    if (!publicView) return indexed;
+    // A public document must render identically for its author and an anonymous reader.
+    return {
+      ...indexed,
+      sources: indexed.sources.filter(
+        (source) => parseKnowledgeMediaSource(source)?.selection?.representation === 'public',
+      ),
+    };
+  }, [body, publicView]);
   const sourcesKey = JSON.stringify([...index.sources].sort()),
     selectionKey = JSON.stringify(own);
   const session = sessionSource.read();
-  const viewer = session?.state === 'signed-in' ? (session.subject ?? null) : null;
+  const viewer = !publicView && session?.state === 'signed-in' ? (session.subject ?? null) : null;
   const owner = useMemo(() => ({}), [client, sourcesKey, selectionKey, viewer, revision, locale]);
   const [result, setResult] = useState<{
     owner: object;
@@ -165,7 +176,7 @@ export function useKnowledgeImageRenderer(
           own={own}
           alt={alt}
           locale={locale}
-          ownedOriginal={!image ? (ownedOriginal?.(mediaId) ?? null) : null}
+          ownedOriginal={!image && own?.representation !== 'public' ? (ownedOriginal?.(mediaId) ?? null) : null}
         />
       );
     },

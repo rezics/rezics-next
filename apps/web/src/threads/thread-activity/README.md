@@ -29,6 +29,11 @@ transport, activity producer and browser observation owner.
 The activity row wraps on small screens, uses a native keyboard button for retry, labels lower bounds in the active
 locale and renders the absolute native timestamp in UTC. Existing Board activity messages cover these same meanings.
 
+Keep one polite status region for the count and contribution time, refresh progress and unavailable state.
+While the reader refreshes, replace the previous facts with progress text. Keep the busy state on the button so
+it does not defer that announcement. For lower bounds, expose the localized “at least” sentence to assistive
+technology and keep the compact plus sign visual only. A changed total cannot identify new or unread replies.
+
 Work stays bounded to one selected native thread and its one confirmation. It adds no per-reply activity work, census,
 aggregate, polling or new command authority. Original reading-page source/place/actor checks and reply bounds remain.
 

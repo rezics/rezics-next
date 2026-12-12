@@ -25,7 +25,7 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 
 ## apps/web/src/routes/check-in.tsx
 
-The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
+The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-realm-check-in)
 owns attendance, XP grants and correction disclosure. The routed synthetic stories share the same IDs at
 `desktop1280` and `phone390`. The published catalogue at `6ddf311b184c` indexed every ID below.
 Browser acceptance is pending.
@@ -39,6 +39,11 @@ Browser acceptance is pending.
 | Attendance and history denied | Signed-in viewer denied in both scopes | apps/web/src/stories/account/check-in/check-in.stories.tsx#Denied | `pages-account-check-in--denied` |
 | Space attendance available with its XP gate closed | Member with Global XP grant only | apps/web/src/stories/account/check-in/check-in.stories.tsx#SpaceXpNotGranted | `pages-account-check-in--space-xp-not-granted` |
 | Read and attendance request recovery | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Retry | `pages-account-check-in--retry` |
+
+The additional source story `pages-account-check-in--paged-realm-history` starts on a sparse Realm page.
+Paging keeps the confirmed Realm and the Global draft. A claim refreshes the selected scope before an
+expanded history reads its own evidence. History retry reads only that activity. Return closes the disclosure
+and focuses the same scope heading. The story is untested.
 
 ## Content routes
 
