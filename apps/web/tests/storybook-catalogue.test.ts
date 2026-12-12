@@ -590,6 +590,49 @@ describe('Storybook catalogue', () => {
     await page.close();
   }, 120_000);
 
+  test('cover density changes visible columns while phone cards keep separate, reachable controls', async () => {
+    const page = await browser.newPage();
+    try {
+      const layout = async (density: 'default' | 'small' | 'large', width: number) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(
+          `${server.url}iframe.html?id=patterns-library-cover-wall--${density}&viewMode=story&globals=locale:en`,
+        );
+        const grid = page.locator('[data-slot="cover-grid"]');
+        await grid.locator('article').first().waitFor();
+        return grid.evaluate((element) => {
+          const cards = [...element.querySelectorAll('article')].map((card) => card.getBoundingClientRect());
+          const top = cards[0]!.top;
+          const firstRow = cards.filter((card) => Math.abs(card.top - top) < 1);
+          const gap = firstRow[1] ? firstRow[1].left - firstRow[0]!.right : null;
+          return { columns: firstRow.length, gap, overflow: element.scrollWidth > element.clientWidth + 1 };
+        });
+      };
+      const phone = await layout('default', 390);
+      expect(phone.columns).toBe(2);
+      expect(phone.gap).toBeCloseTo(8, 0);
+      expect(phone.overflow).toBe(false);
+      const first = page.locator('[data-slot="cover-grid"]').getByRole('article').first();
+      const link = first.getByRole('link');
+      const title = await link.innerText();
+      expect(await link.getAttribute('href')).toContain('/en/subjects/');
+      expect(await first.getByRole('progressbar').count()).toBe(1);
+      await first.getByRole('button', { name: 'Actions for ' + title }).click();
+      await page.getByText('Remove', { exact: true }).click();
+      const original = page.getByRole('link', { name: title, exact: true });
+      await original.waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await original.waitFor();
+      const standard = await layout('default', 1280);
+      expect(standard.columns).toBeGreaterThanOrEqual(7);
+      expect(standard.columns).toBeLessThanOrEqual(9);
+      expect((await layout('small', 1280)).columns).toBeGreaterThan(standard.columns);
+      expect((await layout('large', 1280)).columns).toBeLessThan(standard.columns);
+    } finally {
+      await page.close();
+    }
+  }, 120_000);
+
   test('renders patterns without the site shell and honors the selected viewport global', async () => {
     const stories = Object.values(readIndex(resolve(output, 'index.json')).entries).filter(
       (entry) => entry.type === 'story',
@@ -598,9 +641,6 @@ describe('Storybook catalogue', () => {
     const phone = stories.find((entry) => entry.id === 'pages-discovery-search--active-facet');
     expect(pattern).toBeDefined();
     expect(phone).toBeDefined();
-    expect(
-      stories.some((entry) => entry.title === 'Library/Collections/Cover Wall' && entry.name === 'Mixed media wall'),
-    ).toBe(true);
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(`${server.url}index.html?path=/story/${pattern!.id}`);
     const frame = page.frameLocator('#storybook-preview-iframe');
