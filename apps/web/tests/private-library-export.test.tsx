@@ -622,6 +622,20 @@ test('mounted note export includes only selected owner notes and their exact sou
   expect(readNotes(files[0]!)).toEqual({ ...header, notes: [firstNote] });
 
   const row = preview.querySelector<HTMLInputElement>('input[type=number]')!;
+  expect(button(m.rw_portability_previous_row())?.disabled).toBe(true);
+  await click(m.rw_portability_next_row());
+  expect(row.value).toBe('2');
+  expect(button(m.rw_portability_next_row())?.disabled).toBe(true);
+  await click(m.rw_portability_previous_row());
+  expect(row.value).toBe('1');
+  expect(preview.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(row, '3');
+    row.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  expect(preview.querySelector('[role=alert]')?.textContent).toBe(m.rw_portability_row_range({ total: 2 }));
+  expect(preview.querySelector('dl')).toBeNull();
+  expect(button(m.rw_portability_next_row())?.disabled).toBe(true);
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(row, '2');
     row.dispatchEvent(new window.Event('input', { bubbles: true }));

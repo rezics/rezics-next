@@ -182,7 +182,8 @@ export const OwnerEdit: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: m.account_menu() });
+    const phone = canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches;
+    await canvas.findByRole('button', { name: phone ? m.shell_you() : m.account_menu() });
     const main = within(await canvas.findByRole('main'));
     await main.findByRole('heading', { level: 1, name: 'Books I come back to' });
     const trigger = main.getByRole('button', { name: m.library_collection_actions() });
@@ -212,6 +213,12 @@ export const OwnerEdit: Story = {
       'button',
       { name: m.rw_collections_review() },
     );
+    const tabs = canvasElement.querySelector('[data-phone-navigation]');
+    if (tabs?.getBoundingClientRect().height) {
+      await waitFor(() =>
+        expect(review.getBoundingClientRect().bottom).toBeLessThanOrEqual(tabs.getBoundingClientRect().top + 1),
+      );
+    }
     await userEvent.click(review);
     await waitFor(() => expect(canvasElement.querySelector('[data-collection-edit-review] summary')).toHaveFocus());
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);

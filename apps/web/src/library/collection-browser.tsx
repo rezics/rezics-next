@@ -5,9 +5,8 @@ import { ListRowControl } from '@rezics/ui/list-row';
 import { LayoutSelect } from '@rezics/ui/layout-select';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLinkProps } from '@tanstack/react-router';
-import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, SearchIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -256,27 +255,7 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
   );
 }
 
-function SearchLauncher() {
-  const href = `/${getLocale()}/search`;
-  return (
-    <a
-      href={href}
-      className={buttonVariants({ variant: 'outline', size: 'icon' })}
-      aria-label={m.search_label()}
-      title={m.search_label()}
-      onClick={(event) => {
-        const field = document.querySelector<HTMLInputElement>('input[name="q"]');
-        if (!field) return;
-        event.preventDefault();
-        field.focus();
-      }}
-    >
-      <SearchIcon aria-hidden="true" />
-    </a>
-  );
-}
-
-export function CollectionBrowseToolbar({
+export function CollectionLayoutSelect({
   layout,
   onLayoutChange,
 }: {
@@ -287,12 +266,7 @@ export function CollectionBrowseToolbar({
     { value: 'rows', label: m.library_layout_list() },
     { value: 'previews', label: m.library_collection_previews() },
   ] as const;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-collection-browser-toolbar>
-      <LayoutSelect label={m.library_layout()} value={layout} options={options} onValueChange={onLayoutChange} />
-      <SearchLauncher />
-    </div>
-  );
+  return <LayoutSelect label={m.library_layout()} value={layout} options={options} onValueChange={onLayoutChange} />;
 }
 
 export function CollectionBrowseList({

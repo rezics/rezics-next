@@ -199,19 +199,29 @@ function fits(element: HTMLElement) {
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
 }
 
-export const FollowArea: Story = {
-  render: () => (
+function FollowAreaVisit() {
+  return (
     <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
       <SubscriptionVisit />
     </PatternStory>
-  ),
+  );
+}
+
+export const FollowArea: Story = {
+  render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
+    fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
     await canvas.findByRole('link', { name: area });
     await userEvent.click(canvas.getByRole('button', { name: m.geo_subscription_pause() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
+    const create = canvas.getByRole('button', { name: m.geo_subscription_new_heading() });
+    await userEvent.click(create);
+    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
+    await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
+    await waitFor(() => expect(create).toHaveFocus());
     const row = canvas.getByText(/121\.5654/u).closest('li');
     if (!row) throw new Error('Missing saved radius.');
     const edit = within(row).getByRole('button', { name: m.library_collection_edit() });
@@ -220,11 +230,34 @@ export const FollowArea: Story = {
     expect(canvas.getByLabelText(m.geo_subscription_longitude())).toHaveValue(121.5654);
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     await waitFor(() => expect(edit).toHaveFocus());
-    await userEvent.click(within(row).getByRole('button', { name: m.library_collection_delete() }));
-    const confirmation = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
-    expect(confirmation.getByText(/121\.5654/u)).toBeVisible();
-    await userEvent.click(confirmation.getByRole('button', { name: m.action_cancel() }));
-    await waitFor(() => expect(canvas.getByText(/121\.5654/u)).toBeVisible());
+    const remove = within(row).getByRole('button', { name: m.library_collection_delete() });
+    await userEvent.click(remove);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', {
+      name: m.geo_subscription_delete_heading(),
+    });
+    const confirmation = within(dialog);
+    await waitFor(() => expect(confirmation.getByText(/121\.5654/u)).toBeVisible());
+    const cancel = confirmation.getByRole('button', { name: m.action_cancel() });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await userEvent.click(cancel);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(remove).toHaveFocus());
+    expect(canvas.getByText(/121\.5654/u)).toBeVisible();
+    fits(canvasElement);
+  },
+};
+
+export const CancelAreaPrefill: Story = {
+  render: FollowAreaVisit,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
+    await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
+    const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
+    await waitFor(() => expect(create).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
+    expect(canvas.getByRole('heading', { name: m.geo_subscription_new_heading() })).toHaveFocus();
     fits(canvasElement);
   },
 };
@@ -249,9 +282,16 @@ export const OpeningRevision: Story = {
     expect(canvas.getByRole('link', { name: m.geo_annotations_open_discussion() }).getAttribute('href')).toContain(
       '#post-' + post,
     );
-    expect(canvas.getByRole('link', { name: m.creator_editions_next() }).getAttribute('href')).toContain(
-      'cursor=page-two',
-    );
+    const next = canvas.getByRole('link', { name: m.creator_editions_next() });
+    expect(next.getAttribute('href')).toContain('cursor=page-two');
+    fits(canvasElement);
+    await userEvent.click(next);
+    await canvas.findByText(m.geo_annotations_empty());
+    expect(canvas.getByRole('textbox')).toHaveValue(post);
+    await userEvent.click(canvas.getByRole('link', { name: m.creator_offers_restart() }));
+    const reopened = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
+    expect(reopened.getAttribute('href')).toBe(revision.getAttribute('href'));
+    expect(canvas.getByRole('textbox')).toHaveValue(post);
     fits(canvasElement);
   },
 };

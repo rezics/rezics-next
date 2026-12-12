@@ -329,7 +329,7 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
   try {
     await h.show();
     expect(h.host.textContent).toContain('9,007,199,254,740,993');
-    const buckets = h.host.querySelectorAll<HTMLAnchorElement>('li a');
+    const buckets = h.host.querySelectorAll<HTMLAnchorElement>('[data-reported-months] a');
     expect(buckets).toHaveLength(13);
     expect(new URL(buckets[1]!.href).searchParams.get('month')).toBe('2');
     expect(new URL(buckets[12]!.href).searchParams.get('month')).toBe('unallocated');
@@ -419,6 +419,7 @@ test('active period reads native all-time, year, month and unallocated counts wi
 
     await h.navigate({ year: 2020, month: 1 });
     await h.show({ ...yearLoad, address: { year: 2020, month: 1 } });
+    expect(h.host.querySelector<HTMLInputElement>('form[method="get"] input[name="year"]')?.value).toBe('2020');
     const januaryPeriod = h.host.querySelector('#library-diary-active-period')?.closest('section')!;
     expect([...januaryPeriod.querySelectorAll('dd')].slice(0, 3).map((value) => value.textContent)).toEqual([
       '0',
@@ -429,6 +430,9 @@ test('active period reads native all-time, year, month and unallocated counts wi
 
     await h.navigate({ year: 2020, month: 2 });
     await h.show({ ...yearLoad, address: { year: 2020, month: 2 } });
+    expect(h.host.querySelector('[data-reported-months] a[aria-current="page"]')?.getAttribute('href')).toContain(
+      'month=2',
+    );
     expect(h.host.querySelector('#library-diary-active-period')?.textContent).toBe(
       m.library_diary_period_month({ month: 'February', year: 2020 }),
     );
@@ -436,6 +440,9 @@ test('active period reads native all-time, year, month and unallocated counts wi
 
     await h.navigate({ year: 2020, month: 'unallocated' });
     await h.show({ ...yearLoad, address: { year: 2020, month: 'unallocated' } });
+    expect(h.host.querySelector('[data-reported-months] a[aria-current="page"]')?.getAttribute('href')).toContain(
+      'month=unallocated',
+    );
     expect(h.host.querySelector('#library-diary-active-period')?.textContent).toBe(
       m.library_diary_period_unallocated({ year: 2020 }),
     );
@@ -666,9 +673,9 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         expect(h.host.textContent).not.toContain(m.ctxw_denied());
         expect(h.host.textContent).not.toContain(m.platform_closed_message());
         await h.show({ ...value, address: returned });
-        expect(h.host.querySelector('details')?.open).toBe(false);
+        expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
       }
-      h.host.querySelector('details')!.open = true;
+      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
       const receivedPage = value.diary.kind === 'ready' ? value.diary.page : undefined;
       await h.navigate({ year: 2020, month: 'unallocated' });
       await h.show({
@@ -676,19 +683,19 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         address: { year: 2020, month: 'unallocated' },
         diary: receivedPage ? { kind: 'ready', page: { ...receivedPage, occurrences: [] } } : value.diary,
       });
-      expect(h.host.querySelector('details')).toBeNull();
+      expect(h.host.querySelector<HTMLDetailsElement>('li details')).toBeNull();
       await h.navigate(returned);
       await h.show({ ...value, address: returned });
-      expect(h.host.querySelector('details')?.open).toBe(false);
+      expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
 
-      h.host.querySelector('details')!.open = true;
+      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
       await h.show({
         ...value,
         address: returned,
         diary: receivedPage ? { kind: 'ready', page: { ...receivedPage } } : value.diary,
       });
-      expect(h.host.querySelector('details')?.open).toBe(false);
-      h.host.querySelector('details')!.open = true;
+      expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
+      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
       await h.show({
         ...value,
         address: returned,

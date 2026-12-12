@@ -46,13 +46,14 @@ import {
   type GuideRead,
   type GuideRelease,
   type GuideTransport,
+  type GuidePageRead,
 } from './definition-guide';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal';
+const actionClassName = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal';
 const recoveryClassName = 'rounded-sm focus:outline-2 focus:outline-offset-4 focus:outline-ring';
 const linkClassName = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start',
+  className: 'h-auto min-h-11 min-w-11 max-w-full justify-start whitespace-normal text-start',
 });
 const summaryClassName = 'min-h-11 min-w-11 max-w-full content-center whitespace-normal';
 
@@ -175,7 +176,7 @@ function Constraint({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 space-y-1">
+    <div className={cn('min-w-0 space-y-1', changed && 'border-s-2 border-primary ps-3')}>
       <dt className={cn('text-sm text-muted-foreground', changed && 'font-medium text-foreground')}>
         {label}
         {changed && locale && (
@@ -387,7 +388,7 @@ function ComparisonField({
 }) {
   const o = { locale: locale as never };
   return (
-    <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+    <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-4 border-t border-border bg-transparent py-4">
       <header className="space-y-2">
         <ContentItemHeading level={2} className="text-lg font-semibold">
           {title}
@@ -464,12 +465,16 @@ function ComparisonGuide({
       <a className={cn(linkClassName, 'text-sm')} href={definitionGuideHref(locale, close)}>
         {m.guide_close_compare({}, o)}
       </a>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <code>{comparison.type}</code>
+        <code>{comparison.property}</code>
+      </div>
       {match && (
         <p role="status" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
           {m.guide_no_change({}, o)}
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
         <ComparisonField
           title={m.guide_pinned_definition({}, o)}
           side={comparison.pinned}
@@ -632,7 +637,10 @@ function ActiveGuide({
     selection.key === key ? selection : { key, type: address.type ?? '', requested: false, attempt: 0 };
   if (selection.key !== key) setSelection(currentSelection);
 
-  const pageQuery = useQuery({
+  const firstPage = initial?.ok && initial.pin === 'active' && 'page' in initial ? initial.page : undefined;
+  const pageQuery = useQuery<GuidePageRead>({
+    placeholderData: (previous) =>
+      previous ? (previous.ok ? previous : undefined) : firstPage ? { ok: true as const, page: firstPage } : undefined,
     queryKey: ['definition-guide-directory', locale, search.query, search.cursor ?? null],
     queryFn: () => transport.directory(locale as GuideLocale, search.query, search.cursor),
     enabled: search.active,
@@ -655,8 +663,13 @@ function ActiveGuide({
     refetchOnMount: false,
   });
 
-  const initialPage = initial?.ok && initial.pin === 'active' && 'page' in initial ? initial.page : undefined;
-  const pageRead = search.active ? pageQuery.data : initialPage ? { ok: true as const, page: initialPage } : undefined;
+  const pageRead = search.active
+    ? pageQuery.isError
+      ? { ok: false as const, reason: 'unavailable' as const }
+      : pageQuery.data
+    : firstPage
+      ? { ok: true as const, page: firstPage }
+      : undefined;
   const initialDescriptor =
     !currentSelection.requested &&
     initial?.ok &&
@@ -665,7 +678,11 @@ function ActiveGuide({
     initial.descriptor.typeId === currentSelection.type
       ? { ok: true as const, descriptor: initial.descriptor }
       : undefined;
-  const selectedRead = currentSelection.requested ? typeQuery.data : initialDescriptor;
+  const selectedRead = currentSelection.requested
+    ? typeQuery.isError
+      ? { ok: false as const, reason: 'unavailable' as const }
+      : typeQuery.data
+    : initialDescriptor;
   const descriptor = selectedRead?.ok ? selectedRead.descriptor : undefined;
   const release: GuideRelease | undefined = descriptor
     ? {
@@ -716,6 +733,10 @@ function ActiveGuide({
   const submitPrefix = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     retireFocusIntent();
+    if (search.active && search.draft === search.query && !search.cursor) {
+      void pageQuery.refetch();
+      return;
+    }
     setSearch({ draft: search.draft, query: search.draft, cursor: undefined, active: true });
   };
   const submitExact = (event: FormEvent<HTMLFormElement>) => {
@@ -785,272 +806,310 @@ function ActiveGuide({
   ]);
 
   return (
-    <section ref={section} className="space-y-6">
-      <form className="space-y-3" onSubmit={submitPrefix}>
-        <Field>
-          <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>
-          <Input
-            id={prefixId}
-            maxLength={512}
-            value={search.draft}
-            placeholder={m.guide_prefix_placeholder({}, o)}
-            onChange={(event) => setSearch({ ...search, draft: event.target.value })}
-          />
-        </Field>
-        <Button type="submit" variant="outline" className={actionClassName}>
-          {m.guide_search({}, o)}
-        </Button>
-      </form>
-      <form className="space-y-3" onSubmit={submitExact}>
-        <Field>
-          <FieldLabel htmlFor={exactId}>{m.guide_exact_id_label({}, o)}</FieldLabel>
-          <Input
-            id={exactId}
-            maxLength={guideIdentifierLimit}
-            value={searchExactDraft}
-            placeholder={m.guide_exact_id_placeholder({}, o)}
-            onChange={(event) => setSearchExactDraft(event.target.value)}
-          />
-        </Field>
-        <Button type="submit" variant="outline" className={actionClassName}>
-          {m.guide_lookup({}, o)}
-        </Button>
-      </form>
-
-      {search.active && pageQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
-      {search.active && pageRead && !pageRead.ok && (
-        <section className="space-y-3">
-          <p role="alert" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
-            {pageRead.reason === 'stale'
-              ? m.guide_stale_results({}, o)
-              : pageRead.reason === 'invalid'
-                ? m.guide_invalid({}, o)
-                : pageRead.reason === 'denied'
-                  ? m.guide_denied({}, o)
-                  : pageRead.reason === 'concealed'
-                    ? m.guide_concealed({}, o)
-                    : m.guide_unavailable({}, o)}
-          </p>
-          {pageRead.reason !== 'invalid' && pageRead.reason !== 'concealed' && (
-            <Button
-              variant="outline"
-              className={actionClassName}
-              onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
-              onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
-              onClick={retryPage}
-              disabled={pageQuery.isFetching}
-              aria-busy={pageQuery.isFetching || undefined}
-            >
-              {pageRead.reason === 'stale' ? m.guide_search({}, o) : m.guide_retry({}, o)}
-            </Button>
-          )}
-        </section>
-      )}
-      {page && (
-        <section
-          data-guide-directory
-          tabIndex={-1}
-          className={recoveryClassName}
-          aria-label={m.guide_search_results({}, o)}
-        >
-          {page.types.length === 0 ? (
-            <p role="status" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
-              {query ? m.guide_no_prefix_matches({}, o) : m.guide_empty({}, o)}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {page.types.map((entry) => (
-                <li key={entry.typeId}>
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
-                    onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
-                    onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
-                    onClick={(event) =>
-                      runFocusAction(
-                        event,
-                        'type',
-                        JSON.stringify([query, search.cursor ?? null, entry.typeId, currentSelection.attempt + 1]),
-                        () => {
-                          setSearchExactDraft(entry.typeId);
-                          setSelection({
-                            key,
-                            type: entry.typeId,
-                            requested: entry.typeId.length > 0,
-                            attempt: currentSelection.attempt + 1,
-                          });
-                        },
-                      )
-                    }
-                    aria-current={currentSelection.type === entry.typeId ? 'true' : undefined}
-                  >
-                    <span>{entry.label}</span>
-                    <code className="break-all text-sm">{entry.typeId}</code>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {page.next && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClassName}
-              disabled={pageQuery.isFetching}
-              onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
-              onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
-              onClick={(event) =>
-                runFocusAction(event, 'directory', JSON.stringify([query, page.next ?? null]), () =>
-                  setSearch({ draft: search.draft, query, cursor: page.next ?? undefined, active: true }),
-                )
-              }
-            >
-              {m.guide_next_page({}, o)}
-            </Button>
-          )}
-        </section>
-      )}
-      {search.active && !pageRead && !pageQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
-
-      {currentSelection.requested && typeQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
-      {typeFailure && (
-        <section className="space-y-3">
-          <p
-            role={typeFailure === 'no-match' ? 'status' : 'alert'}
-            tabIndex={-1}
-            data-guide-recovery
-            className={recoveryClassName}
-          >
-            {typeFailure === 'no-match'
-              ? m.guide_no_exact_match({}, o)
-              : typeFailure === 'stale'
-                ? m.guide_stale_results({}, o)
-                : typeFailure === 'invalid'
-                  ? m.guide_invalid({}, o)
-                  : typeFailure === 'denied'
-                    ? m.guide_denied({}, o)
-                    : typeFailure === 'concealed'
-                      ? m.guide_concealed({}, o)
-                      : m.guide_unavailable({}, o)}
-          </p>
-          {(typeFailure === 'unavailable' || typeFailure === 'denied' || typeFailure === 'stale') && (
-            <Button
-              variant="outline"
-              className={actionClassName}
-              onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
-              onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
-              onClick={(event) =>
-                runFocusAction(
-                  event,
-                  'type',
-                  JSON.stringify([query, search.cursor ?? null, currentSelection.type, currentSelection.attempt]),
-                  () => typeQuery.refetch(),
-                )
-              }
-              disabled={typeQuery.isFetching}
-              aria-busy={typeQuery.isFetching || undefined}
-            >
-              {m.guide_retry({}, o)}
-            </Button>
-          )}
-        </section>
-      )}
-      {currentSelection.requested && !selectedRead && typeQuery.isFetching === false && currentSelection.type && (
-        <p role="status">{m.guide_loading({}, o)}</p>
-      )}
-
-      {descriptor && release && type && !invalidAddressProperty && (
-        <section className="space-y-5">
-          <details className="text-sm text-muted-foreground">
-            <NativeDisclosureSummary className={summaryClassName}>{m.guide_active({}, o)}</NativeDisclosureSummary>
-            <p className="mt-2 break-all">
-              {m.guide_digest({}, o)}: <code>{descriptor.releaseDigest}</code>
-            </p>
-          </details>
-          <header className="space-y-2">
-            <ContentItemHeading
-              level={2}
-              id={`${exactId}-meaning`}
-              tabIndex={-1}
-              data-guide-recovery
-              className={cn('text-xl font-semibold', recoveryClassName)}
-            >
-              <Meaning values={type.labels} locale={locale} />
-            </ContentItemHeading>
-            <p>
-              <Meaning values={type.descriptions} locale={locale} />
-            </p>
-          </header>
-          {field && property ? (
-            <section>
-              <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-5 p-4 sm:p-6">
-                <header className="space-y-2">
-                  <ContentItemHeading
-                    level={3}
-                    tabIndex={-1}
-                    data-guide-recovery
-                    className={cn('text-lg font-semibold', recoveryClassName)}
-                  >
-                    <Meaning values={field.labels} locale={locale} />
-                  </ContentItemHeading>
-                  <p>
-                    <Meaning values={field.descriptions} locale={locale} />
-                  </p>
-                </header>
-                <Constraints definition={field} release={release} locale={locale} />
-                <p className="text-sm">
-                  {field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
-                </p>
-                <details className="text-sm text-muted-foreground">
-                  <NativeDisclosureSummary className={summaryClassName}>
-                    {m.guide_identifier({}, o)}
-                  </NativeDisclosureSummary>
-                  <code className="break-all">{property}</code>
-                </details>
-                <a
-                  className={linkClassName}
-                  href={definitionGuideHref(locale, { ...address, type: currentSelection.type, property: undefined })}
+    <section ref={section} className="min-w-0 space-y-5">
+      <div className="grid gap-x-6 gap-y-3 border-y border-border py-4 lg:grid-cols-2">
+        <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={submitPrefix}>
+          <Field className="min-w-0 flex-1 basis-36">
+            <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>
+            <Input
+              id={prefixId}
+              className="min-h-11"
+              maxLength={512}
+              value={search.draft}
+              placeholder={m.guide_prefix_placeholder({}, o)}
+              onChange={(event) => setSearch({ ...search, draft: event.target.value })}
+            />
+          </Field>
+          <Button type="submit" variant="outline" className={actionClassName}>
+            {m.guide_search({}, o)}
+          </Button>
+        </form>
+        <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={submitExact}>
+          <Field className="min-w-0 flex-1 basis-36">
+            <FieldLabel htmlFor={exactId}>{m.guide_exact_id_label({}, o)}</FieldLabel>
+            <Input
+              id={exactId}
+              className="min-h-11 font-mono text-sm"
+              required
+              maxLength={guideIdentifierLimit}
+              value={searchExactDraft}
+              placeholder={m.guide_exact_id_placeholder({}, o)}
+              onChange={(event) => setSearchExactDraft(event.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="outline" className={actionClassName}>
+            {m.guide_lookup({}, o)}
+          </Button>
+        </form>
+      </div>
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-6',
+          page && currentSelection.type && 'lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]',
+        )}
+      >
+        <div className="min-w-0 space-y-3 empty:hidden">
+          {search.active && pageQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
+          {search.active && pageRead && !pageRead.ok && (
+            <section className="space-y-3">
+              <p role="alert" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
+                {pageRead.reason === 'stale'
+                  ? m.guide_stale_results({}, o)
+                  : pageRead.reason === 'invalid'
+                    ? m.guide_invalid({}, o)
+                    : pageRead.reason === 'denied'
+                      ? m.guide_denied({}, o)
+                      : pageRead.reason === 'concealed'
+                        ? m.guide_concealed({}, o)
+                        : m.guide_unavailable({}, o)}
+              </p>
+              {pageRead.reason !== 'invalid' && pageRead.reason !== 'concealed' && (
+                <Button
+                  variant="outline"
+                  className={actionClassName}
+                  onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
+                  onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
+                  onClick={retryPage}
+                  disabled={pageQuery.isFetching}
+                  aria-busy={pageQuery.isFetching || undefined}
                 >
-                  {m.guide_fields({}, o)}
-                </a>
-              </ContentItemFrame>
+                  {pageRead.reason === 'stale' ? m.guide_search({}, o) : m.guide_retry({}, o)}
+                </Button>
+              )}
             </section>
-          ) : (
-            <>
-              <ContentItemHeading level={3} className="font-semibold">
-                {m.guide_fields({}, o)}
-              </ContentItemHeading>
-              {type.properties.length === 0 ? (
-                <p>{m.guide_no_fields({}, o)}</p>
+          )}
+          {page && (
+            <section
+              aria-busy={search.active && pageQuery.isFetching}
+              data-guide-directory
+              tabIndex={-1}
+              className={recoveryClassName}
+              aria-label={m.guide_search_results({}, o)}
+            >
+              {page.types.length === 0 ? (
+                <p role="status" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
+                  {query ? m.guide_no_prefix_matches({}, o) : m.guide_empty({}, o)}
+                </p>
               ) : (
-                <ul className="space-y-3">
-                  {type.properties.map((id) => (
-                    <li key={id} className="min-w-0">
-                      <ContentItemFrame as="div" className="min-w-0 px-3 py-2">
-                        {release.properties[id] ? (
-                          <ContentItemTitleLink
-                            className={cn(linkClassName, 'w-full')}
-                            href={definitionGuideHref(locale, {
-                              ...address,
-                              type: currentSelection.type,
-                              property: id,
-                            })}
-                          >
-                            <Meaning values={release.properties[id]?.labels} locale={locale} />
-                          </ContentItemTitleLink>
-                        ) : (
-                          <p>{m.guide_missing({}, o)}</p>
-                        )}
-                      </ContentItemFrame>
+                <ul
+                  className={cn(
+                    'grid min-w-0 divide-y divide-border',
+                    currentSelection.type
+                      ? 'max-h-[28svh] overflow-y-auto p-1 lg:max-h-[65svh]'
+                      : 'gap-x-6 sm:grid-cols-2 lg:grid-cols-3',
+                  )}
+                >
+                  {page.types.map((entry) => (
+                    <li key={entry.typeId}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-h-11 w-full min-w-0 flex-col items-start gap-1 whitespace-normal px-3 py-3 text-start [overflow-wrap:anywhere] aria-[current=true]:bg-muted aria-[current=true]:font-semibold"
+                        onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
+                        onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
+                        onClick={(event) =>
+                          runFocusAction(
+                            event,
+                            'type',
+                            JSON.stringify([query, search.cursor ?? null, entry.typeId, currentSelection.attempt + 1]),
+                            () => {
+                              setSearchExactDraft(entry.typeId);
+                              setSelection({
+                                key,
+                                type: entry.typeId,
+                                requested: entry.typeId.length > 0,
+                                attempt: currentSelection.attempt + 1,
+                              });
+                            },
+                          )
+                        }
+                        aria-controls={`${exactId}-selection`}
+                        aria-current={currentSelection.type === entry.typeId ? 'true' : undefined}
+                      >
+                        <span lang={entry.language ?? undefined} dir="auto">
+                          {entry.label}
+                        </span>
+                        <code className="text-xs font-normal text-muted-foreground">{entry.typeId}</code>
+                      </Button>
                     </li>
                   ))}
                 </ul>
               )}
-            </>
+              {page.next && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={actionClassName}
+                  disabled={pageQuery.isFetching}
+                  onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
+                  onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
+                  onClick={(event) =>
+                    runFocusAction(event, 'directory', JSON.stringify([query, page.next ?? null]), () =>
+                      setSearch({ draft: search.draft, query, cursor: page.next ?? undefined, active: true }),
+                    )
+                  }
+                >
+                  {m.guide_next_page({}, o)}
+                </Button>
+              )}
+            </section>
           )}
-        </section>
-      )}
+          {search.active && !pageRead && !pageQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
+        </div>
+        <div className="min-w-0 space-y-3 empty:hidden" id={`${exactId}-selection`} data-guide-selection>
+          {currentSelection.requested && typeQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}
+          {typeFailure && (
+            <section className="space-y-3">
+              <p
+                role={typeFailure === 'no-match' ? 'status' : 'alert'}
+                tabIndex={-1}
+                data-guide-recovery
+                className={recoveryClassName}
+              >
+                {typeFailure === 'no-match'
+                  ? m.guide_no_exact_match({}, o)
+                  : typeFailure === 'stale'
+                    ? m.guide_stale_results({}, o)
+                    : typeFailure === 'invalid'
+                      ? m.guide_invalid({}, o)
+                      : typeFailure === 'denied'
+                        ? m.guide_denied({}, o)
+                        : typeFailure === 'concealed'
+                          ? m.guide_concealed({}, o)
+                          : m.guide_unavailable({}, o)}
+              </p>
+              {(typeFailure === 'unavailable' || typeFailure === 'denied' || typeFailure === 'stale') && (
+                <Button
+                  variant="outline"
+                  className={actionClassName}
+                  onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
+                  onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
+                  onClick={(event) =>
+                    runFocusAction(
+                      event,
+                      'type',
+                      JSON.stringify([query, search.cursor ?? null, currentSelection.type, currentSelection.attempt]),
+                      () => typeQuery.refetch(),
+                    )
+                  }
+                  disabled={typeQuery.isFetching}
+                  aria-busy={typeQuery.isFetching || undefined}
+                >
+                  {m.guide_retry({}, o)}
+                </Button>
+              )}
+            </section>
+          )}
+          {currentSelection.requested && !selectedRead && typeQuery.isFetching === false && currentSelection.type && (
+            <p role="status">{m.guide_loading({}, o)}</p>
+          )}
+
+          {invalidAddressProperty && (
+            <p role="alert" data-guide-recovery tabIndex={-1}>
+              {m.guide_invalid({}, o)}
+            </p>
+          )}
+          {descriptor && release && type && !invalidAddressProperty && (
+            <section className="space-y-5">
+              <details className="text-sm text-muted-foreground">
+                <NativeDisclosureSummary className={summaryClassName}>{m.guide_active({}, o)}</NativeDisclosureSummary>
+                <p className="mt-2 break-all">
+                  {m.guide_digest({}, o)}: <code>{descriptor.releaseDigest}</code>
+                </p>
+              </details>
+              <header className="space-y-2">
+                <ContentItemHeading
+                  level={2}
+                  id={`${exactId}-meaning`}
+                  tabIndex={-1}
+                  data-guide-recovery
+                  className={cn('text-xl font-semibold', recoveryClassName)}
+                >
+                  <Meaning values={type.labels} locale={locale} />
+                </ContentItemHeading>
+                <code className="block text-sm text-muted-foreground">{descriptor.typeId}</code>
+                <p>
+                  <Meaning values={type.descriptions} locale={locale} />
+                </p>
+              </header>
+              {field && property ? (
+                <section>
+                  <ContentItemFrame
+                    as="div"
+                    className="flex min-w-0 flex-col gap-5 border-t border-border bg-transparent py-5"
+                  >
+                    <header className="space-y-2">
+                      <ContentItemHeading
+                        level={3}
+                        tabIndex={-1}
+                        data-guide-recovery
+                        className={cn('text-lg font-semibold', recoveryClassName)}
+                      >
+                        <Meaning values={field.labels} locale={locale} />
+                      </ContentItemHeading>
+                      <p>
+                        <Meaning values={field.descriptions} locale={locale} />
+                      </p>
+                    </header>
+                    <Constraints definition={field} release={release} locale={locale} />
+                    <p className="text-sm">
+                      {field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
+                    </p>
+                    <details className="text-sm text-muted-foreground">
+                      <NativeDisclosureSummary className={summaryClassName}>
+                        {m.guide_identifier({}, o)}
+                      </NativeDisclosureSummary>
+                      <code className="break-all">{property}</code>
+                    </details>
+                    <a
+                      className={linkClassName}
+                      href={definitionGuideHref(locale, {
+                        ...address,
+                        type: currentSelection.type,
+                        property: undefined,
+                      })}
+                    >
+                      {m.guide_fields({}, o)}
+                    </a>
+                  </ContentItemFrame>
+                </section>
+              ) : (
+                <>
+                  <ContentItemHeading level={3} className="font-semibold">
+                    {m.guide_fields({}, o)}
+                  </ContentItemHeading>
+                  {type.properties.length === 0 ? (
+                    <p>{m.guide_no_fields({}, o)}</p>
+                  ) : (
+                    <ul className="divide-y divide-border border-y border-border">
+                      {type.properties.map((id) => (
+                        <li key={id} className="min-w-0">
+                          <ContentItemFrame as="div" className="min-w-0 rounded-none bg-transparent py-1">
+                            {release.properties[id] ? (
+                              <ContentItemTitleLink
+                                className={cn(linkClassName, 'w-full')}
+                                href={definitionGuideHref(locale, {
+                                  ...address,
+                                  type: currentSelection.type,
+                                  property: id,
+                                })}
+                              >
+                                <Meaning values={release.properties[id]?.labels} locale={locale} />
+                              </ContentItemTitleLink>
+                            ) : (
+                              <p>{m.guide_missing({}, o)}</p>
+                            )}
+                          </ContentItemFrame>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -1096,7 +1155,7 @@ export function DefinitionGuideContent({
   }, [retryCompletion, retryPending]);
   // A local choice belongs to this exact definition address. Object identity is
   // unsuitable here: route search objects can be recreated without navigation.
-  const addressKey = JSON.stringify([address.type, address.property, address.release, address.compare]);
+  const addressKey = actionScope;
   const [selection, setSelection] = useState({
     addressKey,
     type: address.type ?? '',
@@ -1119,23 +1178,24 @@ export function DefinitionGuideContent({
       ref={article}
       className={cn(
         'mx-auto w-full min-w-0 space-y-6 text-foreground [overflow-wrap:anywhere]',
-        comparison ? 'max-w-5xl' : 'max-w-3xl',
+        comparison || !address.release ? 'max-w-5xl' : 'max-w-3xl',
       )}
     >
-      <header className="space-y-3">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <a className={cn(linkClassName, 'px-0 text-sm')} href={back}>
+            {m.guide_back({}, o)}
+          </a>
+          <a className={cn(linkClassName, 'px-0 text-sm')} href={publicationHref(locale)}>
+            {m.definition_publication_title({}, o)}
+          </a>
+        </div>
         <PageHeading tabIndex={-1} className={recoveryClassName}>
           {m.guide_title({}, o)}
         </PageHeading>
-        <p className="text-muted-foreground">{m.guide_intro({}, o)}</p>
-        <a className={buttonVariants({ variant: 'outline', className: actionClassName })} href={back}>
-          {m.guide_back({}, o)}
-        </a>
-        <a
-          className={buttonVariants({ variant: 'outline', className: actionClassName })}
-          href={publicationHref(locale)}
-        >
-          {m.definition_publication_title({}, o)}
-        </a>
+        {!comparison && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.guide_intro({}, o)}</p>
+        )}
       </header>
       {(!read || retryPending) && <p role="status">{m.guide_loading({}, o)}</p>}
       {address.compare === guideCompareValue && address.release && !comparison && (
@@ -1189,6 +1249,7 @@ export function DefinitionGuideContent({
       )}
       {transport && address.release === undefined && address.compare !== guideCompareValue && (
         <ActiveGuide
+          key={actionScope}
           address={address}
           locale={locale}
           initial={retryPending ? undefined : read}
@@ -1228,7 +1289,7 @@ export function DefinitionGuideContent({
                 }
               >
                 <SelectTrigger
-                  className="w-full min-w-0 max-w-full"
+                  className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0"
                   id={typeId}
                   aria-describedby={type ? `${typeId}-meaning` : undefined}
                 >
@@ -1238,7 +1299,11 @@ export function DefinitionGuideContent({
                   <SelectGroup>
                     <SelectItem value={null}>{m.catalogue_create_choose_type({}, o)}</SelectItem>
                     {types.map((entry) => (
-                      <SelectItem key={entry.id} value={entry.id}>
+                      <SelectItem
+                        className="[&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]"
+                        key={entry.id}
+                        value={entry.id}
+                      >
                         {entry.label}
                       </SelectItem>
                     ))}
@@ -1265,7 +1330,10 @@ export function DefinitionGuideContent({
               </header>
               {field && property ? (
                 <section>
-                  <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-5 p-4 sm:p-6">
+                  <ContentItemFrame
+                    as="div"
+                    className="flex min-w-0 flex-col gap-5 border-t border-border bg-transparent py-5"
+                  >
                     <header className="space-y-2">
                       <ContentItemHeading
                         level={3}
@@ -1306,10 +1374,10 @@ export function DefinitionGuideContent({
                   {type.properties.length === 0 ? (
                     <p>{m.guide_no_fields({}, o)}</p>
                   ) : (
-                    <ul className="space-y-3">
+                    <ul className="divide-y divide-border border-y border-border">
                       {type.properties.map((id) => (
                         <li key={id} className="min-w-0">
-                          <ContentItemFrame as="div" className="min-w-0 px-3 py-2">
+                          <ContentItemFrame as="div" className="min-w-0 rounded-none bg-transparent py-1">
                             {release.properties[id] ? (
                               <ContentItemTitleLink
                                 className={cn(linkClassName, 'w-full')}

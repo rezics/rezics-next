@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import realmRecording from '../kernel/recorded/realm.json';
+import followsRecording from '../kernel/recorded/library-follows.json';
 import {
   followingStoryCollectionId,
   followingStoryCursor,
@@ -32,7 +32,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One native Following page presents identity and kind before independent Open, Inspect and removal controls. Selected Space details come from one deliberate read; references and follow meaning are disclosed separately. Routed stories include admission withdrawal, a persisted-document return and retry at the same kind/cursor. These synthetic transitions are source acceptance cases for later browser verification.',
+          'One native Following page presents identity and kind before independent Open, Inspect and removal controls. Selected Realm details come from one deliberate read; references and follow meaning are disclosed separately. Routed stories include admission withdrawal, a persisted-document return and retry at the same kind/cursor. These synthetic transitions are source acceptance cases for later browser verification.',
       },
     },
   },
@@ -90,10 +90,43 @@ export const SignedIn: Story = {
     await expect(covered.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
     await expect(canvas.getByRole('link', { name: m.following_reading_open({ title: 'Kokoro' }) })).toBeVisible();
     await expect(
-      canvas.getByRole('link', { name: m.following_reading_open({ title: 'A quiet space' }) }),
+      canvas.getByRole('link', {
+        name: m.following_reading_open({ title: followsRecording.follows[0]!.target.label }),
+      }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
   },
   render: () => FollowingStory(),
+};
+
+export const AccountAndSubject: Story = {
+  render: () => FollowingStory('account-attribution', '/library/following?kind=subject'),
+  play: async ({ canvasElement }) => {
+    const name = 'Mina Chen · 陳敏';
+    const row = await followRow(canvasElement, name);
+    const view = within(row);
+    const id = followsRecording.follows[2]!.targetId;
+    await expect(view.getByText(m.home_card_kind_account())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.following_reading_open({ title: name }) })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
+    );
+    const article = row.closest('article')!;
+    await expect(within(article).getByRole('link', { name: m.library_follow_counts_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/follow-counts`,
+    );
+    const inspect = view.getByRole('button', { name: m.following_reading_inspect_target({ title: name }) });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await within(article).findByRole('dialog', { name });
+    await expect(within(dialog).getByRole('heading', { name })).toHaveFocus();
+    await userEvent.click(within(dialog).getByText(m.following_reading_details()));
+    await expect(within(dialog).getByText(id)).toBeVisible();
+    await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
+    await expect(inspect).toHaveFocus();
+    await expect(within(article).queryByRole('dialog')).toBeNull();
+  },
 };
 
 export const NativeZoneInspection: Story = {
@@ -238,7 +271,7 @@ export const HiddenTarget: Story = {
     const canvas = within(context.canvasElement);
     const unavailable = await canvas.findAllByText(m.library_subject_unavailable(), { exact: true });
     await expect(unavailable).toHaveLength(2);
-    await expect(canvas.getByRole('link', { name: /Kokoro/ })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Kokoro' })).toBeVisible();
   },
 };
 
@@ -264,7 +297,7 @@ export const ListRowBehavior: Story = {
     await expect(row).not.toHaveClass(/border|bg-card|shadow/);
     await userEvent.hover(row as HTMLElement);
     await userEvent.click(link);
-    await expect(await canvas.findByRole('heading', { level: 1, name: /Kokoro/ })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Kokoro' })).toBeVisible();
   },
   render: () => FollowingStory(),
 };
@@ -296,7 +329,11 @@ export const RemoveUnavailableTarget: Story = {
 
 async function inspectCommunity(canvasElement: HTMLElement) {
   await libraryHeadingReady({ canvasElement }, m.library_following_heading);
-  const row = canvasElement.querySelector<HTMLElement>('[data-follow-target-type="space"]')!;
+  const row = await waitFor(() => {
+    const first = canvasElement.querySelector<HTMLElement>('[data-follow-target-type="realm"]');
+    if (!first) throw new globalThis.Error('Waiting for a followed Realm');
+    return first;
+  });
   await userEvent.click(
     within(row).getByRole('button', {
       name: m.following_reading_inspect_target({ title: row.querySelector('h2')!.textContent! }),
@@ -314,7 +351,7 @@ export const InspectionReady: Story = {
     await expect(within(panel).getByText(/A reading circle for long evenings/)).toBeVisible();
     await expect(within(panel).getByRole('link', { name: m.realm_membership_label() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/realms/${realmRecording.realm.realmId}`,
+      `/${getLocale()}/realms/${followingStorySpaceId}`,
     );
     const details = panel.querySelector('details')!;
     await expect(details.open).toBe(false);

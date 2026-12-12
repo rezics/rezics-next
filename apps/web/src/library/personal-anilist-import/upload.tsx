@@ -2,17 +2,23 @@ import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
 import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { ANILIST_ROWS, ANILIST_SCORE_FORMATS, ANILIST_UPLOAD_BYTES, type AniListScoreFormat } from './contract';
+import {
+  ANILIST_ROWS,
+  ANILIST_SCORE_FORMATS,
+  ANILIST_UPLOAD_BYTES,
+  isScoreFormat,
+  type AniListScoreFormat,
+} from './contract';
 import { ImportAction } from '../../features/import-review/controls';
 import { aniListScoreFormatLabel } from './meaning';
 import { ImportRetainedUpload } from '../personal-list-import/retained-upload';
 
 export function AniListUploadForm({
   busy,
-  disabled,
+  disabled = false,
   onUpload,
   onEdit,
   onReopen,
@@ -27,20 +33,12 @@ export function AniListUploadForm({
   const attestId = useId();
   const scoreId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const { edit, read, readFailed } = useImportFileReader(onEdit);
+  const { edit, read, failure } = useImportFileReader(ANILIST_UPLOAD_BYTES, m.library_anilist_too_large(), onEdit);
   const [scoreFormat, setScoreFormat] = useState<AniListScoreFormat | ''>('');
   async function submit() {
     if (busy || disabled) return;
     edit();
     const file = input.current?.files?.[0];
-    if (!file) {
-      onUpload('', null);
-      return;
-    }
-    if (file.size > ANILIST_UPLOAD_BYTES) {
-      onUpload('', null);
-      return;
-    }
     await read(file, (contents) => onUpload(contents, scoreFormat || null));
   }
   const scoreFormatOptions = [
@@ -62,14 +60,6 @@ export function AniListUploadForm({
             {m.library_anilist_attestation()}
           </p>
         </div>
-        <ImportDetails>
-          <p>{m.library_anilist_whose_upload()}</p>
-          <p>{m.library_anilist_not_official()}</p>
-          <p>{m.library_anilist_not_account()}</p>
-          <p id={formatId} className="text-sm text-muted-foreground">
-            {m.library_anilist_dialect()}
-          </p>
-        </ImportDetails>
         <ImportUploadPanel
           action={
             <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
@@ -77,38 +67,6 @@ export function AniListUploadForm({
             </ImportAction>
           }
         >
-          <Field>
-            <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
-              {m.library_anilist_score_format()}
-            </FieldLabel>
-            <Select<string, false>
-              items={scoreFormatOptions}
-              disabled={busy || disabled}
-              value={scoreFormat || null}
-              onValueChange={(value) => {
-                edit();
-                setScoreFormat((value ?? '') as AniListScoreFormat | '');
-              }}
-            >
-              <SelectTrigger
-                id={scoreId}
-                aria-labelledby={`${scoreId}-label`}
-                {...{ 'data-anilist-score-format': true }}
-                className="w-full max-w-full sm:max-w-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {scoreFormatOptions.map(({ value, label, ...itemProps }) => (
-                    <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
           <ImportFileField
             label={m.library_anilist_file_label()}
             guidance={m.library_anilist_guidance({ size: Math.floor(ANILIST_UPLOAD_BYTES / 1024), rows: ANILIST_ROWS })}
@@ -117,9 +75,41 @@ export function AniListUploadForm({
             accept="application/json,.json"
             aria-describedby={`${attestId} ${formatId}`}
             disabled={busy || disabled}
-            error={readFailed ? m.library_vndb_file_read_error() : undefined}
+            aria-required
+            {...(failure ? { error: failure } : {})}
           />
+          <Field>
+            <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
+              {m.library_anilist_score_format()}
+            </FieldLabel>
+            <NativeSelect
+              id={scoreId}
+              data-anilist-score-format
+              className="w-full max-w-full sm:max-w-xs"
+              disabled={busy || disabled}
+              value={scoreFormat}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                edit();
+                setScoreFormat(isScoreFormat(value) ? value : '');
+              }}
+            >
+              {scoreFormatOptions.map(({ value, label }) => (
+                <NativeSelectOption key={value ?? ''} value={value ?? ''}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
         </ImportUploadPanel>
+        <ImportDetails>
+          <p>{m.library_anilist_whose_upload()}</p>
+          <p>{m.library_anilist_not_official()}</p>
+          <p>{m.library_anilist_not_account()}</p>
+          <p id={formatId} className="text-sm text-muted-foreground">
+            {m.library_anilist_dialect()}
+          </p>
+        </ImportDetails>
       </form>
       {onReopen ? (
         <ImportRetainedUpload

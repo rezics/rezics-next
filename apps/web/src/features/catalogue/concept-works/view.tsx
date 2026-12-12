@@ -1,3 +1,4 @@
+import { workSectionTarget, workSelectClass } from '../work-sections';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -46,7 +47,6 @@ type Props = {
 const loading: DiscoveryState = { status: 'loading' };
 const worksActionClass =
   'h-auto min-h-11 min-w-11 max-w-full justify-start whitespace-normal py-2 text-start [overflow-wrap:anywhere]';
-const worksSelectClass = 'h-auto min-h-11 w-full min-w-0 max-w-full';
 
 function requestCondition(value: string | undefined): FilterDocument | undefined {
   if (!value) return;
@@ -170,10 +170,12 @@ function ConceptWorksVisit({
     if (!signedOut && current.status === 'ready') setLastReady(publicConceptWorksState(current));
   }, [signedOut, current]);
 
+  const continuing = !!cursor && !!request && current.status === 'loading' && lastReady?.status === 'ready';
   const continuationFailure =
     !!cursor && (current.status === 'unavailable' || current.status === 'closed') && lastReady?.status === 'ready';
-  const source = continuationFailure ? lastReady! : current;
-  const stalePublic = continuationFailure ? publicConceptWorksState(source) : source;
+  // The selection lifetime includes the source revision, filters, visitor and session. Only a cursor can vary here.
+  const source = (continuing || continuationFailure) && lastReady ? lastReady : current;
+  const stalePublic = continuing || continuationFailure ? publicConceptWorksState(source) : source;
   const exactEmpty = conceptWorksExactEmpty(source);
   const partialEmpty = source.status === 'ready' && source.page.hits.length === 0 && !exactEmpty;
   const display: DiscoveryState = partialEmpty
@@ -184,197 +186,226 @@ function ConceptWorksVisit({
   const invalid = route.invalid || (!request && (!!route.conditionText || !!route.tagQualifiersText));
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const title = read.public.subject.labels[locale] ?? read.public.subject.id;
+  const properties =
+    read.works?.properties.map((property) => ({
+      value: property.id,
+      label: localizedLabel(property.labels, locale).text.trim() || property.id,
+    })) ?? [];
+  const schemes = read.schemes
+    .filter((scheme) => scheme.readable && scheme.conceptPage)
+    .map((scheme) => ({ value: scheme.id, label: scheme.label || scheme.id }));
+  const selectedProperty = read.works?.properties.find(
+    (property) => property.id === (route.property ?? read.requestedRole),
+  );
+  const types = conceptWorksKindOptions(
+    read.works?.types.filter((type) => selectedProperty?.types.includes(type.id)) ?? [],
+    receiveConceptWorksPage(source).kinds,
+    locale,
+  ).map((type) => ({ value: type.id, label: type.label }));
+  const sorts = [
+    { value: 'name', label: m.release_search_sort_name({}, options) },
+    { value: 'rating', label: m.release_search_sort_rating({}, options) },
+  ];
+  const thresholds = [
+    { value: '0', label: m.character_person_threshold_0({}, options) },
+    { value: '1', label: m.character_person_threshold_1({}, options) },
+    { value: '2', label: m.character_person_threshold_2({}, options) },
+  ];
+  const incomplete =
+    !route.type &&
+    !route.cursor &&
+    (!route.property || !!selectedProperty) &&
+    (!route.scheme || schemes.some((scheme) => scheme.value === route.scheme)) &&
+    schemes.length > 0 &&
+    (!selectedProperty || !route.scheme);
+  const choose = { value: null, label: m.concept_tagged_works_choose({}, options) };
   const restartHref = routeHref(read.public.subject.id, title, locale, route, false);
 
   return (
     <section
-      className="space-y-4"
+      className="@container min-w-0 space-y-4"
       aria-labelledby="concept-tagged-works-heading"
-      aria-busy={display.status === 'loading'}
+      aria-busy={!!request && current.status === 'loading'}
     >
-      <h2 id="concept-tagged-works-heading" className="font-sans text-xl font-semibold">
-        {m.concept_tagged_works_title({}, options)}
+      <h2
+        id="concept-tagged-works-heading"
+        tabIndex={-1}
+        className={`${workSectionTarget} font-sans text-xl font-semibold`}
+      >
+        {m.rw_works_search({}, options)}
       </h2>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="concept-work-property">{m.concept_tagged_works_property({}, options)}</FieldLabel>
-          <Select
-            value={
-              (route.property ??
-                (read.requestedRole && read.works?.properties.some((entry) => entry.id === read.requestedRole)
-                  ? read.requestedRole
-                  : '')) === ''
-                ? null
-                : (route.property ??
-                  (read.requestedRole && read.works?.properties.some((entry) => entry.id === read.requestedRole)
-                    ? read.requestedRole
-                    : ''))
-            }
-            onValueChange={(nextSelectValue) =>
-              onChange?.({
-                property: (nextSelectValue ?? '') || undefined,
-                type: undefined,
-                cursor: undefined,
-                tagQualifiersText: undefined,
-              })
-            }
-          >
-            <SelectTrigger id="concept-work-property" className={worksSelectClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value={null}>{m.concept_tagged_works_choose({}, options)}</SelectItem>
-                {read.works?.state === 'available' &&
-                  read.works.properties.map((property) => (
-                    <SelectItem key={property.id} value={property.id}>
-                      {localizedLabel(property.labels, locale).text.trim() || property.id}
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="concept-work-scheme">{m.concept_tagged_works_scheme({}, options)}</FieldLabel>
-          <Select
-            value={(route.scheme ?? '') === '' ? null : (route.scheme ?? '')}
-            onValueChange={(nextSelectValue) =>
-              onChange?.({ scheme: (nextSelectValue ?? '') || undefined, cursor: undefined })
-            }
-          >
-            <SelectTrigger id="concept-work-scheme" className={worksSelectClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value={null}>{m.concept_tagged_works_choose({}, options)}</SelectItem>
-                {read.schemes
-                  .filter((scheme) => scheme.readable && scheme.conceptPage)
-                  .map((scheme) => (
-                    <SelectItem key={scheme.id} value={scheme.id}>
-                      {scheme.label || scheme.id}
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="concept-work-type">{m.concept_tagged_works_type({}, options)}</FieldLabel>
-          <Select
-            value={(route.type ?? '') === '' ? null : (route.type ?? '')}
-            disabled={!route.property && !read.requestedRole}
-            onValueChange={(nextSelectValue) =>
-              onChange?.({ type: (nextSelectValue ?? '') || undefined, cursor: undefined })
-            }
-          >
-            <SelectTrigger id="concept-work-type" className={worksSelectClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
-                {read.works?.state === 'available' &&
-                  conceptWorksKindOptions(
-                    read.works.types.filter((type) => {
-                      const propertyId = route.property ?? read.requestedRole;
-                      return (
-                        !propertyId ||
-                        read.works?.properties.find((entry) => entry.id === propertyId)?.types.includes(type.id)
-                      );
-                    }),
-                    receiveConceptWorksPage(source).kinds,
-                    locale,
-                  ).map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="concept-work-sort">{m.search_sort_label({}, options)}</FieldLabel>
-          <Select
-            value={route.sort ?? 'name'}
-            onValueChange={(nextSelectValue) => {
-              const value = nextSelectValue ?? '';
-              if (value === 'name' || value === 'rating') onChange?.({ sort: value, cursor: undefined });
-            }}
-          >
-            <SelectTrigger id="concept-work-sort" className={worksSelectClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="name">{m.release_search_sort_name({}, options)}</SelectItem>
-                <SelectItem value="rating">{m.release_search_sort_rating({}, options)}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="concept-work-spoiler">{m.concept_tagged_works_spoiler({}, options)}</FieldLabel>
-          <Select
-            value={String(route.spoilerThreshold ?? 0) === '' ? null : String(route.spoilerThreshold ?? 0)}
-            onValueChange={(nextSelectValue) =>
-              onChange?.({ spoilerThreshold: Number(nextSelectValue ?? '') as 0 | 1 | 2, cursor: undefined })
-            }
-          >
-            <SelectTrigger id="concept-work-spoiler" className={worksSelectClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="0">{m.character_person_threshold_0({}, options)}</SelectItem>
-                <SelectItem value="1">{m.character_person_threshold_1({}, options)}</SelectItem>
-                <SelectItem value="2">{m.character_person_threshold_2({}, options)}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <Field orientation="horizontal" className="w-auto">
-        <Checkbox
-          id="concept-work-descendants"
-          checked={route.includeChildren ?? false}
-          onCheckedChange={(checked) => onChange?.({ includeChildren: checked === true, cursor: undefined })}
-        />
-        <FieldLabel htmlFor="concept-work-descendants">{m.concept_tagged_works_descendants({}, options)}</FieldLabel>
-      </Field>
+      {read.works?.state === 'available' && (
+        <>
+          <div className="grid min-w-0 gap-4 @lg:grid-cols-2 @3xl:grid-cols-6">
+            <Field className="min-w-0 @3xl:col-span-3">
+              <FieldLabel htmlFor="concept-work-property">{m.concept_tagged_works_property({}, options)}</FieldLabel>
+              <Select
+                items={[choose, ...properties]}
+                value={selectedProperty?.id ?? null}
+                onValueChange={(nextSelectValue) =>
+                  onChange?.({
+                    property: (nextSelectValue ?? '') || undefined,
+                    type: undefined,
+                    cursor: undefined,
+                    tagQualifiersText: undefined,
+                  })
+                }
+              >
+                <SelectTrigger id="concept-work-property" className={workSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value={null}>{m.concept_tagged_works_choose({}, options)}</SelectItem>
+                    {properties.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field className="min-w-0 @3xl:col-span-3">
+              <FieldLabel htmlFor="concept-work-scheme">{m.concept_tagged_works_scheme({}, options)}</FieldLabel>
+              <Select
+                items={[choose, ...schemes]}
+                value={schemes.find((scheme) => scheme.value === route.scheme)?.value ?? null}
+                onValueChange={(nextSelectValue) =>
+                  onChange?.({ scheme: (nextSelectValue ?? '') || undefined, cursor: undefined })
+                }
+              >
+                <SelectTrigger id="concept-work-scheme" className={workSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value={null}>{m.concept_tagged_works_choose({}, options)}</SelectItem>
+                    {schemes.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field className="min-w-0 @3xl:col-span-2">
+              <FieldLabel htmlFor="concept-work-type">{m.concept_tagged_works_type({}, options)}</FieldLabel>
+              <Select
+                items={[{ value: null, label: m.search_all_subject_types({}, options) }, ...types]}
+                value={route.type ?? null}
+                disabled={!selectedProperty}
+                onValueChange={(nextSelectValue) =>
+                  onChange?.({ type: (nextSelectValue ?? '') || undefined, cursor: undefined })
+                }
+              >
+                <SelectTrigger id="concept-work-type" className={workSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value={null}>{m.search_all_subject_types({}, options)}</SelectItem>
+                    {types.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field className="min-w-0 @3xl:col-span-2">
+              <FieldLabel htmlFor="concept-work-sort">{m.search_sort_label({}, options)}</FieldLabel>
+              <Select
+                items={sorts}
+                value={route.sort ?? 'name'}
+                onValueChange={(nextSelectValue) => {
+                  const value = nextSelectValue ?? '';
+                  if (value === 'name' || value === 'rating') onChange?.({ sort: value, cursor: undefined });
+                }}
+              >
+                <SelectTrigger id="concept-work-sort" className={workSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {sorts.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field className="min-w-0 @3xl:col-span-2">
+              <FieldLabel htmlFor="concept-work-spoiler">{m.concept_tagged_works_spoiler({}, options)}</FieldLabel>
+              <Select
+                items={thresholds}
+                value={String(route.spoilerThreshold ?? 0)}
+                onValueChange={(value) => {
+                  if (value === '0' || value === '1' || value === '2')
+                    onChange?.({ spoilerThreshold: value === '0' ? 0 : value === '1' ? 1 : 2, cursor: undefined });
+                }}
+              >
+                <SelectTrigger id="concept-work-spoiler" className={workSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {thresholds.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <Field orientation="horizontal" className="w-auto">
+            <Checkbox
+              id="concept-work-descendants"
+              checked={route.includeChildren ?? false}
+              onCheckedChange={(checked) => onChange?.({ includeChildren: checked === true, cursor: undefined })}
+            />
+            <FieldLabel htmlFor="concept-work-descendants">
+              {m.concept_tagged_works_descendants({}, options)}
+            </FieldLabel>
+          </Field>
 
-      {read.works?.state === 'available' && (route.property ?? read.requestedRole) && (
-        <ConceptWeightRange
-          metadata={read.works.metadata}
-          property={(route.property ?? read.requestedRole)!}
-          qualifiers={requestQualifiers(route.tagQualifiersText)}
-          locale={locale}
-          onChange={(qualifiers) =>
-            onChange?.({
-              tagQualifiersText: qualifiers.length ? JSON.stringify(qualifiers) : undefined,
-              cursor: undefined,
-            })
-          }
-        />
+          {selectedProperty && (
+            <ConceptWeightRange
+              metadata={read.works.metadata}
+              property={selectedProperty.id}
+              qualifiers={requestQualifiers(route.tagQualifiersText)}
+              locale={locale}
+              onChange={(qualifiers) =>
+                onChange?.({
+                  tagQualifiersText: qualifiers.length ? JSON.stringify(qualifiers) : undefined,
+                  cursor: undefined,
+                })
+              }
+            />
+          )}
+
+          {selectedProperty && schemes.some((scheme) => scheme.value === route.scheme) && (
+            <details className="border-t border-border/60 pt-3" open={!!route.conditionText}>
+              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
+                {m.concept_tagged_works_additional({}, options)}
+              </NativeDisclosureSummary>
+              <ConditionEditor
+                value={requestCondition(route.conditionText)}
+                onChange={(condition) => onChange?.({ condition, cursor: undefined })}
+                metadata={read.works.metadata}
+                locale={locale}
+                embedded
+              />
+            </details>
+          )}
+        </>
       )}
-
-      {read.works?.state === 'available' && roleAvailableForRoute(read, route) && route.scheme && (
-        <details className="border-t border-border/60 pt-3" open={!!route.conditionText}>
-          <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
-            {m.concept_tagged_works_additional({}, options)}
-          </NativeDisclosureSummary>
-          <ConditionEditor
-            value={requestCondition(route.conditionText)}
-            onChange={(condition) => onChange?.({ condition, cursor: undefined })}
-            metadata={read.works.metadata}
-            locale={locale}
-            embedded
-          />
-        </details>
-      )}
-
       {read.works?.state !== 'available' ? (
         <div className="space-y-2">
           <p role="status">{m.discovery_unsupported({}, options)}</p>
@@ -394,7 +425,13 @@ function ConceptWorksVisit({
           <DiscoveryResults state={{ status: 'invalid' }} locale={locale} restartHref={restartHref} />
         </div>
       ) : noSelection ? (
-        <DiscoveryResults state={{ status: 'unsupported' }} locale={locale} />
+        incomplete ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.rw_works_choose({}, options)}
+          </p>
+        ) : (
+          <DiscoveryResults state={{ status: 'unsupported' }} locale={locale} />
+        )
       ) : (
         <div
           ref={(element) => {
@@ -403,6 +440,7 @@ function ConceptWorksVisit({
           className="space-y-3"
           data-slot="concept-tagged-works-results"
         >
+          {continuing && <p role="status">{m.candidate_loading({}, options)}</p>}
           {continuationFailure && (
             <div role="alert" tabIndex={-1} className="space-y-2">
               <p>{m.concept_tagged_works_continuation_failed({}, options)}</p>
@@ -424,7 +462,7 @@ function ConceptWorksVisit({
             state={display}
             locale={locale}
             restartHref={restartHref}
-            renderPersonal={personal.renderPersonal}
+            renderPersonal={continuing || continuationFailure ? undefined : personal.renderPersonal}
             subjectHrefFor={(subject: SubjectHrefInput) => {
               const returnAddress =
                 conceptReturnForResult?.(subject) ?? routeHref(read.public.subject.id, title, locale, route, false);
@@ -436,7 +474,7 @@ function ConceptWorksVisit({
               type="button"
               variant="outline"
               className={worksActionClass}
-              disabled={display.status !== 'ready'}
+              disabled={continuing || display.status !== 'ready'}
               onClick={() => onChange?.({ cursor: page.next ?? undefined })}
             >
               {m.concept_tagged_works_next({}, options)}
@@ -446,11 +484,6 @@ function ConceptWorksVisit({
       )}
     </section>
   );
-}
-
-function roleAvailableForRoute(read: Extract<ConceptRead, { ok: true }>, route: ConceptWorksRouteState) {
-  const property = route.property ?? read.requestedRole;
-  return read.works?.state === 'available' && read.works.properties.some((entry) => entry.id === property);
 }
 
 export function ConceptTaggedWorks(props: Props) {

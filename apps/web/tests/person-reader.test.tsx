@@ -63,6 +63,14 @@ test('ordinary Person overview places the reader; admitted authored text and lab
     expect(html).toContain('https://example.org/biography');
     expect(html).toContain(fixture.biography);
     expect(html).toMatch(new RegExp(`/subjects/${fixture.read.subject.id}/[^"/]+/people`));
+    const correction = html.match(/href="([^"]+\/people\?visit=[^"]+)"/u)?.[1];
+    expect(correction).toBeDefined();
+    const visit = new URL(correction!, 'https://site.test').searchParams.get('visit');
+    expect(JSON.parse(visit!)).toMatchObject({
+      id: fixture.read.subject.id,
+      context: fixture.read.subject.context,
+      locale,
+    });
     expect(html).not.toContain('wdt:P106');
   }
 });

@@ -102,6 +102,10 @@ test('same-identity reload retires the old page observation and keeps its privat
       );
       draft.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
+    const work = button(m.story_arc_work());
+    await settle(() => work.click());
+    expect(window.document.activeElement?.id).toBe(work.getAttribute('aria-controls'));
+    expect(draft.value).toBe('https://draft.test');
     const form = draft.closest('form')!;
     const propsKey = Object.keys(form).find((key) => key.startsWith('__reactProps'))!;
     const oldSubmit = Reflect.get(form, propsKey).onSubmit as (event: { preventDefault(): void }) => void;
@@ -109,6 +113,7 @@ test('same-identity reload retires the old page observation and keeps its privat
     deferRead();
     await settle(() => button(m.correction_reload()).click());
     expect(visible('input').includes(draft)).toBe(false);
+    expect(visible('button').includes(work)).toBe(false);
     expect(visible('a').some((link) => link.getAttribute('href')?.includes(`/subjects/${storyArcProfileId}/`))).toBe(
       false,
     );

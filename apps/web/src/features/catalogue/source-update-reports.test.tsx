@@ -54,13 +54,14 @@ test('retries a lost upstream update receipt with the original operands and adop
     expect(operations).toHaveLength(1);
     expect(operations[0]).toEqual({ input, key: expect.any(String) });
     expect(operations[0]?.key).toBeTruthy();
+    const firstAttempt = structuredClone(operations);
     expect(reads).toBe(1);
     expect(host.textContent).not.toContain('Upstream update recorded.');
     expect(host.textContent).not.toContain(input.evidenceUrl);
 
     await act(async () => getByRole(host, 'button', { name: 'Retry submission' }).click());
 
-    expect(operations).toEqual([operations[0], operations[0]]);
+    expect(operations).toEqual([...firstAttempt, ...firstAttempt]);
     expect(host.textContent).toContain('Upstream update recorded.');
     expect(host.textContent).toContain(input.evidenceUrl);
     expect(queryByRole(host, 'button', { name: 'Retry submission' })).toBeNull();

@@ -63,9 +63,11 @@ stays unavailable. Acknowledged, stale or denied commands require fresh exact pa
 Unknown commands keep new edits locked. Changing the selected record or private visit destroys drafts and intent.
 
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
-keeps focus and viewport on Inspect. Subject/Concept labels and own assessment lead; original keys, complete
-association metadata and neutral-slug links sit in a keyboard-operable technical disclosure. Disclosure changes
-never remount the editor. Withheld rows retain only supplied own-state and actual action advice.
+keeps focus and viewport on Inspect. The row heading pairs supplied Subject and Concept names with their
+neutral-slug links. Own assessment and inspection controls stay with that pair. Original keys and association
+metadata sit in a technical disclosure whose state never remounts the editor. Withheld rows retain only
+supplied own-state and actual action advice. Sign-in preserves the validated address. A stale frontier can
+restart with the same pair, while invalid selection can return to the unfiltered list.
 
 Close, unhandled Escape and switching use the current editor's existing selection departure decision, including
 its selection movement argument so approved local dismissal does not retire the private visit. Stay retains the

@@ -184,7 +184,10 @@ export function ShelfSummaryFirstUseLinks({ locale }: { locale: string }) {
     <div className="space-y-3">
       <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <a className={target} href={`/${locale}/search`}>
+        <a
+          className={buttonVariants({ className: 'min-h-11 max-w-full whitespace-normal' })}
+          href={`/${locale}/search`}
+        >
           {m.library_browse({}, { locale: messageLocale })}
         </a>
       </div>

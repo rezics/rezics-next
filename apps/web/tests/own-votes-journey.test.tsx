@@ -342,10 +342,21 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
       view,
       [...view.host.querySelectorAll('button')].find((button) => button.textContent === m.library_my_ratings_edit())!,
     );
-    await click(
-      view,
-      [...view.host.querySelectorAll('button')].find((button) => button.textContent === m.library_my_ratings_save())!,
-    );
+    const field = rows[0]!.querySelector<HTMLInputElement>('input')!;
+    expect(view.window.document.activeElement).toBe(field);
+    expect(field.getAttribute('step')).toBe('2');
+    const submit = () =>
+      act(async () => {
+        field.form!.dispatchEvent(new view.window.Event('submit', { bubbles: true, cancelable: true }));
+      });
+    await changeDraft(view, field, '3');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    const errorId = field.getAttribute('aria-describedby')!.split(' ')[1]!;
+    expect(view.window.document.getElementById(errorId)).not.toBeNull();
+    await submit();
+    expect(view.calls).toHaveLength(0);
+    await changeDraft(view, field, '0');
+    await submit();
     await act(async () => Promise.resolve());
     expect(view.calls).toHaveLength(1);
     expect(view.calls[0]).toMatchObject({

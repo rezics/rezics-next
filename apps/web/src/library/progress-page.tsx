@@ -76,6 +76,7 @@ import {
   type ProgressIndexWindowState,
 } from './progress-index-windows';
 import {
+  progressIndexHref,
   progressIndexReturnSelectionFromLocationState,
   progressIndexSelectionLocationState,
   progressReturnContextForPage,
@@ -113,7 +114,7 @@ function stateLabel(state: ProgressIndex['sessions'][number]['state']): string {
 
 const buttonClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full whitespace-normal text-center wrap-anywhere',
+  'h-auto min-h-11 max-w-full whitespace-normal text-center wrap-anywhere',
 );
 
 const paginationClass = cn(
@@ -725,6 +726,12 @@ function CurrentViewerProgressIndexContent({
       <article className="max-w-4xl space-y-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">{m.library_progress_discovery_signed_out()}</p>
+        <a
+          href={`/auth/sign-in?return_to=${encodeURIComponent(`/${locale}/library/progress`)}`}
+          className={buttonClass}
+        >
+          {m.account_sign_in()}
+        </a>
       </article>
     );
   if (hydrated && !allowed && viewer && scoped.observation) {
@@ -1300,6 +1307,7 @@ function ProgressIndexPageContent({
   const progressUnitOptions = units.map((choice) => ({ value: choice.id, label: choice.label }));
   return (
     <ProgressIndexWorkspace
+      historyReturn={progressIndexHref(page, null, getLocale())}
       currentWork={
         page.selectedSubject ? (
           <nav aria-label={m.library_progress_return_to_subject()}>
@@ -1341,79 +1349,94 @@ function ProgressIndexPageContent({
       sessionsHeading={sessionsHeading}
       discovery={
         <>
-          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
             <ProgressPicker
               value={filterSubject}
               label={m.library_progress_discovery_exact_subject()}
               {...(authority ? { isCurrent: authority.isCurrent } : {})}
               onValueChange={setFilterSubject}
             />
-            <div className="flex flex-wrap gap-2">
-              <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
-                {m.library_progress_address_apply()}
-              </Link>
-              {filterSubjectId ? (
-                <Button type="button" variant="ghost" onClick={() => setFilterSubject([])}>
-                  {m.library_progress_address_clear()}
-                </Button>
-              ) : null}
-            </div>
+            {filterSubjectId ? (
+              <Button
+                type="button"
+                className="h-auto min-h-11 whitespace-normal"
+                variant="ghost"
+                onClick={() => setFilterSubject([])}
+              >
+                {m.library_progress_address_clear()}
+              </Button>
+            ) : null}
           </div>
           {filterSubjectId && !filterSubject.length ? (
             <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
           ) : null}
-          <details open={filterKind !== 'none' || undefined} className="group border-t border-border pt-3">
-            <LibraryDisclosureSummary className="text-sm">
-              {m.library_progress_discovery_filter_by()}
-            </LibraryDisclosureSummary>
-            <div className="grid gap-4 pt-3 sm:grid-cols-2">
-              <ProgressChoice
-                label={m.library_progress_discovery_filter_by()}
-                value={filterKind}
-                options={discoveryFilterOptions}
-                onValueChange={(value) => {
-                  if (value === 'none' || value === 'state' || value === 'mode' || value === 'profile') {
-                    setFilterKind(value);
-                    setFilterValue('');
-                  }
-                }}
-              />
-              {filterKind === 'state' || filterKind === 'mode' ? (
+          <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
+            <details open={filterKind !== 'none' || undefined} className="min-w-0 open:w-full">
+              <LibraryDisclosureSummary className="text-sm font-medium">
+                {m.library_progress_discovery_filter_by()}
+              </LibraryDisclosureSummary>
+              <div className="grid gap-4 pt-3 sm:grid-cols-2">
                 <ProgressChoice
-                  label={
-                    filterKind === 'state'
-                      ? m.library_progress_discovery_state_filter()
-                      : m.library_progress_discovery_mode_filter()
-                  }
-                  value={filterValue}
-                  options={filterKind === 'state' ? discoveryStateOptions : discoveryModeOptions}
-                  onValueChange={setFilterValue}
+                  label={m.library_progress_discovery_filter_by()}
+                  value={filterKind}
+                  options={discoveryFilterOptions}
+                  onValueChange={(value) => {
+                    if (value === 'none' || value === 'state' || value === 'mode' || value === 'profile') {
+                      setFilterKind(value);
+                      setFilterValue('');
+                    }
+                  }}
                 />
-              ) : null}
-              {filterKind === 'profile' ? (
-                <Field className="gap-2">
-                  <FieldLabel htmlFor="progress-profile-filter">
-                    {m.library_progress_discovery_profile_filter()}
-                  </FieldLabel>
-                  <Input
-                    id="progress-profile-filter"
+                {filterKind === 'state' || filterKind === 'mode' ? (
+                  <ProgressChoice
+                    label={
+                      filterKind === 'state'
+                        ? m.library_progress_discovery_state_filter()
+                        : m.library_progress_discovery_mode_filter()
+                    }
                     value={filterValue}
-                    onChange={(event) => setFilterValue(event.currentTarget.value)}
+                    options={filterKind === 'state' ? discoveryStateOptions : discoveryModeOptions}
+                    onValueChange={setFilterValue}
                   />
-                </Field>
-              ) : null}
-            </div>
-          </details>
-          {page.subjectId || page.state || page.mode || page.profileId ? (
-            <Link
-              to="/library/progress"
-              search={{}}
-              state={{} as never}
-              className="text-sm text-primary underline underline-offset-4"
-            >
-              {m.library_progress_discovery_reset()}
+                ) : null}
+                {filterKind === 'profile' ? (
+                  <Field className="gap-2">
+                    <FieldLabel htmlFor="progress-profile-filter">
+                      {m.library_progress_discovery_profile_filter()}
+                    </FieldLabel>
+                    <Input
+                      id="progress-profile-filter"
+                      value={filterValue}
+                      onChange={(event) => setFilterValue(event.currentTarget.value)}
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            </details>
+            <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
+              {m.library_progress_address_apply()}
             </Link>
-          ) : null}
+            {filterKind === 'none' && !page.state && !page.mode && !page.profileId ? (
+              <Link
+                to="/library/progress"
+                search={{ ...(filterSubjectId ? { subjectId: filterSubjectId } : {}), state: 'active' }}
+                state={{} as never}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {m.library_insights_active()}
+              </Link>
+            ) : null}
+            {page.subjectId || page.state || page.mode || page.profileId ? (
+              <Link
+                to="/library/progress"
+                search={{}}
+                state={{} as never}
+                className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+              >
+                {m.library_progress_discovery_reset()}
+              </Link>
+            ) : null}
+          </div>
         </>
       }
       sessionContent={
@@ -1534,141 +1557,144 @@ function ProgressIndexPageContent({
           </Exposure>
         ) : null
       }
-      startOpen={!sessions.length}
+      startOpen={!sessions.length && !cursor && !page.next}
       startContent={
-        <Exposure operation="progress_session.create">
-          <Field>
-            <ProgressPicker
-              key={episode.generation}
-              isCurrent={draftCurrent}
-              disabled={draftLocked}
-              value={chosen}
-              onValueChange={async (value) => {
-                if (!draftCurrent() || episode.pending || (!!authority && intent.current !== null)) return;
-                draftRef.current = { scope: draftScope, token: {} };
-                renderDraft((value) => value + 1);
-                const request = ++choiceRequest.current;
-                const latest = () => current() && request === choiceRequest.current;
-                setChosen(value);
-                setVersion([]);
-                setTotal('');
-                setChoices(undefined);
-                setChoicesUnavailable(false);
-                setChoosing(true);
-                setAlert(null);
-                try {
-                  if (!latest()) return;
-                  const next = value[0]
-                    ? await readProgressChoices({ data: value[0].type ?? value[0].types[0] ?? '' })
-                    : undefined;
-                  if (!latest()) return;
-                  setChoices(next);
-                  setMode(next?.[0]?.mode);
-                  setUnit('');
+        creatable ? (
+          <Exposure operation="progress_session.create">
+            <Field>
+              <ProgressPicker
+                key={episode.generation}
+                isCurrent={draftCurrent}
+                disabled={draftLocked}
+                value={chosen}
+                onValueChange={async (value) => {
+                  if (!draftCurrent() || episode.pending || (!!authority && intent.current !== null)) return;
+                  draftRef.current = { scope: draftScope, token: {} };
+                  renderDraft((value) => value + 1);
+                  const request = ++choiceRequest.current;
+                  const latest = () => current() && request === choiceRequest.current;
+                  setChosen(value);
+                  setVersion([]);
                   setTotal('');
-                } catch {
-                  if (latest()) {
-                    setChoicesUnavailable(true);
-                    setAlert(m.library_progress_unavailable());
+                  setChoices(undefined);
+                  setChoicesUnavailable(false);
+                  setChoosing(true);
+                  setAlert(null);
+                  try {
+                    if (!latest()) return;
+                    const next = value[0]
+                      ? await readProgressChoices({ data: value[0].type ?? value[0].types[0] ?? '' })
+                      : undefined;
+                    if (!latest()) return;
+                    setChoices(next);
+                    setMode(next?.[0]?.mode);
+                    setUnit('');
+                    setTotal('');
+                  } catch {
+                    if (latest()) {
+                      setChoicesUnavailable(true);
+                      setAlert(m.library_progress_unavailable());
+                    }
+                  } finally {
+                    if (latest()) setChoosing(false);
                   }
-                } finally {
-                  if (latest()) setChoosing(false);
-                }
-              }}
-            />
-          </Field>
-          {alert && !choices?.length ? <p role="alert">{alert}</p> : null}
-          {choicesUnavailable ? <p role="status">{m.library_progress_unavailable()}</p> : null}
-          {chosen.length > 0 && !choosing && !choices?.length && !alert && !choicesUnavailable ? (
-            <p role="status" className="text-muted-foreground">
-              {m.library_progress_unsupported()}
-            </p>
-          ) : null}
-          {choices?.length && !choosing ? (
-            <form className="max-w-xl space-y-5" noValidate onSubmit={onStart}>
-              <input type="hidden" name="idempotencyKey" value={key} />
-              <input type="hidden" name="subjectId" value={subject} />
-              <Field>
-                <ProgressPicker
-                  key={episode.generation}
-                  isCurrent={draftCurrent}
-                  disabled={draftLocked}
-                  label={m.library_progress_version()}
-                  value={version}
-                  onValueChange={(value) => {
-                    changeDraft(() => setVersion(value));
-                  }}
-                />
-                <p className="text-sm text-muted-foreground">{m.library_progress_version_scope()}</p>
-                {!version[0] ? (
-                  <p className="text-sm text-muted-foreground">{m.library_progress_no_version()}</p>
+                }}
+              />
+            </Field>
+            {alert && !choices?.length ? <p role="alert">{alert}</p> : null}
+            {choicesUnavailable ? <p role="status">{m.library_progress_unavailable()}</p> : null}
+            {chosen.length > 0 && !choosing && !choices?.length && !alert && !choicesUnavailable ? (
+              <p role="status" className="text-muted-foreground">
+                {m.library_progress_unsupported()}
+              </p>
+            ) : null}
+            {choices?.length && !choosing ? (
+              <form className="@container/start min-w-0 max-w-xl space-y-5" noValidate onSubmit={onStart}>
+                <input type="hidden" name="idempotencyKey" value={key} />
+                <input type="hidden" name="subjectId" value={subject} />
+                <Field>
+                  <ProgressPicker
+                    key={episode.generation}
+                    isCurrent={draftCurrent}
+                    disabled={draftLocked}
+                    label={m.library_progress_version()}
+                    value={version}
+                    onValueChange={(value) => {
+                      changeDraft(() => setVersion(value));
+                    }}
+                  />
+                  <p className="text-sm text-muted-foreground">{m.library_progress_version_scope()}</p>
+                  {!version[0] ? (
+                    <p className="text-sm text-muted-foreground">{m.library_progress_no_version()}</p>
+                  ) : null}
+                </Field>
+                <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
+                <fieldset className="space-y-3">
+                  <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
+                  <RadioGroup
+                    name="progress-mode"
+                    disabled={draftLocked}
+                    value={mode}
+                    onValueChange={(value) => {
+                      changeDraft(() => setMode(value as ProgressMode));
+                    }}
+                    className="flex flex-wrap gap-x-6 gap-y-3"
+                  >
+                    {choices
+                      ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
+                      .map((choice) => (
+                        <label key={choice.value} className="flex items-center gap-2 text-sm">
+                          <RadioGroupItem value={choice.value} />
+                          {choice.label()}
+                        </label>
+                      ))}
+                  </RadioGroup>
+                </fieldset>
+                <div className="grid min-w-0 gap-4 @min-[17rem]/start:grid-cols-2">
+                  <ProgressChoice
+                    id="progress-unit"
+                    name="unit"
+                    label={m.library_progress_unit()}
+                    value={unit}
+                    options={progressUnitOptions}
+                    disabled={draftLocked}
+                    onValueChange={(value) => changeDraft(() => setUnit(value))}
+                  />
+                  {acceptsTotal ? (
+                    <Field className="gap-2">
+                      <FieldLabel htmlFor="progress-total">{m.library_progress_total()}</FieldLabel>
+                      <ProgressDecimalInput
+                        id="progress-total"
+                        className="min-h-11"
+                        name="total"
+                        disabled={draftLocked}
+                        rules={pair}
+                        issue={validateTotal ? progressDecimalIssue(total, pair, pair?.total === 'required') : null}
+                        required={pair?.total === 'required'}
+                        value={total}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          changeDraft(() => setTotal(value));
+                        }}
+                      />
+                    </Field>
+                  ) : null}
+                </div>
+                {alert ? (
+                  <p role="alert" className="rounded-lg border border-border bg-card p-3">
+                    {alert}
+                  </p>
                 ) : null}
-              </Field>
-              <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
-              <fieldset className="space-y-3">
-                <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
-                <RadioGroup
-                  name="progress-mode"
-                  disabled={draftLocked}
-                  value={mode}
-                  onValueChange={(value) => {
-                    changeDraft(() => setMode(value as ProgressMode));
-                  }}
-                  className="flex flex-wrap gap-x-6 gap-y-3"
+                <Button
+                  type="submit"
+                  disabled={pending || (!!authority && !authority.permits('progress_session.create', creatable))}
                 >
-                  {choices
-                    ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
-                    .map((choice) => (
-                      <label key={choice.value} className="flex items-center gap-2 text-sm">
-                        <RadioGroupItem value={choice.value} />
-                        {choice.label()}
-                      </label>
-                    ))}
-                </RadioGroup>
-              </fieldset>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <ProgressChoice
-                  id="progress-unit"
-                  name="unit"
-                  label={m.library_progress_unit()}
-                  value={unit}
-                  options={progressUnitOptions}
-                  disabled={draftLocked}
-                  onValueChange={(value) => changeDraft(() => setUnit(value))}
-                />
-                {acceptsTotal ? (
-                  <Field className="gap-2">
-                    <FieldLabel htmlFor="progress-total">{m.library_progress_total()}</FieldLabel>
-                    <ProgressDecimalInput
-                      id="progress-total"
-                      name="total"
-                      disabled={draftLocked}
-                      rules={pair}
-                      issue={validateTotal ? progressDecimalIssue(total, pair, pair?.total === 'required') : null}
-                      required={pair?.total === 'required'}
-                      value={total}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        changeDraft(() => setTotal(value));
-                      }}
-                    />
-                  </Field>
-                ) : null}
-              </div>
-              {alert ? (
-                <p role="alert" className="rounded-lg border border-border bg-card p-3">
-                  {alert}
-                </p>
-              ) : null}
-              <Button
-                type="submit"
-                disabled={pending || (!!authority && !authority.permits('progress_session.create', creatable))}
-              >
-                {m.library_progress_start()}
-              </Button>
-            </form>
-          ) : null}
-        </Exposure>
+                  {m.library_progress_start()}
+                </Button>
+              </form>
+            ) : null}
+          </Exposure>
+        ) : null
       }
       onClickCapture={protectNavigation}
     />
@@ -1683,7 +1709,9 @@ function sessionIdentityMetadata(session: ProgressIndex['sessions'][number]) {
         session.subject?.typeLabel,
         session.versionSubjectId ? (
           session.versionSubject ? (
-            <LibraryTitle label={session.versionSubject.label} locale={locale} />
+            <span>
+              {m.library_progress_version()} · <LibraryTitle label={session.versionSubject.label} locale={locale} />
+            </span>
           ) : (
             m.library_subject_unavailable()
           )
@@ -1991,7 +2019,8 @@ function SessionRow({
       tabIndex={returnFocus ? -1 : undefined}
       title={title.text}
       {...(title.lang ? { titleLang: title.lang } : {})}
-      headingLevel={2}
+      headingLevel={3}
+      className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       {...(readable && session.allowedActions?.open.allowed !== false
         ? { href: `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}` }
         : {})}
@@ -2001,12 +2030,12 @@ function SessionRow({
         </div>
       }
       metadata={sessionIdentityMetadata(session)}
-      state={<span className="text-sm text-muted-foreground">{stateLabel(session.state)}</span>}
+      state={<span className="text-sm font-medium">{stateLabel(session.state)}</span>}
       preview={
         <div className="space-y-2">
           <div className="pointer-events-none">
             <ProgressRow
-              value={progress?.percent == null ? null : progress.percent / 100}
+              value={!session.unitLabel || progress?.percent == null ? null : progress.percent / 100}
               label={progress?.text ?? m.home_continue_in_progress()}
               menu={
                 entries.length ? (
@@ -2031,41 +2060,49 @@ function SessionRow({
             />
           </div>
           {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
-          {
-            <details className="text-sm text-muted-foreground">
-              <LibraryDisclosureSummary>{m.library_progress_details()}</LibraryDisclosureSummary>
-              <div className="mt-2 flex flex-col gap-2">
-                {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
-                <dl>
-                  <dt>
-                    {m.library_progress_mode()} / {m.library_progress_unit()}
-                  </dt>
-                  <dd>
-                    <code className="break-all">
-                      {session.mode} / {session.unit}
-                    </code>
-                  </dd>
-                </dl>
-              </div>
-            </details>
-          }
-          {actionStates ? (
-            <details className="text-sm text-muted-foreground">
-              <LibraryDisclosureSummary>{m.library_progress_discovery_actions()}</LibraryDisclosureSummary>
-              <ul className="mt-2 space-y-1">
-                {actionStates.map(([label, action]) => (
-                  <li key={label}>
-                    {label}:{' '}
-                    {action.allowed
-                      ? m.library_progress_discovery_action_available()
-                      : action.reason === 'session_not_active'
-                        ? m.library_progress_discovery_action_not_active()
-                        : m.library_progress_discovery_action_not_authorized()}
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {!session.unitLabel && !meaning ? (
+            <p className="text-sm text-muted-foreground">{m.library_progress_index_reader_history_unavailable()}</p>
           ) : null}
+          <details className="text-sm text-muted-foreground">
+            <LibraryDisclosureSummary className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              {m.library_progress_details()}
+            </LibraryDisclosureSummary>
+            <div className="mt-2 flex flex-col gap-2">
+              {!session.unitLabel ? (
+                <>
+                  <p>{m.library_progress_unit_unspecified()}</p>
+                  <p>{m.library_history_unavailable()}</p>
+                </>
+              ) : null}
+              <dl>
+                <dt>
+                  {m.library_progress_mode()} / {m.library_progress_unit()}
+                </dt>
+                <dd>
+                  <code className="break-all">
+                    {session.mode} / {session.unit}
+                  </code>
+                </dd>
+              </dl>
+            </div>
+            {actionStates ? (
+              <div className="mt-3">
+                <p className="font-medium">{m.library_progress_discovery_actions()}</p>
+                <ul className="mt-2 space-y-1">
+                  {actionStates.map(([label, action]) => (
+                    <li key={label}>
+                      {label}:{' '}
+                      {action.allowed
+                        ? m.library_progress_discovery_action_available()
+                        : action.reason === 'session_not_active'
+                          ? m.library_progress_discovery_action_not_active()
+                          : m.library_progress_discovery_action_not_authorized()}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </details>
           {confirming ? (
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">

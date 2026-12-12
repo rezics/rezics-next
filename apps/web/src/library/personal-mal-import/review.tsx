@@ -1,3 +1,4 @@
+import { ReviewedChoices } from '../personal-list-import/presentation';
 import {
   ImportPageNavigation,
   ImportReviewHeader,
@@ -113,7 +114,8 @@ export function MalReviewPage({
         onNext={onNext}
       />
       <p className="text-sm text-muted-foreground">{m.library_import_page_confirm_local()}</p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        <ReviewedChoices count={reviewed} />
         <ImportAction
           type="button"
           disabled={busy || page.canceled || reviewed === 0 || hasUnsavedReview}
