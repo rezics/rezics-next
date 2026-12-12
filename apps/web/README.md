@@ -1007,6 +1007,14 @@ The search route keeps its schema in `search/search-params.ts`; its query key in
 
 **Caching**: [SEO](../../docs/seo.md#public-html-cache) owns disclosure and withdrawal policy. Eligible anonymous public routes receive `Cache-Control: public, max-age=0, s-maxage=0, must-revalidate` with a weak URL/build/data/status/normalized-HTML `ETag`. Every request first runs the ordinary anonymous renderer and its current owner reads once, including warm entries and conditional GETs. Only a current eligible public 200 can answer 304; stored bodies also require the same current status and complete representation validator, with current headers. Native private/no-store directives and failures survive classification; the Worker never promotes `Set-Cookie`. Cookie/Authorization requests bypass shared reuse and remain private/no-store. Server functions that read a session remain `private, no-store`. Internal 60-second body retention does not grant independent proxies public freshness. No complete owner-native currentness provider is installed, so rendering cannot be skipped. Immutable assets and sitemap shards retain their separate policies.
 
+The [static asset rule](public/_headers) gives generated files in `/assets/` a year of immutable browser
+freshness. Vite embeds a content hash in generated names and the share-card fonts use their own SHA-256
+prefix. The client build rejects fixed names, unknown formats and files copied into this directory from
+`public/assets`. Keep unversioned assets such as the favicon outside it. These
+[Cloudflare static response headers](https://developers.cloudflare.com/workers/static-assets/headers/)
+leave HTML, server functions, media, the Studio offline shell and missing Worker routes under their own
+response policies.
+
 **Origin**: Absolute URLs use the configured `PUBLIC_ORIGIN`, never the request's `Host` header.
 
 A route module reads Worker bindings only inside server functions; `head()` and components take those values from loader data.

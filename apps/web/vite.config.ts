@@ -1,3 +1,4 @@
+import { immutableAssets } from './scripts/immutable-assets.ts';
 import { startupGraph } from './scripts/startup-graph.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
 import { testWorkerBindingsEnvName } from './src/test-runtime-binding-config.ts';
@@ -625,6 +626,7 @@ export default defineConfig((context) => {
       compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
       generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
       shareCardFontAssets(),
+      immutableAssets(join(appRoot, 'public')),
       studioOfflineAssets(appRoot),
       // The generated client route tree references every route. Split loaders and page components so their feature
       // graphs load with the visited route instead of blocking the root shell.
