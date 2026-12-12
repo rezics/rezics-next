@@ -63,8 +63,7 @@ export function ManuscriptReadOnly({
   binding,
   current,
   view,
-  reviewSubjects = false,
-}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView; reviewSubjects?: boolean }) {
+}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView }) {
   const renderImage = useManuscriptImages(binding, view, current);
   const options = { locale: binding.locale };
   return (
@@ -77,7 +76,7 @@ export function ManuscriptReadOnly({
         <dd>{view.licence}</dd>
         <dt>{m.own_drafts_subjects({}, options)}</dt>
         <dd className="min-w-0">
-          {reviewSubjects && view.subjectIds.length ? (
+          {view.subjectIds.length ? (
             <ManuscriptSubjects
               key={view.revisionId}
               subjectIds={view.subjectIds}
@@ -85,7 +84,7 @@ export function ManuscriptReadOnly({
               current={current}
             />
           ) : (
-            view.subjectIds.join(', ') || m.studio_book_history_none({}, options)
+            m.studio_book_history_none({}, options)
           )}
         </dd>
         <dt>{m.studio_root_append_digest({}, options)}</dt>
@@ -268,7 +267,7 @@ export function ManuscriptList(props: Listing) {
           exact.revisionId !== head.revisionId ? (
             <ManuscriptComparison key={exact.revisionId} source={exact} head={head} locale={locale} current={current} />
           ) : null}
-          <ManuscriptReadOnly view={exact} binding={binding} current={current} reviewSubjects />
+          <ManuscriptReadOnly view={exact} binding={binding} current={current} />
           {props.kind === 'history' &&
           props.head.visibility === 'draft' &&
           exact.visibility === 'draft' &&

@@ -1326,10 +1326,11 @@ Selection sources read before design: the [Prepared Book publication contract](.
 `tests/studio-hosted-release-selection.test.tsx`; the stories cover two-page desktop input, same-stage recovery after
 reload and narrow lost-batch recovery with the existing published release unchanged.
 
-## Exact source permission in point review
+## Permission to reuse a saved Post
 
-The Post author can grant permission for one saved version and one Book. On a later visit, select that
-same source and choose **Check existing permission**. Studio asks Content for one exact disclosure.
+The Post author can grant permission for one saved version and one Book. The draft outline, a saved
+language alternative and the publication review all allow the author to check that permission.
+Select the saved Post and choose **Check existing permission**. Studio asks Content for one exact disclosure.
 Only a confirmed active permission enables **Revoke permission for this version and Book**. An unsuccessful
 lookup leaves the status unknown. Checking never issues permission or publishes either resource.
 
@@ -1348,8 +1349,9 @@ Sources read before design: Content's [Private-to-public boundary](../../../../s
 `revision-disclosure-routes.ts`, `revision-disclosure-schemas.ts`, generated Post client operations, this owner,
 `hosted-publication-point.ts`, `hosted-publication-point-view.tsx`, `hosted-draft-point-entry.tsx`,
 `hosted-source-consent-view.tsx`, `hosted-release-preparation-actions.ts` and the existing point/preparation fixtures.
-The point route and exact-version source permission controls are mounted. The journey uses them only on the
-prepublished control, where point publication is available; they do not establish initial activation acceptance.
+Studio warns before leaving an unresolved command. The publication review keeps its selected version
+and waits for the permission command to finish before allowing confirmation or edits. A failed lookup
+can be repeated or abandoned without affecting the publication decision.
 
 Deferred acceptance: `bun run --cwd apps/web test tests/studio-hosted-source-consent.test.tsx`. Focused coverage
 pins explicit issue/revoke without publication, exact retry operands and key, denial, selection/session retirement

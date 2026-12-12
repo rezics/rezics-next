@@ -371,7 +371,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               </a>
             ) : null}
           </div>
-          <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} reviewSubjects />
+          <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} />
         </>
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
@@ -492,7 +492,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               <p className="studio-help">{copy.pinHelp}</p>
             </>
           )}
-          <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} reviewSubjects />
+          <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} />
           <div className="studio-action-row">
             <Button type="button" disabled={phase !== 'review'} onClick={() => void visit.confirm(review)}>
               {review.kind === 'visibility'
