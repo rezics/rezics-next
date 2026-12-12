@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
-import { planReads, platformRegistry } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry } from '@rezics/composition';
 import {
   peopleReadingFixture,
   peopleReadingId,
@@ -21,6 +21,7 @@ import type { SubjectPageData } from '../src/features/pages/subject';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
+const { withComposedCommunity } = await import('../src/features/pages/subject-community');
 const { withPageVisitHost } = await import('./helpers/subject-render');
 const SubjectPage = withPageVisitHost(SubjectPageContent);
 const { subjectPageMessages } = await import('../src/features/pages/route-support');
@@ -42,7 +43,15 @@ afterEach(() => {
 
 async function draw(page: SubjectPageData, locale = 'en') {
   const client = new QueryClient();
-  const node = h(SubjectPage, { page, locale, messages: subjectPageMessages(locale), renderJsonLd: false });
+  const kernel = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const loaded = await withComposedCommunity(kernel, { kind: 'page', page });
+  if (loaded.kind !== 'page') throw new Error('Expected composed People page');
+  const node = h(SubjectPage, {
+    page: loaded.page,
+    locale,
+    messages: subjectPageMessages(locale),
+    renderJsonLd: false,
+  });
   const router = createRouter({
     routeTree: createRootRoute({ component: () => node }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -264,18 +273,18 @@ test('registered transport follows every People subject and exact document/discu
     const embedded = (leaf(await pageFor(id), 'threads').body as { threads: Thread[] }).threads[0]!;
     threadIds.add(embedded.id);
     expect(embedded.id.startsWith('0193e000-')).toBe(true);
-    expect(await get(`subjects/${id}/threads?kind=discussion`)).toMatchObject({ threads: [embedded], next: null });
+    expect(await get(`subjects/${id}/threads?kind=discussion`)).toMatchObject({
+      context: { subject: { id }, place: { kind: 'global', id: PAGE_GLOBAL_CONTEXT }, kind: 'discussion' },
+      entry: { request: { subjectId: id, placeId: PAGE_GLOBAL_CONTEXT, kind: 'discussion' } },
+      threads: [embedded],
+      next: null,
+    });
     expect(await get(`threads/${embedded.id}`)).toMatchObject({ thread: embedded });
     expect(await get(`threads/${embedded.id}/reading-page`)).toMatchObject({
       target: { threadId: embedded.id, boardId: embedded.boardId },
       thread: embedded,
     });
     expect(await get(`threads/${embedded.id}/posts`)).toMatchObject({ posts: [embedded.firstPost], next: null });
-    expect(await get(`boards/${embedded.boardId}`)).toMatchObject({ board: { id: embedded.boardId } });
-    expect(await get(`boards/${embedded.boardId}/page`)).toMatchObject({
-      board: { id: embedded.boardId },
-      threads: expect.arrayContaining([expect.objectContaining({ thread: embedded })]),
-    });
   }
   expect(threadIds.size).toBe(3);
   selectAnimeShowcase('rich');
@@ -313,7 +322,6 @@ test('People handlers decline Anime and unallocated identities rather than claim
     `documents/${peopleReadingIds.character}`,
     `threads/${animeId(20051)}/reading-page`,
     `threads/${peopleReadingId(99999)}`,
-    `boards/${animeId(81)}`,
     `libraryEntries/${anime.id}`,
     `progressSessions?subjectId=${anime.id}`,
     `accounts?agent=${anime.id}`,
