@@ -118,6 +118,8 @@ to stderr for the caller to open where needed.
 The desktop opens local games with or without a Subject link. **REZICS online** opens the Web Library.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
+With a connected desktop, [Agent review](../../docs/launcher/agent-sdk.md#review-a-visual-novel-with-a-local-agent)
+offers a single installation to the scoped CLI and `agent-mcp` server. Players approve each plan in Launcher.
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
 review the Subject IDs, and use `link-vn` to apply the confirmed associations to existing installations.
 Use `search-vn-batch` with a JSON array of up to 100 strings, such as

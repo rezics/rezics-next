@@ -1,7 +1,7 @@
 import type { HostCommandDeclaration, Instance } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, syncPreferences } from '@rezics/launcher-core';
 import { initExtension, prepareExtension, testExtension } from './extension-author';
-import { serveExtensionMcp } from './mcp';
+import { serveMcp } from './mcp';
 import { developExtension } from './extension-dev';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -31,6 +31,10 @@ const catalogUrl = process.env.REZICS_CATALOG_URL ?? 'https://api.rezics.com';
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 
 const localCommands = {
+  'agent-mcp': {
+    input: 'none',
+    description: 'Offer only player-reviewed visual novel plans over local MCP stdio.',
+  },
   'extension-init': {
     input: 'json-with-base',
     description:
@@ -142,7 +146,16 @@ if (flag === '--help') {
 }
 
 async function invoke(dataDir: string, command: string, input: string, revokeDevice: boolean) {
-  if (command === 'extension-mcp') return serveExtensionMcp(dataDir);
+  if (command === 'extension-mcp' || command === 'agent-mcp') return serveMcp(dataDir, command);
+  if (isAutomationCommand(command) && command.startsWith('agent-')) {
+    try {
+      const request = await createRequest(command, input, new AbortController().signal);
+      print(await sendAutomation(dataDir, request));
+    } catch {
+      throw new Error('Open the desktop agent review and check the command input.');
+    }
+    return;
+  }
   if (
     command === 'extension-init' ||
     command === 'extension-test' ||
