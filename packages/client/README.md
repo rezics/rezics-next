@@ -21,9 +21,9 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
-Atlas publications and private exploration use the shared document contracts through the same Eden
-client. The installed route types in `src/atlas.ts` yield to the corresponding mounted declarations as
-the managed generator publishes them. See [World atlases](../../docs/atlas.md).
+Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
+for the account's private journal. Both use the mounted Kernel declarations and shared document types.
+See [World atlases](../../docs/atlas.md).
 
 [Application Data](../../services/kernel/src/application-data/README.md) stores typed private Launcher records.
 Use `readApplicationData(client, accountId, { kind: 'settings', id: 'default' })` for a review. Send the

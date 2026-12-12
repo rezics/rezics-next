@@ -2,7 +2,6 @@ import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 import type { ApplicationDataRoutes } from './application-data.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
-import type { AtlasAccounts, AtlasPublications } from './atlas.ts';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
 import type { RealmThreadTagRoutes } from './realm-thread-tags.ts';
 import type {
@@ -377,7 +376,6 @@ type ClientApp = Elysia<
           | 'hostedCatalogues'
           | 'knowledge'
           | 'accounts'
-          | 'atlases'
           | 'paymentMethods'
           | 'realms'
         > & {
@@ -389,10 +387,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          atlases: AtlasPublications<Routes>;
-          accounts: PrivateFileAccounts<
-            AtlasAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>
-          >;
+          accounts: PrivateFileAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];
