@@ -6,15 +6,10 @@
  */
 import { fileURLToPath } from 'node:url';
 import { MISSING_IMPORT_IDENTITY } from '../../services/kernel/test/imports/identity-fixture.ts';
+import { verifyOutcomeSuite } from './verify-outcome-suite.ts';
 
-const child = Bun.spawn(
-  [
-    process.execPath,
-    fileURLToPath(new URL('./verify-outcome-suite.ts', import.meta.url)),
-    fileURLToPath(new URL('../imports-identity.test.ts', import.meta.url)),
-    'IMPORT_IDENTITY_DRIVER',
-    MISSING_IMPORT_IDENTITY,
-  ],
-  { stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' },
-);
-process.exitCode = await child.exited;
+process.exitCode = await verifyOutcomeSuite([
+  fileURLToPath(new URL('../imports-identity.test.ts', import.meta.url)),
+  'IMPORT_IDENTITY_DRIVER',
+  MISSING_IMPORT_IDENTITY,
+]);

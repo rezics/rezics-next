@@ -1,10 +1,26 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getOutcomeTimeoutMs } from './verify-outcome-suite';
 
 const verifier = fileURLToPath(new URL('./verify-outcome-suite.ts', import.meta.url));
+
+async function runVerifier(timeout: string, args: string[] = [], cwd = process.cwd()) {
+  const child = Bun.spawn([process.execPath, verifier, ...args], {
+    cwd,
+    env: { ...process.env, VERIFY_OUTCOME_TIMEOUT_MS: timeout, TEST_DRIVER: 'inherited' },
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  return { code, stdout, stderr };
+}
 
 test("the red run's time limit defaults to 120 seconds", () => {
   expect(getOutcomeTimeoutMs({})).toBe(120_000);
@@ -22,20 +38,10 @@ test('an invalid VERIFY_OUTCOME_TIMEOUT_MS is refused', async () => {
   }
 
   const value = '0';
-  const child = Bun.spawn([process.execPath, verifier], {
-    env: { ...process.env, VERIFY_OUTCOME_TIMEOUT_MS: value },
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
+  const { code, stdout, stderr } = await runVerifier(value);
   const output = `${stdout}\n${stderr}`;
-  expect(code).not.toBe(0);
-  expect(output).toContain(`VERIFY_OUTCOME_TIMEOUT_MS value ${JSON.stringify(value)}`);
+  expect(code).toBe(1);
+  expect(stderr).toContain(`VERIFY_OUTCOME_TIMEOUT_MS value ${JSON.stringify(value)}`);
   expect(output).not.toContain('Expected <suite>');
 });
 
@@ -49,6 +55,8 @@ test('a red run that outlives its limit fails naming the limit and the variable'
       [
         "import { test } from 'bun:test';",
         "test('slow missing-driver scenario', async () => {",
+        "  if (process.cwd() !== import.meta.dir) throw new Error('Wrong working directory');",
+        "  if (process.env.TEST_DRIVER !== undefined) throw new Error('Inherited driver');",
         '  await Bun.sleep(2_000);',
         "  throw new Error('TEST_DRIVER is required');",
         '});',
@@ -56,21 +64,14 @@ test('a red run that outlives its limit fails naming the limit and the variable'
       ].join('\n'),
     );
     const limit = 250;
-    const child = Bun.spawn([process.execPath, verifier, suite, 'TEST_DRIVER', 'TEST_DRIVER is required'], {
-      env: { ...process.env, VERIFY_OUTCOME_TIMEOUT_MS: String(limit) },
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code).not.toBe(0);
-    expect(`${stdout}\n${stderr}`).toContain(
-      `Missing-driver run timed out after ${limit} ms (VERIFY_OUTCOME_TIMEOUT_MS)`,
+    const { code, stderr } = await runVerifier(
+      String(limit),
+      ['slow.test.ts', 'TEST_DRIVER', 'TEST_DRIVER is required'],
+      temporary,
     );
+    expect(code).toBe(1);
+    expect(stderr).toContain(`Missing-driver run timed out after ${limit} ms (VERIFY_OUTCOME_TIMEOUT_MS)`);
+    expect(await readdir(resolve(temporary, '.temp'))).toEqual([]);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
