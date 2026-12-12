@@ -118,12 +118,17 @@ def schedule(arm):
             name + "_physical": summary["documents"][index],
         })
     second_restarts = [
-        v["steps"][-1] for v in visits.values()
+        v for v in visits.values()
         if v["steps"][-1]["step"] == "second" and v["steps"][-1].get("code") == "search_restart_required"
     ]
     out["stock_final_unproved"] = sum(
-        reasons.get(step.get("requestId")) == "rank_stock_final_unproved" for step in second_restarts
+        reasons.get(v["steps"][-1].get("requestId")) == "rank_stock_final_unproved" for v in second_restarts
     ) if (arm / "http.stderr").exists() else None
+    # An impossible zero-cost repair still cannot regain a missed cutoff or undo the first page.
+    first_ms = [v["steps"][0]["finishedAtMs"] - v["steps"][0]["startedAtMs"] for v in second_restarts]
+    out["restart_first_min_ms"] = min(first_ms, default=None)
+    out["restart_before_cutoff"] = sum(v["scoredAtMs"] < deadline for v in second_restarts)
+    out["restart_first_under_100"] = sum(ms < 100 for ms in first_ms)
     out["deadline_events"] = len(timeouts) if (arm / "http.stderr").exists() else None
     out["max_retries_at_deadline"] = max(timeouts, default=None)
     out["final_sample_after_window_ms"] = round(

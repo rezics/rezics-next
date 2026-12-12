@@ -334,6 +334,22 @@ the conflict. Compare new-key predicates and transaction residence separately, r
 SQLSTATE, failed stage, lock scope, replay and each queue. Retain the
 [early and final History checks](transactions-and-web.md#hold-the-account-seal-when-inserting-a-new-key).
 
+### What an additional rank check could recover
+
+A reader with a refused second page must restart. Use [the same issuer ledger](models/offer_stages.csv)
+to price an optimistic intervention that fixes every such refusal immediately, produces a correct
+continuation and discloses the linked Detail at zero additional cost. Among 4 / 35 / 74 second-page
+restarts at 20 / 60 / 120 per second, only 4 / 35 / 66 had occurred before cutoff. Even this
+intervention adds at most **0.20 / 1.75 / 3.30** on-time searches/s on the recorded schedules.
+The fastest first pages of those journeys already took 142 / 142 / 595 ms. None can regain the
+optional 100 ms whole-action diagnostic. Keep the 200 ms first-page measure separate.
+
+[The previous attempt](neon-qualification.md#matched-a-decision-on-late-cut-recovery) also
+lost useful work in its pair. Do not add an automatic replay to the saturated path. A future
+recovery would need proof of a changed, non-null copy cut, unchanged observation and exact
+parent, a single shared change allowance and a new disclosure proof. The current refusal
+code combines several failed checks and cannot establish those preconditions.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional

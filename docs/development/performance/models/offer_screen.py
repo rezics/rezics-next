@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -25,10 +26,17 @@ def read(ledger):
     for group in arms.values():
         if group.keys() != WEIGHTS.keys():
             raise ValueError("Incomplete mix")
+        if len({int(row["seconds"]) for row in group.values()}) != 1:
+            raise ValueError("Mismatched offer duration")
         for lane in group.values():
-            if int(lane["missing"]) or not int(lane["leaders"]) or not lane["hold_ms"]:
+            if (
+                int(lane["missing"]) or int(lane["leaders"]) <= 0 or not lane["hold_ms"]
+                or not math.isfinite(float(lane["hold_ms"])) or float(lane["hold_ms"]) <= 0
+                or int(lane["seconds"]) <= 0
+            ):
                 raise ValueError("Missing visits or unpriced route")
-            if sum(int(lane[k]) for k in ("timely", "late", "failed")) != int(lane["offered"]):
+            counts = [int(lane[k]) for k in ("timely", "late", "failed")]
+            if min(counts) < 0 or sum(counts) != int(lane["offered"]) or not sum(counts):
                 raise ValueError("Unbalanced issuer")
         counts = [int(group[k]["offered"]) for k in ROUTES]
         if counts[0] * 2 != counts[2] * 15 or counts[1] * 2 != counts[2] * 3:

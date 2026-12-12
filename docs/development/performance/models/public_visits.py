@@ -1,4 +1,4 @@
-"""Keep public journeys, redirects and engine contexts separate in a complete 12/s offer."""
+"""Keep public journeys and redirects separate in a complete 12/s offer."""
 from __future__ import annotations
 
 import argparse

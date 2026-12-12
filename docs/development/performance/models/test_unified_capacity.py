@@ -31,14 +31,19 @@ class TestDemand(unittest.TestCase):
         with (HERE / "offer_stages.csv").open() as ledger:
             steps = list(csv.DictReader(ledger))
         self.assertEqual(sum(int(v["stock_final_unproved"]) for v in steps), 113)
+        self.assertEqual([int(v["restart_before_cutoff"]) for v in steps], [4, 35, 66])
+        self.assertEqual(sum(int(v["restart_first_under_100"]) for v in steps), 0)
         self.assertEqual(sum(int(v["offered"]) for v in rows), 4000)
         self.assertEqual(sum(int(v["failed"]) for v in rows), 796)
         middle = offer_screen.screen(offers["middle"], offers["low"])
         upper = offer_screen.screen(offers["upper"], offers["low"])
         self.assertAlmostEqual(middle["relative_error_pct"], -44.83, places=2)
-        self.assertAlmostEqual(upper["error_slots"], 11.834, places=3)
+        self.assertAlmostEqual(upper["error_slots"], 11.8335, places=4)
         self.assertLess(upper["relative_error_pct"], -77)
-        for bad in (rows[1:], rows + [rows[0]], [{**rows[0], "missing": "1"}, *rows[1:]]):
+        for field, value in (("missing", "1"), ("hold_ms", "nan"), ("seconds", "21"), ("failed", "-1")):
+            with self.assertRaises(ValueError):
+                offer_screen.read([{**rows[0], field: value}, *rows[1:]])
+        for bad in (rows[1:], rows + [rows[0]]):
             with self.assertRaises(ValueError):
                 offer_screen.read(bad)
 
