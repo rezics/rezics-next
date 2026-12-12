@@ -116,7 +116,7 @@ test('Realm publication selection and outcomes use installed shared family with 
             credit: {
               rightsHolder: 'Fixture artist',
               via: { name: 'Fixture source', url: 'https://example.com/source' },
-              license: 'CC0-1.0',
+              license: 'CC-BY-4.0',
               obligations: ['cc:Attribution'],
             },
           },
@@ -230,13 +230,17 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(group.textContent).not.toContain(long.typeName);
     expect(group.textContent).toContain(m.realm_publication_confirm());
     expect(group.className).toContain('has-[:focus-visible]');
-    expect(group.querySelector('img')?.getAttribute('src')).toContain(`/media/${supplied.cover!.media}/`);
-    expect(group.querySelector('img')?.getAttribute('alt')).toBe('');
-    expect(group.querySelector('source')?.getAttribute('srcset')).toContain(
+    const preview = host.querySelector('[data-publication-presentation="original"]')!;
+    expect(preview.querySelector('img')?.getAttribute('src')).toContain(`/media/${supplied.cover!.media}/`);
+    expect(preview.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(preview.querySelector('source')?.getAttribute('srcset')).toContain(
       coverSrc(supplied.cover!.media, 'avif', 320),
     );
     expect(picker()).toBeNull();
-    expect(group.textContent).toContain('Keep this credit');
+    expect(group.textContent).not.toContain('Fixture artist');
+    expect(preview.textContent).toContain('Fixture artist');
+    expect(preview.textContent).toContain('cc:Attribution');
+    expect(preview.querySelector('a')?.getAttribute('href')).toBe('https://example.com/source');
     expect(group.querySelector('button button, button a')).toBeNull();
     const clear = button(m.realm_publication_clear());
     const publish = button(m.realm_publication_publish());

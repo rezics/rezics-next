@@ -1,4 +1,3 @@
-import { CoverCredit } from '../shell/cover-credit';
 import type { ReactNode } from 'react';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
@@ -129,7 +128,6 @@ function ReviewRow({
             )
           ) : null}
           {searchContext ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
-          <CoverCredit cover={target?.cover} locale={locale} />
         </div>
       }
     />

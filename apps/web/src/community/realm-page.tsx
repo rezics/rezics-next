@@ -4,7 +4,6 @@ import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { CoverCredit } from '../shell/cover-credit';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
@@ -47,7 +46,7 @@ import {
   type RealmClaimRead,
   type RealmClaimSnapshot,
 } from './realm-claim';
-import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
+import { RealmHomeDetails, RealmHomeHeader, RealmImageSources } from './realm-home-header';
 import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
@@ -244,12 +243,7 @@ function Published({
                 )}
                 cover={{ subject: cover, cover: subject.cover, src: application.coverSrc }}
                 title={cover.title}
-                secondary={
-                  <>
-                    {subject.typeName}
-                    <CoverCredit cover={subject.cover} locale={locale} />
-                  </>
-                }
+                secondary={subject.typeName}
                 menuLabel={m.realm_publication_actions({ title: cover.title })}
                 {...(editable
                   ? {
@@ -964,6 +958,7 @@ function RealmHome({
           {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
         />
       ) : null}
+      {showCommunity && (!visit || currentView === 'about') ? <RealmImageSources realm={page.realm} /> : null}
     </article>
   );
 }

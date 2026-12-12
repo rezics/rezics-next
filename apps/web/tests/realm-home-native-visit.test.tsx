@@ -1236,7 +1236,12 @@ test('route admission retires native media and pending shelves on nested source 
         variants: [{ format: 'webp', width: 1200, height: 200 }],
         placeholder: null,
         focalPoint: null,
-        credit: null,
+        credit: {
+          rightsHolder: 'Current banner artist',
+          via: { name: 'Image archive', url: 'https://example.org/banner' },
+          license: 'CC0-1.0',
+          obligations: [],
+        },
       },
     };
     native.realm.presentation!.bannerMediaId = id(90);
@@ -1246,6 +1251,7 @@ test('route admission retires native media and pending shelves on nested source 
     publicationRead = () => late.promise;
     await paint(page, operations, admission);
     expect(host.querySelector('[data-slot="community-banner-image"]')).not.toBeNull();
+    expect(host.textContent).toContain('Current banner artist');
     await settle(() => publicationButton().click());
     expect(calls.at(-1)).toBe('publications:publications-one');
     const realm = { ...page.realm! };

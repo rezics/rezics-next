@@ -22,8 +22,10 @@ The current public row shapes are intentionally small:
 The adapter uses the admitted key and owner summary for each destination. It makes no reads or
 changes to ranking. Reviews show the target, author and permitted excerpt. Respect spoiler controls
 and never recover a withheld target from an older summary. Put an available historical score and its
-scale warning together in revision details. An absent citation adds no caption. Show required artwork
-credits with their source. Incidental metadata belongs in the corresponding media view.
+scale warning together in revision details. An absent citation adds no caption. Preserve authors,
+curators and credited-name matches. Keep image credits and badges off result rows and directory
+cards, including images with licence obligations. Readers can find sources on the corresponding
+detail page or alongside an opened image.
 
 ## Work discriminators
 
