@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { GeoSearchCriteriaError, parseGeoSearchCriteria } from './index.ts';
+import { type GeoSearchCriteria, GeoSearchCriteriaError, parseGeoSearchCriteria } from './index.ts';
 
 test('normalizes a bound Search window without changing coordinate order', () => {
-  const crossing = { window: { kind: 'viewport', bbox: [170, -10, -170, 15] } };
+  const crossing: GeoSearchCriteria = { window: { kind: 'viewport', bbox: [170, -10, -170, 15] } };
   expect(parseGeoSearchCriteria(crossing)).toEqual(crossing);
   expect(parseGeoSearchCriteria({ window: { kind: 'radius', center: [0, -0], radiusMeters: 100_000 } })).toEqual({
     window: { kind: 'radius', center: [0, 0], radiusMeters: 100_000 },

@@ -11,15 +11,15 @@ test('Tokyo-area Zone configurations use released city and music venue scopes an
       starter: city,
       id: 'geo/cities',
       subjectType: 'schema:City',
-      sort: 'name',
-      window: { kind: 'viewport', bbox: [139.2, 35.5, 139.9, 35.85] },
+      sort: 'name' as const,
+      window: { kind: 'viewport' as const, bbox: [139.2, 35.5, 139.9, 35.85] as [number, number, number, number] },
     },
     {
       starter: venues,
       id: 'geo/music-venues',
       subjectType: 'schema:MusicVenue',
-      sort: 'distance',
-      window: { kind: 'radius', center: [139.691667, 35.689444], radiusMeters: 12000 },
+      sort: 'distance' as const,
+      window: { kind: 'radius' as const, center: [139.691667, 35.689444] as [number, number], radiusMeters: 12000 },
     },
   ]) {
     expect(validateZoneStarter(platformRegistry, starter, { filters })).toEqual([]);

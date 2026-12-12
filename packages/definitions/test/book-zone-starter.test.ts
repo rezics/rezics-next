@@ -40,7 +40,7 @@ test.each([
   expect(nodes.find(({ props }) => props.id === route)).toMatchObject({ type: 'TypeList', props: { paged: true } });
   const filter = { type: { in: [type] } };
   expect(bundledRelease.filters?.[scope]?.filter).toEqual(filter);
-  const read = { kind: 'search', body: { filter, sort: 'name', limit: 12 } };
+  const read = { kind: 'search' as const, body: { filter, sort: 'name' as const, limit: 12 } };
   const first = planReads(platformRegistry, document, { subject: null });
   expect(first.reads[first.nodes[route]!]).toEqual(read);
   const continuation = { node: route, cursor: 'next-page' };
