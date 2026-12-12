@@ -1,7 +1,8 @@
-import { mock } from 'bun:test';
+import { afterAll, mock } from 'bun:test';
 import type { OwnDraftEntry, OwnDraftIdentity } from '../src/threads/own-drafts/model';
 import { act, createElement, type ReactNode } from 'react';
 import { dirname } from 'node:path';
+import { m } from '../src/paraglide/messages.js';
 import { fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 
 export const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
@@ -61,33 +62,52 @@ export function footnoteDocument(label: string, definition: string): DocumentSna
 // The mounted browser shell supplies commands; no Cloudflare runtime is involved.
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-/** A small mounted shell for the three private drafts outcome suites. */
+// Bind the browser before the semantic rendering preload captures the portal environment.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/drafts' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  HTMLSelectElement: window.HTMLSelectElement,
+  HTMLAnchorElement: window.HTMLAnchorElement,
+  scrollTo: window.scrollTo.bind(window),
+  Element: window.Element,
+  Node: window.Node,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = Object.fromEntries(
+  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+);
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+const mounts = new Set<() => Promise<void>>();
+afterAll(async () => {
+  for (const close of mounts) await close();
+  for (const [key, descriptor] of Object.entries(previous)) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+  await window.happyDOM.close();
+});
+
 export async function mountOwnDrafts() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/drafts' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    HTMLFormElement: window.HTMLFormElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.fromEntries(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { sessionQuery } = await import('../src/session/query');
@@ -97,6 +117,13 @@ export async function mountOwnDrafts() {
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: accountId, csrfToken: 'fixture-csrf' });
+  async function close() {
+    if (!mounts.delete(close)) return;
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  }
+  mounts.add(close);
   return {
     host,
     window,
@@ -113,15 +140,17 @@ export async function mountOwnDrafts() {
       );
       if (!button) throw new Error(`Missing own-drafts button: ${label}`);
       await act(async () => button.click());
-    },
-    async close() {
-      await act(async () => root.unmount());
-      client.clear();
-      for (const [key, descriptor] of Object.entries(previous)) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      // Wait only while the lazy editor's fallback is mounted.
+      const loading = () =>
+        [...host.querySelectorAll('[role="status"]')].some((node) => node.textContent === m.curation_loading_editor());
+      const end = performance.now() + 2_000;
+      while (loading() && performance.now() < end) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
       }
-      await window.happyDOM.close();
+      if (loading()) throw new Error('Draft editor did not mount');
     },
+    close,
   };
 }

@@ -139,7 +139,7 @@ test('Published Logs refuse cached identity for private IO after real session re
   ];
   for (const operation of [...reads, ...writes])
     await expect(operation(cached)).rejects.toMatchObject({
-      problem: { status: 502, code: 'dependency_unavailable' },
+      problem: { status: 502, code: 'session_unavailable' },
     });
 
   // Unsafe cookie requests keep real CSRF and origin enforcement, including absent-session rejection.

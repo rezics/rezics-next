@@ -10,6 +10,7 @@ test('visible statements determine Subject release year and indexing eligibility
   const body = page.reads.r0.body;
   const subject = body.subject;
   const normal = subject.statements['schema:datePublished'][0];
+  normal.value.content.precision = 9;
   normal.value.content.time = '+2021-00-00T00:00:00Z';
   const preferred = structuredClone(normal);
   preferred.rank = 'preferred';

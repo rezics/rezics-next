@@ -1,8 +1,10 @@
-import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { createElement, type ComponentProps } from 'react';
+import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
+import { act, useState, createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { Window } from 'happy-dom';
+import * as start from '../.storybook/react-start';
+import { installLayoutGlobals } from './support/dom-globals';
 import * as contentActions from '@rezics/ui/content-actions';
 import * as toasts from '@rezics/ui/undo-toast';
 import { documentText } from '@rezics/document';
@@ -14,14 +16,34 @@ import { m } from '../src/paraglide/messages.js';
 import { findExistingReview } from '../src/threads/post-writes';
 import { RemovedPost } from '../src/threads/post-removed';
 
+const window = new Window({ url: 'https://site.test/en/threads/owned' });
+const restoreDom = installLayoutGlobals(window, {
+  location: window.location,
+  matchMedia: window.matchMedia.bind(window),
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+});
+const { createRoot } = await import('react-dom/client');
+const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const actions = await import('../src/threads/actions');
 const { ThreadReadingPost } = await import('../src/threads/thread-page-view');
 const originalContentActions = contentActions.ContentActions;
-afterEach(() => mock.restore());
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+  mock.restore();
+});
+afterAll(async () => {
+  restoreDom();
+  await window.happyDOM.close();
+});
 
 const original = ownedPosts.posts[0] as ThreadPost;
-const deadline = '2026-11-23T03:04:05.000Z';
+const deadline = new Date(Date.now() + 86_400_000).toISOString();
 const tombstone: ThreadPost = {
   id: original.id,
   threadId: original.threadId,
@@ -47,9 +69,9 @@ function currentPage(post: ThreadPost): ThreadReadingPage {
   };
 }
 
-// Render the real post, then invoke the same delete and toast callbacks its controls receive.
-// No DOM, native service or replacement restore implementation is involved.
+// Mount the actual command lifetime. Keep the delete control, toast and current-page read as observable seams.
 async function controls(refresh: () => Promise<ThreadReadingPage | undefined>) {
+  await close?.();
   let remove: (() => Promise<void>) | undefined;
   let undo: (() => void) | undefined;
   const changes: ThreadPost[] = [];
@@ -61,48 +83,70 @@ async function controls(refresh: () => Promise<ThreadReadingPage | undefined>) {
     undo = action;
     return '';
   });
-  const region = createElement(ThreadReadingPost, {
-    post: original,
-    authors: null,
-    mentions: {},
-    now: '2026-10-24T00:00:00.000Z',
-    viewerId: owned.thread.authorId,
-    personalReady: true,
-    signedIn: true,
-    onChange: (post) => changes.push(post),
-    anchorId: `post-${original.id}`,
-    target: { kind: 'thread', id: owned.thread.id },
-    counts: {},
-    value: null,
-    returnTo: '/',
-    verification: { sitekey: '', scriptUrl: '' },
-    onMutation: async () => {},
-    onPageRefresh: refresh,
-    onOpeningPostChange: () => {},
-    replyParents: new Map(),
-    replyPending: false,
-    onReply: () => {},
-    subjects: [],
-    currentVote: undefined,
-    review: false,
-  });
-  const route = createRootRoute({ component: () => region });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['session'], { state: 'signed-in', subject: owned.thread.authorId, csrfToken: 'current-reader' });
+  function Region() {
+    const [post, setPost] = useState(original);
+    return createElement(ThreadReadingPost, {
+      post,
+      authors: null,
+      mentions: {},
+      now: '2026-10-24T00:00:00.000Z',
+      viewerId: owned.thread.authorId,
+      personalReady: true,
+      signedIn: true,
+      onChange: (post) => {
+        changes.push(post);
+        setPost(post);
+      },
+      anchorId: `post-${original.id}`,
+      target: { kind: 'thread', id: owned.thread.id },
+      counts: {},
+      value: null,
+      returnTo: '/',
+      verification: { sitekey: '', scriptUrl: '' },
+      onMutation: async () => {},
+      onPageRefresh: async () => {
+        const page = await refresh();
+        const current = page?.posts.posts.find((item) => item.id === original.id);
+        if (current) {
+          setPost(current);
+          changes.push(current);
+        }
+        return page;
+      },
+      onOpeningPostChange: () => {},
+      replyParents: new Map(),
+      replyPending: false,
+      onReply: () => {},
+      subjects: [],
+      currentVote: undefined,
+      review: false,
+    });
+  }
+  const route = createRootRoute({ component: Region });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
-  renderToStaticMarkup(
-    createElement(QueryClientProvider, { client: new QueryClient() }, createElement(RouterProvider, { router })),
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  close = async () => {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  };
+  await act(async () =>
+    root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
   );
   return {
     changes,
     delete: async () => {
       expect(remove).toBeDefined();
-      await remove!();
+      await act(async () => remove!());
     },
     undo: async () => {
       expect(undo).toBeDefined();
-      undo!();
-      // The toast callback intentionally returns void. Flush its bounded promise chain.
-      for (let turn = 0; turn < 12; turn++) await Promise.resolve();
+      await act(async () => undo!());
     },
   };
 }
@@ -150,7 +194,8 @@ test('Undo uses current native body and deadline, never a stale local snapshot a
     await ui.delete();
     await ui.undo();
     expect(reads).toBe(2);
-    expect(ui.changes).toHaveLength(1);
+    expect(ui.changes).toHaveLength(disclosed ? 2 : 1);
+    expect(ui.changes.every((item) => item.body === null && item.sha256 === null)).toBe(true);
     expect(ui.changes[0]?.body).toBeNull();
     expect(ui.changes[0]?.sha256).toBeNull();
     if (disclosed) {
@@ -163,23 +208,38 @@ test('Undo uses current native body and deadline, never a stale local snapshot a
   }
 });
 
-test('delete 204 keeps a byte-free tombstone and reads the native deadline despite a fake browser clock', async () => {
+test('delete 204 with no native read keeps a byte-free tombstone without manufacturing a deadline', async () => {
   spyOn(Date, 'now').mockReturnValue(Date.parse('2035-01-01T00:00:00Z'));
   spyOn(actions, 'erasePost').mockResolvedValue({ ok: true });
   let reads = 0;
   const ui = await controls(async () => {
     reads++;
-    return currentPage(tombstone);
+    return undefined;
   });
   await ui.delete();
   expect(reads).toBe(1);
   expect(ui.changes[0]).not.toHaveProperty('restorableUntil');
-  expect(ui.changes[0]).not.toHaveProperty('authorId');
+  expect(ui.changes[0]).toMatchObject({ body: null, sha256: null, availability: 'erased' });
   expect(ui.changes[0]).not.toHaveProperty('mediaIds');
-  expect(currentPage(tombstone).posts.posts[0]).toHaveProperty('restorableUntil', deadline);
   const unknown = removedMarkup(ui.changes[0]!, { deadlineUnknown: true, onRestore: () => {} });
   expect(unknown).toContain(m.thread_post_restore_deadline_unknown());
   expect(unknown).not.toContain('<time');
+});
+
+test('Undo cannot restore after the native deadline or from a withheld page', async () => {
+  for (const current of [
+    { ...tombstone, restorableUntil: new Date(Date.now() - 1).toISOString() },
+    { ...original, availability: 'withheld' as const, removed: true as const, body: null, sha256: null },
+  ]) {
+    spyOn(actions, 'erasePost').mockResolvedValue({ ok: true });
+    const restore = spyOn(actions, 'restorePost').mockResolvedValue({ ok: true });
+    const ui = await controls(async () => currentPage(current));
+    await ui.delete();
+    await ui.undo();
+    expect(restore).not.toHaveBeenCalled();
+    expect(ui.changes).toEqual([current]);
+    mock.restore();
+  }
 });
 
 test('a known restore 204 followed by a failed read retries the read without repeating the write', async () => {

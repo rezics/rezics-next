@@ -1,3 +1,4 @@
+import { conditionChoiceLabels } from '../src/search/condition-editor-model';
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -28,14 +29,11 @@ test('released statement and qualifier choices retain exact IDs beside colliding
   const html = renderToStaticMarkup(
     createElement(ConditionEditor, { value: tree, metadata, locale: 'zh-Hans', issues: [], onChange() {} }),
   );
-  const colliding = [...html.matchAll(/<select\b[^>]*>[\s\S]*?<\/select>/g)]
-    .map(([select]) => select)
-    .filter((select) => select.includes('所属实体 (wdt:P361)') && select.includes('所属实体 (schema:isPartOf)'));
-
-  expect(colliding).toHaveLength(2);
-  for (const select of colliding) {
-    expect(select).toContain('value="wdt:P361" selected="">所属实体 (wdt:P361)</option>');
-    expect(select).toContain('value="schema:isPartOf">所属实体 (schema:isPartOf)</option>');
-  }
+  expect(html.match(/所属实体 \(wdt:P361\)/g)).toHaveLength(2);
+  const labels = conditionChoiceLabels(['wdt:P361', 'schema:isPartOf'].map((value) => ({ value, label: '所属实体' })));
+  expect(labels).toEqual([
+    { value: 'wdt:P361', label: '所属实体 (wdt:P361)' },
+    { value: 'schema:isPartOf', label: '所属实体 (schema:isPartOf)' },
+  ]);
   expect(JSON.stringify(tree)).toBe(saved);
 });

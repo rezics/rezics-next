@@ -272,7 +272,9 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   const absentHtml = renderToStaticMarkup(
     <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'absent' }), 'en')} />,
   );
-  expect(absentHtml).toContain(m.thread_review_citation_absent({}, { locale: 'en' }));
+  expect(absentHtml).toContain('data-feed-card-reviewed-subject');
+  expect(absentHtml).not.toContain('data-feed-review-citation');
+  expect(absentHtml).not.toContain(m.post_history_score_concealed({}, { locale: 'en' }));
   expect(absentHtml).not.toContain(questionId);
 
   const withheldHtml = renderToStaticMarkup(

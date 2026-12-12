@@ -6,7 +6,6 @@ import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   admitted,
-  awaitPublished,
   personalSnapshot,
   quotedKey,
   savePersonalOriginal,
@@ -14,7 +13,7 @@ import {
 } from './support/identity-operations-http.ts';
 
 test(
-  'merge admission through durable canonical readback completes proposal, acceptance, adoption and independent public readback',
+  'reviewed identity admission retains private originals and withholds publication without ALL-Library coverage',
   () =>
     withIdentityHttp(async (d) => {
       await installIdentityEpochBootstrap(d.fixtures.pool);
@@ -215,7 +214,58 @@ test(
       expect(poll.body).toEqual({ operation: { id: operation.id, done: false } });
       expect((await d.request('anonymous', 'GET', operation.location)).status).toBe(401);
       expect((await d.request('editor', 'GET', operation.location)).status).toBe(404);
-      await awaitPublished(d, operation.id);
+      // The operation is admitted. Wait for this job's actual installed producer
+      // result, never a poll timeout or a generic unavailable response.
+      await d.fixtures.startIdentityWorker();
+      const deadline = Date.now() + 180_000;
+      let terminal;
+      while (Date.now() < deadline) {
+        const { rows } = await d.fixtures.pool.query<{
+          state: string;
+          producer: string;
+          mapping: boolean;
+          search: boolean;
+          library: boolean;
+          pending: boolean;
+          reason: string;
+        }>(
+          `
+          SELECT j.state, o.function_name AS producer, c.pending_job=j.job_id AND c.pending_epoch=j.epoch AND c.published_epoch<j.epoch AS pending,
+            EXISTS(SELECT 1 FROM semantic.identity_epoch_ack a WHERE (a.partition_no,a.job_id)=(j.partition_no,j.job_id) AND a.step='mapping' AND a.progress->>'state'='complete') AS mapping,
+            EXISTS(SELECT 1 FROM semantic.identity_epoch_ack a WHERE (a.partition_no,a.job_id)=(j.partition_no,j.job_id) AND a.step='search-canonical-index' AND a.progress->>'state'='complete') AS search,
+            EXISTS(SELECT 1 FROM semantic.identity_epoch_ack a WHERE (a.partition_no,a.job_id)=(j.partition_no,j.job_id) AND a.step='library-private-follow-counts' AND a.progress->>'state'='complete') AS library,
+            o.error::jsonb->'json'->>'message' AS reason
+          FROM semantic.identity_epoch_job j JOIN semantic.identity_epoch_control c USING(partition_no)
+          JOIN dbos.workflow_status w ON w.name='semantic.identityEpoch'
+            AND split_part(w.workflow_uuid,':',3)=j.job_id::text AND split_part(w.workflow_uuid,':',4)=j.epoch::text
+          JOIN dbos.operation_outputs o USING(workflow_uuid)
+          WHERE j.job_id=$1 AND w.status='ERROR' AND o.error IS NOT NULL
+          ORDER BY w.created_at, o.function_id LIMIT 1`,
+          [operation.id],
+        );
+        if (rows[0]) {
+          terminal = rows[0];
+          break;
+        }
+        await Bun.sleep(250);
+      }
+      expect(terminal).toEqual({
+        producer: 'semantic.identityEpoch.produce',
+        state: 'pending',
+        mapping: true,
+        search: true,
+        library: false,
+        pending: true,
+        reason: expect.stringMatching(
+          /^ALL-Library identity remains pending: complete six-driver .*\(owner-handoff\)$/,
+        ),
+      });
+      const pending = await d.request('acceptor', 'GET', operation.location);
+      expect(pending.status).toBe(200);
+      expect(pending.body).toEqual({ operation: { id: operation.id, done: false } });
+      expect((await d.request('anonymous', 'GET', operation.location)).status).toBe(401);
+      expect((await d.request('editor', 'GET', operation.location)).status).toBe(404);
+      // A committed redirect can already be returned. It never certifies publication.
       const redirected = [...subjects].sort()[1]!;
       const hop = await d.request('anonymous', 'GET', `/v1/subjects/${redirected}`);
       expect(hop.status).toBe(308);
@@ -232,5 +282,6 @@ test(
       expect((await d.request('editor', 'GET', `/v1/subjects/${survivor}`)).status).toBe(200);
       expect(await personalSnapshot(d)).toEqual(stored);
     }),
-  180_000,
+  // The installed worker has a separate 180s publication deadline after Auth and fixture setup.
+  240_000,
 );

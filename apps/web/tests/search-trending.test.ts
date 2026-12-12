@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToReadableStream } from 'react-dom/server';
 import { readTrendingSearches, trendingResponse, validTrendingPage, type TrendingPage } from '../src/search/trending';
 import { TrendingSearchesSection } from '../src/search/trending-section';
 import { HeaderSearchView } from '../src/search/header-search/header-search';
@@ -55,11 +55,13 @@ test('unavailable current owner evidence never becomes empty success or anonymou
   expect(response.status).toBe(502);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
 });
-test('shared full screen Search frame retains Recent, and trends have localized honest states', () => {
+test('shared full screen Search frame retains Recent, and trends have localized honest states', async () => {
   const state = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' });
-  const markup = renderToStaticMarkup(
+  const stream = await renderToReadableStream(
     createElement(HeaderSearchView, { id: 'trends', state, locale: 'en', region: null }),
   );
+  await stream.allReady;
+  const markup = await new Response(stream).text();
   expect(markup).toContain(m.header_search_recent());
   expect(markup).toContain('data-trending-searches');
   expect(markup.match(/role="combobox"/g) ?? []).toHaveLength(1);

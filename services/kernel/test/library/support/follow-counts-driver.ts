@@ -1,3 +1,4 @@
+import { synchronizeAccountAgent } from '../../../src/access/account-agent-effect.ts';
 import type { PoolClient } from 'pg';
 import type {
   CountFixture,
@@ -26,6 +27,7 @@ import { json, requestKey, setGate, unavailable, type NativeConformanceWorld } f
 
 export type NativeFollowCountsDriver = Omit<FollowCountsDriver, 'fault'> & {
   readonly world: NativeConformanceWorld;
+  observeHealth(): Promise<void>;
   fault(
     state:
       | Parameters<FollowCountsDriver['fault']>[0]
@@ -68,7 +70,7 @@ async function runGrowthRange(from: number, to: number, work: (index: number) =>
 
 /** TEST binding only. Work, authority, revisions, totals and acknowledgements stay native. */
 export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriver> {
-  const world = await createLibraryDriver();
+  const world = await createLibraryDriver({ personLibraryProfile: true });
   try {
     await world.native.hold();
     const { pool, reader, workClient: client } = world.native;
@@ -147,8 +149,28 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
     async function inspectRows(relation: string, sql: string, args: unknown[]) {
       return (await reader.query(sql, args)).rows.map((row) => ({ relation, row }));
     }
+    // A committed per-edge delivery does not make the held worker's global
+    // health and consumer observations current. Wait for the native producer.
+    async function observeHealth() {
+      const deadline = Date.now() + 60_000;
+      await world.native.resume();
+      try {
+        for (;;) {
+          try {
+            await requireFollowCountHealth(pool, deadline);
+            break;
+          } catch (cause) {
+            if (!(cause instanceof FollowCountUnavailableError) || Date.now() >= deadline) throw cause;
+            await Bun.sleep(100);
+          }
+        }
+      } finally {
+        await world.native.hold();
+      }
+    }
     const driver: NativeFollowCountsDriver = {
       world,
+      observeHealth,
       request,
       async fixture(kind) {
         const [manager, granted, follower, other, noScopeAccount] = await Promise.all([
@@ -211,6 +233,8 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           } finally {
             await world.native.hold();
           }
+          // Resolve the account through the same native producer used for backfill.
+          await synchronizeAccountAgent(pool, targetAccountId);
           // ID reads intentionally contain attribution only. Resolve the subject through the
           // current handle returned for this immutable Account identity.
           const attribution = await json<{ accounts: { id: string; handle: string | null }[] }>(
@@ -230,8 +254,11 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             actions: ['account:manage'],
             valid: '(,)',
           };
-          await json(await write(steward, 'POST', '/v1/grants', body), 201);
-          revoke = { by: steward, path: '/v1/grants:revoke', body };
+          // Governance can delegate grant administration, but only the actual
+          // manager holds account management on this target.
+          if (kind !== 'organization') await grant(body.resource, manager.accountId, ['access:grant']);
+          await json(await write(manager, 'POST', '/v1/grants', body), 201);
+          revoke = { by: manager, path: '/v1/grants:revoke', body };
         }
         const fixture: CountFixture = {
           target,
@@ -291,27 +318,14 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         const key = captures.get(handle);
         if (!key) throw new Error('Unknown native Follow work handle');
         await deliverFollowCount(deps, key);
+        await observeHealth();
       },
       async reconcile(as, target) {
         while (!(await bootstrapFollowCountOwner(deps, as.accountId)).complete) {
           /* native bounded continuation */
         }
         await deliverFollowCount(deps, keyOf(as, target));
-        const deadline = Date.now() + 60_000;
-        await world.native.resume();
-        try {
-          for (;;) {
-            try {
-              await requireFollowCountHealth(pool, deadline);
-              break;
-            } catch (cause) {
-              if (!(cause instanceof FollowCountUnavailableError) || Date.now() >= deadline) throw cause;
-              await Bun.sleep(100);
-            }
-          }
-        } finally {
-          await world.native.hold();
-        }
+        await observeHealth();
       },
       async accountSignal(accountId) {
         const event = await reader.query(
@@ -343,6 +357,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           await drainEffects(pool, partitionOf(route(accountId)));
           let id = libraryErasureWorkflowId(accountId);
           let pages = 0;
+          let maxRows = 0;
           for (let segment = 0; segment < 100; segment++) {
             const deadline = Date.now() + 30_000;
             while (!(await client.getWorkflow(id))) {
@@ -351,12 +366,30 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             }
             const result: unknown = await client.retrieveWorkflow(id).getResult();
             if (typeof result !== 'object' || result === null) throw new Error('Invalid Library participant result');
+            const steps = await client.listWorkflowSteps(id);
+            if (!steps) throw new Error('Missing Library erasure step history');
+            for (const step of steps) {
+              if (step.name !== 'library.purgeErasureFollowCountsPage' && step.name !== 'library.purgeErasureFactsPage')
+                continue;
+              const page: unknown = step.output;
+              if (
+                !page ||
+                typeof page !== 'object' ||
+                !('examined' in page) ||
+                typeof page.examined !== 'number' ||
+                !Number.isSafeInteger(page.examined) ||
+                page.examined < 0
+              )
+                throw new Error('Missing native erasure page observation');
+              pages++;
+              maxRows = Math.max(maxRows, page.examined);
+            }
             if ('state' in result && result.state === 'acknowledged') {
               const status = await readErasureStatus(pool, accountId);
               const outcome = status?.participants.library?.outcome;
               return {
                 pages,
-                maxRows: await observedMaxPage(accountId),
+                maxRows,
                 complete: outcome === 'erased' || outcome === 'none',
               };
             }
@@ -364,10 +397,10 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
               const stats: unknown = Reflect.get(result, field);
               if (typeof stats !== 'object' || stats === null || !('pages' in stats) || typeof stats.pages !== 'number')
                 throw new Error(`Invalid Library participant ${field} stats`);
-              pages += stats.pages;
             }
+            // A local purge cannot acknowledge payloads still held by shared stores.
             if (!('continuation' in result) || result.continuation === null)
-              return { pages, maxRows: await observedMaxPage(accountId), complete: false };
+              return { pages, maxRows, complete: false };
             const next = result.continuation;
             if (typeof next !== 'object' || !('segment' in next) || typeof next.segment !== 'number')
               throw new Error('Invalid Library continuation');
@@ -424,7 +457,8 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         );
         const effects = (
           await reader.query<CountInspection['effects'][number]>(
-            `SELECT transaction_id AS "transactionId",type,subject,data FROM core.outbox
+            `SELECT basis.transaction_id AS "transactionId",type,subject,data FROM core.outbox
+           JOIN editorial.write_basis AS basis USING (partition_no, epoch, position)
            WHERE subject=$1 AND type LIKE 'com.rezics.library.%' ORDER BY partition_no,position,event_seq`,
             [as.accountId],
           )
@@ -448,23 +482,40 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         // still execute their ordinary bounded database requests and error paths.
         dependencyLock = await reader.connect();
         await dependencyLock.query('BEGIN');
+        if (state === 'access_unavailable') {
+          // A table lock also blocks bearer authentication. Hold the owner's
+          // row so only the private count's FOR SHARE admission must wait.
+          for (const { manager } of fixtures) {
+            const locked = await dependencyLock.query(
+              'SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE',
+              [route(manager.accountId), manager.accountId],
+            );
+            if (locked.rowCount !== 1) throw new Error('Missing Follow manager row');
+          }
+          return;
+        }
         await dependencyLock.query(
-          state === 'access_unavailable'
-            ? 'LOCK TABLE access.resource_grant,access.resource_role_grant IN ACCESS EXCLUSIVE MODE'
-            : state === 'owner_admission_unavailable'
-              ? 'LOCK TABLE access.account IN ACCESS EXCLUSIVE MODE'
-              : state === 'home_admission_unavailable'
-                ? 'LOCK TABLE core.partition IN ACCESS EXCLUSIVE MODE'
-                : state === 'consumer_lag_unavailable'
-                  ? 'LOCK TABLE core.consumer_lag IN ACCESS EXCLUSIVE MODE'
-                  : state === 'total_unavailable'
-                    ? 'LOCK TABLE library.follow_count_total IN ACCESS EXCLUSIVE MODE'
-                    : state === 'outgoing_unavailable'
-                      ? 'LOCK TABLE library.follow_count_owner IN ACCESS EXCLUSIVE MODE'
-                      : 'LOCK TABLE library.follow_count_health IN ACCESS EXCLUSIVE MODE',
+          state === 'owner_admission_unavailable'
+            ? 'LOCK TABLE access.account IN ACCESS EXCLUSIVE MODE'
+            : state === 'home_admission_unavailable'
+              ? 'LOCK TABLE core.partition IN ACCESS EXCLUSIVE MODE'
+              : state === 'consumer_lag_unavailable'
+                ? 'LOCK TABLE core.consumer_lag IN ACCESS EXCLUSIVE MODE'
+                : state === 'total_unavailable'
+                  ? 'LOCK TABLE library.follow_count_total IN ACCESS EXCLUSIVE MODE'
+                  : state === 'outgoing_unavailable'
+                    ? 'LOCK TABLE library.follow_count_owner IN ACCESS EXCLUSIVE MODE'
+                    : 'LOCK TABLE library.follow_count_health IN ACCESS EXCLUSIVE MODE',
         );
       },
       async publicArtifacts() {
+        // Drain both snapshots. In particular, provisioning the test accounts
+        // emits unrelated public agent and search work before the first read.
+        try {
+          await world.settle();
+        } finally {
+          await world.native.hold();
+        }
         const responses = [];
         for (const fixture of fixtures) {
           const path =
@@ -476,9 +527,11 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           const response = await request(null, path);
           responses.push({ path, status: response.status, body: await response.json() });
         }
+        // Compare public content, not the worker's unrelated generation, lease
+        // and checkpoint rows. Include every full-text column in these stores.
         const artifacts: { surface: string; value: unknown }[] = [{ surface: 'responses', value: responses }];
         for (const [surface, pattern] of [
-          ['fts', '(search|fts|text)'],
+          ['fts', '(^|_)(search|fts|text|document|copy|facet|trending|suggest)(_|$)'],
           ['counts', '(listing|count)'],
           ['sitemaps', 'sitemap'],
           ['notifications', '(notif|notice)'],
@@ -487,7 +540,9 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             await reader.query<{ schema: string; name: string }>(
               `SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
              WHERE c.relkind IN ('r','p') AND n.nspname=ANY($1::text[])
-             AND ((c.relname ~ $2 AND c.relname NOT LIKE 'follow_count_%') OR ($3 AND n.nspname='search'))
+             AND ((c.relname ~ $2 AND c.relname NOT LIKE 'follow_count_%') OR ($3 AND EXISTS (
+               SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0
+               AND NOT a.attisdropped AND a.atttypid='tsvector'::regtype)))
              ORDER BY n.nspname,c.relname`,
               [['semantic', 'library', 'community', 'content', 'search'], pattern, surface === 'fts'],
             )
@@ -498,7 +553,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             rows.push(
               ...(await inspectRows(
                 `${relation.schema}.${relation.name}`,
-                `SELECT * FROM ${name} ORDER BY to_jsonb(${name})::text`,
+                `SELECT artifact.* FROM ${name} AS artifact ORDER BY to_jsonb(artifact)::text`,
                 [],
               )),
             );
@@ -588,11 +643,6 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         }
       },
     };
-    async function observedMaxPage(accountId: string): Promise<number> {
-      // Actual persisted native page results, including failed-attempt history,
-      // must be available; a constant 100 is a bound, not an observation.
-      return unavailable(`Library erasure per-page raw-row observation for ${accountId}`);
-    }
     return driver;
   } catch (error) {
     try {

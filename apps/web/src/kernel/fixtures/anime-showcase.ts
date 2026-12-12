@@ -397,7 +397,7 @@ export const animeSynopsisChoices = variants.map(({ language, body, digest }, in
 
 export function animeSubjectRead(id: string, locale = 'en', context = animeGlobal, withSynopses = false): SubjectRead {
   const item = animeSubjectMap.get(id)!;
-  const statements =
+  const statements: typeof item.statements =
     id === animeSpecial.id
       ? { ...item.statements, 'wdt:P725': item.statements['wdt:P725']!.slice(0, 12) }
       : { ...item.statements };

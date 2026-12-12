@@ -2,28 +2,30 @@ import { expect, test } from 'bun:test';
 import { act, useState } from 'react';
 import { chooseSelect } from './select-interaction';
 
+// Install the browser before the shared rendering preload initializes portal support.
+const { Window } = await import('happy-dom');
+const browser = new Window({ url: 'https://site.test/en/creator/offers/new' });
+const globals = {
+  window: browser,
+  document: browser.document,
+  navigator: browser.navigator,
+  HTMLElement: browser.HTMLElement,
+  Element: browser.Element,
+  Node: browser.Node,
+  Document: browser.Document,
+  DocumentFragment: browser.DocumentFragment,
+  MutationObserver: browser.MutationObserver,
+  ResizeObserver: browser.ResizeObserver,
+  getComputedStyle: browser.getComputedStyle.bind(browser),
+  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+
 test('application choices keep submitted names, currency reset, required state and manual queue navigation', async () => {
-  const { Window } = await import('happy-dom');
-  const browser = new Window({ url: 'https://site.test/en/creator/offers/new' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { CreatorPriceFields } = await import('../src/checkout/creator-offer-editor');
   const { configuredPriceExample } = await import('../src/kernel/fake/creator-offers');
@@ -74,14 +76,14 @@ test('application choices keep submitted names, currency reset, required state a
       root.render(
         <ManualModerationScope
           search={workbenchSearch({})}
-          onSearch={(search) => moves.push(`${search.board}:${search.queue}`)}
+          onSearch={(search) => moves.push(`${search.place}:${search.queue}`)}
         />,
       ),
     );
-    const board = host.querySelector<HTMLInputElement>('input[name=board]')!;
+    const place = host.querySelector<HTMLInputElement>('input[name=place]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(board, 'board-exact');
-      board.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(place, 'place-exact');
+      place.dispatchEvent(new browser.Event('input', { bubbles: true }));
     });
     await chooseSelect(host.querySelector<HTMLElement>('[role=combobox]')!, m.moderation_workbench_queue_appeals());
     const navigation = host.querySelector('form')!;
@@ -89,7 +91,7 @@ test('application choices keep submitted names, currency reset, required state a
     await act(async () => {
       navigation.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(moves).toEqual(['board-exact:appeals']);
+    expect(moves).toEqual(['place-exact:appeals']);
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of previous) {

@@ -180,7 +180,8 @@ async function captureSelectedOutput(context: Context, input: WorkflowInput): Pr
   const episode = await withCollectionReadSnapshot(context.pool, deadline, (tx) =>
     readCollectionPublicationEpisode(tx, locator),
   );
-  if (episode?.phase !== 'complete' || episode.source.rule.kind !== 'builtin') return 'done';
+  // The public reader needs the selected output seal for both saved rules and built-ins.
+  if (episode?.phase !== 'complete') return 'done';
   const producer = collectionPublicationOutputProducer(context);
   const { transactionId, position, sourceGeneration } = episode.output.publication;
   const result = await producer.advancePublication(

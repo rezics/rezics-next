@@ -20,11 +20,11 @@ function kernel({ retired = false, questionRealm = literature } = {}) {
       calls.push(req);
       const url = new URL(req.url);
       if (url.pathname === '/v1/follows') {
-        const edges = [hidden, media, other, literature].map((realm, index) => ({
+        const edges = [hidden, media, other, literature].map((realm) => ({
           state: 'following',
-          targetId: id(10 + index),
-          targetType: 'space',
-          target: { id: id(10 + index) },
+          targetId: realm,
+          targetType: 'realm',
+          target: { id: realm },
           destination: { kind: 'realm', realmId: realm },
         }));
         return Response.json({ follows: edges, next: null });
@@ -97,7 +97,7 @@ test('the current Realm comes first, subscriptions cannot duplicate media or dis
   expect(data?.realms[0]).toMatchObject({ question: { id: literaryQuestion, label: 'Literature', scale: { max: 5 } } });
   const follows = calls.filter((r) => new URL(r.url).pathname === '/v1/follows');
   expect(follows).toHaveLength(1);
-  expect(new URL(follows[0]!.url).searchParams.get('targetType')).toBe('space');
+  expect(new URL(follows[0]!.url).searchParams.get('targetType')).toBe('realm');
   expect(calls.every((r) => r.headers.get('authorization') === 'Bearer viewer')).toBe(true);
 });
 

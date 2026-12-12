@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { createCurrentConsentReader } from '@rezics/auth/current-consent';
+import { startConsentServer, type ConsentServer } from '../community/membership-fixture.ts';
+import { identitySupport } from '../imports/identity-fixture.ts';
+import { startErasureWorker } from './support/erasure-worker.ts';
+import { createSubjectIndex } from '../../src/search/indices.ts';
+import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { Compile } from 'typebox/compile';
 import {
   collectionPublicationStatusSchema,
@@ -43,11 +51,39 @@ test('status grammar requires a completed reference only for complete and exclud
 
 describe('native whole-query publication through the existing default worker', () => {
   let f: CollectionRulesFixture;
+  let consentServer: ConsentServer | undefined;
+  let worker: Awaited<ReturnType<typeof startErasureWorker>> | undefined;
   beforeAll(async () => {
+    const url = process.env.OPENSEARCH_URL;
+    if (!url) throw new Error('Whole-query publication requires the owned Search service');
+    const prefix = `library-publish-${randomUUID().replaceAll('-', '')}`;
+    await createSubjectIndex(createOpenSearch(url), prefix, 1);
     f = await createCollectionRulesFixture();
+    // Activation restores the original curator against current Auth consent over HTTPS.
+    const temporaryRoot = resolve(import.meta.dir, '../../../../.temp');
+    await mkdir(temporaryRoot, { recursive: true });
+    const consent = createCurrentConsentReader({ database: identitySupport(f.runtime.identity).authDatabase.pool });
+    consentServer = await startConsentServer(
+      async (input) => (await consent.readCurrentConsent(input))?.scopes ?? null,
+      temporaryRoot,
+    );
+    worker = await startErasureWorker(f.database.url, f.sourceWorkClient, {
+      ...consentServer.env,
+      KERNEL_ROUTE_KEY: Buffer.from(f.runtime.identity.routeKey).toString('base64url'),
+      OPENSEARCH_URL: url,
+      KERNEL_SEARCH_PREFIX: prefix,
+    });
   }, 120_000);
   afterAll(async () => {
-    await f?.close();
+    try {
+      await worker?.close();
+    } finally {
+      try {
+        await consentServer?.close();
+      } finally {
+        await f?.close();
+      }
+    }
   });
 
   // Given a curator owns a private dynamic Collection with two matches,
@@ -65,6 +101,7 @@ describe('native whole-query publication through the existing default worker', (
     });
     expect(created.status).toBe(201);
     const collection = (await created.json()).collection as { id: string; revision: number };
+    await f.prepareSource(collection.id);
     const path = `/v1/collections/${collection.id}:publish`;
     const input = { revision: collection.revision, visibility: 'unlisted' };
     const key = randomUUID();
@@ -86,9 +123,9 @@ describe('native whole-query publication through the existing default worker', (
     expect((await f.send('GET', statusPath, undefined, f.other)).status).toBe(404);
     expect((await f.send('GET', statusPath, undefined, f.reduced)).status).toBe(403);
 
-    // Observe the existing fixture's actual default worker; never drive or replace its steps.
     let complete;
-    for (let attempt = 0; attempt < 100; attempt++) {
+    const deadline = Date.now() + 30_000;
+    for (let attempt = 0; attempt < 100 && Date.now() < deadline; attempt++) {
       const response = await f.send('GET', statusPath);
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -101,7 +138,7 @@ describe('native whole-query publication through the existing default worker', (
         break;
       }
       expect(status).not.toHaveProperty('publication');
-      await Bun.sleep(10);
+      await Bun.sleep(250);
     }
     expect(complete).toBeDefined();
     const members = await f.database.admin.query<{ subjectId: string }>(
@@ -122,7 +159,14 @@ describe('native whole-query publication through the existing default worker', (
       expect(detail.status).toBe(200);
       const body = await detail.json();
       expect(body.collection.visibility).toBe('unlisted');
-      const page = await f.send('GET', `/v1/collections/${collection.id}/members`, undefined, persona);
+      const membersPath = `/v1/collections/${collection.id}/members`;
+      let page = await f.send('GET', membersPath, undefined, persona);
+      // Activation selects the immutable generation before its identity seal is ready.
+      while (page.status === 503 && Date.now() < deadline) {
+        await page.body?.cancel();
+        await Bun.sleep(250);
+        page = await f.send('GET', membersPath, undefined, persona);
+      }
       expect(page.status).toBe(200);
       const output = await page.json();
       expect(output.members.map((member: { subjectId: string }) => member.subjectId).sort()).toEqual(

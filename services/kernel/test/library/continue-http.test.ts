@@ -5,6 +5,7 @@ import type { Static } from 'typebox';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
+import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
@@ -28,8 +29,10 @@ function queryText(value: unknown): string | null {
 }
 
 function summaryReadCount(statements: readonly string[]): number {
-  const compiled = readSummaries['~standard'].query.text;
-  return statements.filter((statement) => statement === compiled || statement === readSummaries.sql).length;
+  const queries = new Set(
+    [readSummaries, readRequestedSummaries].flatMap((query) => [query['~standard'].query.text, query.sql]),
+  );
+  return statements.filter((statement) => queries.has(statement)).length;
 }
 
 function observePool(connectionString: string, statements: string[]): Pool {
@@ -57,12 +60,21 @@ function page(response: HttpResponse): ContinuePage {
 }
 
 test('Continue FULL preserves the unavailable result when the current native Source is absent', async () => {
-  const world = await createReleasedLibraryPopulation();
+  let kernelPool: Pool | undefined;
+  const world = await createReleasedLibraryPopulation({
+    version: 1,
+    kernelPool: (connectionString) => (kernelPool = new Pool({ connectionString })),
+  });
   try {
     await world.state();
     await world.sessions();
+    await world.base.prepareOwnerIndex('alice');
     const everything = builtinCollectionId(world.base.personas.alice.accountId, { kind: 'everything' });
-    await world.base.inspect('DELETE FROM library.canonical_source_head WHERE collection_id=$1', [everything]);
+    if (!kernelPool) throw new Error('Missing owned fixture pool');
+    const deleted = await kernelPool.query('DELETE FROM library.canonical_source_head WHERE collection_id=$1', [
+      everything,
+    ]);
+    expect(deleted.rowCount).toBe(1);
 
     const response = await world.request('alice', 'GET', '/v1/libraryContinue?view=FULL');
     expect(response.status).toBe(503);

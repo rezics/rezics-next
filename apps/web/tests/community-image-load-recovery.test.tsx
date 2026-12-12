@@ -9,11 +9,16 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
+// The DOM has no image decoder. Only the explicit load and error events settle each image.
+Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
 for (const [key, value] of Object.entries({
   window,
   document: window.document,
   navigator: window.navigator,
   Event: window.Event,
+  HTMLElement: window.HTMLElement,
+  Element: window.Element,
+  Node: window.Node,
   KeyboardEvent: window.KeyboardEvent,
   IS_REACT_ACT_ENVIRONMENT: true,
 }))

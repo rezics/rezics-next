@@ -77,13 +77,13 @@ test('erase review retries the same uncertain intent and readback does not claim
     await fixture.click('Retry the same erase');
     expect(erasures).toHaveLength(2);
     expect(erasures[1]).toEqual(exactIntent);
-    expect(fixture.window.document.activeElement?.textContent).toContain('The erase request was acknowledged');
+    expect(fixture.window.document.activeElement?.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Retry this page');
-    expect(fixture.host.textContent).toContain('The erase request was acknowledged');
+    expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Continue to older drafts');
-    expect(fixture.host.textContent).toContain('The erase request was acknowledged');
+    expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Read current post');
-    expect(fixture.host.textContent).toContain('That does not confirm erasure');
+    expect(fixture.host.textContent).toContain(m.own_drafts_readback_no_proof());
     expect(fixture.host.textContent).not.toContain('The draft was erased');
   } finally {
     await fixture.close();
@@ -178,9 +178,9 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(JSON.stringify(writes[0]?.body)).toContain('"type":"footnoteReference"');
     expect(JSON.stringify(writes[0]?.body)).toContain('"type":"footnoteDefinition"');
     expect(JSON.stringify(writes[0]?.body)).toContain('"label":"Server-1"');
-    expect(fixture.host.textContent).toContain('The save request was acknowledged');
+    expect(fixture.host.textContent).toContain(m.own_drafts_ack_save());
     await fixture.click('Read current post');
-    expect(fixture.host.textContent).toContain('retained draft at revision saved-revision');
+    expect(fixture.host.textContent).toContain(m.own_drafts_readback_draft({ revision: 'saved-revision' }));
     expect(fixture.host.querySelector('article h2')?.textContent).toBe('Published current body');
     expect(fixture.host.querySelector('article blockquote')?.textContent).toBe('Current quotation');
     expect(fixture.host.querySelector('article ul li')?.textContent).toBe('Current list item');
@@ -192,7 +192,7 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(savedHeading).toBeTruthy();
     await fixture.click('Reveal spoiler');
     expect(fixture.host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('Current secret');
-    await fixture.click('Restart inventory');
+    await fixture.click(m.own_drafts_restart());
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use browser-saved body in editor');
@@ -209,21 +209,20 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(JSON.stringify(writes[1]?.body)).toContain('"type":"footnoteDefinition"');
     expect(JSON.stringify(writes[1]?.body)).toContain('"label":"Browser-1"');
     expect(writes[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(fixture.host.textContent).toContain('Retry publish');
-    const { m } = await import('../src/paraglide/messages.js');
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
     await fixture.click('Return to drafts');
     expect(fixture.window.document.querySelector('[role="alertdialog"]')?.textContent).toContain(
       m.thread_authoring_leave_pending(),
     );
     await fixture.click(m.thread_authoring_stay());
-    expect(fixture.host.textContent).toContain('Retry publish');
-    await fixture.click('Retry publish');
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
+    await fixture.click(m.thread_recovery_retry_original());
     expect(writes).toHaveLength(3);
     expect(writes[2]).toEqual(writes[1]);
-    expect(fixture.host.textContent).toContain('The publish request was acknowledged');
-    expect(fixture.host.textContent).not.toContain('published post at revision');
+    expect(fixture.host.textContent).toContain(m.own_drafts_ack_publish());
+    expect(fixture.host.textContent).not.toContain(m.own_drafts_readback_published({ revision: 'published-revision' }));
     await fixture.click('Read current post');
-    expect(fixture.host.textContent).toContain('published post at revision published-revision');
+    expect(fixture.host.textContent).toContain(m.own_drafts_readback_published({ revision: 'published-revision' }));
     expect(fixture.host.textContent).toContain('Published current body');
     const currentDetails = fixture.host.querySelector(
       'article [data-slot="document-footnotes"] details',
@@ -240,7 +239,7 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(fixture.host.querySelector('article .document-spoiler-revealed')).toBeNull();
     expect(fixture.host.querySelector('article [data-slot="post-reading-body"]')?.getAttribute('lang')).toBe('');
     expect(fixture.host.textContent).toContain(entry.title!);
-    expect(fixture.host.querySelector('time')?.dateTime).toBe(entry.savedAt);
+    expect(fixture.host.querySelector('time')?.dateTime).toBe(new Date(browserWriting.updated).toISOString());
   } finally {
     await fixture.close();
   }

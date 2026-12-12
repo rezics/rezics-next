@@ -13,6 +13,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/library', width: 390, height: 844 });
 const restoreDomGlobals = installLayoutGlobals(window, {
+  scrollTo: window.scrollTo.bind(window),
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLFormElement: window.HTMLFormElement,
@@ -26,7 +27,8 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { QueryClient } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { createRootRoute, createRoute, createMemoryHistory, createRouter, Outlet, RouterProvider, useRouterState } =
   await import('@tanstack/react-router');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -163,11 +165,11 @@ async function mountVisit(
   const render = async (next: BoundaryData) => {
     await act(async () =>
       root.render(
-        <QueryClientProvider client={client}>
+        <LibraryQueryProvider client={client}>
           <dataContext.Provider value={next}>
             <RouterProvider router={router} />
           </dataContext.Provider>
-        </QueryClientProvider>,
+        </LibraryQueryProvider>,
       ),
     );
     await tick();
@@ -224,7 +226,7 @@ test('mounted Library boundary resolves saved scopes, carries deliberate URL cho
     expect(live.dataset.sort).toBe('personalScore:asc');
     expect(live.dataset.cursor).toBe('');
     expect(visit.host.textContent).toContain(m.library_shelf_address_stale_title());
-    expect(visit.host.textContent).toContain(m.library_saved_sort_unsupported({ field: 'rating' }));
+    expect(visit.host.textContent).not.toContain(m.library_saved_sort_unsupported({ field: 'rating' }));
     expect(visit.host.textContent).toContain(m.library_saved_columns_unsupported());
     expect(visit.host.textContent).toContain(m.library_columns_source_saved());
     expect(cacheSubscriptions).toBe(1);
@@ -234,17 +236,18 @@ test('mounted Library boundary resolves saved scopes, carries deliberate URL cho
     if (observation.state !== 'signed-in') throw new Error('Library observation did not admit the reader');
     visit.client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
       subject: accountId,
-      admitted: ['library_shelf.types'],
+      state: 'ready',
+      admitted: ['personal_library'],
     });
     await tick();
     expect(cacheSubscriptions).toBe(1);
 
     const typeAction = button(visit.host, m.library_type_action({ type: 'Book' }));
-    expect(typeAction).toBeDefined();
+    expect(typeAction, visit.host.textContent).toBeDefined();
     await act(async () => typeAction!.click());
     await tick();
     expect(readTypes).toHaveBeenCalledTimes(1);
-    const destination = [...visit.host.querySelectorAll('a')].find(
+    const destination = [...document.querySelectorAll('a')].find(
       (node) => node.textContent?.trim() === 'Creative work',
     );
     expect(destination).toBeDefined();
@@ -365,7 +368,7 @@ test('same-account ABA retires the visit through route variants, while a fresh a
       },
       shelfSnapshot: snapshot('aba-fresh'),
     } as BoundaryData);
-    expect(visit.host.textContent).toContain(m.library_heading());
+    expect(visit.host.textContent).toContain(m.library_subject_label_unavailable());
     await visit.render(personalData(snapshot('aba-fresh')));
     expect(current(visit.host)?.dataset.layout).toBe('grid');
   } finally {

@@ -427,7 +427,7 @@ export const SearchTyping: Story = {
 export const SearchFiltersOpen: Story = {
   render: () => <Example state="filters" />,
   play: async (context) => {
-    const { canvas } = await search(context);
+    await search(context);
     const region = context.canvasElement.querySelector('[data-search-composer]')!;
     const button = within(region as HTMLElement).getByRole('button', { name: new RegExp(m.search_filters()) });
     await waitFor(() => expect(button).toBeEnabled());
@@ -487,7 +487,7 @@ export const CreationSessionTransition: Story = {
       if (state === 'Session unavailable') await expect(sheet.getByText(m.shell_account_unavailable())).toBeVisible();
       await userEvent.keyboard('{Escape}');
     }
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign in', exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign in' }));
     await expectCollection();
   },
 };

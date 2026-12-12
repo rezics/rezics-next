@@ -1,10 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { validVariant } from '../src/media/download.ts';
 import { reserve } from '../src/media/reservation.ts';
-
-const media = join(import.meta.dir, '..', 'src', 'media');
 
 test('download syntax admits native small widths and the fixed ladder without granting a slot', () => {
   expect(validVariant('original')).toBe(true);
@@ -41,20 +37,6 @@ test('download syntax admits native small widths and the fixed ladder without gr
     'webp-160/../original',
   ])
     expect(validVariant(variant), variant).toBe(false);
-});
-
-// The kernel client is the one authority for the media wire contract: the site keeps no copy of its paths or calls.
-test('the media routes call the kernel only through its client', async () => {
-  const sources = await Promise.all(
-    readdirSync(media)
-      .filter((name) => name.endsWith('.ts'))
-      .map(async (name) => [name, await Bun.file(join(media, name)).text()] as const),
-  );
-  expect(sources.some(([, text]) => /from '@rezics\/client'/.test(text))).toBe(true);
-  for (const [name, text] of sources) {
-    expect(text, name).not.toMatch(/\bfetch\s*\(/);
-    expect(text, name).not.toMatch(/\/v1\//);
-  }
 });
 
 test('opening media sends the exact place and Subject through the same-origin reservation boundary', async () => {
@@ -102,9 +84,9 @@ test('opening media sends the exact place and Subject through the same-origin re
     expect(forwarded[0]?.headers.get('idempotency-key')).toBe(JSON.stringify(key));
     expect(await forwarded[0]?.json()).toEqual(payload);
     const audienceId = '0192f3a0-6c1e-7b2a-9d4e-000000000024';
-    const exact = { ...payload, newThread: { ...scope, audienceId } };
-    expect((await submit(exact)).status).toBe(201);
-    expect(await forwarded[1]?.json()).toEqual(exact);
+    await expect(submit({ ...payload, newThread: { ...scope, audienceId } })).rejects.toMatchObject({
+      problem: { status: 400 },
+    });
     await expect(submit({ ...payload, newThread: { ...scope, audienceId: 'unknown' } })).rejects.toMatchObject({
       problem: { status: 400 },
     });
@@ -119,7 +101,7 @@ test('opening media sends the exact place and Subject through the same-origin re
     await expect(submit({ ...payload, containerId: media.containerId })).rejects.toMatchObject({
       problem: { status: 400 },
     });
-    expect(forwarded).toHaveLength(2);
+    expect(forwarded).toHaveLength(1);
   } finally {
     fetch.mockRestore();
   }

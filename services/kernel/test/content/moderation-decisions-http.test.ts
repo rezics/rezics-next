@@ -370,6 +370,16 @@ describe('moderation decisions through HTTP and committed effects', () => {
   // When: run native point writes and reads against each size.
   // Then: check the declared growth bound rather than treating wall-clock variance as a result.
   test('moderation decision writes and reads stay constant as decisions per target grow', async () => {
+    // Use a populated, analyzed receipt table from the first scale. A tiny
+    // sequential scan otherwise counts unrelated prior requests as decisions.
+    await db.admin.query(
+      `INSERT INTO core.receipt
+         (partition_no,principal_kind,principal_id,command_kind,idempotency_key,request_digest,epoch,position,transaction_id,response)
+       SELECT 1,'account',$1,'content.fixture', 'other-' || n, decode(repeat('00',32),'hex'),1,n,gen_random_uuid(),'{}'
+         FROM generate_series(1,512) AS n`,
+      [newId(16)],
+    );
+    await db.admin.query('ANALYZE core.receipt');
     for (const operation of ['takedown', 'read'] as const) {
       const { id } = await decide();
       const route = routeOf(id)!;

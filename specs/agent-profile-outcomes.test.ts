@@ -68,7 +68,7 @@ async function denied(response: Response) {
   return response.json();
 }
 const identityKeys = ['id', 'kind', 'handle', 'displayName', 'state', 'automated', 'operatorId'];
-const profileKeys = [...identityKeys, 'bio', 'links', 'avatar', 'publicViews', 'subject', 'verified'];
+const profileKeys = [...identityKeys, 'bio', 'links', 'avatar', 'publicViews', 'reportProfileVersion', 'subject', 'verified'];
 function noPrivateValues(f: AgentProfileFixture, body: unknown) {
   expect(f.privateValues.length).toBeGreaterThan(0);
   const serialized = JSON.stringify(body);
@@ -110,6 +110,7 @@ async function publicOnly(f: AgentProfileFixture, account: Account, credential: 
   const full = await profile(account, credential);
   const keys = account.accountId === f.organization.accountId ? [...profileKeys, 'speakersListed'] : profileKeys;
   expect(Object.keys(full).sort()).toEqual([...keys].sort());
+  expect(full.reportProfileVersion).toMatch(/^[a-f0-9]{64}$/);
   noPrivateValues(f, { batch, full });
   noPrivateValues(f, await ok(await page(credential, { account: account.handle })));
 }
@@ -239,8 +240,11 @@ test('a field left out keeps its value and null clears a nullable field', async 
   await ok(
     await patch(f.alice.credential, f.alice, { biography: null, avatar: null, publicViews: { reviews: false } }),
   );
-  expect(await profile(f.alice)).toEqual({
+  const after = await profile(f.alice);
+  expect(after.reportProfileVersion).not.toBe(before.reportProfileVersion);
+  expect(after).toEqual({
     ...before,
+    reportProfileVersion: expect.stringMatching(/^[a-f0-9]{64}$/),
     bio: null,
     avatar: null,
     publicViews: { ...before.publicViews, reviews: false },

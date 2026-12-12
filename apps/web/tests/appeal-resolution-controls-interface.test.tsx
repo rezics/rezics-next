@@ -57,44 +57,47 @@ test('Session hydration can admit an empty form but cannot adopt an existing pri
   expect(empty.begin('reverse')?.statement).toBe('New admitted draft.');
 });
 
+type Receipt = { state: 'resolved'; outcome: 'uphold'; statement: string };
+type Command = { id: string; outcome: 'uphold' | 'reverse'; statement: string };
+let current = true;
+const session = { state: 'signed-in' as const, subject: 'moderator', csrfToken: 'csrf' };
+const calls: Command[] = [],
+  unresolved: boolean[] = [],
+  releases: number[] = [],
+  pending: ((receipt: Receipt) => void)[] = [];
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('../src/session/query', () => ({ useSession: () => session }));
+mock.module('../src/threads/authoring-departure', () => ({
+  AuthoringDepartureBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useAuthoringDeparture: () => ({ release: () => releases.push(1) }),
+}));
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/moderation/appeals' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  Element: window.Element,
+  Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  getComputedStyle: window.getComputedStyle.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
 test('Keyboard resolution focuses only its live admitted result and keeps exact retries local', async () => {
-  type Receipt = { state: 'resolved'; outcome: 'uphold'; statement: string };
-  type Command = { id: string; outcome: 'uphold' | 'reverse'; statement: string };
-  let current = true;
-  const session = { state: 'signed-in' as const, subject: 'moderator', csrfToken: 'csrf' };
-  const calls: Command[] = [],
-    unresolved: boolean[] = [],
-    releases: number[] = [],
-    pending: ((receipt: Receipt) => void)[] = [];
-  mock.module('@tanstack/react-start', () => start);
-  mock.module('@tanstack/react-start/server', () => start);
-  mock.module('cloudflare:workers', () => ({ env: {} }));
-  mock.module('../src/session/query', () => ({ useSession: () => session }));
-  mock.module('../src/threads/authoring-departure', () => ({
-    AuthoringDepartureBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
-    useAuthoringDeparture: () => ({ release: () => releases.push(1) }),
-  }));
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/moderation/appeals' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
@@ -116,6 +119,7 @@ test('Keyboard resolution focuses only its live admitted result and keeps exact 
     act(async () =>
       root.render(
         <AppealResolution
+          key={appealId}
           appealId={appealId}
           mayResolve
           onResolve={onResolve}
@@ -141,10 +145,16 @@ test('Keyboard resolution focuses only its live admitted result and keeps exact 
     await fill('Frozen statement.');
     await keyboard(m.moderation_appeal_uphold_action());
     await keyboard(m.moderation_appeal_intent_retry());
-    expect(calls[0]).toEqual({ id: 'retry', outcome: 'uphold', statement: 'Frozen statement.' });
+    expect(calls[0]).toEqual({
+      id: 'retry',
+      outcome: 'uphold',
+      statement: 'Frozen statement.',
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    });
     expect(calls[1]).toBe(calls[0]);
-    expect(unresolved.slice(0, 4)).toEqual([true, false, true, false]);
+    expect(unresolved).toEqual([true, true, true]);
     await act(async () => pending[0]!({ state: 'resolved', outcome: 'uphold', statement: 'Frozen statement.' }));
+    expect(unresolved.at(-1)).toBe(false);
     expect(window.document.activeElement).toBe(screen.getByRole('status'));
     expect(releases).toHaveLength(1);
 

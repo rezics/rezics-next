@@ -3,6 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import type { OpenSearch } from './opensearch.ts';
 import { createOrderedScopePreparation } from './scope-preparation-ordered.ts';
+import {
+  activeIdentitySourceConsumerMaintenance,
+  withIdentitySourceConsumerMaintenance,
+} from '../semantic/identity-source-consumer-maintenance.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { PublicFilterSourceFactory } from '../semantic/public-filter-source-contract.ts';
@@ -181,6 +185,7 @@ export function createScopePreparation(
       frontier: ScopePreparationRecord['frontier'],
       observation: IdentityScopeObservation | null,
       delay: number,
+      progressTransaction?: string,
     ) {
       work.consume({ ...zeroScopeWork(), statements: 1, nativeRows: 1, bytes: 20000 });
       const revision = await store.advance(record, frontier, observation, delay, deadline);
@@ -191,7 +196,7 @@ export function createScopePreparation(
         delay === 0 &&
         frontier.kind === 'public' &&
         Number(record.expires_at) > Date.now() &&
-        !isDeepStrictEqual(record.frontier, frontier)
+        (progressTransaction || !isDeepStrictEqual(record.frontier, frontier))
       )
         return revision;
     }
@@ -265,8 +270,16 @@ export function createScopePreparation(
         deadline,
       };
     }
+    // A foreground read may complete the structural capture. Only a funded
+    // Source turn can register it. Release the claim for the existing worker.
+    if (registration.capture.kind === 'public' && !activeIdentitySourceConsumerMaintenance(config.pool))
+      return advance(capturedFrontier, null, 0);
     const registered = await observations.register(registration);
     work.identity(registered.work);
+    // Registration leaves the completed capture frontier unchanged. A new
+    // native commit may spend the next bounded turn in this worker segment.
+    if (registered.status === 'pending' && capturedFrontier.kind === 'public' && registered.progressTransaction)
+      return advance(capturedFrontier, null, 0, registered.progressTransaction);
     if (registered.status !== 'registered') return advance(capturedFrontier, null, 1000);
     // Registration is not readiness. This actual full observation must remain current through settlement.
     const first = await observations.revalidate({
@@ -339,14 +352,25 @@ export function createScopePreparation(
         if (record) await step(record, deadline, work);
       });
     },
-    async run(scopeId: string, revision: string): Promise<string | null> {
+    async run(
+      scopeId: string,
+      revision: string,
+      env: Readonly<Record<string, string | undefined>>,
+    ): Promise<string | null> {
       const deadline = scopePreparationDeadline();
       return withRequestDeadline(deadline, async () => {
         const work = new ScopeWork(scopeAllowance(100, scopeId));
         work.consume({ ...zeroScopeWork(), statements: 1, nativeRows: 1, bytes: 282624 });
         const record = await store.claim(scopeId, revision, deadline);
         if (!record) return null;
-        const next = await step(record, deadline, work);
+        // This is an independently scheduled Source turn. All public registration
+        // commands in it share one configured maintenance frame and deadline.
+        // Foreground prepare() never obtains a scheduler allocation.
+        const advance = () => step(record, deadline, work);
+        const next =
+          record.definition.kind === 'public'
+            ? await withIdentitySourceConsumerMaintenance({ pool: config.pool, env }, { deadline }, advance)
+            : await advance();
         return typeof next === 'string' ? next : null;
       });
     },

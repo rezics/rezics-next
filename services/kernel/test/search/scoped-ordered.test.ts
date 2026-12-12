@@ -256,8 +256,8 @@ test('a real product-created catalogue subject has ordered native scope evidence
   const { createSemanticDriver } = await import('../semantic/outcome-driver.ts');
   const { closeOwnedSemanticAuth } = await import('../semantic/outcome-auth.ts');
   const { createSubjectIndex, subjectIndexName, subjectAlias } = await import('../../src/search/indices.ts');
-  const { installTemplates, SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } =
-    await import('../../src/search/query.ts');
+  const { installTemplates } = await import('../../src/search/query.ts');
+  const { removeOwnedTemplates } = await import('./support/remove-owned-search.ts');
   const { documentActions, bulkLines } = await import('../../src/search/document.ts');
   const { subjectPartition } = await import('../../src/search/source.ts');
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
@@ -304,6 +304,7 @@ test('a real product-created catalogue subject has ordered native scope evidence
     { strictCleanup: true },
   );
   let created = false;
+  let startedInstallation = false;
   try {
     const response = await driver.request(
       'editor',
@@ -319,6 +320,7 @@ test('a real product-created catalogue subject has ordered native scope evidence
     const resolved = native;
     const id = subject.id;
     const snapshot = await native.source.read(subjectPartition(id), [id]);
+    startedInstallation = true;
     await installTemplates(search, prefix);
     await createSubjectIndex(search, prefix, 1);
     created = true;
@@ -328,36 +330,155 @@ test('a real product-created catalogue subject has ordered native scope evidence
     await search.request('POST', '/_aliases', {
       actions: [{ add: { index: subjectIndexName(prefix, 1), alias: subjectAlias(prefix) } }],
     });
+    // The public reader must use the genuine link projection. Only pause its
+    // independent relay while registering the 4,096 serializable home steps.
+    expect((await driver.request('anonymous', 'GET', `/v1/subjects/${id}`)).status).toBe(200);
+    await driver.projection('paused');
     const account = await driver.fixtures.person('editor');
     const deadline = Date.now() + 600000;
     const actor = await native.access.authenticate(account.bearer, { pool: native.pool, deadline });
-    const scope = createSearchScopeForService(native.service, {
+    const cold = createSearchScopeForService(native.service, {
       access: native.access,
       actor,
       deadline,
       routeKey: native.routeKey,
     });
-    const prepared = await scope.prepare({ type: { in: ['schema:Book'] } });
-    const page = await scope.prefix(prepared, { afterSubject: null, quota: 1, budget: 2 });
-    expect(page.hits.map((hit) => hit.id)).toEqual([id]);
-    const evaluation = await scope.evaluate(prepared, [id], {
-      rawKeys: 256,
-      native: { points: 4096, witnesses: 8192, rows: 65536, bytes: 4194304, emptySeeks: 256 },
+    const filter = { type: { in: ['schema:Book'] } };
+    // This local service has no Search scheduler. Its first request can only retain
+    // the public definition and commit the first structural page, never serve it.
+    await expect(cold.prepare(filter)).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    const { createScopePreparation } = await import('../../src/search/scope-preparation.ts');
+    const { IDENTITY_PUBLIC_CAPTURE_PROGRESS } = await import('../../src/semantic/events.ts');
+    const initial = await native.pool.query<{
+      scope_id: string;
+      revision: string;
+      capture: string;
+      definition_id: string;
+    }>(
+      `SELECT scope_id,revision::text,frontier->>'captureId' AS capture, definition->'definition'->>'readDefinition' AS definition_id
+       FROM search.scope_preparation WHERE partition_no=0 AND prefix=$1
+       AND definition->>'kind'='public' AND state='capture' AND frontier->>'value' IS NOT NULL`,
+      [prefix],
+    );
+    expect(initial.rowCount).toBe(1);
+    const { scope_id: scopeId, revision: first, capture } = initial.rows[0]!;
+    const opening = await native.pool.query<{ phase: string }>(
+      `SELECT data->>'phase' AS phase FROM core.outbox
+       WHERE type=$1 AND data->>'captureId'=$2 ORDER BY phase`,
+      [IDENTITY_PUBLIC_CAPTURE_PROGRESS, capture],
+    );
+    expect(opening.rows.map(({ phase }) => phase)).toEqual(['advanced', 'exported', 'opened']);
+    const config = {
+      pool: native.pool,
+      prefix,
+      access: native.access,
+      routeKey: native.routeKey,
+      search,
+      clock: () => new Date(),
+    };
+    // The retained ID and verified release alone cannot authorize a different
+    // source epoch. A rejected step writes neither the frontier nor an event.
+    const { createPublicIdentitySourceCapture, createPublicFilterSourceBinding, publicFilterSource } =
+      await import('../../src/search/native-bindings.ts');
+    const binding = createPublicFilterSourceBinding(native.pool, native.routeKey, native.access);
+    const resolvedInput = await binding.readDefinition?.(
+      { source: publicFilterSource(config), id: initial.rows[0]!.definition_id },
+      { deadline },
+    );
+    if (resolvedInput?.status !== 'resolved') throw new Error('Public scope lost its native definition');
+    const exact = resolvedInput.definition;
+    const drift = await createPublicIdentitySourceCapture(config).capturePage({
+      definition: { ...exact, source: { ...exact.source, epoch: exact.source.epoch + 1 } },
+      frontier: null,
+      retainedCaptureId: capture,
+      inputLimit: 1,
+      context: { deadline },
     });
-    expect(evaluation.values).toEqual([true]);
-    expect(evaluation.basis).toEqual(prepared.basis);
-    expect(evaluation.usage.keys).toBeLessThanOrEqual(256);
-    expect((await driver.request('anonymous', 'GET', `/v1/subjects/${id}`)).status).toBe(200);
-    expect(() =>
-      createSearchScopeForService(
-        { ...resolved.service },
-        { access: resolved.access, actor, deadline, routeKey: resolved.routeKey },
-      ),
-    ).toThrow();
+    expect(drift).toMatchObject({ status: 'changed', cost: { frontierWrites: 0, resultWrites: 0 } });
+    const producer = createScopePreparation(config);
+    // Only a newly committed source step can supply another dispatch.
+    // An unchanged or refused step is terminal, even before the test deadline.
+    let revision: string | null = first;
+    for (let step = 0; step < 4 * 4096 && revision; step++) {
+      if (Date.now() >= deadline) throw new Error('Native scope producer deadline elapsed');
+      const next = await producer.run(scopeId, revision, process.env);
+      if (next === revision) throw new Error('Native scope producer made no structural progress');
+      revision = next;
+    }
+    expect(revision).toBeNull();
+    // A stale dispatch cannot spend another turn or publish a new observation.
+    expect(await producer.run(scopeId, first, process.env)).toBeNull();
+    const settled = await native.pool.query<{ state: string; complete: boolean; home: number }>(
+      `SELECT p.state,c.complete,c.home FROM search.scope_preparation p
+       JOIN semantic.identity_public_capture c ON c.partition_no=p.partition_no AND c.capture_id=($3::text)::uuid
+       WHERE p.partition_no=0 AND p.prefix=$1 AND p.scope_id=$2 AND p.observation->>'captureId'=$3::text`,
+      [prefix, scopeId, capture],
+    );
+    expect(settled.rows).toEqual([{ state: 'ready', complete: true, home: 4096 }]);
+    await driver.projection('running');
+    // A background capture is not an Access decision. Mint the actual native
+    // read time and authenticate the same account for the new request.
+    const { mintReadTime, releaseOperationalTime } = await import('../../src/command/command.ts');
+    const { withConnection } = await import('../../src/database/pool.ts');
+    await driver.fixtures.renewCredential(account, 10_000);
+    const currentActor = await native.access.authenticate(account.bearer, { pool: native.pool, deadline });
+    expect(currentActor).toEqual(actor);
+    const nativeT = await withConnection(native.pool, (client) => mintReadTime(client));
+    try {
+      const scope = createSearchScopeForService(native.service, {
+        access: native.access,
+        actor: currentActor,
+        deadline,
+        routeKey: native.routeKey,
+        nativeT,
+      });
+      const allocation = scopeAllowance(256, 'insufficient-authority');
+      const constrained = new ScopeWork({
+        ...allocation,
+        remaining: { ...allocation.remaining, identityMetadataRows: 1000 },
+      });
+      const reservation = {
+        rawKeys: 256,
+        native: { points: 4096, witnesses: 8192, rows: 65536, bytes: 4194304, emptySeeks: 256 },
+      };
+      const withheld = await evaluateScopeSubjects({
+        pool: native.pool,
+        options: { access: native.access, actor: currentActor, deadline, routeKey: native.routeKey, nativeT },
+        plan: compileCurrentOwnerFilter(filter),
+        basis: 'f'.repeat(64),
+        subjects: [id],
+        reservation,
+        work: constrained,
+      });
+      // The signed-in inverse lookup requires 1,001 metadata keys. It cannot
+      // borrow the spare candidate keys or turn an unread denial into success.
+      expect(withheld.values).toEqual(['not_proven']);
+      expect(constrained.receipt().used.identityMetadataRows).toBeLessThanOrEqual(1000);
+      expect(constrained.remaining().remaining.candidateKeys).toBeGreaterThan(0);
+      const prepared = await scope.prepare(filter);
+      const page = await scope.prefix(prepared, { afterSubject: null, quota: 1, budget: 2 });
+      expect(page.hits.map((hit) => hit.id)).toEqual([id]);
+      const evaluation = await scope.evaluate(prepared, [id], reservation);
+      const charged = scope.work(evaluation).used;
+      expect(charged.identityMetadataRows).toBeGreaterThan(1000);
+      expect(charged.identityMetadataRows).toBeLessThanOrEqual(allocation.remaining.identityMetadataRows);
+      expect(charged.candidateKeys).toBe(evaluation.usage.keys);
+      expect(evaluation.values).toEqual([true]);
+      expect(evaluation.basis).toEqual(prepared.basis);
+      expect(evaluation.usage.keys).toBeLessThanOrEqual(256);
+      expect((await driver.request('anonymous', 'GET', `/v1/subjects/${id}`)).status).toBe(200);
+      expect(() =>
+        createSearchScopeForService(
+          { ...resolved.service },
+          { access: resolved.access, actor, deadline, routeKey: resolved.routeKey },
+        ),
+      ).toThrow();
+    } finally {
+      releaseOperationalTime(nativeT);
+    }
   } finally {
     if (created) await search.request('DELETE', `/${subjectIndexName(prefix, 1)}`);
-    for (const template of [SEARCH_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE, 'subjects-suggest-v2'])
-      await search.request('DELETE', `/_scripts/${prefix}${template}`);
+    if (startedInstallation) await removeOwnedTemplates(search, prefix);
     await driver.close();
     await closeOwnedSemanticAuth();
   }

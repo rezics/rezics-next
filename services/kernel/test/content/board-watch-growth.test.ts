@@ -14,7 +14,15 @@ import {
 
 test('watch management and delivery stay bounded across unrelated, selected, source and authority histories', async () => {
   // Keep large list and delivery pages in separate captures under the fixed native-plan budget.
-  for (const step of ['publication-state', 'publication-list', 'thread-list', 'remove', 'cold-thread-retry', 'opening', 'erase']) {
+  for (const step of [
+    'publication-state',
+    'publication-list',
+    'thread-list',
+    'remove',
+    'cold-thread-retry',
+    'opening',
+    'erase',
+  ]) {
     const f = await replyNoticeFixture();
     const accessCounts = captureWatchAccess(f.accounts.access);
     try {
@@ -240,7 +248,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           const identityCreatedAt = step === 'cold-thread-retry' ? oldCreatedAt : afterSelectedCreatedAt;
           const identityKinds: readonly ('publication' | 'thread')[] =
             step === 'publication-list'
-              ? ['board']
+              ? ['publication']
               : step === 'thread-list' || step === 'cold-thread-retry'
                 ? ['thread']
                 : step === 'remove'
@@ -254,7 +262,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
             const selectedWatchIds = Array.from({ length: count }, () => newId(selectedRoute));
             const unrelatedWatchIds = Array.from({ length: count }, () => newId(unrelatedRoute));
             const growSelectedIdentity = step === 'remove';
-            if (identityKind === 'board') {
+            if (identityKind === 'publication') {
               const insertBoardHistory = `
                 INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                 SELECT $1,$2,board,watch,true,1,${identityCreatedAt}

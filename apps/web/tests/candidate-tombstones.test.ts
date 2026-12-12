@@ -56,14 +56,8 @@ test('a deleted consent target clears a lagging public body without reading with
       candidate: fixture.candidate.id,
     }),
   ).toEqual({
-    ok: true,
-    candidate: null,
-    terminal: true,
-    disclosure: false,
-    field: {},
-    public: { state: 'pending' },
-    next: null,
-    session: 'deleted-session',
+    ok: false,
+    reason: 'missing',
   });
   expect(calls).toHaveLength(2);
   expect(calls.every((request) => request.method === 'GET')).toBe(true);
@@ -97,5 +91,12 @@ test('provider queues omit deleted payloads while retaining native freshness and
     fixture.scope,
   );
   if (result.state !== 'ready') throw new Error('Expected ready queue');
-  expect(result.page).toEqual({ ...nativePage, next: 'native-queue-next' });
+  expect(result.page).toEqual({
+    ...nativePage,
+    actions: {
+      ...nativePage.actions,
+      operations: ['subject.accept_candidate', 'subject.reject_candidate', 'subject.adopt'],
+    },
+    next: 'native-queue-next',
+  });
 });

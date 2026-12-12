@@ -1357,7 +1357,7 @@ export function RichTextEditor({
         editor={editor}
         isCurrent={isCurrent}
         render={renderExtensionTools}
-        shortcuts={extensionShortcuts}
+        {...(extensionShortcuts ? { shortcuts: extensionShortcuts } : {})}
         handleShortcut={extensionShortcut}
       />
     ) : null;

@@ -451,7 +451,7 @@ export const CollectionFollowerCount: Story = {
     await variantReady(context, variants.CuratorPublicMany.title);
     const canvas = within(context.canvasElement);
     const history = countHistory;
-    if (!history) throw new Error('The collection visit is unavailable');
+    if (!history) throw new globalThis.Error('The collection visit is unavailable');
     const origin = history.location.href;
     await expect(origin).toContain('cursor=next-page');
     await expect(origin).toContain(`#${countOccurrence}`);

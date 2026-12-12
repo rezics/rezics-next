@@ -45,7 +45,7 @@ const links = (property: string, label: string) => ({
       statement,
       type: 'schema:Movie',
       label,
-      summary: { labels: { en: label }, types: ['schema:Movie'] },
+      summary: { id: work, labels: { en: label }, types: ['schema:Movie'] },
     },
   ],
   count: { value: 1, exact: true },

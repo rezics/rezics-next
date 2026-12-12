@@ -69,12 +69,12 @@ test('published log reads and writes stay within their bound as an account log l
           });
         }
         if (url.pathname === '/v1/publishedLogs' && request.method === 'POST') {
-          expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+          expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           expect(await request.json()).toEqual({ sessionId: progressId, note: 'Cost note' });
           return Response.json({ publishedLog: { ...fullLog, id: logId } }, { status: 201 });
         }
         if (url.pathname === `/v1/publishedLogs/${logId}` && request.method === 'DELETE') {
-          expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+          expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           return Response.json({ publishedLog: fullLog });
         }
         throw new Error(`unexpected kernel call ${request.method} ${url.pathname}`);
