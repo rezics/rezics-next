@@ -4,6 +4,8 @@ import type { Plugin } from 'vite';
 
 // Vite's generated names end in its eight-character digest. The share-card renderer emits its own SHA-256 prefix.
 const generated = /^assets\/[^/]+-[\w-]{8}\.(?:m?js|css|woff2?|webp|wasm)$/;
+// Vite bundles the map worker separately and emits its hashed entry into the main build as an asset.
+const mapWorker = /^assets\/maplibre-gl-worker-[\w-]{8}\.js$/;
 const shareFont = /^assets\/share-font-[a-z]+-[a-f0-9]{16}\.woff$/;
 
 type GeneratedFile = {
@@ -19,7 +21,7 @@ export function checkImmutableAssets(files: Iterable<GeneratedFile>, copied: boo
     // An explicitly named chunk can resemble an eight-character digest without a bundler hash placeholder.
     if (output.type === 'chunk' && file === output.preliminaryFileName)
       throw new Error(`Unversioned Web chunk under the immutable cache rule: ${file}`);
-    if (output.type === 'asset' && /\.m?js$/.test(file))
+    if (output.type === 'asset' && /\.m?js$/.test(file) && !mapWorker.test(file))
       throw new Error(`Unversioned script asset outside the generated chunk graph: ${file}`);
     if (!generated.test(file) && !shareFont.test(file))
       throw new Error(`Unversioned or unknown Web asset under the immutable cache rule: ${file}`);

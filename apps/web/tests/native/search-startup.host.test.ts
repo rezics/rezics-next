@@ -56,7 +56,10 @@ async function cacheProof() {
       expect(response.headers.has('set-cookie')).toBe(false);
     } else {
       expect(header?.includes('immutable') ?? false).toBe(false);
-      if (kind !== 'missing') expect(response.status).toBe(200);
+      if (kind === 'missing') {
+        expect(response.status).toBe(302);
+        expect(header).toContain('no-store');
+      } else expect(response.status).toBe(200);
     }
   }
 }
