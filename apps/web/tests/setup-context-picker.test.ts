@@ -17,7 +17,6 @@ import {
   type ContextChoiceSource,
 } from '../src/community/setup-context-picker';
 import realmRecording from '../src/kernel/recorded/realm.json';
-import spaceRecording from '../src/kernel/recorded/realm.json';
 import {
   nativeContextChoiceSource,
   readSetupContextDirectory,
@@ -55,22 +54,24 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
   const requests: Request[] = [];
   let readable = true;
   let commandStatus = 403;
+  const realmPath = `/v1/realms/${realmRecording.realm.realmId}`;
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       const request = new Request(input, init);
       requests.push(request.clone());
       expect(request.headers.get('authorization')).toBe('Bearer creator');
       const path = new URL(request.url).pathname;
-      if (request.method === 'GET' && path.startsWith('/v1/spaces/')) return Response.json(spaceRecording);
-      if (request.method === 'GET' && path.startsWith('/v1/realms/'))
+      if (request.method === 'GET' && path === realmPath)
         return Response.json({ code: 'not_found' }, { status: 404 });
-      if (request.method === 'GET')
+      if (request.method === 'GET' && path === `/v1/contexts/${contextId}`)
         return readable
           ? Response.json({
               context: { id: contextId, kind: 'community', labels: { en: label }, settings: null, defaults: {} },
             })
           : Response.json({ code: 'not_found' }, { status: 404 });
-      return Response.json({ code: 'forbidden' }, { status: commandStatus });
+      if (request.method === 'PATCH' && path === realmPath)
+        return Response.json({ code: commandStatus === 403 ? 'forbidden' : 'unavailable' }, { status: commandStatus });
+      throw new Error(`Unexpected setup request: ${request.method} ${path}`);
     },
   });
   const source = unavailableContextChoiceSource((id) =>
@@ -86,21 +87,19 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
     await picker.choose(contextId);
     const chosen = picker.getSnapshot().selected?.choice;
     expect(chosen).toEqual({ id: contextId, label });
-    const intent = setupAttempt(
-      null,
-      {
-        step: 'settings',
-        realmId: realmRecording.realm.realmId,
-        head: realmRecording.realm.headRevisionId,
-        title: 'Keep my draft',
-        summary: '',
-        visibility: 'public',
-        contextId: chosen!.id,
-      },
-      crypto.randomUUID(),
-    );
+    const draft = {
+      step: 'settings',
+      realmId: realmRecording.realm.realmId,
+      head: realmRecording.realm.headRevisionId,
+      title: 'Keep my draft',
+      summary: '',
+      visibility: 'public',
+      contextId: chosen!.id,
+    } as const;
+    const intent = setupAttempt(null, draft, crypto.randomUUID());
     const denied = await commandSetup(client, 'Bearer creator', intent);
     expect(denied).toEqual({ kind: 'failure', reason: 'denied', status: 403 });
+    expect(retainSetupAttempt(denied)).toBe(false);
     readable = false;
     const version = picker.selectionVersion();
     const recheck = picker.retryCurrent();
@@ -108,26 +107,32 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
     await Promise.all([recheck, picker.current(contextId, 'refreshed-head')]);
     expect(picker.getSnapshot().current).toEqual({ id: contextId, phase: 'denied', choice: null });
     expect(picker.getSnapshot().selected?.phase).toBe('denied');
-    expect(await readSetup(client, 'Bearer creator', spaceRecording.realm.realmId)).toEqual({
+    expect(await readSetup(client, 'Bearer creator', realmRecording.realm.realmId)).toEqual({
       kind: 'failure',
       reason: 'denied',
       status: 404,
     });
-    expect(new URL(requests.at(-1)!.url).pathname).toBe(`/v1/realms/${realmRecording.realm.realmId}`);
     expect(picker.getSnapshot().current?.id).toBe(contextId);
-    commandStatus = 503;
-    const uncertain = await commandSetup(client, 'Bearer creator', intent);
-    expect(retainSetupAttempt(uncertain)).toBe(true);
-    expect(setupAttempt(intent, { step: 'space', title: 'New draft', summary: '' }, crypto.randomUUID())).toBe(intent);
-    const writes = requests.filter((request) => request.method !== 'GET');
-    expect(await writes[0]!.json()).toEqual(await writes[1]!.json());
-    expect(writes[0]!.headers.get('if-match')).toBe(JSON.stringify(realmRecording.realm.headRevisionId));
-    expect(
-      writes.every((request) => new URL(request.url).pathname === `/v1/realms/${realmRecording.realm.realmId}`),
-    ).toBe(true);
     readable = true;
     await picker.choose(contextId);
     expect(picker.getSnapshot().selected?.choice?.label).toBe(label);
+
+    commandStatus = 503;
+    const edited = setupAttempt(null, { ...draft, title: 'Revised draft' }, crypto.randomUUID());
+    const uncertain = await commandSetup(client, 'Bearer creator', edited);
+    expect(retainSetupAttempt(uncertain)).toBe(true);
+    const replay = setupAttempt(edited, { ...draft, head: otherId }, crypto.randomUUID());
+    await commandSetup(client, 'Bearer creator', replay);
+    const writes = requests.filter((request) => request.method === 'PATCH');
+    expect(writes.map((request) => request.headers.get('idempotency-key'))).toEqual([
+      JSON.stringify(intent.key),
+      JSON.stringify(edited.key),
+      JSON.stringify(edited.key),
+    ]);
+    for (const request of writes.slice(1)) {
+      expect(request.headers.get('if-match')).toBe(JSON.stringify(draft.head));
+      expect(await request.json()).toEqual({ title: 'Revised draft', summary: '', visibility: 'public', contextId });
+    }
   } finally {
     picker.dispose();
   }
@@ -386,16 +391,17 @@ test('new selections and current pointer validity stay independent through denia
     expect(picker.getSnapshot().reference).toBe('entered-reference');
     const saved: SetupSnapshot = {
       kind: 'ready',
-      space: {
-        id: spaceRecording.realm.realmId,
-        head: spaceRecording.realm.headRevisionId,
-        title: 'Saved Space',
-        summary: '',
-        address: 'saved-space',
-        realmId: null,
+      realm: {
+        id: realmRecording.realm.realmId,
+        head: realmRecording.realm.headRevisionId,
+        title: realmRecording.realm.title,
+        summary: realmRecording.realm.summary,
+        address: realmRecording.realm.address,
+        visibility: 'public',
+        contextId,
+        governanceReadOnly: false,
       },
-      realm: null,
-      permitted: { address: true, settings: false, scheme: false, board: false },
+      permitted: { address: true, settings: false },
     };
     expect(applySetupResult(saved, { kind: 'failure', reason: 'denied', status: 404 })).toBe(saved);
     picker.retrySearch();
