@@ -418,7 +418,7 @@ export function ContributionActionsHost({
             <p className="text-sm">
               <a
                 href={signInHref}
-                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-6"
+                className="inline-flex ui-control items-center text-primary underline underline-offset-4 sm:min-h-6"
               >
                 {m.profile_contribution_actions_sign_in()}
               </a>
@@ -436,7 +436,7 @@ export function ContributionActionsHost({
             >
               <span>{m.profile_contribution_actions_unavailable()}</span>
               {state.state === 'failed' ? (
-                <Button type="button" variant="outline" onClick={() => void retry()} disabled={!isCurrent()}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => void retry()} disabled={!isCurrent()}>
                   {m.public_account_retry()}
                 </Button>
               ) : null}

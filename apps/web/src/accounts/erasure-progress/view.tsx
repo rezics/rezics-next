@@ -98,7 +98,7 @@ export function ErasureProgressView({
         {page.status !== 'signed-out' ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
-              className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-9"
+              className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               href={`#${progressId}`}
               aria-controls={progressId}
               onClick={() => progress.current?.focus({ preventScroll: true })}
@@ -107,7 +107,7 @@ export function ErasureProgressView({
             </a>
             {reload ? (
               <Button
-                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                className="ui-control"
                 variant="outline"
                 disabled={page.status === 'loading'}
                 aria-controls={progressId}
@@ -249,7 +249,7 @@ export function ErasureProgressView({
             {page.status === 'signed-out' ? (
               <ContentSectionBody>
                 <a
-                  className={cn(buttonVariants(), 'h-auto min-h-7 max-w-full self-start whitespace-normal')}
+                  className={cn(buttonVariants(), 'ui-control self-start')}
                   href={erasureSignInHref(returnTo)}
                 >
                   {m.erasure_sign_in()}

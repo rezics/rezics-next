@@ -98,7 +98,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
         <Button
           variant="ghost"
           size="sm"
-          className="h-auto min-h-10 max-w-full px-1.5 whitespace-normal"
+          className="ui-control-sm px-1.5"
           disabled={!current || !filtered}
           onClick={reset}
         >

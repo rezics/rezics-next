@@ -108,7 +108,7 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
             {result?.state === 'unavailable' ? (
               <>
                 {waiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
-                <Button type="button" variant="outline" disabled={pending || waiting} onClick={() => void read.retry()}>
+                <Button className="ui-control" type="button" variant="outline" disabled={pending || waiting} onClick={() => void read.retry()}>
                   {m.managed_actions_retry()}
                 </Button>
               </>
@@ -141,7 +141,7 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
                       referrerPolicy="no-referrer"
                       className={cn(
                         buttonVariants({ variant: 'outline' }),
-                        'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start',
+                        'ui-control text-start',
                       )}
                     >
                       {labels[name]()}

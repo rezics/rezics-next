@@ -44,7 +44,7 @@ import {
 const nativeIO: ManagedAccountsIO = (data, signal) =>
   readManagedAccountsInventory({ data, ...(signal ? { signal } : {}) });
 // Grow with translated labels while retaining native button and focus behavior.
-const recoveryButtonClassName = 'h-auto min-h-11 min-w-11 max-w-full shrink whitespace-normal wrap-anywhere text-center';
+const recoveryButtonClassName = 'ui-control shrink text-center';
 const stateClassName = 'h-auto min-h-5 max-w-full shrink whitespace-normal wrap-anywhere';
 const identityRowClassName =
   'min-h-14 max-w-full wrap-anywhere [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=state]]:pointer-events-none';

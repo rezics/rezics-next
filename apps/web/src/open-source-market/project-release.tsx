@@ -120,14 +120,14 @@ function ProjectDownloads({
               <a
                 href={href}
                 rel="noreferrer"
-                className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-10 whitespace-normal' })}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               >
                 Download for {target}
               </a>
               <div className="min-w-0 space-y-1 text-sm text-muted-foreground sm:text-end">
                 <p>{size.format(artifact.size)} bytes</p>
                 <details>
-                  <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center underline underline-offset-4">
+                  <NativeDisclosureSummary className="ui-control cursor-pointer content-center underline underline-offset-4">
                     SHA-256 <span className="sr-only">{target}</span>
                   </NativeDisclosureSummary>
                   <code className="block text-xs select-all">{artifact.sha256}</code>

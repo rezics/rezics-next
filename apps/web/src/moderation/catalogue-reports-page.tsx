@@ -47,7 +47,7 @@ export function catalogueQueueReturn(previous?: string) {
   if (queue.scope === 'catalogue' && queue.queue !== 'appeals') return { locale: getLocale(), queue };
 }
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const control = 'ui-control';
 
 export type CatalogueReportsViewProps = {
   readerOrigin?: CatalogueReportsRead['readerOrigin'];
@@ -286,7 +286,7 @@ function CatalogueReview({
       <header className="space-y-3 border-b pb-4">
         <a
           href={href}
-          className={`${moderationLink} min-h-11`}
+          className={moderationLink}
           onClick={(event) => {
             if (
               !router ||
@@ -625,7 +625,7 @@ function CatalogueTarget({
               <p role="alert" className="text-sm text-muted-foreground">
                 {m.moderation_appeals_read_unavailable()}
               </p>
-              <Button className={control} size="sm" variant="outline" onClick={onRetrySubject}>
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={onRetrySubject}>
                 {m.moderation_queue_retry()}
               </Button>
             </div>
@@ -659,7 +659,7 @@ function CatalogueTarget({
                 <dt className="font-semibold">{m.moderation_current_target_label()}</dt>
                 <dd className="mt-1 break-all">
                   <a
-                    className={`${moderationLink} min-h-11`}
+                    className={moderationLink}
                     href={accountHref(getLocale(), page.account.profile.handle)}
                   >
                     {page.account.profile.displayName && `${page.account.profile.displayName} · `}@

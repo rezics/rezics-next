@@ -221,7 +221,7 @@ function CurrentAccountSafety(props: Extract<AccountSafetyProps, { state: 'signe
 }
 
 const accountRow = 'grid min-w-0 grid-cols-1 items-center gap-2 @lg:grid-cols-[minmax(0,1fr)_15rem] @lg:gap-x-6';
-const actionClass = 'h-auto min-h-11 w-full min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
+const actionClass = 'ui-control w-full min-w-0 text-center';
 
 /** Native document submission has no in-page success receipt. Recovery never resubmits it. */
 function AccountSignOut({

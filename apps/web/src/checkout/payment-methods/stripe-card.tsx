@@ -153,11 +153,11 @@ export function StripeCardSetup({
       {state.kind === 'unavailable' ? <p role="alert">{m.payment_methods_card_check_error()}</p> : null}
       <div className="flex flex-wrap gap-3">
         {state.kind === 'card' || state.kind === 'authenticate' ? (
-          <Button type="submit" disabled={busy || (state.kind === 'card' && !complete)}>
+          <Button className="ui-control" type="submit" disabled={busy || (state.kind === 'card' && !complete)}>
             {state.kind === 'authenticate' ? m.payment_methods_authenticate() : m.payment_methods_save_card()}
           </Button>
         ) : null}
-        <Button type="button" variant="outline" disabled={busy || state.kind === 'loading'} onClick={onCheck}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy || state.kind === 'loading'} onClick={onCheck}>
           {m.payment_methods_check_setup()}
         </Button>
       </div>

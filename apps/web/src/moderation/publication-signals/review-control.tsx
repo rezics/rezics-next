@@ -15,7 +15,7 @@ type ReviewProgress =
 type ReviewIntent = { input: PublicationSignalReviewInput; send: SendPublicationSignalReview };
 export type PreparePublicationSignalReview = () => SendPublicationSignalReview;
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const control = 'ui-control';
 
 export function PublicationSignalReview({
   item,

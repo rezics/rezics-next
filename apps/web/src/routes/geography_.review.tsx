@@ -80,7 +80,7 @@ function GeoReviewRoute() {
           </p>
           {(admission.state === 'denied' || admission.state === 'unavailable') &&
             viewerExposureLifetime(client).getSnapshot().state === 'signed-in' && (
-              <Button type="button" variant="outline" onClick={checkAccess}>
+              <Button className="ui-control" type="button" variant="outline" onClick={checkAccess}>
                 {m.geography_check_access()}
               </Button>
             )}

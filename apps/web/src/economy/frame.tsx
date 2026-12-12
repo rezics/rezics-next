@@ -35,11 +35,11 @@ export function EconomyFrame({
   const admitted = (['wallet', 'spot', 'items', 'auctions'] as const).filter((page) => admission?.[page]);
   const pages = admitted.filter((page) => page !== current || selected);
   return (
-    <article className="@container mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:h-auto [&_button]:min-h-9">
+    <article className="@container mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12 wrap-anywhere">
       <header className="space-y-3">
         {admission && (
           <a
-            className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+            className="inline-flex ui-control items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
             href={`/${locale}/settings#account`}
           >
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -50,6 +50,7 @@ export function EconomyFrame({
           <PageHeading>{labels[current]()}</PageHeading>
           {refresh && (
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               type="button"
@@ -67,7 +68,7 @@ export function EconomyFrame({
             {pages.map((page) => (
               <a
                 key={page}
-                className="inline-flex min-h-9 items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+                className="inline-flex ui-control items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
                 aria-current={current === page ? 'page' : undefined}
                 href={economyHref(
                   locale,
@@ -92,7 +93,7 @@ export function EconomyLink({ href, children, current }: { href: string; childre
   return (
     <a
       aria-current={current ? 'page' : undefined}
-      className="wrap-anywhere font-medium underline! decoration-muted-foreground underline-offset-4 hover:decoration-current aria-[current=page]:font-bold aria-[current=page]:decoration-2"
+      className="ui-touch-target inline-flex items-center wrap-anywhere font-medium underline! decoration-muted-foreground underline-offset-4 hover:decoration-current aria-[current=page]:font-bold aria-[current=page]:decoration-2"
       href={href}
     >
       {children}
@@ -180,7 +181,7 @@ export function EconomyNotice({
         </div>
       )}
       {kind === 'unavailable' && retry && (
-        <Button size="sm" variant="outline" onClick={retry}>
+        <Button className="ui-control-sm" size="sm" variant="outline" onClick={retry}>
           {m.economy_retry()}
         </Button>
       )}

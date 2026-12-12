@@ -47,7 +47,7 @@ export function EntitlementsAddressRecovery({
       <Alert className="mt-5" role="alert">
         <AlertDescription className="space-y-4">
           <p>{m.buyer_entitlements_address_invalid()}</p>
-          <a href={entitlementHistoryRepairHref(locale, history)} className={buttonVariants({ variant: 'outline' })}>
+          <a href={entitlementHistoryRepairHref(locale, history)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
             {m.buyer_entitlements_address_first_page()}
           </a>
         </AlertDescription>
@@ -82,13 +82,13 @@ export function EntitlementsState({
         {kind === 'cursor-error' ? (
           <a
             href={purchaseHistoryHref(locale, 'entitlements', { ...history, entitlementsCursor: undefined })}
-            className={buttonVariants({ variant: 'outline' })}
+            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           >
             {m.buyer_history_first()}
           </a>
         ) : null}
         {retry || (kind !== 'denied' && kind !== 'cursor-error') ? (
-          <Button variant="outline" onClick={retry ?? (() => window.location.reload())}>
+          <Button className="ui-control" variant="outline" onClick={retry ?? (() => window.location.reload())}>
             {m.buyer_history_retry()}
           </Button>
         ) : null}

@@ -62,8 +62,8 @@ import {
 } from './settings-session-owner';
 
 const verificationActionClassName =
-  'h-auto min-h-11 min-w-11 w-full max-w-full whitespace-normal wrap-anywhere sm:w-auto';
-const verificationSummaryClassName = 'min-h-11 max-w-full cursor-pointer content-center py-1 wrap-anywhere';
+  'ui-control w-full sm:w-auto';
+const verificationSummaryClassName = 'ui-control cursor-pointer content-center py-1';
 
 function VerificationEvidence({ statement, links }: Pick<VerificationInput, 'statement' | 'links'>) {
   return (

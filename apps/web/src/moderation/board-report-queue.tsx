@@ -146,7 +146,7 @@ function QueueGeneration({
           {state === 'denied' ? m.moderation_queue_read_denied() : m.moderation_queue_stale()}
         </ContentItemHeading>
         {state === 'stale' && onRestart ? (
-          <Button variant="outline" onClick={() => requestNavigation(() => onRestart?.())}>
+          <Button className="ui-control" variant="outline" onClick={() => requestNavigation(() => onRestart?.())}>
             {m.moderation_queue_restart()}
           </Button>
         ) : null}
@@ -159,7 +159,7 @@ function QueueGeneration({
           {m.moderation_queue_error()}
         </ContentItemHeading>
         {onRetry ? (
-          <Button variant="outline" onClick={() => requestNavigation(() => onRetry?.())}>
+          <Button className="ui-control" variant="outline" onClick={() => requestNavigation(() => onRetry?.())}>
             {m.moderation_queue_retry()}
           </Button>
         ) : null}
@@ -220,6 +220,7 @@ function QueueGeneration({
       {next && !snapshot.retired ? (
         <div className="flex flex-wrap justify-end">
           <Button
+            className="ui-control"
             variant="outline"
             onClick={() => {
               if (!controller.isCurrent()) return;

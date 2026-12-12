@@ -19,7 +19,7 @@ import {
   retryContributionWindow,
 } from './state';
 
-const controlSize = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-8';
+const controlSize = 'ui-control-sm';
 const controlClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), controlSize);
 
 function rawQueryWithoutCursor(search: string): string[] {

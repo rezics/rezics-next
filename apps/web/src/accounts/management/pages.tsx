@@ -53,14 +53,14 @@ import {
 } from './data';
 
 const linkClass =
-  'inline-flex min-h-11 max-w-full items-center whitespace-normal wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const actionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
 );
 const actionGroupClass = 'flex flex-wrap gap-2';
 const badgeClass = 'h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere text-start';
-const retryClass = 'h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11';
+const retryClass = 'ui-control text-start';
 function withCoordinates(path: string, cursors: ManagementSearch) {
   const query = new URLSearchParams(cursors).toString();
   return query ? `${path}?${query}` : path;
@@ -372,7 +372,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
     setFind({ page, text: '', index: 0 });
     input.current?.focus();
   };
-  const iconClass = 'size-11 shrink-0';
+  const iconClass = 'ui-touch-target shrink-0';
   return (
     <div role="search" aria-label={m.rwacclocate_scope()} className="min-w-0 space-y-2">
       <label className="block text-sm font-medium" htmlFor={`${status}-input`}>
@@ -380,7 +380,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
       </label>
       <div className="flex min-w-0 items-center gap-1">
         <div className="relative min-w-0 flex-1">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-3.5 size-4 text-muted-foreground" />
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={input}
             id={`${status}-input`}
@@ -392,7 +392,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            className="h-11 ps-9 [&::-webkit-search-cancel-button]:hidden"
+            className="ps-9 [&::-webkit-search-cancel-button]:hidden"
             value={find.text}
             onChange={(event) => setFind({ page, text: event.currentTarget.value, index: 0 })}
             onKeyDown={(event) => {
@@ -819,7 +819,7 @@ function AccountProfile({ account, className }: { account: Identity; className: 
 function AccountChangeHelp() {
   return (
     <details className="min-w-0 text-sm open:basis-full">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-muted-foreground">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-muted-foreground">
         {m.managed_changes_title()}
       </NativeDisclosureSummary>
       <p className="max-w-prose text-muted-foreground">{m.managed_operation_status()}</p>
@@ -952,7 +952,6 @@ function OrganizationRoster({ items }: { items: Detail['members']['items'] }) {
       {(items.length > 1 || filter) && (
         <Input
           type="search"
-          className="min-h-11"
           aria-label={m.rw_access_filter_members()}
           placeholder={m.rw_access_filter_members()}
           value={filter}

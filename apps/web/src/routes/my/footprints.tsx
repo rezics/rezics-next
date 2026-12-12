@@ -42,11 +42,11 @@ function FootprintRoute() {
       <section className="mx-auto w-full max-w-4xl space-y-4">
         <PageHeading>{m.footprint_title()}</PageHeading>
         <p role="status">{m.footprint_unavailable()}</p>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void router.invalidate()}>
+        <Button type="button" variant="outline" className="ui-control" onClick={() => void router.invalidate()}>
           {m.footprint_retry()}
         </Button>
         {Object.values(address).some(Boolean) && (
-          <Button variant="link" className="min-h-11" onClick={() => void navigate({ search: {}, replace: true })}>
+          <Button variant="link" className="ui-control" onClick={() => void navigate({ search: {}, replace: true })}>
             {m.rw_personal_clear()}
           </Button>
         )}

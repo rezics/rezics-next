@@ -70,7 +70,7 @@ function CurrentNarrataReader({ scope, copy }: { scope: ReaderScope; copy: Narra
     return (
       <div className="mx-auto grid w-full max-w-3xl justify-items-start gap-3" role="alert">
         <p>{copy.unavailable}</p>
-        <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
           {copy.messages.retry}
         </Button>
       </div>
