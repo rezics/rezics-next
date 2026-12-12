@@ -9,7 +9,8 @@ import {
   workReleaseCardProperties,
   workReleaseCardResponseBytes,
 } from '../../src/semantic/work-release-cards.ts';
-import { checkGrowth, seed, type Population } from '../support/growth.ts';
+import { checkGrowth, type Population } from '../support/growth.ts';
+import { seedSubjectBirths } from './support/seed-subject-births.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 test('composed release cards stay keyed at 64, 512 and 4096 unrelated Subjects and obsolete selections', async () => {
@@ -135,7 +136,7 @@ test('composed release cards stay keyed at 64, 512 and 4096 unrelated Subjects a
       repetitions: 2,
       counted: { read: () => ({}), limits: { connections: 1 }, bounds: { connections: 'constant' } },
       async grow(db, scale, previous) {
-        await seed(db, unrelated, { from: previous, to: scale });
+        await seedSubjectBirths(db, unrelated, { from: previous, to: scale });
       },
       async operation(_db, scale) {
         const page = await f.call(
