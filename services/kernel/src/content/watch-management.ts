@@ -202,7 +202,7 @@ export async function listWatches(
 }
 
 /** Access evidence is request-scoped; recheck the session fence after asynchronous target disclosure. */
-async function requireCurrentWatchSession(
+export async function requireCurrentWatchSession(
   deps: WatchDependencies,
   actor: Actor,
   route: number,
