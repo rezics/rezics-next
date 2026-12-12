@@ -76,6 +76,11 @@ Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, 
 
 **Decision:** Collection privacy pins stalled Save and page deadlines, late-result isolation, retained drafts and receipt consumption in the existing focused tests. Conflict reload now reviews the kept choice; Use current discards it.
 
+Each title opens the corresponding Collection. Visibility applies to that Collection independently of personal
+Library view defaults. During recovery the row distinguishes the last confirmed visibility, the original request
+that Retry replays and any later unsaved choice. A replay confirmed by a newer read with different visibility
+reports the subsequent change. Denied reads hide the title and all three values until current access returns.
+
 **Decision:** Profile and public-view commands share one response-time admission deadline, separate from the current-read deadline; section changes, remounts and local edits cannot shorten it, and expiry only enables deliberate recovery.
 
 **Decision:** After a Profile command is acknowledged, a failed current read retains that fact and offers deliberate read recovery only; a successful read adopts newer native values and preserves only edits outside the command or made after it for review.
