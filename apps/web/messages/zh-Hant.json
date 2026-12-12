@@ -14632,6 +14632,7 @@
   "subject_work_tags_unavailable": "此已發布閱讀中的標籤無法使用。",
   "subject_work_tags_unsupported": "此作品類型不支援已發布的標籤。",
   "subject_works": "作品",
+  "thread_activity_refreshing": "正在重新整理目前的討論頁面…",
   "thread_answer_accept": "採納為回答",
   "thread_answer_accepted": "已採納為回答。",
   "thread_answer_changed": "已更新採納的回答，請重新整理討論查看變更。",

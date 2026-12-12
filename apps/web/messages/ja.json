@@ -14632,6 +14632,7 @@
   "subject_work_tags_unavailable": "この公開済みの閲覧では、タグを利用できません。",
   "subject_work_tags_unsupported": "この作品タイプでは、公開済みのタグには対応していません。",
   "subject_works": "作品",
+  "thread_activity_refreshing": "このスレッドの現在のページを更新しています…",
   "thread_answer_accept": "回答として採用",
   "thread_answer_accepted": "回答を採用しました。",
   "thread_answer_changed": "採用した回答を更新しました。変更を確認するにはスレッドを更新してください。",

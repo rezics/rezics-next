@@ -14632,6 +14632,7 @@
   "subject_work_tags_unavailable": "Les tags ne sont pas disponibles dans cette lecture publiée.",
   "subject_work_tags_unsupported": "Les tags publiés ne sont pas pris en charge pour ce type d’œuvre.",
   "subject_works": "Œuvres",
+  "thread_activity_refreshing": "Actualisation de cette page de discussion…",
   "thread_answer_accept": "Accepter comme réponse",
   "thread_answer_accepted": "Réponse acceptée.",
   "thread_answer_changed": "La réponse acceptée a été mise à jour. Actualisez la discussion pour voir la modification.",

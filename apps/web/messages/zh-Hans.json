@@ -14632,6 +14632,7 @@
   "subject_work_tags_unavailable": "此已发布阅读中的标签不可用。",
   "subject_work_tags_unsupported": "此作品类型不支持已发布标签。",
   "subject_works": "作品",
+  "thread_activity_refreshing": "正在刷新当前讨论页…",
   "thread_answer_accept": "采纳为回答",
   "thread_answer_accepted": "已采纳为回答。",
   "thread_answer_changed": "已更新采纳的回答，请刷新讨论查看更改。",

@@ -14632,6 +14632,7 @@
   "subject_work_tags_unavailable": "이 공개 읽기에서는 태그를 사용할 수 없습니다.",
   "subject_work_tags_unsupported": "이 작품 유형은 공개 태그를 지원하지 않습니다.",
   "subject_works": "작품",
+  "thread_activity_refreshing": "현재 토론 페이지를 새로 고치는 중…",
   "thread_answer_accept": "답변으로 채택",
   "thread_answer_accepted": "답변을 채택했습니다.",
   "thread_answer_changed": "채택된 답변이 업데이트되었습니다. 토론을 새로 고쳐 변경 내용을 확인하세요.",
