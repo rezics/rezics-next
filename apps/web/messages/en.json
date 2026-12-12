@@ -441,6 +441,7 @@
   "atlas_progress_edit": "Edit playthrough",
   "atlas_progress_empty": "Check a place or save a private note on a map to see it here.",
   "atlas_progress_enable": "Sync and enable automatic sync",
+  "atlas_progress_export_help": "This JSON file contains your playthroughs and private notes in plain text. Keep it private.",
   "atlas_progress_failed": "Sync stopped. Your local edits are still here. Check the cloud copy before retrying.",
   "atlas_progress_guest": "This tab only",
   "atlas_progress_guest_help": "Guest progress stays in this tab and never syncs to an account.",

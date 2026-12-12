@@ -441,6 +441,7 @@
   "atlas_progress_edit": "플레이 기록 편집",
   "atlas_progress_empty": "지도에서 장소를 체크하거나 비공개 메모를 저장하면 여기에 표시됩니다.",
   "atlas_progress_enable": "지금 동기화하고 자동 동기화 켜기",
+  "atlas_progress_export_help": "이 JSON 파일에는 플레이 기록과 비공개 메모가 일반 텍스트로 저장됩니다. 안전하게 보관하세요.",
   "atlas_progress_failed": "동기화가 중지되었습니다. 로컬 변경 사항은 유지됩니다. 클라우드 사본을 확인한 후 다시 시도하세요.",
   "atlas_progress_guest": "이 탭에서만",
   "atlas_progress_guest_help": "게스트 진행 기록은 이 탭에만 남으며 계정에 동기화되지 않습니다.",

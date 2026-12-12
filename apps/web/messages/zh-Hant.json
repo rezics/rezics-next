@@ -441,6 +441,7 @@
   "atlas_progress_edit": "編輯遊玩記錄",
   "atlas_progress_empty": "在地圖上勾選地點或儲存私人筆記後，就會顯示在這裡。",
   "atlas_progress_enable": "同步並開啟自動同步",
+  "atlas_progress_export_help": "這份 JSON 檔案會以明文儲存你的周目和私人筆記，請妥善保管。",
   "atlas_progress_failed": "同步已停止。本機變更仍保留，請先核對雲端副本再試。",
   "atlas_progress_guest": "僅限此分頁",
   "atlas_progress_guest_help": "訪客進度只會保留在此分頁，不會同步至帳號。",

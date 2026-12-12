@@ -36,6 +36,11 @@ Book, Narrata story or Library reading session.
 
 ## Sync decisions
 
+Use **Export JSON** in Library to download the current device copy. Guests can do this from the map.
+Review sync also offers the cloud copy separately. The file contains private notes and playthrough
+labels in plain text. Each download excludes credentials, the comparison copy, selection and automatic
+sync preference. Keep it private. Downloading does not change either copy.
+
 Open **Review sync** to compare this browser and the [account journal](../../../../services/kernel/src/application-data/README.md).
 Choose **Sync once** or opt into **Sync and enable automatic sync** for this Account in this browser.
 The choice covers every playthrough, check and private note across Atlas and Post maps. A read-only

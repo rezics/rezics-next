@@ -4,8 +4,10 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { downloadLocalBlob } from '../shell/local-download';
+import { currentAtlasSession } from './api';
 import { action, Confirm, fieldLabel, runName, summary } from './progress-fields';
-import { reconcile, sameExploration, type Conflict, type Side } from './progress-model';
+import { explorationExport, reconcile, sameExploration, type Conflict, type Side } from './progress-model';
 import type { ProgressSession } from './progress-session';
 import type { Review } from './progress-store';
 
@@ -48,6 +50,44 @@ export function ProgressStatus({ phase, storage }: ProgressSession) {
         </p>
       ) : null}
     </>
+  );
+}
+
+function ExportJournal({
+  session,
+  value,
+  copy,
+}: {
+  session: ProgressSession;
+  value: Exploration;
+  copy: 'device' | 'cloud';
+}) {
+  const [failed, report] = useState(false);
+  function save() {
+    try {
+      if (currentAtlasSession().identity !== session.identity || session.store.snapshot().book !== session.book)
+        return report(true);
+      const bytes = new Blob([explorationExport(value)], { type: 'application/json;charset=utf-8' });
+      downloadLocalBlob(bytes, 'rezics-exploration-' + copy + '.json');
+      report(false);
+    } catch {
+      report(true);
+    }
+  }
+  return (
+    <NativeDisclosure
+      label={
+        (copy === 'device' ? m.editor_preferences_device() : m.atlas_progress_cloud()) +
+        ' · ' +
+        m.thread_portable_export_json()
+      }
+    >
+      <p className="text-xs text-muted-foreground">{m.atlas_progress_export_help()}</p>
+      <Button type="button" className={action} size="sm" variant="outline" onClick={save}>
+        {m.thread_portable_export_json()}
+      </Button>
+      {failed ? <p role="alert">{m.tpl_gallery_download_failed()}</p> : null}
+    </NativeDisclosure>
   );
 }
 
@@ -146,6 +186,9 @@ function ReviewCopies({ session, review, close }: { session: ProgressSession; re
     <div className="min-w-0 space-y-2 border-t py-2 text-sm">
       <CopySummary title={m.editor_preferences_device()} value={book.local} />
       <CopySummary title={m.atlas_progress_cloud()} value={review.exploration} />
+      {review.exploration.runs.length ? (
+        <ExportJournal copy="cloud" value={review.exploration} session={session} />
+      ) : null}
       {!review.writable ? <p>{m.atlas_progress_readonly()}</p> : null}
       {issue && result ? (
         <>
@@ -291,6 +334,9 @@ export function SyncControls({ session, library = false }: { session: ProgressSe
           />
         ) : null}
       </div>
+      {(library || !store.account) && book.local.runs.length > 0 && !busy ? (
+        <ExportJournal copy="device" value={book.local} session={session} />
+      ) : null}
       {review?.book === book && !busy ? (
         <ReviewCopies review={review} session={session} close={() => show(null)} />
       ) : null}

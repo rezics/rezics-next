@@ -441,6 +441,7 @@
   "atlas_progress_edit": "Modifier la partie",
   "atlas_progress_empty": "Cochez un lieu ou enregistrez une note privée sur une carte pour la retrouver ici.",
   "atlas_progress_enable": "Synchroniser et activer la synchronisation automatique",
+  "atlas_progress_export_help": "Ce fichier JSON contient vos parties et vos notes privées en clair. Conservez-le en lieu sûr.",
   "atlas_progress_failed": "Synchronisation arrêtée. Vos modifications locales sont conservées. Vérifiez la copie en ligne avant de réessayer.",
   "atlas_progress_guest": "Cet onglet seulement",
   "atlas_progress_guest_help": "La progression en mode invité reste dans cet onglet et ne se synchronise avec aucun compte.",

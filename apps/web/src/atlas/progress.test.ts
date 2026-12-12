@@ -3,6 +3,7 @@ import { atlasTarget, explorationPost, type Exploration } from '@rezics/document
 import {
   activeRun,
   emptyRun,
+  explorationExport,
   markTarget,
   postExplorationId,
   reconcile,
@@ -19,6 +20,14 @@ const marker = atlasTarget('station', 'stairs');
 const checked = markTarget(emptyRun(atlasId), marker, 'toggle');
 const privateRun = markTarget(checked, marker, { note: 'Try the last train' });
 const snapshot: Exploration = { runs: [privateRun] };
+
+test('export includes only the chosen copy, without the comparison copy or sync choices', () => {
+  const selected = { runs: [checked], base: snapshot, selected: [[atlasId, 'default']], auto: true };
+  const file = explorationExport(selected);
+  expect(JSON.parse(file)).toEqual({ format: 'rezics.exploration', version: 1, runs: [checked] });
+  expect(file).not.toContain('Try the last train');
+  expect(explorationExport(snapshot)).toContain('Try the last train');
+});
 
 function disk() {
   const entries = new Map<string, string>();

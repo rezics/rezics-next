@@ -6,6 +6,11 @@ export type RunLabels = Pick<ExplorationRun, RunField>;
 export type Baseline = { generation: number; exploration: Exploration };
 export type Journal = { auto: boolean; local: Exploration; base: Baseline | null; selected: [string, string][] };
 
+/** Export one visible copy. The last comparison copy can contain private notes already deleted locally. */
+export function explorationExport({ runs }: Exploration) {
+  return JSON.stringify({ format: 'rezics.exploration', version: 1, runs }, null, 2);
+}
+
 export function postExplorationId({ postId, revisionId, occurrenceId }: AtlasSource) {
   return 'post:' + JSON.stringify([postId, revisionId, occurrenceId]);
 }

@@ -441,6 +441,7 @@
   "atlas_progress_edit": "プレイ記録を編集",
   "atlas_progress_empty": "地図上の場所にチェックを入れるか、非公開メモを保存するとここに表示されます。",
   "atlas_progress_enable": "今すぐ同期して自動同期をオンにする",
+  "atlas_progress_export_help": "この JSON ファイルにはプレイ記録と個人メモが平文で保存されます。大切に保管してください。",
   "atlas_progress_failed": "同期が停止しました。端末の変更は残っています。クラウドの記録を確認してから再試行してください。",
   "atlas_progress_guest": "このタブのみ",
   "atlas_progress_guest_help": "ゲストの探索記録はこのタブにのみ保存され、アカウントには同期されません。",

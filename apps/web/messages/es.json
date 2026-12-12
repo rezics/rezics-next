@@ -441,6 +441,7 @@
   "atlas_progress_edit": "Editar partida",
   "atlas_progress_empty": "Marca un lugar o guarda una nota privada en el mapa para verlo aquí.",
   "atlas_progress_enable": "Sincronizar y activar la sincronización automática",
+  "atlas_progress_export_help": "Este archivo JSON contiene tus partidas y notas privadas en texto sin cifrar. Guárdalo en un lugar seguro.",
   "atlas_progress_failed": "Se detuvo la sincronización. Tus cambios locales siguen aquí. Comprueba la copia en la nube antes de reintentar.",
   "atlas_progress_guest": "Solo en esta pestaña",
   "atlas_progress_guest_help": "El progreso de invitado se guarda en esta pestaña y nunca se sincroniza con una cuenta.",

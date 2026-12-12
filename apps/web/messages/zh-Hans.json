@@ -441,6 +441,7 @@
   "atlas_progress_edit": "编辑游玩记录",
   "atlas_progress_empty": "在地图上勾选地点或保存私人笔记后，就会显示在这里。",
   "atlas_progress_enable": "同步并开启自动同步",
+  "atlas_progress_export_help": "这份 JSON 文件会以明文保存你的周目和私人笔记，请妥善保管。",
   "atlas_progress_failed": "同步已停止。本地更改仍保留，请先核对云端副本再试。",
   "atlas_progress_guest": "仅限此标签页",
   "atlas_progress_guest_help": "访客进度只保留在此标签页，不会同步到账号。",

@@ -441,6 +441,7 @@
   "atlas_progress_edit": "Durchlauf bearbeiten",
   "atlas_progress_empty": "Markiere einen Ort oder speichere eine private Notiz auf einer Karte, um sie hier zu sehen.",
   "atlas_progress_enable": "Jetzt und künftig automatisch synchronisieren",
+  "atlas_progress_export_help": "Diese JSON-Datei enthält deine Spieldurchläufe und privaten Notizen im Klartext. Bewahre sie sicher auf.",
   "atlas_progress_failed": "Synchronisierung gestoppt. Deine lokalen Änderungen sind noch da. Prüfe die Cloud-Kopie vor dem nächsten Versuch.",
   "atlas_progress_guest": "Nur in diesem Tab",
   "atlas_progress_guest_help": "Gastfortschritt bleibt in diesem Tab und wird nie mit einem Konto synchronisiert.",
