@@ -44,12 +44,14 @@ function Outline({
   locale,
   locked,
   onOpenChapter,
+  onOpenPermission,
 }: {
   visit: HostedDraftPointVisit;
   window: HostedOutlineWindow;
   locale: Locale;
   locked: boolean;
   onOpenChapter?: (occurrenceId: string, opener: HTMLButtonElement) => void;
+  onOpenPermission?: (occurrenceId: string, opener: HTMLButtonElement) => void;
 }) {
   const state = useSyncExternalStore(window.subscribe, window.snapshot, window.snapshot);
   const command = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
@@ -114,6 +116,17 @@ function Outline({
                         onClick={(event) => onOpenChapter(item.occurrenceId, event.currentTarget)}
                       >
                         {m.studio_book_edit_chapter({ title: item.title }, options)}
+                      </Button>
+                    ) : null}
+                    {item.kind === 'chapter' && 'postId' in item.target && onOpenPermission ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={locked}
+                        aria-describedby={`${outlineId}-position-${item.occurrenceId} ${outlineId}-id-${item.occurrenceId}`}
+                        onClick={(event) => onOpenPermission(item.occurrenceId, event.currentTarget)}
+                      >
+                        {m.studio_source_consent_heading({}, options)}
                       </Button>
                     ) : null}
                     <Button
@@ -206,12 +219,14 @@ export function HostedDraftPointView({
   locale,
   onPublication,
   onOpenChapter,
+  onOpenPermission,
   history,
 }: {
   visit: HostedDraftPointVisit;
   locale: Locale;
   onPublication?: () => void;
   onOpenChapter?: (occurrenceId: string, opener: HTMLButtonElement) => void;
+  onOpenPermission?: (occurrenceId: string, opener: HTMLButtonElement) => void;
   history?: HostedHistoryBinding;
 }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
@@ -635,6 +650,7 @@ export function HostedDraftPointView({
           locale={locale}
           locked={locked}
           {...(onOpenChapter ? { onOpenChapter } : {})}
+          {...(onOpenPermission ? { onOpenPermission } : {})}
         />
         {history ? <HostedHistoryDisclosure binding={history} /> : null}
       </div>
