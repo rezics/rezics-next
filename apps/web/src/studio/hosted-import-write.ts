@@ -1,6 +1,14 @@
 import { checkDocument, hasDocumentContent, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import type { StudioFailure, StudioResult } from './contract';
-import type { HostedCommandReceipt, HostedOwnedBook, HostedOwnerViewer, HostedTarget } from './hosted-contract';
+import {
+  hostedChapterFor,
+  hostedOpeningVisibility,
+  type HostedCommandReceipt,
+  type HostedOwnedBook,
+  type HostedOwnerBook,
+  type HostedOwnerViewer,
+  type HostedTarget,
+} from './hosted-contract';
 import { hostedImportLimits } from './hosted-import-archive';
 import { hostedOccurrenceId } from './hosted-structure';
 
@@ -8,7 +16,8 @@ export type HostedImportDraft = Readonly<{ title: string; document: DocumentSnap
 export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer: HostedOwnerViewer }>;
 export type HostedImportDestination = Readonly<{
   headRevisionId: string;
-  placeId: string;
+  /** Only an explicit discussion origin has a destination board. */
+  placeId: string | null;
   licence: string;
   subjectIds: readonly string[];
 }>;
@@ -50,6 +59,12 @@ export function hostedImportDraftBytes(chapter: HostedImportDraft): number | nul
     return null;
   const bytes = new TextEncoder().encode(serializeDocument(chapter.document)).byteLength;
   return bytes <= hostedImportLimits.documentBytes ? bytes : null;
+}
+
+/** Import creates chapters of the opening's kind. Mixed-source reuse is a separate author action. */
+export function matchesImportTarget(book: HostedOwnerBook, target: HostedTarget): boolean {
+  if (book.threadId !== null) return 'postId' in target;
+  return 'documentId' in target && hostedChapterFor(book.catalogueId, target);
 }
 
 type ImportIntent = {
@@ -100,7 +115,8 @@ export class HostedImportVisit {
   }
 
   start = async (chapters: readonly HostedImportDraft[]) => {
-    if (this.disposed || this.state.kind !== 'idle' || this.options.owner.item.postVisibility !== 'draft') return;
+    if (this.disposed || this.state.kind !== 'idle' || hostedOpeningVisibility(this.options.owner.item) !== 'draft')
+      return;
     let bytes = 0;
     const valid =
       chapters.length > 0 &&
@@ -175,6 +191,7 @@ export class HostedImportVisit {
         const destination = await transport.destination(this.address, signal);
         if (!current()) return;
         if (!destination.ok) return fail(destination.error);
+        if ((destination.value.placeId === null) !== (this.options.owner.item.threadId === null)) return this.dispose();
         if (!refresh && destination.value.headRevisionId !== intent.head)
           return fail({ kind: 'stale', message: 'This Book changed. Review the current draft before continuing.' });
         intent.destination ??= destination.value;
@@ -196,6 +213,8 @@ export class HostedImportVisit {
           );
           if (!current()) return;
           if (!created.ok) return fail(created.error);
+          if (!matchesImportTarget(this.options.owner.item, created.value))
+            return fail({ kind: 'uncertain', message: 'The imported chapter could not be confirmed.' });
           pending.target = created.value;
         }
         if (!pending.placement) {
