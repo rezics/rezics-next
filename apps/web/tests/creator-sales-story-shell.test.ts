@@ -69,7 +69,8 @@ test('Creator Sales Pages stories compose named constructed states in AppShell a
   expect(scenarios.Preparing).toContain('m.creator_sales_empty()');
   expect(scenarios.Incomplete).toContain("getAllByRole('heading', { level: 2, name: creatorSaleFixture.title })");
   expect(scenarios.UnknownUnit).toContain("m.money_raw_minor_unknown_unit({ amount: '1299', currency: 'USD' })");
-  expect(scenarios.LongTitle).toContain("getByRole('heading', { level: 2, name: page.sales[0]!.title })");
+  expect(scenarios.LongTitle).toContain("getByRole('heading', { level: 2, name: title.trim() })");
+  expect(scenarios.LongTitle).toContain('expect(heading.textContent).toBe(title)');
   expect(scenarios.Denied).toContain('m.creator_sales_denied()');
   expect(scenarios.OtherCreatorDenied).toContain("render('denied')");
   expect(scenarios.ActualRoute).toContain('<PageStory visitor="Signed In" path="/creator/sales" />');

@@ -997,9 +997,9 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
   const view = await mountRouted(
     async (query) => {
       const rows = [
-        fromThread('chosen', 'thread'),
+        { ...fromThread('chosen', 'thread'), summary: 'New reading list' },
         fromThread('other-thread', 'different'),
-        fromThread('sibling', 'thread'),
+        { ...fromThread('sibling', 'thread'), summary: 'Updated reading order' },
         fromThread('private-outcome', 'thread', 'moderation_decision'),
         fromThread('board-update', 'thread', 'publication_activity'),
       ];
@@ -1017,7 +1017,10 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     await view.settle(() => !!group());
     expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
     expect(group()?.open).toBe(false);
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    const groupLabel = () => group()?.querySelector('summary')?.textContent;
+    expect(groupLabel()).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(groupLabel()).toContain('New reading list');
+    expect(groupLabel()).not.toContain('Updated reading order');
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
     ).toEqual(['chosen', 'sibling']);
@@ -1043,7 +1046,9 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
     expect(row('sibling')?.dataset.unread).toBe('true');
     expect(row('other-thread')?.dataset.unread).toBe('true');
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
+    expect(groupLabel()).toContain(m.inbox_notice_unread());
+    expect(groupLabel()).toContain('Updated reading order');
+    expect(groupLabel()).not.toContain('New reading list');
 
     await view.click(m.inbox_kind_mention());
     await view.settle(() => !row('chosen') && !group());

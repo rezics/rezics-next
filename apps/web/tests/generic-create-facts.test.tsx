@@ -1,33 +1,14 @@
-import { chooseSelect } from './support/select';
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { CreateType } from '../src/features/catalogue/create-subject';
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('the generic Type-directory route preserves terms, hands off specialized Types, reviews Food facts and resolves one unknown create', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
 
   const { act, createElement: h } = await import('react');
@@ -35,7 +16,6 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const { withPageVisitHost } = await import('./helpers/subject-render');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { catalogueCreateFixture, catalogueCreatedId } = await import('../src/kernel/fake/catalogue-create');
@@ -89,7 +69,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
   const root = createRoot(host);
   const BoundCreateSubjectForm = withPageVisitHost(CreateSubjectForm);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const user = contributor();
   const canvas = () => within(host);
   const render = async () =>
     act(async () =>
@@ -130,7 +110,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
       'A food subject',
     );
     const property = canvas().getByRole('combobox', { name: m.correction_add() });
-    await chooseSelect(property, 'schema:url');
+    await user.choose(property, 'URL');
     await user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: 'URL' }) }));
     const urlFact = host.querySelector<HTMLFieldSetElement>('fieldset[id^="generic-fact-"]')!;
     const urlInputs = urlFact.querySelectorAll<HTMLInputElement>('input[type="url"]');
@@ -138,7 +118,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     await user.type(urlInputs[0]!, 'https://food.example/item');
     await user.type(urlInputs[1]!, 'https://food.example/source');
 
-    await chooseSelect(property, 'schema:name');
+    await user.choose(property, 'name');
     await user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: 'name' }) }));
     const nameFact = host.querySelectorAll<HTMLFieldSetElement>('fieldset[id^="generic-fact-"]')[1]!;
     await user.type(within(nameFact).getByRole('textbox', { name: m.correction_value() }), 'Meal name');
@@ -154,7 +134,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     expect(review.textContent).toContain('https://food.example/item');
     const openButtons = within(review).getAllByRole('button', { name: m.people_profile_review_open(), exact: true });
     await user.click(openButtons[1]!);
-    expect((window.document.activeElement as Element).closest('fieldset')?.id).toBe(urlFact.id);
+    expect((window.document.activeElement as Element).closest('fieldset[id^="generic-fact-"]')?.id).toBe(urlFact.id);
     const itemUrl = within(urlFact).getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await user.clear(itemUrl);
     await user.type(itemUrl, 'https://food.example/repaired');
@@ -191,10 +171,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     expect(host.textContent).toContain(catalogueCreatedId);
   } finally {
     await act(async () => root.unmount());
-    window.close();
+    host.remove();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
   }
 });

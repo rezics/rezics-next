@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { ownDraftStoryEntry, ownDraftStoryIds, ownDraftStoryPage } from '../../../kernel/fake/own-drafts';
 import { m } from '../../../paraglide/messages.js';
@@ -142,6 +142,45 @@ export const Overview: Story = {
     await expect(canvas.getByText(m.rw_studio_no_release())).toBeVisible();
     await expect(canvas.getByText(m.rw_studio_release_record())).toBeVisible();
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
+  },
+};
+
+export const SectionMenu: Story = {
+  name: 'Reach Drafts from the creator workspace',
+  render: () => <StudioPage />,
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument;
+    const body = within(root.body);
+    const page = within(await within(canvasElement).findByRole('main'));
+    await expect(await page.findByRole('heading', { name: m.studio_title(), level: 1 })).toBeVisible();
+    const name = `${m.studio_title()} · ${m.rw_studio_overview()}`;
+    const phone = root.defaultView!.matchMedia('(max-width: 767px)').matches;
+    if (phone) {
+      const button = await page.findByRole('button', { name });
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+      const dialog = await body.findByRole('dialog', { name: m.shell_navigation() });
+      await expect(await within(dialog).findByRole('region', { name: m.studio_title() })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+        expect(button).toHaveFocus();
+      });
+      await userEvent.click(button);
+    } else {
+      await expect(page.queryByRole('button', { name })).toBeNull();
+    }
+    const nav = within(await body.findByRole('region', { name: m.studio_title() }));
+    await expect(nav.getByRole('link', { name: m.rw_studio_overview() })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(nav.getByRole('link', { name: m.nav_drafts() }));
+    await waitFor(() => expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
+    await expect(await page.findByRole('heading', { name: m.nav_drafts(), level: 1 })).toBeVisible();
+    await expect(await page.findByRole('link', { name: /How we mapped the winter shoreline/ })).toBeVisible();
+    if (phone) {
+      const current = `${m.studio_title()} · ${m.nav_drafts()}`;
+      await expect(await page.findByRole('button', { name: current })).toBeVisible();
+    }
   },
 };
 
