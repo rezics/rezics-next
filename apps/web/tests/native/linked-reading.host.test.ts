@@ -225,8 +225,16 @@ async function openView(page: Page, id: string, name: string) {
           .locator(`a[href*="/subjects/${id}/"][href*="/sources"]`)
           .filter({ hasText: 'Explain selected facts and sources' })
       : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
+  await link.first().waitFor({ state: 'attached' });
   const shown = link.filter({ visible: true }).first();
-  const disclosure = page.locator('details:not([open])').filter({ has: link, visible: true }).first();
+  // A secondary view is inside More. Its surrounding navigation is outside that Details subtree.
+  const disclosure = (
+    name === 'sources'
+      ? page.locator('details:not([open])').filter({ has: link, visible: true })
+      : page
+          .locator('[data-slot="view-tabs"] details[data-slot="subject-other-views"]:not([open])')
+          .filter({ has: page.locator(`a[data-view="${name}"]`), visible: true })
+  ).first();
   const closed = !(await shown.isVisible()) && (await disclosure.count()) > 0;
   const original = closed ? await disclosure.elementHandle() : null;
   try {
