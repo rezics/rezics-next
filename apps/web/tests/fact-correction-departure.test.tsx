@@ -1,6 +1,8 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, useState } from 'react';
+import type { CandidateViewerActions } from '../src/subject/candidate-contract';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -10,7 +12,7 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/edit' });
   const keys =
-    'window document navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLButtonElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame IS_REACT_ACT_ENVIRONMENT'.split(
+    'window document navigator HTMLElement HTMLInputElement HTMLSelectElement HTMLButtonElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver scrollTo getComputedStyle requestAnimationFrame cancelAnimationFrame IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
   const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -42,7 +44,11 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
   const root = createRoot(host);
   const ready = await readMangaProfile(mangaFixture().client, mangaVolumeId);
   if (!ready.ok || !ready.public) throw new Error('Expected supplied facts');
-  const initial = { ...ready, public: ready.public, source: null };
+  const actions: CandidateViewerActions = {
+    subject: { state: 'available', actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+    context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+  };
+  const initial = { ...ready, public: ready.public, source: null, actions };
   const property = 'schema:numberOfPages';
   initial.release.types[initial.public.subject.type]!.properties = [property, 'schema:isbn'];
   initial.release.properties[property]!.qualifiers = ['schema:isbn'];
@@ -119,12 +125,21 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     history: createMemoryHistory({ initialEntries: ['/edit'] }),
   });
   const render = () => act(async () => root.render(<RouterProvider router={router} />));
-  const button = (name: string, scope: ParentNode = document) =>
-    [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
+  const button = (name: string, scope: ParentNode = document) => {
+    const match = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.textContent?.trim() === name,
+    );
+    if (!match) throw new Error(`Missing correction button: ${name}`);
+    return match;
+  };
   const click = (node: HTMLElement) => act(async () => node.click());
   const row = () =>
     [...host.querySelectorAll<HTMLElement>('section[aria-label]')].find(
       (node) => node.getAttribute('aria-label') === initial.release.properties[property]!.labels.en,
+    )!;
+  const literalInput = (scope: ParentNode) =>
+    scope.querySelector<HTMLInputElement>(
+      'input:not([type="hidden"]):not([aria-hidden="true"]):not([type="checkbox"])',
     )!;
   const inputs = () => [...row().querySelectorAll<HTMLInputElement>('input')];
   const enter = (input: HTMLInputElement, value: string) =>
@@ -141,17 +156,34 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     act(async () => {
       void router.navigate(search ? { to: '/edit', search: { property: 'schema:isbn' } } : { to: '/away' });
     });
-  const stay = () => click(button(m.thread_authoring_stay()));
-  const leave = () => click(button(m.thread_authoring_leave()));
-  const submit = () =>
-    act(async () => {
-      host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    });
+  const decide = async (name: string) => {
+    const dialog = () => document.querySelector('[role="alertdialog"]');
+    for (let attempt = 0; attempt < 100 && !dialog(); attempt++)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    const prompt = dialog();
+    if (!prompt) throw new Error(`Expected a departure prompt for ${name}`);
+    await click(button(name, prompt));
+  };
+  const stay = () => decide(m.thread_authoring_stay());
+  const leave = () => decide(m.thread_authoring_leave());
+  const submit = async () => {
+    const send = button(m.facts_submit(), host);
+    expect(send.disabled).toBe(false);
+    await click(send);
+  };
+  const reviewAndSubmit = async () => {
+    expect(button(m.facts_submit(), host).disabled).toBe(true);
+    await click(button(m.facts_review(), host));
+    expect(document.activeElement).toBe(host.querySelector('[data-fact-review]'));
+    await submit();
+  };
   try {
     await act(async () => router.load());
     await render();
     expect(blocked()).toBe(false);
-    await click(button('Edit this field', row()));
+    await click(button(m.facts_edit_field(), row()));
     expect(blocked()).toBe(false);
     for (const [before, after] of [
       ['+192', '+240'],
@@ -165,9 +197,9 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     const isbn = [...host.querySelectorAll<HTMLElement>('section[aria-label]')].find(
       (node) => node.getAttribute('aria-label') === initial.release.properties['schema:isbn']!.labels.en,
     )!;
-    await click(button('Edit this field', isbn));
-    await enter(isbn.querySelector('input')!, '9780000000001');
-    const sibling = isbn.querySelector('input')!.value;
+    await click(button(m.facts_edit_field(), isbn));
+    await enter(literalInput(isbn), '9780000000001');
+    const sibling = literalInput(isbn).value;
     const assertion = inputs().map((input) => input.value);
     expect(blocked()).toBe(true);
     await navigate();
@@ -177,10 +209,10 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     expect(blocked()).toBe(true);
     await navigate(true);
     await stay();
-    expect(isbn.querySelector('input')!.value).toBe(sibling);
+    expect(literalInput(isbn).value).toBe(sibling);
     expect(calls).toHaveLength(0);
     await click(row().querySelector<HTMLElement>('[role="checkbox"]')!);
-    await submit();
+    await reviewAndSubmit();
     expect(calls).toHaveLength(1);
     const exact = structuredClone(calls[0]);
     expect(blocked()).toBe(true);
@@ -216,12 +248,12 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
       resolve({ ok: true, kind: 'proposed-awaiting-review', candidate: crypto.randomUUID(), revision: 1 }),
     );
     expect(host.textContent).not.toContain(m.correction_proposed());
-    await click(button('Edit this field', row()));
+    await click(button(m.facts_edit_field(), row()));
     await enter(
       inputs().find((input) => input.value === '+192')!,
       '+241',
     );
-    await submit();
+    await reviewAndSubmit();
     await act(async () =>
       resolve({
         ok: true,
@@ -241,12 +273,12 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     credential = 'credential-B';
     await act(async () => update());
-    await click(button('Edit this field', row()));
+    await click(button(m.facts_edit_field(), row()));
     await enter(
       inputs().find((input) => input.value === '+192')!,
       '+242',
     );
-    await submit();
+    await reviewAndSubmit();
     expect(blocked()).toBe(true);
     credential = 'credential-C';
     await act(async () => update());
@@ -262,7 +294,7 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     await act(async () => router.navigate({ to: '/edit' }));
     expect(host.querySelector('h1')?.textContent).toBe(m.identifiers_title());
     await click(button(m.facts_edit_field(), host));
-    const literal = host.querySelector<HTMLInputElement>('form input:not([type="hidden"])')!;
+    const literal = literalInput(host.querySelector('form')!);
     await enter(literal, '9780000000002');
     await click(button(m.facts_review(), host));
     expect(document.activeElement).toBe(host.querySelector('[data-fact-review]'));
