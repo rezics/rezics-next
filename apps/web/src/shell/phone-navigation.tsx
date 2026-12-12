@@ -30,9 +30,7 @@ export function PhoneUnreadDot({ session }: { session: Session }) {
   return session === 'signed-in' ? <PhoneUnreadDotView data={data} failed={isError} /> : null;
 }
 export const phoneTabClass =
-  'relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
-const creationLinkClass =
-  'flex min-h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:size-3.5 [&_svg]:shrink-0';
+  'ui-touch-target relative flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center text-xs leading-tight wrap-anywhere font-medium text-muted-foreground outline-none transition-colors duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
 type CreationMenuState = {
   pathname: string;
   session: Session;
@@ -55,27 +53,27 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
     );
   if (session !== 'signed-in')
     return (
-      <div className="grid gap-2">
+      <div className="ui-menu-list grid min-w-0 gap-1">
         {session === 'unavailable' && (
           <p role="status" className="px-3 pt-3 text-sm text-muted-foreground">
             {m.shell_account_unavailable()}
           </p>
         )}
-        <a className={creationLinkClass} href={shellSignInHref(pathname, returnTo)}>
-          <LogIn aria-hidden="true" className="size-3.5" />
+        <a className="ui-menu-row" href={shellSignInHref(pathname, returnTo)}>
+          <LogIn aria-hidden="true" />
           <span className="min-w-0">{m.account_sign_in()}</span>
         </a>
       </div>
     );
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="ui-menu-list grid min-w-0 gap-1">
       <NavigationEntries context={{ locale: getLocale(), pathname }} session={session} kind="creation">
         {(entry) => {
           const Icon = entry.icon;
           if (entry.unavailable)
             return (
-              <span role="link" aria-disabled="true" className={`${creationLinkClass} text-muted-foreground`}>
-                {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+              <span role="link" aria-disabled="true" className="ui-menu-row text-muted-foreground">
+                {Icon && <Icon aria-hidden="true" />}
                 <span className="min-w-0">{entry.label}</span>
               </span>
             );
@@ -83,10 +81,10 @@ export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenu
             <ShellPathLink
               path={/[?#]/.test(entry.path) ? undefined : entry.path}
               href={entry.href}
-              className={creationLinkClass}
+              className="ui-menu-row"
               aria-current={entry.current ? 'page' : undefined}
             >
-              {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+              {Icon && <Icon aria-hidden="true" />}
               <span className="min-w-0">{entry.label}</span>
             </ShellPathLink>
           );
@@ -203,9 +201,9 @@ export function PhoneNavigationView({
           <Button
             type="button"
             variant="ghost"
-            className={`${phoneTabClass} group h-auto min-h-7 shrink whitespace-normal`}
+            className={`${phoneTabClass} h-auto shrink whitespace-normal`}
           >
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground transition-transform duration-150 group-active:scale-95 motion-reduce:transform-none motion-reduce:transition-none">
+            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
               <Plus aria-hidden="true" className="size-3.5 shrink-0" />
             </span>
             <span>{m.shell_create()}</span>
