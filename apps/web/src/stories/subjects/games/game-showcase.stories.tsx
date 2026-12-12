@@ -140,7 +140,27 @@ export const Main: Story = {
     const row = heading.closest('article')!;
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
-    await expect(content.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const about = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
+    await expect(within(about).getByText(m.subject_summary_expand())).toBeVisible();
+    const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
+    const more = content.getByText(m.disclosure_show_more(), { exact: true });
+    const toggle = more.closest('summary')!;
+    const ending = within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(ending).not.toBeVisible();
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(toggle).toHaveFocus();
+    await expect(content.getByText(m.disclosure_show_less())).toBeVisible();
+    await expect(preview).not.toBeVisible();
+    await expect(ending).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(toggle).toHaveFocus();
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(ending).not.toBeVisible();
+    await expect(about.querySelector('details')).not.toHaveAttribute('open');
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
     await expect(

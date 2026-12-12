@@ -78,6 +78,7 @@ export const routes: FakeRoute[] = [
       const prefix = primaryLanguage ? `${primaryLanguage}-` : '';
       if (token !== null && !token.startsWith(prefix)) return { status: 400, code: 'invalid_cursor' };
       const cursor = token?.slice(prefix.length) ?? null;
+      if (cursor === 'expired') return { status: 409, code: 'stale_cursor' };
       const continuationFor = (frontier: string | undefined) => (frontier ? `${prefix}${frontier}` : null);
       if (large) {
         const frontier = cursor ? largeFrontiers.indexOf(cursor) : -1;

@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -9,6 +9,9 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { pageText } from '../pages/data';
+import { spoilerLevel } from '../pages/shared';
+import { SpoilerGate } from '../pages/values';
+import { defaultReader } from '../../subject/reader';
 import { ViewHeadingActions } from '../pages/view-heading';
 import { candidateContext } from '../pages/visit-host-port';
 import type { CandidateTransport } from '../../subject/candidate-review';
@@ -24,7 +27,10 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads
 import { CatalogueCurrentReading } from './editor-lifetime';
 import type { CreateResult } from './create-subject';
 import { CharacterProfileCreate } from './character-profile-create';
-import { CharacterClassifications } from './character-profile-classification';
+import { profileTarget, ProfileSections } from './profile-sections';
+import { DefinitionGuideLink } from './definition-guide-view';
+import { correctionProposalAvailability } from './statement-editor';
+import { CharacterClassifications, classificationFields } from './character-profile-classification';
 import { CharacterRelationshipsEntry } from './character-relationships/entry';
 import { DefinitionMeaning } from './definition-meaning';
 import { characterPublicReturnHref, globalCharacterCorrectionHref } from './character-correction-visit';
@@ -52,6 +58,7 @@ export type CharacterProfileProps = CharacterAddress & {
   review: (id: string, property: string, session?: string) => CandidateTransport;
   relations: (id: string) => RelationTransport;
   classificationHandoffToken?: string;
+  returnAfterSignIn?: string;
   handoffReader?: string;
   handoffReaderLive?: () => boolean;
 };
@@ -72,10 +79,12 @@ function CharacterProfileLive({
   review,
   relations,
   classificationHandoffToken,
+  returnAfterSignIn,
   handoffReader,
   handoffReaderLive,
 }: CharacterProfileProps) {
   const lifetime = useEditorLifetime();
+  const sectionId = useId();
   const o = { locale: locale as never };
   const createActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
   const identityActionsClass =
@@ -202,6 +211,9 @@ function CharacterProfileLive({
       : undefined;
   const globalMutation = currentRead && current?.context === candidateContext && !realm;
   const groups = current ? characterGroups(current.release) : undefined;
+  const canCorrect = session === 'signed-in' && globalMutation;
+  const classifications = current && groups ? classificationFields(current.release, characterType, groups.traits) : [];
+  const advice = correctionProposalAvailability(current?.actions);
   const groupLabels = {
     identity: m.character_identity({}, o),
     traits: m.character_traits({}, o),
@@ -209,10 +221,13 @@ function CharacterProfileLive({
     identifiers: m.character_identifiers({}, o),
   };
   return (
-    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-8 px-4 py-8 [overflow-wrap:anywhere] sm:px-6">
+    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
+      {currentRead && character && (
+        <p className="text-sm font-medium text-muted-foreground">{m.character_title({}, o)}</p>
+      )}
       <ViewHeadingActions
-        label={m.character_title({}, o)}
-        headingClassName="font-sans"
+        label={currentRead && character ? label.text || m.subject_value_unlabelled({}, o) : m.character_title({}, o)}
+        headingClassName="text-2xl sm:text-3xl"
         actions={
           currentRead &&
           publicHref && (
@@ -222,12 +237,15 @@ function CharacterProfileLive({
           )
         }
       />
-      <p className="text-muted-foreground">{m.character_intro({}, o)}</p>
-      {currentRead && character && (
-        <p className="text-sm text-muted-foreground">{m.character_visit_context({ context: current.context }, o)}</p>
-      )}
+      {currentRead && character ? (
+        <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+          {globalMutation ? m.correction_global({}, o) : m.character_visit_context({ context: current.context }, o)}
+        </p>
+      ) : !id ? (
+        <p className="text-muted-foreground">{m.character_intro({}, o)}</p>
+      ) : null}
       {currentRead && character && !globalMutation && (
-        <div role="status" className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-4">
+        <div role="status" className="min-w-0 max-w-prose space-y-3 border-s-2 border-border ps-4 leading-7">
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
@@ -239,7 +257,7 @@ function CharacterProfileLive({
         </div>
       )}
       {query.data && !query.data.ok && query.data.selection === 'unsupported' && (
-        <div role="status" className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-4">
+        <div role="status" className="min-w-0 max-w-prose space-y-3 border-s-2 border-border ps-4 leading-7">
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
@@ -290,40 +308,107 @@ function CharacterProfileLive({
           </p>
         )
       )}
+      {session === 'signed-out' && returnAfterSignIn && (
+        <a
+          className={buttonVariants({ variant: 'outline', className: createActionClass })}
+          href={`/auth/sign-in?return_to=${encodeURIComponent(returnAfterSignIn)}`}
+        >
+          {m.account_sign_in({}, o)}
+        </a>
+      )}
       {current && (
         <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-8">
-          <section className="min-w-0 space-y-4">
-            <h2 className="min-w-0 max-w-full text-xl font-semibold [overflow-wrap:anywhere]">
-              {m.character_identity({}, o)}
-            </h2>
-            <p
-              className="min-w-0 max-w-full [overflow-wrap:anywhere]"
-              lang={pageText(current.release.types[characterType]!.labels, locale).lang}
-            >
-              {pageText(current.release.types[characterType]!.labels, locale).text}
-            </p>
-            <p className="min-w-0 max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
-            </p>
-            {character ? (
+          {currentRead && character && (
+            <ProfileSections
+              title={m.character_title({}, o)}
+              locale={locale}
+              sections={[
+                { id: sectionId + '-identity', label: m.character_identity({}, o) },
+                { id: sectionId + '-credits', label: m.character_credits({}, o) },
+                ...(canCorrect ? [{ id: sectionId + '-facts', label: m.facts_title({}, o) }] : []),
+                ...(canCorrect && classifications.length
+                  ? [{ id: sectionId + '-traits', label: m.character_traits({}, o) }]
+                  : []),
+              ]}
+            />
+          )}
+          <section id={sectionId + '-identity'} tabIndex={-1} className={profileTarget + ' space-y-3'}>
+            <h2 className="text-xl font-semibold tracking-tight">{m.character_identity({}, o)}</h2>
+            {!character && (
               <>
-                <p className="min-w-0 max-w-full text-lg font-medium [overflow-wrap:anywhere]" lang={label.lang}>
-                  {label.text || m.subject_value_unlabelled({}, o)}
+                <p lang={pageText(current.release.types[characterType]!.labels, locale).lang}>
+                  {pageText(current.release.types[characterType]!.labels, locale).text}
                 </p>
-                {Object.entries(character.subject.descriptions).map(([language, text]) => (
-                  <p key={language} lang={language} className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-                    {text}
-                  </p>
-                ))}
-                <nav className={identityActionsClass} aria-label={m.facts_other_editors({}, o)}>
-                  <SubjectTermsEntry id={character.subject.id} label={label.text} locale={locale} />
-                  {current.release.types[characterType]!.properties.includes('schema:abstract') &&
-                    current.release.properties['schema:abstract']?.datatype === 'document' && (
-                      <AuthoredFieldEntry id={character.subject.id} title={label.text} locale={locale} />
-                    )}
-                </nav>
-                <p className="text-sm text-muted-foreground">{m.character_terms_help({}, o)}</p>
+                <p className="text-sm text-muted-foreground">
+                  <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
+                </p>
               </>
+            )}
+            {character ? (
+              currentRead && (
+                <>
+                  {Object.entries(character.subject.descriptions).map(([language, text]) => (
+                    <p key={language} lang={language} dir="auto" className="max-w-prose leading-7">
+                      {text}
+                    </p>
+                  ))}
+                  <details className="min-w-0">
+                    <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                      {m.character_create_review_terms({}, o)}
+                    </NativeDisclosureSummary>
+                    <dl className="grid min-w-0 gap-3 py-3 sm:grid-cols-2">
+                      {[
+                        ...new Set([
+                          ...Object.keys(character.subject.labels),
+                          ...Object.keys(character.subject.aliases),
+                        ]),
+                      ].map((language) => (
+                        <div key={language} className="min-w-0">
+                          <dt className="text-sm text-muted-foreground">{language}</dt>
+                          <dd lang={language} dir="auto">
+                            {character.subject.labels[language]}
+                          </dd>
+                          {character.subject.aliases[language]?.map((alias, index) => (
+                            <dd key={index} lang={language} dir="auto" className="text-sm">
+                              {alias}
+                            </dd>
+                          ))}
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+                      <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {m.character_visit_context({ context: current.context }, o)}
+                    </p>
+                  </details>
+                  <CharacterRelationshipsEntry
+                    id={character.subject.id}
+                    label={label.text}
+                    locale={locale}
+                    {...(work ? { work } : {})}
+                  />
+                  <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+                    {m.character_relationships_profile_intro({}, o)}
+                  </p>
+                  {canCorrect && (
+                    <nav
+                      className={identityActionsClass + ' border-t border-border pt-3'}
+                      aria-label={m.facts_other_editors({}, o)}
+                    >
+                      <SubjectTermsEntry id={character.subject.id} label={label.text} locale={locale} />
+                      {current.release.types[characterType]!.properties.includes('schema:abstract') &&
+                        current.release.properties['schema:abstract']?.datatype === 'document' && (
+                          <AuthoredFieldEntry id={character.subject.id} title={label.text} locale={locale} />
+                        )}
+                      <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+                        {m.character_terms_help({}, o)}
+                      </p>
+                    </nav>
+                  )}
+                </>
+              )
             ) : created ? (
               <ContentItemFrame
                 as="div"
@@ -435,89 +520,168 @@ function CharacterProfileLive({
           </section>
           {character && groups && (
             <>
-              {Object.entries(groups).map(([group, properties]) => (
-                <section key={group} className="space-y-4">
-                  <h2 className="text-xl font-semibold">{groupLabels[group as keyof typeof groupLabels]}</h2>
-                  <dl className="divide-y divide-border">
-                    {properties.map((property) => (
-                      <div key={property} className="space-y-2 py-3">
-                        <dt
-                          className="font-medium"
-                          lang={pageText(current.release.properties[property]!.labels, locale).lang}
-                        >
-                          {pageText(current.release.properties[property]!.labels, locale).text}
-                        </dt>
-                        <dd className="space-y-3">
-                          {!character.subject.statements[property]?.length && (
-                            <p className="text-muted-foreground">{m.facts_no_value({}, o)}</p>
-                          )}
-                          {character.subject.statements[property]?.map((statement) => (
-                            <div key={statement.id} className="space-y-2">
-                              <PartValue
-                                part={statement}
-                                read={{ release: current.release, public: character }}
-                                locale={locale}
-                              />
-                              {statement.qualifiers.map((part, index) => (
-                                <p key={index} className="text-sm">
-                                  <span
-                                    lang={pageText(current.release.properties[part.property.id]?.labels, locale).lang}
+              {currentRead &&
+                Object.entries(groups).map(([group, properties]) => {
+                  const selected = properties.filter((id) => character.subject.statements[id]?.length);
+                  if (!selected.length) return null;
+                  return (
+                    <section key={group} className="space-y-2">
+                      {group !== 'identity' && (
+                        <h2 className="text-base font-semibold">{groupLabels[group as keyof typeof groupLabels]}</h2>
+                      )}
+                      <dl className="divide-y divide-border">
+                        {selected.map((property) => (
+                          <div
+                            key={property}
+                            className="grid min-w-0 gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-5"
+                          >
+                            <dt
+                              className="font-medium"
+                              lang={pageText(current.release.properties[property]!.labels, locale).lang}
+                            >
+                              {pageText(current.release.properties[property]!.labels, locale).text}
+                            </dt>
+                            <dd className="space-y-3">
+                              {character.subject.statements[property]?.map((statement) => {
+                                const content = (
+                                  <div key={statement.id} className="space-y-2">
+                                    <PartValue
+                                      part={statement}
+                                      read={{ release: current.release, public: character }}
+                                      locale={locale}
+                                    />
+                                    {statement.qualifiers.map((part, index) => (
+                                      <p key={index} className="text-sm">
+                                        <span
+                                          lang={
+                                            pageText(current.release.properties[part.property.id]?.labels, locale).lang
+                                          }
+                                        >
+                                          {pageText(current.release.properties[part.property.id]?.labels, locale).text}
+                                        </span>
+                                        :{' '}
+                                        <PartValue
+                                          part={part}
+                                          read={{ release: current.release, public: character }}
+                                          locale={locale}
+                                        />
+                                      </p>
+                                    ))}
+                                    <StatementReferenceGroups
+                                      references={statement.references}
+                                      locale={locale}
+                                      label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+                                      value={(part) => (
+                                        <PartValue
+                                          part={part}
+                                          read={{ release: current.release, public: character }}
+                                          locale={locale}
+                                        />
+                                      )}
+                                    />
+                                  </div>
+                                );
+                                return spoilerLevel(statement) > defaultReader.spoilerLevel ? (
+                                  <SpoilerGate
+                                    key={`${character.subject.context}:${character.subject.revision}:${statement.id}`}
+                                    label={m.subject_spoiler_show({}, o)}
+                                    hideLabel={m.subject_spoiler_hide({}, o)}
+                                    unmountOnHide
                                   >
-                                    {pageText(current.release.properties[part.property.id]?.labels, locale).text}
-                                  </span>
-                                  :{' '}
-                                  <PartValue
-                                    part={part}
-                                    read={{ release: current.release, public: character }}
-                                    locale={locale}
-                                  />
-                                </p>
-                              ))}
-                              <StatementReferenceGroups
-                                references={statement.references}
-                                locale={locale}
-                                label={(id) => pageText(current.release.properties[id]?.labels, locale)}
-                                value={(part) => (
-                                  <PartValue
-                                    part={part}
-                                    read={{ release: current.release, public: character }}
-                                    locale={locale}
-                                  />
-                                )}
-                              />
-                            </div>
-                          ))}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              ))}
-              <div hidden={session !== 'signed-in' || !globalMutation}>
-                <SubjectFacts
-                  key={character.subject.id}
-                  initial={characterFacts(current)}
-                  locale={locale}
-                  transport={facts(character.subject.id)}
-                  review={(property, token) => review(character.subject.id, property, token)}
-                />
-              </div>
-              <div hidden={session !== 'signed-in' || !globalMutation} className="space-y-4">
+                                    {content}
+                                  </SpoilerGate>
+                                ) : (
+                                  content
+                                );
+                              })}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  );
+                })}
+              {currentRead &&
+                Object.values(groups)
+                  .flat()
+                  .some((property) => !character.subject.statements[property]?.length) && (
+                  <details className="min-w-0 text-sm">
+                    <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                      {m.facts_no_value({}, o)}
+                    </NativeDisclosureSummary>
+                    <ul className="grid gap-2 py-3 sm:grid-cols-2">
+                      {Object.values(groups)
+                        .flat()
+                        .filter((property) => !character.subject.statements[property]?.length)
+                        .map((property) => {
+                          const name = pageText(current.release.properties[property]!.labels, locale);
+                          return (
+                            <li key={property} lang={name.lang}>
+                              {name.text}
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </details>
+                )}
+              <div
+                hidden={!canCorrect}
+                id={sectionId + '-facts'}
+                tabIndex={-1}
+                className={profileTarget + ' space-y-3 border-t border-border pt-5 [&>article]:px-0'}
+              >
+                <h2 className="text-xl font-semibold tracking-tight">{m.facts_title({}, o)}</h2>
+                <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.facts_intro({}, o)}</p>
+                {canCorrect && publicHref && (
+                  <DefinitionGuideLink
+                    locale={locale}
+                    address={{ type: characterType, returnTo: publicHref + '/edit' }}
+                  />
+                )}
+                {advice !== 'allowed' && (
+                  <p role="status">
+                    {advice === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+                  </p>
+                )}
                 <CatalogueCurrentReading
-                  visible={globalMutation}
-                  ready={globalMutation}
+                  visible={canCorrect}
+                  ready={canCorrect}
+                  revision={`${id}:${query.dataUpdatedAt}:${query.fetchStatus}`}
+                >
+                  <SubjectFacts
+                    embedded
+                    key={character.subject.id}
+                    initial={characterFacts(current)}
+                    locale={locale}
+                    transport={facts(character.subject.id)}
+                    review={(property, token) => review(character.subject.id, property, token)}
+                  />
+                </CatalogueCurrentReading>
+              </div>
+              <div
+                hidden={!canCorrect}
+                id={sectionId + '-traits'}
+                tabIndex={-1}
+                className={profileTarget + ' space-y-4'}
+              >
+                <CatalogueCurrentReading
+                  visible={canCorrect}
+                  ready={canCorrect}
                   revision={`${id}:${work ?? ''}:${context ?? ''}:${realm ?? ''}:${query.dataUpdatedAt}:${query.fetchStatus}`}
                 >
                   <AuthoringDepartureBoundary>
                     <CharacterClassifications
                       key={character.subject.id}
                       changedSetReview
-                      properties={groups.traits.filter(
-                        (property) =>
-                          current.release.properties[property]?.datatype === 'wikibase-item' &&
-                          current.release.properties[property]?.relation?.group === 'classification',
-                      )}
-                      read={{ ok: true, release: current.release, public: character, source: null }}
+                      requireProfileAdvice
+                      properties={classifications}
+                      read={{
+                        ok: true,
+                        release: current.release,
+                        public: character,
+                        source: null,
+                        ...(current.actions ? { actions: current.actions } : {}),
+                      }}
                       locale={locale}
                       search={search}
                       transport={facts(character.subject.id)}
@@ -529,22 +693,16 @@ function CharacterProfileLive({
                   </AuthoringDepartureBoundary>
                 </CatalogueCurrentReading>
               </div>
-              <section className="space-y-4 border-t border-border pt-4">
-                <h2 className="text-xl font-semibold">{m.character_relationships_title({}, o)}</h2>
-                <p>{m.character_relationships_profile_intro({}, o)}</p>
-                <CharacterRelationshipsEntry
-                  id={character.subject.id}
-                  label={label.text}
-                  locale={locale}
-                  {...(work ? { work } : {})}
-                />
-              </section>
             </>
           )}
           <AuthoringDepartureBoundary>
             <CharacterSelection key={work ?? 'work-picker'} onSelect={setWork}>
               {(select) => (
-                <section className="space-y-4 border-t border-border pt-4">
+                <section
+                  id={sectionId + '-credits'}
+                  tabIndex={-1}
+                  className={profileTarget + ' space-y-4 border-t border-border pt-5'}
+                >
                   <h2 className="text-xl font-semibold">{m.character_credits({}, o)}</h2>
                   <p>{m.character_work_help({}, o)}</p>
                   {current.workDescriptor &&

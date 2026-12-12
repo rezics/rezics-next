@@ -86,6 +86,9 @@ export class ArchiveEntryRecoveryJourney {
     const state = this.visit.state;
     const activeEvidence = state?.upload && !['cancelling', 'cancelled'].includes(state.phase);
     const preflight = activeEvidence ? this.#preflight : null;
+    const reviewOrdinals = new Set(
+      state && preflight ? this.#reviewChoices(state.choices, preflight).map((item) => item.ordinal) : [],
+    );
     const inspectionOnly = activeEvidence ? [...this.#inspectionOnly.values()] : [];
     return {
       state,
@@ -96,7 +99,8 @@ export class ArchiveEntryRecoveryJourney {
       inspectionOnly,
       preflight,
       preflightUnavailable: !!activeEvidence && this.#preflightUnavailable,
-      canReview: !!state && !!preflight && this.#reviewChoices(state.choices, preflight).length > 0,
+      reviewOrdinals,
+      canReview: reviewOrdinals.size > 0,
       reviewCurrent: !!state?.review && !!preflight && this.#reviewPreflight === preflight,
       readback: state ? this.#readback : null,
       uploadUncertain: this.#pendingUpload !== null,

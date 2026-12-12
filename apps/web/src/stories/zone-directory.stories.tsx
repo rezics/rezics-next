@@ -30,6 +30,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const LongName: Story = {
+  globals: { locale: 'en' },
+  render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
+  play: async ({ canvasElement }) => {
+    const name = 'Second Playthrough — An Archive of Branching Stories and Alternate Endings';
+    const article = await within(canvasElement).findByRole('article', { name });
+    const card = within(article);
+    await expect(card.getByRole('heading', { name })).toBeVisible();
+    await expect(card.getByRole('link', { name: `${m.zone_directory_open()} ${name}` })).toBeVisible();
+    await expect(card.getByRole('list', { name: m.zone_directory_sections() })).toBeVisible();
+    expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+  },
+};
+
 export const LargeDirectory: Story = {
   name: 'Directory with 240 Zones',
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
@@ -153,7 +167,7 @@ export const KeyboardReturn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heading = m.zone_directory_heading();
-    const language = () => canvas.getByRole('combobox', { name: m.zone_name_language() });
+    const language = () => canvas.getByRole('combobox', { name: m.rw_zones_language() });
     const rows = async () =>
       within(await canvas.findByRole('list', { name: heading }))
         .getAllByRole('article')
@@ -162,8 +176,14 @@ export const KeyboardReturn: Story = {
     const open = () => canvas.findByRole('link', { name: `${m.zone_directory_open()} ${title}` });
 
     await canvas.findByRole('list', { name: heading });
-    await userEvent.selectOptions(language(), 'en');
-    await waitFor(() => expect(language()).toHaveValue('en'));
+    await userEvent.click(language());
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'English' }));
+    await waitFor(() => expect(language()).toHaveTextContent('English'));
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: m.zone_directory_next_page() }).getAttribute('href')).toContain(
+        'primaryLanguage=en',
+      ),
+    );
     const next = canvas.getByRole('link', { name: m.zone_directory_next_page() });
     const windowHref = next.getAttribute('href');
     expect(windowHref).toContain('cursor=en-static-zone-sample-page-2');
@@ -178,8 +198,47 @@ export const KeyboardReturn: Story = {
     const returned = await open();
     await waitFor(() => expect(returned).toHaveFocus());
     expect(returnPage?.router.state.location.publicHref).toBe(windowHref);
-    expect(language()).toHaveValue('en');
+    expect(language()).toHaveTextContent('English');
     expect(await rows()).toEqual(original);
+  },
+};
+
+export const EmptyLanguage: Story = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: returnDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pageReady({ canvasElement });
+    await userEvent.click(await canvas.findByRole('combobox', { name: m.rw_zones_language() }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'Japanese' }));
+    await expect(await canvas.findByText(m.zone_directory_empty_language())).toBeVisible();
+    expect(canvas.queryByRole('article')).toBeNull();
+    expect(returnPage?.router.state.location.publicHref).toBe('/en/zones?primaryLanguage=ja');
+    const reset = canvas.getByRole('link', { name: m.rw_zones_all() });
+    expect(reset).toHaveAttribute('href', '/en/zones');
+    await userEvent.click(reset);
+    await expect(await canvas.findByRole('article', { name: editions.book.name.en })).toBeVisible();
+  },
+};
+
+export const SectionKeyboardReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: returnDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const book = editions.book;
+    const card = await canvas.findByRole('article', { name: book.name.en });
+    const guide = within(card).getByRole('link', { name: book.guide.en });
+    guide.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { name: book.guide.en, level: 1 })).toBeVisible();
+    if (!returnPage) throw new Error('The directory router did not mount.');
+    expect(returnPage.router.state.location.publicHref).toBe(`/en/zones/${book.id}/guide`);
+    returnPage.router.history.back();
+    const open = await canvas.findByRole('link', { name: `${m.zone_directory_open()} ${book.name.en}` });
+    await waitFor(() => expect(open).toHaveFocus());
   },
 };
 

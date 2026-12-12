@@ -1,3 +1,6 @@
+import { m } from '../src/paraglide/messages.js';
+import { getLocale } from '../src/paraglide/runtime.js';
+import { bulkOperationUndoHref } from '../src/library/bulk-operation-undo';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -119,7 +122,9 @@ test('keeps empty completion distinct from forbidden, expired and unavailable re
   );
 
   expect(empty).toContain('Completed');
-  expect(empty).toContain('No target results are recorded.');
+  expect(empty).toContain(m.library_bulk_recovery_empty());
+  expect(empty).toContain(bulkOperationUndoHref(getLocale(), operationId));
+  for (const label of labels) expect(label).not.toContain('/undo');
   expect(new Set(labels).size).toBe(3);
   expect(labels.every((label) => label !== empty)).toBe(true);
 });
@@ -303,4 +308,31 @@ test('refresh reads native progress at the exact current cursor and rejects over
     state: 'unavailable',
     operationId,
   });
+});
+
+test('only the authorized removal report links to receipt review, never to an automatic restore', () => {
+  const render = (
+    action: 'remove_from_library' | 'set_status',
+    authorized: boolean,
+    cancelState: 'idle' | 'pending' | 'uncertain' = 'idle',
+  ) =>
+    renderToStaticMarkup(
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized={authorized}
+        cancelState={cancelState}
+        read={{ state: 'available', operation: { ...operation(), action }, outcomes: [outcome('applied')], next: null }}
+        readAgain={() => {}}
+        readMore={() => {}}
+      />,
+    );
+  const removal = render('remove_from_library', true);
+  expect(removal).toContain(bulkOperationUndoHref(getLocale(), operationId));
+  expect(removal).not.toContain('<form');
+  expect(render('set_status', true)).not.toContain('/undo');
+  expect(render('remove_from_library', true, 'pending')).not.toContain('/undo');
+  expect(render('remove_from_library', true, 'uncertain')).not.toContain('/undo');
+  const denied = render('remove_from_library', false);
+  expect(denied).not.toContain('/undo');
+  expect(denied).not.toContain(subjectId);
 });

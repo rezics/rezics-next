@@ -37,11 +37,14 @@ export function ArchiveEntryWorkspace({
   footer,
 }: ArchiveEntryWorkspaceProps) {
   return (
-    <section ref={mainRef} className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 [overflow-wrap:anywhere]">
+    <section
+      ref={mainRef}
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:py-7"
+    >
       <header className="space-y-3">{header}</header>
       {areaNavigation}
       {status}
-      <div className="min-w-0">{upload}</div>
+      <div className="min-w-0 max-w-3xl">{upload}</div>
       {scope}
       {inventory}
       {beforeBodyActions}
@@ -67,7 +70,8 @@ export function ArchiveEntryRecordLayout({ context, operation }: { context: Reac
   return (
     <article
       className={
-        'grid min-w-0 gap-4 ' + (hasContext ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start' : '')
+        'grid min-w-0 gap-4 border-t py-4 ' +
+        (hasContext ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start' : '')
       }
     >
       {hasContext ? <div className="min-w-0 space-y-3">{context}</div> : null}

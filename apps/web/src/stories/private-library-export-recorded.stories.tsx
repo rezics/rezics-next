@@ -1,6 +1,8 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { PatternStory } from './page';
 import { PrivateLibraryExportPage } from '../library/private-export/page';
 import { LibraryExportPortContext } from '../library/private-export/port';
 import { exportRecording, recordedExportPort } from '../library/private-export/recording';
@@ -39,19 +41,13 @@ function RecordedVisit({ failSave = false }: { failSave?: boolean }) {
       deliver: () => !(failSave && saves++ === 0),
     };
   });
-  const [router] = useState(() =>
-    createRouter({
-      routeTree: createRootRoute({
-        component: () => (
-          <LibraryExportPortContext.Provider value={runtime.port}>
-            <PrivateLibraryExportPage visit={runtime.visit} now={runtime.now} deliver={runtime.deliver} />
-          </LibraryExportPortContext.Provider>
-        ),
-      }),
-      history: createMemoryHistory({ initialEntries: ['/en/library/export'] }),
-    }),
+  return (
+    <PatternStory path="/library/export" visitor="Signed In">
+      <LibraryExportPortContext.Provider value={runtime.port}>
+        <PrivateLibraryExportPage visit={runtime.visit} now={runtime.now} deliver={runtime.deliver} />
+      </LibraryExportPortContext.Provider>
+    </PatternStory>
   );
-  return <RouterProvider router={router} />;
 }
 
 export const ProviderEvidence: Story = {
@@ -70,4 +66,24 @@ export const SaveRetry: Story = {
     },
   },
   render: () => <RecordedVisit failSave />,
+};
+
+export const RetryToCompletion: Story = {
+  render: () => <RecordedVisit failSave />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_export_capture() }));
+    const download = await canvas.findByRole('button', { name: m.library_export_download() });
+    await expect(canvas.getByRole('link', { name: m.library_export_restore_entries() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/library/recover-archive'),
+    );
+    await userEvent.click(download);
+    await expect(await canvas.findByRole('heading', { name: m.library_export_save_heading() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_export_retry_save() }));
+    await expect(await canvas.findByRole('button', { name: m.library_export_download() })).toBeEnabled();
+    await expect(canvasElement.querySelector('main > [role="status"]')).toHaveTextContent(
+      m.library_export_downloaded(),
+    );
+  },
 };
