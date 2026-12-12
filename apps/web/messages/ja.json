@@ -12116,6 +12116,7 @@
   "rwfieldwhy_unavailable": "この値は変更されたか、この画面では表示できません。現在の出典を以下に示します。",
   "rwgeoentry_another": "別の候補を審査",
   "rwgeoentry_proposal": "提案された場所のデータ",
+  "rwhistref_link": "第{revision}版へのリンク",
   "rwimportsteps_apply_unknown": "確認結果を受け取りました。一部の変更は保存済みの可能性があります。このページを閉じずに、元の操作だけを再試行してください。",
   "rwimportsteps_checked": "競合の確認が完了しました。ステップ 3 で対象のレコードを確認してください。",
   "rwimportsteps_complete": "選択した項目の処理が完了しました。次の復元を始める前にステップ 4 で結果を確認してください。",
