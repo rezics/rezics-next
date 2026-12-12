@@ -8,7 +8,8 @@ The last 64 visits retain date, branch, layers, marker search, selection, visite
 Returning to a different drawing requests its exact Post again.
 
 Use the calendar slider or enter an integer date. Each sheet and marker binding has its own inclusive
-display interval and optional branch. A branchless item belongs to every branch. **Timeline and atlas
+display interval and optional branch. Every ancestor must also be present on that branch and date.
+A branchless item applies to all branches available to its parent. **Timeline and atlas
 search** finds visible sheets and authored events. It searches event notes and dates too. Events are
 ordered by date, then author order. An event has to be visible now and its destination has to exist on
 the selected branch at the event date. Opening it selects that date, sheet and marker, clears marker

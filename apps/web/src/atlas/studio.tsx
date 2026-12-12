@@ -65,6 +65,7 @@ function problemText({ reason }: StudioIssue) {
     target: m.atlas_studio_bad_target,
     size: m.atlas_studio_size,
     invalid: m.atlas_studio_invalid,
+    unreachable: m.atlas_studio_unreachable,
   };
   return errors[reason]();
 }

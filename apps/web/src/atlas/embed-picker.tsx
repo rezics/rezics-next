@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { Choice } from '../subject/artwork-controls';
 import { actionSize } from '../threads/subject-boards/settings';
-import { inWindow, sheetPath } from './reader-model';
+import { inWindow, onTimeline, sheetPath } from './reader-model';
 import { useAtlasDetail, useAtlasList, useAtlasSession } from './api';
 import { EmbedStatus, EmbedView } from './embed';
 import {
@@ -206,7 +206,7 @@ function ViewFields({
   const index = new Map(sheets.map((item) => [item.key, item]));
   const sheet = index.get(visit.sheet);
   const gated = (key: string) => !spoilers && sheetPath(index, key).some(concealed);
-  const active = sheet && !gated(sheet.key) && inWindow(sheet, visit) ? sheet : null;
+  const active = sheet && !gated(sheet.key) && onTimeline(sheetPath(index, sheet.key), visit) ? sheet : null;
   const source = useAtlasSource(active?.source ?? null);
   const map = source.data?.map;
   const bindings = new Map(sheet?.bindings.map((binding) => [binding.marker, binding]));

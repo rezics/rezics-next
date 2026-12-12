@@ -158,6 +158,54 @@ function within(value: unknown, limit: number) {
   }
 }
 
+/** A destination must exist at the intersection of its own time window and every parent. */
+export function atlasPeriod(sheets: ReadonlyMap<string, AtlasSheet>, sheet: AtlasSheet, marker?: string) {
+  let from = -1_000_000_000,
+    until = 1_000_000_000;
+  let branch: string | undefined;
+  function include(item: AtlasWindow) {
+    if (item.branch && branch && item.branch !== branch) return false;
+    branch ??= item.branch;
+    from = Math.max(from, item.from ?? from);
+    until = Math.min(until, item.until ?? until);
+    return from <= until;
+  }
+  if (marker) {
+    const binding = sheet.bindings.find((item) => item.marker === marker);
+    if (binding && !include(binding)) return null;
+  }
+  let part: AtlasSheet | undefined = sheet;
+  for (let depth = 0; depth < 8 && part; depth++) {
+    if (!include(part)) return null;
+    if (!part.parent) return { from, until, branch };
+    part = sheets.get(part.parent);
+  }
+  return null;
+}
+
+export function unreachableAtlasItem({
+  sheets,
+  events,
+}: AtlasDefinition): { sheet: string; marker?: string; event?: string } | null {
+  const tree = new Map(sheets.map((sheet) => [sheet.key, sheet]));
+  for (const sheet of sheets) {
+    if (!atlasPeriod(tree, sheet)) return { sheet: sheet.key };
+    for (const { marker } of sheet.bindings) if (!atlasPeriod(tree, sheet, marker)) return { sheet: sheet.key, marker };
+  }
+  for (const event of events) {
+    const sheet = tree.get(event.sheet);
+    const period = sheet && atlasPeriod(tree, sheet, event.marker);
+    if (
+      !period ||
+      event.at < period.from ||
+      event.at > period.until ||
+      (period.branch && event.branch && period.branch !== event.branch)
+    )
+      return { sheet: event.sheet, event: event.key };
+  }
+  return null;
+}
+
 /** A parent is structural. A portal may return to a previously visited map. */
 export function isAtlasDefinition(value: unknown): value is AtlasDefinition {
   if (!Check(atlasSchema, value) || !within(value, atlasDefinitionBytes)) return false;
@@ -177,16 +225,11 @@ export function isAtlasDefinition(value: unknown): value is AtlasDefinition {
   for (const item of sheets) {
     if (!inWindow(item) || new Set(item.bindings.map((b) => b.marker)).size !== item.bindings.length) return false;
     if (item.bindings.some((b) => !inWindow(b) || (b.to !== undefined && !trees.has(b.to)))) return false;
-    let parent = item.parent;
-    for (let depth = 1; parent !== undefined; depth++) {
-      const next = trees.get(parent);
-      if (!next || depth >= 8) return false;
-      parent = next.parent;
-    }
   }
   return (
     new Set(events.map((e) => e.key)).size === events.length &&
-    events.every((e) => inWindow(e) && trees.has(e.sheet) && e.at >= (e.from ?? start) && e.at <= (e.until ?? end))
+    events.every((e) => inWindow(e) && trees.has(e.sheet) && e.at >= (e.from ?? start) && e.at <= (e.until ?? end)) &&
+    !unreachableAtlasItem(value as AtlasDefinition)
   );
 }
 

@@ -218,3 +218,18 @@ test('the size warning uses UTF-8 bytes even when all individual notes fit', () 
   }));
   expect(prepareDraft(draft)).toEqual({ issue: { reason: 'size' } });
 });
+
+test('new events respect ancestor dates, while preview and publication reject an unreachable floor', () => {
+  const input = journey();
+  const { sheets } = input.definition;
+  const port = { ...sheets[0]!, from: 2, branch: 'snow' };
+  const floors = [port, sheets[1]!, sheets[2]!];
+  expect(newEvent(floors[2]!, 0, undefined, floors)).toMatchObject({ at: 2, branch: 'snow' });
+  const invalid = { ...input.definition, sheets: [port, { ...floors[1]!, branch: 'sun' }, floors[2]!], events: [] };
+  expect(isAtlasDefinition(invalid)).toBe(false);
+  expect(prepareDraft({ ...input, definition: invalid })).toEqual({ issue: { reason: 'unreachable', sheet: 'hall' } });
+  const missed = { ...input.definition, sheets: floors };
+  expect(prepareDraft({ ...input, definition: missed })).toEqual({
+    issue: { reason: 'unreachable', sheet: 'port', event: 'a' },
+  });
+});

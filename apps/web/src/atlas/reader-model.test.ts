@@ -183,3 +183,22 @@ test('two appearances count once and the same objective follows a reader across 
   expect(progress.total).toBe(2);
   expect(atlasTarget(platform.key, 'vault')).not.toBe(markerTarget('vault'));
 });
+
+test('floor links, default sheets and event jumps inherit the entire building’s dates and branch', () => {
+  const city = { ...station, from: 0, branch: 'Train' };
+  const floor = { ...platform, parent: 'lobby' };
+  const lobby = { ...platform, key: 'lobby', parent: city.key };
+  const fallback = { ...station, key: 'harbor', bindings: [] };
+  const world = { ...atlas, sheets: [city, floor, lobby, fallback] };
+  for (const state of [
+    { branch: 'Ferry', at: 0 },
+    { branch: 'Train', at: -1 },
+  ]) {
+    const direct = firstVisit(world, { id, ...state, sheet: floor.key });
+    expect(atlasIndex(world, direct, closed).available).toEqual([fallback]);
+    expect(firstVisit(world, { id, ...state }).sheet).toBe('harbor');
+  }
+  const current = atlasIndex(world, { branch: 'Train', at: 0 }, closed);
+  expect(current.available).toContain(floor);
+  expect(current.events.some((event) => event.key === 'lift')).toBe(false);
+});

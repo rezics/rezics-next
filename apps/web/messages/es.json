@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "Añade una hoja con el enlace a una versión concreta de una publicación. Para dibujar un mapa, crea una publicación con bloques, añade un mapa interactivo y publícala. Luego abre el mapa para crear un atlas.",
   "atlas_studio_target": "ID de lugar compartido",
   "atlas_studio_timeline": "Cronología y ramas",
+  "atlas_studio_unreachable": "Revisa las fechas y la rama. El destino y todos sus mapas superiores deben estar disponibles a la vez.",
   "atlas_studio_unsaved": "Si sales, perderás los cambios sin guardar.",
   "atlas_studio_until": "Visible hasta inclusive",
   "atlas_studio_used": "En uso",

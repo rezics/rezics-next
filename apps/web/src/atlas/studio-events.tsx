@@ -48,7 +48,7 @@ export function SheetEvents({
       ? [{ value: current.marker, label: m.atlas_studio_hidden() }, ...markers]
       : markers;
   function add() {
-    const event = newEvent(sheet, definition.initial, marker?.value);
+    const event = newEvent(sheet, definition.initial, marker?.value, sheets);
     update({ ...definition, events: [...events, event] });
     select({ ...active, event: event.key });
   }

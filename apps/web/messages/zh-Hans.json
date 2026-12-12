@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "添加图页时，请使用帖子特定版本的链接。想绘制新地图，请创建区块帖子、加入互动地图并发布帖子，再从地图创建地图集。",
   "atlas_studio_target": "共用地点 ID",
   "atlas_studio_timeline": "时间轴与分支",
+  "atlas_studio_unreachable": "请检查日期和分支。目的地和所有上层地图必须在同一时间、同一分支可用。",
   "atlas_studio_unsaved": "离开将放弃尚未保存的更改。",
   "atlas_studio_until": "显示至当天结束",
   "atlas_studio_used": "使用中",

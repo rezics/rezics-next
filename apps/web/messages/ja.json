@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "投稿の特定の版へのリンクからページを追加します。新たに地図を描くには、ブロック形式の投稿にインタラクティブ地図を追加して公開します。地図を開くと地図帳を作成できます。",
   "atlas_studio_target": "共通の場所 ID",
   "atlas_studio_timeline": "時間軸と分岐",
+  "atlas_studio_unreachable": "日付と分岐を確認してください。移動先とすべての親地図を同じ日時と分岐で表示できる必要があります。",
   "atlas_studio_unsaved": "終了すると保存していない変更が失われます。",
   "atlas_studio_until": "表示終了日（当日を含む）",
   "atlas_studio_used": "使用中",

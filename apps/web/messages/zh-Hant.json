@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "新增圖頁時，請使用貼文特定版本的連結。想繪製新地圖，請建立區塊貼文、加入互動地圖並發布貼文，再從地圖建立地圖集。",
   "atlas_studio_target": "共用地點 ID",
   "atlas_studio_timeline": "時間軸與分支",
+  "atlas_studio_unreachable": "請檢查日期和分支。目的地和所有上層地圖必須在同一時間、同一分支可用。",
   "atlas_studio_unsaved": "離開將捨棄尚未儲存的變更。",
   "atlas_studio_until": "顯示至當日止",
   "atlas_studio_used": "使用中",

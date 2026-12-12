@@ -7,7 +7,7 @@ import {
   type AtlasSelection,
   type AtlasWindow,
 } from '@rezics/document/atlas';
-import { firstVisit, inWindow } from './reader-model';
+import { firstVisit, inWindow, onTimeline, sheetPath } from './reader-model';
 import { initialLayers } from '../threads/subject-boards/map-reading';
 
 export function atlasBlock(node: { type: string; attrs?: Readonly<Record<string, unknown>> }): AtlasReference | null {
@@ -89,8 +89,9 @@ export function makeReference(
   if (at !== undefined && (!Number.isInteger(at) || at < definition.start || at > definition.end)) return null;
   if (branch && !definition.branches.includes(branch)) return null;
   const visit = startView(atlas, draft);
-  const selected = definition.sheets.find((item) => item.key === visit.sheet);
-  if (!selected || !inWindow(selected, visit)) return null;
+  const sheets = new Map(definition.sheets.map((item) => [item.key, item]));
+  const selected = sheets.get(visit.sheet);
+  if (!selected || !onTimeline(sheetPath(sheets, visit.sheet), visit)) return null;
   if (layers?.some((key) => !map?.layers.some((layer) => layer.key === key))) return null;
   if (marker) {
     const binding = selected.bindings.find((item) => item.marker === marker);

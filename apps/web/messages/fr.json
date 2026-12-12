@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "Ajoutez une planche avec le lien vers une version précise d’une publication. Pour dessiner une carte, créez une publication en blocs, ajoutez une carte interactive et publiez le tout. Ouvrez ensuite la carte pour créer un atlas.",
   "atlas_studio_target": "Identifiant de lieu commun",
   "atlas_studio_timeline": "Chronologie et branches",
+  "atlas_studio_unreachable": "Vérifiez les dates et la branche. La destination et toutes ses cartes parentes doivent être disponibles en même temps.",
   "atlas_studio_unsaved": "Si vous quittez, vos modifications non enregistrées seront perdues.",
   "atlas_studio_until": "Visible jusqu’au jour inclus",
   "atlas_studio_used": "Utilisée",

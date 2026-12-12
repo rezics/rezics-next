@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "Add a sheet using a link to a specific Post revision. To draw a new map, create a Blocks Post, add an interactive map and publish the Post. Then open the map to start an atlas.",
   "atlas_studio_target": "Shared location ID",
   "atlas_studio_timeline": "Timeline and branches",
+  "atlas_studio_unreachable": "Check the dates and branch. The destination and all its parent sheets must be available together.",
   "atlas_studio_unsaved": "Leaving will discard the changes you haven’t saved.",
   "atlas_studio_until": "Visible through",
   "atlas_studio_used": "In use",

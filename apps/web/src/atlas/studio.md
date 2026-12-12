@@ -17,7 +17,8 @@ several links, one per line, and choose individual maps from each Post. A sheet 
    sheets or editing titles preserves the identities.
 4. Choose a sheet or a marker, add an event and set its date. Link a Subject or write a note if
    useful. Moving an event to another sheet clears the old marker. Date ranges include both
-   endpoints. A blank range spans the calendar. Select a story branch for a specific route.
+   endpoints. A blank range spans the calendar. A child sheet also inherits the dates and branch
+   of its ancestors. Select a story branch for a specific route.
    Renaming a branch updates every reference. Clear its uses before deleting it.
 5. Set spoiler preferences separately for a sheet, marker or event. A chapter number and a
    Narrata choice key can guide reveals when the story supplies that context. Readers can reveal

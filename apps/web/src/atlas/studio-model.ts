@@ -1,5 +1,7 @@
 import {
   atlasDefinitionBytes,
+  atlasPeriod,
+  unreachableAtlasItem,
   isAtlasDefinition,
   type AtlasBinding,
   type AtlasCommand,
@@ -185,11 +187,14 @@ export function availableTargets(sheets: AtlasSheet[], current: AtlasBinding) {
   return [...values];
 }
 
-export function newEvent(sheet: AtlasSheet, initial: number, marker?: string): AtlasEvent {
-  const binding = sheet.bindings.find((item) => item.marker === marker);
-  const branch = binding?.branch ?? sheet.branch;
-  const from = Math.max(sheet.from ?? -maxDate, binding?.from ?? -maxDate);
-  const until = Math.min(sheet.until ?? maxDate, binding?.until ?? maxDate);
+export function newEvent(
+  sheet: AtlasSheet,
+  initial: number,
+  marker?: string,
+  sheets: AtlasSheet[] = [sheet],
+): AtlasEvent {
+  const period = atlasPeriod(new Map(sheets.map((part) => [part.key, part])), sheet, marker);
+  const { from, until, branch } = period ?? { from: -maxDate, until: maxDate, branch: undefined };
   return {
     key: crypto.randomUUID(),
     sheet: sheet.key,
@@ -201,7 +206,18 @@ export function newEvent(sheet: AtlasSheet, initial: number, marker?: string): A
 }
 
 export type StudioIssue = {
-  reason: 'title' | 'empty' | 'calendar' | 'sheet' | 'event' | 'window' | 'chapter' | 'target' | 'size' | 'invalid';
+  reason:
+    | 'title'
+    | 'empty'
+    | 'calendar'
+    | 'sheet'
+    | 'event'
+    | 'window'
+    | 'chapter'
+    | 'target'
+    | 'size'
+    | 'invalid'
+    | 'unreachable';
   sheet?: string;
   event?: string;
   marker?: string;
@@ -278,6 +294,8 @@ export function prepareDraft(input: AtlasDraft): { draft: AtlasDraft } | { issue
     })),
   };
   if (!isAtlasDefinition(definition)) {
+    const unreachable = unreachableAtlasItem(definition);
+    if (unreachable) return { issue: { reason: 'unreachable', ...unreachable } };
     const bytes = new TextEncoder().encode(JSON.stringify(definition)).byteLength;
     return { issue: { reason: bytes > atlasDefinitionBytes ? 'size' : 'invalid' } };
   }

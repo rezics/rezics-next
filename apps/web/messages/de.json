@@ -566,6 +566,7 @@
   "atlas_studio_start_help": "Füge über den Link zu einer bestimmten Beitragsversion ein Blatt hinzu. Um eine Karte zu zeichnen, erstelle einen Blockbeitrag, füge eine interaktive Karte ein und veröffentliche den Beitrag. Öffne dann die Karte, um einen Atlas zu beginnen.",
   "atlas_studio_target": "Gemeinsame Orts-ID",
   "atlas_studio_timeline": "Zeitachse und Handlungsstränge",
+  "atlas_studio_unreachable": "Prüfe Zeitraum und Zweig. Das Ziel und alle übergeordneten Karten müssen gleichzeitig verfügbar sein.",
   "atlas_studio_unsaved": "Beim Verlassen gehen ungespeicherte Änderungen verloren.",
   "atlas_studio_until": "Sichtbar bis einschließlich",
   "atlas_studio_used": "In Verwendung",

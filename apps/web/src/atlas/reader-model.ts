@@ -48,6 +48,10 @@ export function sheetPath(sheets: ReadonlyMap<string, AtlasSheet>, key: string) 
   return path;
 }
 
+export function onTimeline(path: readonly AtlasSheet[], time: Time) {
+  return path.length > 0 && path.every((part) => inWindow(part, time));
+}
+
 export function visitSheet(time: Time, sheet: string, event?: AtlasEvent): Visit {
   return {
     step: 0,
@@ -73,7 +77,8 @@ export function firstVisit(definition: AtlasDefinition, view?: AtlasReference): 
   // A stale branch or date must never redirect an old marker to the default story.
   if ((view?.at !== undefined && time.at !== view.at) || (view?.branch !== undefined && time.branch !== view.branch))
     return visitSheet(time, '');
-  const sheet = view?.sheet ?? (sheets.find((item) => inWindow(item, time)) ?? sheets[0]!).key;
+  const index = new Map(sheets.map((item) => [item.key, item]));
+  const sheet = view?.sheet ?? (sheets.find((item) => onTimeline(sheetPath(index, item.key), time)) ?? sheets[0]!).key;
   return {
     ...visitSheet(time, sheet),
     requestedLayers: view?.layers,
@@ -132,14 +137,14 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
   const gates = new Map(
     definition.sheets.map((sheet) => [sheet.key, paths.get(sheet.key)!.find((part) => !disclosed(part, context))]),
   );
-  const available = definition.sheets.filter((sheet) => inWindow(sheet, time));
+  const available = definition.sheets.filter((sheet) => onTimeline(paths.get(sheet.key)!, time));
   const visible = available.filter((sheet) => !gates.get(sheet.key));
   const events = definition.events
     .filter((event) => {
       if (!inWindow(event, time) || gates.get(event.sheet)) return false;
       const sheet = sheets.get(event.sheet);
       const then = { at: event.at, branch: time.branch };
-      if (!sheet || !inWindow(sheet, then)) return false;
+      if (!sheet || !onTimeline(paths.get(sheet.key)!, then)) return false;
       const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
       return !binding || (inWindow(binding, then) && disclosed(binding, context));
     })
