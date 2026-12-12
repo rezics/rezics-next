@@ -1,0 +1,7 @@
+arm,probe,expected,issued,status,at_ms,elapsed_ms,page_complete,response_match,stop_attempts,window
+flood,first,page_with_cursor,True,200,0,213,True,True,0,control
+flood,second,strict_advance,True,200,213,163,True,True,0,control
+flood,wrong-languages,reject_language_change,True,400,376,12,False,True,0,control
+bounded,first,page_with_cursor,True,200,0,246,True,True,0,control
+bounded,second,strict_advance,True,200,247,204,True,True,0,control
+bounded,wrong-languages,reject_language_change,True,400,451,19,False,True,0,control

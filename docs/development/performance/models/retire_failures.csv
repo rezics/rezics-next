@@ -1,0 +1,12 @@
+arm,journey,reason,detail,count,first_end,last_end
+flood,home,wrong_result,home_preparing,8,2137.76,6111.68
+flood,kind,http_503,,9,2372.14,7353.19
+flood,page,http_503,,7,2118.53,7265.64
+flood,pagination,http_503,,9,2504.29,87071.9
+flood,text,http_503,,18,2463.1,10974.01
+bounded,home,http_503,,2,3653.0,3657.16
+bounded,home,wrong_result,home_preparing,2,2717.44,4094.41
+bounded,kind,http_503,,4,2704.44,3840.2
+bounded,page,http_503,,4,2701.4,4003.73
+bounded,pagination,http_503,,5,2711.73,87079.42
+bounded,text,http_503,,8,2705.57,6421.28

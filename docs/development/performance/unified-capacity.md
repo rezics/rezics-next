@@ -709,6 +709,30 @@ inventories with [the shutdown reducer](models/observation_retirement.py). Rejec
 hidden failure, wider deadline, missing observation, residual owned member, double
 delete or successful claim without the corresponding transfer or receipt.
 
+#### A donor that may close before enrollment
+
+A matching native reader alone cannot finish an opening. The donor must still be
+open, own the same locator and cover the unexpired reservation in the retention
+transaction. For each matching comparison, ask whether the preceding comparison's
+request also stopped a member and was still running when this comparison started.
+The [fresh reader experiment](shared-subject-journeys.md#fresh-readers-at-shutdown-and-failures-at-first-use)
+shows 179/904 and 189/912 such adjacent pairs. The [screen](models/reader_sponsors.py)
+skips ambiguous request clocks. Only one enrollment in each arm both rolled back and
+reported observation loss. Removing that overlap could restore at most one visit per
+arm at frozen prices.
+
+The newest expiry favors a request that has just arrived and may be about to close.
+Consider two single-entry probes on the existing scope and expiry index, one in each
+direction. Always use the newest physical identity. When the earliest eligible
+expiry has that same identity, prefer its older observation if still open. Recheck
+both the durable use and the exact physical locator at enrollment. A different
+identity must keep the newer choice. Never continue by accepting a closing sponsor.
+With two candidates instead of one, price at most three more point reads and seven
+more input keys per reservation with no extra round trip. At 913 comparisons this
+costs up to 2,739 more points and 6,391 more keys for the chance to recover one
+failed visit. Retain only with evidence of fewer losses and bounded contention. A
+change to the comparison outcome, claim expiry or final release disqualifies it.
+
 ### Which Discovery stages can close the latency gap?
 
 The [phase reducer](models/discovery_phases.py) prices individual HTTP legs. Let each

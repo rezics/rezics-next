@@ -736,6 +736,67 @@ Age and count do not identify the cause. Measure the [checkout and custody path]
 under the same short window and require the terminal receipts. Keep sharing opt-in
 until the failure can be accounted for.
 
+### Fresh readers at shutdown and failures at first use
+
+A `mxk5pepz-cd474728` restored the same seed, 72 Subjects and actors twice on
+`32c29d0557f3a` with the single-primary reader, Profile reuse and the same listener
+instrumentation on 63 pinned files. The second arm enabled the pool window only during
+close. Both retained the 150 s schedule, the original checkout allowance and the
+10 s factory limit. The [attempt ledger](models/retire_shutdown.csv) includes every
+observation seen at close, including seven and two with only a fence left to check.
+
+| Dispatch | Attempts / peak | Owned before → after | Transfers before → after | SQL | Factory / full exit ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 734 / 734 | 727 → 0 | 187 → 913 | 5,922 | 2,359 / 5,791 |
+| Pool window | 725 / 40 | 723 → 0 | 191 → 913 | 5,834 | 2,390 / 5,758 |
+
+Each made one engine deletion and recorded one release. The [engine](models/retire_contexts.csv)
+peaked at three contexts and finished at zero. The [retention ledger](models/retire_leases.csv)
+still has scheduled cleanup for 907 and 912 claims. Do not infer that every worker has
+drained. For the common eight-statement transfer, p50 / p95 / p99 after dispatch fell
+from 2,186 / 2,226 / 2,250 ms to 125 / 164 / 208 ms. The second arm waits outside that
+clock. Keep the pool bound for its hard peak, without claiming faster retirement or
+establishing which call failed in the earlier listeners. Both exited zero. Both k6
+runs exited 99. A prior diagnostic with an invalid probe declaration failed before
+the offer. No visits from that launch qualify.
+
+The [visitor ledger](models/retire_visits.csv) counts the extra boundary Home per arm.
+Correct results were 1,390 and 1,416 of 1,441. Only 218 and 229 met their budgets,
+all direct Subject reads. Ten [incorrect Home responses](models/retire_failures.csv)
+said the source was preparing. The other 66 failures returned 503. Of visits starting
+in the [first ten seconds](models/retire_onset.csv), 70/120 and 97/121 were valid.
+Afterwards 1,320/1,321 and 1,319/1,320 were valid. The shutdown treatment starts after
+the offer. It cannot explain differences during traffic.
+
+[Five heartbeat intervals](models/retire_stalls.csv) over 200 ms occurred during opening.
+The first validation of the Subject thread list, author posts and author threads spent
+1,013 / 267 / 360 ms and 708 / 218 / 338 ms inside the three compilers. Their combined
+2,904 ms cover 96% of the 3,017 ms in these intervals. Of 1,099 CPU samples in complete
+interior 100 ms buckets, 1,087 included TypeBox and 921 ended there. Charge each
+interval once. The containing validation and the compiler overlap. The
+[listener reducer](models/listener_startup.py) checks profile timing and sums
+instrumented intervals independently. The two [route compilations](models/retire_sites.csv)
+already took 14.60 and 14.66 s before visitors arrived. Prepare only those three large
+success validators on the HTTP host and measure incremental boot cost and initial
+errors with the same requests. Preserve closed-schema checks on every response.
+
+In **both** arms the [remaining 503](models/retire_sponsors.csv) started on the first
+pagination leg 86.917–86.918 s after the first visit. It was the 660th matching native
+comparison. SQL enrolled no usable observation, rolled back and reported
+`observation_lost` before query. The previous matching request was a Kind read which
+also stopped a membership. Its response ended 80 and 103 ms after pagination began.
+The trace does not record the reserved donor or the state change time. This is a
+reproducible overlap, not a causal result. Keep the [separate position checks](models/retire_replay.csv)
+and [ordered full response comparisons](models/retire_copies.csv). Both advanced the
+second page and refused changed languages. No position audit counts as a timed visit.
+
+The [listener CPU and RSS](models/retire_resources.csv) were 116.08 s and 1,424 MiB,
+103.79 s and 1,387 MiB. The complete A job took 3,189 CPU seconds over 1,617 seconds
+including preparation and publication with peak memory of 7,300 MiB. See the
+[HTTP work](models/retire_routes.csv), [completion periods](models/retire_pressure.csv),
+[inner costs](models/retire_phases.csv), [listener periods](models/retire_listener.csv),
+[page work](models/retire_pages.csv) and [identity counts](models/retire_identity.csv).
+
 ### A fixed mix below the target
 
 The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,
