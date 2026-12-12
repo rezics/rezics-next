@@ -312,6 +312,7 @@
   "arc_entry_books_scope_changed": "The set of books you can access has changed. Reopen your books to continue.",
   "arc_entry_chapters_expired": "This page of chapter drafts has expired. Reload the first page to continue.",
   "arc_entry_chapters_missing": "The chapter you opened isn’t on this page.",
+  "arc_entry_realm_catalogue_hint": "To enable the encyclopedia, choose a Context by name in community setup.",
   "arc_erase_accepted": "Your request was accepted. Access has ended. Cleanup continues in the background.",
   "arc_erase_acknowledge": "I understand that this cannot be undone.",
   "arc_erase_book_confirm": "Permanently erase this book",

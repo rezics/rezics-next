@@ -3,7 +3,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Compass, Globe, LockKeyhole, UsersRound } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import './realm-discovery/setup.css';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
@@ -405,15 +405,29 @@ export function useRealmSetupRead(realmId: string, enabled = true) {
 }
 
 function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSnapshot | SetupFailure | undefined }) {
+  const hintId = useId();
   if (read?.kind !== 'ready' || !Object.values(read.permitted).some(Boolean)) return null;
+  const canEnable =
+    read.permitted.settings &&
+    read.realm?.id === realmId &&
+    !read.realm.governanceReadOnly &&
+    read.realm.contextId === null;
   return (
-    <Link
-      to="/realms/new"
-      search={{ realmId }}
-      className="inline-flex items-center text-primary underline underline-offset-4"
-    >
-      {m.realm_setup_entry()}
-    </Link>
+    <div className="space-y-1">
+      <Link
+        to="/realms/new"
+        search={{ realmId }}
+        aria-describedby={canEnable ? hintId : undefined}
+        className="inline-flex items-center text-primary underline underline-offset-4"
+      >
+        {m.realm_setup_entry()}
+      </Link>
+      {canEnable ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {m.arc_entry_realm_catalogue_hint()}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
