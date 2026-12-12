@@ -4,13 +4,8 @@ import { useEffect, useRef } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../shell/page-heading';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
-import {
-  operationAction,
-  OperationDates,
-  operationLayout,
-  OperationReturn,
-  phaseLabel,
-} from './bulk-operation-presentation';
+import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
+import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
 import {
   bulkRecoveryStatus,
@@ -39,21 +34,6 @@ type Props = {
   readRetry?: () => void;
   readFailed?: boolean;
 };
-
-function actionLabel(action: string): string {
-  switch (action) {
-    case 'set_status':
-      return m.library_bulk_recovery_action_set_status();
-    case 'add_to_collection':
-      return m.library_bulk_recovery_action_add_to_collection();
-    case 'remove_from_collection':
-      return m.library_bulk_recovery_action_remove_from_collection();
-    case 'remove_from_library':
-      return m.library_bulk_recovery_action_remove_from_library();
-    default:
-      return action;
-  }
-}
 
 function outcomeLabel(outcome: LibraryBulkOutcome): string {
   switch (bulkRecoveryStatus(outcome)) {
@@ -149,6 +129,8 @@ export function LibraryBulkOperationRecoveryView({
 
   const operation = read.operation;
   const cancellationOpen = cancelState === 'capturing' || cancelState === 'pending' || cancelState === 'uncertain';
+  const offerCancel =
+    cancelAvailable && canCancelBulkOperation(operation) && cancelState !== 'refused' && cancelState !== 'accepted';
   const { counts } = operation;
   const totals = [
     { label: m.library_bulk_recovery_target_count(), value: counts.targets },
@@ -163,14 +145,7 @@ export function LibraryBulkOperationRecoveryView({
       <header className="space-y-2">
         {!cancellationOpen ? <OperationReturn /> : null}
         <PageHeading>{m.library_bulk_recovery_heading()}</PageHeading>
-        <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <dt className="sr-only">{m.library_bulk_recovery_action()}</dt>
-          <dd className="text-lg font-semibold">{actionLabel(operation.action)}</dd>
-          <dt className="sr-only">{m.library_bulk_recovery_phase()}</dt>
-          <dd role="status" className="text-sm text-muted-foreground">
-            {phaseLabel(operation.phase)}
-          </dd>
-        </dl>
+        <OperationSummary operation={operation} canLeave={!cancellationOpen} />
       </header>
       <dl
         aria-label={m.library_bulk_recovery_progress()}
@@ -183,19 +158,22 @@ export function LibraryBulkOperationRecoveryView({
           </div>
         ))}
       </dl>
-      <OperationDates operation={operation} />
       <div className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
-        {operation.action === 'remove_from_library' && !cancellationOpen ? (
-          <a
-            className={buttonVariants({ variant: 'outline', className: operationAction })}
-            href={bulkOperationUndoHref(getLocale(), operation.id)}
-          >
-            {m.library_filtered_entry_remove_restore()}
-          </a>
+        {cancelState === 'uncertain' ? (
+          <p role="status" className="max-w-prose text-sm">
+            {cancelAvailable ? m.library_bulk_recovery_cancel_uncertain() : m.rwshelfoperation_cancel_unknown()}
+          </p>
+        ) : cancelState === 'refused' ? (
+          <p role="status">{m.library_bulk_recovery_cancel_refused()}</p>
+        ) : cancelState === 'accepted' || (operation.cancelRequested && operation.phase !== 'cancelled') ? (
+          <p role="status">
+            {operation.phase === 'cancelled' && counts.pending === 0 && counts.reconciling === 0
+              ? m.library_bulk_recovery_cancel_accepted()
+              : m.bulk_operation_cancelled()}
+          </p>
+        ) : offerCancel ? (
+          <p className="max-w-prose text-sm text-muted-foreground">{m.bulk_operation_cancel_effect()}</p>
         ) : null}
-        {cancelState === 'uncertain' ? <p role="status">{m.library_bulk_recovery_cancel_uncertain()}</p> : null}
-        {cancelState === 'refused' ? <p role="status">{m.library_bulk_recovery_cancel_refused()}</p> : null}
-        {cancelState === 'accepted' ? <p role="status">{m.library_bulk_recovery_cancel_accepted()}</p> : null}
         {cancelState === 'uncertain' && cancelAvailable ? (
           <Button
             className={operationAction}
@@ -207,10 +185,7 @@ export function LibraryBulkOperationRecoveryView({
           >
             {m.library_bulk_recovery_cancel_retry()}
           </Button>
-        ) : cancelAvailable &&
-          canCancelBulkOperation(operation) &&
-          cancelState !== 'refused' &&
-          cancelState !== 'accepted' ? (
+        ) : offerCancel ? (
           <Button
             className={operationAction}
             variant="destructive"
@@ -224,7 +199,16 @@ export function LibraryBulkOperationRecoveryView({
               : m.library_bulk_recovery_cancel()}
           </Button>
         ) : null}
+        {operation.action === 'remove_from_library' && !cancellationOpen ? (
+          <a
+            className={buttonVariants({ variant: 'outline', className: operationAction })}
+            href={bulkOperationUndoHref(getLocale(), operation.id)}
+          >
+            {m.library_filtered_entry_remove_restore()}
+          </a>
+        ) : null}
       </div>
+      <OperationDates operation={operation} />
       <section aria-busy={busy} className="min-w-0 space-y-3">
         <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold tracking-tight">
           {m.bulk_operation_results()}
@@ -272,21 +256,23 @@ export function LibraryBulkOperationRecoveryView({
           >
             {m.library_vndb_browse_refresh()}
           </Button>
-          {readFailed ? (
-            <>
-              <p role="status">{m.library_bulk_recovery_unavailable()}</p>
+        </nav>
+        {readFailed ? (
+          <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
+            <p role="status">{m.rwshelfoperation_read_retry()}</p>
+            {readRetry ? (
               <Button
                 className={operationAction}
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                onClick={(event) => activate(event, () => readRetry?.())}
+                onClick={(event) => activate(event, readRetry)}
               >
                 {m.library_bulk_recovery_read_again()}
               </Button>
-            </>
-          ) : null}
-        </nav>
+            ) : null}
+          </div>
+        ) : null}
         {read.outcomes.length > 0 ? (
           <ol className="divide-y border-y">
             {read.outcomes.map((outcome) => (
@@ -299,13 +285,24 @@ export function LibraryBulkOperationRecoveryView({
                 <div className="col-start-2 min-w-0 text-sm sm:col-start-3">
                   <span className="font-medium">{outcomeLabel(outcome)}</span>
                   <code className="ml-2 text-xs text-muted-foreground">{outcome.state}</code>
+                  {outcome.memberId ? (
+                    <p className="text-muted-foreground">{m.bulk_operation_member({ id: outcome.memberId })}</p>
+                  ) : null}
                   {outcome.reason ? <p className="text-muted-foreground">{outcome.reason}</p> : null}
                 </div>
               </li>
             ))}
           </ol>
         ) : (
-          <ResultEmptyState locale={getLocale()} headingLevel={3} title={m.library_bulk_recovery_empty()} />
+          <ResultEmptyState
+            locale={getLocale()}
+            headingLevel={3}
+            title={
+              operation.phase === 'completed' || operation.phase === 'completed_with_errors'
+                ? m.bulk_operation_empty_completed()
+                : m.bulk_operation_empty_page()
+            }
+          />
         )}
       </section>
     </main>
