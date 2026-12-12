@@ -253,7 +253,7 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
       },
     ]);
     const uploaderRoute = routeOf(uploaderId);
-    expect(uploaderRoute).not.toBeNull();
+    if (uploaderRoute === null) throw new Error('Missing uploader route');
     const uploadLocator = await system.database.pool.query<{
       route: number;
       accountId: string;

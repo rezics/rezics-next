@@ -42,7 +42,7 @@ async function fixture() {
   const bidderB = crypto.randomUUID();
   const spectator = crypto.randomUUID();
   const feeAccountId = crypto.randomUUID();
-  const admitted = new Set([seller, bidderA, bidderB, spectator]);
+  const admitted = new Set<string>([seller, bidderA, bidderB, spectator]);
   const unavailable = new Set<string>();
   const database = bookFixtureDatabase(pool);
   const ledger = createEconomyLedger(database, bookId);

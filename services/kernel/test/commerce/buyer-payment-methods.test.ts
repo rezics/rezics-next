@@ -30,7 +30,14 @@ let ordinary: string;
 let operator: string;
 
 type Page = {
-  methods: { id: string; state: 'ready' | 'removing' }[];
+  methods: {
+    id: string;
+    state: 'ready' | 'removing';
+    brand: string;
+    last4: string;
+    expiryMonth: number;
+    expiryYear: number;
+  }[];
   setup: { id: string; state: 'pending' | 'recovery_required' } | null;
 };
 type Handoff = {
