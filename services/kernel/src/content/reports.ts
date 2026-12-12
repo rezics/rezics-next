@@ -1,3 +1,4 @@
+import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createHmac } from 'node:crypto';
@@ -63,7 +64,7 @@ export type ReportTarget =
   | Readonly<{ kind: 'post'; id: PostId }>
   | Readonly<{ kind: 'subject'; id: string }>
   | Readonly<{ kind: 'account'; id: string }>
-
+  | Readonly<{ kind: 'manuscript'; id: string }>
   | Readonly<{ kind: 'realm'; id: string }>;
 type ReportScope = ReportTarget | Readonly<{ kind: 'catalogue'; id: string }>;
 export const CATALOGUE_REPORT_PAGE_LIMIT = 50;
@@ -81,6 +82,7 @@ export type ReportInput = Readonly<{
   target: ReportTarget;
   revisionId?: RevisionId;
   profileVersion?: string;
+  manuscript?: ReportManuscriptSelection;
   reason: string;
   evidence?: string;
 }>;
@@ -137,6 +139,7 @@ type ReportRow = {
   resolved_at: string | null;
 };
 type TargetFacts = {
+  verify?: (client: AccessClient) => Promise<boolean>;
   fingerprint: string;
   threadId?: string;
   firstPostId?: string;
@@ -170,7 +173,7 @@ function route(id: string): number {
 }
 
 function validateTarget(target: ReportTarget): void {
-  if (!target || !['board', 'thread', 'post', 'subject', 'realm', 'account'].includes(target.kind))
+  if (!target || !['board', 'thread', 'post', 'subject', 'realm', 'account', 'manuscript'].includes(target.kind))
     throw new TypeError('Invalid report target');
   route(target.id);
 }
@@ -203,6 +206,7 @@ async function snapshot<T>(
 /** Security fences only, without loading revision bodies. All probes include the
  * exact route and ID. Missing ancestry, cycles and depth overflow fail closed. */
 async function targetFacts(client: AccessClient, target: ReportTarget): Promise<TargetFacts | null> {
+  if (target.kind === 'manuscript') return null; // Exact membership is required in prepareManuscriptReport.
   const home = route(target.id);
   if (target.kind === 'account') {
     const profile = await readPublicAccountReportSource(client, target.id);
@@ -299,6 +303,7 @@ export async function createReport(
   context: ReportRequestContext,
 ): Promise<CommandOutcome<Readonly<{ reportId: ReportId }>>> {
   validateTarget(input.target);
+  if ((input.target.kind === 'manuscript') !== (input.manuscript !== undefined)) throw new ReportUnavailableError();
   if (input.target.kind === 'account' && actor.kind !== 'account') throw new ReportUnavailableError();
   if (input.revisionId !== undefined) route(input.revisionId);
   if (
@@ -323,6 +328,7 @@ export async function createReport(
   const semantic = {
     target,
     revisionId: input.revisionId ?? null,
+    ...(input.manuscript === undefined ? {} : { manuscript: { ...input.manuscript } }),
     ...(input.profileVersion === undefined ? {} : { profileVersion: input.profileVersion }),
     reason: input.reason,
     evidence: input.evidence ?? null,
@@ -354,6 +360,12 @@ export async function createReport(
   }
   let observed: TargetFacts | undefined;
   async function discloseReportSource() {
+    if (target.kind === 'manuscript') {
+      const source = await prepareManuscriptReport(dependencies, target.id, semantic.revisionId, semantic.manuscript,
+        { actor, deadline: context.deadline });
+      if (!source) throw new ReportUnavailableError();
+      return source;
+    }
     const facts = await discloseTarget(dependencies, target, { actor, deadline: context.deadline });
     if (target.kind === 'account' && facts.fingerprint !== semantic.profileVersion) throw new ReportUnavailableError();
     return facts;
@@ -368,7 +380,7 @@ export async function createReport(
   let validRevision = false;
   let subjectReadCheck: AccessCheck | undefined;
   const resource =
-    target.kind === 'subject' || target.kind === 'account'
+    target.kind === 'subject' || target.kind === 'account' || target.kind === 'manuscript'
       ? globalContextAnchor.resource
       : { route: route(target.id), id: target.id };
   const eligibility = createResourceAnonymousEligibility({
@@ -379,6 +391,10 @@ export async function createReport(
       return observed;
     },
     async verify({ client, evidence }) {
+      if (target.kind === 'manuscript') {
+        if (!(await evidence.verify?.(client))) throw new ReportUnavailableError();
+        return proof?.ok === true;
+      }
       const current = await targetFacts(client, target);
       if (!current || current.fingerprint !== evidence.fingerprint) throw new ReportUnavailableError();
       return proof?.ok === true;
@@ -391,13 +407,18 @@ export async function createReport(
     anchor: {
       resource: { ...resource, eligibility },
       async validate(client, time) {
-        if (target.kind === 'subject' || target.kind === 'account') {
+        if (target.kind === 'subject' || target.kind === 'account' || target.kind === 'manuscript') {
           if (!(await globalContextAnchor.validate(client, time))) return false;
           if (target.kind === 'subject' && (!subjectReadCheck || !(await subjectReadCheck(client, time))))
             throw new ReportUnavailableError();
         }
         const partition = await readPartition(client, partitionOf(route(target.id)));
         if (!partition || partition.writeState === 'moved' || !observed) return false;
+        if (target.kind === 'manuscript') {
+          if (!(await observed.verify?.(client))) throw new ReportUnavailableError();
+          validRevision = true;
+          return true;
+        }
         const current = await targetFacts(client, target);
         if (!current || current.fingerprint !== observed.fingerprint) {
           if (target.kind === 'realm' || target.kind === 'account')
@@ -470,6 +491,7 @@ export async function createReport(
       target_kind: target.kind,
       target_id: target.id,
       target_witness:
+        target.kind === 'manuscript' ? JSON.stringify(semantic.manuscript) :
         target.kind === 'account'
           ? JSON.stringify({ profileVersion: observed!.fingerprint })
           : target.kind === 'realm'
@@ -547,7 +569,7 @@ async function readableSubject(dependencies: ReportDependencies, id: string, con
 }
 
 async function inspect(dependencies: ReportDependencies, target: ReportScope, context: ReadContext, authorityId = target.id) {
-  if (target.kind === 'catalogue' || target.kind === 'account')
+  if (target.kind === 'catalogue' || target.kind === 'account' || target.kind === 'manuscript')
     return inspectCatalogue(dependencies, context, target.kind === 'account');
   if (target.kind === 'realm') {
     if (!(await readableCommunityTarget(dependencies, target, context))) {
@@ -766,7 +788,21 @@ async function targetAvailability(
   dependencies: ReportDependencies,
   target: ReportTarget,
   context: ReadContext,
+  report?: Pick<ReportView, 'id' | 'revisionId'>,
 ): Promise<ReporterReportView['targetAvailability']> {
+  if (target.kind === 'manuscript') {
+    if (!report?.revisionId) return 'unavailable';
+    const selection = await snapshot(dependencies, report.id, context.deadline, async (client) => {
+      const result = await client.query<{ target_witness: ReportManuscriptSelection }>(
+        `SELECT target_witness FROM content.report
+         WHERE route=$1 AND report_id=$2 AND target_kind='manuscript' AND target_id=$3 AND revision_id=$4`,
+        [route(report.id), report.id, target.id, report.revisionId],
+      );
+      return result.rows[0]?.target_witness;
+    });
+    const observed = await prepareManuscriptReport(dependencies, target.id, report.revisionId, selection.value, context);
+    return observed ? 'available' : 'unavailable';
+  }
   if (target.kind === 'realm')
     return (await readableCommunityTarget(dependencies, target, context)) ? 'available' : 'unavailable';
   if (target.kind === 'subject')
@@ -839,7 +875,7 @@ export async function readReport(
     if (await reporterCanReadOwnReport(dependencies, context.actor, owner, context)) {
       const record = await loadReport(dependencies, reportId, context, true, owner);
       if (!record.value || !sameReportReference(reference.value, record.value)) return { ...record, value: null };
-      const availability = await targetAvailability(dependencies, target, context);
+      const availability = await targetAvailability(dependencies, target, context, view(record.value));
       const finalReference = await loadReport(dependencies, reportId, context, false, owner);
       if (
         !finalReference.value ||
@@ -889,7 +925,7 @@ async function moderationReportParentAllowed(
   context: ReadContext,
 ): Promise<boolean> {
   if (context.actor.kind !== 'account') return false;
-  if (target.kind === 'subject' || target.kind === 'account')
+  if (target.kind === 'subject' || target.kind === 'account' || target.kind === 'manuscript')
     return (await inspectCatalogue(dependencies, context, target.kind === 'account')).value;
   if (target.kind === 'realm') return (await inspect(dependencies, target, context)).value;
   const check = await accessCheck(
@@ -981,6 +1017,13 @@ export async function readReportTargetInspection(
 ): Promise<Readonly<{ current: ReportTargetInspection; reportedRevision: ReportTargetInspection }>> {
   const target = report.target;
   const notAvailable: ReportTargetInspection = { state: 'unavailable', value: null, destination: null };
+  if (target.kind === 'manuscript') {
+    // The reported public address is the only inspectable source. Never
+    // substitute an unpublished working head or a different release.
+    const state = await targetAvailability(dependencies, target, context, report);
+    const exact = { state, value: null, destination: null };
+    return { current: exact, reportedRevision: exact };
+  }
   if (target.kind === 'account') {
     const { value: profile } = await snapshot(dependencies, target.id, context.deadline, (client) =>
       readPublicAccountReportSource(client, target.id),
@@ -1082,7 +1125,7 @@ export async function readReportActionAdvice(
 ): Promise<Readonly<{ dismiss: boolean; takeDown: boolean }>> {
   if (report.outcome !== null || context.actor.kind !== 'account') return { dismiss: false, takeDown: false };
   const target = report.target;
-  const global = target.kind === 'subject' || target.kind === 'account';
+  const global = target.kind === 'subject' || target.kind === 'account' || target.kind === 'manuscript';
   const targetResource = global ? globalContextAnchor.resource : { route: route(target.id), id: target.id };
   const check = await accessCheck(dependencies.access, context.actor, 'moderation:takedown', targetResource, {
     pool: dependencies.pool,
@@ -1100,7 +1143,7 @@ export async function readReportActionAdvice(
   );
   return {
     dismiss: allowed.value,
-    takeDown: allowed.value && current.state === 'available' && ['thread', 'post'].includes(target.kind),
+    takeDown: allowed.value && current.state === 'available' && ['thread', 'post', 'manuscript'].includes(target.kind),
   };
 }
 
@@ -1214,7 +1257,7 @@ async function listReports(
   const order = selection.order ?? 'newest';
   if (
     !['all', 'pending', 'resolved'].includes(status) ||
-    !['all', 'board', 'thread', 'post', 'subject', 'realm', 'account'].includes(targetKind) ||
+    !['all', 'board', 'thread', 'post', 'subject', 'realm', 'account', 'manuscript'].includes(targetKind) ||
     !['newest', 'oldest'].includes(order)
   )
     throw new TypeError('Invalid report selection');

@@ -9,6 +9,7 @@ import type { WorkContext } from '../work/registry.ts';
 import type { Effect, NativeEffect } from '../events/effects.ts';
 import { enqueueWorkIntent } from '../work/client.ts';
 import type { CloudEvent } from '../events/log.ts';
+import { eraseManuscriptPage } from './manuscript-protection-erasure.ts';
 import { closeErasureFence } from './erasure-fence.ts';
 import { eraseAccountAuthoredPage, type AuthoredErasureCursor } from './account-erasure-authored.ts';
 import {
@@ -37,6 +38,7 @@ type Phase =
   | 'slow-mode'
   | 'publication-shadow'
   | 'authored'
+  | 'manuscripts'
   | 'knowledge'
   | 'uploads'
   | 'reactions'
@@ -141,6 +143,8 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
     const residual = await withConnection(pool, async (client) => {
       const { rows } = await client.query<{ found: boolean }>(
         `SELECT
+          EXISTS(SELECT 1 FROM content.manuscript WHERE route=$1 AND author_account_id=$2
+            AND (NOT author_erased OR availability<>'erased')) OR
           EXISTS(SELECT 1 FROM content.author_item WHERE route=$1 AND author_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 LIMIT 1) OR
           EXISTS(SELECT 1 FROM content.reaction_liked_version WHERE route=$1 AND actor_account_id=$2) OR
@@ -310,9 +314,14 @@ async function step(
     found = page.found;
     if (page.next) nextCursor = page.next;
     else {
-      nextPhase = 'knowledge';
+      nextPhase = 'manuscripts';
       nextCursor = null;
     }
+  } else if (currentPhase === 'manuscripts') {
+    const page = await eraseManuscriptPage(pool, accountId, expectedStep, progress.cursor);
+    found = page.found;
+    nextCursor = page.next;
+    if (!found) nextPhase = 'knowledge';
   } else if (currentPhase === 'knowledge') {
     if (progress.cursor !== null && !isKnowledgeAccountErasureCursor(progress.cursor))
       throw new TypeError('Invalid Knowledge account-erasure cursor');
