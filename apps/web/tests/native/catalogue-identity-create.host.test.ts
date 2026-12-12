@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import {
@@ -8,21 +8,9 @@ import {
   failNextIdentitySearch,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('catalogue-identity-create');
 
 async function confirmIdentity(page: Page, label: string) {
   await page.locator('#create-language-0').fill('en');
@@ -31,7 +19,7 @@ async function confirmIdentity(page: Page, label: string) {
   await page.getByRole('button', { name: m.identity_intake_continue(), exact: true }).click();
 }
 
-test('guest eligibility stays searchable and does not create', async () => {
+suite.test('guest eligibility stays searchable and does not create', async ({ stack, auth }) => {
   const page = await (await auth.context('anonymous')).newPage();
   page.setDefaultTimeout(30_000);
   await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
@@ -44,7 +32,7 @@ test('guest eligibility stays searchable and does not create', async () => {
   await page.close();
 }, 300_000);
 
-test('identity search remains usable across revocation and restores the confirmed draft after a grant', async () => {
+suite.test('identity search remains usable across revocation and restores the confirmed draft after a grant', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/new' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
@@ -79,9 +67,9 @@ test('identity search remains usable across revocation and restores the confirme
   expect(await page.locator('#create-label-0').inputValue()).toBe(refusedLabel);
   expect(await submit.isEnabled()).toBe(true);
   expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
-}, 900_000);
+});
 
-test('temporarily unknown eligibility and a failed suggestion keep creation separate', async () => {
+suite.test('temporarily unknown eligibility and a failed suggestion keep creation separate', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/new' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);

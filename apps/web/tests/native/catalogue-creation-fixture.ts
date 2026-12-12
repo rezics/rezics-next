@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { expect as playExpect } from 'playwright/test';
 import type { Locator, Page, Route } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { CATALOGUE_CREATE_PARENT_TYPE } from '../../src/features/catalogue/identity-intake.ts';
@@ -83,6 +84,12 @@ export function expectExactCreationRetry(attempts: NativeKernelRequest[]) {
   expect(retry!.body).toBe(first!.body);
 }
 
+export async function creationJson<T>(response: Response, action: string): Promise<T> {
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
 export async function creationPosts(stack: NativeWebStack, label: string) {
   await stack.syncKernelRequests();
   return stack.kernelRequests().filter((request) => {
@@ -115,6 +122,49 @@ export async function addCitationPart(group: Locator, label: string, value: stri
     has: group.page().getByText(label, { exact: true }),
   });
   await part.getByRole('textbox').fill(value);
+}
+
+export async function retryCreationWithCopiedCitation(
+  stack: NativeWebStack,
+  page: Page,
+  input: {
+    urlRefs: Locator;
+    languageRow: Locator;
+    source: string;
+    label: string;
+    reviewTitle: string;
+    expectedType: string;
+  },
+) {
+  const { m } = await import('../../src/paraglide/messages.js');
+  const { urlRefs, languageRow, source, label, reviewTitle, expectedType } = input;
+  await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
+  const panel = page.locator('[data-fact-reuse]');
+  await panel.waitFor({ state: 'visible' });
+  await panel.getByRole('checkbox', { name: /language/ }).check();
+  await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
+  const copy = languageRow.getByRole('group', { name: 'Citations 2', exact: true });
+  await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
+
+  await loseCreationResponse(page, label, () => reviewAndCreate(page, reviewTitle));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await page.waitForURL((url) => url.pathname.includes('/subjects/'));
+
+  const created = await creationPosts(stack, label);
+  expectExactCreationRetry(created);
+  const body = JSON.parse(created[0]!.body!) as {
+    type: string;
+    statements: Record<string, { rank?: string; references: { parts: { property: { id: string } }[] }[] }[]>;
+  };
+  expect(body.type).toBe(expectedType);
+  expect(body.statements['schema:url']?.[0]?.rank ?? 'normal').toBe('normal');
+  expect(body.statements['schema:url']?.[0]?.references[0]?.parts.map((part) => part.property.id)).toEqual([
+    'schema:url',
+    'schema:inLanguage',
+  ]);
+  const references = body.statements['schema:inLanguage']?.[0]?.references;
+  expect(references).toHaveLength(2);
+  expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
 }
 
 export async function chooseFood(page: Page) {
