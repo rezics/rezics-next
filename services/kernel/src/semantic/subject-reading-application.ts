@@ -1920,6 +1920,7 @@ async function readSubjectNative(
             return retryFreshness();
           const previews = birthKeyword && !globalRows.length ? [birthKeyword] : globalRows;
           const globalPages = Map.groupBy(previews, (entry) => entry.property);
+          const deprecatedBySelection = new Map<FactRow, readonly FactRow[]>();
           const candidatesFor = (property: string, selected: readonly RelationPreview[]) =>
             relationPreviewCandidates(subjectId, property, selected, context, defaults, release);
           const readProperty = async (property: string) => {
@@ -1965,6 +1966,7 @@ async function readSubjectNative(
             const selected = selectRelationPreview([...preview, ...privatePreview]);
             const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected), {
               previews: globalRows,
+              deprecatedBySelection,
             });
             return { selected, facts };
           };
@@ -1973,7 +1975,10 @@ async function readSubjectNative(
               ? groupPublicRelationPreviews(properties, scalarViews, globalPages, candidatesFor)
               : undefined;
           const groupedFacts = group
-            ? await currentRelationFacts(client, routeKey, group.candidates, { previews: globalRows })
+            ? await currentRelationFacts(client, routeKey, group.candidates, {
+                previews: globalRows,
+                deprecatedBySelection,
+              })
             : undefined;
           for (const property of properties) {
             const view = scalarViews.get(property);
@@ -1990,6 +1995,7 @@ async function readSubjectNative(
               groupedSelection && groupedFacts
                 ? { selected: groupedSelection, facts: groupedFacts }
                 : await readProperty(property);
+            const start = statementFacts.length;
             for (const entry of selected) {
               const fact = current.get(
                 currentRelationKey({ subject: subjectId, property, candidate: entry.statement }),
@@ -1999,6 +2005,22 @@ async function readSubjectNative(
                 if (birthKeyword?.statement === entry.statement) return retryFreshness();
                 const view = await slotView(client, subjectId, property, context, defaults, entry.slot);
                 if (view.resolution) resolution[property] = view.resolution;
+              }
+            }
+            // Preserve every current preview position, including undisclosed ones. Alternatives
+            // use spare space only and go through the same support, source and target checks.
+            if (deprecatedBySelection.size && selected.length < 12) {
+              let remaining = 12 - selected.length;
+              const seen = new Set(selected.map((entry) => entry.statement));
+              for (const fact of statementFacts.slice(start)) {
+                for (const alternative of deprecatedBySelection.get(fact) ?? []) {
+                  const id = alternative.statement_id;
+                  if (!id || seen.has(id)) continue;
+                  seen.add(id);
+                  statementFacts.push(alternative);
+                  if (--remaining === 0) break;
+                }
+                if (!remaining) break;
               }
             }
           }

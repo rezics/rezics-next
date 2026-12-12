@@ -198,6 +198,15 @@ test('compact and expanded Book facts preserve qualifier support and release pin
   expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
   const shown = subject(await fixture.read(expanded)).statements['schema:keywords']!;
   expect(shown.filter((s) => s.rank !== 'deprecated')).toEqual([b]);
+  expect(shown.map((s) => s.id)).toEqual([receipt.candidate, alternative.body.candidate]);
+  const links = await fixture.request(
+    'anonymous',
+    'GET',
+    `/v1/subjects/${expanded.id}/links?property=schema%3Akeywords&limit=12`,
+  );
+  expect(links.status, JSON.stringify(links.body)).toBe(200);
+  expect(links.body.links.map((link: { subject: string }) => link.subject)).toEqual([c.harem.id]);
+  expect(JSON.stringify(links.body)).not.toContain(alternative.body.candidate);
   expect(shown.find((s) => s.id === alternative.body.candidate)).toMatchObject({
     rank: 'deprecated',
     value: input.value,
