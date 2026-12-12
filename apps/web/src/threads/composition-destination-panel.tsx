@@ -52,16 +52,16 @@ export function CompositionDestinationPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="min-w-0 space-y-4 rounded-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-5"
+      className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 wrap-anywhere lg:block lg:space-y-3 lg:pt-5"
       data-slot="composition-destination"
     >
-      <h2 id={headingId} className="break-words text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
+      <h2 id={headingId} className="sr-only lg:not-sr-only lg:text-base lg:font-semibold">
         {m.composition_destination_heading()}
       </h2>
       <dl className="min-w-0 space-y-3 text-sm">
         {community.state === 'available' ? (
           <div className="min-w-0">
-            <dt className="text-xs font-medium text-muted-foreground">{m.composition_destination_community_label()}</dt>
+            <dt className="sr-only">{m.composition_destination_community_label()}</dt>
             <dd className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
               <a
                 href={`/${getLocale()}/realms/${community.realmId}`}
@@ -109,7 +109,7 @@ export function CompositionDestinationPanel({
               size="sm"
               aria-expanded={readerVisible}
               aria-controls={readerId}
-              className="h-auto min-h-6 max-w-full whitespace-normal"
+              className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
               onClick={inspectCurrent}
             >
               {m.composition_destination_inspect_rules()}

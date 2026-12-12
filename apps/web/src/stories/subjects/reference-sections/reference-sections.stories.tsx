@@ -28,13 +28,15 @@ export const BookLiteraryContext: Story = {
 export const ScreenProductionDetails: Story = {
   render: () => <ScreenExample />,
   play: async ({ canvas, userEvent }) => {
-    const initialStill = canvas.getByRole('button', { name: 'Archive still', exact: true });
-    await userEvent.click(canvas.getByRole('button', { name: 'North Sill still', exact: true }));
+    const gallery = within(canvas.getByRole('group', { name: 'Gallery controls' }));
+    const initialStill = gallery.getByRole('button', { name: 'Archive still', pressed: true });
+    await userEvent.click(gallery.getByRole('button', { name: 'North Sill still', pressed: false }));
     await expect(canvas.getByRole('img', { name: /tide station seen from/ })).toBeVisible();
-    const teaser = canvas.getByRole('link', { name: /Teaser example on YouTube/ });
+    const teaser = gallery.getByRole('link', { name: /Teaser example on YouTube/ });
     await expect(teaser).toHaveAttribute('href', 'https://www.youtube.com/watch?v=HOfdboHvshg');
     await expect(teaser).toHaveAttribute('target', '_blank');
     await userEvent.click(initialStill);
+    await expect(initialStill).toHaveAttribute('aria-pressed', 'true');
 
     const specs = canvas.getByText('Technical specifications');
     await expect(canvas.getByText('1.66:1')).not.toBeVisible();
@@ -55,14 +57,16 @@ export const ScreenProductionDetails: Story = {
 export const GameMediaAndRequirements: Story = {
   render: () => <GameExample />,
   play: async ({ canvas, userEvent }) => {
-    const screenshot = canvas.getByRole('button', { name: 'Lantern room screenshot', exact: true });
-    const trailer = canvas.getByRole('link', { name: /Trailer example on YouTube/ });
+    const gallery = within(canvas.getByRole('group', { name: 'Gallery controls' }));
+    const screenshot = gallery.getByRole('button', { name: 'Lantern room screenshot' });
+    const trailer = gallery.getByRole('link', { name: /Trailer example on YouTube/ });
     await expect(trailer).toHaveAttribute('href', 'https://www.youtube.com/watch?v=H1Lo7PlTGBk');
     await expect(trailer).toHaveAttribute('target', '_blank');
     await expect(screenshot).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: 'Key art' }));
+    await userEvent.click(gallery.getByRole('button', { name: 'Key art', pressed: false }));
     await expect(canvas.getByRole('img', { name: /lighthouse casts an amber beam/ })).toBeVisible();
     await userEvent.click(screenshot);
+    await expect(screenshot).toHaveAttribute('aria-pressed', 'true');
     const requirements = within(canvas.getByRole('region', { name: 'System requirements' }));
     await expect(requirements.getByRole('heading', { name: 'Minimum' })).toBeVisible();
     await expect(requirements.getByRole('heading', { name: 'Recommended' })).toBeVisible();
@@ -72,7 +76,8 @@ export const GameMediaAndRequirements: Story = {
 export const SoftwareInstallationAndPermissions: Story = {
   render: () => <SoftwareExample />,
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const sources = canvas.getByRole('button', { name: 'Sources screenshot', exact: true });
+    const gallery = within(canvas.getByRole('group', { name: 'Gallery controls' }));
+    const sources = gallery.getByRole('button', { name: 'Sources screenshot', pressed: false });
     await userEvent.click(sources);
     await expect(sources).toHaveAttribute('aria-pressed', 'true');
 
@@ -86,7 +91,8 @@ export const SoftwareInstallationAndPermissions: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await expect(enlarge).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: 'Workspace screenshot', exact: true }));
+    await userEvent.click(gallery.getByRole('button', { name: 'Workspace screenshot', pressed: false }));
+    await expect(sources).toHaveAttribute('aria-pressed', 'false');
 
     const install = canvas.getByText('Manual installation');
     const command = canvas.getByText(/flatpak install --user/);

@@ -1,19 +1,27 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { PageHeading } from '../../shell/page-heading';
 import { AchievementDate } from './achievement-date';
 import { achievementSourceLabel, type AchievementEvidence, type AchievementNoticeProof } from './contracts';
 
 export function AchievementEvidenceList({ evidence }: { evidence: readonly AchievementEvidence[] }) {
   return (
-    <ul className="grid gap-2">
-      {evidence.map(({ source, reference, occurredAt }) => (
-        <li key={`${source}:${reference}`}>
-          <span>{achievementSourceLabel[source]}</span>
-          <span className="block text-muted-foreground">
-            <span className="font-mono text-xs [overflow-wrap:anywhere]">{reference}</span>
-            {' · '}
+    <ul className="min-w-0 divide-y">
+      {evidence.map(({ source, reference, occurredAt }, index) => (
+        <li key={`${source}:${reference}`} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+          <span
+            className={
+              evidence[index - 1]?.occurredAt.slice(0, 10) === occurredAt.slice(0, 10)
+                ? 'sr-only'
+                : 'text-muted-foreground'
+            }
+          >
             <AchievementDate value={occurredAt} />
           </span>
+          <div className="min-w-0 sm:col-start-2">
+            <span className="font-medium">{achievementSourceLabel[source]}</span>
+            <span className="block select-all font-mono text-xs text-muted-foreground wrap-anywhere">{reference}</span>
+          </div>
         </li>
       ))}
     </ul>
@@ -43,17 +51,11 @@ export function AchievementNoticeProofPage({
   }, [result.state]);
 
   return (
-    <section aria-labelledby={headingId} className="mx-auto grid w-full min-w-0 max-w-3xl gap-4 px-4 py-8 sm:px-6">
-      <h1
-        aria-live="polite"
-        className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]"
-        id={headingId}
-        ref={heading}
-        tabIndex={-1}
-      >
-        {proof?.title ?? 'Achievement proof'}
-      </h1>
+    <section aria-labelledby={headingId} className="mx-auto grid w-full min-w-0 max-w-3xl gap-4 pb-8 wrap-anywhere">
       {navigation}
+      <PageHeading aria-live="polite" ref={heading} id={headingId} tabIndex={-1}>
+        {proof?.title ?? 'Achievement proof'}
+      </PageHeading>
       {proof ? (
         <>
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{proof.description}</p>

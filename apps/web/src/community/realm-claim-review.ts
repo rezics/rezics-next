@@ -274,11 +274,11 @@ export function createRealmClaimReview(
       return owns(ticket) ? { kind: 'unavailable' } : null;
     }
   }
-  async function readPage(cursor: string | undefined) {
+  async function readPage(cursor: string | undefined, initialLoad = false) {
     if (state.busy || state.outcome === 'uncertain' || state.outcome === 'sending') return;
     const ticket = begin();
     if (!ticket) return;
-    update({ busy: true, read: { kind: 'unavailable' } });
+    update(initialLoad ? { busy: true, read: { kind: 'unavailable' } } : { busy: true });
     const read = await load(cursor, ticket);
     if (!read || !owns(ticket)) return;
     update({
@@ -344,6 +344,7 @@ export function createRealmClaimReview(
       };
     },
     refresh,
+    loadInitial: () => readPage(undefined, true),
     async next() {
       if (
         state.busy ||
@@ -371,7 +372,7 @@ export function createRealmClaimReview(
       const source = state.read.page.claimRequests.find((row) => row.requestId === requestId);
       if (!source?.approvalAdvice || !source.claimant) return;
       const stateBeforeSelection = state.read;
-      update({ busy: true, read: { kind: 'unavailable' } });
+      update({ busy: true });
       const read = await load(undefined, ticket, requestId);
       if (!read || !owns(ticket)) return;
       const selected = read.kind === 'ready' ? read.page.selectedRequest : null;

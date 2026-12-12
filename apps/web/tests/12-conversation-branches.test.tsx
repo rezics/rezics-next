@@ -348,6 +348,7 @@ test('long cycles, self-parent, duplicate IDs, foreign and withheld parents neve
   expect(page.rows.slice(0, 21).every((item) => item.stop === 'cycle' && item.ancestors.length === 0)).toBe(true);
   expect(page.byId.has(id(22))).toBe(false);
   expect(page.byId.has(id(24))).toBe(false);
+  expect(page.rows.filter((row) => [id(22), id(24), id(26)].includes(row.id)).every((row) => !row.readable)).toBe(true);
   expect(new Set(page.rows.map((item) => item.anchorId)).size).toBe(malformed.length);
   expect(page.byId.get(id(23))!.stop).toBe('duplicate');
   expect(page.byId.get(id(25))!.stop).toBe('unrelated');
@@ -356,4 +357,27 @@ test('long cycles, self-parent, duplicate IDs, foreign and withheld parents neve
   expect(conversationRowHidden(page.rows.at(-1)!, new Set(page.rows.slice(0, -1).map((item) => item.index)))).toBe(
     false,
   );
+});
+
+test('page jumps reveal the first and last readable reply and keep the current cursor and writing', async () => {
+  readingHistory = createReadingHistory(browser as unknown as Window);
+  const navigation = mock(() => {});
+  readingHistory.subscribe(navigation);
+  await paint();
+  const draft = row(1).querySelector('textarea')!;
+  draft.value = 'My reading notes';
+  const jumps = host.querySelectorAll<HTMLAnchorElement>('[data-slot="conversation-jumps"] a');
+  expect([...jumps].map((link) => link.getAttribute('href'))).toEqual([`#post-${id(2)}`, `#post-${id(5)}`]);
+  await click(button(row(0), m.thread_branch_collapse({ count: 2 })));
+  expect(row(1).hidden).toBe(true);
+  await click(jumps[0]!);
+  expect(row(1).hidden).toBe(false);
+  expect(browser.document.activeElement?.id).toBe(`post-${id(2)}`);
+  await click(jumps[1]!);
+  expect(browser.document.activeElement?.id).toBe(`post-${id(5)}`);
+  expect(browser.location.search).toBe('?cursor=opaque%2Fcursor');
+  expect(host.querySelector('[data-slot="conversation-return-navigation"]')).toBeNull();
+  expect(row(1).querySelector('textarea')).toBe(draft);
+  expect(draft.value).toBe('My reading notes');
+  expect(navigation).not.toHaveBeenCalled();
 });

@@ -75,10 +75,12 @@ export function CommunityAvatar({
   avatar,
   name,
   realmId,
+  compact = false,
 }: {
   avatar: RealmPresentationImage | null;
   name: string;
   realmId: string | null;
+  compact?: boolean;
 }) {
   const avatarVariant = communityAvatarVariant(avatar);
   return (
@@ -87,6 +89,7 @@ export function CommunityAvatar({
       avatar={avatar}
       avatarVariant={avatarVariant}
       name={name}
+      compact={compact}
     />
   );
 }
@@ -94,9 +97,11 @@ export function CommunityAvatar({
 function CommunityAvatarImage({
   avatar,
   avatarVariant,
+  compact,
   name,
 }: {
   avatar: RealmPresentationImage | null;
+  compact: boolean;
   avatarVariant: RealmPresentationImage['variants'][number] | undefined;
   name: string;
 }) {
@@ -104,7 +109,10 @@ function CommunityAvatarImage({
   const retrying = recovery.attempt > 0 && recovery.state === 'loading';
   const imageState = !avatar ? 'absent' : !avatarVariant ? 'unavailable' : recovery.state;
   return (
-    <Avatar className="-mt-9 size-20 border-4 border-card text-2xl sm:size-24" data-image-load-state={imageState}>
+    <Avatar
+      className={compact ? 'size-10 shrink-0 sm:size-12' : '-mt-9 size-20 border-4 border-card text-2xl sm:size-24'}
+      data-image-load-state={imageState}
+    >
       {avatar && avatarVariant ? (
         <AvatarImage
           key={recovery.attempt}
@@ -115,7 +123,7 @@ function CommunityAvatarImage({
           onError={recovery.failed}
         />
       ) : null}
-      <AvatarFallback className="text-2xl sm:text-3xl">{initials(name)}</AvatarFallback>
+      <AvatarFallback className={compact ? 'font-semibold' : 'text-2xl sm:text-3xl'}>{initials(name)}</AvatarFallback>
       {avatarVariant && (recovery.state === 'failed' || retrying) ? (
         <RetryImageButton
           className="absolute inset-0 z-10 h-auto rounded-full whitespace-normal"

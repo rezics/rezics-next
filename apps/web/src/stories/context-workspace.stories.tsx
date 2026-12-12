@@ -2,14 +2,35 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../features/contexts/view';
-import { contextFixture, type Scenario } from '../features/contexts/fixtures';
+import { contextFixture, fixtureId, type Scenario } from '../features/contexts/fixtures';
 import { directoryInput, type Result, type Workspace } from '../features/contexts/model';
+import type { SettingsRead } from '../features/contexts/settings';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 
+const policies: SettingsRead = {
+  kind: 'ready',
+  snapshot: {
+    digest: 'released-settings-digest',
+    ids: ['editorial', 'translations'],
+    contexts: {
+      editorial: {
+        id: 'editorial',
+        labels: { en: 'Reading group', ja: '読書会' },
+        defaults: { 'core:description': 'inherit', 'core:rating': 'suppress' },
+      },
+      translations: {
+        id: 'translations',
+        labels: { en: 'Translation notes' },
+        defaults: { 'core:description': 'inherit' },
+      },
+    },
+    properties: { 'core:description': { en: 'Description' }, 'core:rating': { en: 'Rating' } },
+  },
+};
 const longContextTitle = '旅の読者たちと物語を読み続けるための、とても長い多言語の編集コミュニティ';
 type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
 
@@ -37,6 +58,11 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
         { ...entry, labels: { ja: longContextTitle } },
         { ...entry, id: '018f1234-5678-7000-8000-000000000023', labels: { 'zh-Hant': '一起閱讀的讀者' } },
       ]);
+      const global = contextFixture('global').initialDirectory(input);
+      if (global.page.kind === 'ready')
+        supplied.page.value.contexts.unshift(
+          ...global.page.value.contexts.map((entry) => ({ ...entry, labels: { en: 'Global catalogue' } })),
+        );
     }
     return supplied;
   });
@@ -56,7 +82,17 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
   const readDetail = async () => setDetail(await fixture.api.detail(fixture.id));
   return (
     <PatternStory
-      path={create ? '/my/contexts/new' : list ? '/my/contexts' : `/my/contexts/${fixture.id}`}
+      path={
+        create
+          ? '/my/contexts/new'
+          : list
+            ? input.deleted
+              ? '/my/contexts?deleted=true'
+              : input.query
+                ? '/my/contexts?query=No%20matches'
+                : '/my/contexts'
+            : `/my/contexts/${fixture.id}`
+      }
       visitor="Signed In"
     >
       <AppShell navigation={contextsNavigation}>
@@ -64,6 +100,8 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
           <ContextCreateView
             locale={locale}
             actions={creation}
+            settings={policies}
+            loadSettings={async () => policies}
             reload={async () => setCreation(await fixture.api.creation())}
             submit={fixture.api.submit}
           />
@@ -79,6 +117,7 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
             id={fixture.id}
             locale={locale}
             data={detail}
+            settings={policies}
             reload={readDetail}
             submit={async (command) => {
               const result = await fixture.api.submit(command);
@@ -148,7 +187,12 @@ export const DeletedDirectory: Story = {
   play: async ({ canvasElement }) => {
     const list = within(canvasElement).getByRole('list', { name: m.ctxw_title() });
     await expect(within(list).getByRole('heading', { level: 2 })).toBeVisible();
-    await expect(within(list).getByText(m.ctxw_community() + ' · ' + m.ctxw_deleted())).toBeVisible();
+    await expect(within(list).getByText(m.ctxw_community())).toBeVisible();
+    await expect(list.querySelector('time')).toHaveAttribute('datetime', '2026-10-31T10:00:00Z');
+    await expect(within(canvasElement).getByRole('link', { name: m.ctxw_deleted() })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   },
 };
 export const Empty: Story = {
@@ -165,6 +209,10 @@ export const SearchEmpty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.ctxw_no_matches())).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.ctxw_search() })).toHaveValue('No matches');
+    await expect(canvas.getByRole('link', { name: m.library_labels_address_clear() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/my/contexts`,
+    );
     await expect(canvas.queryByRole('list', { name: m.ctxw_title() })).toBeNull();
   },
 };
@@ -172,10 +220,64 @@ export const Loading: Story = { args: { scenario: 'loading' } };
 export const Unavailable: Story = { args: { scenario: 'unavailable' } };
 export const StaleCursor: Story = { args: { scenario: 'stale' } };
 export const Create: Story = { args: { scenario: 'create' } };
-export const CreateDenied: Story = { args: { scenario: 'create-denied' } };
+export const ReviewBeforeCreate: Story = {
+  args: { scenario: 'create' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: m.ctxw_label() }),
+      'Night Train · Translation workshop',
+    );
+    await userEvent.click(canvas.getByRole('radio', { name: /editorial/ }));
+    await userEvent.type(canvas.getByRole('searchbox', { name: m.ctxw_policy_filter() }), 'absent{Enter}');
+    await expect(canvas.getByText(m.rw_curation_policy_empty())).toBeVisible();
+    await expect(canvas.getByRole('radio', { name: /editorial/ })).toBeChecked();
+    await expect(canvas.getByText(m.ctxw_suppress())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.ctxw_create() }));
+    await expect(await canvas.findByText(m.ctxw_confirmed())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.ctxw_open() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/my/contexts/${fixtureId}`,
+    );
+  },
+};
+export const CreateDenied: Story = {
+  args: { scenario: 'create-denied' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByRole('textbox', { name: m.ctxw_label() }), 'Workshop notes');
+    await expect(canvas.getByRole('button', { name: m.ctxw_create() })).toBeDisabled();
+    await expect(canvas.getByText(m.ctxw_denied())).toBeVisible();
+  },
+};
 export const Active: Story = { args: { scenario: 'active' } };
-export const Global: Story = { args: { scenario: 'global' } };
-export const ReadOnly: Story = { args: { scenario: 'read-only' } };
+export const Global: Story = {
+  args: { scenario: 'global' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.ctxw_global_help())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.ctxw_delete() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.ctxw_restore() })).toBeNull();
+  },
+};
+export const ReadOnly: Story = {
+  args: { scenario: 'read-only' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const picker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(canvas.getByRole('button', { name: m.ctxw_delete() })).toBeDisabled();
+    await expect(canvas.queryByRole('link', { name: m.ctxw_review_subject() })).toBeNull();
+    await userEvent.type(picker, 'Kokoro');
+    await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kokoro/ });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    const review = await canvas.findByRole('link', { name: m.ctxw_review_subject() });
+    await expect(review).toHaveAttribute('href', expect.stringContaining(`/context-review?context=${fixtureId}`));
+    await expect(review).toHaveAttribute(
+      'href',
+      expect.stringContaining('/subjects/018f1234-5678-7000-8000-000000000022/'),
+    );
+  },
+};
 export const PermissionUnavailable: Story = { args: { scenario: 'permission-unavailable' } };
 export const Deleted: Story = { args: { scenario: 'deleted' } };
 export const Revoked: Story = { args: { scenario: 'revoked' } };
@@ -264,6 +366,11 @@ function ReaderExample({
                 index % 2 === 0 ? 'inherit' : 'suppress',
               ]),
             );
+      const global = contextFixture('global').initialDirectory(input);
+      if (global.page.kind === 'ready')
+        supplied.page.value.contexts.unshift(
+          ...global.page.value.contexts.map((entry) => ({ ...entry, labels: { en: 'Global catalogue' } })),
+        );
     }
     return supplied;
   }, [fixture, empty]);

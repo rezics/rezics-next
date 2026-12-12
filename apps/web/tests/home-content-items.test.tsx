@@ -1,7 +1,9 @@
+import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act, useSyncExternalStore } from 'react';
+import { selectTrigger, selectValue } from './support/select';
 import { HomeFeed } from '../src/features/pages/home-feed';
 import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
 import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
@@ -105,18 +107,18 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     const page = mixed.state === 'ready' ? mixed.page : undefined;
     expect(page).toBeDefined();
     const rows = [...host.querySelectorAll<HTMLLIElement>('ol > li[data-feed-id]')];
-    const resultsRegion = host.querySelector('section[aria-label]');
+    const resultsRegion = host.querySelector('[data-feed-result-state]');
     expect(host.querySelectorAll('main')).toHaveLength(1);
-    expect(resultsRegion?.getAttribute('aria-label')).toBe(m.nav_home());
+    expect(resultsRegion?.getAttribute('aria-label')).toBe(m.home_feed_discovery());
     expect(resultsRegion?.querySelector('main')).toBeNull();
-    expect(resultsRegion?.querySelector('ol')?.getAttribute('aria-label')).toBe(m.nav_home());
+    expect(resultsRegion?.querySelector('ol')?.getAttribute('aria-label')).toBe(m.home_feed_discovery());
     expect(rows.map((row) => row.getAttribute('data-feed-id'))).toEqual(page!.feedItems.map((item) => item.id));
     expect(rows.length).toBeLessThanOrEqual(20);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     for (const [index, item] of page!.feedItems.entries()) {
       const row = rows[index]!;
-      expect(row.querySelectorAll('h2')).toHaveLength(1);
-      expect(row.querySelector('h2')?.textContent).toBe(homeFeedTitle(item, 'en'));
+      expect(row.querySelectorAll('h3')).toHaveLength(1);
+      expect(row.querySelector('h3')?.textContent).toBe(homeFeedTitle(item, 'en'));
       expect(row.querySelector('article')).toBeNull();
       expect(row.querySelector('a a, a button, button a')).toBeNull();
       const destination = homeFeedDestination(item, 'en');
@@ -128,6 +130,13 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         expect([...row.querySelectorAll('a')].filter((link) => link.getAttribute('href') === resume)).toHaveLength(1);
       }
     }
+    const jumps = host.querySelectorAll<HTMLButtonElement>('[data-home-outline] button');
+    expect(jumps).toHaveLength(2);
+    const initialHref = window.location.href;
+    jumps[0]!.focus();
+    await act(async () => user.keyboard('{Enter}'));
+    expect(window.document.activeElement).toBe(rows[1]!.querySelector('[data-slot="list-row-link"]'));
+    expect(window.location.href).toBe(initialHref);
     const continued = page!.feedItems.find((item) => item.source === 'continue')!;
     const continuedRow = rows.find((row) => row.getAttribute('data-feed-id') === continued.id)!;
     expect(continuedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
@@ -140,6 +149,12 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     const subjectRow = rows.find((row) => row.getAttribute('data-feed-id') === subject.id)!;
     expect(subjectRow.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
     expect(subjectRow.querySelector('img')).toBeNull();
+    expect(host.querySelectorAll('[data-slot="home-lead-work"]')).toHaveLength(1);
+    expect(subjectRow.querySelector('[data-slot="home-lead-work"]')).not.toBeNull();
+    expect(subjectRow.querySelector('[data-slot="home-work-collections"]')?.getAttribute('href')).toBe(
+      `/en/collections?subject=${subject.key.id}`,
+    );
+    expect(continuedRow.querySelector('[data-slot="home-work-collections"]')).toBeNull();
     const thread = page!.feedItems.find((item) => 'title' in item.summary)!;
     expect(
       homeFeedDestination(
@@ -161,7 +176,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     await act(async () => root.render(<ComposedHome result={sameOccurrences} />));
     expect([...host.querySelectorAll<HTMLLIElement>('ol > li[data-feed-id]')]).toEqual(originalRows);
 
-    const filterButton = host.querySelector<HTMLButtonElement>('button[aria-controls]')!;
+    const filterButton = host.querySelector<HTMLButtonElement>('header button[aria-haspopup="dialog"]')!;
     const disclosure = window.document.getElementById(filterButton.getAttribute('aria-controls')!)!;
     expect(filterButton.getAttribute('aria-expanded')).toBe('false');
     expect(disclosure.hidden).toBe(true);
@@ -170,15 +185,21 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
     expect(disclosure.hidden).toBe(false);
 
-    const select = disclosure.querySelector<HTMLSelectElement>('select')!;
+    const select = selectTrigger(disclosure);
     const kind = homeKindChoice(homeKindStoryPage().values[0]!, 'en');
     const loadChoices = [...disclosure.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.home_kinds_load(),
     )!;
-    expect(select.labels[0]?.htmlFor).toBe(select.id);
+    expect(disclosure.querySelector(`label[for="${select.id}"]`)?.textContent).toBe(m.home_kind_label());
+    expect(select.disabled).toBe(true);
     await act(async () => user.click(loadChoices));
-    expect([...select.options].map((option) => option.value)).toEqual(['', kind.id]);
-    await act(async () => user.selectOptions(select, kind.id));
+    expect(select.disabled).toBe(false);
+    select.focus();
+    await act(async () => user.keyboard('{ArrowDown}'));
+    const list = window.document.getElementById(select.getAttribute('aria-controls')!)!;
+    const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toEqual([m.home_kind_all(), kind.text]);
+    await act(async () => user.click(options[1]!));
     expect(choices.snapshot().selected?.id).toBe(kind.id);
     const selectedFilters = [...host.querySelectorAll<HTMLUListElement>('ul')].find(
       (list) => list.getAttribute('aria-label') === m.refinement_selected(),
@@ -191,23 +212,27 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     filterButton.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
-    expect(select.value).toBe(kind.id);
+    expect(selectValue(select)).toBe(kind.id);
 
     const partial: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'partial') };
     await act(async () => root.render(<ComposedHome result={partial} />));
     expect(host.querySelector('[data-feed-source-state]')?.getAttribute('data-feed-source-state')).toContain(
       'following:unavailable',
     );
-    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.home_presentation_partial());
+    expect(host.querySelectorAll('[data-feed-result-state] > [role="status"]')).toHaveLength(1);
+    expect(host.querySelector('[data-home-feed-source-status="following"]')?.textContent).toBe(
+      m.home_feed_source_unavailable({ source: m.home_feed_following() }),
+    );
     expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_follow_retry())).toBe(
       true,
     );
 
     const preparing: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'preparing') };
     await act(async () => root.render(<ComposedHome result={preparing} />));
-    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.home_presentation_partial());
+    expect(host.querySelector('[data-feed-empty-state="partial"]')?.textContent).toContain(
+      m.home_empty_partial_title(),
+    );
+    expect(host.querySelector('[data-home-outline]')).toBeNull();
     expect(host.textContent).not.toContain(m.home_feed_empty());
     expect(host.querySelector('[data-feed-source-state]')?.getAttribute('data-feed-source-state')).toContain(
       'following:preparing',
@@ -215,7 +240,9 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
 
     const empty: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'empty') };
     await act(async () => root.render(<ComposedHome result={empty} />));
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.home_feed_empty());
+    expect(host.querySelector('[data-feed-empty-context="filtered"]')?.textContent).toContain(
+      m.home_empty_filtered_title(),
+    );
     expect(host.querySelector(`a[href="/en/search"]`)?.textContent).toBe(m.search_heading());
     expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.home_feed_discovery())).toBe(
       false,
@@ -235,7 +262,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         <ComposedHome result={followingSparse} stream="following" onSelect={(stream) => (selectedStream = stream)} />,
       ),
     );
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.home_feed_sparse());
+    expect(host.querySelector('[data-feed-empty-state="sparse"]')?.textContent).toContain(m.home_feed_sparse());
     expect(host.querySelector(`a[href="/en/search"]`)?.textContent).toBe(m.search_heading());
     const discovery = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.home_feed_discovery(),
@@ -285,10 +312,8 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         />,
       ),
     );
-    const filters = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.search_filters(),
-    )!;
-    filters.focus();
+    const browse = host.querySelector<HTMLAnchorElement>('[data-home-explore="compact"] a')!;
+    browse.focus();
     await act(async () =>
       root.render(
         <HomeFeed result={empty} locale="en" busy input={{ stream: 'home', kind: 'schema:Book' }} onNext={onNext} />,
@@ -299,7 +324,24 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         <HomeFeed result={empty} locale="en" input={{ stream: 'home', kind: 'schema:Book' }} onNext={onNext} />,
       ),
     );
-    expect(window.document.activeElement).toBe(filters);
+    expect(window.document.activeElement).toBe(browse);
+
+    const denied = { state: 'denied', code: 'selection_denied' } as const;
+    const catalogue = <div data-catalogue-fallback />;
+    await act(async () =>
+      root.render(
+        <HomeFeed result={denied} input={{ stream: 'home', kind: 'schema:Book' }} locale="en" catalogue={catalogue} />,
+      ),
+    );
+    expect(host.querySelector('[data-feed-empty-state="denied"]')).not.toBeNull();
+    expect(host.querySelector('[data-catalogue-fallback], [data-home-outline], [data-feed-id]')).toBeNull();
+    expect(host.querySelector('header [aria-haspopup="dialog"]')).toBeNull();
+    await act(async () =>
+      root.render(
+        <HomeFeed result={{ state: 'unavailable', code: 'unavailable' }} locale="en" catalogue={catalogue} />,
+      ),
+    );
+    expect(host.querySelector('[data-catalogue-fallback]')).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of previous) {

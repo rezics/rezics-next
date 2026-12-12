@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { RealmHomeHeader } from '../src/community/realm-home-header';
+import { RealmHomeDetails, RealmHomeHeader } from '../src/community/realm-home-header';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
 import type { RealmAppearanceSnapshot } from '../src/community/realm-presentation';
 import {
@@ -142,6 +142,39 @@ async function render(content: ReactNode) {
   window.document.body.innerHTML = html;
   return { html, document: window.document as Document, close: () => window.happyDOM.abort() };
 }
+
+test('routed identity keeps one member count and reserves artwork and credits for the full About page', async () => {
+  const { page } = await load();
+  const view = await render(
+    <>
+      <RealmHomeHeader
+        realm={page.realm}
+        showDetails={false}
+        renderName={(name) => <a href={appearancePath}>{name}</a>}
+        about={<a href={`${appearancePath}?view=about`}>{m.realm_view_about()}</a>}
+        participation={<button>{m.realm_join()}</button>}
+      />
+      <RealmHomeDetails realm={page.realm} summary showBanner />
+    </>,
+  );
+  try {
+    const header = view.document.querySelector('[data-slot="realm-home-presentation"]')!;
+    expect(header.querySelector('h1 a')?.getAttribute('href')).toBe(appearancePath);
+    expect(header.querySelector('h1')?.textContent).toBe(title);
+    expect(header.querySelector('[data-slot="avatar"]')).not.toBeNull();
+    expect(
+      header.querySelector('[data-slot="community-banner-image"], [data-slot="board-banner-fallback"]'),
+    ).toBeNull();
+    expect(header.querySelector('[data-slot="realm-home-participation"]')?.textContent).toBe(m.realm_join());
+    expect(header.textContent).not.toContain(description);
+    expect(view.document.querySelectorAll('[data-slot="community-members"]')).toHaveLength(1);
+    expect(view.document.querySelectorAll('[data-slot="community-banner-image"]')).toHaveLength(1);
+    expect(view.document.body.textContent).toContain(banner.credit!.rightsHolder);
+    expect(view.document.body.textContent).toContain(description);
+  } finally {
+    await view.close();
+  }
+});
 
 // Authored UNRUN. These actual-header observations do not establish browser layout or native acceptance.
 test('same-Realm headers have independent associations and supplied children', async () => {

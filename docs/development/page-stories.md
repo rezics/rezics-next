@@ -721,6 +721,12 @@ Readers Across Languages exercises the public and signed-in home, Categories, Ca
 
 ## apps/web/src/routes/realms/by-address/$address.tsx
 
+The public reading journey in `apps/web/src/stories/realms/readers-across-languages.stories.tsx#BrowseFromHome`
+opens Categories from the discussion list, chooses Publications in the Reading menu and returns through the
+Realm name. `Home` checks the same named destination after an ID entry and the three-row preview of five
+illustrative discussions from `apps/web/src/kernel/fake/realm-home-interface.ts`. The publication preview uses
+the recorded Subject from that fixture.
+
 Appearance management uses `apps/web/src/stories/realm-presentation-page.stories.tsx#Management` and
 `apps/web/src/stories/realm-presentation-page.stories.tsx#ManagementInteractions`. Both enter the production route
 with the configured native owner responses. The latter covers keyboard rules selection, canceling a clear and

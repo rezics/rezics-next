@@ -1,3 +1,4 @@
+import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { PeopleProfileSession } from '../../features/catalogue/people-profile-session';
 import { getLocale } from '../../paraglide/runtime';
@@ -21,12 +22,14 @@ export const Route = createFileRoute('/catalogue/people')({
   component: () => {
     const { work, creditHandoff } = Route.useSearch();
     return (
-      <PeopleProfileSession
-        key={`${work ?? ''}:${creditHandoff ?? ''}`}
-        {...(work !== undefined ? { work } : {})}
-        {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
-        locale={getLocale()}
-      />
+      <CatalogueCreatePage locale={getLocale()} contextual={work !== undefined || !!creditHandoff}>
+        <PeopleProfileSession
+          key={`${work ?? ''}:${creditHandoff ?? ''}`}
+          {...(work !== undefined ? { work } : {})}
+          {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
+          locale={getLocale()}
+        />
+      </CatalogueCreatePage>
     );
   },
 });
