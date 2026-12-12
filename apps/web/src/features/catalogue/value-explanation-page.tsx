@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Link2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -8,7 +9,8 @@ import { PlainLink, type PageLink, type Snak } from '../pages/shared';
 import { candidateContext } from '../../subject/candidates';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { m } from '../../paraglide/messages.js';
-import type { ValuePage, ValueRead, ValueTransport } from './value-explanation';
+import { matchesValueRevision, type ValuePage, type ValueRead, type ValueTransport } from './value-explanation';
+import { subjectRevisionHref } from './subject-changes-navigation';
 import { ChangeExplanation } from './subject-changes-page';
 import { useValueEvidence } from './value-evidence';
 import { useEvidenceFocus } from './source-field-index';
@@ -189,6 +191,17 @@ export function ValueExplanationPage({
   const statement = page?.statement;
   const competition = page?.competition;
   const change = page?.change;
+  const detail =
+    page && statement && change?.kind === 'ready' && matchesValueRevision(page, statement, change.detail)
+      ? change.detail
+      : undefined;
+  const revisionHref =
+    page && detail && detail.summary.kind !== 'limited' && !busy && isCurrent() && copyIsCurrent()
+      ? subjectRevisionHref(page, locale, detail)
+      : undefined;
+  function guardRevision(event: MouseEvent<HTMLAnchorElement>) {
+    if (!event.currentTarget.isConnected || !isCurrent() || !copyIsCurrent()) event.preventDefault();
+  }
   const evidence = useValueEvidence(embedded ? undefined : page, locale);
   const citationsId = `${headingId}-citations`;
   useEvidenceFocus(evidence.returning && statement && !actionResult ? citationsId : undefined);
@@ -430,12 +443,26 @@ export function ValueExplanationPage({
                   <ContentItemHeading id={`${headingId}-change`} className="text-xl leading-snug font-semibold">
                     {m.value_change({}, o)}
                   </ContentItemHeading>
-                  {change?.kind === 'ready' ? (
-                    <ChangeExplanation detail={change.detail} revision={change.detail.revision} locale={locale} />
+                  {detail ? (
+                    <ChangeExplanation detail={detail} revision={detail.revision} locale={locale} />
                   ) : (
                     <p>
                       {change?.kind === 'denied' ? m.value_metadata_denied({}, o) : m.value_change_unavailable({}, o)}
                     </p>
+                  )}
+                  {detail && revisionHref && (
+                    <a
+                      key={revisionHref}
+                      href={revisionHref}
+                      referrerPolicy="no-referrer"
+                      className="gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4"
+                      onClick={guardRevision}
+                      onAuxClick={guardRevision}
+                      onContextMenu={guardRevision}
+                    >
+                      <Link2 aria-hidden="true" className="size-4 shrink-0" />
+                      {m.rwhistref_link({ revision: String(detail.revision) }, o)}
+                    </a>
                   )}
                 </section>
               </div>
