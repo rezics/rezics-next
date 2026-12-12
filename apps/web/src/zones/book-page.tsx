@@ -21,7 +21,16 @@ import { bookFeedCaption } from './book-feed-caption';
 import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
-import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
+import {
+  bookCollectionRow,
+  bookFilterHref,
+  bookTabHref,
+  matchesBookFilter,
+  validZoneFocus,
+  zoneMemberHref,
+  zoneVisitHref,
+  type ZoneVisit,
+} from './visit';
 
 type BookContext = {
   visit: ZoneVisit;
@@ -60,7 +69,9 @@ function workHref({ visit, page }: BookContext, node: string, id: string, row?: 
   if (visit.target.kind !== 'route') return href;
   const route = visit.target.route;
   if (!page.zone.navigation.some((entry) => entry.route === route)) return href;
-  const via = zoneVisitHref({ ...visit, focus: [node, id, row].filter(Boolean).join('.') });
+  const focus = [node, id, row].filter(Boolean).join('.');
+  // History keeps the full row. A partial URL locator could select another occurrence of this Work.
+  const via = zoneVisitHref({ ...visit, focus: validZoneFocus(focus) ? focus : node });
   return href + '?' + new URLSearchParams({ via });
 }
 
@@ -376,12 +387,17 @@ function BookEditorial(props: Record<string, unknown>) {
     const note = pageText(row.note, visit.locale);
     const work = admittedWork(row);
     const collection = row.collection;
-    const hasList =
+    const collectionId = entry.collectionId;
+    const collectionHref =
+      collectionId &&
+      isZoneSubjectId(collectionId) &&
       isRecord(collection) &&
-      collection.id === entry.collectionId &&
+      collection.id === collectionId &&
       typeof collection.title === 'string' &&
-      collection.title.trim();
-    if ((entry.workId && !work) || (entry.collectionId && !hasList)) return null;
+      collection.title.trim()
+        ? `/${visit.locale}/collections/${encodeURIComponent(collectionId)}`
+        : undefined;
+    if ((entry.workId && !work) || (collectionId && !collectionHref)) return null;
     if (entry.chapterId) {
       if (!work || row.occurrenceId !== entry.chapterId) return null;
       const reader = bookChapterReader(row, visit.locale as Locale);
@@ -418,11 +434,12 @@ function BookEditorial(props: Record<string, unknown>) {
             />
           </div>
         )}
-        {hasList && entry.collectionId && isRecord(collection) && (
+        {collectionHref && collectionId && isRecord(collection) && (
           <>
             <a
               className="font-semibold underline underline-offset-4"
-              href={`/${visit.locale}/collections/${encodeURIComponent(entry.collectionId)}`}
+              href={collectionHref}
+              data-book-target={collectionHref}
             >
               {String(collection.title)}
             </a>
@@ -432,13 +449,14 @@ function BookEditorial(props: Record<string, unknown>) {
                 {collection.occurrences.map((occurrence) => {
                   if (!isRecord(occurrence) || typeof occurrence.occurrenceId !== 'string') return null;
                   const item = admittedWork(occurrence);
-                  if (!item) return null;
+                  const rowId = bookCollectionRow(entry.id, collectionId, occurrence.occurrenceId);
+                  if (!item || !rowId) return null;
                   return (
-                    <li key={occurrence.occurrenceId} data-book-row={occurrence.occurrenceId}>
+                    <li key={rowId} data-book-row={rowId}>
                       <a
                         className="font-medium underline underline-offset-4"
                         lang={item.lang}
-                        href={workHref(context, node, item.workId, occurrence.occurrenceId)}
+                        href={workHref(context, node, item.workId, rowId)}
                       >
                         {item.title}
                       </a>

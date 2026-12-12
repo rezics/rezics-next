@@ -1,3 +1,4 @@
+import { type Admission, type AdmissionYield } from '../../http/admission.ts';
 import type { SubjectReadingApplication } from '../subject-reading-application.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import type { Pool } from 'pg';
@@ -5302,7 +5303,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
     };
 }, import("elysia").DefaultEphemeral, {
     derive: {
-        readonly admission: import("../../http/admission.ts").Admission;
+        readonly admission: Admission;
         readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
@@ -5315,7 +5316,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<AccessCheck>;
+        readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
         readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
     };
     schema: {};
@@ -5649,7 +5650,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
         };
     }, {}, "/v1/subjects/:id/reactions">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
-            readonly admission: import("../../http/admission.ts").Admission;
+            readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
@@ -5662,7 +5663,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<AccessCheck>;
+            readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
             readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
@@ -5678,7 +5679,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
     };
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
-    readonly admission: import("../../http/admission.ts").Admission;
+    readonly admission: Admission;
     readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
@@ -5691,7 +5692,7 @@ declare function subjectRoutes(app: ReturnType<typeof createApp>, { pool, routeK
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: Resource, permit?: import("../../http/admission.ts").AdmissionYield) => Promise<AccessCheck>;
+    readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
     readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<{
     readonly redirect?: never;

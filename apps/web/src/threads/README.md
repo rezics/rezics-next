@@ -398,6 +398,12 @@ notification state, watches, follows, public activity or Library progress. The r
 account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
 of the selected post and its ancestry.
 
+The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
+can open it to resume a discussion or review across publication places. The list is opt-in and uses a current
+account read. A saved place grants no access. A hidden thread supplies no entry. If only the saved post is lost,
+the remaining entry leads back to the opening. A sparse page can still offer a next page. Opening the list
+neither saves a new position nor advances one. There are no unread counts or implied read receipts.
+
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published

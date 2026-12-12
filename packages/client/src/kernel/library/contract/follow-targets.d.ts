@@ -2,13 +2,18 @@ import type { LibraryActor } from './actors.ts';
 import type { CurrentObservation, FollowingRealmDestination, LibraryTargetSummary } from './presentation.ts';
 /** Original identities stay native; destinations are disclosed only by their current owner. */
 export type FollowTargetType = 'subject' | 'collection' | 'realm' | 'zone' | 'realm_category';
+/** An exact Realm page is one viewer-home primary-key read. A mixed group
+ * retains the smaller bound for Subject identity and terminal support work. */
+export declare function followSupportTargetLimit(targets: readonly {
+    type: FollowTargetType;
+}[]): 3 | 20;
 export type FollowDestination = FollowingRealmDestination | Readonly<{
     kind: 'zone';
     zoneId: string;
 }> | Readonly<{
     kind: 'realm_category';
     realmId: string;
-    category: 'characters';
+    category: 'characters' | 'works' | 'concepts';
 }>;
 export type NativeFollowProjection = Readonly<{
     target: LibraryTargetSummary;

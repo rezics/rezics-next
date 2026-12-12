@@ -20,6 +20,7 @@ import { discussionFilters, type DiscussionFiltersValue } from '../threads/discu
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
 import { DiscussionRows } from '../threads/discussion-rows';
+import { SavedDiscussions } from '../threads/saved-discussions';
 import { StartDiscussion } from '../threads/discussion-start';
 import {
   discussionSearch,
@@ -153,6 +154,15 @@ function GlobalDiscussions() {
         </div>
         {state !== 'closed' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <SavedDiscussions
+              returnFor={(id) =>
+                state === 'ready' &&
+                page.state === 'ready' &&
+                [...page.pinnedThreads, ...page.threads].some((row) => row.id === id)
+                  ? returnHref
+                  : undefined
+              }
+            />
             {state === 'ready' ? <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} /> : null}
             <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
           </div>

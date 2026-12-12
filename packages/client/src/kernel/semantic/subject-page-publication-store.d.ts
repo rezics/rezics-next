@@ -1,3 +1,4 @@
+import { type SemanticRecordSourceSet } from './record-source-set.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
@@ -95,6 +96,8 @@ export declare function recordSubjectPageTransition(tx: CommandTransaction, inpu
     invalidateGate?: boolean;
     initialize?: true;
 }): Promise<void>;
+/** Keep the opening, its observations and the retained Page lock on the creating command. */
+export declare function recordInitialBookPage(tx: CommandTransaction, subject: SubjectKey, set: SemanticRecordSourceSet, targets: readonly string[], candidates: string[], outbox: CommandEvent[], project: (direct: boolean) => Promise<ComponentTransition[]>): Promise<void>;
 export type InitialLabelOutcome = {
     stage: 'done';
 } | {

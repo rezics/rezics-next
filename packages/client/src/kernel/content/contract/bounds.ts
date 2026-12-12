@@ -27,7 +27,7 @@ export type ContentRankSort = (typeof CONTENT_RANK_SORTS)[number];
 export const CONTENT_REACTION_KINDS = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
 export type ContentReactionKind = (typeof CONTENT_REACTION_KINDS)[number];
 
-/** Choices for new thread and post sets. Target access and historical slots are independent. */
+/** Choices for new thread, post and Subject reactions. Target access and historical slots are independent. */
 export const ENABLED_CONTENT_VOTES = Object.freeze([
   'upvote',
   'downvote',

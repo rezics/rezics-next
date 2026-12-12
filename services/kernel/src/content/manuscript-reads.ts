@@ -1,17 +1,14 @@
-import { createHash } from 'node:crypto';
-import { parseDocument, serializeDocument } from '@rezics/document';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeAuthorItemKey, encodeAuthorItemKey } from './author-item-cursor.ts';
-import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,
 } from './hosted-chapters-model.ts';
-import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
+import { prepareManuscriptOpening, verifiedManuscriptBody } from './manuscript-disclosure.ts';
 import type { ManuscriptPage, ManuscriptPageInput, ManuscriptView, ManuscriptVisibility } from './manuscript-model.ts';
 import type { Anchored, ReadContext } from './model.ts';
 import { ContentNotFoundError } from './reads.ts';
@@ -90,18 +87,6 @@ type RevisionRow = {
   subject_ids: string[];
 };
 
-function verifiedBody({ body, sha256 }: RevisionRow) {
-  if (!body || body.byteLength > MAX_DOCUMENT_BYTES || createHash('sha256').update(body).digest('hex') !== sha256)
-    throw new ContentNotFoundError();
-  try {
-    const snapshot = parseDocument(JSON.parse(body.toString('utf8')));
-    if (!body.equals(Buffer.from(serializeDocument(snapshot), 'utf8'))) throw new ContentNotFoundError();
-    return snapshot;
-  } catch {
-    throw new ContentNotFoundError();
-  }
-}
-
 export async function readManuscriptDocument(
   deps: HostedDependencies,
   catalogueId: string,
@@ -136,7 +121,7 @@ export async function readManuscriptDocument(
       headRevisionId: row.head_revision_id,
       visibility: row.visibility,
       title: row.title,
-      body: verifiedBody(row),
+      body: verifiedManuscriptBody(row.body, row.sha256),
       sha256: row.sha256,
       licence: row.licence,
       subjectIds: row.subject_ids,

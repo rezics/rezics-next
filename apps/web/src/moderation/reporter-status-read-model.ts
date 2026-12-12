@@ -13,6 +13,8 @@ import {
 export type ReporterStatusViewer = PrivateReaderOrigin;
 export type ReporterStatusResult =
   | { state: 'loaded'; report: ReporterStatus; nativeSourceFingerprint?: string }
+  | { state: 'withdrawn'; read: 'loading' | 'unavailable' }
+  | { state: 'withdrawn'; read: 'pending'; reportId: string }
   | { state: 'loading' | 'unavailable' | 'concealed' | 'closed' };
 export type ReporterStatusRead = PrivateReaderRead & {
   id: string;
@@ -96,9 +98,16 @@ export function createReporterStatusJourney(
   let generation = 0;
   let busy = false;
   let withdrawalReadback = false;
+  // A matching command receipt belongs only to this admitted report and reader.
+  let withdrawalConfirmed = false;
   const listeners = new Set<() => void>();
   const publish = (next: ReporterStatusResult) => {
-    result = next;
+    if (next.state === 'closed' || next.state === 'concealed') withdrawalConfirmed = false;
+    if (withdrawalConfirmed && (next.state === 'loading' || next.state === 'unavailable'))
+      result = { state: 'withdrawn', read: next.state };
+    else if (withdrawalConfirmed && next.state === 'loaded' && next.report.outcome === null)
+      result = { state: 'withdrawn', read: 'pending', reportId: next.report.id };
+    else result = next;
     for (const listener of listeners) listener();
   };
   const own = (next: ReporterStatusRead) =>
@@ -106,7 +115,7 @@ export function createReporterStatusJourney(
     (next.result.report.id === initial.id && next.result.report.reporterId === next.readerOrigin?.subject);
   const snapshot = (): ReporterStatusResult => {
     if (!healthy()) return concealed;
-    if (result.state === 'loaded' && !owner.available()) return unavailable;
+    if ((result.state === 'loaded' || result.state === 'withdrawn') && !owner.available()) return unavailable;
     if (
       result.state === 'loaded' &&
       (result.report.id !== initial.id || result.report.reporterId !== resultOrigin?.subject)
@@ -116,12 +125,12 @@ export function createReporterStatusJourney(
   };
   if (initial.readerOrigin && !own(initial)) owner.retire();
   const canWithdraw = () => {
-    if (!healthy() || !owner.canCommand()) return false;
+    if (withdrawalConfirmed || !healthy() || !owner.canCommand()) return false;
     const current = snapshot();
     return current.state === 'loaded' && current.report.outcome === null;
   };
   // Every read keeps the initial browser observation; loading replaces private fields immediately.
-  async function reread(from: 'loaded' | 'unavailable', afterWithdrawal = false) {
+  async function reread(from: 'loaded' | 'unavailable' | 'withdrawn', afterWithdrawal = false) {
     if (!healthy() || !owner.isCurrent() || busy || snapshot().state !== from) return;
     busy = true;
     const attempt = ++generation;
@@ -143,7 +152,11 @@ export function createReporterStatusJourney(
             if (!afterWithdrawal && source !== undefined && source !== nextSource) return owner.retire();
             source = nextSource;
           }
-          if (next.result.state !== 'unavailable') withdrawalReadback = false;
+          // A lagging pending report has not observed the confirmed write yet. The next explicit
+          // read can still receive its new native position under this same reader and report.
+          if (next.result.state !== 'unavailable')
+            withdrawalReadback =
+              withdrawalConfirmed && next.result.state === 'loaded' && next.result.report.outcome === null;
           resultOrigin = next.readerOrigin;
           publish(next.result);
         }
@@ -179,12 +192,13 @@ export function createReporterStatusJourney(
     isConnected: () => healthy() && owner.isCurrent(),
     isCurrent: () => healthy() && owner.isCurrent() && owner.available() && snapshot().state === 'loaded',
     canWithdraw,
-    revalidateWithdrawal() {
+    revalidateWithdrawal(response: 'withdrawn' | 'revalidate' = 'revalidate') {
       if (!canWithdraw()) return;
+      withdrawalConfirmed = response === 'withdrawn';
       withdrawalReadback = true;
       return reread('loaded', true);
     },
-    retry: () => reread('unavailable', withdrawalReadback),
+    retry: () => reread(snapshot().state === 'withdrawn' ? 'withdrawn' : 'unavailable', withdrawalReadback),
     refresh: () => reread('loaded'),
   };
 }

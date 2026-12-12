@@ -12,7 +12,7 @@ export function followSupportTargetLimit(targets: readonly { type: FollowTargetT
 export type FollowDestination =
   | FollowingRealmDestination
   | Readonly<{ kind: 'zone'; zoneId: string }>
-  | Readonly<{ kind: 'realm_category'; realmId: string; category: 'characters' }>;
+  | Readonly<{ kind: 'realm_category'; realmId: string; category: 'characters' | 'works' | 'concepts' }>;
 export type NativeFollowProjection = Readonly<{
   target: LibraryTargetSummary;
   destination: FollowDestination;
