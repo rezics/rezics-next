@@ -1296,7 +1296,7 @@ CREATE TABLE community.realm_category (
     category_id uuid NOT NULL,
     realm_id uuid NOT NULL,
     category_key text NOT NULL,
-    CONSTRAINT realm_category_category_key_check CHECK ((category_key = 'characters'::text)),
+    CONSTRAINT realm_category_category_key_check CHECK ((category_key = ANY (ARRAY['characters'::text, 'works'::text, 'concepts'::text]))),
     CONSTRAINT realm_category_check CHECK ((route = ((get_byte(uuid_send(category_id), 10) * 256) + get_byte(uuid_send(category_id), 11))))
 );
 
