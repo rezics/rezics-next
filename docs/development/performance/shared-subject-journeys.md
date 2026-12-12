@@ -359,6 +359,45 @@ Retain both observations. Exhaustion cannot explain the initial Home and Kind fa
 arm. Look for an attachable name-ordered parent and its verified source and acknowledgement
 positions before changing any engine limit. Other arms lost availability later.
 
+### Admission before a visitor can browse
+
+A `mxjtbjmy-35a33b61` used `32c29d0557f3a` with listener work, capture and receiver
+observation. Two fresh restores of the same catalogue ran at 12 public visits/s for 120 s.
+The second enabled the existing ordered Home view. The issuer started one additional Home
+at the boundary. Keep that action, the redirects, and every incorrect 200 in the
+[public ledger](models/owner_visits.csv). The correct totals were 934/1,440 and 941/1,441.
+Only 236 and 253 respectively met the diagnostic elapsed budgets, 100 ms for the first
+four pages and Text, 200 ms for Pagination. A late valid result remains valid.
+
+| Journey | Ordinary valid / offered | Valid p50 / p95 / p99 ms | Ordered valid / offered | Valid p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 0 / 240 | — | 0 / 241 | — |
+| Direct Subject | 240 / 240 | 12 / 27 / 325 | 240 / 240 | 10 / 28 / 95 |
+| Composed page | 238 / 240 | 196 / 299 / 1,158 | 240 / 240 | 168 / 239 / 1,084 |
+| Kind | 0 / 240 | — | 0 / 240 | — |
+| Text | 235 / 240 | 236 / 375 / 1,330 | 238 / 240 | 196 / 304 / 455 |
+| Pagination | 221 / 240 | 364 / 534 / 2,011 | 223 / 240 | 313 / 467 / 1,289 |
+
+The [listener](models/owner_routes.csv) reported preparation on every Home, including
+215 / 223 repair decisions, and 239 / 240 Kind actions, including 210 / 216 repairs.
+One ordinary Kind capture reported pending source work. All 481 Home actions returned
+200 without the page. All 480 Kind actions returned 503. Each arm had 184 page redirects.
+The [engine](models/owner_contexts.csv) peaked at 225 / 233 contexts and rejected no
+opens. The observed starts and closes need not balance at the end of the 30 s drain.
+The [listener](models/owner_resources.csv) used 0.646 / 0.587 cores and peaked at
+776 / 781 MiB. Other processes and publisher work are separate.
+
+The ordinary [receiver samples](models/owner_progress.csv) first show one native gap
+on an older Home generation. The gap disappears by the second sample. The successor
+still goes through a full preparation. Its sampled Semantic scan reached home 3,917
+after 50 s and its Account scan reached 3,737 after 100 s. At 120 s both arms had
+acknowledged zero homes for the new Home and the three Kind registrations. Around
+150 s Home had reached 4,041 / 4,084 of 4,096. Book, Person and Concept reached
+3,546 / 3,761 / 426 and 4,096 / 4,096 / 1,588. A settled older generation does
+not prove that the exact new query can attach. Prefer a verified, covering
+[population](unified-capacity.md#sharing-a-verified-population-across-name-orders) and
+price the extra retained contexts before increasing the number of readers.
+
 ### A fixed mix below the target
 
 The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,
@@ -413,6 +452,57 @@ ACK-to-visibility of 1,551 / 2,251 ms. At 60/s all three became visible within 2
 At 120/s two probe commands failed. One became visible after 3,992 / 1,216 ms. Every successful
 probe replayed exactly. Exclude these probes from scored throughput and charge their HTTP
 work to the [observed demand](unified-capacity.md#which-prices-survive-higher-traffic).
+
+### Combining initial Book page evidence
+
+A `mxjtbjmy-35a33b61` also compared the original Book birth with the
+[combined initial page](../../../services/kernel/src/semantic/initial-book-page-inputs.sql)
+from `fbd4ba80199e6`. Each arm restored the same dump, used a fresh server and publisher
+and matched the ordered Book reference before offering traffic. The 20 s offer used one
+listener, 40 connections, 32 normal permits, 400 issuer slots and the same 100 actors.
+The 24 Books have keywords and word count. The two other catalogue entries are Concepts.
+The authenticated writer uses the ordinary receipt and complete serializable transaction.
+Only the initial Book page path changes between the two versions. Each of the 4,800
+originals was issued. Each visit below is **on time / after cutoff / failed** followed
+by p50 / p95 / p99 ms on all successes, using the issuer's interpolated distribution.
+
+| Arm | Detail (900) | Search with continuation and Detail (180) | Unique durable Create (120) |
+| --- | --- | --- | --- |
+| Original | 899 / 1 / 0 · 37 / 149 / 198 | 61 / 1 / 118 · 812 / 1,191 / 1,299 | 102 / 0 / 18 · 142 / 1,534 / 1,794 |
+| Combined | 899 / 1 / 0 · 30 / 100 / 134 | 68 / 0 / 112 · 444 / 903 / 956 | 112 / 1 / 7 · 141 / 1,550 / 1,967 |
+| Combined, reverse | 899 / 1 / 0 · 29 / 118 / 177 | 66 / 1 / 113 · 380 / 1,059 / 1,145 | 110 / 1 / 9 · 119 / 1,479 / 1,851 |
+| Original, reverse | 899 / 1 / 0 · 52 / 139 / 190 | 64 / 2 / 114 · 738.5 / 1,042.5 / 1,118 | 93 / 1 / 26 · 327.5 / 1,587 / 1,918 |
+
+Keep the combination for this shape. It raised timely creates from 195 to 222 of 240
+and timely search visits from 125 to 134 of 360. Useful throughput moved from
+52.95 to 53.85/s at an offer of 60/s. Create p99 increased in the forward pair.
+The [route ledger](models/owner_routes.csv) records zero of 720 whole searches within
+100 ms. Of 720 first pages, 217 failed. Among 503 first successes, 105 second pages
+were unavailable and 135 required a restart. All 263 completed second pages reached
+the correct Detail. The [stage ledger](models/writer_stages.csv) uses nearest ranks for
+individual ordinals. The separate 200 ms first-page arrival budget improved from
+42 to 101 of 360. Failure at either cut remains a failed visit.
+
+The [cost ledger](models/writer_cost.csv) includes publication commands and their replays
+in 126 / 126 / 126 / 125 in-window HTTP Create starts. The [sampled resources](models/owner_resources.csv)
+charge the listener inside each offer and the cluster-wide WAL delta through inspection.
+The [pressure ledger](models/writer_pressure.csv) separates failed occupancy from successful
+leader cost. HTTP outcomes, retries and probes never add to issuer success.
+
+| Arm | 40001 / deadlocks | HTTP Create SQL calls / seconds | Held normal seconds / failed | Listener cores / peak MiB | WAL MiB | Peak positions, Subject / Discovery | Probe max ms, Subject / Discovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 375 / 0 | 15,478 / 62.488 | 68.337 / 32.436 | 1.022 / 707 | 110.09 | 26 / 19 | 2,066 / 3,672 |
+| Combined | 318 / 0 | 13,184 / 42.316 | 46.797 / 12.202 | 0.980 / 717 | 86.97 | 18 / 19 | 2,210 / 2,925 |
+| Combined, reverse | 307 / 0 | 12,913 / 42.979 | 47.310 / 16.340 | 0.992 / 704 | 105.58 | 25 / 29 | 2,502 / 3,667 |
+| Original, reverse | 574 / 0 | 21,128 / 83.735 | 92.256 / 48.022 | 1.115 / 757 | 72.42 | 21 / 18 | 1,385 / 2,448 |
+
+Three independent probe commands per arm produced 3 / 3 / 3 / 2 visible results.
+One reverse-original command failed. Every scored durable birth reached both final
+checkpoints and both physical projections. Both queues emptied by the last sample,
+1.48–4.99 s after cutoff, and one sampled receipt per arm replayed exactly. These
+short offers establish neither a sustained publication rate nor the 750/150/100 floor.
+Use [the next budget](unified-capacity.md#the-remaining-cost-of-a-successful-birth)
+to select the next single change.
 
 ### Placement rejection
 

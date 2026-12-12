@@ -350,6 +350,60 @@ recovery would need proof of a changed, non-null copy cut, unchanged observation
 parent, a single shared change allowance and a new disclosure proof. The current refusal
 code combines several failed checks and cannot establish those preconditions.
 
+### The remaining cost of a successful birth
+
+The [matched experiment](shared-subject-journeys.md#combining-initial-book-page-evidence)
+uses 60 originals/s for 20 s. Apply [the same single-A screen](models/offer_screen.py) to
+[the four arms](models/writer_pressure.csv), with 25.6 of 32 permits available after reserve.
+It counts 0.9 Detail, 0.3 Search page and 0.1 Create service demands for each complete mixed
+original. A successful Search includes a second page and the selected Detail. The screen
+excludes failed work and probes as separate arrivals. Its prices include any retries paid
+inside a successful leader. They do not transfer across traffic levels without evidence.
+
+| Arm | Observed occupied permits | Failed occupancy | Successful HTTP Create ms | Full-mix ms | Conditional originals/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 9.710 | 2.586 | 332.419 | 178.397 | 143.50 |
+| Combined | 6.981 | 1.411 | 290.717 | 129.103 | 198.29 |
+| Combined, reverse | 7.390 | 1.714 | 264.699 | 137.658 | 185.97 |
+| Original, reverse | 11.117 | 3.408 | 451.367 | 191.625 | 133.59 |
+
+Even the cheaper combined arm would spend 26.47 permits on 100 successful Create
+leaders/s alone. The 1,050/s planning offer permits 24.38 ms across all lanes per original.
+The combinations require 81.1% and 82.3% less work to fit that screen. Observed mean
+occupancy at 60/s was low and normal admission p95 for Create was at most 0.020 ms.
+A larger pool cannot explain why the original offer already missed so many writes.
+Do not multiply the conditional rates by process count.
+
+**Choose the next writer experiment by native work.** PostgreSQL returned 375 / 318 /
+307 / 574 serialization failures inside the in-window HTTP starts. The opening six
+seconds account for 256 / 226 / 222 / 249. The reverse original still has 325 later.
+Each failed statement locates the reported error, which can be far from the dependency
+causing it. The [listener costs](models/writer_cost.csv) retain the counted rollbacks,
+command retry counters, other SQL errors and discarded occupancy separately. In the reverse
+original 574 statements returned 40001 and the command counters recorded 572 retries.
+Do not use either as an original-request denominator.
+
+A new Book and its first revision each receive a resource role. In the original
+[Access function](../../../services/kernel/db/access/schema.sql), a fresh frontier is
+inserted at zero and immediately updated to one to obtain its processed time. Insert
+one and return the time on the fresh path. Preserve the strict increment when an
+insert yields nothing. The install singleton, advancing an older grant, future
+boundaries, current inverse, locks, withdrawal, replay and the serializable command
+remain observable obligations. Attribute **zero** direct client submissions to this
+change. At fixed attempts, 446 / 410 / 384 / 625 grant stages reached identity birth.
+If both resources were new, removing two internal updates at each such stage would
+avoid 892 / 820 / 768 / 1,250 updates, plus any saved work on earlier exits.
+
+Only 19 / 318 and 12 / 307 combined failures surfaced on grant initialization.
+Even removing all of those requires another 45 / 50 fewer errors elsewhere to achieve
+a 20% decrease per arm. An index-page predicate can overlap across homes. Multiple
+holders in one-second samples cannot identify a causal edge. Compare fresh restores
+with combined page evidence held constant and reverse the order. Look for a decrease
+in rollback work and more timely originals without displacing Search, Detail or either
+publisher. Discard a gain limited to moving the error site or reducing client probes.
+Keep PostgreSQL's [complete transaction retry](https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html)
+and charge every failed attempt.
+
 ### Sharing a verified population across name orders
 
 A visitor can discover a Character, a work or a community without waiting for a new index
@@ -477,3 +531,13 @@ The [process steps](models/process_stages.csv) omit restart attribution where th
 diagnostics were unavailable. Use [public_visits.py](models/public_visits.py) for the separate
 six-route ledger. It requires the scheduled duration, a complete 12/s trace and every measured
 outcome. Keep observations with missing evidence out of calibration and in the failure record.
+
+For the [combined trial](shared-subject-journeys.md#combining-initial-book-page-evidence), pass
+the four ordered writer directories to [writer_cost.py](models/writer_cost.py) and use
+the [service ledger](models/writer_demand.csv) for reconciliation. Run the screen with
+`writer_pressure.csv --reference writerA`. Pass public and writer directories to
+[offer_routes.py](models/offer_routes.py) with and without `--resources`. The public
+cutoff is the measured end of the issuer, including redirects. Book starts use the
+fixed offer cutoff. [population_progress.py](models/population_progress.py) reads the two
+public directories and reports sampled progress without registration IDs. Use `--engine`
+for independent node counts and listener open/close events.
