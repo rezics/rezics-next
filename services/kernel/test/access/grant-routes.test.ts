@@ -1,20 +1,14 @@
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
+import { registrationHost, type RegisteredPerson } from './support/registration-host.ts';
 import { accessActionCatalogue, createAccess } from '../../src/access/index.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
-import { readAssignment } from '../../src/access/delegation-commands.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId } from '../../src/route/route.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -76,21 +70,13 @@ test('the actual grant HTTP route requires a bearer actor', async () => {
 // Product proof: actual registration workflows, Auth issuance/JWKS and the
 // mounted catalogue supply every capability. No fixture action map or grant SQL.
 
-const issuer = 'https://grant-routes.auth.test';
-const audience = 'https://grant-routes.api.test';
-const password = 'native grant routes registration password';
-const routeKey = new Uint8Array(32).fill(71);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) };
+const registration = registrationHost('grant-routes', 71, { domain: 'grant' });
+const { routeKey, tokens, issue, person, delegatedBearer } = registration;
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
 let access: ReturnType<typeof createAccess>;
 let grants: ReturnType<typeof createGrantCommands>;
 let kernel: ReturnType<typeof createKernel>;
-let signingKey: Awaited<ReturnType<typeof exportJWK>> & { kid: string };
-let root: { accountId: string; bearer: string };
+let root: RegisteredPerson;
 let grantor: typeof root;
 let recipient: typeof root;
 let scopes: string[];
@@ -98,33 +84,6 @@ let now = Date.now();
 let fixedKernelTime = false;
 let spends = 0;
 
-async function issue(email: string, scope = scopes, requestedBy?: string) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'grant-routes-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: JSON.stringify(requestedBy === undefined ? {} : { requested_by: requestedBy }),
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-async function person(name: string) {
-  const result = await host.workflows.register({ key: name, handle: name, email: `${name}@grant.test`, password });
-  return { accountId: result.accountId, bearer: await issue(`${name}@grant.test`) };
-}
 async function call(
   bearer: string,
   path: string,
@@ -186,12 +145,7 @@ beforeAll(async () => {
       scopes = [...accessActionCatalogue(config.actions).keys()].filter((scope) => scope !== 'media:complete');
       return createAccess({
         ...config,
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-        },
+        auth: registration.auth,
       });
     },
     onAccessReady: (resolved) => {
@@ -207,56 +161,14 @@ beforeAll(async () => {
   // media:complete is reserved to the confidential website client. The same
   // installed internal catalogue supplies Access and Auth's registered scopes.
 
-  authDatabase = await cloneAuthDatabase('grant_routes');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'grant-routes',
-  };
   grants = createGrantCommands({ pool: db.pool, access, managementAction: 'access:grant' });
-  // Compose the existing native human registration ports directly. The full
-  // account binding also requires unmounted operator-management routes, which
-  // belong to a separate module. No action is added to the mounted catalogue.
-  const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool: db.pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'grant-routes-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: {
-      ...createAuthBindings({
-        pool: db.pool,
-        ...registration,
-        verifyPendingIdentity: registration.verifyNativePendingIdentity,
-      }),
-      readAssignment: (reference, actorId) => readAssignment(db.pool, reference, actorId),
-    },
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(73),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'grant-routes-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'grant-routes-client', firstParty: true, scopes });
-  await host.start();
+  await registration.start(db.pool, scopes);
   root = await person('grant_root');
   grantor = await person('grant_grantor');
   recipient = await person('grant_recipient');
 }, 60000);
 afterAll(async () => {
-  await closeDatabaseResources(
-    () => (host ? host.stop() : authPool?.end()),
-    () => authDatabase?.close(),
-    () => db?.close(),
-  );
+  await closeDatabaseResources(registration.close, () => db?.close());
 });
 afterEach(() => {
   fixedKernelTime = false;
@@ -294,17 +206,7 @@ test('actor grant, client scope, principal grant and every delegated action inde
   const limited = await issue('grant_root@grant.test', ['access:grant']);
   // Auth verifies the actual assignment before issuing the delegated bearer. The
   // principal's missing resource grants remain an independent permission ceiling.
-  const requestId = newId(routeOf(recipient.accountId)!);
-  await db.admin.query(
-    `INSERT INTO access.principal_assignment(route,principal_id,creator_principal_id,request_id,assigned_actor_id,valid,transaction_id)
-    VALUES($1,$2,$2,$3,$4,'(,)',$5)`,
-    [routeOf(recipient.accountId), recipient.accountId, requestId, root.accountId, Bun.randomUUIDv7()],
-  );
-  const delegated = await issue(
-    'grant_root@grant.test',
-    scopes,
-    `urn:rezics:request:${recipient.accountId}:${requestId}`,
-  );
+  const delegated = await delegatedBearer(root, recipient.accountId);
   for (const [bearer, body] of [
     [recipient.bearer, inputFor(root.accountId)],
     [limited, inputFor(root.accountId)],
