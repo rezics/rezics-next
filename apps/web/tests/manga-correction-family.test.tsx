@@ -3,7 +3,7 @@ import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
-import { useCurrentReadingVisible } from '../src/features/catalogue/editor-lifetime';
+import { catalogueEditor, useCurrentReadingVisible } from '../src/features/catalogue/editor-lifetime';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MangaCorrectionPorts } from '../src/features/catalogue/manga-profile-corrections';
 import type { FactCommand } from '../src/features/catalogue/subject-facts';
@@ -117,10 +117,28 @@ function NativePort({ name }: { name: string }) {
 }
 function button(scope: ParentNode, name: string) {
   const control = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
-    (node) => node.textContent?.trim() === name,
+    (node) => !node.closest('[hidden]') && node.textContent?.trim() === name,
   );
   expect(control).toBeDefined();
   return control!;
+}
+// Only queued work calls the captured React listener. Live controls use DOM activation.
+function queuedClick(node: HTMLButtonElement) {
+  const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
+  const listener = Reflect.get(node, key).onClick;
+  return () => {
+    const nativeEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    return listener({
+      type: 'click',
+      target: node,
+      currentTarget: node,
+      nativeEvent,
+      button: nativeEvent.button,
+      detail: nativeEvent.detail,
+      preventDefault: () => nativeEvent.preventDefault(),
+      stopPropagation: () => nativeEvent.stopPropagation(),
+    });
+  };
 }
 function heading(scope: ParentNode, level: number, name: string) {
   const node = [...scope.querySelectorAll<HTMLHeadingElement>(`h${level}`)].find((node) => node.textContent === name);
@@ -145,7 +163,9 @@ function deferred<T>() {
 
 test('Complete Manga correction groups and deliberate submission family retains whole mounted evidence, actions, bounds and retirement', async () => {
   await mounted(async (ui) => {
-    const { MangaCorrections } = await import('../src/features/catalogue/manga-profile-corrections');
+    const MangaCorrections = catalogueEditor(
+      (await import('../src/features/catalogue/manga-profile-corrections')).MangaCorrections,
+    );
     const { MangaProfileEditor } = await import('../src/features/catalogue/manga-profile-view');
     const { mangaFixture, mangaVolumeId, mangaCreatorId, mangaVolumeCitation } =
       await import('../src/kernel/fake/catalogue-manga-profile');
@@ -157,6 +177,10 @@ test('Complete Manga correction groups and deliberate submission family retains 
     const fixture = mangaFixture();
     const read = await readMangaProfile(fixture.client, mangaVolumeId);
     if (!read.ok || !read.public) throw new Error('Expected current Manga volume');
+    read.actions = {
+      subject: { state: 'available', actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+      context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+    };
     const label = 'Attribution intégrale — ' + 'BibliographieSansAbréviation'.repeat(16);
     const credit = 'Mika Sora — ' + 'CompleteReleasedCreatorName'.repeat(16);
     const qualifier = 'Nom imprimé intégral — ' + 'SignatureOriginale'.repeat(16);
@@ -283,9 +307,13 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect([...fallback.querySelectorAll('dt')].map((node) => node.textContent?.trim().replace(/:$/, ''))).toEqual([
         'position',
         pickText(read.release.properties['wdt:P1932']!.labels, 'en').text,
-        'URL',
-        'name',
       ]);
+      const references = fallback.querySelectorAll('ol ol > li');
+      expect(references).toHaveLength(1);
+      expect(references[0]!.querySelector('p')?.textContent).toBe(`${m.correction_references()} 1`);
+      const parts = [...references[0]!.querySelectorAll('ul > li')];
+      expect(parts.map((part) => part.querySelector('span')?.textContent?.trim())).toEqual(['URL:', 'name:']);
+      expect(parts.map((part) => part.querySelector('code')?.textContent)).toEqual(['schema:url', 'schema:name']);
       expect([...fallback.querySelectorAll<HTMLAnchorElement>('a')].map((node) => node.getAttribute('href'))).toEqual([
         expect.stringContaining(mangaCreatorId),
         citation,
@@ -297,6 +325,8 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(membership.textContent).toContain(m.subject_value_unknown());
       expect(membership.textContent).toContain(m.subject_value_none());
       const genre = field(mount, pickText(read.release.properties['schema:genre']!.labels, 'en').text);
+      expect(genre.getAttribute('data-classification-property')).toBe('schema:genre');
+      expect(genre.textContent).toContain(m.classification_absence());
       expect(button(genre, m.facts_edit_field()).disabled).toBe(false);
       expect(genre.textContent).not.toContain(m.manga_classification_help());
       const count = heading(mount, 2, m.facts_selection({ count: 0, limit: factLimit }));
@@ -331,7 +361,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
     expect(selectValue(pages.querySelector(`[data-slot="select-trigger"][aria-label="${m.correction_unit()}"]`))).toBe(
       '1',
     );
-    expect(amount(pages, m.correction_value()).value).toBe(mangaVolumeCitation);
+    expect(amount(pages, m.correction_url()).value).toBe(mangaVolumeCitation);
     expect(pages.textContent).toContain(m.facts_unchanged());
     expect(button(first, m.facts_submit()).disabled).toBe(true);
     expect(otherPages.querySelector('input')).toBeNull();
@@ -339,17 +369,20 @@ test('Complete Manga correction groups and deliberate submission family retains 
     expect(button(first, m.facts_submit()).disabled).toBe(true);
     await ui.input(amount(pages, m.correction_amount()), '+196');
     heading(first, 2, m.facts_selection({ count: 1, limit: factLimit }));
-    const include = pages.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    const includeLabel = [...pages.querySelectorAll<HTMLLabelElement>('label')].find(
-      (node) => node.htmlFor === include.id,
-    )!;
-    expect(includeLabel).toBeDefined();
+    const inclusion = (scope: Element) => {
+      const label = [...scope.querySelectorAll('label')].find((node) => node.textContent === m.facts_include())!;
+      expect(label.htmlFor).toBeTruthy();
+      const control = scope.querySelector(`[id="${label.htmlFor}"]`);
+      expect(control?.matches('input[type="checkbox"], [role="checkbox"]')).toBe(true);
+      return label;
+    };
+    const includeLabel = inclusion(pages);
     await ui.click(includeLabel);
     heading(first, 2, m.facts_selection({ count: 0, limit: factLimit }));
     expect(button(first, m.facts_submit()).disabled).toBe(true);
     await ui.click(includeLabel);
     await ui.click(button(otherPages, m.facts_edit_field()));
-    expect(otherPages.querySelector<HTMLInputElement>('input[type="checkbox"]')!.id).not.toBe(include.id);
+    expect(inclusion(otherPages).htmlFor).not.toBe(includeLabel.htmlFor);
     expect(amount(otherPages, m.correction_amount()).value).toBe('+192');
     expect(button(second, m.facts_submit()).disabled).toBe(true);
     expect(commands).toEqual([]);
@@ -448,7 +481,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
       heading(ui.host, 2, m.facts_selection({ count: 1, limit: factLimit }));
       const original = structuredClone(attempts[0]!);
       if (scenario === 'uncertain') {
-        expect(amount(region, m.correction_amount()).disabled).toBe(true);
+        expect(amount(region, m.correction_amount()).closest('fieldset[disabled]')).not.toBeNull();
         expect(region.querySelector('a[href*="candidate="]')).toBeNull();
         await ui.click(button(ui.host, m.facts_submit()));
         expect(attempts).toHaveLength(2);
@@ -459,7 +492,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
         expect(writes[1]).toEqual(writes[0]);
         expect(region.textContent).toContain(m.correction_proposed());
       } else {
-        expect(amount(region, m.correction_amount()).disabled).toBe(false);
+        expect(amount(region, m.correction_amount()).closest('fieldset[disabled]')).toBeNull();
         await ui.input(amount(region, m.correction_amount()), '+200');
         failed.setScenario('ready');
         await ui.click(button(ui.host, m.facts_review()));
@@ -468,6 +501,8 @@ test('Complete Manga correction groups and deliberate submission family retains 
         expect(attempts[1]!.statement.value).toEqual({ type: 'value', content: { amount: '+200', unit: '1' } });
         expect(region.textContent).toContain(m.correction_proposed());
       }
+      expect(region.querySelector('a[href*="candidate="]')).toBeNull();
+      expect(region.textContent).toContain(m.candidate_actions_unavailable());
       expect(failed.calls.filter((call) => call.method === 'GET')).toHaveLength(3);
       expect(current.public).toEqual(baseline);
     }
@@ -516,7 +551,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
     expect(submit.disabled).toBe(true);
     expect(submit.textContent).toBe(m.correction_saving());
     expect(button(ui.host, m.correction_reload()).disabled).toBe(true);
-    expect(amount(partialPages, m.correction_amount()).disabled).toBe(true);
+    expect(amount(partialPages, m.correction_amount()).closest('fieldset[disabled]')).not.toBeNull();
     await ui.click(submit);
     expect(partialCommands).toHaveLength(2);
     const success = await partial.propose(
@@ -570,7 +605,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
     const empty = mangaFixture('empty');
     await ui.render(
       <MangaCorrections
-        read={{ ok: true, release: empty.release, public: empty.reads.get(mangaVolumeId)! }}
+        read={{ ...read, release: empty.release, public: empty.reads.get(mangaVolumeId)! }}
         locale="en"
         disabled={false}
         ports={ports}
@@ -638,12 +673,11 @@ test('Complete Manga correction groups and deliberate submission family retains 
     await act(async () => held.resolve({ ok: false, reason: 'unavailable' }));
     await ui.until(() => !!ui.host.querySelector('[role="alert"]'));
     const retiredReload = button(ui.host, m.correction_reload());
-    const reactKey = Object.keys(retiredReload).find((key) => key.startsWith('__reactProps$'))!;
-    const queued = (Reflect.get(retiredReload, reactKey) as { onClick: (event: unknown) => unknown }).onClick;
+    const queued = queuedClick(retiredReload);
     await ui.render(<p>Replacement workspace</p>);
     const count = loads;
     await act(async () => {
-      void queued({ currentTarget: retiredReload, preventDefault() {} });
+      void queued();
     });
     expect(loads).toBe(count);
     expect(ui.host.textContent).toBe('Replacement workspace');
@@ -660,11 +694,6 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
     const { relationFixture } = await import('../src/kernel/fake/catalogue-relations');
     const { authoredFixture } = await import('../src/kernel/fake/authored-field');
     const { m } = await import('../src/paraglide/messages.js');
-    const callback = (node: Element, name: string) =>
-      Reflect.get(
-        node,
-        Object.keys(node).find((key) => key.startsWith('__reactProps$'))!,
-      )[name];
     for (const refusal of ['concealed', 'throw'] as const) {
       const manga = mangaFixture();
       const { readMangaProfile } = await import('../src/features/catalogue/manga-profile');
@@ -743,22 +772,26 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
           await ui.client.refetchQueries({ queryKey: ['manga-profile', mangaVolumeId, 'en'] });
         });
       await ui.render(page());
-      await ui.until(() => !!ui.host.querySelector('form'));
-      const pages = field(ui.host, 'number of pages');
-      await ui.click(button(pages, m.facts_edit_field()));
-      await ui.input(amount(pages, m.correction_amount()), '+196');
+      const authoredForm = () => ui.host.querySelector('[contenteditable]')?.closest('form');
+      await ui.until(() => !!authoredForm());
+      const publication = heading(ui.host, 2, m.manga_publication()).closest('section')!;
+      const pages = () => field(publication, 'number of pages');
+      const edit = button(pages(), m.facts_edit_field());
+      expect(edit.disabled).toBe(false);
+      await ui.click(edit);
+      await ui.input(amount(pages(), m.correction_amount()), '+196');
       await ui.click(button(ui.host, m.facts_review()));
       const scalarSubmit = button(ui.host, m.facts_submit());
-      const staleScalarSubmit = callback(scalarSubmit, 'onClick');
+      const staleScalarSubmit = queuedClick(scalarSubmit);
       await ui.click(scalarSubmit);
       const relations = ui.host.querySelector(`[aria-label="${m.relation_title()}"]`)!;
       await ui.click(button(relations, m.relation_propose()));
       const confirmationSelector = `[role="group"][aria-label="${m.candidate_confirm_title({ action: m.relation_propose() })}"]`;
       const confirmation = relations.querySelector(confirmationSelector)!;
       const relationSubmit = button(confirmation, m.relation_propose());
-      const staleRelationSubmit = callback(relationSubmit, 'onClick');
+      const staleRelationSubmit = queuedClick(relationSubmit);
       await ui.click(relationSubmit);
-      const form = ui.host.querySelector('form')!;
+      const form = authoredForm()!;
       const input = (name: string) =>
         form.querySelector<HTMLInputElement>(
           `[id="${[...form.querySelectorAll('label')].find((label) => label.textContent === name)!.htmlFor}"]`,
@@ -774,20 +807,26 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
       await ui.input(input(m.authored_licence()), 'CC-BY-4.0');
       await ui.input(input(m.authored_citation()), 'https://example.org/private-notes');
       await ui.click(form.querySelector('[role="checkbox"]')!);
-      const staleAuthoredSubmit = callback(form, 'onSubmit');
-      await ui.click(button(form, m.correction_submit()));
+      await ui.click(button(form, m.authored_preview_draft()));
+      await ui.click(button(ui.host, m.authored_continue_review()));
+      const authoredSubmit = button(ui.host, m.authored_submit_contribution());
+      const staleAuthoredSubmit = queuedClick(authoredSubmit);
+      await ui.click(authoredSubmit);
       expect(authoredPropose).toHaveBeenCalledTimes(1);
-      const original = structuredClone([
-        propose.mock.calls[0]![0],
-        relationPropose.mock.calls[0]![0],
-        authoredPropose.mock.calls[0]![0],
-      ]);
+      const original = structuredClone({
+        scalar: propose.mock.calls[0]![0],
+        relation: relationPropose.mock.calls[0]![0],
+        authored: authoredPropose.mock.calls[0]![0],
+      });
       fail = true;
       await refresh();
+      await ui.until(() => !!ui.host.querySelector('[aria-busy="false"] [role="alert"]') && !authoredForm());
       expect(ui.host.querySelector('header, a, input, form, [contenteditable]')).toBeNull();
       expect(ui.host.innerHTML).not.toContain('Aoi Yuki');
       expect(ui.host.innerHTML).not.toContain('An aviator');
-      await act(async () => late.resolve({ ok: true, candidate: 'retired-candidate', revision: 2 }));
+      await act(async () =>
+        late.resolve({ ok: true, kind: 'proposed-awaiting-review', candidate: 'retired-candidate', revision: 2 }),
+      );
       fail = false;
       next = structuredClone(current);
       next.public!.subject.id = '00000000-0000-4000-8000-00000000d999';
@@ -799,18 +838,23 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
       expect(ui.host.querySelector('header, a, input, form')).toBeNull();
       next = current;
       await refresh();
-      await ui.until(() => !!ui.host.querySelector('form'));
-      expect(relationRead.mock.calls).toEqual([[relation.slot, undefined, undefined]]);
-      expect(authoredRead.mock.calls).toEqual([
-        [authoredInitial.ok ? authoredInitial.property : '', authoredInitial.ok ? authoredInitial.session : undefined],
+      await ui.until(() => !!authoredForm());
+      // Both native editors re-read before proposal and again on matching recovery.
+      const relationAddress = { ...relation.slot, context: relation.publicRead.subject.context };
+      expect(relationRead.mock.calls).toEqual([
+        [relationAddress, undefined, undefined],
+        [relationAddress, undefined, undefined],
       ]);
+      if (!authoredInitial.ok) throw new Error('Expected current authored reading');
+      const authoredAddress = [authoredInitial.property, authoredInitial.session];
+      expect(authoredRead.mock.calls).toEqual([authoredAddress, authoredAddress]);
       expect(ui.host.innerHTML).not.toContain('retired-candidate');
       expect(ui.host.querySelector('[contenteditable]')!.textContent).toContain('Private original Manga prose.');
       expect(amount(field(ui.host, 'number of pages'), m.correction_amount()).value).toBe('+196');
       await act(async () => {
         staleScalarSubmit();
         await staleRelationSubmit();
-        await staleAuthoredSubmit({ preventDefault() {} });
+        await staleAuthoredSubmit();
       });
       expect([propose.mock.calls.length, relationPropose.mock.calls.length, authoredPropose.mock.calls.length]).toEqual(
         [1, 1, 1],
@@ -818,12 +862,12 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
       await ui.click(button(ui.host, m.facts_submit()));
       await ui.click(button(ui.host.querySelector(confirmationSelector)!, m.relation_propose()));
       await ui.click(button(ui.host, m.correction_retry()));
-      expect([propose.mock.calls[1]![0], relationPropose.mock.calls[1]![0], authoredPropose.mock.calls[1]![0]]).toEqual(
-        original,
-      );
+      expect(propose.mock.calls[1]![0]).toEqual(original.scalar);
+      expect(relationPropose.mock.calls[1]![0]).toEqual({ ...original.relation, retry: true });
+      expect(authoredPropose.mock.calls[1]![0]).toEqual(original.authored);
       csrfToken = 'replacement-session';
       await ui.update(page());
-      await ui.until(() => !!ui.host.querySelector('form'));
+      await ui.until(() => !!authoredForm());
       expect(ui.host.querySelector('[contenteditable]')!.textContent).not.toContain('Private original Manga prose.');
       expect(ui.host.textContent).not.toContain(m.facts_selection({ count: 1, limit: 12 }));
     }
@@ -844,11 +888,6 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
     const ready = await readMangaProfile(fixture.client, mangaVolumeId);
     const outside = document.createElement('button');
     document.body.append(outside);
-    const callback = (node: Element) =>
-      Reflect.get(
-        node,
-        Object.keys(node).find((key) => key.startsWith('__reactProps$'))!,
-      ).onClick;
     for (const outcome of ['ready', 'concealed', 'wrong-subject', 'address', 'reader'] as const) {
       let held = deferred<typeof ready>();
       let session = 'unavailable';
@@ -872,25 +911,26 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
       await ui.render(page());
       await ui.until(() => load.mock.calls.length === 1 && !!ui.host.querySelector('form'));
       const sibling = ui.host.querySelector('form')!;
-      const draft = sibling.querySelector<HTMLInputElement>('input')!;
+      const draft = sibling.querySelector<HTMLInputElement>('input[id$="-label-0"]')!;
       await ui.input(draft, 'Private sibling draft');
       expect(document.activeElement).toBe(outside);
       await act(async () => {
         if (outcome === 'ready') held.reject(new Error('Initial Manga read failed'));
         else held.resolve({ ok: false, reason: 'unavailable' });
       });
-      await ui.until(() => !!ui.host.querySelectorAll('article')[1]!.querySelector('[role="alert"]'));
-      const target = ui.host.querySelectorAll('article')[1]!;
-      const reload = button(target, m.correction_reload());
-      const oldReload = callback(reload);
+      const reading = () => ui.host.querySelector<HTMLElement>(`[aria-label="${m.manga_edit()}"][aria-busy]`)!;
+      await ui.until(() => !!reading()?.querySelector('[role="alert"]'));
+      const target = reading().closest('article')!;
+      const reload = button(reading(), m.correction_reload());
+      const oldReload = queuedClick(reload);
       await ui.click(button(target, m.erasure_retry_session()));
       expect(load).toHaveBeenCalledTimes(1);
       expect(document.activeElement).toBe(outside);
       session = 'signed-in';
       await ui.update(page());
       held = deferred<typeof ready>();
-      const retry = button(target, m.correction_reload());
-      const queued = callback(retry);
+      const retry = button(reading(), m.correction_reload());
+      const queued = queuedClick(retry);
       retry.focus();
       await act(async () => user.keyboard('{Enter}'));
       await act(async () => {
@@ -901,7 +941,7 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
       expect(retry.disabled).toBe(true);
       expect(target.querySelector('[aria-busy="true"]')).not.toBeNull();
       expect(target.querySelector('[role="status"]')!.textContent).toContain(m.candidate_loading());
-      expect(document.activeElement).not.toBe(target.querySelector('[tabindex="-1"]'));
+      expect(document.activeElement).not.toBe(reading());
       const retired = outcome === 'address' || outcome === 'reader';
       if (retired) {
         await ui.update(page(outcome === 'address' ? mangaSeriesId : mangaVolumeId, 'replacement'));
@@ -914,7 +954,7 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
       await ui.until(() => retired || !target.querySelector('[aria-busy="true"]'));
       if (retired) expect(document.activeElement).toBe(outside);
       else {
-        expect(document.activeElement).toBe(target.querySelector('[tabindex="-1"]'));
+        expect(document.activeElement).toBe(reading());
         expect(!!target.querySelector('header')).toBe(outcome === 'ready');
         expect(!!target.querySelector('[role="alert"]')).toBe(outcome !== 'ready');
       }
@@ -932,16 +972,13 @@ test('initial Manga recovery is single-flight, focuses its matching result, and 
 
 test('Manga withdrawn correction recovery preserves siblings, captured discard and exact uncertain commands', async () => {
   await mounted(async (ui) => {
-    const { MangaCorrections } = await import('../src/features/catalogue/manga-profile-corrections');
+    const MangaCorrections = catalogueEditor(
+      (await import('../src/features/catalogue/manga-profile-corrections')).MangaCorrections,
+    );
     const { mangaFixture, mangaVolumeId } = await import('../src/kernel/fake/catalogue-manga-profile');
     const { readMangaProfile } = await import('../src/features/catalogue/manga-profile');
     const { m } = await import('../src/paraglide/messages.js');
     const property = 'schema:numberOfPages';
-    const callback = (node: Element) =>
-      Reflect.get(
-        node,
-        Object.keys(node).find((key) => key.startsWith('__reactProps$'))!,
-      ).onClick as () => void;
     for (const state of ['unsent', 'uncertain', 'pending', 'confirmed'] as const) {
       const read = await readMangaProfile(mangaFixture().client, mangaVolumeId);
       if (!read.ok || !read.public) throw new Error('Expected current Manga volume');
@@ -958,7 +995,7 @@ test('Manga withdrawn correction recovery preserves siblings, captured discard a
             commands.push(command);
             if (state === 'pending' && commands.length === 1) return late.promise;
             return state === 'confirmed'
-              ? { ok: true, candidate: 'confirmed', revision: 2 }
+              ? { ok: true, kind: 'proposed-awaiting-review', candidate: 'confirmed', revision: 2 }
               : { ok: false, reason: commands.length === 1 ? 'uncertain' : 'invalid' };
           },
         },
@@ -995,7 +1032,7 @@ test('Manga withdrawn correction recovery preserves siblings, captured discard a
         await ui.click(button(recovery(), m.candidate_cancel()));
         const original = recovery().querySelector('pre')!.textContent;
         await ui.click(button(recovery(), remove));
-        const retiredConfirm = callback(button(recovery(), remove));
+        const retiredConfirm = queuedClick(button(recovery(), remove));
         await ui.update(page());
         expect(amount(field(ui.host, 'number of pages'), m.correction_amount()).value).toBe('+241');
         await ui.update(page(withdrawn));
@@ -1008,7 +1045,9 @@ test('Manga withdrawn correction recovery preserves siblings, captured discard a
       } else {
         expect(button(recovery(), remove).disabled).toBe(true);
         if (state === 'pending') {
-          await act(async () => late.resolve({ ok: true, candidate: 'retired-success', revision: 2 }));
+          await act(async () =>
+            late.resolve({ ok: true, kind: 'proposed-awaiting-review', candidate: 'retired-success', revision: 2 }),
+          );
           expect(ui.host.textContent).not.toContain(m.correction_proposed());
         }
         if (state === 'confirmed') {
