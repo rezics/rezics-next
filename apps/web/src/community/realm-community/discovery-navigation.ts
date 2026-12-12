@@ -69,9 +69,13 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
       const document = link.ownerDocument;
       const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-        if (toLocation.publicHref !== href || intent.entry) return dispose();
-        if (transfer && toLocation.state.__TSR_key) {
-          intent.entry = toLocation.state.__TSR_key;
+        if (toLocation.publicHref !== href) return dispose();
+        const entry = toLocation.state.__TSR_key;
+        // Realm readback can invalidate the route while its tag query is pending.
+        // Only a refresh of that same history entry belongs to this activation.
+        if (intent.entry && intent.entry !== entry) return dispose();
+        if (transfer && entry && !intent.entry) {
+          intent.entry = entry;
           tagArrivals.set(router, intent);
           pending.current = null;
         }

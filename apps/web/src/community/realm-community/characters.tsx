@@ -82,7 +82,7 @@ export function RealmCharacters({
   const ready = Boolean(characters.continuation || characters.failure);
   return (
     <div className="@container/discovery min-w-0">
-      <div className="grid min-w-0 items-start gap-x-10 gap-y-4 @3xl/discovery:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
+      <div className="grid min-w-0 items-start gap-x-10 sm:gap-y-4 @3xl/discovery:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
         <RealmShelfSection
           node="characters"
           title={title}
@@ -104,7 +104,7 @@ export function RealmCharacters({
             {characters.category && !characters.failure ? <Follow targetId={characters.category.id} /> : null}
           </div>
           {characters.items.length ? (
-            <ul role="list" aria-label={title} className="min-w-0 space-y-1">
+            <ul role="list" aria-label={title} className="min-w-0 sm:space-y-1">
               {characters.items.map((subject) => (
                 <CharacterRow
                   key={subject.id}
