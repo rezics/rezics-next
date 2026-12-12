@@ -33,9 +33,6 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
   return (
     <section aria-label={m.subject_choice_differences({}, { locale })} className="min-w-0 space-y-4">
       <h3 className="text-lg font-semibold">{m.subject_choice_differences({}, { locale })}</h3>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_differences_meaning({}, { locale })}
-      </p>
       <div className="space-y-2">
         <label htmlFor={filterId} className="flex cursor-pointer items-center gap-3 text-sm font-medium">
           <Checkbox id={filterId} checked={showMatches} onCheckedChange={(checked) => setShowMatches(checked)} />
@@ -169,7 +166,6 @@ function ComparisonOperand({
           {offer.title}
         </h3>
         <OfferObservedRevision offer={offer} locale={locale} />
-        <p className="max-w-prose text-sm text-muted-foreground">{m.subject_choice_seller_title({}, { locale })}</p>
         <Button
           type="button"
           variant="outline"
@@ -190,9 +186,6 @@ function ComparisonOperand({
         >
           {m.subject_choice_return({}, { locale })}
         </Button>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_review_meaning({}, { locale })}
-        </p>
         <OfferReviewLink offer={offer} href={destination(offer)} locale={locale} current={reading.current} />
       </footer>
     </article>
@@ -234,7 +227,6 @@ export function SubjectOfferComparison({
         >
           {m.subject_choice_compare_heading({}, { locale })}
         </h2>
-        <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_compare_intro({}, { locale })}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={reading.close}>
             {m.subject_choice_edit({}, { locale })}
@@ -246,7 +238,7 @@ export function SubjectOfferComparison({
       </header>
       <SuppliedDifferences first={first.offer} second={second.offer} locale={locale} />
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_column_order({}, { locale })}
+        {m.subject_choice_review_meaning({}, { locale })}
       </p>
       <div className="grid min-w-0 items-start gap-6 @min-[44rem]/comparison:grid-cols-2">
         <ComparisonOperand
@@ -266,9 +258,6 @@ export function SubjectOfferComparison({
           destination={destination}
         />
       </div>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_current_page({}, { locale })}
-      </p>
     </section>
   );
 }

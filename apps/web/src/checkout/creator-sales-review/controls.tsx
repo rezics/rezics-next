@@ -175,41 +175,6 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
               </p>
             </Field>
           </div>
-          {filtered && (
-            <div className="min-w-0 space-y-3 border-t pt-4">
-              {!(criteria.work || criteria.offer) && (
-                <h3 className="text-sm font-medium">{m.creator_review_active_filters()}</h3>
-              )}
-              <dl className="min-w-0 space-y-3 text-sm">
-                {criteria.text.trim() && (
-                  <div className="min-w-0 space-y-1">
-                    <dt className="text-muted-foreground">{m.creator_review_search()}</dt>
-                    <dd className="select-text whitespace-pre-wrap [overflow-wrap:anywhere]">{criteria.text}</dd>
-                  </div>
-                )}
-                {criteria.work && (
-                  <div className="min-w-0 space-y-1">
-                    <dt className="text-muted-foreground">{m.creator_sale_work_reference()}</dt>
-                    <dd className="select-text font-mono [overflow-wrap:anywhere]">{criteria.work}</dd>
-                  </div>
-                )}
-                {criteria.offer && (
-                  <div className="min-w-0 space-y-1">
-                    <dt className="text-muted-foreground">{m.creator_sale_offer_reference()}</dt>
-                    <dd className="select-text font-mono [overflow-wrap:anywhere]">{criteria.offer}</dd>
-                  </div>
-                )}
-                {criteria.settlement !== 'all' && (
-                  <div className="space-y-1">
-                    <dt className="text-muted-foreground">{m.creator_sale_settlement()}</dt>
-                    <dd>{creatorSaleSettlementLabel(criteria.settlement)}</dd>
-                  </div>
-                )}
-              </dl>
-              <p className="text-sm text-muted-foreground">{m.creator_review_filters_together()}</p>
-            </div>
-          )}
-          <p className="text-sm text-muted-foreground">{m.creator_review_count_hint()}</p>
         </div>
       </NativeDisclosure>
     </section>
@@ -224,19 +189,6 @@ export function CreatorSalesPageObservations({ review }: { review: ReceivedPageR
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-5 pt-4">
         <p className="max-w-prose text-sm text-muted-foreground">{m.creator_review_observations_hint()}</p>
-        <section className="space-y-3" aria-labelledby="creator-review-status-counts">
-          <h3 id="creator-review-status-counts" className="font-medium">
-            {m.creator_sale_settlement()}
-          </h3>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            {settlementStates.map((state) => (
-              <div key={state}>
-                <dt className="text-sm text-muted-foreground">{creatorSaleSettlementLabel(state)}</dt>
-                <dd>{m.creator_review_records({ count: review.settlements[state] })}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
         <section className="space-y-3 border-t pt-4" aria-labelledby="creator-review-currencies">
           <h3 id="creator-review-currencies" className="font-medium">
             {m.creator_review_currencies()}

@@ -199,13 +199,15 @@ export function CreatorStatementsPage({
         <PageHeading id="statements-heading" tabIndex={-1}>
           {m.statements_heading()}
         </PageHeading>
-        {page.kind !== 'preparing' && (
+        {page.kind === 'ready' && (
           <a className={buttonVariants({ variant: 'outline' })} href={href}>
             {m.statements_refresh()}
           </a>
         )}
       </div>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
+      {page.kind === 'ready' && (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
+      )}
       <StatementDirectoryFrame>
         {page.kind !== 'ready' ? (
           <>

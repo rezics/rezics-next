@@ -122,7 +122,7 @@ test('choice: exact received identities survive equal titles and shared Editions
         expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
         expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
         expect(row.textContent).toContain(m.subject_choice_revision({ revision: offer.revision }, { locale }));
-        expect(row.textContent).toContain(m.benefit_heading({}, { locale }));
+        expect(row.textContent).toContain(offer.contentEdition!.source.licence);
       }
       expect(rows[0]!.querySelector('[data-offer-capture-label]')?.textContent).toBe(
         rows[1]!.querySelector('[data-offer-capture-label]')?.textContent,
@@ -161,17 +161,7 @@ test('choice: exact received identities survive equal titles and shared Editions
         expect(operand.textContent).toContain(offer.contentEdition!.source.licence);
         expect(operand.querySelector('a')?.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
       }
-      expect(operands[0]!.querySelector('[data-offer-recorded-price]')?.textContent).toBe(
-        m.money_formatted_recorded_minor(
-          {
-            display: '12,99 $US',
-            amount: String(second.unitAmountMinor),
-            currency: second.currency.toUpperCase(),
-            exponent: '2',
-          },
-          { locale },
-        ),
-      );
+      expect(operands[0]!.querySelector('[data-offer-recorded-price]')?.textContent).toBe('12,99 $US');
       expect(comparison.textContent).toContain(m.subject_choice_same_edition({}, { locale }));
       await click(
         [...comparison.querySelectorAll('button')].find(
@@ -237,7 +227,7 @@ test('disclosure: fixed captures unknown mapping money units missing labels and 
     const markup = renderToStaticMarkup(
       <SubjectOffersView page={ready([supplied, unknown, invalid])} locale={locale} />,
     );
-    expect(markup).toContain(m.subject_choice_no_access({}, { locale }));
+    expect(markup).toContain(m.rw_buyer_missing_terms({}, { locale }));
     expect(markup).toContain(m.subject_choice_capture_unknown({}, { locale }));
     expect(markup).toContain(
       m.money_raw_minor_unknown_unit(
@@ -412,7 +402,6 @@ async function retainedSummaryContract() {
     expect(facts).toEqual([
       [
         `${zeroPrice} · ${m.commerce_before_tax({}, { locale })}`,
-        m.benefit_heading({}, { locale }),
         `${m.benefit_licence({}, { locale })}: ${zero.contentEdition!.source.licence}`,
       ],
       [`${unknownCapture} · ${m.commerce_before_tax({}, { locale })}`, m.rw_buyer_missing_terms({}, { locale })],

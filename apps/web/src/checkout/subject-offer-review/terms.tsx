@@ -50,6 +50,18 @@ export function OfferReviewLink({
   );
 }
 
+export function OfferPriceSummary({ offer, locale }: { offer: SubjectOffer; locale: Locale }) {
+  const price = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary');
+  return (
+    <p className="text-base font-semibold tabular-nums text-foreground">
+      {price ?? m.subject_purchase_price_unknown({}, { locale })}
+      {offer.taxBehavior === 'exclusive'
+        ? ` · ${m.commerce_before_tax({}, { locale })}`
+        : ` · ${m.commerce_tax_unknown({}, { locale })}`}
+    </p>
+  );
+}
+
 /** Prices stay recorded tuples. This reader never estimates a payable total or multiplies quantity. */
 export function OfferRecordedPrice({
   offer,
@@ -60,7 +72,7 @@ export function OfferRecordedPrice({
   locale: Locale;
   id?: string | undefined;
 }) {
-  const price = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, offer.moneyUnit);
+  const price = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary');
   return (
     <section aria-label={m.subject_choice_price_heading({}, { locale })} className="min-w-0 space-y-3">
       <h3
@@ -73,7 +85,7 @@ export function OfferRecordedPrice({
       <p className="break-words text-xl tabular-nums" data-offer-recorded-price="">
         {price ?? m.subject_purchase_price_unknown({}, { locale })}
       </p>
-      <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2 [&_dt]:font-medium [&_dd]:mt-1">
+      <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-sm [&_dt]:font-medium [&_dd]:mt-1">
         <div>
           <dt>{m.subject_choice_currency({}, { locale })}</dt>
           <dd>{offer.currency.toUpperCase()}</dd>
@@ -95,9 +107,6 @@ export function OfferRecordedPrice({
       {!price && (
         <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_money_unknown({}, { locale })}</p>
       )}
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_price_meaning({}, { locale })}
-      </p>
     </section>
   );
 }
@@ -119,9 +128,6 @@ export function OfferTermsReading({
       <OfferRecordedPrice offer={offer} locale={locale} id={id} />
       <div className="min-w-0 space-y-3 border-t pt-5">
         <OfferCaptureLabel label={label} locale={locale} />
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_capture_labels_meaning({}, { locale })}
-        </p>
         <CapturedOfferTerms
           offer={readable}
           locale={locale}
@@ -129,12 +135,7 @@ export function OfferTermsReading({
           {...(id ? { headingId: `${id}-terms` } : {})}
         />
       </div>
-      <div className="min-w-0 space-y-3 border-t pt-5">
-        <CapturedOfferReferences offer={readable} locale={locale} {...(id ? { summaryId: `${id}-references` } : {})} />
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_target_meaning({}, { locale })}
-        </p>
-      </div>
+      <CapturedOfferReferences offer={readable} locale={locale} {...(id ? { summaryId: `${id}-references` } : {})} />
       <details className="min-w-0 border-t border-border pt-2">
         <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.subject_choice_money_references({}, { locale })}

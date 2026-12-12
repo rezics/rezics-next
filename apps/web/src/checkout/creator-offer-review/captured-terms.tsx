@@ -39,81 +39,22 @@ export function CapturedOfferTerms({
             ? m.subject_choice_unknown_meaning({}, { locale })
             : m.creator_inspect_unknown_meaning({}, { locale })}
         </p>
-        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_edition_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_edition({}, { locale })}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_revision_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_revision({}, { locale })}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_licence_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_licence({}, { locale })}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_delivery_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_delivery({}, { locale })}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_acquisition_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_acquisition({}, { locale })}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="font-medium">{m.creator_inspect_quantity_label({}, { locale })}</dt>
-            <dd className="text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_unknown_quantity({}, { locale })}
-            </dd>
-          </div>
-        </dl>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.creator_inspect_unknown_recovery({}, { locale })}
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {m.creator_inspect_unknown_licence({}, { locale })} {m.creator_inspect_unknown_quantity({}, { locale })}
         </p>
       </section>
     );
   }
   return (
-    <section className="min-w-0 space-y-5" aria-label={m.creator_inspect_terms_heading({}, { locale })}>
-      <div className="space-y-2">
-        <h3
-          id={headingId}
-          tabIndex={-1}
-          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {m.creator_inspect_terms_heading({}, { locale })}
-        </h3>
-        <p className="max-w-prose leading-relaxed">
-          {origin === 'public'
-            ? m.subject_choice_terms_intro({}, { locale })
-            : m.creator_inspect_terms_intro({}, { locale })}
-        </p>
-      </div>
-      <dl className="grid min-w-0 gap-5 sm:grid-cols-2">
-        <div className="min-w-0 space-y-2">
-          <dt className="font-semibold">{m.creator_inspect_edition_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p>{m.creator_inspect_edition_meaning({}, { locale })}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_edition_distinction({}, { locale })}</p>
-          </dd>
-        </div>
-        <div className="min-w-0 space-y-2">
-          <dt className="font-semibold">{m.creator_inspect_revision_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p>{m.creator_inspect_revision_meaning({}, { locale })}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_revision_distinction({}, { locale })}</p>
-          </dd>
-        </div>
+    <section className="@container min-w-0 space-y-5" aria-label={m.creator_inspect_terms_heading({}, { locale })}>
+      <h3
+        id={headingId}
+        tabIndex={-1}
+        className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {m.creator_inspect_terms_heading({}, { locale })}
+      </h3>
+      <dl className="grid min-w-0 gap-4 @min-[32rem]:grid-cols-2">
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_licence_label({}, { locale })}</dt>
           <dd className="space-y-2 text-sm leading-relaxed">
@@ -123,24 +64,15 @@ export function CapturedOfferTerms({
         </div>
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_delivery_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p>{m.creator_inspect_delivery_meaning({}, { locale })}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_delivery_distinction({}, { locale })}</p>
-          </dd>
+          <dd className="text-sm leading-relaxed">{m.creator_inspect_delivery_meaning({}, { locale })}</dd>
         </div>
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_acquisition_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p>{m.creator_inspect_acquisition_meaning({}, { locale })}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_acquisition_distinction({}, { locale })}</p>
-          </dd>
+          <dd className="text-sm leading-relaxed">{m.creator_inspect_acquisition_meaning({}, { locale })}</dd>
         </div>
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_quantity_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p className="text-lg font-medium tabular-nums">{terms.quantity}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_quantity_meaning({}, { locale })}</p>
-          </dd>
+          <dd className="text-lg font-medium tabular-nums">{terms.quantity}</dd>
         </div>
       </dl>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -170,9 +102,6 @@ export function CapturedOfferReferences({
         {m.creator_inspect_references_heading({}, { locale })}
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 pb-4">
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.creator_inspect_references_intro({}, { locale })}
-        </p>
         <dl className="min-w-0 space-y-4 text-sm [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dt]:font-medium">
           <div>
             <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
@@ -234,12 +163,7 @@ export function CapturedOfferReferences({
           )}
         </dl>
         {terms !== null && (
-          <>
-            <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_hash_meaning({}, { locale })}</p>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_reference_meaning({}, { locale })}
-            </p>
-          </>
+          <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_hash_meaning({}, { locale })}</p>
         )}
       </div>
     </details>

@@ -5,6 +5,7 @@ import { formatOfferPrice } from '../src/checkout/price.ts';
 import type { OfferPageData } from '../src/checkout/offer.ts';
 import type { OrderPageData } from '../src/checkout/order.ts';
 import type { BuyerOrderPage } from '../src/checkout/orders.ts';
+import recordedSubject from '../src/kernel/recorded/subject.json';
 import { subjectCover } from '../src/checkout/subject-cover.tsx';
 
 const { OfferPage } = await import('../src/checkout/offer-page.tsx');
@@ -19,7 +20,10 @@ const subject = subjectCover('en', subjectId, 'Book edition', {
   id: subjectId,
   types: ['schema:Book'],
   label: { value: title, language: 'en' },
-  cover: null,
+  cover: {
+    ...recordedSubject.summary.cover,
+    variants: [{ format: 'webp', width: recordedSubject.summary.cover.width }],
+  },
 });
 const offer: OfferPageData = {
   id: offerId,
@@ -57,6 +61,7 @@ test('an offer shows its subject cover and localized subject title, price, inclu
   expect(text(html)).toContain(formatOfferPrice('en', 'usd', 1299));
   expect(text(html)).toContain('You receive');
   expect(text(html)).toContain(offer.title);
+  expect(html.indexOf(recordedSubject.summary.cover.credit.rightsHolder)).toBeGreaterThan(html.indexOf('<button'));
   expect(html.match(/<h1\b/g)).toHaveLength(1);
   expect(html.match(/<button\b/g)).toHaveLength(1);
 });
@@ -72,7 +77,12 @@ test('the displayed title and subject link use the label selected for the page l
   expect(html).toContain('<h1');
   expect(text(html)).toContain('小王子');
   expect(html).toContain('/zh-Hans/subjects/');
-  expect(html).not.toMatch(/<h1[^>]*>[^<]*註解/);
+  expect(html).not.toContain(recordedSubject.summary.cover.credit.rightsHolder);
+
+  const withheld = { ...subject, cover: { ...subject.cover!, withheld: 'suitability' as const } };
+  const hidden = renderToString(createElement(OfferPage, { offer: { ...offer, subject: withheld } }));
+  expect(hidden).not.toContain(recordedSubject.summary.cover.credit.rightsHolder);
+  expect(hidden).toContain('data-state="withheld"');
 });
 
 test('a paid order shows a linked receipt and next steps without an ISO timestamp', () => {
@@ -82,6 +92,7 @@ test('a paid order shows a linked receipt and next steps without an ISO timestam
   expect(html).toContain(`/en/offers/${offerId}`);
   expect(html).toContain('/en/library');
   expect(html).toContain('>Receipt</h2>');
+  expect(html.indexOf(recordedSubject.summary.cover.credit.rightsHolder)).toBeGreaterThan(html.indexOf(orderId));
   expect(html).toContain('>Order placed</dt>');
   expect(text(html)).toContain(
     new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(paidOrder.createdAt)),

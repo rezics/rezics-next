@@ -168,9 +168,6 @@ export function CreatorOfferInspection({
               <dd>{offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}</dd>
             </div>
           </dl>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.creator_inspect_observation_meaning()}
-          </p>
         </header>
 
         <InspectionContents reading={reading} />
