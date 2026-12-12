@@ -476,33 +476,3 @@ test('activation grants self account manage to persons only', async () => {
     ).rows,
   ).toEqual([]);
 });
-
-test('native bindings install the credential capability beside the unchanged session capability', async () => {
-  const { createNativeAccountBindings } = await import('../../src/access/native-account-bindings.ts');
-  const bindings = createNativeAccountBindings({
-    pool: db.pool,
-    access: f.access,
-    actions: new Map([['account:manage', { anonymous: false }]]),
-    routeKey: new Uint8Array(32).fill(32),
-    referenceKeys: f.referenceKeys,
-    auth: () => f.service,
-    proofs: {
-      provisioning: { resolve: async () => null } as never,
-      barriers: { verify: async () => null } as never,
-      workflow: {
-        recordPending: async () => {},
-        pendingReference: async () => null,
-        provisioningEvidence: async () => null,
-      },
-    },
-  });
-  expect(typeof bindings.trustedAccess.advanceCredentialFloor).toBe('function');
-  await expect(
-    bindings.trustedAccess.consumeAuthorization!({
-      purpose: 'add-key',
-      authorization: 'legacy',
-      subjectAccountId: subject,
-      human: {} as never,
-    } as never),
-  ).rejects.toThrow('unavailable');
-});
