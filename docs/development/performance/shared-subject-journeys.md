@@ -181,7 +181,79 @@ Do not attribute the difference to one source change. The revised driver retains
 ordinals, reads each account privately after drain, and checks the public count against their
 actual choices. A lost reply stays failed even if the private read resolves the outcome.
 Charge the additional two private and one public observation separately. A disagreement
-still fails the run after the remaining phases are recorded. This revision is unmeasured.
+still fails the run after the remaining phases are recorded. The following A run uses this accounting.
+
+### First and second release on A
+
+Run `mxjxmzdy-3b97fc1c` used `59db2b7c6db50` on A. Its private comparison switched
+the opening shortcut, current Post metadata reuse, Commerce buyer query and two counter
+layers together. Reference restored those four earlier paths. Both kept the current
+encrypted cursor, Realm, credential, worker and coverage rules. One Kernel at a time,
+fresh native databases, synchronous durable commits, order reference / candidate /
+candidate reversed / reference reversed. The issuer used the same ten phases and
+thresholds as above. Each arm has two directions. Elevated write limits and the
+omitted OpenSearch still exclude a capacity claim. Two preceding launcher failures
+were local missing dependencies and a missing binary. Neither selected a host or
+issued traffic. Each left 1,176 M1 actions and 72 timed F2 pages unissued, plus
+10 F2 trace requests, outside the successful launch below.
+
+Both arms returned all 588 correct actions and all 844 handler responses. Nothing
+failed, went unissued or remained unfinished. The [action ledger](models/combined_actions.csv)
+counts original arrival to completed check, including any queue. Each arm also
+confirmed all fourteen vote outcomes after drain with 42 additional checks.
+
+| Actions per arm | N | Reference late | Candidate late | Reference p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: | --- | --- |
+| Without simultaneous writes | 384 | 3 | 0 | 120 / 209 / 249 | 115 / 175 / 196 |
+| During release phases | 204 | 48 | 60 | 151 / 895 / 1,548 | 185 / 987 / 1,587 |
+| All | 588 | 51 | 60 | 128 / 494 / 1,202 | 125 / 545 / 1,290 |
+| Following | 84 | 5 | 4 | 90 / 265 / 480 | 86 / 243 / 509 |
+| Post page | 84 | 5 | 6 | 97 / 280 / 590 | 102 / 309 / 632 |
+| Character | 60 | 0 | 0 | 22 / 92 / 244 | 25 / 65 / 185 |
+| Linked works | 60 | 5 | 5 | 41 / 294 / 544 | 41 / 386 / 590 |
+| Chapter | 60 | 5 | 8 | 152 / 474 / 818 | 161 / 459 / 694 |
+| Resume | 60 | 6 | 8 | 146 / 494 / 703 | 143 / 545 / 751 |
+| Vote through personal readback | 168 | 20 | 22 | 167 / 668 / 1,202 | 151 / 556 / 1,290 |
+| Cited correction | 4 | 2 | 4 | 774 / 1,911 / 1,911 | 1,041 / 2,055 / 2,055 |
+| Chapter release | 4 | 2 | 2 | 654 / 1,720 / 1,720 | 970 / 1,899 / 1,899 |
+| Reply | 4 | 1 | 1 | 448 / 1,340 / 1,340 | 706 / 1,587 / 1,587 |
+
+**Order matters.** Across both versions, 65/204 actions were late in shared release
+phases and 43/204 with separate Subjects. The first release phase in each direction
+lost 90/204 and the second lost 18/204. Both placements came first twice. The first
+release lost more in all four runs. Placement moved with direction. These observations
+do not separate cache state, first use of a writer, database retries or background work.
+
+| Order | First release phase, late / 51 | Second release phase, late / 51 | First / second drain ms |
+| --- | --- | --- | --- |
+| Reference forward | Shared 28 | Separate 3 | 930 / 207 |
+| Candidate forward | Shared 31 | Separate 9 | 732 / 212 |
+| Candidate reverse | Separate 14 | Shared 6 | 1,267 / 314 |
+| Reference reverse | Separate 17 | Shared 0 | 930 / 311 |
+
+The [250 ms arrival groups](models/combined_bursts.csv) show who waited. Excluding the
+three extra writes, the first release phases had 1/48 late actions before the burst.
+Of the next 48, **44 were late**. All sixteen visitors due at the instant of the writes
+waited too long. They were reading replies, following links, resuming a chapter and
+checking a vote. Over the next two 750 ms blocks the losses were 25/48 and 10/48.
+Second release phases lost 1, 11, 3 and 1 respectively. The first 750 ms after writes
+includes the simultaneous arrival. Journeys due earlier can still span the burst.
+
+[Phase costs and visibility](models/combined_phases.csv) keep the write acknowledgement
+and its additional first readback separately. The first candidate release in forward
+order took 1,369 + 528 ms to publish and verify, 1,112 + 472 ms to reply and read,
+and 2,011 + 39 ms to correct and read. In reverse the first was a separate Subject,
+with 952 + 221, 755 + 230 and 1,472 + 31 ms. The four phases include eight independent
+approval and publication checks per arm. All passed. The drain is time to the journey
+checkpoint. Maintenance jobs remained pending.
+
+Attribution covered all 102,521 / 94,672 foreground SQL submissions during visits.
+Process CPU was 26.88 / 26.99 seconds, excluding PostgreSQL and worker processes.
+Less database traffic coincided with nine additional late actions, all of the net
+loss in release phases. Keep the [measured long-page improvement](posts-and-reactions.md#the-same-discussion-under-both-implementations)
+separate. Next distinguish the first use of each write path from concurrent writes.
+Time handler stages and retries, move only one of the three writes per comparison,
+and charge the background response and displaced readers at the original clocks.
 
 ## Capacity controls
 

@@ -9,8 +9,8 @@ deadline for a live chat stream enters these measurements.
 
 ## Screen the candidate before another load test
 
-The expensive repeat operation is a signed-in discussion page. It still costs 1,421 pool statements,
-including 84 buyer lookups. A signed-in Character list of twenty discussions costs another 1,339.
+The original signed-in discussion page cost 1,421 pool submissions. The matched A page now costs
+1,169 including all 84 buyer lookups. A signed-in Character list of twenty discussions cost another 1,339.
 **The measured changes cannot support a 100× capacity claim.** Keeping the 84 lookups alone
 would exceed the 14.21 allowed by a 100× reduction from 1,421.
 A statement reduction is only one part of service demand.
@@ -298,7 +298,7 @@ The pressure fixture names the opening as parent and would avoid 88, preserving 
 median gap by itself. Charge a bounded row map per pass and one additional weak lookup per
 deadline wrapper. [Post decisions](../../../services/kernel/test/content/post-page-batch.test.ts)
 and [wrapper lifetime](../../../services/kernel/test/access/access-deadlines.test.ts)
-have regression cases. This increment has no measured latency or CPU result.
+have regression cases. The paired experiment below measures these changes together.
 
 The [buyer lookup](../../../services/kernel/src/commerce/content-post-buyer-fact.sql) takes its
 partition, eligible account and up to two active entitlements in the first statement of the
@@ -312,8 +312,8 @@ The original 84 checks required six pool commands each (504). With four per chec
 charges 336, saving 168 on the isolated page. Together with the metadata change this predicts
 1,169 commands, a 17.7% reduction. It assumes identical branches and no extra catalogue work.
 The [purchase and refund case](../../../services/kernel/test/commerce/post-benefit.test.ts)
-also distinguishes the future-account and no-purchase rows. No new timing or execution
-plan has been measured. Reject an unbounded seek, changed decision or deadline, and price
+also distinguishes the future-account and no-purchase rows. Reject an unbounded seek,
+changed decision or deadline, and price
 any additional pool traffic against the saved commands before claiming a benefit.
 
 For the next price, the [buyer reader](../../../services/kernel/src/commerce/content-post-buyer-fact.ts)
@@ -350,9 +350,65 @@ does not predict a 25% saving or account for changed queue interactions.
 
 [Regression cases](../../../services/kernel/test/content/post-page-batch.test.ts) cover a
 private choice, a different account, guest isolation, both buyer failures, a changed or
-cleared vote and withdrawal while reading totals. The revision is unmeasured. Reject a
+cleared vote and withdrawal while reading totals. Reject a
 mismatch at either observation, missed withdrawal, changed cursor, extra work on an
 ordinary reply page or no saving on matched whole visits.
+
+### The same discussion under both implementations
+
+On A `mxjxmzdy-3b97fc1c`, the [matched fixture](shared-subject-journeys.md#first-and-second-release-on-a)
+kept one database, Auth, discussion and nested reply for F2. Each round alternated the
+first arm. It compared the complete disclosed selection and continuation presence while
+retaining each newly encrypted cursor. Guest responses omitted private choices.
+One separate [trace per shape and arm](models/combined_pages.csv) charged controls.
+All ten traces and all 72 timed visits returned the expected result. No failures,
+missing visits or unfinished calls. For twelve timings p95 and p99 both select the maximum.
+
+| Shape | Calls before / after | p50 / max before ms | p50 / max after ms | Process CPU p50 before / after ms | Over 250 ms before / after |
+| --- | ---: | --- | --- | --- | --- |
+| Member, 21 items | 1,421 / 1,169 | 853 / 1,078 | 650 / 934 | 404 / 291 | 12 / 12 |
+| Guest, 21 items | 348 / 348 | 216 / 327 | 213 / 298 | 110 / 102 | 4 / 3 |
+| Located nested return | 637 / 629 | 444 / 544 | 428 / 559 | 193 / 173 | 12 / 12 |
+
+The member page retained 84 buyer probes, four opening reads and eight exact body
+reads. Elapsed time decreased in 11/12 pairs, including 5/6 when the candidate ran
+second and 6/6 when it ran first. Mean elapsed and process CPU differences were
+−193 and −101 ms at equal bytes. Guest and return improved in 7/12 pairs each.
+The point and location traces went from 247 to 236 and 125 to 121. No separate
+timing claim for either point follows. These comparisons exclude browser render time.
+
+The 84 further setup submissions have a separate price. At the prior ratio of
+median differences, `84 × (852.587 − 649.901) / 252 = 67.56 ms`. The ratio mixes
+changes to the work itself with fewer round trips. The actual benefit could be zero.
+For independent top-level Post preparations on an idle pool, let f be the fraction of
+the visit divisible across three workers at equal cost. A 500 ms goal needs
+`649.901 × (1 − f + f/3) ≤ 500`, or at least 34.6%. Reaching 250 ms needs 92.3%.
+Keep each buyer, membership inverse, release, authority and final Post check distinct.
+Charge simultaneous checkouts, delayed peers and all time up to settling a failed group.
+
+### Confirmed reactions across the same visits
+
+The paired [vote and worker counts](models/combined_votes.csv) include 168 correct
+changes and private confirmations per arm. Each arm committed 168 aggregate transactions
+covering 224 kind changes. The two counter layers took exactly 448 / 168 driver
+submissions. Their measured blocks totaled **164.32 / 173.19 ms**. This reduction in
+calls produced no elapsed saving across those blocks. It excludes actor admission,
+transaction controls, other effects and queueing. All 42 post-drain checks per arm
+confirmed the two personal choices and the public count. These checks took
+7,220 / 6,068 additional app SQL submissions.
+
+| Vote stage | Reference p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms |
+| --- | --- | --- |
+| Person's preceding vote | 0.16 / 166 / 701 | 0.16 / 55 / 727 |
+| Current change to ACK | 43 / 97 / 413 | 43 / 107 / 512 |
+| ACK through eligible page | 122 / 217 / 667 | 106 / 213 / 436 |
+| Original arrival to confirmation | 167 / 668 / 1,202 | 151 / 556 / 1,290 |
+
+Personal pages used 31,471 / 24,266 SQL submissions. Commands used 9,926 / 9,980.
+Outside the two release phases per direction, 3/120 and 0/120 votes were late.
+With simultaneous writes, 17/48 and 22/48 were late. The 250 ms decision and p99 both
+remain open. A correct post-drain count does not establish time to first visible count.
+Keep first-use interference and worker drain as separate investigations.
 
 ## J7 participation and return
 
