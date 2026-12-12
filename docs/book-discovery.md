@@ -395,7 +395,8 @@ not grant a wire field or permission to publish.
    disclosed navigation with the original credential mode. The response remains a missing page.
    It can offer a return to the list without naming the missing member or trusting its old contents.
    If the reader cannot establish that navigation, the page offers only ordinary recovery.
-   A persisted Subject departure hides the previous member until a fresh read completes.
+   A persisted departure hides the previous member and any list return, including a link from
+   an initial missing page. Restoring that document requires fresh navigation evidence.
 
    The [Books list](../apps/web/src/zones/book-page.tsx) uses the opening occurrence when returning
    to a new serial. A completed list that lacks the original item shows a visible notice. On a

@@ -41,6 +41,22 @@ uncertain write the reader may retry the same version, payload and idempotency k
 current state. These operations use the [private account inventory](../../../../../services/kernel/src/content/README.md#private-realm-lists).
 Only confirmed lists persist. No list name or selection is added to a URL or browser storage.
 
+## Filter the current view
+
+After a read, **Filter this view** narrows a window by a shared phrase. Each readable Realm also
+has its own exclusion phrase and option to hide rows marked as pinned. The [filter](mixed-filters.tsx)
+compares each phrase separately with the admitted title and safe excerpt. It folds case, compatible
+Unicode forms and whitespace. Matches never cross those fields. Only the current window contributes to
+the count. An empty match leaves all paging, source status, retry and directory controls available.
+A later window may include a discussion without its earlier pin marker.
+
+These are display choices for the current selection. Paging, refresh and a transient failure keep them.
+A failed source shows no rule or previous title. A confirmed withdrawal from the selection drops the
+affected rule. A new selection, applying a saved list or closing the reading panel clears all filters.
+The browser does not send the phrases to the server, store them or put them in the address. A persisted
+departure closes the private panel before the document freezes. Filtering never changes the saved
+list, native cursors, follows or notification preferences.
+
 ## Windows and recovery
 
 The sources run concurrently with a five-second deadline each. Each contributes at most one newest-first

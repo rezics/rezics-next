@@ -6,6 +6,7 @@ import { useId, useLayoutEffect, useRef, useState, type ComponentType } from 're
 import { realmPlace } from '../../community/realm-community/discussion-address';
 import { m } from '../../paraglide/messages.js';
 import { loadMixedDiscussions } from './mixed-actions';
+import { clearMixedFilters, forgetMixedRules } from './mixed-filters';
 import type { MixedSource } from './mixed-reader';
 import { MixedResults } from './mixed-results';
 import { latestWindow, olderWindow, previousWindow, type MixedWindow } from './mixed-window';
@@ -87,6 +88,7 @@ function Picker({
     loading: [],
     sourceRevision: 0,
   }));
+  const [filters, setFilters] = useState(clearMixedFilters);
   const latest = useRef(selection);
   const loadButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(false);
@@ -123,6 +125,7 @@ function Picker({
       labels.set(id, title);
     }
     if (next.some((id) => !realmPlace(id) || (!labels.get(id) && !ids.includes(id)))) return false;
+    setFilters(clearMixedFilters());
     commit({ ...selection, names: labels, ids: [...next], window: latestWindow(next), pages: new Map(), loading: [] });
     return true;
   }
@@ -147,6 +150,7 @@ function Picker({
       names.set(id, null);
       if (snapshot.ids.includes(id)) pages.set(id, { id, state: 'unavailable' });
     }
+    setFilters((value) => forgetMixedRules(value, affected));
     commit({ ...snapshot, names, pages });
   }
 
@@ -199,7 +203,9 @@ function Picker({
       const refreshed = new Map(snapshot.pages);
       const labels = new Map(snapshot.names);
       // A transport failure affects just the requested sources. A reader-wide refusal was handled above.
-      const received: MixedSource[] = admitted ? result.sources : points.map(({ id }) => ({ id, state: 'unavailable' }));
+      const received: MixedSource[] = admitted
+        ? result.sources
+        : points.map(({ id }) => ({ id, state: 'unavailable' }));
       let changed = false;
       for (const source of received) {
         if (withdrawn.has(source.id)) continue;
@@ -304,6 +310,10 @@ function Picker({
       </div>
       {pages.size > 0 && (
         <MixedResults
+          filters={filters}
+          changeFilters={(next) => {
+            if (current() && !busy) setFilters(next);
+          }}
           sources={ids.flatMap((id, index) => {
             const page = pages.get(id);
             return page ? [{ page, number: index + 1 }] : [];
