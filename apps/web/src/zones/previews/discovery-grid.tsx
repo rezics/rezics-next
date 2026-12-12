@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { ClientOnly, useRouter } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SampleWork } from './sample-page';
@@ -8,16 +9,17 @@ export function DiscoveryGrid({
   label,
   works,
   requestedPage = 1,
-  onPageChange,
+  pageHref,
   children,
 }: {
   kind: 'covers' | 'cards';
   label: string;
   works: readonly SampleWork[];
   requestedPage?: number;
-  onPageChange?: ((page: number) => void) | undefined;
+  pageHref?: ((page: number) => string) | undefined;
   children: (visible: readonly SampleWork[]) => ReactNode;
 }) {
+  const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const id = useId();
   const [pageSize, setPageSize] = useState(6);
@@ -37,40 +39,54 @@ export function DiscoveryGrid({
   }, []);
 
   const pages = Math.max(1, Math.ceil(works.length / pageSize));
-  const page = onPageChange ? Math.min(Math.max(1, requestedPage), pages) : 1;
+  const page = pageHref ? Math.min(Math.max(1, requestedPage), pages) : 1;
   const start = (page - 1) * pageSize;
   const items = kind === 'covers' ? 'books' : 'items';
 
   return (
     <div ref={host} data-discovery-paged={kind} data-page-size={pageSize}>
-      {onPageChange && pages > 1 && (
-        <div className="discovery-grid-controls" role="group" aria-label={`${label} pages`}>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label={`Previous ${items}`}
-            aria-controls={id}
-            aria-disabled={page === 1}
-            onClick={() => page > 1 && onPageChange(page - 1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <span role="status">
-            Page {page} of {pages}
-          </span>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label={`Next ${items}`}
-            aria-controls={id}
-            aria-disabled={page === pages}
-            onClick={() => page < pages && onPageChange(page + 1)}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </div>
+      {pageHref && pages > 1 && (
+        <ClientOnly
+          fallback={
+            <nav className="zone-sample-chips" aria-label={`${label} pages`}>
+              {page > 1 && <a href={pageHref(page - 1)}>Previous {items}</a>}
+              {page < pages && <a href={pageHref(page + 1)}>Next {items}</a>}
+            </nav>
+          }
+        >
+          <div className="discovery-grid-controls" role="group" aria-label={`${label} pages`}>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              aria-label={`Previous ${items}`}
+              aria-controls={id}
+              aria-disabled={page === 1}
+              onClick={() =>
+                page > 1 && router.navigate({ href: pageHref(page - 1), resetScroll: false, hashScrollIntoView: false })
+              }
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <span role="status">
+              Page {page} of {pages}
+            </span>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              aria-label={`Next ${items}`}
+              aria-controls={id}
+              aria-disabled={page === pages}
+              onClick={() =>
+                page < pages &&
+                router.navigate({ href: pageHref(page + 1), resetScroll: false, hashScrollIntoView: false })
+              }
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        </ClientOnly>
       )}
       <div id={id} role="region" aria-label={label} data-discovery-page={page}>
         {children(works.slice(start, start + pageSize))}

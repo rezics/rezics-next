@@ -449,6 +449,10 @@ The optional `primaryLanguage` filter accepts an exact supported UI locale. It m
 disclosed primary language stored in the published configuration. A translated name, a legacy name
 fallback or a withheld language does not produce a match. The Web directory offers all languages
 and individual primary languages. Choosing a language or clearing the filter starts at the first page.
+The filter sits beside the results on both directory routes. Before hydration a native select and GET
+submit the same language to the localized directory address. The hydrated shared selector applies on
+selection. Neither path reuses the previous listing cursor. A configured home can retain its independent
+composition cursor. An empty language result offers all Zones. A sparse window keeps its continuation.
 
 Owners can save optional `configuration.introductions` in the native create and configure commands.
 In Web, open My Zones, choose Edit, and use Directory introduction and its translation fields.
@@ -472,7 +476,9 @@ unchanged data are stable. Continuations read current authority, so a withdrawal
 and a newly discoverable ID behind the cursor appears on a new walk. Malformed or rebound tokens
 return `400 invalid_cursor`; incompatible ordering versions return `409 stale_cursor`.
 
-Opening a Zone from a directory card records the exact browser history entry and the Zone identity for focus
+Web groups each name with its disclosed primary language, introduction and section links. A stale or
+invalid listing cursor offers the first page in the same language and directory, without stale entries.
+Opening a Zone or one of its sections records the exact browser history entry and the Zone identity for focus
 return. Back re-reads that directory window before restoring focus to its current Open Zone link. If the row
 is absent, focus goes to the directory heading when the directory remains available. Focus movement during
 the read takes precedence. This applies to the direct and configured Zone directories.
@@ -572,6 +578,15 @@ admission. Its home supplies the corresponding live public directory. A director
 in the configured guest sidebar and in an account's native Zone follows in the same way as other Zones.
 Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
 Catalogue Zones use ordinary authored Zone pages and their admitted sources.
+
+The localized REZICS link leaves a Zone. The directory link opens the public directory and is omitted
+on the directory itself. The Zone name opens home only when that route is disclosed. Nested routes
+show links to disclosed parents. The same destinations remain available in the script-free menu.
+An admitted document with no blocks has its own empty state. Missing, denied and unavailable reads
+never borrow an earlier document, its navigation or its empty state. Published list choices and
+classification refinements are ordinary links for the current native read. Changing a choice drops
+the affected cursor. The [development previews](../apps/web/src/zones/previews/README.md) have
+their own example data and local navigation.
 
 Appearance is the EXISTING root `props.appearance` vocabulary: density `compact|comfortable`, radius
 `sm|md|lg`, surface `flat|cards`, cover `portrait|square|landscape`, headingScale `md|lg`. The shell's effective
