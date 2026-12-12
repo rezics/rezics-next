@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import type { OwnDraftCommands, OwnDraftReader } from '../src/threads/own-drafts/model';
@@ -77,7 +78,7 @@ test('in-flight erase survives pagination, another inspection, refresh/restart a
     await f.click('Continue to older drafts');
     await f.click('Inspect draft privately');
     expect(e.signal()?.aborted).toBe(false);
-    expect(f.host.textContent).toContain('Erasing draft');
+    expect(f.host.textContent).toContain(m.own_drafts_erase_sending());
     for (const label of ['Erase draft', 'Use server-saved body in editor'])
       expect([...f.host.querySelectorAll('button')].find((b) => b.textContent === label)?.disabled).toBe(true);
     await e.settle({ ok: false, reason: 'unavailable' });
@@ -89,7 +90,7 @@ test('in-flight erase survives pagination, another inspection, refresh/restart a
     e.stale();
     await f.click('Inspect draft privately');
     e.unavailable(true);
-    await f.click('Restart inventory');
+    await f.click(m.own_drafts_restart());
     expect(e.signal()?.aborted).toBe(false);
     e.unavailable(false);
     await f.click('Retry this page');
@@ -136,9 +137,9 @@ test.each(['account', 'session', 'inactive', 'native epoch'] as const)(
         });
       expect(e.signal()?.aborted).toBe(true);
       await e.settle({ ok: true });
-      expect(f.host.textContent).not.toContain('The erase request was acknowledged');
+      expect(f.host.textContent).not.toContain(m.own_drafts_ack_erase());
       expect(f.host.textContent).not.toContain('Retry the same erase');
-      expect(f.host.textContent).not.toContain('Erasing draft');
+      expect(f.host.textContent).not.toContain(m.own_drafts_erase_sending());
       expect(e.calls).toHaveLength(1);
     } finally {
       await f.close();
