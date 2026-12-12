@@ -131,12 +131,12 @@ test('refused current preparation never uses a cached Library credential, includ
   expect(await forbidden.json()).toMatchObject({ code: 'forbidden' });
   expect(await removePersonalLibraryEntry(client, form, current.env, change)).toEqual({
     ok: false,
-    reason: 'unavailable',
+    reason: 'denied',
   });
 
   current.setStatus('unavailable');
   await expect(loadPersonalLibrary(client, request, current.env, {})).rejects.toMatchObject({
-    problem: { status: 502, code: 'dependency_unavailable' },
+    problem: { status: 502, code: 'session_unavailable' },
   });
   expect(await loadShelfTypes(client, request, current.env, {})).toEqual({ state: 'unavailable' });
   expect(await changePersonalLibraryEntry(client, request, current.env, change)).toEqual({
@@ -171,7 +171,7 @@ test('current credentials keep bounded keyset reads, restrictive transport, exac
       if (url.pathname === '/v1/libraryShelfTypes')
         return Response.json({ types: [{ type: 'schema:Book', count: 1 }], next: 'signed/types+cursor' });
       if (url.pathname === '/v1/platform/exposure')
-        return Response.json({ admitted: ['personal_library', 'library_entry.restore'] });
+        return Response.json({ admitted: ['library_entry.delete', 'library_entry.restore'] });
       if (request.method === 'GET') return Response.json({ libraryEntry: entry });
       if (conflict)
         return Response.json(
@@ -220,17 +220,17 @@ test('current credentials keep bounded keyset reads, restrictive transport, exac
     entry: { revision: 9 },
   });
   expect(await calls[4]!.json()).toEqual({ state: entry.state, revision: 7, incarnationId });
-  expect(calls[4]!.headers.get('idempotency-key')).toBe(idempotencyKey);
+  expect(calls[4]!.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
   const removed = await removePersonalLibraryEntry(client, explicit, {}, change);
   expect(removed).toMatchObject({ ok: true, undo: { deletionId, revision: 8 } });
   expect(Object.fromEntries(new URL(calls[5]!.url).searchParams)).toEqual({ revision: '7', incarnationId });
-  expect(calls[5]!.headers.get('idempotency-key')).toBe(idempotencyKey);
+  expect(calls[5]!.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
   expect(await restorePersonalLibraryEntry(client, explicit, {}, undo)).toMatchObject({
     ok: true,
     entry: { revision: 9 },
   });
   expect(await calls[6]!.json()).toEqual({ deletionId, revision: 8 });
-  expect(calls[6]!.headers.get('idempotency-key')).toMatch(/^[0-9a-f-]{36}$/);
+  expect(calls[6]!.headers.get('idempotency-key')).toMatch(/^"[0-9a-f-]{36}"$/);
 
   conflict = true;
   expect(await changePersonalLibraryEntry(client, explicit, {}, change)).toMatchObject({
@@ -319,7 +319,7 @@ test('a typed Book shelf keeps its exact row with unavailable siblings and prese
         return Response.json({ libraryEntries: [{ ...entry, state: 'planned' }], next: null });
       }
       if (url.pathname === '/v1/libraryContinue')
-        return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+        return Response.json({ code: 'session_unavailable' }, { status: 503 });
       if (url.pathname === '/v1/collections') return Response.json({ code: 'semantic_not_ready' }, { status: 503 });
       if (url.pathname === '/v1/openapi.json')
         return Response.json({ paths: { '/v1/libraryPins': { get: { operationId: 'library_pin.list' } } } });

@@ -5,10 +5,14 @@ import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
-import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
+
 import { loadMineFollowingPage, unfollowFollow } from '../src/library/mine-following';
 import type { MineFollowingPage } from '../src/library/mine-following';
 import { loadFollowState, writeFollowRecord, type FollowWriteInput } from '../src/library/follow-records';
+
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const siteOrigin = 'https://site.example.test';
 const sessionId = 'a'.repeat(43);
@@ -200,44 +204,45 @@ test('unfollow sends one authenticated native delete for the selected target', a
   expect(requests[0]?.headers.get('idempotency-key')).toBe(JSON.stringify('123e4567-e89b-42d3-a456-426614174000'));
 });
 
-test('Following management has a genuine discovery destination after the last unfollow and never claims a partial empty page proves an empty account', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: `${siteOrigin}/en/library/following`, width: 1280, height: 900 });
-  window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLAnchorElement: window.HTMLAnchorElement,
-    FocusEvent: window.FocusEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    CSS: window.CSS,
-    Element: window.Element,
-    Node: window.Node,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+// Install the browser before the shared rendering preload initializes portal support.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: `${siteOrigin}/en/library/following`, width: 1280, height: 900 });
+window.document.documentElement.lang = 'en';
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLAnchorElement: window.HTMLAnchorElement,
+  FocusEvent: window.FocusEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  CSS: window.CSS,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+test('Following management has a genuine discovery destination after the last unfollow and never claims a partial empty page proves an empty account', async () => {
   const requests: Request[] = [];
   const follow = {
     targetId: '01a17a3b-6b89-748f-a486-33c354ef3c9a',
@@ -278,9 +283,6 @@ test('Following management has a genuine discovery destination after the last un
     loadMineFollowingPage(client, pageRequest('/en/library/following'), env, { cursor });
   // Only the server-function transport/session boundary is supplied by this DOM test.
   // The page, shared control and default client consume constructed HTTP responses, not native evidence.
-  mock.module('@tanstack/react-start', () => start);
-  mock.module('@tanstack/react-start/server', () => start);
-  mock.module('cloudflare:workers', () => ({ env: {} }));
   const originalFollowActions = { ...(await import('../src/library/follow-actions')) };
   mock.module('../src/library/follow-actions', () => ({
     ...originalFollowActions,
@@ -291,7 +293,8 @@ test('Following management has a genuine discovery destination after the last un
       return writeFollowRecord(client, pageRequest('/en/library/following', 'POST', true), env, data);
     },
   }));
-  const { sessionQuery } = await import('../src/session/query');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -318,6 +321,7 @@ test('Following management has a genuine discovery destination after the last un
   }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
   queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
+  queryClient.setQueryData(exposureQuery.queryKey, ['personal_library']);
   const lifetime = viewerExposureLifetime(queryClient);
   const stopAdmission = lifetime.subscribe(() => {});
   const admission = lifetime.getSnapshot();
@@ -481,7 +485,6 @@ test('Following management has a genuine discovery destination after the last un
   }
 });
 
-// Authored recovery acceptance is intentionally UNRUN in this source-only attempt.
 test('hidden follow targets stay a successful FULL page and never become a thrown kernel read', async () => {
   const client = createKernelClient('https://kernel.example.test', {
     fetch: async () =>
@@ -638,9 +641,7 @@ test('one FULL Realm category page uses only exact disclosed shelves and localiz
     'Spring Pressの概念',
   ]);
   for (const key of ['characters', 'works', 'concepts']) {
-    const row = rows.find(
-      ({ destination }) => destination?.kind === 'realm_category' && destination.category === key,
-    )!;
+    const row = rows.find(({ destination }) => destination?.kind === 'realm_category' && destination.category === key)!;
     expect(row.destination?.href).toBe(`/ja/realms/${realmId}?node=${key}#realm-${key}-heading`);
     expect(byId.get(row.follow.targetId)).toBe(row);
   }
