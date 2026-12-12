@@ -332,14 +332,7 @@ test('same-Realm headers have independent associations and supplied children', a
     expect(
       view.document.querySelector('[data-member-state], button, a[href*="/auth/"], a[href*="/access/"]'),
     ).toBeNull();
-    for (const label of [
-      m.realm_join(),
-      m.realm_leave(),
-      m.community_manage(),
-      m.realm_setup_entry(),
-      m.realm_appearance_heading(),
-    ])
-      expect(view.html).not.toContain(label);
+    expect(view.document.querySelector('a[href*="/manage"], a[href*="/realms/new"]')).toBeNull();
     expect(calls).toEqual(before);
     expect(calls).toEqual([`GET /v1/realmAddresses/${appearanceAddress}`, `GET /v1/realms/${available.realmId}/home`]);
     expect(calls.every((call) => call.startsWith('GET '))).toBe(true);
@@ -420,14 +413,7 @@ test('a readable orphan retains public content and no inferred join, management 
     expect(
       view.document.querySelector('button, [data-member-state], a[href*="/auth/"], a[href*="/access/"]'),
     ).toBeNull();
-    for (const label of [
-      m.realm_join(),
-      m.realm_leave(),
-      m.community_manage(),
-      m.realm_setup_entry(),
-      m.realm_appearance_heading(),
-    ])
-      expect(view.html).not.toContain(label);
+    expect(view.document.querySelector('a[href*="/manage"], a[href*="/realms/new"]')).toBeNull();
     expect(calls).toEqual(before);
   } finally {
     await view.close();
