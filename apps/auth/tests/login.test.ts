@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
 import en from '../messages/en.json';
+import fr from '../messages/fr.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -485,6 +486,36 @@ test(
         await page.context().close();
       }
     }
+  },
+  timeout,
+);
+
+test(
+  'an unknown browser entry returns a localized private 404 without echoing the sign-in query',
+  async () => {
+    const origin = await site();
+    const path =
+      '/not-a-page?authorization_code=private-code&return_to=https%3A%2F%2Fprivate.test&email=person%40example.test';
+    const response = await fetch(origin + path, {
+      headers: {
+        accept: 'text/html',
+        'accept-language': 'fr',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const html = await response.text();
+    expect(html).toContain('<html lang="fr"');
+    expect(html).toContain(fr.auth_route_missing_title);
+    expect(html).toContain('REZICS');
+    expect(html).not.toContain('private-code');
+    expect(html).not.toContain('private.test');
+    expect(html).not.toContain('person@example.test');
+    expect(html).not.toContain('person%40example.test');
   },
   timeout,
 );

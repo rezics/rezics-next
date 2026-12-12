@@ -462,7 +462,10 @@ test(
           const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
           expect(main).toContain(en.auth_privacy_contact_heading);
           if (contact && contact !== 'mailto:not-an-address') {
+            expect(main).toContain(en.auth_privacy_contact_description);
             expect(main).toContain(`href="${contact}"`);
+            expect(main).not.toContain('/account/delete');
+            expect(main).not.toContain('/login');
           } else {
             expect(main).toContain(en.auth_privacy_contact_unavailable);
             expect(main).not.toContain('href=');
