@@ -2626,7 +2626,11 @@ The global Context is inserted once by migration; native Context reads and disco
 
 - Touches: one index range on the anchor's partition (`s + 1` rows, or at most `4s + 1` under a type filter), one pending-merge index probe for the scanned holder ids, one counter probe, and the shared subject-summary reads for holders on the page. Type counts add a separate sample of at most 1,000 index rows.
 - Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `an inverse page examines the same rows whatever the anchor's in-degree`.
+- [Incoming-credit checks](../../test/semantic/growth-current-credit-pages.test.ts) hold the unrelated catalogue
+  fixed while credited holders grow from 64 to 512 to 4,096. The [joint growth check](../../test/semantic/growth-inverse-pages.test.ts)
+  also adds 500 unrelated Books per holder. Both follow signed continuations to a 25-credit window and
+  compare canonical ids, order, current statement ids, roles and parts. One checks the first author page
+  and the other opens the translator midpoint at each scale.
 
 Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
 bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
@@ -2659,7 +2663,7 @@ Access and disclosure checks. See the [Global graph continuation test](../../tes
 
 - Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+- Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
 ### Adopted contribution evidence
 
