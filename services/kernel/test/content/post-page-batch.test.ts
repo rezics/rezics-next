@@ -3,6 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import permission from '../../src/access/permission-check.sql';
+import discussionPermission from '../../src/access/permission-discussion-read.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import {
   listThreadPosts,
@@ -312,13 +313,16 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       // All five native Post decisions still run in each phase. Only the
       // redundant point read of the already reopened metadata disappears.
       const selectedIds = new Set([firstChild.id, secondChild.id, free.id, parent.id, top.id]);
-      const postDecisions = trace.records
-        .filter(
-          ({ statement, parameters }) =>
-            statement === permission.sql && parameters[permission.params.indexOf('action')] === 'post:read',
-        )
-        .map((record) => permissionResourceId(record, permission.params));
-      for (const id of selectedIds) expect(postDecisions.filter((target) => target === id)).toHaveLength(2);
+      const hydration = trace.records.findIndex(({ statement }) => statement === counts.sql);
+      expect(hydration).toBeGreaterThan(0);
+      const postDecisions = trace.records.flatMap((record, index) => {
+        // Direct and general decisions bind the same resource and action at different positions.
+        const query = [permission, discussionPermission].find(({ sql }) => record.statement === sql);
+        if (!query || record.parameters[query.params.indexOf('action')] !== 'post:read') return [];
+        return [{ id: permissionResourceId(record, query.params), beforeHydration: index < hydration }];
+      });
+      for (const id of selectedIds)
+        expect(postDecisions.filter((row) => row.id === id).map((row) => row.beforeHydration)).toEqual([true, false]);
       expect(
         trace.records.filter(
           ({ statement, parameters }) =>
