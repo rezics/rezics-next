@@ -175,7 +175,7 @@ export interface ReleasedDiscoveryFixture {
   readonly platform: Prerequisite;
   readonly setup: {
     openFeatures(groups: readonly ReleasedDiscoveryFeature[]): Promise<void>;
-    registerReader(name: string): Promise<void>;
+    registerReader(name: string): Promise<DiscoveryScopedTransport>;
     realmCreation(persona: DiscoveryAccountName): Promise<void>;
   };
   reviewedCatalogueOperator(persona: 'alice' | 'bob'): Promise<ReturnType<typeof createImportTransport>>;
@@ -284,6 +284,16 @@ export async function createReleasedDiscoveryFixture(
   const requireOpen = () => {
     if (closed) throw new Error('Released discovery fixture is closed');
   };
+  function accountTransport(account: Account): DiscoveryScopedTransport {
+    return Object.freeze({
+      accountId: account.accountId,
+      request: async (method, path, body, headers) => {
+        requireOpen();
+        await flushNativeClock();
+        return driver.fixtures.send(account, method, path, body, headers);
+      },
+    } satisfies DiscoveryScopedTransport);
+  }
   let frozenAt: number | undefined;
   // This same function remains callable by native cleanup after the public controls close.
   const kernelClock: KernelClock = () => new Date(frozenAt ?? systemClock().getTime());
@@ -1053,7 +1063,7 @@ export async function createReleasedDiscoveryFixture(
         openFeatures: (groups) => driver.fixtures.openFeatures(groups),
         async registerReader(name) {
           requireOpen();
-          await driver.fixtures.person(name);
+          return accountTransport(await driver.fixtures.person(name));
         },
         async realmCreation(persona) {
           requireOpen();
@@ -1065,14 +1075,7 @@ export async function createReleasedDiscoveryFixture(
         requireOpen();
         if (persona !== 'alice' && persona !== 'bob') throw new Error('Scope variants require Alice or Bob');
         const account = await driver.fixtures.scopeVariant(personas[persona], scopes);
-        return Object.freeze({
-          accountId: account.accountId,
-          request: async (method, path, body, headers) => {
-            requireOpen();
-            await flushNativeClock();
-            return driver.fixtures.send(account, method, path, body, headers);
-          },
-        } satisfies DiscoveryScopedTransport);
+        return accountTransport(account);
       },
       async inspect(sql, values) {
         requireOpen();
