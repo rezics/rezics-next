@@ -72,7 +72,9 @@ events. The other 4,099 revisions, 4,098 publications and 4,097 links were uncha
 bound first observed visibility. They do not certify every dependent page.
 
 At the two scales the trial used 12,595/12,599 foreground SQL calls, 2,405/2,156 app CPU ms and
-3,605/3,610 wall ms. Peak readers were five. Both user checkpoints settled in 1.44/2.00 seconds
+3,605/3,610 wall ms. Peak readers were five.
+At 100 offers/s, 12 permits imply a mean service-time ceiling of 120 ms for steady throughput.
+The observed occupancy was only 11.6%/12.4%. Both user checkpoints settled in 1.44/2.00 seconds
 with two recurring maintenance jobs outstanding. At 4,096 the pending maintenance witnesses moved
 from 4,018 to 3,938. The [direct Realm wake test](../../../services/kernel/test/community/realm-discovery-frontier-effects.test.ts)
 retained 128 receipts while launched jobs fell from 128 to zero. Invalid payloads still reach validation.
@@ -87,7 +89,9 @@ These runs establish no isolated wall-time speedup or public capacity.
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
 has three rows for base, role and part. With one receiving home, no redirects and pages of 100,
 `n` credits require `ceil(3n / 100)` redirect reads when each command reads its own current heads.
-The saving starts at two changes in a page. Forwarding and a retry each require a new check.
+For `p = ceil(3n / 100)`, the measured non-control query counts fit `5 + 5p + 3n` before and
+`5 + 6p` after. The saving is `3n − p` because probes are shared only within each command.
+Forwarding and a retry each require a new check.
 
 B `mxjpf5ak-bd68a850` and `mxjppv93-20357689` processed the same 500-credit shape. Redirect probes
 fell from 1,500 to 15. That factor of 100 applies only to redirect probes. All non-control SQL fell
@@ -100,3 +104,32 @@ receiving commands in 18.52 s, consuming 6.89 app CPU s. At 10/100/500 credits t
 then passed with 471/4,623/23,091 rows, 4,905/37,461/183,689 blocks and 11/23/95 calls. At constant
 input and growing in-degree it retained 471 rows and 11 calls. This isolates a ledger population
 effect. It leaves the original cold-ledger cost visible.
+
+## From a linked Work to an edition
+
+For [a Work followed by its editions](../../../services/kernel/test/semantic/relation-page-summaries.test.ts),
+the direct entry cost 13 SQL calls. At 4, 16 and 20 visible editions the original comparison fit
+`55 + 9n` calls. Batching membership checks, current fields and provenance reduced that to 53 at
+each tested width. Above 20, memberships remain visible and cards are explicitly unavailable.
+
+| Requested | Comparison SQL, original → batched | Original ms, first run | Original ms, retry | Batched ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 91 → 53 | 50.47/75.00 | 45.88/75.42 | 56.80/77.73 |
+| 16 | 199 → 53 | 118.88/144.04 | 107.64/139.48 | 52.37/62.19 |
+| 20 | 235 → 53 | 117.53/180.74 | 117.76/163.50 | 51.63/74.09 |
+| 21 | unmeasured → 44 | — | — | 40.36/96.01 |
+| 64 | 44 → 44 | 29.44/47.50 | 29.47/44.82 | 70.02/127.45 |
+
+Each timed cell covers 12/12 mounted comparisons, p50 and max, where p95 and p99 both equal max.
+C `mxjnmesk-ed6fbfbc` and B `mxjpf5ak-bd68a850` had different host load. Only structural counts
+support attribution. B `mxjnc5xv-c27a81f7` first encountered an unsettled Work projection, with
+one failed and 11 unissued offers. Across the seven captured runs including intermediate changes
+and retries, 468 of 480 offered visits completed. Keep each response width separate.
+
+The original 4/16/64 mixed response still violated the block bound. The same-response checks passed.
+Summaries alone at 4/16/64 used 14 calls and 311/1,067/4,122 blocks. Available cards at 1/4/16 used
+20 calls and 140/373/1,306 blocks. These lower-level probes exclude the mounted route's other work.
+
+B `mxjppv93-20357689` found that withholding one developer still exposed the other through the
+card's shared summaries. B `mxjpzxjn-760b055a` verified that [the whole field stays private](../../../services/kernel/test/semantic/work-release-cards.test.ts)
+while the publisher and the visible developer's own page remain available.
