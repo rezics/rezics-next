@@ -1,7 +1,7 @@
 import { websiteSignInHref } from '../../session/return-target';
-import { focusEvidence, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
+import { focusEvidence, returnToFieldIndex, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
 import { useEvidenceReturn } from './value-evidence';
-import { useId, useRef, useState, type MouseEventHandler, type Ref } from 'react';
+import { useId, useMemo, useRef, useState, type MouseEventHandler, type Ref } from 'react';
 import { ContextNavigation, contextHref } from '../pages/context-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -85,6 +85,9 @@ export function SubjectSourcesPage({
   const headingId = useId();
   const providers = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState<SourceField | null>(null);
+  const reading = result.kind === 'ready' ? result.page : undefined;
+  const indexVisit = useMemo(() => ({}), [reading, locale, returnTo, observation?.visitKey]);
+  const [picked, setPicked] = useState<{ visit: object; index: number }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
   const evidence = useEvidenceReturn(
     result.kind === 'ready' && !returnTo && !observation && !result.page.selectedSynopsis ? result.page : undefined,
@@ -173,6 +176,7 @@ export function SubjectSourcesPage({
     relationNodes: [],
   };
   const originIndex = origin ? page.fields.indexOf(origin) : -1;
+  const indexScope = JSON.stringify([page.id, page.realm, page.sourcesHref, locale, returnTo, observation?.visitKey]);
   const records = page.sources.records;
   return (
     <article
@@ -261,11 +265,12 @@ export function SubjectSourcesPage({
             {m.sources_selected({}, o)}
           </h2>
           <SourceFieldIndex
-            key={JSON.stringify([page.id, page.realm, page.sourcesHref, locale, returnTo])}
+            key={indexScope}
             fields={page.fields}
             prefix={headingId}
             locale={o.locale}
             unlabelled={unlabelled}
+            onChoose={(index) => setPicked({ visit: indexVisit, index })}
           />
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
@@ -330,6 +335,17 @@ export function SubjectSourcesPage({
                   <a className={`${linkClassName} text-sm text-primary`} href={field.compareHref}>
                     {m.sources_compare({}, o)}
                   </a>
+                )}
+                {picked?.visit === indexVisit && picked.index === index && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-8"
+                    aria-describedby={`${headingId}-source-field-${index}`}
+                    onClick={(event) => returnToFieldIndex(event.currentTarget.ownerDocument, headingId, index)}
+                  >
+                    {m.rwsourcepick_return({}, o)}
+                  </Button>
                 )}
               </div>
               <ul className="min-w-0 divide-y divide-border">
