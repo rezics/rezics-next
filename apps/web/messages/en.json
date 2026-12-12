@@ -11342,6 +11342,7 @@
   "relation_public_invalid": "This relations link is invalid or conflicts with another choice. Return to the public Subject and open Relations again.",
   "relation_public_return": "Return to the public Subject",
   "relation_public_unsupported": "The Global relation editor does not support this Context or Realm.",
+  "relation_purchase_url_hint": "Enter a full HTTPS product URL of up to 1,500 characters without spaces or sign-in details.",
   "relation_qualifier": "Qualifier",
   "relation_rank": "Selected rank",
   "relation_reject": "Reject suggestion",

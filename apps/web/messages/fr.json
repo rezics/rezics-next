@@ -11342,6 +11342,7 @@
   "relation_public_invalid": "Ce lien vers les relations est invalide ou entre en conflit avec un autre choix. Revenez au sujet public et ouvrez à nouveau Relations.",
   "relation_public_return": "Revenir au sujet public",
   "relation_public_unsupported": "L’éditeur de relations Global ne prend pas en charge ce Context ou ce Realm.",
+  "relation_purchase_url_hint": "Saisissez l’URL HTTPS complète du produit (1 500 caractères maximum), sans espaces ni identifiants.",
   "relation_qualifier": "Qualificatif",
   "relation_rank": "Rang sélectionné",
   "relation_reject": "Rejeter la suggestion",

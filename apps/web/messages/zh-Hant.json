@@ -11342,6 +11342,7 @@
   "relation_public_invalid": "這個關係連結無效，或與另一個選擇衝突。請返回公開條目，再重新開啟關係。",
   "relation_public_return": "返回公開條目",
   "relation_public_unsupported": "全域關係編輯器不支援這個脈絡或社群。",
+  "relation_purchase_url_hint": "請輸入完整的商品 HTTPS 網址，最多 1,500 個字元，不能包含空格或登入資訊。",
   "relation_qualifier": "限定符",
   "relation_rank": "所選等級",
   "relation_reject": "拒絕建議",

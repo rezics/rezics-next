@@ -11342,6 +11342,7 @@
   "relation_public_invalid": "この関係のリンクは無効か、別の選択と矛盾しています。公開の Subject に戻り、関係を開き直してください。",
   "relation_public_return": "公開の Subject に戻る",
   "relation_public_unsupported": "グローバルの関係エディターは、このコンテキストまたは Realm に対応していません。",
+  "relation_purchase_url_hint": "商品の完全な HTTPS URL を 1,500 文字以内で入力してください。空白やログイン情報は含めないでください。",
   "relation_qualifier": "修飾子",
   "relation_rank": "選択ランク",
   "relation_reject": "提案を却下",

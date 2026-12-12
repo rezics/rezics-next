@@ -11342,6 +11342,7 @@
   "relation_public_invalid": "此关系链接无效，或与另一项选择冲突。请返回公开条目，并重新打开“关系”。",
   "relation_public_return": "返回公开条目",
   "relation_public_unsupported": "全局关系编辑器不支持此上下文或此社区。",
+  "relation_purchase_url_hint": "请输入完整的商品 HTTPS 网址，最多 1,500 个字符，不能包含空格或登录信息。",
   "relation_qualifier": "限定符",
   "relation_rank": "所选等级",
   "relation_reject": "拒绝建议",

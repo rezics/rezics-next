@@ -1457,3 +1457,73 @@ test('mounted relationship preparation uses fresh proposal authority, participan
     await ui.close();
   }
 });
+
+test('A platform listing allows one of each qualifier and only proposes an optional product link when safe', async () => {
+  const ui = await mounted();
+  const { user, within, render, click, region, RelationEditor, relationFixture, m } = ui;
+  try {
+    const fixture = relationFixture('empty');
+    const initial = await fixture.transport.read();
+    if (!initial.ok) throw new Error('Missing relation fixture');
+    const property = 'rezics:distributedOn';
+    const url = 'rezics:purchaseUrl';
+    initial.fields = [
+      {
+        id: property,
+        label: 'Available on',
+        datatype: 'wikibase-item',
+        targets: ['rezics:Platform'],
+        group: 'distribution',
+        slotKey: 'rezics:market',
+        qualifiers: [
+          { id: url, label: 'Purchase URL', datatype: 'url', targets: [] },
+          { id: 'rezics:platformItemId', label: 'Product ID', datatype: 'string', targets: [] },
+        ],
+      },
+    ];
+    initial.names[url] = { en: 'Purchase URL' };
+    await render(
+      h(RelationEditor, {
+        id: fixture.id,
+        locale: 'en',
+        initial,
+        initialProperty: property,
+        initialTarget: { id: '00000000-0000-8000-8000-000000000290', title: 'Bookshop', types: ['rezics:Platform'] },
+        transport: fixture.transport,
+        search: async () => [],
+      }),
+    );
+    const scope = region();
+    const form = within(scope);
+    const chooser = () => form.getByRole('combobox', { name: m.relation_qualifier() });
+    const propose = () => form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement;
+    const addUrl = async () => {
+      await chooseSelect(chooser(), 'Purchase URL');
+      await click(scope, m.relation_add_qualifier());
+    };
+    await act(async () => user.type(form.getByLabelText(m.relation_citation()), 'https://example.org/catalogue'));
+    await click(scope, m.relation_add_citation());
+    expect(propose().disabled).toBe(false);
+    await addUrl();
+    const choices = (await selectOptions(chooser())).map((item) => item.textContent?.trim());
+    expect(choices).toContain('Product ID');
+    expect(choices).not.toContain('Purchase URL');
+    expect(propose().disabled).toBe(true);
+    await click(scope, `${m.relation_remove()}: Purchase URL`);
+    expect(propose().disabled).toBe(false);
+    await addUrl();
+    const input = form.getByRole('textbox', { name: 'Purchase URL', description: m.relation_purchase_url_hint() });
+    expect(input.getAttribute('type')).toBe('url');
+    for (const unsafe of ['http://store.example/item', 'https://user:pass@store.example/item']) {
+      await act(async () => user.type(input, unsafe));
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(propose().disabled).toBe(true);
+      await act(async () => user.clear(input));
+    }
+    await act(async () => user.type(input, 'https://store.example/item'));
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(propose().disabled).toBe(false);
+  } finally {
+    await ui.close();
+  }
+});
