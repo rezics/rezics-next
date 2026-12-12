@@ -13,8 +13,10 @@ They store no new events, audience measurements, draft activity, progress or vis
 Both addresses take `days=7` (default) or `days=28`. The most recent period ends at midnight UTC on the server
 observation date, exclusive. The preceding period is equally long and ends at the most recent start. Both starts
 are inclusive. The server projects at most 56 complete days of relevant rows. Changing the duration or using
-Back between durations keeps the observation and the period controls mounted. Refresh rereads the selected
-scope. The observation time and live pending queue stay independent of the date filters.
+Back between durations keeps the observation and the period controls mounted. Only `days` can change within
+this reading. A different Realm, Book or publication requires a new observation. Refresh rereads the selected
+scope. If a response removes the focused read control, focus returns to the page heading unless the reader
+has moved elsewhere. The observation time and live pending queue stay independent of the date filters.
 
 Choose either date range to inspect its three measures, the other range's values and the dated records.
 Each column counts dated events. A filing and a decision can contribute two events for one case. Pending
@@ -85,6 +87,9 @@ range selection by keyboard and exact revision links. `DiscussionReports` opens 
 and checks that the pending queue stays independent. `SparsePendingQueue` and `OlderPublicationChanges`
 cover unknown days and unclassified revisions. These stories use illustrative observations. `RoutedPeriodSwitch`
 uses the generated route, a signed-in story session and illustrative native report responses to check focus,
-Back and read counts. Check confirmed empty results and a withheld chapter. On the integrated routes, delay a
-refresh, switch accounts, revoke access and use Back. Only an admitted current reader can see the rows, titles
-and private actions. Verify queue return, Book selection and explicit Studio and Realm workspace returns.
+Back and read counts. `RoutedAccessLost` delays the report reads, then denies access and checks removal of
+private rows and actions. `AuthorRetry` checks focus after recovery. Verify the Book picker, chart and event
+rows fit the article including their hover and focus surfaces. Check confirmed empty results and a withheld
+chapter. On the integrated routes, switch accounts, revoke access and use Back. Only an admitted current
+reader can see the rows, titles and private actions. Verify queue return, Book selection and explicit Studio
+and Realm workspace returns.

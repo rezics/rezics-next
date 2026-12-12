@@ -13,7 +13,7 @@ export function setStoryReportPreview(enabled: boolean) {
   reportPreview = enabled;
 }
 
-/** Only the existing suggestions/trending BFF routes and recorded kernel belong to this browser bridge. */
+/** Replay only the selected same-origin reads and the recorded kernel. */
 export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof fetch): typeof fetch {
   // The browser bridge is imported by routes that also appear in the recorded fixture graph.
   // Wait for the first kernel request so those modules can finish initialization.
@@ -30,12 +30,33 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (
       url.origin !== window.location.origin ||
-      (url.pathname !== '/api/search/suggestions' && url.pathname !== '/api/search/trending') ||
+      (url.pathname !== '/api/search/suggestions' &&
+        url.pathname !== '/api/search/trending' &&
+        url.pathname !== '/media/avatar-upload-advice') ||
       method.toUpperCase() !== 'GET'
     )
       return liveFetch(input, init);
     const request = requestForStory(input instanceof Request ? input : url, init);
     request.signal.throwIfAborted();
+    if (url.pathname === '/media/avatar-upload-advice') {
+      // Prepare the same request the site handler checks. No storage or upload route is installed.
+      const [{ prepareSession }, { avatarUploadAdvice }, { problemResponse }] = await Promise.all([
+        import('../src/session/request'),
+        import('../src/media/reservation'),
+        import('../src/media/kernel'),
+      ]);
+      request.signal.throwIfAborted();
+      try {
+        await prepareSession(request, env);
+        request.signal.throwIfAborted();
+        const response = await avatarUploadAdvice(request, { KERNEL_ORIGIN: kernelOrigin });
+        request.signal.throwIfAborted();
+        return response;
+      } catch (error) {
+        request.signal.throwIfAborted();
+        return problemResponse(error);
+      }
+    }
     const respond =
       url.pathname === '/api/search/suggestions'
         ? (await import('../src/search/suggestions')).suggestionResponse
