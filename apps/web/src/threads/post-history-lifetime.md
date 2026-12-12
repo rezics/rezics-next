@@ -166,8 +166,10 @@ Decision: keep exact-address and copy links receipt-free in new tabs; the explic
 opaque tab-local receipt and re-admits only the current bounded history page before restoring its exact selection.
 
 Every revision heading retains the canonical localized post/revision path and opens a separate tab with
-`noopener noreferrer`. Copy uses the installed CopyDiscussionLink helper in copy-only mode. The selected inspector
-also offers an explicit same-tab action. It creates one opaque receipt from that admitted page at activation and
+`noopener noreferrer`. Copy uses the installed CopyDiscussionLink helper in copy-only mode. When the selected
+document is removed or withheld, its separate-tab links describe availability and the inspector keeps the
+reader on the admitted details.
+Only an available document offers an explicit same-tab action. It creates one opaque receipt at activation and
 navigates to the same immutable post/revision address with only the receipt token. The receipt stays in one
 in-memory slot; it contains the safe thread route, post/revision identity, source generation, reader/page
 generation and the native cursor needed to request that exact history slice. It grants no disclosure and carries

@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { WideDocumentDescriptor } from './wide-document-reading';
@@ -78,6 +78,34 @@ export function TableInspectionView({
   const options = { locale: locale as never };
   const region = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
+
+  useLayoutEffect(() => {
+    const viewport = region.current;
+    const firstRow = body.current?.rows[0];
+    if (!viewport || !firstRow || !firstRow.nextElementSibling || typeof ResizeObserver === 'undefined') return;
+    // A mixed row or a header spanning data rows cannot be pinned independently.
+    const cells = Array.from(firstRow.cells);
+    if (!cells.length || cells.some((cell) => cell.tagName !== 'TH' || cell.rowSpan !== 1)) return;
+
+    // Keep the original cells in the native selection and leave room for data at high zoom.
+    const observer = new ResizeObserver(() => {
+      const height = firstRow.offsetHeight;
+      if (height > 0 && height * 3 <= viewport.clientHeight) {
+        viewport.style.setProperty('--table-header-height', `${height}px`);
+        firstRow.dataset.pinnedHeader = 'true';
+      } else {
+        viewport.style.removeProperty('--table-header-height');
+        delete firstRow.dataset.pinnedHeader;
+      }
+    });
+    observer.observe(viewport);
+    observer.observe(firstRow);
+    return () => {
+      observer.disconnect();
+      viewport.style.removeProperty('--table-header-height');
+      delete firstRow.dataset.pinnedHeader;
+    };
+  }, [inspection]);
 
   function selectCells() {
     if (!isCurrent()) return;

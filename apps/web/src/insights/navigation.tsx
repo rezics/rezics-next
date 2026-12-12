@@ -9,6 +9,7 @@ import {
   History,
   Inbox,
   LayoutDashboard,
+  MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -161,19 +162,53 @@ export function useRecordVisit(reader: string, days: Days, result: Result | null
 type Props = { scope: Scope; days: Days; ready: boolean; visit: RecordVisit | undefined };
 type Destination = [LucideIcon, string, string];
 
-export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
-  const realm = scope.kind === 'realm';
-  const links: Destination[] = realm
+type Rail =
+  | { realmId: string; activity: string; conversations?: never }
+  | { realmId?: never; activity: string; conversations?: string };
+
+export function InsightsRail({ realmId, activity, conversations }: Rail) {
+  const links: Destination[] = realmId
     ? [
-        [Inbox, m.rw_insights_queue(), queueHref(scope.id, false)],
-        [CircleCheck, m.moderation_workbench_queue_resolved(), queueHref(scope.id, true)],
+        [Inbox, m.rw_insights_queue(), queueHref(realmId, false)],
+        [CircleCheck, m.moderation_workbench_queue_resolved(), queueHref(realmId, true)],
+        [ChartNoAxesColumn, m.rw_activity_reports(), activity],
       ]
     : [
         [LayoutDashboard, m.rw_studio_overview(), '/studio'],
         [BookOpen, m.rw_studio_works(), '/studio?books=1'],
         [FilePenLine, m.nav_drafts(), '/studio?section=drafts'],
         [History, m.rw_studio_history(), '/studio?section=history'],
+        [ChartNoAxesColumn, m.rw_insights_title(), activity],
+        [MessagesSquare, m.rwcreatorreply_title(), conversations ?? '/insights/conversations'],
       ];
+  return (
+    <ShellContextNavigation workspace label={realmId ? m.rw_realm_manage() : m.studio_title()}>
+      <ul className="grid min-w-0 gap-1">
+        {links.map(([Icon, name, href]) => (
+          <li key={href}>
+            <a
+              className={shellNavigationLinkClass}
+              aria-current={href === (conversations ?? activity) ? 'page' : undefined}
+              href={localizeHref(href)}
+            >
+              <Icon aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{name}</span>
+            </a>
+          </li>
+        ))}
+        <li className="mt-3 border-t border-sidebar-border pt-3">
+          <a className={shellNavigationLinkClass} href={localizeHref(realmId ? '/realms/' + realmId : '/')}>
+            <ArrowLeft aria-hidden className="size-4 shrink-0" />
+            {realmId ? m.realm_claim_status_back() : m.nav_home()}
+          </a>
+        </li>
+      </ul>
+    </ShellContextNavigation>
+  );
+}
+
+export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
+  const realm = scope.kind === 'realm';
   const current = realm
     ? '/insights/realms/' + scope.id + '?days=' + days
     : bookInsightsHref(
@@ -192,32 +227,7 @@ export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
         : ['/studio', m.studio_title()];
   return (
     <>
-      {ready && (
-        <ShellContextNavigation workspace label={realm ? m.rw_realm_manage() : m.studio_title()}>
-          <ul className="grid min-w-0 gap-1">
-            {links.map(([Icon, name, href]) => (
-              <li key={href}>
-                <a className={shellNavigationLinkClass} href={localizeHref(href)}>
-                  <Icon aria-hidden className="size-4 shrink-0" />
-                  {name}
-                </a>
-              </li>
-            ))}
-            <li>
-              <a className={shellNavigationLinkClass} aria-current="page" href={localizeHref(current)}>
-                <ChartNoAxesColumn aria-hidden className="size-4 shrink-0" />
-                {realm ? m.rw_activity_reports() : m.rw_insights_title()}
-              </a>
-            </li>
-            <li className="mt-3 border-t border-sidebar-border pt-3">
-              <a className={shellNavigationLinkClass} href={localizeHref(realm ? '/realms/' + scope.id : '/')}>
-                <ArrowLeft aria-hidden className="size-4 shrink-0" />
-                {realm ? m.realm_claim_status_back() : m.nav_home()}
-              </a>
-            </li>
-          </ul>
-        </ShellContextNavigation>
-      )}
+      {ready && (realm ? <InsightsRail realmId={scope.id} activity={current} /> : <InsightsRail activity={current} />)}
       <a
         className={buttonVariants({
           variant: 'ghost',
