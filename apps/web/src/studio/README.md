@@ -1146,11 +1146,18 @@ For a reused Post, the form takes the clean saved Post or the historical version
 
 **Saved chapter languages** shows the titles and exact versions the author can currently inspect. Each page
 belongs to the same chapter and draft revision. A page may be empty and still have a continuation. Choosing a
-row fills only the language code. Neither a row nor a source selection sends a change.
+row keeps its language, title and pinned version visible while you browse other pages or choose a replacement.
+Neither a row nor a source selection sends a change.
+
+For an original chapter used as an alternative, choose **Inspect version** to read the pinned text directly.
+If a newer draft exists, compare the two versions and choose **Use saved version** to propose that exact
+newer revision, or open **Version history** for the same document. The translated chapter title stays editable
+and survives a change of revision in the same document. Later saves never move the attachment automatically.
 
 Enter the proposed title and choose **Review edit**. Studio checks the author, draft head and the selected
 language again, including a code entered by hand. Compare the current title and exact version with the proposed
-ones before attaching or replacing. Only the unchanged canonical body can declare the default language.
+ones before attaching or replacing. A selected row must still resolve to the same title, default status and
+exact target before replacement or removal. Only the unchanged canonical body can declare the default language.
 
 The [language lookup](../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages) can
 fall back to the canonical chapter when the requested language is absent or inaccessible. Studio warns that
