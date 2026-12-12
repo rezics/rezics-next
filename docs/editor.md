@@ -108,6 +108,12 @@ visit cannot change the current draft. Host controls own their internal drag, fi
 Declining a definition or version keeps the authored fallback. The host remains responsible for resolving
 current subjects and media, with no retained presentation data in the editor.
 
+A host can read the live Blocks snapshot, insert literal field text or prepare a single insertion at the
+current text selection. Preparation binds the editor visit, document and range while a picker resolves.
+A changed selection or document declines the edit. Accepted blocks replace the selected text or typed
+shortcut together in one undo step, preserving surrounding writing. A selection crossing a cell or list
+boundary is ineligible. Separate editors in portaled dialogs keep their own keyboard and input events.
+
 Rich clipboard exchange preserves supported node/mark attributes and opaque version/payload/fallback. Structured
 content that cannot be represented is rejected visibly before mutation, or converted only through an explicitly
 chosen plain-text paste mode. Sanitization is property-aware and does not silently erase supported formatting.

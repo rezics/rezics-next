@@ -42,6 +42,7 @@ const registry = createDiscoveryRegistry(options);
 const collectionKey: SecondScopeDiscoveryKey = { owner: 'commerce', kind: 'collection', route, id: nativeId };
 const reviewKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'review', route, id: nativeId };
 const spaceKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'realm', route, id: nativeId };
+const templateKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'template', route, id: nativeId };
 const collectionObservation: SecondScopeDiscoveryObservation = {
   owner: 'commerce',
   snapshot: {
@@ -83,13 +84,25 @@ const contentObservation: SecondScopeDiscoveryObservation = {
         descriptions: ['Public summary'],
         nameSort: 'realm',
       },
+      {
+        key: templateKey,
+        revision: 5n,
+        sourceVersion: null,
+        names: ['Rankings'],
+        descriptions: ['Arrange your favourites', 'characters'],
+        nameSort: 'Rankings',
+      },
     ],
   },
 };
 
-test('Collection, review and Realm snapshots share canonical format 1 with exact native keys and versions', () => {
+test('Collection, review, Realm and template snapshots share canonical format 1 with exact native keys and versions', () => {
   const collectionActions = secondScopeDiscoveryDocumentActions(registry, collectionObservation, [collectionKey]);
-  const contentActions = secondScopeDiscoveryDocumentActions(registry, contentObservation, [spaceKey, reviewKey]);
+  const contentActions = secondScopeDiscoveryDocumentActions(registry, contentObservation, [
+    spaceKey,
+    reviewKey,
+    templateKey,
+  ]);
   expect(collectionActions[0]).toMatchObject({
     op: 'index',
     id: 'discovery-v1:collection:018f0000-0000-7000-8000-00a000000001',
@@ -120,6 +133,7 @@ test('Collection, review and Realm snapshots share canonical format 1 with exact
   expect(contentActions.map((action) => action.id)).toEqual([
     'discovery-v1:realm:018f0000-0000-7000-8000-00a000000001',
     'discovery-v1:review:018f0000-0000-7000-8000-00a000000001',
+    'discovery-v1:template:018f0000-0000-7000-8000-00a000000001',
   ]);
   const review = contentActions[1]!;
   if (review.op !== 'index') throw new Error('Expected a review document');
@@ -148,7 +162,7 @@ test('Collection, review and Realm snapshots share canonical format 1 with exact
     expect(parseDiscoveryHitProjection(registry, { _id: action.id, _source }, 'relevance')).toEqual({
       key: parseDiscoveryDocumentKey(registry, action.id),
       sourcePosition: position.toString(),
-      revision: revision.toString(),
+      revision: action.document.kind === 'template' ? '5' : revision.toString(),
       sourceVersion: action.document.source_version,
     });
     const source_version = action.document.kind === 'review' ? null : 'invalid-owner-version';
@@ -172,6 +186,7 @@ test('Collection, review and Realm snapshots share canonical format 1 with exact
     collection: 'commerce',
     review: 'content',
     realm: 'content',
+    template: 'content',
   });
 });
 
@@ -192,7 +207,9 @@ test('incomplete, foreign and expanded documents fail before indexing or hit dis
       ),
     },
   } as unknown as SecondScopeDiscoveryObservation;
-  expect(() => secondScopeDiscoveryDocumentActions(registry, pollutedObservation, [spaceKey, reviewKey])).toThrow();
+  expect(() =>
+    secondScopeDiscoveryDocumentActions(registry, pollutedObservation, [spaceKey, reviewKey, templateKey]),
+  ).toThrow();
   expect(() =>
     secondScopeDiscoveryDocumentActions(registry, collectionObservation, [
       { ...reviewKey, owner: 'commerce' } as unknown as SecondScopeDiscoveryKey,
@@ -208,7 +225,11 @@ test('incomplete, foreign and expanded documents fail before indexing or hit dis
   ).toThrow();
   expect(() => parseDiscoveryDocumentKey(registry, 'discovery-v1:realm:not-a-native-id')).toThrow();
 
-  const [spaceAction] = secondScopeDiscoveryDocumentActions(registry, contentObservation, [spaceKey, reviewKey]);
+  const [spaceAction] = secondScopeDiscoveryDocumentActions(registry, contentObservation, [
+    spaceKey,
+    reviewKey,
+    templateKey,
+  ]);
   if (!spaceAction || spaceAction.op !== 'index') throw new Error('Expected a Realm document');
   expect(spaceAction.document.revision).toBe(revision.toString());
   expect(spaceAction.document.names).toEqual(['Public Realm']);

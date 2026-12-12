@@ -96,6 +96,9 @@ export function feedDiscoveryItem(hit: DiscoveryUnionHit): Extract<FeedItem, { s
         destination: { kind: 'thread', id: key.id, title },
       };
     }
+    case 'template':
+      // The independent template catalogue is searchable, outside Home's closed feed kinds.
+      throw new ProblemError('invalid_request');
     case 'realm': {
       if (key.owner !== 'community' || key.kind !== 'realm' || key.id !== summary.value.id)
         throw new ProblemError('dependency_unavailable');

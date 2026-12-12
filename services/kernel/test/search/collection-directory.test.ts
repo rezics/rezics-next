@@ -186,6 +186,7 @@ function registry(collection: 'ready' | 'unavailable') {
             },
       review: { readiness: 'unavailable' },
       realm: { readiness: 'unavailable' },
+      template: { readiness: 'unavailable' },
     },
   });
 }

@@ -1511,9 +1511,11 @@ afterEach(async () => {
 
 afterAll(() => {
   try {
-    suite.finish();
+    suite.finish(treeWorkspaces);
   } finally {
-    for (const directory of treeWorkspaces) rmSync(directory, { recursive: true, force: true });
+    for (const directory of treeWorkspaces) {
+      if (dirname(directory) !== root) rmSync(directory, { recursive: true, force: true });
+    }
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -2075,7 +2077,7 @@ test('a live landing head gets one bounded fitting opportunity, then native admi
 
 function workspace(tmpfs = false): string {
   const directory = mkdtempSync(tmpfs ? '/dev/shm/rezics-remote-receive-' : join(root, 'workspace-'));
-  if (tmpfs) treeWorkspaces.push(directory);
+  treeWorkspaces.push(directory);
   const git = (...args: string[]) => spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
   git('init', '-q');
   mkdirSync(join(directory, 'src'));

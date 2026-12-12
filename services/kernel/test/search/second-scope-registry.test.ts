@@ -127,6 +127,34 @@ const options: DiscoveryRegistryOptions = {
         },
       },
     },
+    template: {
+      readiness: 'ready',
+      adapter: {
+        owner: 'content',
+        kind: 'template',
+        metadata: { id: 'template', labels: { en: 'Templates' }, icon: 'layout-template' },
+        async readCurrent(ids) {
+          return new Map(
+            ids.map(
+              (currentId) =>
+                [
+                  currentId,
+                  {
+                    id: currentId,
+                    title: 'Rankings',
+                    description: '',
+                    language: 'en',
+                    tags: ['characters'] as string[],
+                    templateKind: 'board',
+                    revision: '1',
+                    sourcePosition: '1',
+                  },
+                ] as const,
+            ),
+          );
+        },
+      },
+    },
     realm: {
       readiness: 'ready',
       adapter: {
@@ -146,8 +174,6 @@ const options: DiscoveryRegistryOptions = {
                     revision: '1',
                     sourcePosition: '1',
                     address: 'native-realm',
-                    realmId: null,
-                    realmTitle: null,
                   },
                 ] as const,
             ),
@@ -162,6 +188,7 @@ const keys: DiscoveryOwnerKey[] = [
   { owner: 'commerce', kind: 'collection', route, id },
   { owner: 'content', kind: 'review', route, id },
   { owner: 'content', kind: 'realm', route, id },
+  { owner: 'content', kind: 'template', route, id },
 ];
 const candidates: DiscoveryOwnerCandidate[] = keys.map((key) => ({
   key,
@@ -178,8 +205,9 @@ test('ready owner adapters preserve canonical identity and current text/kind met
     { owner: 'library', kind: 'collection', route, id },
     { owner: 'content', kind: 'review', route, id },
     { owner: 'community', kind: 'realm', route, id },
+    { owner: 'templates', kind: 'template', route, id },
   ]);
-  expect(new Set(hits.map(({ key }) => `${key.owner}:${key.kind}:${key.route}:${key.id}`)).size).toBe(3);
+  expect(new Set(hits.map(({ key }) => `${key.owner}:${key.kind}:${key.route}:${key.id}`)).size).toBe(4);
   expect(hits.map(({ summary }) => summary)).toEqual([
     {
       kind: 'collection',
@@ -187,9 +215,13 @@ test('ready owner adapters preserve canonical identity and current text/kind met
     },
     { kind: 'review', value: { id, kind: 'review', title: 'Review' } },
     { kind: 'realm', value: { id, title: 'Realm', address: 'native-realm' } },
+    {
+      kind: 'template',
+      value: { id, title: 'Rankings', description: '', language: 'en', tags: ['characters'], templateKind: 'board' },
+    },
   ]);
   expect(registry.domains('collection')).toEqual(['text', 'kind', 'collectionDirectory']);
-  for (const kind of ['collection', 'review', 'realm']) {
+  for (const kind of ['collection', 'review', 'realm', 'template']) {
     expect(discoveryDomain(registry, kind, 'text')).toBe('applicable');
     expect(discoveryDomain(registry, kind, 'kind')).toBe('applicable');
     expect(discoveryDomain(registry, kind, 'type')).toBe('not_applicable');
@@ -218,6 +250,7 @@ test('unknown, foreign, and unavailable owners fail closed while legacy registra
       collection: { readiness: 'unavailable' },
       review: { readiness: 'unavailable' },
       realm: { readiness: 'unavailable' },
+      template: { readiness: 'unavailable' },
     },
   });
   expect(unavailable.ownerAdapters.collection.readiness).toBe('unavailable');

@@ -62,6 +62,7 @@ export type {
   PublicCollectionDiscoverySummary,
   PublicReviewDiscoverySummary,
   PublicRealmDiscoverySummary,
+  PublicTemplateDiscoverySummary,
 } from './discovery-api.ts';
 
 /** Canonical native discovery documents retain all current owner projections. */

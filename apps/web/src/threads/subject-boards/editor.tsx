@@ -10,6 +10,8 @@ import type {
 } from '@rezics/editor';
 import type { BoardLayoutKind, SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
+import { TemplateLaunch } from '../../templates/insert-launch';
+import { useTemplateMode } from '../../templates/api';
 import { m } from '../../paraglide/messages.js';
 import { boardInput, boardNames, importTemplate, mapInput, pastedSubject, readInput, subjectInput } from './model';
 import { Preview } from './preview';
@@ -40,7 +42,7 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
     setPicker(null);
     start(board);
   }
-  const subject = tools.request !== null || picker === 'subject';
+  const subject = (tools.request !== null && tools.shortcut !== '/template') || picker === 'subject';
   return (
     <>
       <Button
@@ -305,16 +307,19 @@ function EditMap({ map, controls, upload }: EditProps & { map: SubjectMap }) {
   );
 }
 
-function EditBoard({ board, controls, upload }: EditProps & { board: SubjectBoard }) {
+function EditBoard({ board, controls, upload, templates }: EditProps & { board: SubjectBoard; templates: boolean }) {
   const [editing, edit] = useState(false);
   const records = usePreviews(board.items.flatMap((i) => (i.subjectId ? [i.subjectId] : [])));
   return (
     <div className="min-w-0 space-y-2">
       {controls.editable ? (
-        <Button type="button" size="sm" variant="outline" className={actionSize} onClick={() => edit(true)}>
-          <LayoutGrid aria-hidden />
-          {m.board_preview_edit({ name: boardNames()[board.kind] })}
-        </Button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" className={actionSize} onClick={() => edit(true)}>
+            <LayoutGrid aria-hidden />
+            {m.board_preview_edit({ name: boardNames()[board.kind] })}
+          </Button>
+          {templates ? <TemplateLaunch board={board} /> : null}
+        </div>
       ) : null}
       <BoardLayout
         board={board}
@@ -340,20 +345,28 @@ function EditBoard({ board, controls, upload }: EditProps & { board: SubjectBoar
 }
 
 const shortcuts = ['[[', '/subject'];
-export function PostEditor(props: RichTextEditorProps) {
+const templateShortcuts = [...shortcuts, '/template'];
+export function PostEditor({ templates = true, ...props }: RichTextEditorProps & { templates?: boolean }) {
+  const mode = useTemplateMode();
   return (
     <PreviewScope>
       <PreferredRichTextEditor
         {...props}
-        extensionShortcuts={shortcuts}
+        extensionShortcuts={templates && mode === 'active' ? templateShortcuts : shortcuts}
         resolveExtensionPaste={pastedSubject}
-        renderExtensionTools={(tools) => <Tools tools={tools} upload={props.upload} />}
+        renderExtensionTools={(tools) => (
+          <>
+            <Tools tools={tools} upload={props.upload} />
+            {templates ? <TemplateLaunch tools={tools} /> : null}
+            {props.renderExtensionTools?.(tools)}
+          </>
+        )}
         renderExtension={(occurrence, controls) => {
           const data = readInput(occurrence);
           if (!data) return null;
           if ('markers' in data) return <EditMap controls={controls} upload={props.upload} map={data} />;
           return 'items' in data ? (
-            <EditBoard controls={controls} upload={props.upload} board={data} />
+            <EditBoard controls={controls} upload={props.upload} board={data} templates={templates} />
           ) : (
             <EditSubject controls={controls} upload={props.upload} entry={data} context={occurrence.context} />
           );

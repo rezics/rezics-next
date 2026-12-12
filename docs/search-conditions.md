@@ -45,6 +45,11 @@ text-and-kind only; Subject resource/membership predicates remain inapplicable t
 limited to each owner's approved public metadata or disclosed review opening text. Their owners must supply complete
 populations, revisions, reductions and current disclosure before activation.
 
+The `template` metadata kind searches the selected public title, description and use tags. A template is its own
+identity across editions. Search checks the published revision, active owner and platform availability at disclosure.
+Private drafts, Realm templates, definitions and participant data stay outside this public population. Subject
+predicates are inapplicable even if a template mentions a Subject.
+
 Selected Realm rating order uses the standard question and that Realm population's own frozen prior. Keep all
 Realm ordering native, including public Realms; no Realm rating fields enter the public index. Existing Global
 rating semantics and its Global-only figure validator remain unchanged. A separate population-bound adapter

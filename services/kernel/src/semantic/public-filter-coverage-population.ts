@@ -605,7 +605,7 @@ function validWindow(execution: CustodyExecution, window: NativeWindow, start: P
         own.metadataKind === key.kind &&
         routeOf(key.id) === key.route &&
         ((key.owner === 'commerce' && key.kind === 'collection') ||
-          (key.owner === 'content' && (key.kind === 'review' || key.kind === 'realm')))
+          (key.owner === 'content' && (key.kind === 'review' || key.kind === 'realm' || key.kind === 'template')))
       );
     })
   );

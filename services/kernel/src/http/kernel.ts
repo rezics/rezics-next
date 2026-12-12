@@ -194,6 +194,7 @@ import { createApp } from './app.ts';
 import { launcherDistributionRoutes } from '../launcher/routes.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { templateRoutes } from '../templates/routes.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, bindKernelActionCatalogue, type MountedRoute } from './request.ts';
@@ -1357,6 +1358,27 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     tokens,
   });
+  templateRoutes(zones as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    tokens,
+    roles: realmRoleReader,
+    access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+    async requireSubjects(actor, ids, deadline) {
+      const read = await readCurrentSubjectSummaries(
+        {
+          pool: dependencies.pool,
+          actor,
+          deadline,
+          routeKey: dependencies.routeKey,
+          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+        },
+        ids,
+      );
+      await read.verify();
+      if (ids.some((id) => !read.summaries.get(id))) throw new ProblemError('not_found');
+    },
+  });
   footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     clock,
@@ -1473,6 +1495,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
+  ReturnType<typeof templateRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &

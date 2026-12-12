@@ -1272,7 +1272,12 @@ function PostComposerContent<T, Context = undefined>({
   function captureEditorInput(event: FormEvent<HTMLDivElement>) {
     if (!lifetime.current()) return;
     const target = event.target;
-    if (!(target instanceof HTMLElement) || target.getAttribute('contenteditable') !== 'true') return;
+    if (
+      !(target instanceof HTMLElement) ||
+      !event.currentTarget.contains(target) ||
+      target.getAttribute('contenteditable') !== 'true'
+    )
+      return;
     // The installed snapshot port reports rich input synchronously, then publishes
     // its admitted snapshot. Never flatten or rewalk that document on every input.
     if (target.classList.contains('ProseMirror')) return;
@@ -2113,7 +2118,12 @@ function InlinePostEditorContent({
   function captureEditorInput(event: FormEvent<HTMLDivElement>) {
     if (!lifetime.current()) return;
     const target = event.target;
-    if (!(target instanceof HTMLElement) || target.getAttribute('contenteditable') !== 'true') return;
+    if (
+      !(target instanceof HTMLElement) ||
+      !event.currentTarget.contains(target) ||
+      target.getAttribute('contenteditable') !== 'true'
+    )
+      return;
     noteLiveHostInput();
     // Tiptap publishes the structured snapshot; only the pre-hydration fallback is plain text.
     if (target.classList.contains('ProseMirror')) return;
@@ -2305,7 +2315,11 @@ function InlinePostEditorContent({
       ref={editorRoot}
       className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
       onBeforeInputCapture={(event) => {
-        if (event.target instanceof HTMLElement && event.target.closest('[contenteditable="true"]'))
+        if (
+          event.target instanceof HTMLElement &&
+          event.currentTarget.contains(event.target) &&
+          event.target.closest('[contenteditable="true"]')
+        )
           noteLiveHostInput();
       }}
       onInputCapture={captureEditorInput}

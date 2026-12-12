@@ -1,106 +1,34 @@
 import { suspendAccount, reinstateAccount } from '../support/native-suspension-driver.ts';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { fromPlainText, serializeDocument } from '@rezics/document';
-import { createAuthService, type AuthService } from '@rezics/auth';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
 import canonicalize from 'canonicalize';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
-import { closeDatabaseResources } from '../support/drop-test-database.ts';
-import { readAccount } from '../../src/access/account-data.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createDelegationCommands, readAssignment } from '../../src/access/delegation-commands.ts';
-import {
-  createInitiatorRestorer,
-  type DurableInitiatorReader,
-  type DurableInitiatorRecord,
-} from '../../src/access/durable-initiator.ts';
+import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
+import { createInitiatorRestorer, type DurableInitiatorRecord } from '../../src/access/durable-initiator.ts';
 import { beginAuthorErasure, readOperation } from '../../src/content/operations.ts';
 import type { AuthorErasureDependencies } from '../../src/content/operation-contract.ts';
 import { runCommand } from '../../src/command/command.ts';
-import { derivedId, newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
+import { erasureOperationContext, erasureTargets } from './support/erasure-operation-context.ts';
 
-const cookies = new Map<string, string>();
-const privateBody = Buffer.from(serializeDocument(fromPlainText('private')));
-const fixedBody = Buffer.from(serializeDocument(fromPlainText('fixed')));
-const fixedBodySha256 = createHash('sha256').update(fixedBody).digest();
 const hash = (value: unknown) => createHash('sha256').update(canonicalize(value)!).digest('hex');
 const db = await openGrowthDatabase();
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let auth: AuthService;
-let access: ReturnType<typeof createAccess>;
+const f = erasureOperationContext(db, 'delegated');
+const { route, id, threadId, authorId, postId, upperId, otherId, context, input, fixedBody, fixedBodySha256 } =
+  erasureTargets;
+const { grant, verified, renew } = f;
 let actor: AccountActor;
-const tokens = new Map<string, string>();
-const issuer = 'https://operations.auth.test';
-const actions = ['post:erase', 'account:read', 'account:delegate'];
-afterAll(async () => {
-  await closeDatabaseResources(
-    () => authPool?.end(),
-    () => authDatabase?.close(),
-    () => db.close(),
-  );
-});
-const route = 0x6a31;
-const id = (name: string, home = route) => derivedId('00000000-0000-8000-8000-000000000043', name, home);
-const threadId = id('thread');
-const authorId = id('author', 0x7921);
-const postId = id('first');
-const upperId = id('upper');
-const otherId = id('other', 0x8131);
-const context = (key = crypto.randomUUID()) => ({
-  deadline: Date.now() + 10_000,
-  idempotencyKey: key,
-  requestId: newId(route),
-});
-const input = { threadId, authorId };
-async function renew(accountId: string) {
-  for (const scopes of [actions, ['account:read']]) {
-    const response = await auth.handler(
-      new Request(`${issuer}/signin`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          account_id: accountId,
-          password: 'correct horse battery staple',
-          client_id: 'operations-test',
-          scope: scopes,
-        }),
-      }),
-    );
-    expect(response.status).toBe(200);
-    const cookie = response.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    if (scopes === actions) cookies.set(accountId, cookie);
-    const issued = await auth.handler(
-      new Request(`${issuer}/token`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json', cookie },
-        body: '{}',
-      }),
-    );
-    expect(issued.status).toBe(200);
-    tokens.set(`${accountId}:${scopes.join(' ')}`, ((await issued.json()) as { access_token: string }).access_token);
-  }
-}
-async function verified(accountId: string, scopes = actions) {
-  return access.authenticate(tokens.get(`${accountId}:${scopes.join(' ')}`)!, {
-    pool: db.pool,
-    deadline: Date.now() + 180_000,
-  });
-}
+beforeAll(f.open);
+afterAll(f.close);
 async function dependencies(): Promise<AuthorErasureDependencies> {
   actor = await verified(authorId);
   return {
     pool: db.pool,
-    access,
+    access: f.access,
     clock: () => new Date(),
     workflows: {
       async enqueue() {
@@ -112,103 +40,6 @@ async function dependencies(): Promise<AuthorErasureDependencies> {
     },
   };
 }
-async function grant(resource: string, action: string, subject = authorId) {
-  await db.admin.query(
-    `INSERT INTO access.resource_grant
-    (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)',$5) ON CONFLICT DO NOTHING`,
-    [routeOf(resource), resource, subject, action, id('transaction')],
-  );
-}
-async function post(name: string, author = authorId, at = '2020-01-01T00:00:00Z') {
-  const post = id(name);
-  const revision = id(`${name}-revision`);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO content.post
-      (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id,created_at)
-      VALUES ($1,$2,$3,$4,$5,'published',1,$6,$7)`,
-      [route, threadId, post, author, revision, id('transaction'), at],
-    );
-    await client.query(
-      `INSERT INTO content.revision
-      (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-      VALUES ($1,$2,$3,$4,$5,sha256($5),'private','CC0-1.0','{}',$6,'available',$7)`,
-      [route, threadId, post, revision, privateBody, id('board'), id('transaction')],
-    );
-    await client.query('COMMIT');
-  } finally {
-    await client.query('ROLLBACK');
-    client.release();
-  }
-  return post;
-}
-beforeAll(async () => {
-  authDatabase = await cloneAuthDatabase('erasure_initiati');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  const pair = await generateKeyPair('ES256', { extractable: true });
-  const key = { ...(await exportJWK(pair.privateKey)), kid: 'operations-fixture' };
-  const approvals = new Set([authorId, otherId]);
-  auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience: 'https://api.example.test',
-    secret: 'operations-fixture-secret-with-at-least-32-bytes',
-    signing: { activeKid: key.kid, privateKeys: [key] },
-    trustedAccess: trustedAccessPorts({
-      readAssignment: (reference, actorId) => readAssignment(db.pool, reference, actorId),
-      async readAccount(accountId) {
-        const account = await readAccount(db.pool, routeOf(accountId)!, accountId);
-        return (
-          account && {
-            accountId: account.accountId,
-            kind: account.kind,
-            state: account.state,
-            authnEpoch: Number(account.minimumAuthnEpoch),
-            automated: account.operatorAccountId !== null,
-            fenced: account.fenced,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (!approvals.delete(reference)) throw new Error('No fixture provisioning approval');
-        return { accountId: reference };
-      },
-    }),
-  });
-  await auth.internal.registerClient({ clientId: 'operations-test', firstParty: true, scopes: actions });
-  access = createAccess({
-    actions: new Map(actions.map((action) => [action, { anonymous: false }])),
-    auth: { ...auth.verifier, fetch: async (url, init) => auth.handler(new Request(url, init)) },
-  });
-  const password = 'correct horse battery staple';
-  for (const accountId of [authorId, otherId]) {
-    await db.admin.query(
-      `INSERT INTO access.account (route,account_id,kind,state,transaction_id)
-      VALUES ($1,$2,'actor','pending',$3)`,
-      [routeOf(accountId), accountId, id('transaction')],
-    );
-    await auth.internal.provisionPassword({ authorization: accountId, email: `${accountId}@example.test`, password });
-    await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-      routeOf(accountId),
-      accountId,
-    ]);
-    await grant(accountId, 'account:read', accountId);
-    await renew(accountId);
-  }
-  await db.admin.query(
-    `INSERT INTO content.thread
-    (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'thread','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, threadId, authorId, id('board'), id('transaction')],
-  );
-  await post('first');
-  await post('upper', authorId, '2021-01-01T00:00:00Z');
-  await grant(postId, 'post:erase');
-});
-
 const kind = 'content.author-erasure';
 const anchor = (operationId: string) => ({ route, id: operationId, kind, sourceId: operationId });
 const columns = [
@@ -278,52 +109,13 @@ function record(r: Awaited<ReturnType<typeof row>>): DurableInitiatorRecord | nu
     },
   };
 }
-const reader: DurableInitiatorReader = async (client, operation) => {
-  const r = (
-    await client.query(
-      'SELECT *, upper_created_at::text AS upper_text FROM content.operation WHERE route=$1 AND operation_id=$2',
-      [operation.route, operation.id],
-    )
-  ).rows[0];
-  if (!r) return null;
-  const value = record(r);
-  if (!value || canonicalize(operation) !== canonicalize(value.operation) || r.empty_scope) return null;
-  if (
-    value.sourceDigest !==
-    hash({
-      operation,
-      target: value.creation.target,
-      selection: {
-        threadId: r.thread_id,
-        authorId: r.author_account_id,
-        upperCreatedAt: r.upper_text,
-        upperPostId: r.upper_post_id,
-      },
-    })
-  )
-    return null;
-  const receipt = (
-    await client.query(
-      "SELECT * FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2 AND command_kind=$3 AND idempotency_key=$4",
-      [partitionOf(route), value.initiatorAccountId, value.creation.commandKind, value.creation.idempotencyKey],
-    )
-  ).rows[0];
-  if (
-    !receipt ||
-    receipt.transaction_id !== value.recordedTransactionId ||
-    Buffer.from(receipt.request_digest).toString('hex') !== value.creation.requestDigest ||
-    receipt.response.durableInitiator !== hash(value)
-  )
-    return null;
-  return value;
-};
 async function restore(operationId: string) {
   const restorer = createInitiatorRestorer({
     pool: db.pool,
-    access,
-    readOperation: reader,
+    access: f.access,
+    readOperation: readErasureInitiatorSnapshot,
     readConsent: ({ actorAccountId, clientId }) =>
-      createCurrentConsentReader({ database: authPool }).readCurrentConsent({ actorAccountId, clientId }),
+      createCurrentConsentReader({ database: f.authPool }).readCurrentConsent({ actorAccountId, clientId }),
   });
   let restored: AccountActor | undefined;
   const outcome = await runCommand(
@@ -379,7 +171,7 @@ async function delegatedActor() {
   await grant(postId, 'post:erase', otherId);
   await grant(authorId, 'account:read', otherId);
   const requestedBy = (
-    await createDelegationCommands({ pool: db.pool, access, action: 'account:delegate' }).create(
+    await createDelegationCommands({ pool: db.pool, access: f.access, action: 'account:delegate' }).create(
       { pool: db.pool, deadline: Date.now() + 10000, actor: principal },
       {
         principalId: otherId,
@@ -390,18 +182,7 @@ async function delegatedActor() {
       },
     )
   ).value.requestedBy;
-  const response = await auth.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie: cookies.get(authorId)! },
-      body: JSON.stringify({ requested_by: requestedBy }),
-    }),
-  );
-  expect(response.status).toBe(200);
-  return access.authenticate(((await response.json()) as { access_token: string }).access_token, {
-    pool: db.pool,
-    deadline: Date.now() + 10000,
-  });
+  return f.delegatedActor(requestedBy);
 }
 
 test('author erasure initiation commits the allowlisted durable initiator record on its operation and the matching durableInitiator commitment in its own receipt', async () => {
@@ -730,8 +511,10 @@ test('initiation keeps its wire, admission and one-attempt cost; the growth chec
           {
             route,
             thread_id: noiseThreadId,
+            publication_place_id: GLOBAL_CONTEXT,
+            first_post_id: noiseAnchorPostId,
             author_account_id: otherId,
-            board_id: id('board'),
+            board_id: f.policyId,
             title: 'Fixture',
             visibility: 'published',
             security_revision: 1,
@@ -774,7 +557,7 @@ test('initiation keeps its wire, admission and one-attempt cost; the growth chec
             search_text: 'fixed',
             licence: 'CC0-1.0',
             subject_ids: [],
-            board_id: id('board'),
+            board_id: f.policyId,
             availability: 'available',
             recorded_transaction_id: id('transaction'),
           },
@@ -788,7 +571,7 @@ test('initiation keeps its wire, admission and one-attempt cost; the growth chec
             search_text: 'fixed',
             licence: 'CC0-1.0',
             subject_ids: [],
-            board_id: id('board'),
+            board_id: f.policyId,
             availability: 'available',
             recorded_transaction_id: id('transaction'),
           },

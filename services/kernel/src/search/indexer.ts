@@ -223,6 +223,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             births = new Set<string>(),
             accounts = new Set<string>(),
             collections = new Set<string>(),
+            templates = new Set<string>(),
             realms = new Set<string>();
           for (const envelope of envelopes)
             for (const event of envelope.events) {
@@ -230,6 +231,19 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 const invalidation = await realmDiscoveryInvalidation(event);
                 if (invalidation?.target.kind === 'realm' && subjectPartition(invalidation.target.id) === partition)
                   realms.add(invalidation.target.id);
+              }
+              if (event.type === 'com.rezics.template.changed.v1') {
+                if (
+                  !event.subject ||
+                  routeOf(event.subject) === null ||
+                  subjectPartition(event.subject) !== partition ||
+                  lookupEventType(event.type)?.Check(event.data) !== true ||
+                  !record(event.data) ||
+                  event.data.templateId !== event.subject
+                )
+                  throw new TypeError('Invalid routed template discovery event');
+                templates.add(event.subject);
+                continue;
               }
               const changedSubject = subjectChanged(event);
               const changedAccount = [
@@ -285,6 +299,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             births.size === 1 &&
             !accounts.size &&
             !collections.size &&
+            !templates.size &&
             !realms.size &&
             !envelopes.some(({ events }) => events.some(({ type }) => type === 'com.rezics.definitions.activated.v1'))
           )
@@ -358,6 +373,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           }
           if (collections.size > 0 && projection.metadataProducers?.collection)
             await projection.projectOwner('collection', partition, [...collections]);
+          if (templates.size > 0 && projection.metadataProducers?.template) {
+            const ids = [...templates];
+            for (let offset = 0; offset < ids.length; offset += 100)
+              await projection.projectOwner('template', partition, ids.slice(offset, offset + 100));
+          }
           if (realms.size > 0 && projection.metadataProducers?.realm)
             await projection.projectOwner('realm', partition, [...realms]);
         },

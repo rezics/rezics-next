@@ -9,6 +9,8 @@ import { DocumentBody, type DocumentExtensionInput } from '../src/reader.ts';
 import {
   extensionControls,
   insertExtension,
+  insertExtensionText,
+  prepareBlockInsertion,
   type EditorExtensionControls,
   type EditorExtensionTools,
 } from '../src/components/editor-extension-commands.ts';
@@ -30,6 +32,46 @@ const board: DocumentExtensionInput = {
   fallback: 'Ranking',
 };
 const current = () => true;
+
+test('one prepared operation replaces selected text with all reviewed blocks and undo restores the selection', () => {
+  const fixture = editorStateFixture(fromPlainText('A selected Z', 'blocks').doc);
+  const { editor } = fixture;
+  fixture.select(TextSelection.create(editor.state.doc, 3, 11));
+  const original = fixture.snapshot();
+  const insert = prepareBlockInsertion(editor, current)!;
+  const before = fixture.transactionCount;
+  const blocks = fromPlainText('First\nSecond', 'blocks');
+  expect(insert(blocks)).toBe(true);
+  expect(fixture.transactionCount).toBe(before + 1);
+  expect(fixture.snapshot().doc.content!.map((block) => block.content?.[0]?.text)).toEqual([
+    'A ',
+    'First',
+    'Second',
+    ' Z',
+  ]);
+  expect(editor.state.selection.$from.parent.textContent).toBe(' Z');
+  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+  expect(fixture.snapshot()).toEqual(original);
+  expect([editor.state.selection.from, editor.state.selection.to]).toEqual([3, 11]);
+  expect(insert(blocks)).toBe(false);
+});
+
+test('a delayed result cannot redirect the insertion after typing, moving the caret or retiring the visit', () => {
+  const fixture = editorStateFixture(fromPlainText('Text', 'blocks').doc);
+  const { editor } = fixture;
+  const blocks = fromPlainText('New', 'blocks');
+  const moved = prepareBlockInsertion(editor, current)!;
+  fixture.select(TextSelection.create(editor.state.doc, 3));
+  expect(moved(blocks)).toBe(false);
+  const typed = prepareBlockInsertion(editor, current)!;
+  expect(insertExtensionText(editor, '{{field1}}', current)).toBe(true);
+  expect(typed(blocks)).toBe(false);
+  let live = true;
+  const retired = prepareBlockInsertion(editor, () => live)!;
+  live = false;
+  expect(retired(blocks)).toBe(false);
+  expect(editor.state.doc.textContent).toBe('Te{{field1}}xt');
+});
 
 test('insert at the caret, revise only the selected occurrence, and undo each change', () => {
   const fixture = editorStateFixture({
@@ -177,7 +219,7 @@ test('literal shortcuts retain text until acceptance, ignore account syntax, and
           label="Post"
           value={fromPlainText('', 'blocks')}
           onChange={() => {}}
-          extensionShortcuts={['[[', '/subject']}
+          extensionShortcuts={['[[', '/subject', '/template']}
           renderExtensionTools={(port) => {
             tools = port;
             return null;
@@ -212,5 +254,15 @@ test('literal shortcuts retain text until acceptance, ignore account syntax, and
     await act(async () => type('moved'));
     expect(stale.insert(item)).toBe(false);
     expect(tools.request).toBeNull();
+    await act(async () => type(' /templat'));
+    await act(async () => type('e'));
+    expect(tools.shortcut).toBe('/template');
+    const insert = tools.prepareInsertion()!;
+    await act(async () => {
+      expect(insert(fromPlainText('First\nSecond', 'blocks'))).toBe(true);
+    });
+    expect(tools.request).toBeNull();
+    expect(tools.snapshot()?.doc.content?.map((item) => item.content?.[0]?.text)).toContain('Second');
+    expect(editor.state.doc.textContent).not.toContain('/template');
   });
 }, 15_000);

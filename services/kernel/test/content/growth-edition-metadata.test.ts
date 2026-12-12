@@ -62,14 +62,9 @@ function binding(f: EditionMetadataFixture, key: EditionKey, rows: readonly SqlE
   for (const row of chains) expect(row.parameters[readChain.params.indexOf('include_body')]).toBe(false);
   for (const id of [f.post.id, f.post.revisionId, f.threadId, f.boardId])
     expect(chains.filter((row) => row.parameters.includes(id)).length).toBeGreaterThanOrEqual(2);
-  for (const [relation, id] of [
-    ['community.realm', f.realmId],
-
-  ] as const) {
-    const probes = rows.filter((row) => row.statement.includes(relation) && row.parameters.includes(id));
-    expect(probes.length).toBeGreaterThanOrEqual(2);
-    expect(rows.lastIndexOf(probes.at(-1)!)).toBeGreaterThan(rows.indexOf(labels[0]!));
-  }
+  const realms = rows.filter((row) => row.statement.includes('community.realm') && row.parameters.includes(f.realmId));
+  expect(realms.length).toBeGreaterThanOrEqual(2);
+  expect(rows.lastIndexOf(realms.at(-1)!)).toBeGreaterThan(rows.indexOf(labels[0]!));
   // These are production Access queries on the same captured pool, never an allow-all adapter.
   expect(rows.some((row) => row.statement.includes('access.resource_grant'))).toBe(true);
   const dates = rows.filter((row) => row.statement === readDates.sql);
@@ -82,9 +77,8 @@ function indexed(name: string, samples: readonly ReportSample[]) {
     'content.edition',
     'content.post',
     'content.revision',
-    'content.board',
+    'content.publication_policy',
     'community.realm',
-
     'semantic.subject',
     'access.resource_grant',
   ];

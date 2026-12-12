@@ -55,7 +55,8 @@
       "second_scope_kinds": {
         "collection": "commerce",
         "review": "content",
-        "space": "content"
+        "realm": "content",
+        "template": "content"
       }
     },
     "dynamic": "strict",

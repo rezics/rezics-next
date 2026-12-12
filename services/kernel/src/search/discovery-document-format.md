@@ -17,15 +17,15 @@ writer keeps exact field, language and value for duplicate native text within on
 The owner bounds this optional projection at 32 KiB of current input, 128 atoms and 1,024 UTF-8 bytes per value.
 Older mappings keep their existing documents and signed PITs. The normal generation rebuild publishes the
 additional evidence from an authoritative Source snapshot. Only documents carrying the nested native evidence
-can distinguish those duplicate values at query time. Account, Collection, Review and Space documents retain
+can distinguish those duplicate values at query time. Account, Collection, Review, Realm and template documents retain
 their own field allowlists.
 
 Subject, Account and the second-scope kinds retain distinct exact field allowlists. Every owner shares the
 identity, exact source-position and common public text fields. Subject dates retain their known components
 and derived interval bounds; complete creator projections publish exact credited-name witnesses, while an
 incomplete projection publishes no names. Second-scope owners carry their native revision and source-version
-fields without gaining Subject facts or Account profile data. A Space carries its native Space or hosted Realm head UUID
-in `source_version`. A legacy Space document with a null version binds current presentation only while its exact
+fields without gaining Subject facts or Account profile data. A Realm carries its native head UUID
+in `source_version`. A Realm document with a null version binds current presentation only while its exact
 indexed partition position is still current.
 
 ## Second-scope identities and public fields
@@ -34,7 +34,8 @@ indexed partition position is still current.
 | ------------ | ---------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `collection` | `commerce` | The Collection UUID and route                                                         | The public Collection title in `names`; no description, curator, member count, saved predicate or member fact.                                         |
 | `review`     | `content`  | The review thread UUID and route; `kind: "review"` preserves its thread discriminator | Only text the Content adapter has already approved for public review discovery. A current author vote or vote citation is never copied into the index. |
-| `space`      | `content`  | One Space UUID and route, regardless of its hosted Realm or boards                    | The current public Space title and summary, represented in `names` and `descriptions`.                                                                 |
+| `realm`      | `content`  | One Realm UUID and route                                                             | The current public Realm title and summary, represented in `names` and `descriptions`.                                                                 |
+| `template`   | `content`  | One template UUID and route, shared across editions                                  | One title in `names`, the description and space-separated tags in `descriptions`. The published revision is `revision` and `source_version` is null. |
 
 The owner and kind are a closed pair. A source key always contains owner, kind, route and canonical UUID; that full
 key survives tagged identity creation, document validation and hit decoding. Each leaf adapter decides current
@@ -51,8 +52,8 @@ keys per observation); runtime measurement remains pending.
 ## Mapping and generation handoff
 
 All kinds use the existing `cjk_bigram_v2` analyzer and shared `names`, `descriptions` and `name_sort` fields. The
-mapping remains `dynamic: "strict"`; its `second_scope_kinds` metadata binds Collection to Commerce and review and
-Space to Content. No per-kind engine, index or client is introduced.
+mapping remains `dynamic: "strict"`; its `second_scope_kinds` metadata binds Collection to Commerce and review,
+Realm and template to Content. No per-kind engine, index or client is introduced.
 
 The canonical reader validates each owner's exact identity and allowed fields. Mapping metadata and the
 expanded closed registry remain generation inputs: population, replay, reconciliation and continuing writes use

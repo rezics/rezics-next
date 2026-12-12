@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import en from '../messages/en.json';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
+import { authDevSite } from './auth-dev-site';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
@@ -17,72 +16,18 @@ const state = createFakeAuthState({
 });
 const fake = startFakeAuth({ state, onRequest: (request) => calls.push(request) });
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
+const {
+  site: start,
+  stop: stopSite,
+  close,
+  diagnostics,
+} = authDevSite(fake, {
+  env: { AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue' },
+});
 let browser: Browser | undefined;
-let issuerOrigin = '';
-let serverOutput = '';
 
-function site(privacyContact: string | null = 'mailto:privacy@example.test'): Promise<string> {
-  started ??= (async () => {
-    const port = await freePort();
-    serverOutput = '';
-    const keep = (chunk: Buffer) => {
-      serverOutput = (serverOutput + chunk.toString()).slice(-8000);
-    };
-    const env = {
-      ...process.env,
-      AUTH_ORIGIN: fake.url.origin,
-      AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-    };
-    delete env.PRIVACY_CONTACT_URL;
-    if (privacyContact !== null) env.PRIVACY_CONTACT_URL = privacyContact;
-    child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: app,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env,
-    });
-    let startError: Error | undefined;
-    child.on('error', (error) => (startError = error));
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
-    const origin = `http://127.0.0.1:${port}`;
-    issuerOrigin = origin;
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`dev server exited with ${child.exitCode}:\n${serverOutput}`);
-      try {
-        const response = await fetch(`${origin}/login`, { signal: AbortSignal.timeout(60_000) });
-        if (response.status === 200) return origin;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`dev server did not serve /login in time:\n${serverOutput}`);
-      await Bun.sleep(500);
-    }
-  })();
-  return started;
-}
-
-async function stopSite() {
-  if (child?.pid && child.exitCode === null) {
-    const stopped = new Promise<void>((resolve) => child!.once('exit', () => resolve()));
-    process.kill(-child.pid, 'SIGTERM');
-    await stopped;
-  }
-  child = undefined;
-  started = undefined;
+function site(privacyContact: string | null = 'mailto:privacy@example.test') {
+  return start({ PRIVACY_CONTACT_URL: privacyContact ?? undefined });
 }
 
 async function open(
@@ -314,11 +259,7 @@ const copy = {
   },
 };
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  await stopSite();
-});
+afterAll(() => close(browser), 20_000);
 
 for (const locale of Object.keys(copy) as (keyof typeof copy)[]) {
   const expected = copy[locale];
@@ -355,7 +296,9 @@ for (const locale of Object.keys(copy) as (keyof typeof copy)[]) {
         const notices = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
         const main = page.getByRole('main');
         expect(await main.getByText(notices.auth_account_delete_description, { exact: true }).isVisible()).toBe(true);
-        expect(await main.getByText(notices.auth_account_delete_retention_limits, { exact: true }).isVisible()).toBe(true);
+        expect(await main.getByText(notices.auth_account_delete_retention_limits, { exact: true }).isVisible()).toBe(
+          true,
+        );
         const warning = main.getByText(outcome, { exact: true });
         expect(await warning.isVisible()).toBe(true);
         expect(
@@ -578,7 +521,7 @@ for (const contact of [null, 'http://example.test/privacy', 'mailto:', 'mailto:n
         await page.locator('form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
         await page.waitForTimeout(300);
         expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(writesBefore);
-        expect(serverOutput).toContain('PRIVACY_CONTACT_URL');
+        expect(diagnostics()).toContain('PRIVACY_CONTACT_URL');
       } finally {
         await page.context().close();
       }

@@ -181,6 +181,7 @@ describe('connected native Collection reader journey', () => {
         collection: leaf.registration,
         review: { readiness: 'unavailable' },
         realm: { readiness: 'unavailable' },
+        template: { readiness: 'unavailable' },
       },
     });
     const current = async (

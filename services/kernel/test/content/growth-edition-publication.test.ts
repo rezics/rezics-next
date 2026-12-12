@@ -1,5 +1,6 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { editionReceiptKey } from './support/edition-source.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import {
   assertGrowthAccessPaths,
@@ -116,7 +117,12 @@ async function assertCommandCommitted(fixture: Fixture, mode: Mode, run: Command
        FROM core.receipt
       WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
         AND command_kind=$3 AND idempotency_key=$4`,
-    [fixture.partition, fixture.author.actor.accountId, commandKind, run.key],
+    [
+      fixture.partition,
+      fixture.author.actor.accountId,
+      commandKind,
+      editionReceiptKey(fixture.author.actor.accountId, run.key, commandKind),
+    ],
   );
   const events = await fixture.database.admin.query<{ position: string; data: Record<string, unknown> }>(
     `SELECT position::text,data FROM core.outbox
@@ -125,10 +131,9 @@ async function assertCommandCommitted(fixture: Fixture, mode: Mode, run: Command
   );
   expect(receipt.rows).toHaveLength(1);
   expect(receipt.rows[0]!.response).toEqual({ editionId: run.editionId, editionRevision: run.editionRevision });
-  expect(events.rows.filter(({ data }) => data.editionRevision === run.editionRevision)).toHaveLength(1);
-  expect(events.rows.find(({ data }) => data.editionRevision === run.editionRevision)!.position).toBe(
-    receipt.rows[0]!.position,
-  );
+  expect(events.rows).toHaveLength(1);
+  expect(events.rows[0]!.data.editionRevision).toBe(run.editionRevision);
+  expect(events.rows[0]!.position).toBe(receipt.rows[0]!.position);
 
   const publications = await publicationRows(fixture, run.editionId);
   expect(publications.rows).toHaveLength(1);
@@ -262,19 +267,6 @@ test('Native edition publication and terminal withdrawal preserve replay, CAS, a
     const replayKey = randomUUID();
     const first = await publish(fixture, replayDraft.editionId, '1', replayKey);
     expect(await publish(fixture, replayDraft.editionId, '1', replayKey)).toEqual(first);
-    const replayReceipt = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.receipt
-        WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
-          AND command_kind='content.edition.publish' AND idempotency_key=$3`,
-      [fixture.partition, fixture.author.actor.accountId, replayKey],
-    );
-    const replayEvents = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.outbox
-        WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.published.v1'`,
-      [fixture.partition, replayDraft.editionId],
-    );
-    expect(replayReceipt.rows[0]!.count).toBe(1);
-    expect(replayEvents.rows[0]!.count).toBe(1);
     await assertCommandCommitted(fixture, 'publish', {
       editionId: replayDraft.editionId,
       key: replayKey,
@@ -289,21 +281,24 @@ test('Native edition publication and terminal withdrawal preserve replay, CAS, a
       ),
     );
     expect(conflicts.map(({ status }) => status).sort()).toEqual([200, 412]);
-    const conflictReceipts = await fixture.database.admin.query<{ key: string }>(
-      `SELECT idempotency_key AS key FROM core.receipt
-        WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
-          AND command_kind='content.edition.publish' AND idempotency_key=ANY($3::text[])`,
-      [fixture.partition, fixture.author.actor.accountId, [...conflictKeys]],
-    );
-    expect(conflictReceipts.rows).toHaveLength(1);
-    const competingPublication = (await publicationRows(fixture, competing.editionId)).rows;
-    expect(competingPublication).toHaveLength(1);
-    const competingPublishedEvents = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.outbox
-        WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.published.v1'`,
-      [fixture.partition, competing.editionId],
-    );
-    expect(competingPublishedEvents.rows[0]!.count).toBe(1);
+    const winner = conflictKeys[conflicts.findIndex(({ status }) => status === 200)]!;
+    await assertCommandCommitted(fixture, 'publish', {
+      editionId: competing.editionId,
+      key: winner,
+      editionRevision: '2',
+    });
+    const authorId = fixture.author.actor.accountId;
+    const loser = conflictKeys[conflicts.findIndex(({ status }) => status === 412)]!;
+    async function assertNoPublishReceipt(key: string) {
+      const receipt = await fixture.database.admin.query(
+        `SELECT 1 FROM core.receipt
+          WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
+            AND command_kind='content.edition.publish' AND idempotency_key=$3`,
+        [fixture.partition, authorId, editionReceiptKey(authorId, key)],
+      );
+      expect(receipt.rows).toHaveLength(0);
+    }
+    await assertNoPublishReceipt(loser);
 
     const withdrawDraft = await fixture.createDraft();
     const published = await publish(fixture, withdrawDraft.editionId, '1', randomUUID());
@@ -323,81 +318,33 @@ test('Native edition publication and terminal withdrawal preserve replay, CAS, a
       key: withdrawKey,
       editionRevision: '3',
     });
-    const replayWithdrawEvents = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.outbox
-        WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.unpublished.v1'`,
-      [fixture.partition, withdrawDraft.editionId],
-    );
-    expect(replayWithdrawEvents.rows[0]!.count).toBe(1);
 
-    const creatorRevoked = await fixture.createDraft();
-    const deniedCreatorKey = randomUUID();
-    await seedResourceDenial(
-      fixture.native.database.pool,
-      fixture.route,
-      creatorRevoked.editionId,
-      fixture.author.actor.accountId,
-      ['edition:sell'],
-    );
-    const creatorRefusal = await fixture.call(
-      `/v1/contentEditions/${creatorRevoked.editionId}:publish`,
-      'POST',
-      {},
-      '1',
-      deniedCreatorKey,
-    );
-    expect(creatorRefusal.status).toBe(404);
-    const creatorRefusedState = await fixture.database.admin.query<{ state: string; security_revision: string }>(
-      'SELECT state,security_revision::text FROM content.edition WHERE route=$1 AND edition_id=$2',
-      [fixture.route, creatorRevoked.editionId],
-    );
-    expect(creatorRefusedState.rows).toEqual([{ state: 'draft', security_revision: '1' }]);
-    expect((await publicationRows(fixture, creatorRevoked.editionId)).rows).toHaveLength(0);
-    const creatorRefusedReceipt = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.receipt
-        WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
-          AND command_kind='content.edition.publish' AND idempotency_key=$3`,
-      [fixture.partition, fixture.author.actor.accountId, deniedCreatorKey],
-    );
-    const creatorRefusedEvent = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.outbox
-        WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.published.v1'`,
-      [fixture.partition, creatorRevoked.editionId],
-    );
-    expect(creatorRefusedReceipt.rows[0]!.count).toBe(0);
-    expect(creatorRefusedEvent.rows[0]!.count).toBe(0);
-
-    const revoked = await fixture.createDraft();
-    const deniedKey = randomUUID();
-    await seedResourceDenial(
-      fixture.native.database.pool,
-      fixture.route,
-      fixture.source.id,
-      fixture.author.actor.accountId,
-      ['post:revise'],
-    );
-    const refused = await fixture.call(`/v1/contentEditions/${revoked.editionId}:publish`, 'POST', {}, '1', deniedKey);
-    expect(refused.status).toBe(404);
-    const deniedEdition = await fixture.database.admin.query<{ state: string; security_revision: string }>(
-      'SELECT state,security_revision::text FROM content.edition WHERE route=$1 AND edition_id=$2',
-      [fixture.route, revoked.editionId],
-    );
-    const deniedPublication = await publicationRows(fixture, revoked.editionId);
-    const deniedReceipt = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.receipt
-        WHERE partition_no=$1 AND principal_id=$2 AND principal_kind='account'
-          AND command_kind='content.edition.publish' AND idempotency_key=$3`,
-      [fixture.partition, fixture.author.actor.accountId, deniedKey],
-    );
-    const deniedEvent = await fixture.database.admin.query(
-      `SELECT count(*)::int AS count FROM core.outbox
-        WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.published.v1'`,
-      [fixture.partition, revoked.editionId],
-    );
-    expect(deniedEdition.rows).toEqual([{ state: 'draft', security_revision: '1' }]);
-    expect(deniedPublication.rows).toHaveLength(0);
-    expect(deniedReceipt.rows[0]!.count).toBe(0);
-    expect(deniedEvent.rows[0]!.count).toBe(0);
+    for (const action of ['edition:sell', 'post:revise'] as const) {
+      const { editionId } = await fixture.createDraft();
+      const deniedKey = randomUUID();
+      await seedResourceDenial(
+        fixture.native.database.pool,
+        fixture.route,
+        action === 'edition:sell' ? editionId : fixture.source.id,
+        authorId,
+        [action],
+      );
+      const refused = await fixture.call(`/v1/contentEditions/${editionId}:publish`, 'POST', {}, '1', deniedKey);
+      expect(refused.status).toBe(404);
+      const deniedEdition = await fixture.database.admin.query(
+        'SELECT state,security_revision::text FROM content.edition WHERE route=$1 AND edition_id=$2',
+        [fixture.route, editionId],
+      );
+      expect(deniedEdition.rows).toEqual([{ state: 'draft', security_revision: '1' }]);
+      expect((await publicationRows(fixture, editionId)).rows).toHaveLength(0);
+      await assertNoPublishReceipt(deniedKey);
+      const deniedEvent = await fixture.database.admin.query(
+        `SELECT 1 FROM core.outbox
+          WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.edition.published.v1'`,
+        [fixture.partition, editionId],
+      );
+      expect(deniedEvent.rows).toHaveLength(0);
+    }
   } finally {
     await fixture.close();
   }

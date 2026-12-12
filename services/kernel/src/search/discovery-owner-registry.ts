@@ -20,7 +20,10 @@ import type {
   DiscoveryProducerEntry,
 } from './index.ts';
 
+import { templateDiscoveryMetadata } from './template-metadata.ts';
+
 const DISCOVERY_OWNER_METADATA = {
+  template: templateDiscoveryMetadata,
   collection: {
     labels: {
       de: 'Sammlungen',
@@ -93,7 +96,7 @@ const scopeRows = (
        ${includeRankHint ? bookRankHintColumn : ''}
        ARRAY(SELECT p.owner FROM search.discovery_population p
              WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
-               AND p.owner IN ('collection','review','realm') ORDER BY p.owner) AS "metadataKinds"
+               AND p.owner IN ('collection','review','realm','template') ORDER BY p.owner) AS "metadataKinds"
 FROM search.discovery_generation g
 WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
 ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`;
@@ -220,6 +223,7 @@ function bindDiscoveryOwnerAdapters(
     collection: available.has('collection') ? producers.ownerAdapters.collection : unavailable,
     review: available.has('review') ? producers.ownerAdapters.review : unavailable,
     realm: available.has('realm') ? producers.ownerAdapters.realm : unavailable,
+    template: available.has('template') ? producers.ownerAdapters.template : unavailable,
   });
   return { ownerAdapters, metadataProducers, capabilityWitnesses };
 }

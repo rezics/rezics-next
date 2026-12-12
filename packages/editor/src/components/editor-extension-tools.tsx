@@ -6,8 +6,11 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObj
 import { extensionContext } from './document-extension.ts';
 import {
   currentExtensionRequest,
+  extensionSnapshot,
   extensionShortcut,
   insertExtension,
+  insertExtensionText,
+  prepareBlockInsertion,
   type EditorExtensionTools,
   type ExtensionRequest,
 } from './editor-extension-commands.ts';
@@ -87,7 +90,23 @@ export function ExtensionTools({
     return {
       context,
       request: stale ? null : (request?.id ?? null),
+      shortcut: !stale && request ? request.doc.textBetween(request.from, request.to) : null,
       dismiss,
+      snapshot: () => (request ? null : extensionSnapshot(editor, current)),
+      prepareInsertion() {
+        const insert = prepareBlockInsertion(editor, current, request);
+        if (!insert) return null;
+        return (body) => {
+          if (!insert(body)) return false;
+          dismiss();
+          return true;
+        };
+      },
+      insertText(value) {
+        if (request || !insertExtensionText(editor, value, current)) return false;
+        dismiss();
+        return true;
+      },
       insert(input) {
         if (!insertExtension(editor, input, current, request)) return false;
         dismiss();

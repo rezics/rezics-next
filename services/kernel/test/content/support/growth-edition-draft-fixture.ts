@@ -1,3 +1,4 @@
+import { createEditionSource, editionReceiptKey } from './edition-source.ts';
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
@@ -6,7 +7,7 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { openGrowthDatabase, type Population } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { createNativeContentSystemWithWriteRateOverrides } from './native-system.ts';
@@ -85,39 +86,13 @@ export async function editionDraftFixture() {
       });
       return result.value as T;
     }
-    async function subject(type: string, label: string, statements?: unknown) {
-      return (
-        await accepted<{ subject: { id: string } }>('/v1/subjects', {
-          type,
-          labels: { en: label },
-          ...(statements ? { statements } : {}),
-        })
-      ).subject.id;
-    }
-    const scheme = await subject('skos:ConceptScheme', 'Draft growth topics');
-    const noiseSubject = await subject('skos:ConceptScheme', 'Unrelated history anchor');
-    const target = await subject('skos:Concept', 'Pinned draft subject', {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme } }],
-    });
-    const realm = (
-      await accepted<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-
-        title: 'Draft realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
+    const { scheme, subjectId: target, placeId } = await createEditionSource(accepted, 'Pinned draft subject');
+    const noiseSubject = (
+      await accepted<{ subject: { id: string } }>('/v1/subjects', {
+        type: 'skos:ConceptScheme',
+        labels: { en: 'Unrelated history anchor' },
       })
-    ).realm;
-    await accepted(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme }, 200, {
-      method: 'PUT',
-      version: realm.headRevisionId,
-    });
-    const board = (
-      await accepted<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/audiences`, {
-        conceptId: target,
-        title: 'Draft board',
-        visibility: 'published',
-      })
-    ).board;
+    ).subject.id;
     const body = fromPlainText('One fixed canonical native draft source');
     expect(Buffer.byteLength(serializeDocument(body))).toBeLessThanOrEqual(2 * 1024 * 1024);
     const thread = (
@@ -126,7 +101,7 @@ export async function editionDraftFixture() {
         body,
         licence: 'CC0-1.0',
         subjectIds: [target],
-        boardId: board.id,
+        placeId,
         visibility: 'protected',
       })
     ).thread;
@@ -136,7 +111,6 @@ export async function editionDraftFixture() {
         body,
         licence: 'CC0-1.0',
         subjectIds: [target],
-        boardId: board.id,
         visibility: 'protected',
         parentId: thread.firstPost.id,
       })
@@ -283,7 +257,7 @@ export async function editionDraftFixture() {
         await db.admin.query(
           `SELECT * FROM core.receipt WHERE partition_no=$1
         AND principal_kind='account' AND principal_id=$2 AND command_kind='content.edition.create' AND idempotency_key=$3`,
-          [partition, author.actor.accountId, key],
+          [partition, author.actor.accountId, editionReceiptKey(author.actor.accountId, key, 'content.edition.create')],
         )
       ).rows;
       const receipt = receipts[0];
@@ -369,8 +343,6 @@ export async function editionDraftFixture() {
       thread,
       target,
       scheme,
-      board,
-      realm,
 
       route,
       partition,
