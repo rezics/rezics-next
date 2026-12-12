@@ -18,6 +18,7 @@ export type HostedChapterTarget = Readonly<{
     revisionId: string;
     sha256: string;
 }>;
+export type HostedChapterRole = 'main' | 'bonus';
 type PlacementBase = Readonly<{
     occurrenceId: string;
     parentId: string | null;
@@ -30,6 +31,7 @@ export type HostedPlacement = PlacementBase & (Readonly<{
 }> | Readonly<{
     kind: 'chapter';
     target: HostedChapterTarget;
+    chapterRole?: HostedChapterRole;
     bodyLanguages?: HostedChapterLanguages;
 }>);
 export type OrderedHostedPlacement = HostedPlacement & Readonly<{
@@ -51,6 +53,7 @@ export type HostedRootAppendInput = Readonly<{
     occurrenceId: string;
     title: string;
     target: HostedChapterTarget;
+    chapterRole?: HostedChapterRole;
 }>;
 /** Insert one new stable occurrence at a parent/before anchor on the expected draft. */
 export type HostedDraftPointInsertInput = Readonly<{
@@ -64,6 +67,7 @@ export type HostedDraftPointInsertInput = Readonly<{
     }> | Readonly<{
         kind: 'chapter';
         target: HostedChapterTarget;
+        chapterRole?: HostedChapterRole;
     }>;
 }>;
 /** Remove one occurrence and its stored subtree from the expected draft. */
@@ -77,6 +81,7 @@ export type HostedDraftPointUpdateInput = Readonly<{
     occurrenceId: string;
     title: string;
     target: HostedChapterTarget | null;
+    chapterRole?: HostedChapterRole | null;
 }>;
 /** Exactly one sealed legacy base and one immutable prefix; never a chain.
  * The base revision also identifies the append stream. Empty prefixes use -1. */
