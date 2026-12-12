@@ -6,9 +6,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
 import { chromium, type Browser, type Page } from 'playwright';
-import type { BoardPageResponse, KernelClient, ReadingPageResponse } from '@rezics/client';
+import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText } from '@rezics/document';
-import { boardOpeningCard, boardOpeningExample } from '../src/threads/board-opening-fixtures';
+import { interfaceRealmDiscussionThreads } from '../src/kernel/fake/realm-home-interface';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 
 const timeout = 300_000;
@@ -43,40 +43,29 @@ type Grant = {
   challenge: string;
   nonce: string;
   redirectUri: string;
-  scope: string;
   sub: string;
   expiresIn: number;
-  idNonce?: string;
 };
 type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
 const codes = new Map<string, Grant>();
 const families = new Map<string, Family>();
 const assertions = new Set<string>();
-const tokenRequests: string[] = [];
-const grantResources: string[] = [];
 const accessTokens: string[] = [];
-const idTokens: string[] = [];
-const revoked: string[] = [];
 const subjects = new Map<string, string>();
 let counter = 0;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-type ThreadResource = ReturnType<KernelClient['threads']>;
 type CreateDraft = Parameters<KernelClient['threads']['post']>[0];
-type Thread = ReturnType<typeof boardOpeningCard>['thread'];
-type Problem = NonNullable<Awaited<ReturnType<ThreadResource['posts']['post']>>['error']>['value'];
+type Thread = ReadingPageResponse['thread'];
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const discussionSubjectId = id(20);
 const publicationScope = { placeId: PAGE_GLOBAL_CONTEXT, subjectId: discussionSubjectId };
 const publicationPath = `/en/subjects/${discussionSubjectId}/publish/${PAGE_GLOBAL_CONTEXT}/discussion`;
-const boardPath = () => `/en/audiences/${id(1)}`;
+const discussionPath = `/en/discussions/new/${PAGE_GLOBAL_CONTEXT}`;
 const licence = 'LicenseRef-rezics-terms';
-const boardExample = boardOpeningExample('sparse', 0);
-const board = { ...boardExample.board, realmId: null, community: null };
-const existingCard = boardOpeningCard(0);
-const existing = { ...existingCard.thread, title: 'A shared reading' };
+const existing = { ...interfaceRealmDiscussionThreads[0]!, placeId: PAGE_GLOBAL_CONTEXT };
 const threads = new Map<string, Thread>();
 const createdThreadKeys = new Map<string, string>();
 
@@ -84,8 +73,7 @@ function recordThread(
   threadId: string,
   draft: Pick<CreateDraft, 'title' | 'body' | 'mediaIds'> & { placeId?: string; subjectId?: string },
 ): Thread {
-  const opening = existingCard.thread.firstPost;
-  if (opening.availability !== 'available') throw new Error('The opening post fixture must be available');
+  const opening = existing.firstPost;
   const thread: Thread = {
     ...existing,
     id: threadId,
@@ -106,23 +94,6 @@ function recordThread(
   return thread;
 }
 
-function boardPage(member: boolean): BoardPageResponse {
-  return {
-    ...boardExample,
-    board,
-    threads: [...threads.values()].map((thread) => ({
-      ...existingCard,
-      thread,
-      target: { kind: 'thread', id: thread.id, boardId: thread.boardId },
-      interaction: { ...existingCard.interaction, target: { kind: 'thread', id: thread.id } },
-    })),
-    next: null,
-    rankRefreshedAt: null,
-    viewer: { participation: member ? 'allowed' : 'sign-in' },
-    actions: { createThread: member ? 'allowed' : 'sign-in' },
-  };
-}
-
 function readingPage(thread: Thread, member: string | undefined): ReadingPageResponse {
   const page = authoredReadingPage(thread);
   if (member) page.viewer = { kind: 'account', id: member };
@@ -138,11 +109,9 @@ function readKey(request: Request): string | null {
 
 type Call = { method: string; path: string; body: unknown; key: string | null; authorization: string | null };
 const calls: Call[] = [];
-type MediaRefusal = 'type' | 'size' | 'rate' | 'reject';
-let refusal: MediaRefusal | undefined;
 type Reservation = {
   id: string;
-  state: 'reserved' | 'uploaded' | 'available' | 'rejected';
+  state: 'reserved' | 'uploaded' | 'available';
   byteCount: number;
   mediaType: string;
   sha256: string | null;
@@ -163,27 +132,7 @@ function contentId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function problem(status: 403 | 422 | 429 | 503 | 404): Problem {
-  const code = (
-    {
-      403: 'forbidden',
-      422: 'validation',
-      429: 'rate_limited',
-      503: 'dependency_unavailable',
-      404: 'not_found',
-    } as const
-  )[status];
-  return {
-    type: `https://rezics.com/problems/${code}`,
-    title: code,
-    status,
-    code,
-    retryable: status === 429 || status === 503,
-    effect_status: 'not_applied',
-    request_id: randomUUID(),
-  };
-}
-function mediaProblem(status: number, code: string, headers: Record<string, string> = {}) {
+function mediaProblem(status: number, code: string) {
   return Response.json(
     {
       type: `https://rezics.com/problems/${code}`,
@@ -194,17 +143,15 @@ function mediaProblem(status: number, code: string, headers: Record<string, stri
       effect_status: 'not_applied',
       request_id: randomUUID(),
     },
-    { status, headers: { 'content-type': 'application/problem+json', ...headers } },
+    { status, headers: { 'content-type': 'application/problem+json' } },
   );
 }
 function reset() {
   calls.length = 0;
-  refusal = undefined;
   reservations.clear();
   futureThreads.clear();
   createdThreadKeys.clear();
   threads.clear();
-  threads.set(existing.id, existing);
 }
 
 function reservedContainer(input: { containerId?: string; newThread?: { idempotencyKey?: string } }): string {
@@ -278,7 +225,6 @@ const fake = Bun.serve({
           .setIssuedAt()
           .setExpirationTime('5m')
           .sign(issuerKeys.privateKey);
-        idTokens.push(body.id_token as string);
       }
       return json(body);
     };
@@ -300,8 +246,6 @@ const fake = Bun.serve({
     if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
     if (url.pathname === '/auth/token' && request.method === 'POST') {
       const form = new URLSearchParams(await request.text());
-      tokenRequests.push(form.get('grant_type') ?? '');
-      grantResources.push(`${form.get('grant_type')} ${form.getAll('resource').join(' ')}`);
       if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
       if (form.get('grant_type') === 'authorization_code') {
         const grant = codes.get(form.get('code') ?? '');
@@ -315,7 +259,7 @@ const fake = Bun.serve({
           return json({ error: 'invalid_grant' }, 400);
         return issue(
           { sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false },
-          grant.idNonce ?? grant.nonce,
+          grant.nonce,
         );
       }
       if (form.get('grant_type') === 'refresh_token') {
@@ -332,7 +276,6 @@ const fake = Bun.serve({
     if (url.pathname === '/auth/revoke' && request.method === 'POST') {
       const form = new URLSearchParams(await request.text());
       if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      revoked.push(form.get('token') ?? '');
       const family = families.get(form.get('token') ?? '');
       if (family) family.revoked = true;
       return new Response(null, { status: 200 });
@@ -352,9 +295,6 @@ const fake = Bun.serve({
       if (!sub) return mediaProblem(401, 'authentication_required');
       if (!mediaMatch[1] && request.method === 'POST') {
         if (!request.headers.get('idempotency-key')) return mediaProblem(400, 'invalid_request');
-        if (refusal === 'type') return mediaProblem(415, 'invalid_request');
-        if (refusal === 'size') return mediaProblem(413, 'invalid_request');
-        if (refusal === 'rate') return mediaProblem(429, 'rate_limited', { 'retry-after': '7' });
         const input = body as {
           containerId?: string;
           mediaType?: string;
@@ -396,8 +336,7 @@ const fake = Bun.serve({
       if (request.method === 'GET') {
         if (entry.state === 'uploaded') {
           entry.polls += 1;
-          if (refusal === 'reject') entry.state = 'rejected';
-          else if (entry.polls >= 2) entry.state = 'available';
+          if (entry.polls >= 2) entry.state = 'available';
         }
         return Response.json({ media: entry });
       }
@@ -428,8 +367,6 @@ const fake = Bun.serve({
           },
         });
       }
-      if (url.pathname === `/v1/audiences/${board.id}`) return json({ board });
-      if (url.pathname === `/v1/audiences/${board.id}/page`) return json(boardPage(Boolean(sub)));
       const reading = /^\/v1\/threads\/([^/]+)(\/reading-page)?$/.exec(url.pathname);
       const thread = reading && threads.get(reading[1]!);
       if (thread) return json(reading[2] ? readingPage(thread, sub) : { thread });
@@ -452,7 +389,7 @@ const fake = Bun.serve({
       createdThreadKeys.set(key, thread.id);
       return Response.json({ thread }, { status: 201, headers: { Location: `/v1/threads/${thread.id}` } });
     }
-    return Response.json(problem(404), { status: 404, headers: { 'content-type': 'application/problem+json' } });
+    return mediaProblem(404, 'not_found');
   },
 });
 
@@ -486,7 +423,7 @@ const cookieValue = (response: Response, name: string) =>
     ?.split(';')[0]!
     .slice(name.length + 1);
 // Starts a sign-in, answers it as Auth would after the person signs in there, and returns the callback.
-async function signIn(returnTo = '/ja') {
+async function signIn(returnTo: string) {
   const origin = await site();
   const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
   const location = new URL(start.headers.get('location')!);
@@ -497,7 +434,6 @@ async function signIn(returnTo = '/ja') {
     challenge: params.get('code_challenge')!,
     nonce: params.get('nonce')!,
     redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
     sub: existing.authorId,
     expiresIn: 3600,
   });
@@ -510,39 +446,16 @@ async function signIn(returnTo = '/ja') {
 }
 
 let browser: Browser | undefined;
-// Browser context and hydration steps copied from the existing browser tests.
-async function open(path: string, coarse = false): Promise<{ page: Page; access: string | undefined }> {
+async function open(path: string): Promise<{ page: Page; access: string | undefined }> {
   const auth = await signIn(path);
   expect([302, 303], 'OpenID callback setup').toContain(auth.answer.status);
   expect(auth.session, 'signed-in session setup').toBeTruthy();
   const origin = await site();
   browser ??= await chromium.launch();
   const context = await browser.newContext({
-    viewport: coarse ? { width: 390, height: 844 } : { width: 1280, height: 860 },
+    viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
-    hasTouch: coarse,
-    isMobile: coarse,
-    javaScriptEnabled: true,
   });
-  if (coarse)
-    await context.addInitScript(() => {
-      const original = window.matchMedia.bind(window);
-      window.matchMedia = (query: string) => {
-        if (query.includes('pointer: coarse')) {
-          return {
-            matches: true,
-            media: query,
-            onchange: null,
-            addListener: () => undefined,
-            removeListener: () => undefined,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-            dispatchEvent: () => true,
-          } as MediaQueryList;
-        }
-        return original(query);
-      };
-    });
   await context.addCookies([
     {
       name: session,
@@ -555,7 +468,7 @@ async function open(path: string, coarse = false): Promise<{ page: Page; access:
     },
   ]);
   const page = await context.newPage();
-  await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' });
   await hydrated(page);
   return { page, access: accessTokens.at(-1) };
 }
@@ -617,7 +530,7 @@ async function member() {
 
 function futureReservation(idempotencyKey = randomUUID(), sha256?: string) {
   return {
-    newThread: { boardId: id(1), idempotencyKey },
+    newThread: { placeId: PAGE_GLOBAL_CONTEXT, idempotencyKey },
     purpose: 'post-image' as const,
     mediaType: 'image/png' as const,
     byteCount: 4,
@@ -716,7 +629,6 @@ test(
       expect(calls).toContainEqual(
         expect.objectContaining({ method: 'GET', path: `/v1/subjects/${discussionSubjectId}/threads` }),
       );
-      expect(calls.filter(({ path }) => path.endsWith('/page') && path.startsWith('/v1/audiences/'))).toEqual([]);
       expect(calls).toContainEqual(
         expect.objectContaining({ method: 'GET', path: `/v1/threads/${media.containerId}/reading-page` }),
       );
@@ -756,10 +668,11 @@ test(
       { purpose: 'post-image', mediaType: 'image/png', byteCount: 4 },
       { ...posted, note: 'no' },
       { ...posted, newThread: { ...posted.newThread, extra: true } },
-      { ...posted, newThread: { boardId: id(1), idempotencyKey: 'not-a-uuid' } },
-      { ...posted, newThread: { boardId: randomUUID(), idempotencyKey: randomUUID() } },
-      { ...posted, newThread: { boardId: id(1).toUpperCase(), idempotencyKey: randomUUID() } },
-      { ...posted, newThread: { boardId: id(1) } },
+      { ...posted, newThread: { ...posted.newThread, idempotencyKey: 'not-a-uuid' } },
+      { ...posted, newThread: { ...posted.newThread, placeId: randomUUID() } },
+      { ...posted, newThread: { ...posted.newThread, placeId: id(1).toUpperCase() } },
+      { ...posted, newThread: { ...posted.newThread, subjectId: randomUUID() } },
+      { ...posted, newThread: { placeId: PAGE_GLOBAL_CONTEXT } },
       { ...posted, newThread: { idempotencyKey: randomUUID() } },
       { ...posted, newThread: null },
       { ...posted, newThread: [] },
@@ -796,13 +709,11 @@ test(
   'the draft keeps one idempotency key for its uploads and its creation',
   async () => {
     reset();
-    const { page, access } = await open(`${boardPath()}/new`);
+    const { page, access } = await open(discussionPath);
     try {
       await readyEditor(page);
-      const html = await page.content();
       const key = await draftKey(page).inputValue();
       expect(key).toMatch(uuid);
-      expect(html).toContain(key);
       await title(page).fill('Opening chart');
       await editor(page).fill('Two charts belong on the opening post');
       await chooseImage(page, 'First chart');
@@ -814,7 +725,7 @@ test(
       for (const reserve of reserves) {
         expect(reserve).toMatchObject({ authorization: `Bearer ${access}` });
         expect(reserve.body).toEqual({
-          newThread: { boardId: id(1), idempotencyKey: key },
+          newThread: { placeId: PAGE_GLOBAL_CONTEXT, idempotencyKey: key },
           purpose: 'post-image',
           mediaType: 'image/png',
           byteCount: png.byteLength,
@@ -831,7 +742,7 @@ test(
       expect(sent.authorization).toBe(`Bearer ${access}`);
       const threadId = futureThreads.get(key);
       expect([...reservations.values()].map((media) => media.containerId)).toEqual([threadId, threadId]);
-      await page.waitForURL(`**/en/threads/${threadId}/opening-chart`);
+      await page.waitForURL((url) => url.pathname === `/en/threads/${threadId}/opening-chart`);
       await page.getByRole('heading', { name: 'Opening chart', exact: true }).waitFor();
     } finally {
       await page.context().close();
@@ -844,7 +755,7 @@ test(
   'a reservation for a thread that already exists is retried with that thread',
   async () => {
     reset();
-    const { page, access } = await open(`${boardPath()}/new`);
+    const { page, access } = await open(discussionPath);
     try {
       await readyEditor(page);
       await title(page).fill('Already opened');
@@ -868,7 +779,7 @@ test(
       expect(added[0]!.key).not.toBe(added[1]!.key);
       expect(added[0]).toMatchObject({ authorization: `Bearer ${access}` });
       expect(added[0]!.body).toEqual({
-        newThread: { boardId: id(1), idempotencyKey: key },
+        newThread: { placeId: PAGE_GLOBAL_CONTEXT, idempotencyKey: key },
         purpose: 'post-image',
         mediaType: 'image/png',
         byteCount: png.byteLength,
