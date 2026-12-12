@@ -12076,6 +12076,7 @@
   "rwclaimvisit_denied": "你目前无法申请此 Realm 的所有权。请刷新 Realm 状态，重新检查访问权限。",
   "rwclaimvisit_lookup": "无法确认当前申请状态。请刷新 Realm 状态后再查看。",
   "rwclaimvisit_reference_help": "如需帮助，请提供申请编号和提交日期。请勿分享回执链接。",
+  "rwcreditorigin_return": "返回这条署名",
   "rwcriteria_active_questions": "已启用的问题",
   "rwcriteria_back_to_definition": "返回问题定义",
   "rwdraftfind_clear": "清除草稿搜索",
