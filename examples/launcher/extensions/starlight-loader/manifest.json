@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "example.starlight-loader",
+  "version": "1.0.0",
+  "name": "Starlight Loader",
+  "description": "Adds ordered .pak management for the Starlight extension. Reads and updates the enabled list in Mods/loader.json.",
+  "contributes": {
+    "loaders": [
+      {
+        "id": "mods",
+        "title": "Starlight mods",
+        "game": "example.starlight/game",
+        "directory": "Mods",
+        "extensions": [".pak"],
+        "strategy": "script",
+        "stateFile": "loader.json",
+        "script": "({ files, state, mods }) => {\n  const config = state.trim() ? JSON.parse(state) : {};\n  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid loader settings');\n  const enabled = 'enabled' in config ? config.enabled : [];\n  const installed = new Set(files);\n  if (!Array.isArray(enabled) || enabled.some(name => !installed.has(name))) throw new Error('Check the enabled list');\n  const active = new Set(enabled);\n  if (active.size !== enabled.length) throw new Error('Duplicate mod name');\n  if (mods) {\n    config.enabled = mods.filter(mod => mod.enabled).map(mod => mod.name);\n    return JSON.stringify(config, null, 2) + '\\n';\n  }\n  return [...enabled, ...files.filter(name => !active.has(name))].map(name => ({ name, enabled: active.has(name) }));\n}"
+      }
+    ],
+    "settings": [
+      {
+        "id": "details",
+        "title": "Include loader paths in the help command",
+        "default": true
+      }
+    ],
+    "commands": [
+      {
+        "id": "help",
+        "title": "Explain Starlight mods",
+        "game": "example.starlight/game",
+        "script": "({ argument, settings, instance }) => {\n  const subject = argument || instance.name;\n  return subject + (settings.details ? ' uses .pak files in Mods and the enabled order in Mods/loader.json.' : ' uses Starlight Loader.');\n}"
+      }
+    ]
+  }
+}

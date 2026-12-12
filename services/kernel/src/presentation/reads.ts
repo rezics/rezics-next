@@ -72,9 +72,12 @@ export class PageReadBudget {
 type SessionKeys = { ring: KeyRing; scope: string };
 type ForwardedCredentials = { authorization: string | null; session: string | null; language: string | null };
 type PageResult = { status: number; body: unknown; headers?: Record<string, string> };
-type PreparedRead = {
+// Only the configured Zone reader can bind these descriptors to admitted sources.
+type ZoneBookRead = { kind: 'bookFeed' | 'bookEditorial' };
+type StandaloneRead = Exclude<PageRead, ZoneBookRead>;
+type PreparedRead<Descriptor extends PageRead = StandaloneRead> = {
   key: string;
-  descriptor: PageRead;
+  descriptor: Descriptor;
   canonical: string;
 };
 type DispatchResult = { result: PageResult; tokens: string[] };
@@ -145,7 +148,11 @@ function copyJSON(value: unknown, pointer: string, ancestors = new Set<object>()
   }
 }
 
-function validateReads(reads: unknown): PreparedRead[] {
+function zoneOnlyRead(descriptor: { kind?: unknown }): descriptor is ZoneBookRead {
+  return descriptor.kind === 'bookFeed' || descriptor.kind === 'bookEditorial';
+}
+
+function validateReads(reads: unknown): PreparedRead<PageRead>[] {
   const errors: FieldError[] = [];
   if (!isObject(reads)) {
     throw new PageReadError([{ pointer: '/reads', code: 'invalid_type' }]);
@@ -162,12 +169,17 @@ function validateReads(reads: unknown): PreparedRead[] {
   }
   const entries = Object.entries(reads as Record<string, unknown>);
 
-  const prepared: PreparedRead[] = [];
+  const prepared: PreparedRead<PageRead>[] = [];
   for (const [key, descriptor] of entries) {
     const pointer = `/reads/${escapePointerSegment(key)}`;
     if (!KEY_PATTERN.test(key)) addError(errors, pointer, 'invalid_format');
     if (!isObject(descriptor)) {
       addError(errors, pointer, 'invalid_type');
+      continue;
+    }
+
+    if (zoneOnlyRead(descriptor)) {
+      addError(errors, `${pointer}/kind`, 'unsupported');
       continue;
     }
 
@@ -421,7 +433,7 @@ function validateReads(reads: unknown): PreparedRead[] {
 
 function requestFor(
   url: URL,
-  descriptor: PageRead,
+  descriptor: StandaloneRead,
   credentials: ForwardedCredentials,
   includeReviewTotals = false,
 ): Request {
@@ -729,7 +741,8 @@ async function executeRead(
 export function preparePageRead(
   descriptor: PageRead,
   languages?: readonly string[],
-): { descriptor: PageRead; canonical: string } {
+): { descriptor: StandaloneRead; canonical: string } {
+  if (zoneOnlyRead(descriptor)) throw new PageReadError([{ pointer: '/reads', code: 'unsupported' }]);
   if (descriptor.kind !== 'search') return { descriptor, canonical: canonicalize(descriptor)! };
   const prepared: PageRead = {
     ...descriptor,

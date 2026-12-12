@@ -26,6 +26,19 @@ reads. Hidden/deleted/unreadable choices clear the previous queue and selection.
 that Subject independently; other rows remain useful. Comparisons retain exact current Context statements, proposal
 qualifiers/references/rank/provenance and independent links. Unavailable current comparisons cannot be selected.
 
+## Comparison and return
+
+Keep the submitted provider, Context and status beside the results. Show current and proposed statements together
+before selection, stacking them in that order on narrow screens. Keep record and converter revisions visible.
+Statement identifiers, citations and exact candidate references remain independently inspectable. Review selection
+moves focus from the end of a long list to its decision controls without confirming anything. A returned candidate
+is marked only on the exact matching occurrence. Person comparison and the queue link to each other within the visit.
+
+An explicit refresh or continuation in the same scope keeps the old page readable while the new read is pending.
+Retire old decision callbacks immediately, present the previous rows without write controls enabled and keep the
+old cursor until the new result arrives. Scope or reader replacement drops those rows. A denied read replaces
+the affected comparison and its actions together.
+
 ## Reader and command custody
 
 `ProviderQueueJourney` observes the actual session Query and QueryClient, successful update count, Query identity,

@@ -60,3 +60,27 @@ receipt and does not offer another application for that orphan episode.
 
 `tests/realm-claim-callers.test.tsx` composes both actual panels with a real QueryClient session cache and deferred
 adapter results. The review and status unit suites retain their native transport, closed-payload and behavior oracles.
+
+## Reading a request and deciding a claim
+
+The requester opens one private receipt. Show its outcome, explanation and available actions before the
+dated history. Keep the request and Realm references together under Request details. An earlier pending
+request has no withdrawal control. Only show an eligibility date from the same episode. A requester
+returns to the Realm, or to Your Realms when the read denies access or closes. Approval supplies no
+management link.
+
+The reviewer returns through the admitted Realm name. Without public presentation, keep the queue usable
+and offer Your Realms. Each row identifies the claimant, account, request time and review action. Expand
+the row for the original dates and references. Exact review replaces the list in place with the selected
+account, full chronology and the effect of approval. Cancel restores the same row on the same page.
+A confirmed receipt precedes the option to resume the refreshed queue. An uncertain reply requires
+inspection before recovery. Neither page infers permission from a date.
+
+During a manual same-visit check, page change or selection, keep the admitted receipt or list visible
+with the shared activity bar. Suppress duplicate actions. Fresh visits start without prior facts.
+A settled failed read removes the affected facts. Retirement takes precedence over every pending result.
+
+The [December 12 reference review](../../../../ref/web/reference-structure.md#outside-references)
+observed GitHub Discussions retaining the chosen community context and Reddit separating moderator work
+from general activity. Here the return link carries the admitted place and the decision occupies the
+queue area, including on a phone. The reviewer never enters a requester's private page to decide a case.

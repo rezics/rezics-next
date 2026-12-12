@@ -10,6 +10,7 @@ export type ConversationRow = {
   id: string;
   key: string;
   anchorId: string;
+  readable: boolean;
   parentId: string | null;
   ancestors: readonly number[];
   stop: RelationshipStop;
@@ -96,6 +97,7 @@ export function conversationPageModel(threadId: string, posts: readonly Conversa
       id: post.id,
       key: first ? post.id : `${post.id}:duplicate:${index}`,
       anchorId: first ? `post-${post.id}` : `duplicate-post-${index}`,
+      readable: !duplicates.has(post.id) && post.threadId === threadId && post.availability === 'available',
       parentId: post.parentId,
       ancestors,
       stop: bound ? 'bound' : (stops[cursor] ?? 'root'),

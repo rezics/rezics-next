@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useId, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../../../kernel/exposure';
 import { personalRead } from '../../../kernel/query';
@@ -14,7 +14,7 @@ import { browserSessionOwner } from '../../../session/browser-state';
 import { useSession } from '../../../session/query';
 import { accountHref } from '../../../subject/subject-href';
 import type { ContributionSearchInput } from '../../../features/pages/account-profile-port';
-import { useContributionWindowRoute } from '../contribution-windows/route';
+import { ContributionLink, useContributionWindowRoute } from '../contribution-windows/route';
 import { rememberRoutedContribution } from '../contributions/navigation';
 import { ContributionReturnRecovery } from '../contributions/row';
 import {
@@ -78,14 +78,13 @@ function ProfileActivitySearchVisit({
   if (!active && admission !== 'available') return children;
 
   const filter = (kind: 'posts' | 'comments') => (
-    <Link
+    <ContributionLink
       href={href({ view: kind, text: selection.text })}
-      activeOptions={{ exact: true }}
       aria-current={selection.view === kind ? 'page' : undefined}
       className={buttonVariants({ variant: selection.view === kind ? 'secondary' : 'ghost' })}
     >
       {kind === 'posts' ? m.subject_posts({}, options) : m.profile_activity_comments({}, options)}
-    </Link>
+    </ContributionLink>
   );
 
   let state: ProfileActivitySearchResult | undefined;
@@ -124,7 +123,7 @@ function ProfileActivitySearchVisit({
                 query.focus();
                 return;
               }
-              void router.navigate({ href: href({ view: selection.view, text }) });
+              router.history.push(href({ view: selection.view, text }));
             }}
           >
             {selection.view === 'comments' && <input type="hidden" name="activity" value="comments" />}
@@ -160,7 +159,7 @@ function ProfileActivitySearchVisit({
       {active ? (
         <section data-slot="account-activity-search" aria-label={m.search_results({}, options)} className="space-y-4">
           {admission !== 'available' || !valid || selection.text || selection.cursor ? (
-            <Link
+            <ContributionLink
               href={href(
                 admission === 'available' && selection.view === 'comments'
                   ? { view: selection.view, text: '' }
@@ -169,7 +168,7 @@ function ProfileActivitySearchVisit({
               className={actionClass}
             >
               {m.profile_activity_search_clear({}, options)}
-            </Link>
+            </ContributionLink>
           ) : null}
           {!state ? (
             <p role="status">{m.candidate_loading({}, options)}</p>
@@ -190,14 +189,21 @@ function ProfileActivitySearchVisit({
                   state.next || selection.cursor ? (
                     <div className="flex flex-wrap gap-3">
                       {selection.cursor && (
-                        <Link href={href({ view: selection.view, text: selection.text })} className={actionClass}>
+                        <ContributionLink
+                          href={href({ view: selection.view, text: selection.text })}
+                          className={actionClass}
+                        >
                           {m.public_account_start_again({}, options)}
-                        </Link>
+                        </ContributionLink>
                       )}
                       {state.next && (
-                        <Link href={href({ ...selection, cursor: state.next })} rel="next" className={actionClass}>
+                        <ContributionLink
+                          href={href({ ...selection, cursor: state.next })}
+                          rel="next"
+                          className={actionClass}
+                        >
                           {m.public_account_next({}, options)}
-                        </Link>
+                        </ContributionLink>
                       )}
                     </div>
                   ) : null
@@ -216,9 +222,9 @@ function ProfileActivitySearchVisit({
                       : m.search_reader_results_unavailable({}, options)}
               </p>
               {state.state === 'restart' && (
-                <Link href={href({ view: selection.view, text: selection.text })} className={actionClass}>
+                <ContributionLink href={href({ view: selection.view, text: selection.text })} className={actionClass}>
                   {m.discovery_restart_action({}, options)}
-                </Link>
+                </ContributionLink>
               )}
               {state.state === 'unavailable' && admission === 'available' && owner !== null && (
                 <Button type="button" variant="outline" onClick={() => void rows.refetch()}>
@@ -248,11 +254,11 @@ function ProfileActivityRows({
     <ul className="divide-y border-y">
       {state.hits.map((hit) => {
         const href = profileActivityDestination(hit, locale);
-        const occurrence = JSON.stringify([hit.kind, hit.threadId, hit.postId, hit.revisionId]);
+        const occurrence = JSON.stringify([hit.placeId, hit.kind, hit.threadId, hit.postId, hit.revisionId]);
         const created = new Date(hit.createdAt);
         return (
           <li key={hit.id} className="grid min-w-0 gap-y-1 py-3">
-            <Link
+            <ContributionLink
               href={href}
               data-profile-contribution-id={hit.id}
               data-profile-contribution-occurrence={occurrence}
@@ -266,7 +272,7 @@ function ProfileActivityRows({
               }}
             >
               {hit.title || m.threads_untitled({}, { locale })}
-            </Link>
+            </ContributionLink>
             {Number.isFinite(created.getTime()) && (
               <time dateTime={hit.createdAt} className="text-sm text-muted-foreground">
                 {date.format(created)}

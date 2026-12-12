@@ -225,7 +225,7 @@ function VisitBody({
           credential={credential}
           current={() => current('progress_session.list')}
           onAcknowledged={onRefresh}
-          refresh={progressRefresh}
+          {...(progressRefresh ? { refresh: progressRefresh } : {})}
         />
       )}
       <Exposure operation="library_entry.get">
@@ -307,6 +307,15 @@ export function ConfiguredProfileControls({
       />
     ) : null;
   }
+  const progressRefresh =
+    supplied || !progressListAdmitted
+      ? undefined
+      : {
+          pending: loaded.isFetching,
+          read: () => {
+            if (isCurrent('progress_session.list')) void loaded.refetch();
+          },
+        };
   return (
     <VisitBody
       visit={visit}
@@ -323,16 +332,7 @@ export function ConfiguredProfileControls({
         if (supplied || !isCurrent()) return;
         void loaded.refetch();
       }}
-      progressRefresh={
-        supplied
-          ? undefined
-          : {
-              pending: loaded.isFetching,
-              read: () => {
-                if (isCurrent('progress_session.list')) void loaded.refetch();
-              },
-            }
-      }
+      {...(progressRefresh ? { progressRefresh } : {})}
     />
   );
 }

@@ -133,17 +133,24 @@ test('first-of-20 inspection stays at its opener; disclosure preserves the edito
     expect(opener.getAttribute('aria-controls')).toBe(detail.id);
     expect(detail.parentElement).toBe(host.querySelector('li'));
     expect(detail.previousElementSibling).toBe(opener);
-    expect(detail.querySelector('h2')?.textContent).toContain('Moved recognizable subject · Own-page concept');
+    const title = host.querySelector('li h2')!;
+    expect(title.textContent).toBe('Moved recognizable subject · Own-page concept');
+    expect(detail.getAttribute('aria-labelledby')).toBe(title.id);
+    expect(opener.getAttribute('aria-describedby')).toBe(title.id);
+    const links = title.querySelectorAll('a');
+    expect(links).toHaveLength(2);
+    expect(links[0]?.getAttribute('href')).toContain(`/en/subjects/${targetId}/`);
     const disclosure = detail.querySelector('details')!;
     const summary = disclosure.querySelector('summary')!;
     expect(disclosure.open).toBe(false);
-    expect(disclosure.querySelector('a')?.getAttribute('href')?.toLowerCase()).not.toContain('moved');
-    const draft = detail.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(links[0]?.getAttribute('href')?.toLowerCase()).not.toContain('moved');
+    expect(disclosure.querySelector('a')).toBeNull();
+    const draft = detail.querySelector<HTMLElement>('[role="checkbox"]')!;
     await act(async () => draft.click());
     await act(async () => summary.click());
     await act(async () => summary.click());
-    expect(detail.querySelector('input[type="checkbox"]')).toBe(draft);
-    expect(draft.checked).toBe(false);
+    expect(detail.querySelector('[role="checkbox"]')).toBe(draft);
+    expect(draft.getAttribute('aria-checked')).toBe('false');
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
     expect(JSON.stringify(sent[0])).toContain(
       `/v1/subjects/${subjectId}/classification-associations/${associationId}/assessment`,
@@ -271,18 +278,18 @@ test('browser admission refreshes the selected frontier; readback leaves the ori
     expect(host.textContent).not.toContain('Own-page subject');
     await act(async () => resolve(ready()));
     expect(host.querySelector('section')).not.toBeNull();
-    expect(host.textContent).toContain('incomplete lifetime coverage');
+    expect(host.textContent).toContain(m.own_classifications_coverage());
     await act(async () => button(host, 'Withdraw ballot').click());
     await act(async () => button(host.querySelector('[role="group"]')!, 'Confirm clear').click());
     expect(sent).toHaveLength(1);
     await act(async () => button(host, 'Read current assessment').click());
-    expect(host.textContent).toContain('Current readback does not acknowledge');
+    expect(host.textContent).toContain(m.own_classifications_readback_separate());
     expect(host.textContent).toContain('You have not assessed this association.');
-    expect(host.querySelector('select')?.closest('fieldset')?.disabled).toBe(true);
-    await act(async () => button(host, 'Retry original request').click());
+    expect(host.querySelector('[role="combobox"]')?.closest('fieldset')?.disabled).toBe(true);
+    await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);
-    const retry = button(host, 'Retry original request');
+    const retry = button(host, m.subject_classification_assessment_retry());
     active = false;
     await act(async () => retry.click());
     expect(sent).toHaveLength(2);
@@ -365,13 +372,10 @@ test('an acknowledged classification stays locked for reinspection without prote
       ),
     );
     expect(host.querySelector('[data-protection]')?.textContent).toBe('false:false');
-    const select = host.querySelector('select');
+    const select = host.querySelector('[role="combobox"]');
     if (!select) throw new Error('Expected assessment selector');
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(select), 'value')?.set;
-      setter?.call(select, 'oppose');
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const checkbox = host.querySelector<HTMLElement>('[role="checkbox"]')!;
+    await act(async () => checkbox.click());
     expect(host.querySelector('[data-protection]')?.textContent).toBe('true:false');
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
     expect(host.textContent).toContain(m.own_classifications_acknowledged());

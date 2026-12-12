@@ -5,6 +5,19 @@ another signed-in device, edit a personal note, move the entry to the top, switc
 The account menu opens the same private list on desktop and phone. Discussion links open the ordinary thread.
 Post links open the same thread with the exact post selected.
 
+## Returning to saved content
+
+The Web address retains the sort and opaque continuation so Back can reopen the same page after a source
+visit. The server rechecks the reader, order and each source on return. An expired continuation offers a
+fresh first page. A saved discussion and a post in it remain separate destinations. Following the compact
+topic rows in the [December 12 directory review](../../../../ref/web/reference-structure.md#outside-references),
+lead with the destination, keep the save time beside it and put private notes and actions underneath.
+Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
+
+In Favorites, mark the selected row for removal and offer Undo before sending the command. Confirmation
+removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.
+Verify the unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.
+
 ## Authority and disclosure
 
 The mounted API and Web entries use the person's current account and the direct account grant

@@ -1,6 +1,8 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ContentItem } from '@rezics/ui/content-item';
+import { FileClockIcon, MessagesSquareIcon } from 'lucide-react';
+import { GeoChoice, GeographyLink } from './controls';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -28,45 +30,37 @@ function SpatialAnnotationFilter({
   search: SpatialAnnotationSearch;
   onSearch: (search: SpatialAnnotationSearch) => void;
 }) {
-  const filterId = useId();
   const inputId = useId();
   const [filter, setFilter] = useState<Filter>(search.sourceKind ?? 'frame');
   const [value, setValue] = useState(search.frameId ?? search.postId ?? '');
   return (
     <form
-      className="grid items-end gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+      className="grid min-w-0 items-end gap-3 @2xl:grid-cols-[minmax(10rem,0.7fr)_minmax(0,1.2fr)_auto]"
       onSubmit={(event) => {
         event.preventDefault();
         onSearch(filter === 'frame' ? { frameId: value } : { sourceKind: filter, postId: value });
       }}
     >
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium" htmlFor={filterId}>
-          {m.geo_annotations_filter()}
-        </label>
-        <NativeSelect
-          id={filterId}
-          value={filter}
-          onChange={({ currentTarget }) => {
-            const next = filters.find((kind) => kind === currentTarget.value);
-            if (!next) return;
+      <GeoChoice
+        label={m.geo_annotations_filter()}
+        options={filters}
+        value={filter}
+        describe={filterLabel}
+        onChange={(next) => {
+          if (next !== filter) {
             setFilter(next);
             setValue('');
-          }}
-        >
-          {filters.map((kind) => (
-            <NativeSelectOption key={kind} value={kind}>
-              {filterLabel(kind)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
+          }
+        }}
+      />
       <div className="min-w-0 space-y-1.5">
         <label className="block text-sm font-medium" htmlFor={inputId}>
           {m.geo_annotations_identifier({ kind: filterLabel(filter === 'frame' ? 'frame' : 'post') })}
         </label>
         <Input
           id={inputId}
+          aria-describedby={filter === 'discussion' ? inputId + '-help' : undefined}
+          className="h-10 font-mono text-sm"
           autoComplete="off"
           spellCheck={false}
           required
@@ -76,7 +70,14 @@ function SpatialAnnotationFilter({
           onChange={({ currentTarget }) => setValue(currentTarget.value.trim().toLowerCase())}
         />
       </div>
-      <Button type="submit">{m.search_submit()}</Button>
+      <Button type="submit" size="lg">
+        {m.search_submit()}
+      </Button>
+      {filter === 'discussion' && (
+        <p className="col-span-full text-sm text-muted-foreground" id={inputId + '-help'}>
+          {m.rw_geography_opening()}
+        </p>
+      )}
     </form>
   );
 }
@@ -89,33 +90,47 @@ function scopeLabel(scope: SpatialAnnotation['frame']['scope']) {
 function SpatialAnnotationRow({ item }: { item: SpatialAnnotation }) {
   const { source, frame, anchor } = item;
   return (
-    <li className="min-w-0 space-y-2 py-4">
-      <h2 className="text-base font-semibold wrap-anywhere">{source.label ?? filterLabel(source.kind)}</h2>
-      <p className="text-sm text-muted-foreground wrap-anywhere">
-        {scopeLabel(frame.scope)} ·{' '}
-        {frame.definition.kind === 'earth' ? m.geo_annotations_earth() : m.geo_annotations_cartesian()}
-      </p>
-      <p className="text-sm wrap-anywhere">{anchor.description}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <Link
-          {...exactRevisionRoute(source)}
-          preload={false}
-          className="font-medium text-primary underline underline-offset-4"
-        >
-          {m.geo_annotations_open_revision()}
-        </Link>
-        <Link
-          to="/threads/$id"
-          params={{ id: source.threadId }}
-          search={{ post: source.postId }}
-          hash={`post-${source.postId}`}
-          preload={false}
-          className="font-medium text-primary underline underline-offset-4"
-        >
-          {m.geo_annotations_open_discussion()}
-        </Link>
-      </div>
-    </li>
+    <ContentItem
+      title={source.label ?? filterLabel(source.kind)}
+      context={
+        <span>
+          {scopeLabel(frame.scope)} ·{' '}
+          {frame.definition.kind === 'earth' ? m.geo_annotations_earth() : m.geo_annotations_cartesian()}
+        </span>
+      }
+      preview={<p className="max-w-prose whitespace-pre-wrap wrap-anywhere">{anchor.description}</p>}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Link
+            {...exactRevisionRoute(source)}
+            preload={false}
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'sm',
+              className: 'min-h-10 h-auto max-w-full whitespace-normal',
+            })}
+          >
+            <FileClockIcon aria-hidden="true" />
+            {m.geo_annotations_open_revision()}
+          </Link>
+          <Link
+            to="/threads/$id"
+            params={{ id: source.threadId }}
+            search={{ post: source.postId }}
+            hash={`post-${source.postId}`}
+            preload={false}
+            className={buttonVariants({
+              variant: 'ghost',
+              size: 'sm',
+              className: 'min-h-10 h-auto max-w-full whitespace-normal',
+            })}
+          >
+            <MessagesSquareIcon aria-hidden="true" />
+            {m.geo_annotations_open_discussion()}
+          </Link>
+        </div>
+      }
+    />
   );
 }
 
@@ -142,13 +157,19 @@ export function SpatialAnnotationsView({
         : load.kind === 'unavailable'
           ? m.geo_annotations_unavailable()
           : page === null
-            ? m.geo_annotations_start()
+            ? undefined
             : page.items.length === 0
               ? m.geo_annotations_empty()
               : undefined;
   return (
-    <section className="mx-auto w-full min-w-0 max-w-4xl space-y-5 pb-8">
-      <PageHeading>{m.geo_annotations_title()}</PageHeading>
+    <section className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-8 wrap-anywhere">
+      <header className="space-y-2">
+        <GeographyLink />
+        <PageHeading>{m.geo_annotations_title()}</PageHeading>
+        {load.kind === 'ready' && page === null && (
+          <p className="text-sm text-muted-foreground">{m.geo_annotations_start()}</p>
+        )}
+      </header>
       {load.kind === 'ready' && (
         <SpatialAnnotationFilter
           key={JSON.stringify([search.frameId, search.sourceKind, search.postId])}
@@ -167,14 +188,14 @@ export function SpatialAnnotationsView({
         </Button>
       )}
       {page && page.items.length > 0 && (
-        <ul role="list" className="divide-y divide-border">
+        <ul role="list" className="divide-y border-y">
           {page.items.map((item) => (
             <SpatialAnnotationRow key={item.binding.versionId} item={item} />
           ))}
         </ul>
       )}
       {(canRestart || page?.next) && (
-        <nav aria-label={m.geo_annotations_title()} className="flex flex-wrap gap-2">
+        <nav aria-label={m.geo_annotations_title()} className="flex flex-wrap justify-between gap-2">
           {canRestart && (
             <Link to="/geo/annotations" search={filter} preload={false} className={pageLink}>
               {m.creator_offers_restart()}

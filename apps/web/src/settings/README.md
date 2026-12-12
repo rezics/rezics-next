@@ -10,8 +10,10 @@ An admitted fragment selects one panel. Reading is the default for unknown or un
 An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
 forms when available, Auth security and POST sign-out work with the existing script-free constraints.
-Hydration applies the fragment without router scrolling. Keyboard section changes focus the visited field or
-heading. Pointer changes leave focus management to the initiating control.
+Hydration applies the fragment without router scrolling. The delivery guide's Watches link and the section rail
+use the same selection, preserving the query. A keyboard activation returns to the last usable field or the
+section heading. Pointer selection, history and access changes do not replay an earlier focus request. An
+addressed notification still focuses its own switch on direct entry.
 
 Visited panels stay mounted, hidden and inert for the same viewer. Back and Forward preserve drafts, unresolved
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes

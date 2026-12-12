@@ -146,17 +146,26 @@ Owner browser paths use the same locale prefixes: `/my/zones` is the authenticat
 `/my/zones/new` creates a private site from an explicitly selected inert starter, and
 `/my/zones/{id}/edit` is the selected saved-configuration destination. My Zones uses one native owner-list
 page at a time with `limit=20`, `deleted=false` for Active and `deleted=true` for Trash. It preserves opaque
-`next` cursors without decoding, walking the whole index or deriving totals. Changing tabs starts at the
-first page; invalid or stale continuations offer a first-page link. This list does not enumerate delegated
-grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader;
-Configure links to the selected editor destination without borrowing reader or source authority.
+`next` cursors without decoding, walking the whole index or deriving totals. Active and Trash filter this list.
+Changing the filter starts at the first page. Invalid or stale continuations offer a first-page link. An empty
+continuation says only that this page has no visible Zones. This list does not enumerate delegated
+grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader.
+The active title and Configure open the same editor. Each active row shows visibility and counts only the
+pages in the disclosed navigation. A page in navigation can still depend on an unavailable source.
+On narrow screens row actions follow the name. Trash omits reader and editor links. Creation and
+configuration both link back to My Zones through the existing departure guards.
+
+Before creation the starter picker shows Home and the selected starter’s exact page paths in order, using only
+the bundled definitions. These paths are an outline. Opening saved pages still requires a confirmed creation
+and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
+owned layout keeps its source revision and starts with empty names, without a starter choice.
 
 Creation copies the selected `packages/definitions/presentation/*/zone.json` into an ordinary create
 command, retaining its pages and saved scopes, empty mounts and private visibility. The owner authors a primary
 name in a selected supported language; translations are optional and are never filled from starter labels. No label translation, source data or grants are synthesized. Later releases never instantiate
 or rewrite the saved site. A confirmed create navigates to its returned ID's configuration destination;
 an owner who deliberately leaves while creation is unresolved is not redirected back if that request later succeeds.
-source-dependent starter pages remain subject to current source Access, feature admission and readiness.
+Source-dependent starter pages remain subject to current source Access, feature admission and readiness.
 The form does not promise that creating the resource makes those reads available.
 
 The configuration editor connects route selection, the common composition editor, labels and appearance,

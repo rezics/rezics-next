@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
@@ -38,15 +38,21 @@ export function BookLanguageControls({
     <details
       key={JSON.stringify(page.address)}
       data-slot="book-language-controls"
-      className="min-w-0 border-b pb-3"
+      className="group/languages min-w-0 open:basis-full open:pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
     >
-      <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-8">
-        {m.book_reader_language_heading({}, options)}
+      <NativeDisclosureSummary
+        title={m.book_reader_language_heading({}, options)}
+        className="flex min-h-11 w-fit min-w-11 max-w-full items-center gap-2 px-2 text-sm font-medium wrap-anywhere no-underline hover:bg-muted sm:min-h-8 sm:min-w-8"
+      >
+        <Languages aria-hidden="true" className="size-4 shrink-0" />
+        <span className="book-tool-label">{m.book_reader_language_heading({}, options)}</span>
+        {page.language ? <bdi className="font-normal text-muted-foreground">{page.language}</bdi> : null}
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/languages:rotate-180" />
       </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-4 pt-3" aria-busy={busy}>
+      <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
         <p className="text-sm text-muted-foreground">
           {m.book_reader_language_served(
             { language: page.language ?? m.book_reader_language_unknown({}, options) },
@@ -90,7 +96,7 @@ export function BookLanguageControls({
                 <Button
                   type="button"
                   variant="ghost"
-                  className={`${control} w-full justify-start gap-3`}
+                  className={`${control} w-full justify-start gap-3 aria-pressed:bg-muted`}
                   aria-pressed={selectedLanguage === choice.language}
                   onClick={(event) =>
                     void visit.choose(

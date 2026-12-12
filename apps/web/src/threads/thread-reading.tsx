@@ -16,10 +16,10 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentProps,
-  type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
+import { ArrowRightIcon, PenLineIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
@@ -250,8 +250,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
-  const router = useRouter();
-  const { placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
+  const { cursor, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -276,11 +275,23 @@ export function ThreadReading({
     now,
     documentMedia,
   } = page;
+  // A native post locator can replace a stale URL cursor, including with the first page.
+  const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
+  const postsRegion = useRef<HTMLElement>(null);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   useEffect(() => {
     const current = permalinkPage.current;
+    if (
+      location.hash.replace(/^#/, '') === threadPostsHeadingId &&
+      current.pageCurrent &&
+      current.isPageCallbackCurrent()
+    ) {
+      postsRegion.current?.focus({ preventScroll: true });
+      postsRegion.current?.scrollIntoView?.({ block: 'start' });
+      return;
+    }
     focusThreadPostLocation(
       location.hash,
       current.threadId,
@@ -355,6 +366,9 @@ export function ThreadReading({
   }, [replyTarget]);
   const [replyPending, setReplyPending] = useState(false);
   const branches = useMemo(() => conversationPageModel(thread.id, posts.posts), [thread.id, posts.posts]);
+  const firstReply = pageCurrent
+    ? branches.rows.find((row) => row.readable && row.id !== thread.firstPost.id)
+    : undefined;
   const replyParents = useMemo(
     () => new Map([...branches.byId].map(([id, row]) => [id, posts.posts[row.index]!])),
     [branches, posts.posts],
@@ -500,6 +514,14 @@ export function ThreadReading({
   }
 
   const selection = page.acceptedAnswerSelection;
+  // An accepted revision may be off-page or superseded. Only its exact current row can be marked or jumped to.
+  const answer = pageCurrent ? page.acceptedAnswer : undefined;
+  const answerRow = answer ? branches.byId.get(answer.postId) : undefined;
+  const answerPost = answerRow?.readable ? posts.posts[answerRow.index] : undefined;
+  const acceptedPostId =
+    answer && answerPost?.availability === 'available' && answerPost.revisionId === answer.revisionId
+      ? answerPost.id
+      : undefined;
   const answerViewer =
     pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
   const answerSession = observation.read();
@@ -559,6 +581,18 @@ export function ThreadReading({
         {m.thread_answer_clear()}
       </Button>
     ) : null;
+  const canFocusReply = pageCurrent && !!currentPersonal && replyAvailable && !replyPending;
+  const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
+  useEffect(() => {
+    if (location.hash.replace(/^#/, '') !== 'reply') {
+      focusedReplyLocation.current = undefined;
+      return;
+    }
+    if (!canFocusReply || !isPageCallbackCurrent() || focusedReplyLocation.current === location) return;
+    focusedReplyLocation.current = location;
+    selectReplyParent(replyTargetRef.current.parentId);
+  }, [location, canFocusReply, pageCallbackRevision]);
+
   const publicationSlowMode = usePublicationSlowMode(currentPersonal?.viewerId ?? '', thread.kind);
   const directoryReturn = pageCurrent
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
@@ -573,7 +607,7 @@ export function ThreadReading({
             : 'mx-auto w-full max-w-3xl'
         }
       >
-        <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
+        <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
           {renderHeader(displayTitle, page)}
           {pollReader ? (
             <CommunityPoll
@@ -584,15 +618,6 @@ export function ThreadReading({
             />
           ) : null}
           {directoryReturn ? <PollDirectoryReturn href={directoryReturn} current={isPageCallbackCurrent} /> : null}
-          {pageCurrent && page.acceptedAnswer ? (
-            <AcceptedAnswerCard
-              answer={page.acceptedAnswer}
-              locale={getLocale()}
-              action={clearAnswer}
-            />
-          ) : (
-            clearAnswer
-          )}
           <p
             role="status"
             data-slot="thread-answer-confirmation"
@@ -601,21 +626,38 @@ export function ThreadReading({
             {answerCommand.confirmation}
           </p>
           {answerFeedbackAtReply ? null : answerCommand.feedback}
-          <ThreadActivity
-            key={pageCallbackRevision}
-            activity={page.conversationActivity}
-            publication={page}
-            queryKey={activityQueryKey}
-            current={pageCurrent && observationMatches}
-            isCurrent={isPageCallbackCurrent}
-            onRetry={refreshPage}
-          />
-          <section aria-labelledby={threadPostsHeadingId} className="min-w-0 space-y-3">
-            <ContentItemHeading
-              level={2}
-              id={threadPostsHeadingId}
-              className="px-1 text-sm font-semibold text-muted-foreground"
-            >
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <ThreadActivity
+              key={pageCallbackRevision}
+              activity={page.conversationActivity}
+              publication={page}
+              queryKey={activityQueryKey}
+              current={pageCurrent && observationMatches}
+              isCurrent={isPageCallbackCurrent}
+              onRetry={refreshPage}
+            />
+            {canFocusReply ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+                onClick={() => {
+                  if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
+                }}
+              >
+                <PenLineIcon aria-hidden="true" />
+                {m.conversation_write_reply()}
+              </Button>
+            ) : null}
+          </div>
+          <section
+            ref={postsRegion}
+            tabIndex={-1}
+            aria-labelledby={threadPostsHeadingId}
+            className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
               {m.thread_posts_heading()}
             </ContentItemHeading>
             {posts.posts.length ? (
@@ -623,6 +665,21 @@ export function ThreadReading({
                 model={branches}
                 thread={{ id: thread.id, title: displayTitle }}
                 openingPostId={thread.firstPost.id}
+                acceptedPostId={acceptedPostId}
+                afterOpening={
+                  answer ? (
+                    <AcceptedAnswerCard
+                      answer={answer}
+                      locale={getLocale()}
+                      action={clearAnswer}
+                      onPage={acceptedPostId !== undefined}
+                    />
+                  ) : (
+                    clearAnswer
+                  )
+                }
+                pollReturn={pollReturn}
+                subjectReturn={subjectReturn}
                 scope={branchScope}
                 current={pageCurrent}
                 placeReturn={placeReturn}
@@ -689,6 +746,7 @@ export function ThreadReading({
                       personalReady={commandPersonalReady}
                       onChange={updatePost}
                       target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
+                      firstReplyAnchor={firstPost ? firstReply?.anchorId : undefined}
                       replyCount={
                         firstPost && pageCurrent && observationMatches && comments.state === 'current'
                           ? comments.count
@@ -743,103 +801,135 @@ export function ThreadReading({
                 }}
               />
             ) : (
-              <p className="rounded-xl bg-card p-4 text-muted-foreground">
+              <p role="status" className="py-4 text-muted-foreground">
                 {posts.next ? m.thread_reading_empty_page() : m.thread_posts_empty()}
               </p>
             )}
-            {pageCurrent && posts.next ? (
-              <nav aria-label={m.thread_posts_heading()}>
-                <a
-                  href={threadLocation(
-                    getLocale(),
-                    { id: thread.id, title: displayTitle },
-                    posts.next,
-                    undefined,
-                    undefined,
-                    placeReturn,
-                    pollReturn,
-                    subjectReturn,
-                  )}
-                  className={buttonVariants({
-                    variant: 'outline',
-                    className: 'h-auto min-h-7 max-w-full whitespace-normal',
-                  })}
-                >
-                  {m.threads_next_page()}
-                </a>
+            {pageCurrent && posts.posts.length === 1 && posts.posts[0]?.id === thread.firstPost.id ? (
+              <p role="status" className="border-t py-4 text-sm text-muted-foreground">
+                {posts.next ? m.thread_reading_empty_page() : m.rw_discussion_no_replies()}
+              </p>
+            ) : null}
+            {pageCurrent && (posts.next || continuation) ? (
+              <nav
+                aria-label={m.rw_discussion_pages()}
+                className="mt-2 flex flex-wrap items-center gap-2 border-t pt-3"
+              >
+                {continuation ? (
+                  <a
+                    href={threadLocation(
+                      getLocale(),
+                      { id: thread.id, title: displayTitle },
+                      undefined,
+                      undefined,
+                      undefined,
+                      placeReturn,
+                      pollReturn,
+                      subjectReturn,
+                    )}
+                    className={buttonVariants({
+                      variant: 'ghost',
+                      className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                    })}
+                  >
+                    {m.board_directory_restart()}
+                  </a>
+                ) : null}
+                {posts.next ? (
+                  <a
+                    href={threadLocation(
+                      getLocale(),
+                      { id: thread.id, title: displayTitle },
+                      posts.next,
+                      undefined,
+                      undefined,
+                      placeReturn,
+                      pollReturn,
+                      subjectReturn,
+                    )}
+                    className={buttonVariants({
+                      variant: 'outline',
+                      className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',
+                    })}
+                  >
+                    {m.threads_next_page()}
+                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                  </a>
+                ) : null}
               </nav>
             ) : null}
           </section>
           {composer.current ? (
             <section
+              id="reply"
               aria-label={m.thread_reply_label()}
-              className="min-w-0"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
               <SlowModePortProvider port={publicationSlowMode}>
-              <ThreadReplyComposer
-                key={`${thread.id}:${composer.current.viewerId}`}
-                initialKey={composer.current.initialKey}
-                canSubmit={pageCurrent && replyAvailable && currentPersonal !== undefined}
-                slowModeAdvice={
-                  page.composed
-                    ? page.composed.currentness.slowMode === 'current' && observationMatches
-                      ? page.composed.slowMode
-                      : { state: 'unavailable', retryable: true }
-                    : undefined
-                }
-                slowModeSource={slowModeSource}
-                slowModeSelection={slowModeSelection}
-                containerId={thread.id}
-                boardId={thread.placeId}
-                credentialMode={session === 'signed-in' ? 'session' : 'anonymous'}
-                parentId={replyTarget.parentId}
-                parents={replyParents}
-                authors={authors}
-                focusRequest={replyTarget.focusRequest}
-                pending={replyPending}
-                onPendingChange={setReplyPending}
-                onCancel={() => selectReplyParent(null)}
-                onSubmit={async ({ body, idempotencyKey, mediaIds, parentId }) => {
-                  if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
-                  const result = await replyToThread({
-                    data: {
-                      threadId: thread.id,
-                      body,
-                      idempotencyKey,
-                      ...(parentId === undefined ? {} : { parentId }),
-                      ...(mediaIds.length > 0 ? { mediaIds } : {}),
-                    },
-                    headers: csrfHeaders(),
-                    fetch: draftFetch(body),
-                  });
-                  return result.ok ? { ok: true as const, value: result.post } : result;
-                }}
-                onSuccess={(post) => {
-                  if (!isPageCallbackCurrent()) {
-                    // A previous reply's refresh can replace the reader while this reply is in flight.
-                    // Use a fresh read from the same visit instead of displaying a retired response body.
-                    if (currentWriteVisit.current !== writeVisit) return;
-                    setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
-                    setReplyFollowUp(writeVisit);
-                    return;
+                <ThreadReplyComposer
+                  key={`${thread.id}:${composer.current.viewerId}`}
+                  initialKey={composer.current.initialKey}
+                  canSubmit={pageCurrent && replyAvailable && currentPersonal !== undefined}
+                  slowModeAdvice={
+                    page.composed
+                      ? page.composed.currentness.slowMode === 'current' && observationMatches
+                        ? page.composed.slowMode
+                        : { state: 'unavailable', retryable: true }
+                      : undefined
                   }
-                  setPosts((current) => ({
-                    ...current,
-                    posts: current.posts.some((item) => item.id === post.id)
-                      ? current.posts.map((item) => (item.id === post.id ? post : item))
-                      : [...current.posts, post],
-                  }));
-                  setReplyTarget((current) => ({ ...current, parentId: null }));
-                  if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
-                }}
-              />
+                  slowModeSource={slowModeSource}
+                  slowModeSelection={slowModeSelection}
+                  containerId={thread.id}
+                  boardId={thread.placeId}
+                  credentialMode={session === 'signed-in' ? 'session' : 'anonymous'}
+                  parentId={replyTarget.parentId}
+                  parents={replyParents}
+                  authors={authors}
+                  focusRequest={replyTarget.focusRequest}
+                  pending={replyPending}
+                  onPendingChange={setReplyPending}
+                  onCancel={() => selectReplyParent(null)}
+                  onSubmit={async ({ body, idempotencyKey, mediaIds, parentId }) => {
+                    if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
+                    const result = await replyToThread({
+                      data: {
+                        threadId: thread.id,
+                        body,
+                        idempotencyKey,
+                        ...(parentId === undefined ? {} : { parentId }),
+                        ...(mediaIds.length > 0 ? { mediaIds } : {}),
+                      },
+                      headers: csrfHeaders(),
+                      fetch: draftFetch(body),
+                    });
+                    return result.ok ? { ok: true as const, value: result.post } : result;
+                  }}
+                  onSuccess={(post) => {
+                    if (!isPageCallbackCurrent()) {
+                      // A previous reply's refresh can replace the reader while this reply is in flight.
+                      // Use a fresh read from the same visit instead of displaying a retired response body.
+                      if (currentWriteVisit.current !== writeVisit) return;
+                      setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
+                      setReplyFollowUp(writeVisit);
+                      return;
+                    }
+                    setPosts((current) => ({
+                      ...current,
+                      posts: current.posts.some((item) => item.id === post.id)
+                        ? current.posts.map((item) => (item.id === post.id ? post : item))
+                        : [...current.posts, post],
+                    }));
+                    setReplyTarget((current) => ({ ...current, parentId: null }));
+                    if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
+                  }}
+                />
               </SlowModePortProvider>
             </section>
           ) : null}
           {currentPersonal ? null : session === 'signed-out' ? (
-            <div className="rounded-xl bg-card p-4 sm:p-6">{signedOut}</div>
+            <div className="border-t py-4">{signedOut}</div>
           ) : (
             <p role="status" className="px-1 text-sm text-muted-foreground">
               {session === 'unavailable' ? m.thread_reading_participation_unavailable() : m.thread_reading_preparing()}
@@ -868,7 +958,10 @@ export function ThreadReading({
           ) : null}
         </div>
         {summary && realm ? (
-          <aside aria-labelledby="thread-community-heading" className="hidden rounded-xl bg-card p-5 lg:block">
+          <aside
+            aria-labelledby="thread-community-heading"
+            className="min-w-0 border-t pt-4 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
+          >
             <h2 id="thread-community-heading" className="mb-3 text-sm font-semibold">
               {m.thread_reading_about()}
             </h2>

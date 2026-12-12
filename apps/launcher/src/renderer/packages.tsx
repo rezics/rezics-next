@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useId, useRef, useState } from 'react'
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
+import { useOnlineCatalogue } from './launcher-mode';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
@@ -69,6 +70,7 @@ type ListedPackage = InstalledPackage &
 
 export function Packages(props: PackagesProps) {
   const { api, instanceId, minecraft } = props;
+  const online = useOnlineCatalogue();
   const load = useCallback(
     (): Promise<ListedPackage[]> => (instanceId ? api.listInstalled(instanceId) : api.listOverlayExtensions()),
     [api, instanceId],
@@ -151,10 +153,10 @@ export function Packages(props: PackagesProps) {
           }
         />
       )}
-      {editable && (
+      {editable && (instanceId || online.visible || online.open) && (
         <section className="stack" aria-labelledby="browse-packages">
           <div className="section-heading">
-            <h2 id="browse-packages">{instanceId ? 'Browse mods' : 'Browse extensions'}</h2>
+            <h2 id="browse-packages">{instanceId ? 'Browse mods' : 'Browse Overlay panels'}</h2>
             {instanceId && (
               <div className="actions">
                 <Button
@@ -173,8 +175,13 @@ export function Packages(props: PackagesProps) {
           </div>
           <Failure error={action.error} />
           {action.pending && <Pending>Importing mod…</Pending>}
-          {!instanceId && catalog}
-          {minecraft?.loader === 'fabric' && (
+          {!online.visible && online.open && (
+            <Button variant="outline" className="self-start" onClick={online.open}>
+              {instanceId ? 'Browse mods online' : 'Browse Overlay panels online'}
+            </Button>
+          )}
+          {online.visible && !instanceId && catalog}
+          {online.visible && minecraft?.loader === 'fabric' && (
             <Tabs defaultValue="rezics">
               <TabsList aria-label="Mod source">
                 <TabsTrigger value="rezics">REZICS</TabsTrigger>
@@ -184,13 +191,13 @@ export function Packages(props: PackagesProps) {
               <TabsContent value="modrinth">{modrinth}</TabsContent>
             </Tabs>
           )}
-          {minecraft && minecraft.loader !== 'fabric' && modrinth}
+          {online.visible && minecraft && minecraft.loader !== 'fabric' && modrinth}
         </section>
       )}
       {!editable && <p className="muted">Prepare this instance to add mods.</p>}
       <section className="stack" aria-labelledby="installed-packages">
         <div className="section-heading">
-          <h2 id="installed-packages">{instanceId ? 'Installed mods' : 'Installed extensions'}</h2>
+          <h2 id="installed-packages">{instanceId ? 'Installed mods' : 'Installed Overlay panels'}</h2>
           <Button variant="ghost" disabled={installed.pending} onClick={refreshInstalled}>
             Refresh
           </Button>
@@ -200,11 +207,15 @@ export function Packages(props: PackagesProps) {
         <Failure error={reorder.error} />
         {outsideOverlay.size > 0 && (
           <p className="muted">
-            Overlay shows the first {overlayPanelLimit} usable enabled extensions. Move a panel up to show it earlier.
+            Overlay shows the first {overlayPanelLimit} usable enabled panels. Move a panel up to show it earlier.
           </p>
         )}
         {installed.data && installed.data.length === 0 && (
-          <EmptyState density="compact" headingLevel={3} title="Nothing installed yet." />
+          <EmptyState
+            density="compact"
+            headingLevel={3}
+            title={instanceId ? 'Nothing installed yet.' : 'No Overlay panels installed yet.'}
+          />
         )}
         <ul className="rows">
           {loaded.map((item, index) => (
@@ -365,7 +376,7 @@ function InstalledRow({
                 })
               }
             >
-              Repair extension
+              Repair Overlay panel
             </Button>
           )}
           <Button
@@ -557,7 +568,7 @@ export function OpenSourceGames({
 
 const catalogSearchLabel: Record<PackageKind, string> = {
   'native-game': 'Search open-source games',
-  'overlay-panel': 'Search extensions',
+  'overlay-panel': 'Search Overlay panels',
   'minecraft-mod': 'Search REZICS mods',
 };
 

@@ -1271,6 +1271,23 @@ test('read-only Settings keeps reloads, exposes one section and leaves the manag
       expect(host.querySelector('#settings-reading-heading')).not.toBeNull();
       expect(host.querySelector('[data-settings-panel="notifications"]')).toBe(notices);
       expect(host.querySelector('[aria-current="location"]')?.getAttribute('href')).toBe('#reading');
+
+      // A keyboard activation belongs to its selected section, not subsequent history changes.
+      const rail = host.querySelector('[data-settings-sections]')!;
+      const notificationLink = rail.querySelector<HTMLAnchorElement>('a[href="#notifications"]')!;
+      const readingLink = rail.querySelector<HTMLAnchorElement>('a[href="#reading"]')!;
+      notificationLink.focus();
+      await act(async () => notificationLink.click());
+      expect(document.activeElement).toBe(notices.querySelector('h2'));
+      readingLink.focus();
+      await act(async () => router.navigate({ hash: 'reading' }));
+      expect(document.activeElement).toBe(readingLink);
+      expect(rail.querySelector('[aria-current="location"]')).toBe(readingLink);
+      await act(async () => router.navigate({ hash: 'notifications' }));
+      expect(document.activeElement).toBe(readingLink);
+      expect(rail.querySelector('[aria-current="location"]')).toBe(notificationLink);
+      expect(host.querySelectorAll('[data-settings-panel]:not([hidden])')).toHaveLength(1);
+      expect(host.querySelector('[data-settings-panel]:not([hidden])')).toBe(notices);
       expect(writes).toBe(0);
       await act(async () => {
         client.setQueryData(sessionQuery.queryKey, { ...identity, subject: 'bob', csrfToken: null });
