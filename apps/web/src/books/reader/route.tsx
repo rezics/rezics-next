@@ -700,7 +700,7 @@ export function HostedBookVisitView({
     buttonVariants({ variant: 'ghost' }),
     'h-auto min-h-11 max-w-full gap-2 px-2 whitespace-normal text-start wrap-anywhere sm:min-h-9',
   );
-  const publicationActions = (
+  const publicationActions = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
       data-book-reader-tools
@@ -713,6 +713,7 @@ export function HostedBookVisitView({
             if (!ordinaryActivation(event)) return;
             event.preventDefault();
             if (session.snapshot() !== openingGeneration) return;
+            leave(openingHref);
             coordinates.stageOpening(openingHref, {
               generation: openingGeneration,
               chooser: catalogueReturn,
