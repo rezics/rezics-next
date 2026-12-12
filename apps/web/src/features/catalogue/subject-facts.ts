@@ -141,7 +141,11 @@ export function factOutcome(draft: FactDraft, read?: FactsCurrent): FactOutcomeK
   if (draft.result?.ok) {
     if (!read || !draft.submission) return 'proposed';
     const selected = read.public.subject.statements[draft.property] ?? [];
-    return selected.some((statement) => canonical(statementInput(statement)) === canonical(draft.submission!.statement))
+    // Equal values and citations can belong to another proposal. Only the receipt identifies this one.
+    const candidate = draft.result.candidate;
+    return selected.some(
+      (statement) => statement.id === candidate && (statement.rank === 'normal' || statement.rank === 'preferred'),
+    )
       ? 'selected'
       : 'proposed';
   }
