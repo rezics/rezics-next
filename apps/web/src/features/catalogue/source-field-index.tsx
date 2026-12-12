@@ -1,9 +1,8 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
+import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
-import { cn } from '@rezics/ui/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -122,7 +121,7 @@ export function SourceFieldIndex({
             }}
             variant="outline"
             spacing={0}
-            className={`${choiceGroupClass} max-sm:grid max-sm:w-full max-sm:grid-cols-2`}
+            className={choiceGridGroupClass}
           >
             {choices.map(([value, text]) => (
               <ToggleGroupItem
@@ -130,14 +129,7 @@ export function SourceFieldIndex({
                 value={value}
                 aria-label={text}
                 aria-describedby={`${prefix}-count-${value}`}
-                className={cn(
-                  choiceItemClass,
-                  'flex-wrap gap-x-2 text-start',
-                  // On phones the four choices share a two-by-two outline.
-                  'max-sm:odd:border-l! max-sm:nth-[n+3]:border-t-0 max-sm:rounded-none!',
-                  'max-sm:first:rounded-tl-2xl! max-sm:nth-2:rounded-tr-2xl!',
-                  'max-sm:nth-3:rounded-bl-2xl! max-sm:last:rounded-br-2xl!',
-                )}
+                className={`${choiceGridItemClass} flex-wrap gap-x-2 text-start`}
               >
                 {text}
                 <span id={`${prefix}-count-${value}`} className="tabular-nums">

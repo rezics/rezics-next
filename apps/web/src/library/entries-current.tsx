@@ -3,7 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
+import { choiceGroupClass, choiceItemClass, choiceMobileEndClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -144,7 +144,10 @@ export function DisplayControls({
         {m.library_shelf_restore_defaults()}
       </a>
       {compact ? (
-        <a className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })} href={`/${locale}/settings#display`}>
+        <a
+          className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })}
+          href={`/${locale}/settings#display`}
+        >
           {m.settings_shelf_heading()}
         </a>
       ) : null}
@@ -193,7 +196,10 @@ export function DisplayControls({
           </nav>
         ) : null}
         {state && !compact ? (
-          <a className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })} href={shelfHref(locale, clearStateView)}>
+          <a
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+            href={shelfHref(locale, clearStateView)}
+          >
             {m.library_clear_state()}
           </a>
         ) : null}
@@ -224,7 +230,7 @@ export function DisplayControls({
               className={cn(
                 choiceItemClass,
                 layout === 'table' && 'max-sm:hidden',
-                layout === 'list' && 'max-sm:rounded-r-3xl!',
+                layout === 'list' && choiceMobileEndClass,
               )}
             >
               {compact ? <Icon aria-hidden="true" /> : null}
@@ -267,7 +273,10 @@ export function DisplayControls({
         </ToggleGroup>
       ) : null}
       {state && !compact ? (
-        <a className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })} href={shelfHref(locale, clearStateView)}>
+        <a
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+          href={shelfHref(locale, clearStateView)}
+        >
           {m.library_clear_state()}
         </a>
       ) : null}

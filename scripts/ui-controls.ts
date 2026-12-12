@@ -46,10 +46,12 @@ export function controlFindings(file: string, source: string): Finding[] {
     if (statement.type === 'ImportDeclaration' && statement.importKind !== 'type') {
       const path = statement.source.value;
       const entry = path.startsWith('.') ? join(dirname(file), path) : path;
-      const shared = /^(?:@rezics\/ui|packages\/ui\/src)\/shadcn\/(?:button|input|select|toggle|toggle-group)(?:\.tsx?)?$/;
+      const shared =
+        /^(?:@rezics\/ui|packages\/ui\/src)\/shadcn\/(?:button|input|select|toggle|toggle-group)(?:\.tsx?)?$/;
       if (!shared.test(entry)) continue;
       for (const spec of statement.specifiers) {
-        if (spec.type !== 'ImportSpecifier' || spec.importKind === 'type' || spec.imported.type !== 'Identifier') continue;
+        if (spec.type !== 'ImportSpecifier' || spec.importKind === 'type' || spec.imported.type !== 'Identifier')
+          continue;
         if (controls.has(spec.imported.name)) imports.set(spec.local.name, spec.imported.name);
       }
     }
@@ -175,7 +177,7 @@ function review(root: string, base: string | undefined) {
   const files = new Map<string, string | undefined>();
   if (base) {
     const changes = gitList(root, ['diff', '--name-status', '-z', '-M', '--diff-filter=AMR', base, ...paths]);
-    for (let i = 0; i < changes.length; ) {
+    for (let i = 0; i < changes.length;) {
       const status = changes[i++]!;
       const previous = changes[i++]!;
       const file = status.startsWith('R') ? changes[i++]! : previous;

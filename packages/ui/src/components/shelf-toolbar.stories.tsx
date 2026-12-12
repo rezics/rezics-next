@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, within } from 'storybook/test';
 import { settled, withSurface } from '../stories/support.tsx';
 import { ShelfToolbar } from './shelf-toolbar.tsx';
-import { Button } from '../shadcn/button.tsx';
+import { Toggle } from '../shadcn/toggle.tsx';
+import { choiceToggleClass } from '../patterns/choice-controls.tsx';
 
 type ToolbarProps = ComponentProps<typeof ShelfToolbar>;
 
@@ -48,20 +49,18 @@ function ToolbarExample(args: ToolbarProps) {
         args.onSortChange(sort, direction);
       }}
       filters={
-        <Button
+        <Toggle
           variant="outline"
-          className="ui-control"
-          aria-pressed={active.some((filter) => filter.key === reading.key)}
-          onClick={() =>
+          className={choiceToggleClass}
+          pressed={active.some((filter) => filter.key === reading.key)}
+          onPressedChange={(pressed) =>
             setActive((current) =>
-              current.some((filter) => filter.key === reading.key)
-                ? current.filter((filter) => filter.key !== reading.key)
-                : [...current, reading],
+              pressed ? [...current, reading] : current.filter((filter) => filter.key !== reading.key),
             )
           }
         >
           {reading.label}
-        </Button>
+        </Toggle>
       }
       active={active}
       onRemoveFilter={(key) => {
@@ -133,7 +132,13 @@ export const LongLabels: Story = {
     labels: { ...labels, view: 'Sort, filter and change the shelf layout', select: 'Select multiple shelf entries' },
     active: [{ key: 'series', label: 'TheUnabridgedChroniclesOfTheCityBeyondTheNorthernMountains' }],
   },
-  decorators: [(Story) => <div className="max-w-72"><Story /></div>],
+  decorators: [
+    (Story) => (
+      <div className="max-w-72">
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 export const MenuOpen: Story = {

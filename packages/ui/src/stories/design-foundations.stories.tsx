@@ -102,32 +102,16 @@ function ReaderPanel() {
           <AvatarFallback>ML</AvatarFallback>
         </Avatar>
       </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        aria-label="Reader menu"
-        className="w-60 max-w-[var(--available-width)] gap-0 rounded-2xl p-1"
-      >
-        <a
-          className="ui-menu-row flex items-center gap-2 px-3 text-sm [&_svg]:size-4"
-          href="#forms"
-          onClick={() => setOpen(false)}
-        >
+      <PopoverContent align="end" aria-label="Reader menu" className="w-60 max-w-[var(--available-width)] gap-0 p-1">
+        <a className="ui-menu-row" href="#forms" onClick={() => setOpen(false)}>
           <PlusIcon aria-hidden="true" />
           Create a shelf
         </a>
-        <a
-          className="ui-menu-row flex items-center gap-2 px-3 text-sm [&_svg]:size-4"
-          href="#rows"
-          onClick={() => setOpen(false)}
-        >
+        <a className="ui-menu-row" href="#rows" onClick={() => setOpen(false)}>
           <LibraryIcon aria-hidden="true" />
           Reading progress
         </a>
-        <a
-          className="ui-menu-row flex items-center gap-2 px-3 text-sm [&_svg]:size-4"
-          href="#tokens"
-          onClick={() => setOpen(false)}
-        >
+        <a className="ui-menu-row" href="#tokens" onClick={() => setOpen(false)}>
           <TypeIcon aria-hidden="true" />
           Typography and color
         </a>
@@ -155,7 +139,7 @@ function InboxExample() {
   return (
     <Chapter index={0}>
       <div className="flex min-h-16 flex-wrap items-center gap-2 border-b py-2">
-        <InputGroup className="ui-touch-target basis-full sm:me-auto sm:max-w-md sm:flex-1">
+        <InputGroup className="basis-full sm:me-auto sm:max-w-md sm:flex-1">
           <InputGroupInput
             type="search"
             aria-label="Search Inbox"
@@ -196,10 +180,10 @@ function InboxExample() {
                 if (next === 'all' || next === 'unread') setRead(next);
               }}
             >
-              <ToggleGroupItem value="all" className={choiceItemClass}>
+              <ToggleGroupItem value="all" className={`${choiceItemClass} min-w-15`}>
                 All
               </ToggleGroupItem>
-              <ToggleGroupItem value="unread" className={choiceItemClass}>
+              <ToggleGroupItem value="unread" className={`${choiceItemClass} min-w-20`}>
                 Unread
               </ToggleGroupItem>
             </ToggleGroup>
@@ -337,7 +321,6 @@ function ShelfForm() {
               <FieldLabel htmlFor="shelf-name">Shelf name</FieldLabel>
               <Input
                 id="shelf-name"
-                className="ui-touch-target"
                 value={name}
                 required
                 aria-invalid={invalid}

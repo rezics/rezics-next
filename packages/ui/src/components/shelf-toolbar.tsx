@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useIsMobile } from '../hooks/use-mobile.ts';
+import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '../patterns/choice-controls.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
@@ -12,9 +13,10 @@ import { LayoutSelect } from './layout-select.tsx';
 type Option = { value: string; label: string };
 type Layout = 'grid' | 'list' | 'table';
 type Density = 'small' | 'medium' | 'large';
-const sortTriggerClassName = 'ui-control w-full py-1 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none';
+const sortTriggerClassName =
+  'ui-control w-full py-1 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none';
 const sortOptionClassName =
-  'ui-touch-target [&>span:first-child]:wrap-anywhere [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal';
+  '[&>span:first-child]:wrap-anywhere [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal';
 
 /** A navigable status strip; shadcn has no link-based shelf navigation. */
 export function ShelfTabs({
@@ -86,10 +88,10 @@ export function ShelfTypeChips({
         if (values[0]) onValueChange(values[0]);
       }}
       variant="outline"
-      className="max-w-full overflow-x-auto"
+      className="max-w-full items-stretch overflow-x-auto p-1"
     >
       {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value} className="ui-control self-stretch">
+        <ToggleGroupItem key={option.value} value={option.value} className={choiceToggleClass}>
           {option.label}
         </ToggleGroupItem>
       ))}
@@ -240,11 +242,7 @@ export function ShelfToolbar(p: Props) {
         ))}
       </div>
       {p.active.length > 0 && (
-        <Button
-          variant="outline"
-          className="ui-control text-left"
-          onClick={p.onClearFilters}
-        >
+        <Button variant="outline" className="ui-control text-left" onClick={p.onClearFilters}>
           {l.clearFilters}
         </Button>
       )}
@@ -267,10 +265,11 @@ export function ShelfToolbar(p: Props) {
           if (v[0]) p.onDensityChange(v[0] as Density);
         }}
         variant="outline"
-        className="max-w-full items-stretch"
+        spacing={0}
+        className={choiceGroupClass}
       >
         {(['small', 'medium', 'large'] as const).map((v) => (
-          <ToggleGroupItem key={v} value={v} className="ui-control shrink">
+          <ToggleGroupItem key={v} value={v} className={choiceItemClass}>
             {l[v]}
           </ToggleGroupItem>
         ))}
@@ -348,11 +347,7 @@ export function ShelfToolbar(p: Props) {
             content={display}
           />
         </div>
-        <Button
-          variant="outline"
-          className="ui-control text-left"
-          onClick={p.onSelect}
-        >
+        <Button variant="outline" className="ui-control text-left" onClick={p.onSelect}>
           {l.select}
         </Button>
         <span className="hidden text-sm text-muted-foreground sm:inline">
@@ -373,12 +368,7 @@ export function ShelfToolbar(p: Props) {
               {f.label} ×
             </Button>
           ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm text-left"
-            onClick={p.onClearFilters}
-          >
+          <Button variant="ghost" size="sm" className="ui-control-sm text-left" onClick={p.onClearFilters}>
             {l.clearFilters}
           </Button>
         </div>

@@ -8,8 +8,6 @@ import { Separator } from '../shadcn/separator.tsx';
 import { EntryLabel, entryLinkProps } from './menu-entry-label.tsx';
 import type { MenuEntry } from './menu.tsx';
 
-const sheetEntryClassName = 'min-w-0 whitespace-normal text-start h-auto min-h-11 w-full justify-start gap-2.5 rounded-xl py-2';
-
 export function MenuBottomSheet({
   open,
   onOpenChange,
@@ -98,7 +96,7 @@ export function MenuBottomSheet({
                   <Button
                     key={index}
                     variant="ghost"
-                    className={sheetEntryClassName}
+                    className="ui-menu-row min-h-11"
                     onClick={() => {
                       openSubmenu(entry);
                     }}
@@ -112,7 +110,7 @@ export function MenuBottomSheet({
                   <Button
                     key={index}
                     variant="ghost"
-                    className={`${sheetEntryClassName} aria-disabled:pointer-events-none aria-disabled:opacity-50`}
+                    className="ui-menu-row min-h-11 aria-disabled:pointer-events-none"
                     nativeButton={false}
                     disabled={entry.disabled}
                     render={
@@ -130,7 +128,8 @@ export function MenuBottomSheet({
                 <Button
                   key={index}
                   variant={entry.type === 'destructive' ? 'destructive' : 'ghost'}
-                  className={sheetEntryClassName}
+                  data-variant={entry.type}
+                  className="ui-menu-row min-h-11"
                   disabled={entry.disabled}
                   aria-current={entry.current ? 'page' : undefined}
                   onClick={() => select(entry)}

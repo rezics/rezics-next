@@ -9,7 +9,9 @@ import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';`;
 
 test('review targets imported controls and composed link classes, including conditional styles', () => {
-  const findings = controlFindings(file, `${imports}
+  const findings = controlFindings(
+    file,
+    `${imports}
     const compact = 'md:h-7!';
     const view = <>
       <Action className={cn('w-full', dense && compact)} />
@@ -20,7 +22,8 @@ test('review targets imported controls and composed link classes, including cond
       <ToggleGroup className="rounded-none">
         <ToggleGroupItem className="data-[state=on]:bg-primary" />
       </ToggleGroup>
-    </>;`);
+    </>;`,
+  );
   expect(findings.map(({ control, token }) => [control, token])).toEqual([
     ['Button', 'md:h-7!'],
     ['buttonVariants', 'rounded-md'],

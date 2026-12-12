@@ -86,6 +86,10 @@ installed ToggleGroup (`variant="outline"`, `spacing={0}`, `choiceGroupClass`) a
 Use `choiceToggleClass` on an independent outline Toggle. For a required choice, pass the applied value as a
 one-element array and ignore an empty change. Use tabs for peer panels and links for destinations.
 
+When four choices need two rows on a phone, use `choiceGridGroupClass` and `choiceGridItemClass` together.
+When the final choice is hidden below `sm`, add `choiceMobileEndClass` to the last visible item. Keep longer
+sets of independently framed chips in a scrollable row with room for keyboard focus.
+
 In Inbox, All and Unread choose the scope. Mention can combine with either. Keep the previous applied selection
 while a replacement is pending. Reuse the same connected choices on directories and Library controls.
 Use [the control lint](../../scripts/README.md#ui-control-lint) to find new page-level overrides. Put repeatable

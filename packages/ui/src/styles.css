@@ -577,11 +577,15 @@
     }
 
     &:focus-visible {
-      @apply bg-accent text-accent-foreground outline-solid outline-2 -outline-offset-2 outline-ring;
+      @apply outline-solid outline-2 -outline-offset-2 outline-ring;
+    }
+
+    &:focus-visible:not([data-variant='destructive']) {
+      @apply bg-accent text-accent-foreground;
     }
 
     @media (hover: hover) {
-      &:hover:not(:disabled, [aria-disabled='true'], [data-disabled]) {
+      &:hover:not(:disabled, [aria-disabled='true'], [data-disabled], [data-variant='destructive']) {
         @apply bg-accent text-accent-foreground;
       }
     }
