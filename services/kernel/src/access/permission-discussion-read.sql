@@ -1,14 +1,15 @@
 -- One ordinary non-delegated Post or Thread check with complete empty group evidence.
 -- Keep assignment and role initialization dependencies even with no corresponding operand.
 WITH input AS MATERIALIZED (
-  SELECT :route::integer AS route, (:resource_ids::uuid[])[1] AS id, :action::text AS action,
+  SELECT :route::integer AS route, target.ids[1] AS id, :action::text AS action,
          :actor_id::uuid AS actor_id, :at::timestamptz AS at, :grant_roles::text[] AS grant_roles,
          :floor::boolean AS floor, :policy_core::boolean AS policy_core,
          :authenticated_benefit_kind::nullable(text) AS benefit,
          NULLIF(:authenticated_resource_id::nullable(text), '')::uuid AS benefit_id,
          :authenticated_buyer_ids::uuid[] AS buyers,
          clock_timestamp() < :deadline::timestamptz AS live
-  WHERE cardinality(:resource_ids::uuid[]) = 1
+  FROM (SELECT :resource_ids::uuid[] AS ids) target
+  WHERE cardinality(target.ids) = 1
 ), keys AS MATERIALIZED (
   SELECT 'identity'::text AS kind, actor_id AS id FROM input
   UNION ALL
