@@ -1,17 +1,15 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { SubjectFrame } from '../../features/pages/subject-frame';
+import { RelationSubject } from '../../features/catalogue/relation-visit';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
-import { SubjectLink, viewTabLabels } from '../../features/pages/route-support';
 import { loadSubjectPage } from '../../features/pages/subject-page-load';
-import { subjectTabs } from '../../features/pages/views';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { RelationEditorSession } from '../../features/catalogue/relation-editor-session';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../../subject/candidates';
 import { validRelationSlot, type RelationSlot } from '../../subject/relation-candidates';
-import { canonicalRedirect, subjectUrlForView } from '../../subject/subject-href';
+import { canonicalRedirect, subjectUrlForView, subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, subjectRouteSearchLimit } from '../../features/pages/subject-visit-navigation';
 import {
   parseRelationPublicVisit,
@@ -150,7 +148,7 @@ function RelationEditRoute() {
   const { creditHandoff, relatedWorkHandoff, via } = search;
   if (data.kind === 'invalid')
     return (
-      <article className="mx-auto w-full max-w-4xl space-y-8">
+      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
         <p role="alert">{m.relation_public_invalid()}</p>
       </article>
     );
@@ -158,7 +156,7 @@ function RelationEditRoute() {
     const { origin } = data.visit;
     const general = !origin.realm && origin.context !== candidateContext;
     return (
-      <article className="mx-auto w-full max-w-4xl space-y-8">
+      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
         <p role="alert">{m.relation_public_unsupported()}</p>
         <a className="text-primary underline underline-offset-4" href={origin.returnHref}>
           {general ? m.relation_public_general_return() : m.relation_public_return()}
@@ -195,30 +193,33 @@ function RelationEditRoute() {
     JSON.stringify(initialSlot ?? null),
   ].join(':');
   return (
-    <article className="mx-auto w-full max-w-4xl space-y-8">
-      {publicReturn ? (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <a className="text-primary underline underline-offset-4" href={publicReturn}>
-            {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
-          </a>
-          {visit.kind === 'fresh' ? <p>{m.relation_public_fresh_notice()}</p> : null}
-        </div>
-      ) : via ? (
-        <p>
-          <a className="text-primary underline underline-offset-4" href={via}>
-            {m.recording_reader_return({}, { locale: getLocale() as never })}
-          </a>
-        </p>
-      ) : null}
-      <SubjectFrame
-        frame={frame}
-        locale={getLocale()}
-        link={SubjectLink}
-        unlabelled={m.subject_value_unlabelled()}
-        tabs={subjectTabs(page)}
-        tabLabels={viewTabLabels()}
-        view="overview"
-      />
+    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 border-b py-1">
+        {publicReturn ? (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <a className="text-primary underline underline-offset-4" href={publicReturn}>
+              {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
+            </a>
+            {visit.kind === 'fresh' ? <p>{m.relation_public_fresh_notice()}</p> : null}
+          </div>
+        ) : via ? (
+          <p>
+            <a className="text-primary underline underline-offset-4" href={via}>
+              {m.recording_reader_return()}
+            </a>
+          </p>
+        ) : null}
+        <RelationSubject
+          title={frame.title.text}
+          lang={frame.title.lang}
+          href={subjectViewHref(
+            { id: frame.id, label: frame.title.text },
+            getLocale(),
+            'overview',
+            data.realm ? new URLSearchParams({ realm: data.realm }).toString() : '',
+          )}
+        />
+      </div>
       {supported ? (
         <RelationEditorSession
           key={editorKey}

@@ -1,10 +1,17 @@
+import { useMemo } from 'react';
+import { RelationEvidenceWindow } from '../features/pages/relation-evidence-pane';
+import { readRelationEvidence, relationEvidenceHref } from '../features/pages/relation-evidence';
+import { relationActor, relationFixture, relationProperty, relationRole } from '../kernel/fake/catalogue-relations';
+import { AppShell } from '../shell/shell';
+import { getLocale } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { pageContext, type SubjectPageData } from '../features/pages/subject';
 import { continuationSubject } from '../kernel/fake/view-continuation';
 import subjectRecording from '../kernel/recorded/subject.json';
-import { PageStory, pageReady } from './page';
+import { PageStory, PatternStory, pageReady } from './page';
 import { subjectViewHref } from '../subject/subject-href';
 
 const meta = {
@@ -61,7 +68,14 @@ function continuationFixture() {
       const last = supplied.continuation?.cursor === 'accessible-end';
       const row = (added: boolean) => ({
         subject: `0192f3a0-6c1e-7b2a-9d4e-${node === 'side-stories' ? '111' : '222'}00000000${added ? '2' : '1'}`,
-        label: `${node === 'side-stories' ? 'Side story' : 'Adaptation'} ${added ? 'added' : 'first'}`,
+        label:
+          node === 'side-stories'
+            ? added
+              ? 'Letters from the lighthouse'
+              : 'Winter crossing'
+            : added
+              ? 'Harbor lights · Radio drama'
+              : 'Harbor lights · Film',
         type: 'schema:Book',
         property: read.property,
       });
@@ -104,7 +118,7 @@ async function continueSideStories(context: { canvasElement: HTMLElement }, exha
   const stream = more.closest<HTMLElement>('[data-node="side-stories"]')!;
   more.focus();
   await userEvent.keyboard('{Enter}');
-  await within(stream).findByRole('link', { name: 'Side story added' });
+  await within(stream).findByRole('link', { name: 'Letters from the lighthouse' });
   await waitFor(() => expect(more).toHaveAttribute('aria-disabled', 'false'));
   await expect(more).toHaveFocus();
   if (exhausted) {
@@ -128,4 +142,55 @@ export const Exhausted: Story = {
   name: 'Exhausted',
   play: (context) => continueSideStories(context, true),
   render: ContinuationPage,
+};
+
+function CreditEvidence({ denied = false }: { denied?: boolean }) {
+  const locale = getLocale();
+  const fixture = useMemo(() => relationFixture('ready', locale), [locale]);
+  const address = { subject: fixture.id, property: relationProperty, target: relationActor, key: relationRole };
+  const close = subjectViewHref(
+    { id: fixture.id, label: fixture.publicRead.subject.labels.en ?? '' },
+    locale,
+    'relations',
+    'node=cast',
+  );
+  return (
+    <PatternStory path={relationEvidenceHref(close, address) ?? close}>
+      <AppShell>
+        <RelationEvidenceWindow
+          address={address}
+          locale={locale}
+          close={close}
+          isCurrent={() => true}
+          read={async (slot, signal) =>
+            denied ? { kind: 'denied' } : readRelationEvidence(fixture.client, slot, undefined, signal)
+          }
+        />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
+export const CitedCredit: Story = {
+  render: () => <CreditEvidence />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: 'https://example.org/credits' })).toHaveAttribute(
+      'href',
+      'https://example.org/credits',
+    );
+    const close = canvas.getByRole('link', { name: m.relation_evidence_close() });
+    await expect(close).toHaveAttribute('href', expect.stringContaining('node=cast'));
+    await expect(close.getAttribute('href')).not.toContain('evidence');
+  },
+};
+
+export const EvidenceWithdrawn: Story = {
+  render: () => <CreditEvidence denied />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.sources_denied());
+    await expect(canvas.queryByRole('link', { name: 'https://example.org/credits' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.sources_retry() })).toBeNull();
+  },
 };

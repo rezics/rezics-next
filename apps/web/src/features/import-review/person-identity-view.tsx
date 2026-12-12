@@ -74,11 +74,14 @@ export function ProviderPersonReview({
     }
   }
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6 sm:px-6" aria-labelledby={`${id}-title`}>
+    <section
+      className="w-full min-w-0 space-y-4 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal"
+      aria-labelledby={`${id}-title`}
+    >
       <h2 id={`${id}-title`} className="text-xl font-semibold">
         {m.person_review_title({}, o)}
       </h2>
-      <p>{m.person_review_help({}, o)}</p>
+      <p className="max-w-prose text-sm text-muted-foreground">{m.person_review_help({}, o)}</p>
       <form
         onSubmit={async (event) => {
           event.preventDefault();
@@ -111,10 +114,10 @@ export function ProviderPersonReview({
           }
         }}
       >
-        <fieldset disabled={locked} className="space-y-4" onChange={changed}>
+        <fieldset disabled={locked} className="min-w-0 space-y-4" onChange={changed}>
           <div className="grid gap-6 md:grid-cols-2">
             {(['bangumi', 'vndb'] as const).map((source) => (
-              <fieldset key={source} className="min-w-0 space-y-2">
+              <fieldset key={source} className="min-w-0 space-y-3">
                 <legend className="font-semibold">
                   {source === 'bangumi' ? 'Bangumi · wdt:P6298' : 'VNDB · wdt:P3180'}
                 </legend>
@@ -141,22 +144,26 @@ export function ProviderPersonReview({
                     </SharedSelect.SelectContent>
                   </SharedSelect.Select>
                 </Field>
-                <label htmlFor={`${id}-${source}-subject`}>{m.person_review_original({}, o)}</label>
-                <Input
-                  id={`${id}-${source}-subject`}
-                  name={`${source}-subject`}
-                  required
-                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
-                />
-                <label htmlFor={`${id}-${source}-key`}>{m.person_review_source_key({}, o)}</label>
-                <Input
-                  id={`${id}-${source}-key`}
-                  name={`${source}-key`}
-                  required
-                  maxLength={255}
-                  pattern={source === 'bangumi' ? 'person:[1-9][0-9]*' : 's[1-9][0-9]*'}
-                  placeholder={source === 'bangumi' ? 'person:1916' : 's224'}
-                />
+                <Field>
+                  <FieldLabel htmlFor={`${id}-${source}-subject`}>{m.person_review_original({}, o)}</FieldLabel>
+                  <Input
+                    id={`${id}-${source}-subject`}
+                    name={`${source}-subject`}
+                    required
+                    pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`${id}-${source}-key`}>{m.person_review_source_key({}, o)}</FieldLabel>
+                  <Input
+                    id={`${id}-${source}-key`}
+                    name={`${source}-key`}
+                    required
+                    maxLength={255}
+                    pattern={source === 'bangumi' ? 'person:[1-9][0-9]*' : 's[1-9][0-9]*'}
+                    placeholder={source === 'bangumi' ? 'person:1916' : 's224'}
+                  />
+                </Field>
               </fieldset>
             ))}
           </div>
@@ -188,7 +195,7 @@ export function ProviderPersonReview({
                     <p>
                       {original.source} · {original.externalId}
                     </p>
-                    <p className="text-xs">{original.subject}</p>
+                    <p className="select-all font-mono text-xs text-muted-foreground">{original.subject}</p>
                     {['schema:name', original.source.startsWith('bangumi') ? 'wdt:P6298' : 'wdt:P3180'].flatMap(
                       (property) =>
                         (read.subject.statements[property] ?? []).map((statement) => (

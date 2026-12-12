@@ -15,6 +15,8 @@ export function followingTargetKind(follow: MineFollow): string {
 }
 
 export function followingKind(follow: MineFollow): string {
+  if (follow.target?.accountKind === 'actor') return m.home_card_kind_account();
+  if (follow.target?.accountKind === 'organization') return m.home_card_organization();
   return follow.targetType === 'subject'
     ? (follow.target?.typeLabel ?? m.library_following_subjects())
     : followingTargetKind(follow);
@@ -33,9 +35,12 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
     ? page.follows
         .filter((follow) => follow.state === 'following')
         .map((follow) => {
-          const title = follow.target
-            ? displayLibraryTitle(follow.target.label, locale)
-            : { text: m.library_subject_unavailable(), lang: undefined };
+          const { target } = follow;
+          const title = !target
+            ? { text: m.library_subject_unavailable(), lang: undefined }
+            : target.accountKind && typeof target.label === 'string' && !target.label.trim()
+              ? { text: m.discovery_unnamed_account(), lang: undefined }
+              : displayLibraryTitle(target.label, locale);
           return {
             follow,
             title,

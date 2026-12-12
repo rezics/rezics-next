@@ -2,6 +2,17 @@ import { bundledPluginManifests, type BundledPluginId } from '@rezics/launcher-c
 import type { DesktopApi, DesktopRpc } from './desktop';
 
 export const hostDesktopCommands = [
+  'listWorkbenchExtensions',
+  'chooseWorkbenchExtension',
+  'previewGitHubExtension',
+  'installWorkbenchExtension',
+  'editWorkbenchExtension',
+  'workbenchContext',
+  'runWorkbenchCommand',
+  'readWorkbenchMods',
+  'previewWorkbenchMods',
+  'chooseWorkbenchMod',
+  'applyWorkbenchMods',
   'listInstances',
   'listArchivedInstances',
   'setLocalGameArchived',

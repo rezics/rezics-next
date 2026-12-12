@@ -152,6 +152,23 @@ export const AnswerReturnInteraction: Story = {
     ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
     await expect(jump).toHaveFocus();
+
+    const activity = canvas.getByRole('link', {
+      name: m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
+    });
+    activity.focus();
+    await userEvent.keyboard('{Enter}');
+    const first = canvasElement.querySelector<HTMLElement>(`#post-${questionReplies[0]!.id}`)!;
+    await waitFor(() => expect(first).toHaveFocus());
+    const back = canvas.getByRole('navigation', { name: m.thread_branch_return_navigation() });
+    const controls = first
+      .closest('[data-conversation-row]')!
+      .querySelector('[data-slot="conversation-row-controls"]')!;
+    await waitFor(() =>
+      expect(controls.getBoundingClientRect().top).toBeGreaterThanOrEqual(back.getBoundingClientRect().bottom),
+    );
+    await userEvent.click(within(back).getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
+    await expect(activity).toHaveFocus();
   },
 };
 

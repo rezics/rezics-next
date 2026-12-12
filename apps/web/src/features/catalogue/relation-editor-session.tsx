@@ -1,3 +1,4 @@
+import { RelationSignIn } from './relation-visit';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import type { RelationSlot } from '../../subject/relation-candidates';
 import { editorRequest } from './editor-request';
@@ -89,7 +90,12 @@ function RelationEditorSessionLive({
     (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
     [locale],
   );
-  if (state !== 'signed-in') return <p>{state === 'signed-out' ? m.relation_sign_in() : m.candidate_loading()}</p>;
+  if (state !== 'signed-in')
+    return state === 'signed-out' ? (
+      <RelationSignIn title={m.relation_title()} message={m.relation_sign_in()} />
+    ) : (
+      <p role="status">{m.candidate_loading()}</p>
+    );
   return (
     <RelationEditor
       id={id}

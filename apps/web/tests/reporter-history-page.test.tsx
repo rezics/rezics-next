@@ -338,6 +338,9 @@ test('localized page states distinguish preparation, completion, denial, continu
       expect(markup.split(m.moderation_actioned())).toHaveLength(2);
       expect(markup).toContain('A recognizable public title');
       expect(markup).toContain('native_reason_retained');
+      expect(markup.split('id="reporter-history-actions"')).toHaveLength(2);
+      expect(markup).not.toContain('Private submission evidence');
+      expect(markup).toContain('UTC');
       expect(markup).toContain(m.reporter_history_item_unavailable());
       expect(markup).not.toContain(withheldTarget);
       expect(markup).not.toContain('Never disclose this label');

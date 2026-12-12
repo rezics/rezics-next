@@ -16,7 +16,7 @@ export function insightsHref(year: number, locale: string) {
   return `/${locale}/library/insights?year=${year}`;
 }
 
-/** Diary owns the address. Only the native action's supplied operands are forwarded. */
+/** Diary owns the address. Keep navigation context separate from the native action's query. */
 export function insightsDiaryHref(action: ReadingInsightsOverview['actions']['diary'], locale: string) {
-  return `/${locale}${diaryReturnContext(action.query)}`;
+  return `/${locale}${diaryReturnContext({ ...action.query, returnTo: insightsHref(action.query.year, locale) })}`;
 }
