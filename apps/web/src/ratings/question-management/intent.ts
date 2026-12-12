@@ -82,11 +82,15 @@ export function validQuestionManagementBody(
   return action === 'create' ? validDefinition(body) : action === 'caption' ? validCaption(body) : validLifecycle(body);
 }
 
+export function questionLifecycleHref(questionId: string, action: 'retire' | 'restore') {
+  return `/v1/rating-questions/${questionId}:${action}`;
+}
+
 function hrefFor(action: QuestionManagementAction, realmId: string, questionId: string | null) {
   if (action === 'create') return `/v1/realms/${realmId}/rating-questions`;
   if (questionId === null) return null;
   if (action === 'caption') return `/v1/rating-questions/${questionId}/label`;
-  return `/v1/rating-questions/${questionId}/$${action}`;
+  return questionLifecycleHref(questionId, action);
 }
 
 export function parseQuestionManagementIntent(value: unknown): QuestionManagementIntent {

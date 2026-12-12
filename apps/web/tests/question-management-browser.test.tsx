@@ -64,7 +64,7 @@ const page: QuestionManagementPageData = {
       caption: { method: 'PUT', href: `/v1/rating-questions/${retiredId}/label`, expectedLabelRevision: 2 },
       lifecycle: {
         method: 'POST',
-        href: `/v1/rating-questions/${retiredId}/$restore`,
+        href: `/v1/rating-questions/${retiredId}:restore`,
         expectedLifecycleRevision: 2,
       },
     },

@@ -104,6 +104,17 @@ async function inspect(reader: Reader, realmId: string, questionId: string) {
     'Unexpected viewer, Realm or selected definition',
   );
   const { question, actions } = page.selected;
+  const target = `/v1/rating-questions/${questionId}`;
+  check(page.selected.readback === target && page.selected.history === `${target}/labels`, 'Wrong inspection links');
+  if (actions.lifecycle) {
+    const action = question.lifecycle.state === 'active' ? 'retire' : 'restore';
+    check(
+      actions.lifecycle.method === 'POST' &&
+        actions.lifecycle.href === `${target}:${action}` &&
+        actions.lifecycle.expectedLifecycleRevision === question.lifecycle.revision,
+      'Lifecycle command does not match the inspected question',
+    );
+  }
   const active = page.directory.ratingQuestions.find((item) => item.id === questionId);
   check(
     isDeepStrictEqual(active, question.lifecycle.state === 'active' ? question : undefined),
@@ -234,7 +245,7 @@ async function manage(page: Page, manager: Reader, realmId: string) {
     check(
       isDeepStrictEqual(current, { ...question, label: caption, labelRevision: 2 }) &&
         actions.caption?.expectedLabelRevision === 2 &&
-        actions.lifecycle?.expectedLifecycleRevision === question.lifecycle.revision,
+        actions.lifecycle,
       'Caption changed the definition or lifecycle',
     );
   });
@@ -256,11 +267,7 @@ async function manage(page: Page, manager: Reader, realmId: string) {
   if (retired) {
     await step('manager: retired question stays inspectable outside the directory', async () => {
       const { question, actions } = await inspect(manager, realmId, questionId);
-      check(
-        isDeepStrictEqual(question.lifecycle, retired) &&
-          actions.lifecycle?.expectedLifecycleRevision === retired.revision,
-        'Retired definition or restore revision is inconsistent',
-      );
+      check(isDeepStrictEqual(question.lifecycle, retired) && actions.lifecycle, 'Missing exact restore advice');
     });
     await step('manager: restore through the native command', () => transition('$restore', retired.revision));
   }

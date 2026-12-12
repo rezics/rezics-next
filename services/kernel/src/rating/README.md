@@ -385,8 +385,8 @@ unchanged. Global questions and questions belonging to another Realm return `404
 Selected `question` keeps definition `revision`, `labelRevision` and `lifecycle.revision` distinct. `readback` and
 `history` point to the existing exact question and caption methods; history is never a substitute definition.
 `actions.create` is either the existing POST method/href or null. Selected `actions.caption` carries only the
-existing PUT href and `expectedLabelRevision`; `actions.lifecycle` carries the existing retire/restore POST href
-and `expectedLifecycleRevision`. Exhausted revision heads offer no corresponding action. Advice comes from
+existing PUT href and `expectedLabelRevision`. Selected `actions.lifecycle` carries the public `:retire` or
+`:restore` POST href and `expectedLifecycleRevision`. Exhausted heads offer no corresponding action. Advice comes from
 current native Access for `realm:manage`; ordinary membership, readability and creator identity grant none of
 these commands. Unavailable advice fails the entire page rather than looking like denial or an empty directory.
 
@@ -535,7 +535,7 @@ question is active at lifecycle revision 1. Captions remain on their separate re
 restoration never edit the canonical creation label, measurement revision, meaning, grain, scale or caption.
 Global and standard questions have no lifecycle command.
 
-`POST /v1/rating-questions/{questionId}/$retire` and `POST /v1/rating-questions/{questionId}/$restore` accept
+`POST /v1/rating-questions/{questionId}:retire` and `POST /v1/rating-questions/{questionId}:restore` accept
 `{ expectedLifecycleRevision }` and `Idempotency-Key`. Both require current native `realm:manage` on the question's
 actual Realm before receipt lookup on every attempt. Standard, unknown and concealed questions do not acquire a
 synthetic manager. A revision or state conflict returns `409` without changing state or emitting an event. An exact

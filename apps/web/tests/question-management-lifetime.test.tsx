@@ -106,7 +106,7 @@ observedPage = {
     history: `/v1/rating-questions/${questionId}/labels`,
     actions: {
       caption: { method: 'PUT', href: labelHref, expectedLabelRevision: 1 },
-      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}/$retire`, expectedLifecycleRevision: 1 },
+      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}:retire`, expectedLifecycleRevision: 1 },
     },
   },
 };

@@ -12,7 +12,7 @@ import {
 } from '@rezics/client/question-management-schemas';
 import { Value } from 'typebox/value';
 import { requestLanguages } from '../../kernel/languages';
-import { parseQuestionManagementIntent } from './intent';
+import { parseQuestionManagementIntent, questionLifecycleHref } from './intent';
 import type {
   QuestionManagementAddress,
   QuestionManagementCommandResult,
@@ -213,6 +213,17 @@ export async function readQuestionManagementSource(input: {
           page.selected.question.realmId !== input.address.realmId)
     )
       return { state: 'unavailable' };
+    const selected = page.selected;
+    if (selected?.actions.lifecycle) {
+      const { question } = selected;
+      const advice = selected.actions.lifecycle;
+      const action = question.lifecycle.state === 'active' ? 'retire' : 'restore';
+      if (
+        advice.href !== questionLifecycleHref(question.id, action) ||
+        advice.expectedLifecycleRevision !== question.lifecycle.revision
+      )
+        return { state: 'unavailable' };
+    }
     return { state: 'ready', page };
   } catch {
     return { state: 'unavailable' };
