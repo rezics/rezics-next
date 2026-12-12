@@ -2,7 +2,12 @@ import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { InspectionOutlineEntry, InspectionProjection, InspectionSummary } from './writing-inspection';
+import type {
+  InspectionOutlineEntry,
+  InspectionProjection,
+  InspectionSummary,
+  WritingInspection,
+} from './writing-inspection';
 import { writingInspectionLimits } from './writing-inspection';
 
 export function WritingInspectionSize({ summary }: { summary: InspectionSummary }) {
@@ -65,17 +70,27 @@ export function WritingInspectionSize({ summary }: { summary: InspectionSummary 
 
 /** Reader-only rendering: no account resolver, metadata fetch or media capability. */
 export const WritingInspectionPreview = memo(function WritingInspectionPreview({
+  inspection,
   projection,
   prefix,
   context,
   navigation,
 }: {
+  inspection: WritingInspection;
   projection: InspectionProjection;
   prefix: string;
   context?: ReactNode;
   navigation: { current: Map<number, HTMLElement> };
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const origin = useRef<{ reference: HTMLAnchorElement; summaryId: string } | null>(null);
+  const token = inspection.token();
+  const live = (node: HTMLElement) =>
+    node.isConnected &&
+    host.current?.contains(node) &&
+    inspection.snapshot().open &&
+    inspection.snapshot().projection === projection &&
+    inspection.matches(token);
   useLayoutEffect(() => {
     const nodes = new Map<string, HTMLElement>();
     for (const node of host.current?.querySelectorAll<HTMLElement>('[data-block-id]') ?? []) {
@@ -91,6 +106,7 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
       navigation.current.set(entry.ordinal, node);
     }
     return () => {
+      origin.current = null;
       navigation.current.clear();
     };
   }, [projection, prefix, navigation]);
@@ -112,6 +128,32 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
       <div ref={host} className="max-h-[65dvh] min-w-0 overflow-auto rounded-xl bg-muted/40 p-3 sm:p-5">
         <DocumentBody
           document={projection.body}
+          footnoteNavigation={{
+            returnLabel: m.post_references_return(),
+            follow(reference, summary) {
+              if (!live(reference) || !live(summary)) return false;
+              // Several citations may share one note. The reader assigns a distinct
+              // source ID to each occurrence and can remount it on disclosure.
+              origin.current = { reference, summaryId: summary.id };
+              focusPreviewTarget(summary);
+              return true;
+            },
+            returnToReference(summary) {
+              const source = origin.current;
+              if (!source || source.summaryId !== summary.id || !live(summary)) return;
+              origin.current = null;
+              const reference = source.reference.isConnected
+                ? source.reference
+                : source.reference.id
+                  ? summary.ownerDocument.getElementById(source.reference.id)
+                  : null;
+              if (reference && live(reference) && reference.getAttribute('href') === `#${summary.id}`) {
+                focusPreviewTarget(reference);
+              } else {
+                focusPreviewTarget(summary);
+              }
+            },
+          }}
           locale={getLocale()}
           className="mx-0! w-full [overflow-wrap:anywhere]"
           labels={{ imageUnavailable: m.thread_inspection_image_unavailable() }}
@@ -125,7 +167,11 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
 export function navigateInspection(entry: InspectionOutlineEntry, navigation: Map<number, HTMLElement>): boolean {
   const node = navigation.get(entry.ordinal);
   if (!node?.isConnected) return false;
+  focusPreviewTarget(node);
+  return true;
+}
+
+function focusPreviewTarget(node: HTMLElement) {
   node.focus({ preventScroll: true });
   node.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-  return true;
 }

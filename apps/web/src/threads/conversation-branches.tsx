@@ -78,6 +78,7 @@ export function conversationPostElement(list: HTMLOListElement | null, anchorId:
 export function ConversationBranches({
   model,
   findPage,
+  findKey,
   thread,
   scope,
   current,
@@ -94,6 +95,7 @@ export function ConversationBranches({
 }: {
   model: ConversationPageModel;
   findPage?: ConversationFindPage | undefined;
+  findKey?: string | undefined;
   thread: { id: string; title: string | null };
   scope: object;
   current: boolean;
@@ -278,7 +280,7 @@ export function ConversationBranches({
           ) : null}
           {first && findPage ? (
             <ConversationFind
-              key={visit.generation}
+              key={findKey ?? visit.generation}
               model={model}
               page={findPage}
               inputRef={findInput}

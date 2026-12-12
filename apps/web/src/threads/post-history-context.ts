@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import type { PageAuthors } from '../identity/read';
+import { firstIdentityRows, isMentionHandle } from '../kernel/mention-handles';
 import type { RevisionDocumentMedia } from './exact-revision-media';
 import type { ThreadSubject } from './subjects';
 
@@ -13,24 +14,27 @@ export type HistoryComparison = HistoryContext['navigation']['compareToHead'][nu
 
 /** Index native keys once. No current-head, identity, subject or media hydration is performed here. */
 export function projectHistoryContext(page: HistoryContext) {
-  const authors: PageAuthors = page.authors.state === 'current' ? {} : null;
-  for (const author of page.authors.items) {
+  const authors: PageAuthors = page.authors.state === 'current' && page.currentness.authors === 'current' ? {} : null;
+  for (const author of firstIdentityRows(page.authors.items).values()) {
     if (authors && author.state === 'available')
       authors[author.id] = {
         id: author.id,
         state: 'active',
         kind: 'actor',
         displayName: author.displayName,
-        handle: author.handle,
+        handle: isMentionHandle(author.handle) ? author.handle : null,
         avatar: author.avatar,
         automated: false,
         operatorId: null,
       };
   }
   const mentions: Record<string, { handle: string }> = {};
-  if (page.mentions.state === 'current')
-    for (const mention of page.mentions.items)
-      if (mention.state === 'available') mentions[mention.id] = { handle: mention.handle };
+  if (page.mentions.state === 'current' && page.currentness.mentions === 'current') {
+    for (const mention of firstIdentityRows(page.mentions.items).values()) {
+      if (mention.state === 'available' && isMentionHandle(mention.handle))
+        mentions[mention.id] = { handle: mention.handle };
+    }
+  }
   const subjects: ThreadSubject[] = [];
   if (page.subjects.state === 'current')
     for (const subject of page.subjects.items)

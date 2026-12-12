@@ -2,10 +2,9 @@ import type { KernelClient } from '@rezics/client';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import type { MentionAccount } from '@rezics/editor';
+import { firstIdentityRows, isMentionHandle } from './mention-handles';
 
 type MentionMatch = MentionAccount & { organization?: boolean; automated?: boolean };
-
-const handlePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** One exact public handle read. The source's caller owns debounce and cancellation. */
 export async function lookupAccountMention(
@@ -13,7 +12,7 @@ export async function lookupAccountMention(
   handle: string,
   signal: AbortSignal,
 ): Promise<MentionMatch | null> {
-  if (!handlePattern.test(handle) || signal.aborted) return null;
+  if (!isMentionHandle(handle) || signal.aborted) return null;
   const result = await client.accounts.get({ query: { handle }, fetch: { signal } });
   if (signal.aborted || result.error || !result.data) return null;
   return selectExactAccount(result.data.accounts, handle);
@@ -55,13 +54,12 @@ export async function readDocumentMentions(
   try {
     const result = await client.accounts.get({ query: { ids: [...ids].join(',') } });
     if (result.error || !result.data) return {};
-    return Object.fromEntries(
-      result.data.accounts.flatMap((account) =>
-        'handle' in account && ids.has(account.id) && account.state === 'active' && typeof account.handle === 'string'
-          ? [[account.id, { handle: account.handle }]]
-          : [],
-      ),
-    );
+    const mentions: Record<string, { handle: string }> = {};
+    for (const account of firstIdentityRows(result.data.accounts).values()) {
+      if (ids.has(account.id) && account.state === 'active' && isMentionHandle(account.handle))
+        mentions[account.id] = { handle: account.handle };
+    }
+    return mentions;
   } catch {
     return {};
   }
