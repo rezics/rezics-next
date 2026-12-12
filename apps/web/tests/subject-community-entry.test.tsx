@@ -1,8 +1,11 @@
 import { expect, mock, test } from 'bun:test';
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import type { CommunityRequest } from '../src/features/pages/subject-community';
+import * as start from '../.storybook/react-start';
 
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { SubjectCommunityRegion } = await import('../src/features/pages/subject-community-view');
@@ -12,40 +15,82 @@ const { communityCurrentEntry, communitySubject, communityThread, communityThrea
   await import('../src/kernel/fake/subject-community');
 const { m } = await import('../src/paraglide/messages.js');
 
-test('hydrated Subject creation follows native entry.current Board, not a card boardId', async () => {
+const realm = '01a17a3b-0884-721b-91ef-d7ffd7bb58e7';
+const subjectId = communitySubject.id;
+
+test('a Global review opens the Subject composer and returns to the supplied reviews window', async () => {
   const thread = communityThread('review');
   const entry = communityCurrentEntry('review', communitySubject);
-  const expected = {
-    kind: 'subjectThreads' as const,
-    id: communitySubject.id,
+  const request: CommunityRequest = {
+    kind: 'subjectThreads',
+    id: subjectId,
     place: GLOBAL,
-    threadKind: 'review' as const,
-    board: entry.board.id,
+    threadKind: 'review',
     limit: 20,
+    cursor: 'older+reviews',
   };
   const region = composedCommunityRegion(
     { status: 200, body: communityThreadPage('review', communitySubject, [thread], null, GLOBAL, entry) },
-    expected,
+    request,
   );
+  const href = `/en/subjects/${subjectId}/the-little-prince/reviews`;
   const root = createRootRoute({
-    component: () =>
-      createElement(SubjectCommunityRegion, {
-        id: 'reviews',
-        kind: 'review',
-        region,
-        authors: {},
-        now: '2026-10-24T00:00:00.000Z',
-        subject: communitySubject,
-        locale: 'en',
-        href: '/en/subjects/subject/reviews',
-      }),
+    component: () => (
+      <SubjectCommunityRegion
+        id="reviews"
+        kind="review"
+        region={region}
+        authors={{}}
+        now="2026-10-24T00:00:00.000Z"
+        subject={communitySubject}
+        locale="en"
+        href={href}
+        currentHref={href}
+        paged
+      />
+    ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
-  const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-  expect(html).toContain('data-slot="community-entry-start"');
-  expect(html).toContain(m.subject_community_review());
-  expect(html).toContain(entry.board.id);
-  expect(html).not.toContain(`/audiences/${thread.boardId}/new`);
-  expect(html).not.toContain('data-slot="create-thread"');
+  const html = renderToStaticMarkup(<RouterProvider router={router} />);
+  const links = [...html.matchAll(/href="([^"]*\/publish\/[^"]+)"/g)].map((match) => match[1]!);
+  const returnTo = `${href}?cursor=older%2Breviews&node=reviews#subject-community-reviews`;
+  const composer = `/en/subjects/${subjectId}/publish/${GLOBAL}/review`;
+  expect(links).toEqual([`${composer}?returnTo=${encodeURIComponent(returnTo)}`]);
+  expect(html).toContain(m.subject_community_review({}, { locale: 'en' }));
+});
+
+test('discussion entry binds current policy and action to the requested Subject, place and kind', () => {
+  for (const place of [GLOBAL, realm]) {
+    const request: CommunityRequest = {
+      kind: 'subjectThreads',
+      id: subjectId,
+      place,
+      threadKind: 'discussion',
+      limit: 5,
+    };
+    const page = communityThreadPage('discussion', communitySubject, [], null, place);
+    const read = (entry: unknown) => composedCommunityRegion({ status: 200, body: { ...page, entry } }, request);
+    const current = communityCurrentEntry('discussion', communitySubject, place);
+    for (const action of ['allowed', 'sign-in', 'denied', 'unavailable']) {
+      expect(read({ ...current, actions: { createThread: action } })).toMatchObject({
+        state: 'ready',
+        entry: { state: 'current', policy: { title: current.policy.title, revision: current.policy.revision }, action },
+        request,
+      });
+    }
+    for (const state of ['concealed', 'unavailable']) {
+      expect(read({ state, request: current.request })).toMatchObject({ state: 'ready', entry: { state } });
+    }
+    for (const invalid of [
+      undefined,
+      { ...current, request: { ...current.request, subjectId: realm } },
+      { ...current, request: { ...current.request, placeId: place === GLOBAL ? realm : GLOBAL } },
+      { ...current, request: { ...current.request, kind: 'review' } },
+      { ...current, policy: { ...current.policy, revision: 'unknown' } },
+      { ...current, actions: { createThread: 'unknown' } },
+    ]) {
+      expect(read(invalid)).toEqual({ state: 'unavailable', request });
+    }
+  }
 });
