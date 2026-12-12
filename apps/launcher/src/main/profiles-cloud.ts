@@ -1,3 +1,4 @@
+import { createKernelClient, listPrivateFiles } from '@rezics/client';
 import {
   isApplicationDataKey,
   isApplicationDataValue,
@@ -111,7 +112,7 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
   return async (selection: ProfileSelection, key: string): Promise<Plan> => {
     // Only a new profile omits its ID. Main assigns its UUID once, before review.
     const id = selection.id || key;
-    const links = await readBindings(ctx.dataDir, account);
+    const links = await readBindings(ctx.dataDir, ctx.catalogUrl, account);
     const actions: Actions = {};
     const warnings: string[] = [];
     const common = (base: ApplicationDataRecord & { writable: boolean }) => {
@@ -163,10 +164,11 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
     const profile = header.value;
     const proof = [links, header.generation, header.revision, game?.name, game?.kind, game?.subjectId];
     if (selection.kind === 'profile') {
-      const bind = () => writeBindings(ctx.dataDir, account, [...links, { instanceId, profileId: id }], signal);
+      const bind = () => writeBindings(ctx.dataDir, ctx.catalogUrl, account, [...links, { instanceId, profileId: id }], signal);
       const unbind = () =>
         writeBindings(
           ctx.dataDir,
+          ctx.catalogUrl,
           account,
           links.filter((row) => row !== current),
           signal,
@@ -181,9 +183,20 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
         if (!isApplicationDataValue('profile', draft))
           throw new ReviewError('Enter a portable label, edition and patch without paths or links.');
         local = draft;
+        const recover = selection.id && !profile && !owner && !current;
+        if (recover) {
+          const access = await ctx.authorize(['private_file:read']);
+          const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers: { authorization: 'Bearer ' + access.token } });
+          const { snapshots } = await listPrivateFiles(client, account, access.signal);
+          const expected = game.kind === 'minecraft' ? 'minecraft-world' : 'vn-save';
+          if (game.kind === 'local' || !snapshots.some((item) =>
+            item.profileId === id && item.kind === expected && item.state !== 'deleting'
+          )) throw new ReviewError('Choose a profile ID from a backup for this game type.');
+          warnings.push('This will recreate the profile for the selected backup ID and link this installation. Check the edition before restoring any saves.');
+        }
         if (
           header.writable &&
-          ((!selection.id && !profile && !current && !owner && !header.revision) ||
+          (recover || (!selection.id && !profile && !current && !owner && !header.revision) ||
             (current?.profileId === id && profile && compatible(profile, game)))
         ) {
           actions.push = async () => {
@@ -324,7 +337,7 @@ export function createCloud(ctx: CloudContext) {
         const signal = active(account);
         if (selected !== null && (typeof selected !== 'string' || !instanceIdPattern.test(selected)))
           throw new ReviewError(changed);
-        const links = await readBindings(ctx.dataDir, account);
+        const links = await readBindings(ctx.dataDir, ctx.catalogUrl, account);
         const library = await ctx.core.library.list();
         const profiles: ProfileIndex['profiles'] = [];
         const groups = new Map<string, ProfileIndex['collections'][number]>();

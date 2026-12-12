@@ -1,4 +1,5 @@
 import {
+  readApplicationData,
   beginPrivateFile,
   completePrivateFile,
   createKernelClient,
@@ -95,6 +96,7 @@ type Pending = {
   signal: AbortSignal;
   review: SaveReview;
   revision: string;
+  profileVersion: string | undefined;
   hashes: string[];
 };
 
@@ -116,7 +118,7 @@ export function createCloud(
           : 'Approve private file read access on this device to view cloud backups.',
       );
     });
-    const binding = await lookupProfile(ctx.dataDir, accountId, instanceId);
+    const binding = await lookupProfile(ctx.dataDir, ctx.catalogUrl, accountId, instanceId);
     if (!binding) throw new SaveProblem('Link this installation to a portable profile before transferring backups.');
     const profileId = binding;
     if (expected !== undefined && profileId !== expected) throw new SaveProblem(changed);
@@ -126,7 +128,7 @@ export function createCloud(
     signal.throwIfAborted();
     const cache = await cacheDirectory(ctx.dataDir, JSON.stringify([origin, accountId]));
     async function check() {
-      if (profileId !== (await lookupProfile(ctx.dataDir, accountId, instanceId))) throw new SaveProblem(changed);
+      if (profileId !== (await lookupProfile(ctx.dataDir, ctx.catalogUrl, accountId, instanceId))) throw new SaveProblem(changed);
       signal.throwIfAborted();
     }
     async function client() {
@@ -135,6 +137,18 @@ export function createCloud(
       await check();
       if (auth.accountId !== accountId) throw new SaveProblem(changed);
       return createKernelClient(origin, { fetch: fetcher, headers: { authorization: 'Bearer ' + auth.token } });
+    }
+    async function profileVersion() {
+      const auth = await ctx.authorize(['app_data:read']);
+      if (auth.accountId !== accountId) throw new SaveProblem(changed);
+      const remote = await readApplicationData(
+        createKernelClient(origin, { fetch: fetcher, headers: { authorization: 'Bearer ' + auth.token } }),
+        accountId, { kind: 'profile', id: profileId }, auth.signal,
+      );
+      if (!remote.value || remote.value.kind !== game!.kind ||
+          (remote.value.subjectId && game!.subjectId && remote.value.subjectId.toLowerCase() !== game!.subjectId.toLowerCase()))
+        throw new SaveProblem('Review this installation in Game profiles before uploading a backup.');
+      return remote.generation + '/' + remote.revision;
     }
     async function list(request: AbortSignal) {
       const all = await listPrivateFiles(await client(), accountId, request);
@@ -162,7 +176,7 @@ export function createCloud(
         remote: describeSaves(all.snapshots, worlds, local),
       };
     }
-    return { signal, accountId, profileId, check, client, cache, list, inventory };
+    return { signal, accountId, profileId, profileVersion, check, client, cache, list, inventory };
   }
 
   const handlers: CloudApi = {
@@ -225,7 +239,8 @@ export function createCloud(
           review = { action, ticket, profileId, remote: target };
         }
         await session.check();
-        pending = { accountId, instanceId, signal, review, hashes, revision: revision(remote, worldId) };
+        const profileVersion = action === 'upload' ? await session.profileVersion() : undefined;
+        pending = { accountId, instanceId, signal, review, hashes, profileVersion, revision: revision(remote, worldId) };
         return review;
       } catch (error) {
         throw safeError(error);
@@ -252,6 +267,7 @@ export function createCloud(
               review.action === 'upload' ? scopeOf(profileId, review.local).worldId : review.remote.worldId;
             if (saved.revision !== revision(snapshots, worldId)) throw new SaveProblem(changed);
             if (review.action === 'upload') {
+              if (saved.profileVersion !== await session.profileVersion()) throw new SaveProblem(changed);
               if (parentId !== null && !review.parents.some((p) => p.snapshotId === parentId))
                 throw new SaveProblem(changed);
               const { bytes, sha256, matching, local } = review;

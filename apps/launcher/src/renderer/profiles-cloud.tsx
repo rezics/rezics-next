@@ -165,6 +165,7 @@ function Choices({
   const linked = index.links.find((row) => row.instanceId === instanceId);
   const id = linked?.profileId ?? '';
   const current = index.profiles.find((row) => row.id === id)?.value;
+  const [recoverId, setRecoverId] = useState('');
   const [name, setName] = useState(current?.label ?? '');
   const [edition, setEdition] = useState(current?.edition ?? '');
   const [patch, setPatch] = useState(current?.patch ?? '');
@@ -212,6 +213,22 @@ function Choices({
                 );
               })}
             </div>
+          )}
+          {!linked && instance.kind !== 'local' && (
+            <NativeDisclosure label="Recover a profile from a cloud backup">
+              <p className="muted">Paste the profile ID from Account storage in Cloud saves. Use an installation of the same edition. This step leaves the save untouched.</p>
+              <label>
+                Backup profile ID
+                <Input maxLength={36} value={recoverId} onChange={(event) => setRecoverId(event.target.value.trim())} />
+              </label>
+              <label>
+                Recovered profile name
+                <Input maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <Button variant="outline" disabled={!name.trim() || !recoverId} onClick={() => review({
+                kind: 'profile', id: recoverId, instanceId, draft: { label: name, edition, patch },
+              })}>Review recovery</Button>
+            </NativeDisclosure>
           )}
           {(!linked || current) && (
             <NativeDisclosure

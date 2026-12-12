@@ -8,6 +8,7 @@ import { lookupProfile } from './profile-bindings';
 import { compareManifests, reviewMods } from './profile-mods';
 import { createCloud } from './profiles-cloud';
 
+const catalogUrl = 'https://api.example.invalid';
 const account = '018943aa-abcd-4abc-9abc-0123456789ab';
 const subjectId = '018943aa-abcd-4abc-9abc-0123456789ac';
 const collectionId = '018943aa-abcd-4abc-9abc-0123456789ad';
@@ -72,7 +73,7 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string) {
   const { handlers } = createCloud({
     core,
     sync,
-    dataDir,
+    dataDir, catalogUrl,
     currentAccount: () => ({ accountId: account, signal: controller.signal }),
     changed() {},
   } as unknown as CloudContext);
@@ -98,15 +99,16 @@ test('two editions of one Subject travel between computers only by deliberate on
   const index = await first.handlers.listPortableProfiles(account, 'game-firsta');
   expect(index.profiles.map((entry) => entry.value.patch)).toEqual(['1.0', 'Translated']);
   expect(JSON.stringify(index.profiles)).not.toContain('private');
-  expect(await lookupProfile(first.dataDir, 'another', 'game-firsta')).toBeUndefined();
+  expect(await lookupProfile(first.dataDir, catalogUrl, 'another', 'game-firsta')).toBeUndefined();
+  expect(await lookupProfile(first.dataDir, 'https://other.example.invalid', account, 'game-firsta')).toBeUndefined();
   const other = await device(storage, 'other');
-  expect(await lookupProfile(other.dataDir, account, 'game-othera')).toBeUndefined();
+  expect(await lookupProfile(other.dataDir, catalogUrl, account, 'game-othera')).toBeUndefined();
   const bind = (instanceId: string) =>
     other.handlers.reviewPortableProfile(account, { kind: 'profile', id, instanceId });
   const match = await bind('game-otherb');
   await other.handlers.applyPortableProfile(account, match.key, 'link');
   expect((await bind('game-othera')).choices).not.toContain('link');
-  expect(await lookupProfile(other.dataDir, account, 'game-otherb')).toBe(id);
+  expect(await lookupProfile(other.dataDir, catalogUrl, account, 'game-otherb')).toBe(id);
   const group = { kind: 'collection', id: collectionId } as const;
   storage.write(group, { title: 'Two editions', mode: 'manual', members: [id, second] });
   expect((await other.handlers.reviewPortableProfile(account, group)).choices).not.toContain('pull');
@@ -121,8 +123,8 @@ test('two editions of one Subject travel between computers only by deliberate on
   expect(other.collections[0]).toMatchObject({ members: ['game-otherb', 'game-othera'] });
   const unlink = await bind('game-otherb');
   await other.handlers.applyPortableProfile(account, unlink.key, 'unlink');
-  expect(await lookupProfile(other.dataDir, account, 'game-otherb')).toBeUndefined();
-  expect(await lookupProfile(first.dataDir, account, 'game-firsta')).toBe(id);
+  expect(await lookupProfile(other.dataDir, catalogUrl, account, 'game-otherb')).toBeUndefined();
+  expect(await lookupProfile(first.dataDir, catalogUrl, account, 'game-firsta')).toBe(id);
 });
 
 test('private routes and notes stay independent and stale reviews never replace either copy', async () => {

@@ -22,6 +22,10 @@ function privateStorage() {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
       expect(request.headers.get('authorization')).toBe('Bearer synthetic');
+      if (path.endsWith('/application-data/launcher/profile/' + profileId)) {
+        return Response.json({ kind: 'profile', id: profileId, generation: 0, revision: 1, writable: true,
+          value: { kind: 'visual-novel', subjectId: null, label: 'Story', edition: '', patch: '' } });
+      }
       expect(path).toStartWith('/v1/accounts/' + accountId + '/private-files');
       if (path.endsWith('/private-files')) {
         if (request.method === 'GET')
@@ -96,7 +100,7 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     const source = await core.createSnapshot(id, 'Keep this label local');
     const controller = new AbortController();
     const signal = controller.signal;
-    const link = (key: string) => writeBindings(dataDir, accountId, [{ instanceId: id, profileId: key }], signal);
+    const link = (key: string) => writeBindings(dataDir, catalogUrl, accountId, [{ instanceId: id, profileId: key }], signal);
     await link(profileId);
     const storage = privateStorage();
     const desktop = () =>

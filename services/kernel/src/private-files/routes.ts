@@ -1,3 +1,4 @@
+import { shareAccount } from '../access/account-share.ts';
 import { createHmac } from 'node:crypto';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
@@ -155,6 +156,7 @@ async function write(
         },
       },
       async (db, { time }) => {
+        await shareAccount(db, owner.id);
         const effect = await action(db, owner, authoritativeTimeValue(time));
         const value = { done: effect !== 'more' };
         if (effect === 'unchanged') {

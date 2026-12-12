@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 export type Binding = { instanceId: string; profileId: string };
 
-function file(dataDir: string, accountId: string) {
-  const owner = createHash('sha256').update(accountId).digest('hex');
+function file(dataDir: string, catalogUrl: string, accountId: string) {
+  const owner = createHash('sha256').update(JSON.stringify([new URL(catalogUrl).origin, accountId])).digest('hex');
   return join(dataDir, 'profile-bindings-' + owner + '.json');
 }
 
@@ -26,8 +26,8 @@ function valid(bindings: Binding[]) {
   );
 }
 
-export async function readBindings(dataDir: string, accountId: string): Promise<Binding[]> {
-  const path = file(dataDir, accountId);
+export async function readBindings(dataDir: string, catalogUrl: string, accountId: string): Promise<Binding[]> {
+  const path = file(dataDir, catalogUrl, accountId);
   try {
     const stat = await lstat(path);
     if (stat.isFile() && stat.nlink === 1 && stat.size <= 1024 * 1024) {
@@ -40,15 +40,15 @@ export async function readBindings(dataDir: string, accountId: string): Promise<
   throw new Error('Local profile links could not be read. Recover the Launcher profile before changing links.');
 }
 
-export async function lookupProfile(dataDir: string, accountId: string, instanceId: string) {
-  const links = await readBindings(dataDir, accountId);
+export async function lookupProfile(dataDir: string, catalogUrl: string, accountId: string, instanceId: string) {
+  const links = await readBindings(dataDir, catalogUrl, accountId);
   return links.find((row) => row.instanceId === instanceId)?.profileId;
 }
 
 // Main serializes confirmed decisions. A reader always sees one complete set of links.
-export async function writeBindings(dataDir: string, accountId: string, links: Binding[], signal: AbortSignal) {
+export async function writeBindings(dataDir: string, catalogUrl: string, accountId: string, links: Binding[], signal: AbortSignal) {
   if (!valid(links)) throw new Error('Disconnect the previous installation before linking another.');
-  const target = file(dataDir, accountId);
+  const target = file(dataDir, catalogUrl, accountId);
   const temporary = join(dataDir, '.profiles-' + randomUUID() + '.tmp');
   try {
     signal.throwIfAborted();
