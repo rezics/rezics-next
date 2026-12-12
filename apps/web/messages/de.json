@@ -786,6 +786,7 @@
   "book_filter_remove_genre": "Genrefilter {position} entfernen",
   "book_filter_remove_tag": "Schlagwortfilter {position} entfernen",
   "book_filter_reset_view": "Filter und Tabs zurücksetzen",
+  "book_reader_bookmark_unconfirmed": "Wir konnten für diese Textstelle kein Lesezeichen mit diesem Namen bestätigen. Prüfe die Liste, bevor du es erneut versuchst.",
   "book_reader_bookmarks": "Lesezeichen für Textstellen",
   "book_reader_bookmarks_device_only": "Auf diesem Gerät gespeichert.",
   "book_reader_bookmarks_empty": "Noch keine Lesezeichen für Textstellen.",

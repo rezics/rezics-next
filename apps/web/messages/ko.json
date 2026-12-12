@@ -786,6 +786,7 @@
   "book_filter_remove_genre": "장르 필터 {position} 해제",
   "book_filter_remove_tag": "태그 필터 {position} 해제",
   "book_filter_reset_view": "필터와 탭 초기화",
+  "book_reader_bookmark_unconfirmed": "이 구절에 해당 이름의 책갈피가 있는지 확인할 수 없습니다. 목록을 확인한 후 다시 시도하세요.",
   "book_reader_bookmarks": "본문 북마크",
   "book_reader_bookmarks_device_only": "이 기기에 저장됩니다.",
   "book_reader_bookmarks_empty": "아직 본문 북마크가 없습니다.",
