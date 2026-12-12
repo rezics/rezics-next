@@ -133,6 +133,7 @@ async function readAcceptedAnswerSelection(
     viewer.kind !== 'account' ||
     viewer.id !== viewerId ||
     page.answerSelectionEnabled !== true ||
+    ('acceptedAnswer' in page && preview === null) ||
     thread.kind !== 'discussion' ||
     opening.availability !== 'available'
   )
@@ -146,9 +147,15 @@ async function readAcceptedAnswerSelection(
         const result = await client.threads({ id: thread.id })['accepted-answer'].get(options);
         readSignal.throwIfAborted();
         if (result.status !== 200 || !result.response || result.error || !result.data) return;
-        if (!('canChange' in result.data) || result.data.canChange !== true) return;
-        const { selectionId, answer } = result.data;
-        const canClear = 'canClear' in result.data && result.data.canClear === true && selectionId !== null;
+        const { selectionId, answer, writerOpening, canChange, canClear } = result.data;
+        if (
+          canChange !== true ||
+          !writerOpening ||
+          writerOpening.revisionId !== opening.revisionId ||
+          writerOpening.securityRevision !== opening.securityRevision ||
+          ('canClear' in result.data && (canClear !== true || selectionId === null || answer !== null))
+        )
+          return;
         if (selectionId !== null && (typeof selectionId !== 'string' || !uuid.test(selectionId))) return;
         if (
           answer === null

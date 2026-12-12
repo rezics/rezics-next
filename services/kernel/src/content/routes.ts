@@ -1920,6 +1920,15 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 selectionId: answerSelectionId,
                 answer: answerReference,
                 canChange: t.Optional(t.Literal(true)),
+                writerOpening: t.Optional(
+                  t.Object(
+                    {
+                      revisionId: t.String({ format: 'uuid' }),
+                      securityRevision: t.String({ pattern: '^[1-9][0-9]*$' }),
+                    },
+                    { additionalProperties: false },
+                  ),
+                ),
                 canClear: t.Optional(t.Literal(true)),
               },
               { additionalProperties: false },

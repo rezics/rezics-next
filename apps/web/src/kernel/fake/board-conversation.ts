@@ -631,7 +631,15 @@ export const routes: FakeRoute[] = [
         headers: { 'cache-control': 'private, no-store' },
         selectionId: mayReadSelection ? (selection?.selectionId ?? null) : null,
         answer: reply ? answerReference(reply) : null,
-        ...(writer ? { canChange: true } : {}),
+        ...(writer
+          ? {
+              canChange: true,
+              writerOpening: {
+                revisionId: value.firstPost.revisionId,
+                securityRevision: value.firstPost.securityRevision,
+              },
+            }
+          : {}),
         ...(writer && selection?.answer && !reply ? { canClear: true } : {}),
       };
     },

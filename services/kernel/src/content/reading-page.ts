@@ -1705,6 +1705,16 @@ export async function readContentReadingPage(
       return null;
     throw error;
   });
+  const candidate = finalThread.value;
+  const answerSelectionEnabled =
+    actor.kind === 'account' &&
+    dependencies.acceptedAnswerPlaceId !== undefined &&
+    candidate.placeId === dependencies.acceptedAnswerPlaceId &&
+    candidate.kind === 'discussion' &&
+    candidate.availability === 'available' &&
+    (candidate.visibility === 'published' || candidate.visibility === 'protected') &&
+    candidate.firstPost.availability === 'available' &&
+    (candidate.firstPost.visibility === 'published' || candidate.firstPost.visibility === 'protected');
   const output: Static<ReturnType<typeof ReadingPageResponseSchema>> = {
     target: {
       threadId,
@@ -1741,13 +1751,7 @@ export async function readContentReadingPage(
     ...(pollMarker?.value && finalThread.value.firstPost.availability === 'available'
       ? { hasPoll: true as const }
       : {}),
-    ...(actor.kind === 'account' &&
-    finalThread.value.kind === 'discussion' &&
-    finalThread.value.firstPost.availability === 'available' &&
-    dependencies.acceptedAnswerPlaceId !== undefined &&
-    finalThread.value.placeId === dependencies.acceptedAnswerPlaceId
-      ? { answerSelectionEnabled: true as const }
-      : {}),
+    ...(answerSelectionEnabled ? { answerSelectionEnabled: true as const } : {}),
     ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext ? { reviewContext } : {}),
     ...(erasure ? { authorErasure: { authorId: erasure.authorId, mayErase: erasure.mayErase } } : {}),

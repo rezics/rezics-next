@@ -127,6 +127,7 @@ export async function readAcceptedAnswer(
     throw new ContentNotFoundError();
 
   const opening = thread.value.firstPost;
+  const writerOpening = { revisionId: opening.revisionId, securityRevision: opening.securityRevision };
   const readCurrent = (client: AccessClient) => readSelection(client, route, threadId, placeId, { opening });
   const { value: selected } = await snapshot(dependencies, threadId, context, readCurrent);
   const answer = selected.answer;
@@ -161,7 +162,10 @@ export async function readAcceptedAnswer(
     let canChange = false;
     const current = await retain(async (client) => {
       await requireSameSelection(client);
-      if (proof && (await proof.readCurrent(client))) canChange = await proof.mayChange(client);
+      if (proof) {
+        if (!(await proof.readCurrent(client))) throw new ProblemError('dependency_unavailable');
+        canChange = await proof.mayChange(client);
+      }
     }).catch((error: unknown) => {
       if (error instanceof ContentNotFoundError) return null;
       throw error;
@@ -175,7 +179,7 @@ export async function readAcceptedAnswer(
     const finalReply = await withAdvice<NativePostMetadata>(retainReply);
     if (finalReply?.value?.documentKind === 'reply')
       return {
-        value: { ...selected, ...(finalReply.canChange ? { canChange: true as const } : {}) },
+        value: { ...selected, ...(finalReply.canChange ? { canChange: true as const, writerOpening } : {}) },
         anchor: finalReply.anchor,
       };
   }
@@ -189,6 +193,7 @@ export async function readAcceptedAnswer(
         selectionId: selected.selectionId,
         answer: null,
         canChange: true as const,
+        writerOpening,
         ...(answer ? { canClear: true as const } : {}),
       },
       anchor: current.anchor,

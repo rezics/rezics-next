@@ -96,8 +96,9 @@ function fixture({
       if (path === `/v1/realms/${realmId}`) return Response.json({});
       if (path === acceptedAnswerPath) {
         if (selection === 'disabled') return Response.json({}, { status: 404 });
-        const writer = moderator || (viewerId === authorId && authorAdviceRevision === opening.revisionId);
-        return Response.json({ ...selection, ...(writer ? { canChange: true } : {}) });
+        const writer = moderator || viewerId === authorId;
+        const writerOpening = { revisionId: authorAdviceRevision, securityRevision: opening.securityRevision };
+        return Response.json({ ...selection, ...(writer ? { canChange: true, writerOpening } : {}) });
       }
       throw new Error(`Unexpected Kernel read: ${path}`);
     },

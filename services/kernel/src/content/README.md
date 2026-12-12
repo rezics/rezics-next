@@ -2060,7 +2060,9 @@ nothing about the reader's authority or whether a selection exists.
 
 `GET /v1/threads/{id}/accepted-answer` is private and no-store. It includes `canChange: true` only for a signed-in
 caller who passes the command's current discussion and writer checks against the same selection in the final read.
-This applies before the first choice, after withdrawal and while a visible or concealed reply is selected.
+That response also binds `writerOpening` to the opening's revision and security revision. A reader of another
+opening must refresh before using the advice. This applies before the first choice, after withdrawal and while
+a visible or concealed reply is selected.
 The command rechecks authority, the expected selection ID and any proposed reply revision when applying a change.
 
 A visible answer carries its exact reply reference and selection ID. Otherwise the answer is null. Only a proven
