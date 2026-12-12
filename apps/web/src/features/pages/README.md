@@ -253,8 +253,8 @@ pages. A missing or mismatched context withholds the dependent region. Realm mem
 identity/context with Semantic, and disclosure/action authority with Content.
 
 Review previews use up to six lines. Collapse blank lines between paragraphs and preserve the full
-document when expanded. Show more opens the review. An up chevron at the start of the expanded
-action row collapses it and returns focus to Show more. Place the More menu immediately before Save.
+document when expanded. Show more opens the review. An up chevron at the far edge of the review,
+separate from the reaction bar, collapses it and returns focus to Show more. Place the More menu immediately before Save.
 
 The installed `GET /v1/subjects/:id/threads` operation remains public `subject:read`.
 `SubjectThreadsResponseSchema` and `listSubjectThreads` add required current `context` and `reactionsAsOf`, while the

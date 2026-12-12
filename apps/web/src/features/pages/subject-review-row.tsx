@@ -40,13 +40,13 @@ function ReviewPassage({
   locale,
   children,
   retainDisclosure,
-  actionStart,
+  actionEnd,
 }: {
   thread: CommunityThread;
   locale: string;
   children: ReactNode;
   retainDisclosure: boolean;
-  actionStart: RefObject<HTMLDivElement | null>;
+  actionEnd: RefObject<HTMLDivElement | null>;
 }) {
   const text = thread.reviewBody
     ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
@@ -56,8 +56,8 @@ function ReviewPassage({
   const fullRef = useRef<HTMLDivElement>(null);
   const [collapseTarget, setCollapseTarget] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    if (fullRef.current?.closest('details')?.open) setCollapseTarget(actionStart.current);
-  }, [actionStart]);
+    if (fullRef.current?.closest('details')?.open) setCollapseTarget(actionEnd.current);
+  }, [actionEnd]);
   useLayoutEffect(() => {
     if (collapseTarget) fullRef.current?.focus({ preventScroll: true });
   }, [collapseTarget]);
@@ -84,7 +84,7 @@ function ReviewPassage({
       lang={thread.nativeCard?.presentation?.language ?? undefined}
       moreLabel={m.disclosure_show_more({}, options)}
       lessLabel={<ChevronUp aria-label={collapseLabel} className="size-4" />}
-      onOpenChange={(open) => setCollapseTarget(open ? actionStart.current : null)}
+      onOpenChange={(open) => setCollapseTarget(open ? actionEnd.current : null)}
       className={cn(
         canFit && clipped === false && '[&>details:not([open])]:hidden',
         collapseTarget && '[&>details[open]>summary]:hidden!',
@@ -134,12 +134,12 @@ function SubjectReviewBody({
   thread,
   href,
   locale,
-  actionStart,
+  actionEnd,
 }: {
   thread: CommunityThread;
   href: string;
   locale: string;
-  actionStart: RefObject<HTMLDivElement | null>;
+  actionEnd: RefObject<HTMLDivElement | null>;
 }) {
   const native = thread.nativeCard;
   if (native && !native.presentation) return null;
@@ -184,7 +184,7 @@ function SubjectReviewBody({
   );
   const content = (
     <ReviewPassage
-      actionStart={actionStart}
+      actionEnd={actionEnd}
       thread={thread}
       locale={locale}
       retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}
@@ -227,7 +227,7 @@ export function SubjectReviewRow({
   book?: boolean;
   headingLevel: 2 | 3;
 }) {
-  const actionStart = useRef<HTMLDivElement>(null);
+  const actionEnd = useRef<HTMLDivElement>(null);
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
     author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
@@ -302,7 +302,7 @@ export function SubjectReviewRow({
           </ContentItemHeading>
         )}
         <SubjectReviewBody
-          actionStart={actionStart}
+          actionEnd={actionEnd}
           key={thread.postRevisionId ?? thread.summary}
           thread={thread}
           href={href}
@@ -325,10 +325,10 @@ export function SubjectReviewRow({
         )}
         <ListRowControl
           data-content-item-slot="actions"
-          className="flex items-center gap-2 [&:has(>div:only-child:empty)]:hidden"
+          className="flex w-full min-w-0 items-center gap-2 [&:has(>div:only-child:empty)]:hidden"
         >
-          <div ref={actionStart} className="shrink-0 empty:hidden" />
           {actions}
+          <div ref={actionEnd} className="ms-auto shrink-0 empty:hidden" />
         </ListRowControl>
         {details}
       </div>
