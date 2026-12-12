@@ -5,7 +5,7 @@ import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useDiscussionRestoration, useDiscussionTrail } from './discussion-trail';
-import { threadLocation } from './thread-href';
+import { threadCommentsHref, threadLocation } from './thread-href';
 import { ThreadTailEntry } from './thread-tail-entry';
 
 type Props = {
@@ -108,7 +108,7 @@ function PageLinks({
           onLocated={(tail) => {
             if (!current()) return;
             const coordinate = tail === null ? null : `cursor:${tail}`;
-            const destination = href(coordinate);
+            const destination = threadCommentsHref(href(coordinate));
             trail.recordJump(coordinate, destination);
             onNextPage(destination);
           }}
