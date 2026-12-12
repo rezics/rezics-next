@@ -76,11 +76,14 @@ test('permission filtering, review, and confirmation preserve exact native actio
     )!;
     await click(m.access_review_title());
     let review = canvas.getByRole('region', { name: m.access_review_title() });
-    expect(within(review).getByText(m.access_permission_context_accept())).toBeTruthy();
-    expect(within(review).getByText('context:accept', { selector: 'code' })).toBeTruthy();
-    expect(within(review).getByText(m.access_permission_context_adopt())).toBeTruthy();
-    expect(within(review).getByText('context:adopt', { selector: 'code' })).toBeTruthy();
-    expect(within(review).getByText(proposedInterval, { selector: 'code' })).toBeTruthy();
+    const current = within(within(review).getByRole('region', { name: m.access_review_current() }));
+    const proposed = within(within(review).getByRole('region', { name: m.access_review_proposed() }));
+    expect(current.getByText(m.access_permission_context_accept())).toBeTruthy();
+    expect(current.getByText('context:accept', { selector: 'code' })).toBeTruthy();
+    expect(proposed.getByText(m.access_permission_context_adopt())).toBeTruthy();
+    expect(proposed.getByText('context:adopt', { selector: 'code' })).toBeTruthy();
+    await act(async () => proposed.getByText(m.access_identity_valid(), { selector: 'summary' }).click());
+    expect(proposed.getByText(proposedInterval, { selector: 'code' }).closest('details')!.open).toBe(true);
     expect(io.save).not.toHaveBeenCalled();
 
     await click(m.access_review_edit());
@@ -223,8 +226,17 @@ test('installed governance, author, and ballot roles show their returned expansi
       expect(row.getAllByText(item.label).length).toBeGreaterThan(0);
       const summary = row.getByText(m.access_review_expansion(), { exact: false, selector: 'summary' });
       await act(async () => summary.click());
-      expect(summary.closest('details')!.open).toBe(true);
-      for (const action of item.actions) expect(row.getByText(action, { selector: 'code' })).toBeTruthy();
+      const expansion = summary.closest('details')!;
+      expect(expansion.open).toBe(true);
+      for (const action of item.actions) expect(within(expansion).getByText(action, { selector: 'code' })).toBeTruthy();
+      const identity = row.getByText(m.access_identity_details(), { selector: 'summary' });
+      await act(async () => identity.click());
+      const role = row.getByText(item.role, { selector: 'dd' });
+      expect(role.closest('details')!.open).toBe(true);
+      expect(role.previousElementSibling?.textContent).toBe(m.access_named_role());
+      role.focus();
+      expect(document.activeElement).toBe(role);
+      expect(row.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
       if (item.role === 'platform.governance')
         expect(row.getByText(m.access_permission_account_suspend())).toBeTruthy();
       if (item.role === 'future.review_role') {

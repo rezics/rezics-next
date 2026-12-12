@@ -1,4 +1,4 @@
-import { chooseSelect, selectTrigger } from './support/select';
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -35,10 +35,13 @@ async function withHost(run: (host: HTMLElement, render: (node: ReactNode) => Pr
     'navigator',
     'HTMLElement',
     'HTMLButtonElement',
+    'HTMLInputElement',
     'HTMLSelectElement',
     'Element',
     'Node',
     'DocumentFragment',
+    'Document',
+    'ShadowRoot',
     'MutationObserver',
     'ResizeObserver',
     'getComputedStyle',
@@ -54,6 +57,7 @@ async function withHost(run: (host: HTMLElement, render: (node: ReactNode) => Pr
       value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
     });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
@@ -67,7 +71,7 @@ async function withHost(run: (host: HTMLElement, render: (node: ReactNode) => Pr
         h(
           QueryClientProvider,
           { key: generation, client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-          node,
+          h(PageVisitBinding, { children: node }),
         ),
       ),
     );
@@ -211,7 +215,11 @@ test('directed relationship, age-by-work, role, spoiler, vanished, unreadable an
       row.textContent?.includes('Autumn work'),
     )!;
     expect(autumn.querySelector('[data-content-item-slot=preview]')?.hasAttribute('hidden')).toBe(true);
-    await chooseSelect(selectTrigger(host), `forward:${ages.relationshipProperty}`);
+    const relationship = ageRead.streams.find((stream) => stream.key === `forward:${ages.relationshipProperty}`);
+    if (!relationship) throw new Error('Expected the outgoing relationship choice');
+    const picker = selectTrigger(host);
+    await chooseSelect(picker, `${relationship.label.text} · ${m.character_relationships_direction_forward()}`);
+    expect(selectValue(picker)).toBe(relationship.key);
     const changedRow = host.querySelector('[data-relationship-row="0"]');
     expect(changedRow?.textContent).toContain('The companion');
     expect(changedRow?.textContent).not.toContain('Spring work');
@@ -360,6 +368,8 @@ test('admitted identity stays distinct from the protagonist role, and unsupporte
       }),
     );
     expect(host.textContent).toContain(m.character_relationships_vanished());
+    expect(host.innerHTML).not.toContain(relatedCharacterId);
+    expect(host.textContent).not.toContain('The companion');
 
     await render(
       h(CharacterRelationshipsView, {

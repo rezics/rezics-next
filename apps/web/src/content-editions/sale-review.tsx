@@ -19,7 +19,7 @@ import {
 
 /** Only the metadata reader is offered to checkout, never a protected-body reader. */
 export function creatorSaleEditionReader(client: KernelClient): CreatorEditionMetadataReader {
-  const api = createNativeEditionApi(client);
+  const api = createNativeEditionApi(client, { includeIdentity: true });
   return { readMetadata: api.readMetadata };
 }
 

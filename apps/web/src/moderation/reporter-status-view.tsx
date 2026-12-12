@@ -32,6 +32,12 @@ import { csrfHeaders } from '../threads/composer';
 import { ModerationReference } from './presentation';
 import { ReportTime, submittedReason } from './report-submission';
 
+type StatusReturn = {
+  returnHref?: string;
+  returnLabel?: string;
+  onReturn?: () => void | Promise<void>;
+};
+
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
 type Withdrawal = { submit: () => void | Promise<void>; pending: boolean; failed: boolean };
@@ -46,7 +52,7 @@ export function ReporterStatusPage(
     | { report: ReporterStatus; isCurrent?: () => boolean; onRefresh?: Retry; withdrawal?: Withdrawal }
     | { onRetry: Retry }
     | { state: 'loading' | 'concealed' | 'closed' }
-  ) & { returnHref?: string; onReturn?: () => void | Promise<void> },
+  ) & StatusReturn,
 ) {
   return (
     <section
@@ -76,7 +82,7 @@ export function ReporterStatusPage(
             className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium whitespace-normal text-muted-foreground underline-offset-4 wrap-anywhere hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-            {props.returnHref ? m.reporter_history_return() : m.reporter_status_back()}
+            {props.returnLabel ?? (props.returnHref ? m.reporter_history_return() : m.reporter_status_back())}
           </a>
         </div>
         {'report' in props ? (
@@ -94,30 +100,19 @@ export function ReporterStatusPage(
 const readCurrent: ReporterStatusReader = async (data) =>
   (await import('./reporter-status-read')).readReporterStatus({ data });
 
-/** Default route composition, with synchronous observation of the real browser session cache. */
-export function ReporterStatusCurrent(props: {
+type StatusVisitProps = {
   initial: ReporterStatusRead;
   navigation?: ReporterStatusNavigation;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
+  historyReturn?: (loadedReportId?: string) => StatusReturn;
   focus?: ReporterHistoryFocus;
-}) {
+};
+
+/** Default route composition, with synchronous observation of the real browser session cache. */
+export function ReporterStatusCurrent(props: StatusVisitProps) {
   return <ReporterStatusVisit key={props.initial.generation} {...props} />;
 }
 
-function ReporterStatusVisit({
-  initial,
-  navigation,
-  returnHref,
-  onReturn,
-  focus,
-}: {
-  initial: ReporterStatusRead;
-  navigation?: ReporterStatusNavigation;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
-  focus?: ReporterHistoryFocus;
-}) {
+function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: StatusVisitProps) {
   const cache = useQueryClient();
   const locale = getLocale();
   const [original] = useState({ cache, initial, navigation, locale });
@@ -203,8 +198,7 @@ function ReporterStatusVisit({
         isCurrent={journey.isCurrent}
         retryFocusScope={journey}
         isRetryFocusScopeCurrent={journey.isConnected}
-        {...(onReturn ? { onReturn } : {})}
-        {...(returnHref ? { returnHref } : {})}
+        {...historyReturn?.(result.state === 'loaded' ? result.report.id : undefined)}
       />
     </div>
   );
@@ -218,9 +212,8 @@ export function ReporterStatusResultPage({
   isCurrent,
   retryFocusScope,
   isRetryFocusScopeCurrent,
-  onReturn,
-  returnHref,
-}: {
+  ...returnProps
+}: StatusReturn & {
   result: ReporterStatusResult;
   onRetry: Retry;
   onRefresh?: Retry;
@@ -228,8 +221,6 @@ export function ReporterStatusResultPage({
   isCurrent?: () => boolean;
   retryFocusScope?: object;
   isRetryFocusScopeCurrent?: () => boolean;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
 }) {
   const boundary = useRef<HTMLDivElement>(null);
   const retryFocusGeneration = useRef(0);
@@ -309,7 +300,6 @@ export function ReporterStatusResultPage({
       heading.focus();
     retire();
   }, [retryFocus, result, retryFocusScope, isRetryFocusScopeCurrent]);
-  const returnProps = { ...(returnHref ? { returnHref } : {}), ...(onReturn ? { onReturn } : {}) };
   const page =
     result.state === 'loaded' ? (
       <ReporterStatusPage

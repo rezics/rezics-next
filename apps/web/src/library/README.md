@@ -55,6 +55,11 @@ the first members page while preserving layout and accepted filters. Preparing, 
 have their own status and recovery. An owned collection window filled with saved queries shows those queries
 through the owner directory.
 
+On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
+It repeats the Collection title and explains which page the item positions refer to. Tab reaches the existing links
+first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
+selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
+
 Disclosures add no reads, scans, hydration or command paths. Signed-out readers can browse without entering the
 bulk forms; opening a form never grants authority or replaces native unavailable text. Closing and reopening retains
 the original draft, frozen review and uncertain intent. Native summaries support pointer and keyboard activation

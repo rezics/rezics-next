@@ -350,6 +350,23 @@ export const PageOrderAndReturn: Story = {
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
     await expect(next()).toHaveAttribute('href', continuation);
+    const jump = canvas.getByRole('button', { name: m.rwshelfspot_page_links() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    const navigation = canvas.getByRole('navigation', { name: m.library_collection_members() });
+    await expect(navigation).toHaveFocus();
+    await expect(navigation).toHaveTextContent(variants.ReaderPublicMany.title);
+    await expect(navigation).toHaveTextContent(m.library_collection_position_first());
+    await userEvent.tab();
+    await expect(next()).toHaveFocus();
+    await expect(next()).toHaveAttribute('href', continuation);
+    await userEvent.tab();
+    await expect(within(navigation).getByRole('button', { name: m.rw_collections_start() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
+    ).toHaveFocus();
+    await expect(rows()[0]).toHaveTextContent('Kokoro');
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_find() });
@@ -475,6 +492,7 @@ export const MembersPreparing: Story = {
     await variantReady(context, 'A collection across many kinds of work');
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.rw_collections_find() })).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
@@ -492,6 +510,7 @@ export const Unavailable: Story = {
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
     await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
   },
 };
 
@@ -847,6 +866,7 @@ export const EmptyLaterWindow: Story = {
   play: async (context) => {
     const canvas = await detailReady(context);
     await expect(await canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.library_collection_more() })).toBeNull();
     const first = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });

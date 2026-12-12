@@ -290,6 +290,13 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
+  const rejected: AgentVerificationRequest = {
+    ...receipt,
+    state: 'rejected',
+    reason: 'More evidence needed',
+    decidedBy: 'reviewer',
+    updatedAt: '2026-01-02T00:00:00Z',
+  };
   const calls: VerificationInput[] = [];
   let current: AgentVerificationRequest | null = null;
   const controller = new VerificationRecovery(
@@ -298,18 +305,21 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
       read: async () => ({
         accountId: 'alice',
         verificationRequest: current,
-        viewerActions: current
-          ? current.state === 'pending'
-            ? [{ action: 'account:update', operations: ['account.withdraw_verification'] }]
-            : [{ action: 'account:update', operations: ['account.request_verification'] }]
-          : [{ action: 'account:update', operations: ['account.request_verification'] }],
+        viewerActions:
+          !current || current.state === 'rejected'
+            ? [{ action: 'account:update', operations: ['account.request_verification'] }]
+            : current.state === 'pending'
+              ? [{ action: 'account:update', operations: ['account.withdraw_verification'] }]
+              : [],
         subjectTitle: null,
       }),
       request: async (_, input) => {
         calls.push(input);
-        current = receipt;
-        if (calls.length === 1) throw new Error('Lost response');
-        return { ok: true, verificationRequest: receipt };
+        if (calls.length === 1) {
+          current = receipt;
+          throw new Error('Lost response');
+        }
+        return { ok: true, verificationRequest: rejected };
       },
       withdraw: async () => {
         throw new Error('No withdrawal requested');
@@ -336,6 +346,16 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
   const leaving = navigation.block('/settings', '/');
   navigation.stay();
   expect(await leaving).toBe(true);
+  expect(controller.snapshot().attempt).toBe(original);
+  // A pending request admits withdrawal only. Matching fields do not authorize replay.
+  await controller.retry();
+  expect(calls).toHaveLength(1);
+  expect(controller.snapshot().attempt).toBe(original);
+  expect(verificationNeedsNavigationDecision(controller.snapshot(), draft)).toBe(true);
+
+  current = rejected;
+  await controller.reload();
+  expect(controller.snapshot().current?.verificationRequest).toBe(rejected);
   expect(controller.snapshot().attempt).toBe(original);
   await controller.retry();
   expect(calls).toHaveLength(2);

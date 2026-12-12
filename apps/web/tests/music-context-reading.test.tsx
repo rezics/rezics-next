@@ -1,4 +1,5 @@
 import { chooseSelect } from './select-interaction';
+import { m } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -15,6 +16,7 @@ import { candidateContext } from '../src/subject/candidates';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const english = { locale: 'en' } as const;
 const anchor = '00000000-0000-4000-8000-00000000d101';
 const endpoint = '00000000-0000-4000-8000-00000000d102';
 const streams = [
@@ -144,6 +146,8 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    HTMLButtonElement: window.HTMLButtonElement,
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -224,11 +228,9 @@ test('the mounted music-context reader selects, pages, retries and returns throu
 
   try {
     await render();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain('relation page could not be read');
-    expect(host.textContent).toContain('May 2001 · month · Gregorian');
-    expect([...host.querySelectorAll('button')].some((button) => button.textContent?.includes('Retry this page'))).toBe(
-      true,
-    );
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.music_context_relations_unavailable({}, english));
+    expect(host.querySelector('time[datetime="2001-05"]')?.textContent).toBe('May 2001 · month · Gregorian');
+    expect(host.querySelector('[role="alert"] button')?.textContent).toBe(m.music_context_retry_page({}, english));
     const initialRetry = host.querySelector<HTMLButtonElement>('[role="alert"] button');
     if (!initialRetry) throw new Error('Initial retry action was not rendered');
     await settle(() => initialRetry.click());
@@ -256,15 +258,17 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     await settle(() => pending[3]!.resolve(successful('schema:location', 'Current venue', 'current-token')));
     expect(host.textContent).toContain('Current venue');
 
-    const next = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Next page'));
+    const next = [...host.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes(m.music_context_next_page({}, english)),
+    );
     if (!next) throw new Error('The current native continuation was not rendered');
     await settle(() => next.click());
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain('relation page could not be read');
-    expect(host.textContent).toContain('last readable page');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.music_context_relations_unavailable({}, english));
+    expect(host.textContent).toContain(m.music_context_last_good({}, english));
     expect(host.textContent).toContain('Current venue');
-    expect(host.querySelector('[role="alert"] button')?.textContent).toContain('Retry this page');
+    expect(host.querySelector('[role="alert"] button')?.textContent).toContain(m.music_context_retry_page({}, english));
     const retry = [...host.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Retry this page'),
+      button.textContent?.includes(m.music_context_retry_page({}, english)),
     );
     if (!retry) throw new Error('The failed native address did not expose retry');
     await settle(() => retry.click());
@@ -275,7 +279,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     expect(host.textContent).toContain('Second page endpoint');
 
     const previous = [...host.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Previous page'),
+      button.textContent?.includes(m.music_context_previous_page({}, english)),
     );
     if (!previous) throw new Error('The bounded Previous address was not available');
     await settle(() => previous.click());
@@ -292,14 +296,14 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     expect(via).toBe(`/en/subjects/${anchor}/harbor-stage/music-context?stream=schema%3Alocation`);
     expect(subjectVisitReturn(via, 'en')).toBe(via);
     const correction = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
-      link.textContent?.includes('Propose a correction'),
+      link.textContent?.includes(m.music_context_correct({}, english)),
     );
     if (!correction) throw new Error('The existing facts correction destination was not rendered');
     const correctionReturn = new URL(correction.href).searchParams.get('returnTo');
     expect(correctionReturn).toBe(via);
     expect(subjectVisitReturn(correctionReturn, 'en')).toBe(via);
     const returnLink = () =>
-      [...host.querySelectorAll('a')].find((link) => link.textContent === 'Return to the source subject')!;
+      [...host.querySelectorAll('a')].find((link) => link.textContent === m.music_context_return_source({}, english))!;
     expect(returnLink().getAttribute('href')).toBe(`/en/subjects/${anchor}/harbor-stage`); // Unsupported View keeps the general fallback.
     const { graphBrowserReturnHref } = await import('../src/features/pages/graph-browser/view');
     const { subjectGraphVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
