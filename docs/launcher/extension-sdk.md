@@ -33,7 +33,7 @@ and executes no scripts.
 ## Editing with an agent
 
 Give the agent the [JSON Schema](../../packages/launcher-contract/extension.schema.json), the
-[example directory](../../examples/launcher/extensions) and a redacted fixture. The package also
+[example directory](../../examples/launcher/extensions/README.md) and a redacted fixture. The package also
 exports `@rezics/launcher-contract/extension.schema.json`. For [VS Code schema association](https://code.visualstudio.com/docs/languages/json#_json-schemas-and-settings),
 copy the schema beside the manifest and use workspace settings like these.
 

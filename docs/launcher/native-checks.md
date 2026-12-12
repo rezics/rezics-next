@@ -32,7 +32,7 @@ qualification still needs a network-disconnected machine.
 
 - A clean profile offers sign-in and offline mode. The renderer goes offline, opens the empty library and
   keeps the choice across a page reload. After local imports, mock sign-in and expiry leave the games accessible.
-- Separate Host CLI processes pack, review and install the [Starlight, Starlight Loader and Shelves samples](../../examples/launcher/extensions).
+- Separate Host CLI processes pack, review and install the [Starlight, Starlight Loader and Shelves samples](../../examples/launcher/extensions/README.md).
   The open renderer must reflect each change. The check selects compact and grouped library layouts, reloads,
   runs a game command and checks the stock library in safe mode.
 - The loader review must leave the fixture configuration untouched until approval. The script reads the actual

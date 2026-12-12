@@ -6,7 +6,7 @@ opening the REZICS source tree or running an AI model.
 
 Minecraft Java is our most demanding reference journey. It combines authenticated play, multiple runtimes,
 multiple loaders, version compatibility, long downloads, dependent content, isolated instances, world
-safety and recovery. The [Minecraft contract](../launcher.md#minecraft-maturity) owns those rules.
+safety and recovery. The [Minecraft contract](minecraft.md) owns those rules.
 A standalone executable can use the same library, session manager and backup service without carrying any
 of that game's assumptions. An author can add a loader after the game has already been imported.
 
