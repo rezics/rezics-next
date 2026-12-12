@@ -156,6 +156,10 @@ export type BoardPinPageController = {
   retry(threadId: string): boolean;
 };
 
+function unresolvedCommand(status: BoardPinRowStatus | undefined) {
+  return status?.state === 'submitting' || status?.state === 'unknown' || status?.state === 'unavailable';
+}
+
 export function useBoardPinPage(input: {
   boardId: string;
   threadIds: readonly string[];
@@ -189,7 +193,8 @@ export function useBoardPinPage(input: {
   const readController = useRef<AbortController | null>(null);
   const adviceController = useRef<AbortController | null>(null);
   const adviceGeneration = useRef(0);
-  const busyRows = useRef(new Set<string>());
+  // Every displayed row shares one pin generation and one capacity decision.
+  const actionablePage = useRef<BoardPinFeedState | null>(null);
   const caller = useRef<BoardPinCommandCaller | null>(null);
   const desiredCommandScope = useRef('');
   const callerCommandScope = useRef('');
@@ -201,12 +206,11 @@ export function useBoardPinPage(input: {
   sourceCurrent.current = input.sourceCurrent;
 
   const keepRetry = (current: Record<string, BoardPinRowStatus | undefined>) =>
-    Object.fromEntries(
-      Object.entries(current).filter(([, status]) => status?.state === 'unknown' || status?.state === 'unavailable'),
-    );
+    Object.fromEntries(Object.entries(current).filter(([, status]) => unresolvedCommand(status)));
 
   const refresh = async () => {
     if (!isAdviceCurrent()) return;
+    actionablePage.current = null;
     adviceController.current?.abort();
     adviceGeneration.current += 1;
     if (!producer.readBoard) {
@@ -256,21 +260,6 @@ export function useBoardPinPage(input: {
   };
   refreshRef.current = refresh;
 
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      readController.current?.abort();
-      readController.current = null;
-      adviceController.current?.abort();
-      adviceController.current = null;
-      adviceGeneration.current += 1;
-      caller.current?.retire();
-    };
-    // Each visit is mounted under the exact page/session key computed by BoardFeed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const selectedForInspection =
     freshSelection?.serial === adviceRefreshNonce ? freshSelection.selection : input.adviceSelection;
   const adviceKey = JSON.stringify([
@@ -293,20 +282,20 @@ export function useBoardPinPage(input: {
     live.current &&
     sourceCurrent.current?.() !== false &&
     input.visit.observation.snapshot() === input.visit.revision &&
-    callerCommandScope.current === desiredCommandScope.current;
+    commandScopeKey === desiredCommandScope.current &&
+    callerCommandScope.current === commandScopeKey;
   const isAdviceCurrent = () => isCommandCurrent() && activeAdviceKey.current === desiredAdviceKey.current;
   const makeCaller = () =>
     new BoardPinCommandCaller(producer, isCommandCurrent, (threadId, status, result) => {
       if (!isCommandCurrent()) return;
       setRowStatuses((current) => ({ ...current, [threadId]: status }));
+      if (status.state === 'submitting' || status.state === 'conflict' || status.state === 'denied') {
+        // Consume this page before a second confirmation can run, even before the next render.
+        actionablePage.current = null;
+        setState({ state: 'stale' });
+        return;
+      }
       if (result?.state !== 'applied' || result.boardId !== input.boardId) return;
-      if (isAdviceCurrent())
-        setState((current) => {
-          if (current.state !== 'ready' || !current.byThreadId.has(threadId)) return current;
-          const byThreadId = new Map(current.byThreadId);
-          byThreadId.set(threadId, { ...result.thread, actions: [] });
-          return { ...current, byThreadId };
-        });
       if (!producer.readBoard) {
         input.onApplied?.();
         if (selectedForInspection?.pinRevision === undefined) {
@@ -323,9 +312,24 @@ export function useBoardPinPage(input: {
       if (isAdviceCurrent()) setState({ state: 'preparing' });
       queueMicrotask(() => void refreshRef.current());
     });
-  if (!caller.current) {
+
+  useEffect(() => {
+    live.current = true;
     caller.current = makeCaller();
-  }
+    return () => {
+      live.current = false;
+      readController.current?.abort();
+      readController.current = null;
+      adviceController.current?.abort();
+      adviceController.current = null;
+      adviceGeneration.current += 1;
+      caller.current?.retire();
+      caller.current = null;
+    };
+    // Later changes to the selected sources or session replace the caller in the scope effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (activeAdviceKey.current === adviceKey && callerCommandScope.current === commandScopeKey) return;
     adviceController.current?.abort();
@@ -335,7 +339,6 @@ export function useBoardPinPage(input: {
       caller.current?.retire();
       caller.current = makeCaller();
       callerCommandScope.current = commandScopeKey;
-      busyRows.current.clear();
       setRowStatuses({});
     } else setRowStatuses(keepRetry);
     activeAdviceKey.current = adviceKey;
@@ -348,6 +351,7 @@ export function useBoardPinPage(input: {
   useEffect(() => {
     if (!live.current) return;
     adviceController.current?.abort();
+    actionablePage.current = null;
     const controller = new AbortController();
     adviceController.current = controller;
     const generation = ++adviceGeneration.current;
@@ -392,6 +396,7 @@ export function useBoardPinPage(input: {
         }
         const selectedIds = selection.selected.map((reference) => reference.threadId);
         const next = joinBoardPinPage(input.boardId, selectedIds, result);
+        actionablePage.current = next;
         setState(next);
         if (next.state === 'ready') setRowStatuses(keepRetry);
       } catch {
@@ -407,6 +412,7 @@ export function useBoardPinPage(input: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adviceKey, adviceRefreshNonce]);
 
+  const unresolved = Object.values(rowStatuses).some(unresolvedCommand);
   const start = (threadId: string, action: BoardPinAction) => {
     const sender = input.visit.sender;
     const row = state.state === 'ready' ? state.byThreadId.get(threadId) : undefined;
@@ -416,12 +422,12 @@ export function useBoardPinPage(input: {
       state.state !== 'ready' ||
       state.management !== 'allowed' ||
       !row?.actions.includes(action) ||
-      busyRows.current.has(threadId)
+      unresolved ||
+      actionablePage.current !== state ||
+      !caller.current
     )
       return false;
-    busyRows.current.add(threadId);
-    caller.current?.start({ boardId: input.boardId, threadId, action, sender });
-    queueMicrotask(() => busyRows.current.delete(threadId));
+    void caller.current.start({ boardId: input.boardId, threadId, action, sender });
     return true;
   };
 
@@ -434,7 +440,7 @@ export function useBoardPinPage(input: {
 
   const matchesCurrentAdvice = activeAdviceKey.current === adviceKey && callerCommandScope.current === commandScopeKey;
   return {
-    state: matchesCurrentAdvice ? state : { state: 'preparing' },
+    state: !matchesCurrentAdvice ? { state: 'preparing' } : unresolved ? { state: 'stale' } : state,
     rowStatuses: matchesCurrentAdvice ? rowStatuses : {},
     sender: input.visit.sender,
     needsRestart: matchesCurrentAdvice && needsRestart,
@@ -497,18 +503,32 @@ export function BoardPinThreadControls({
   onRefresh(): void;
 }): ReactNode {
   const confirmationId = useId();
-  const [pending, setPending] = useState<BoardPinAction | null>(null);
+  const [proposal, setProposal] = useState<{
+    row: BoardPinThread;
+    action: BoardPinAction;
+    title: string;
+  } | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLSpanElement>(null);
   const previousPending = useRef<BoardPinAction | null>(null);
   const action: BoardPinAction | null = row ? (row.pinned ? 'unpin' : 'pin') : null;
   const actionable = Boolean(row && action && management === 'allowed' && sender && row.actions.includes(action));
   const blocked = status !== undefined && status.state !== 'applied';
+  const pending =
+    actionable &&
+    !blocked &&
+    proposal &&
+    proposal.row === row &&
+    proposal.title === discussionTitle &&
+    proposal.action === action
+      ? proposal.action
+      : null;
+  const propose = () => {
+    if (row && action) setProposal({ row, action, title: discussionTitle });
+  };
   useEffect(() => {
-    if (!actionable || blocked || (pending !== null && pending !== action)) {
-      setPending(null);
-    }
-  }, [actionable, action, blocked, pending]);
+    if (proposal && !pending) setProposal(null);
+  }, [proposal, pending]);
   useEffect(() => {
     if (previousPending.current && !pending) {
       (statusRef.current ?? toggleRef.current)?.focus();
@@ -516,8 +536,8 @@ export function BoardPinThreadControls({
     previousPending.current = pending;
   }, [pending]);
   const confirmTitle = pending === 'unpin' ? m.board_pin_confirm_title_unpin() : m.board_pin_confirm_title_pin();
-  const confirmBody =
-    pending === 'unpin'
+  const describe = (change: BoardPinAction) =>
+    change === 'unpin'
       ? m.board_pin_confirm_unpin({ title: discussionTitle })
       : m.board_pin_confirm_pin({ title: discussionTitle });
   const statusText = status
@@ -548,7 +568,7 @@ export function BoardPinThreadControls({
     actionable && !blocked && action && menu
       ? createElement(Menu, {
           title: label,
-          entries: [{ type: 'item', label: actionLabel, onSelect: () => setPending(action) }],
+          entries: [{ type: 'item', label: actionLabel, onSelect: propose }],
           trigger: createElement(
             Button,
             {
@@ -573,7 +593,7 @@ export function BoardPinThreadControls({
               ...{ 'data-board-pin-focus': 'toggle' },
               'aria-expanded': pending === action,
               'aria-controls': confirmationId,
-              onClick: () => setPending(pending === action ? null : action),
+              onClick: pending ? () => setProposal(null) : propose,
             },
             actionLabel,
           )
@@ -593,7 +613,7 @@ export function BoardPinThreadControls({
           createElement(
             'p',
             { id: `${confirmationId}-description`, className: 'text-sm text-muted-foreground' },
-            confirmBody,
+            describe(pending),
           ),
           createElement(
             'div',
@@ -604,7 +624,7 @@ export function BoardPinThreadControls({
                 type: 'button',
                 variant: 'outline',
                 className: 'h-auto min-h-7 max-w-full whitespace-normal',
-                onClick: () => setPending(null),
+                onClick: () => setProposal(null),
               },
               m.board_pin_cancel(),
             ),
@@ -617,7 +637,7 @@ export function BoardPinThreadControls({
                   const confirmed = pending;
                   if (!confirmed) return;
                   onChange(confirmed);
-                  setPending(null);
+                  setProposal(null);
                 },
               },
               m.board_pin_confirm(),
@@ -628,8 +648,16 @@ export function BoardPinThreadControls({
     statusText
       ? createElement(
           'span',
-          { ref: statusRef, role: 'status', tabIndex: -1, className: 'text-sm text-muted-foreground' },
-          statusText,
+          {
+            ref: statusRef,
+            id: `${confirmationId}-status`,
+            role: 'status',
+            tabIndex: -1,
+            className: 'min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]',
+          },
+          status?.state === 'unknown' || status?.state === 'unavailable'
+            ? `${describe(status.action)} ${statusText}`
+            : statusText,
         )
       : null,
     status?.state === 'unknown' || status?.state === 'unavailable'
@@ -639,6 +667,7 @@ export function BoardPinThreadControls({
             type: 'button',
             variant: 'outline',
             ...{ 'data-board-pin-focus': 'retry' },
+            'aria-describedby': `${confirmationId}-status`,
             onClick: onRetry,
           },
           m.editorial_retry(),

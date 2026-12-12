@@ -26,7 +26,7 @@ export function NativeDocumentImage(props: DocumentImageProps) {
   const { image, occurrence } = props;
   const alt = occurrence?.alt ?? props.alt;
   // Replacing any supplied presentation fact or its alternative retires the image and inspector callbacks.
-  const identity = JSON.stringify([image, alt, occurrence?.decorative]);
+  const identity = JSON.stringify([image, alt, occurrence?.decorative, occurrence?.title]);
   return <DocumentImageDisclosure key={identity} {...props} alt={alt} />;
 }
 
@@ -48,6 +48,8 @@ function DocumentImageDisclosure({
   const options = { locale: locale as never };
   const unavailable = m.content_edition_image_unavailable({}, options);
   const decorative = occurrence?.decorative === true;
+  const title = occurrence?.title?.trim();
+  const description = !feedHref && !stage && !decorative ? title || alt : undefined;
   const imageAlt = occurrence && !decorative && !alt ? m.thread_attachment_image({}, options) : alt;
   const settle = useCallback((element: HTMLImageElement, result: 'ready' | 'failed') => {
     // Detached attempts cannot reveal credit or fail a later attempt. Failure is terminal until Retry.
@@ -151,7 +153,7 @@ function DocumentImageDisclosure({
       data-media-id={admitted ? image.id : mediaId}
       data-state={available ? 'ready' : 'unavailable'}
       aria-busy={recovering || undefined}
-      aria-label={!available && !decorative ? unavailable : undefined}
+      aria-label={!available && !decorative ? (description ? `${unavailable} — ${description}` : unavailable) : undefined}
       tabIndex={-1}
       className={
         tile
@@ -196,6 +198,7 @@ function DocumentImageDisclosure({
               type="button"
               variant="link"
               size="sm"
+              aria-label={description ? `${m.document_image_retry({}, options)} — ${description}` : undefined}
               onClick={(event) => retry(event.currentTarget)}
               disabled={recovering}
             >
@@ -209,6 +212,8 @@ function DocumentImageDisclosure({
           image={image}
           alt={alt}
           locale={locale}
+          title={title}
+          description={description}
           onUnavailable={failInspection}
           stage={stage}
           stageImage={stage && !feedHref ? picture : null}
