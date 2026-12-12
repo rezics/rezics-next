@@ -2,10 +2,12 @@ import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import definitions from '../recorded/definitions-release.json';
 import { catalogueSourcesFixture } from './catalogue-sources';
+import type { NativeRevisionDetail } from '../../features/catalogue/subject-changes';
 import { readValueExplanation, type ValueTransport } from '../../features/catalogue/value-explanation';
 
 export type ValueScenario =
   | 'selected'
+  | 'recorded'
   | 'paged'
   | 'review-denied'
   | 'review-error'
@@ -93,9 +95,20 @@ export function valueExplanationFixture(scenario: ValueScenario = 'selected', lo
       }
       if (decodeURIComponent(url.pathname) === `/v1/definitions/releases/${definitions.digest}`)
         return json(definitions);
-      // Preserve this fixture's unavailable-detail outcome through the bound native client.
-      if (url.pathname === `/v1/subjects/${id}/revisions/${selected.rezics.revision}`)
-        return json({ code: 'overloaded' }, 503);
+      if (url.pathname === `/v1/subjects/${id}/revisions/${selected.rezics.revision}`) {
+        if (scenario !== 'recorded') return json({ code: 'overloaded' }, 503);
+        return json({
+          subject: id,
+          revision: { revision: selected.rezics.revision, kind: 'propose', release: selected.rezics.release },
+          change: {
+            kind: 'candidate',
+            candidate: selected.id,
+            property,
+            context: read.subject.context,
+            reading: { decision: { head: 8, verdict: 'accept', revision: 6 }, selected: true, rank: selected.rank },
+          },
+        } satisfies NativeRevisionDetail);
+      }
       if (url.pathname !== `/v1/subjects/${id}/candidates`) return json({ code: 'not_found' }, 404);
       if (scenario === 'review-denied') return json({ code: 'forbidden' }, 403);
       if (scenario === 'review-error') return json({ code: 'overloaded' }, 503);

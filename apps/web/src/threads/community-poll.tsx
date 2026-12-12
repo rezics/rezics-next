@@ -81,6 +81,8 @@ export function CommunityPoll({
 }) {
   const heading = useId();
   const group = useId();
+  const outcome = useId();
+  const concealedVote = useId();
   const section = useRef<HTMLElement>(null);
   const focused = useRef(false);
   const visit = useRef<AbortController | null>(null);
@@ -90,7 +92,8 @@ export function CommunityPoll({
   const [selection, setSelection] = useState<string | null>(null);
   const [notice, setNotice] = useState<'stale' | 'changed' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState(false);
+  const [retryAction, setRetryAction] = useState<'vote' | 'withdraw' | 'close' | null>(null);
+  const retry = retryAction !== null;
   const [confirmClose, setConfirmClose] = useState(false);
 
   const source = useRef(isCurrent);
@@ -126,7 +129,7 @@ export function CommunityPoll({
     visit.current = opened;
     retained.current = null;
     changing.current = false;
-    setRetry(false);
+    setRetryAction(null);
     setBusy(false);
     setNotice(null);
     setConfirmClose(false);
@@ -192,10 +195,10 @@ export function CommunityPoll({
     }
     if (!current(opened)) return;
     if (result === 'unavailable') {
-      setRetry(true);
+      setRetryAction(command.kind === 'close' ? 'close' : command.optionId === null ? 'withdraw' : 'vote');
     } else {
       retained.current = null;
-      setRetry(false);
+      setRetryAction(null);
       if (result === 'denied') {
         setSelection(null);
         setView({ state: 'denied' });
@@ -224,6 +227,7 @@ export function CommunityPoll({
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="text-sm text-muted-foreground">
+          {notice === 'changed' ? m.thread_poll_updated() + ' ' : null}
           {m.thread_poll_read_failed()}
         </p>
         <Button
@@ -243,6 +247,15 @@ export function CommunityPoll({
   if (view.state !== 'current' || !view.poll) return null;
   const poll = view.poll;
   const ballot = editableBallot(owner, poll);
+  const hasConcealedVote = poll.own?.hasSelection && poll.own.optionId === null;
+  const retryLabel =
+    retryAction === 'close'
+      ? m.thread_poll_close()
+      : retryAction === 'withdraw'
+        ? m.thread_poll_withdraw()
+        : retryAction === 'vote'
+          ? m.thread_poll_vote()
+          : null;
   const canClose = !!owner.csrfToken && poll.state === 'open' && poll.actions.close;
   const locale = getLocale();
   const counts = new Intl.NumberFormat(locale);
@@ -265,11 +278,13 @@ export function CommunityPoll({
         </h2>
         {poll.state === 'closed' ? (
           <p className="text-sm text-muted-foreground">{m.thread_poll_closed()}</p>
-        ) : closes ? (
+        ) : closes && !retry ? (
           <p className="text-sm text-muted-foreground">{m.thread_poll_closes_at({ time: closes })}</p>
         ) : null}
       </div>
-      <fieldset disabled={!ballot || busy || retry}>
+      {/* A retained command can already have committed. Neither the prior vote nor
+          the checked draft represents a confirmed result until the next read. */}
+      <fieldset hidden={retry} disabled={!ballot || busy || retry}>
         <legend className="sr-only">{m.thread_poll_heading()}</legend>
         <ul role="list" className="divide-y divide-border" aria-label={m.thread_poll_results()}>
           {poll.options.map((option) => (
@@ -300,17 +315,29 @@ export function CommunityPoll({
           ))}
         </ul>
       </fieldset>
-      {notice || retry ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {retry
-            ? m.thread_poll_outcome_unknown()
-            : notice === 'changed'
-              ? m.thread_poll_updated()
-              : m.thread_poll_stale()}
+      {!retry && hasConcealedVote ? (
+        <p id={concealedVote} className="text-sm text-muted-foreground">
+          {m.thread_poll_concealed_vote()}
         </p>
       ) : null}
+      <p id={outcome} role="status" className="text-sm text-muted-foreground empty:sr-only">
+        {retry
+          ? `${retryLabel} — ${m.thread_poll_outcome_unknown()}`
+          : notice === 'changed'
+            ? m.thread_poll_updated()
+            : notice === 'stale'
+              ? m.thread_poll_stale()
+              : null}
+      </p>
       {retry ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => void send()} disabled={busy}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-describedby={outcome}
+          onClick={() => void send()}
+          disabled={busy}
+        >
           {m.thread_poll_retry()}
         </Button>
       ) : ballot || canClose ? (
@@ -331,6 +358,7 @@ export function CommunityPoll({
                   variant="outline"
                   size="sm"
                   disabled={busy}
+                  aria-describedby={hasConcealedVote ? concealedVote : undefined}
                   onClick={() => void send({ kind: 'ballot', optionId: null, expectedRevision: ballot.revision })}
                 >
                   {m.thread_poll_withdraw()}

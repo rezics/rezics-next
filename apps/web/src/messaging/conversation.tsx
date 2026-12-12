@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, Send } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Bubble, BubbleContent } from '@rezics/ui/shadcn/bubble';
@@ -17,6 +17,7 @@ import {
 } from '@rezics/ui/shadcn/message-scroller';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { HistoryFind, type HistoryMatch } from './history-find';
 import type { Member, Message, PendingMessage } from './model';
 
 export type ChatHistoryCopy = {
@@ -91,26 +92,10 @@ export function ChatHistory(props: ChatHistoryProps) {
   );
 }
 
-function ChatTimeline({
-  copy,
-  hasOlder,
-  loadingOlder,
-  locale,
-  members,
-  messages,
-  olderError,
-  onLoadOlder,
-  onReadThrough,
-  onRetryHistory,
-  onRetryMessage,
-  pending,
-  state,
-  viewerAccountId,
-}: ChatHistoryProps & { copy: ChatHistoryCopy }) {
-  const names = useMemo(() => new Map(members?.map((member) => [member.accountId, member.name])), [members]);
-  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
-  const timeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: 'short' }), [locale]);
+type TimelineProps = ChatHistoryProps & { copy: ChatHistoryCopy };
 
+function ChatTimeline(props: TimelineProps) {
+  const { copy, hasOlder, messages, onRetryHistory, pending, state } = props;
   if (state === 'loading') {
     return <EmptyState title={copy.loadingHistory} density="compact" role="status" busy />;
   }
@@ -136,33 +121,87 @@ function ChatTimeline({
   if (messages.length === 0 && pending.length === 0 && !hasOlder) {
     return <EmptyState title={copy.emptyHistory} density="compact" />;
   }
+  return <LoadedHistory {...props} />;
+}
+
+function LoadedHistory({
+  copy,
+  hasOlder,
+  loadingOlder,
+  locale,
+  members,
+  messages,
+  olderError,
+  onLoadOlder,
+  onReadThrough,
+  onRetryMessage,
+  pending,
+  viewerAccountId,
+}: TimelineProps) {
+  const names = useMemo(() => new Map(members?.map((member) => [member.accountId, member.name])), [members]);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
+  const timeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: 'short' }), [locale]);
+  const [selected, select] = useState<HistoryMatch | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const highlight = useRef<HTMLElement>(null);
+  const latest = useRef<HTMLDivElement>(null);
+  const last = messages.findLast((message) => !!message.body);
+
+  // Move only this history viewport. Typing, prepending and live updates never request a jump.
+  function reveal(element: HTMLElement | null, align: 'center' | 'end') {
+    const container = viewport.current;
+    if (!container || !element || !container.contains(element)) return;
+    const bounds = container.getBoundingClientRect();
+    const target = element.getBoundingClientRect();
+    container.scrollTop +=
+      align === 'end' ? target.bottom - bounds.bottom : target.top - bounds.top + (target.height - bounds.height) / 2;
+  }
+
+  useLayoutEffect(() => {
+    if (selected) reveal(highlight.current, 'center');
+  }, [selected]);
 
   return (
     <>
-      {hasOlder && onLoadOlder ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 pt-2">
-          {olderError ? (
-            <span className="text-sm text-destructive" role="alert">
-              {copy.olderError}
-            </span>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="pointer-coarse:min-h-11"
-            aria-disabled={loadingOlder}
-            onClick={() => {
-              if (!loadingOlder) onLoadOlder();
-            }}
-          >
-            {loadingOlder ? copy.loadingOlder : copy.loadOlder}
-          </Button>
-        </div>
-      ) : null}
+      <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-2 empty:hidden">
+        {hasOlder && onLoadOlder ? (
+          <>
+            {olderError ? (
+              <span className="text-sm text-destructive" role="alert">
+                {copy.olderError}
+              </span>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+              aria-disabled={loadingOlder}
+              onClick={() => {
+                if (!loadingOlder) onLoadOlder();
+              }}
+            >
+              {loadingOlder ? copy.loadingOlder : copy.loadOlder}
+            </Button>
+          </>
+        ) : null}
+        <HistoryFind
+          locale={locale}
+          messages={messages}
+          hasOlder={!!hasOlder && !!onLoadOlder}
+          selected={selected}
+          select={select}
+          latest={last ? () => reveal(latest.current, 'end') : undefined}
+        />
+      </div>
       <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
         <MessageScroller className="min-h-36 flex-1">
-          <MessageScrollerViewport aria-label={copy.historyLabel} className="px-1 pb-3 sm:px-3" preserveScrollOnPrepend>
+          <MessageScrollerViewport
+            ref={viewport}
+            aria-label={copy.historyLabel}
+            className="px-1 pb-3 sm:px-3"
+            preserveScrollOnPrepend
+          >
             <MessageScrollerContent className="justify-end gap-3 py-4">
               {messages.map((message, index) => {
                 const mine = message.senderAccountId === viewerAccountId;
@@ -197,10 +236,21 @@ function ChatTimeline({
                         </MessageHeader>
                         <Bubble variant={mine ? 'tinted' : 'muted'} className="max-w-[92%] sm:max-w-[86%]">
                           <BubbleContent
+                            ref={message === last ? latest : undefined}
                             dir="auto"
                             className="text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap"
                           >
-                            {message.body ?? copy.deletedMessage}
+                            {selected?.id === message.id && message.body ? (
+                              <>
+                                {message.body.slice(0, selected.start)}
+                                <mark ref={highlight} className="bg-primary text-primary-foreground">
+                                  {message.body.slice(selected.start, selected.end)}
+                                </mark>
+                                {message.body.slice(selected.end)}
+                              </>
+                            ) : (
+                              message.body ?? copy.deletedMessage
+                            )}
                           </BubbleContent>
                         </Bubble>
                       </MessageContent>

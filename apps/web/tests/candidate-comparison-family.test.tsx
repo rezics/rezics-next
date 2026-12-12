@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { pickText } from '@rezics/composition';
+import definitions from '../src/kernel/recorded/definitions-release.json';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { candidateFixture } from '../src/kernel/fake/subject-candidates';
 import { contextFixture } from '../src/kernel/fake/context-curation';
@@ -94,17 +96,24 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(target.disabled).toBe(false);
     await act(async () => target.click());
   };
-  const select = async (element: HTMLSelectElement, value: string) => {
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(element, value);
-      element.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+  const { chooseSelect, selectValue } = await import('./support/select');
+  const select = async (element: HTMLElement, value: string) => {
+    const labels: Record<string, string> = {
+      preferred: m.candidate_rank_preferred(),
+      inherit: m.context_inherit(),
+      replace: m.context_replace(),
+      suppress: m.context_suppress(),
+    };
+    const fields = definitions.release.properties;
+    const label = labels[value] ?? pickText(fields[value as keyof typeof fields].labels, 'en').text;
+    await chooseSelect(element, label);
+    expect(selectValue(element)).toBe(value);
   };
   const include = (scope: ParentNode, id: string) => scope.querySelector<HTMLElement>(`[id="include-${id}"]`)!;
   const toggle = async (scope: ParentNode, id: string) => {
     await act(async () => include(scope, id).click());
   };
-  const rank = (scope: ParentNode, id: string) => scope.querySelector<HTMLSelectElement>(`[id="rank-${id}"]`)!;
+  const rank = (scope: ParentNode, id: string) => scope.querySelector<HTMLButtonElement>(`[id="rank-${id}"]`)!;
   const confirmation = (scope: ParentNode, action: string) => {
     const region = [...scope.querySelectorAll<HTMLElement>('section[aria-labelledby]')].find(
       (node) => node.querySelector('h4')?.textContent === m.candidate_confirm_title({ action }),
@@ -116,7 +125,7 @@ test('candidate family preserves comparison, private whole selection, independen
   const open = async (fixture: ReturnType<typeof candidateFixture>, scope: HTMLElement = host) => {
     await click(scope, m.candidate_entry());
     await until(() => !!scope.querySelector('#candidate-field'));
-    await select(scope.querySelector<HTMLSelectElement>('#candidate-field')!, fixture.property);
+    await select(scope.querySelector<HTMLButtonElement>('#candidate-field')!, fixture.property);
     await until(
       () => buttons(scope, m.candidate_review()).length > 0 || scope.textContent!.includes(m.candidate_empty()),
     );
@@ -165,6 +174,18 @@ test('candidate family preserves comparison, private whole selection, independen
       await click(host, action);
       const region = confirmation(host, action);
       expect(window.document.activeElement).toBe(region);
+      expect(region.textContent).toContain(m.context_global());
+      if (action === m.candidate_adopt()) {
+        expect(region.textContent).toContain(m.rwreviewevidence_selection_rank());
+        expect(region.textContent).toContain('1943');
+        expect(region.textContent).not.toContain('1946');
+      } else {
+        expect(region.textContent).toContain(m.rwreviewevidence_proposed_rank());
+        expect(region.textContent).toContain('1946');
+        expect(region.textContent).toContain(
+          action === m.candidate_accept() ? m.rwreviewoutcome_accept() : m.rwreviewoutcome_reject(),
+        );
+      }
       expect(trigger.disabled).toBe(true);
       expect(posts(fixture)).toHaveLength(0);
       await act(async () => userEvent.tab());
@@ -200,7 +221,7 @@ test('candidate family preserves comparison, private whole selection, independen
     await click(host, m.candidate_reload());
     await until(() => buttons(host, m.candidate_review()).length > 0);
     expect(include(host, fixture.candidate.id).getAttribute('aria-checked')).toBe('true');
-    expect(rank(host, fixture.candidate.id).value).toBe('preferred');
+    expect(selectValue(rank(host, fixture.candidate.id))).toBe('preferred');
     expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(3);
 
     // A Global provider handoff keeps the anonymous public reading and its off-page selected member.
@@ -284,6 +305,13 @@ test('candidate family preserves comparison, private whole selection, independen
     await open(scalar);
     expect(host.textContent).toContain(m.candidate_selection_limit({ limit: '1' }));
     expect(include(host, scalar.candidate.id).hasAttribute('disabled')).toBe(true);
+    await toggle(host, scalar.publicRead.subject.statements[scalar.property]![0]!.id);
+    await click(host, m.candidate_adopt());
+    const clearing = confirmation(host, m.candidate_adopt());
+    expect(clearing.textContent).toContain(m.rwreviewoutcome_clear());
+    expect(clearing.textContent).not.toContain(m.rwreviewevidence_selection_rank());
+    await click(clearing, m.candidate_cancel());
+    expect(posts(scalar)).toHaveLength(0);
 
     // Supplied-data growth: 1/8/32 current public language assertions, not a 32-row
     // candidate response (native candidate pages remain <=20). No backend cap is invented.
@@ -352,7 +380,7 @@ test('candidate family preserves comparison, private whole selection, independen
     await click(host, m.candidate_close());
     await click(host, m.candidate_entry());
     await until(() => !!host.querySelector('#candidate-field'));
-    await select(host.querySelector<HTMLSelectElement>('#candidate-field')!, unresolved.property);
+    await select(host.querySelector<HTMLButtonElement>('#candidate-field')!, unresolved.property);
     await until(() => host.textContent!.includes(m.candidate_choice_unresolved()));
     expect(include(host, unresolved.candidate.id).getAttribute('aria-checked')).toBe('true');
     expect(rank(host, unresolved.candidate.id).disabled).toBe(true);
@@ -410,7 +438,7 @@ test('candidate family preserves comparison, private whole selection, independen
       await render(view(failed));
       await click(host, m.candidate_entry());
       await until(() => !!host.querySelector('#candidate-field'));
-      await select(host.querySelector<HTMLSelectElement>('#candidate-field')!, failed.property);
+      await select(host.querySelector<HTMLButtonElement>('#candidate-field')!, failed.property);
       await until(() =>
         host.textContent!.includes(scenario === 'empty' ? m.candidate_empty() : m.candidate_unavailable()),
       );
@@ -470,7 +498,7 @@ test('candidate family preserves comparison, private whole selection, independen
       const options = { locale: locale as never };
       await click(host, m.candidate_entry({}, options));
       await until(() => !!host.querySelector('#candidate-field'));
-      await select(host.querySelector<HTMLSelectElement>('#candidate-field')!, long.property);
+      await select(host.querySelector<HTMLButtonElement>('#candidate-field')!, long.property);
       await until(() => buttons(host, m.candidate_review({}, options)).length > 0);
       await click(host, m.candidate_review({}, options));
       const panel = host.querySelector<HTMLElement>('[data-candidate-panel="proposed"]')!;
@@ -572,7 +600,7 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(posts(first)).toHaveLength(0);
     expect(posts(second)).toHaveLength(1);
     expect(a.textContent).not.toContain(m.candidate_rejected());
-    expect(rank(a, first.candidate.id).value).toBe('preferred');
+    expect(selectValue(rank(a, first.candidate.id))).toBe('preferred');
 
     // Community inherit/replace/suppress use real Context reads, separate from Global.
     for (const mode of ['inherit', 'replace', 'suppress'] as const) {
@@ -589,7 +617,7 @@ test('candidate family preserves comparison, private whole selection, independen
       );
       await click(host, m.candidate_entry());
       await until(() => !!host.querySelector('#context-mode'));
-      await select(host.querySelector<HTMLSelectElement>('#context-mode')!, mode);
+      await select(host.querySelector<HTMLButtonElement>('#context-mode')!, mode);
       if (mode === 'replace') {
         for (const choice of host.querySelectorAll<HTMLElement>('[role="checkbox"]'))
           if (choice.getAttribute('aria-checked') === 'true') await act(async () => choice.click());
@@ -602,6 +630,12 @@ test('candidate family preserves comparison, private whole selection, independen
       expect(region.textContent).toContain(
         mode === 'inherit' ? m.context_inherit() : mode === 'replace' ? m.context_replace() : m.context_suppress(),
       );
+      expect(region.textContent).toContain('Readers’ edition');
+      if (mode !== 'replace') {
+        expect(region.textContent).toContain(m.context_empty_selection());
+        expect(region.textContent).not.toContain(m.rwreviewoutcome_clear());
+        expect(region.textContent).not.toContain(m.rwreviewevidence_selection_rank());
+      }
       await click(region, m.context_adopt());
       await until(() => host.textContent!.includes(m.context_saved()));
       const writes = context.calls.filter((call) => call.method === 'POST');
@@ -613,7 +647,7 @@ test('candidate family preserves comparison, private whole selection, independen
       });
       await click(host, m.candidate_reload());
       await until(() => !!host.querySelector('#context-mode'));
-      expect(host.querySelector<HTMLSelectElement>('#context-mode')!.value).toBe(mode);
+      expect(selectValue(host.querySelector('#context-mode'))).toBe(mode);
     }
 
     // Context uncertain recovery preserves its distinct context, mode and native receipt.
@@ -638,7 +672,7 @@ test('candidate family preserves comparison, private whole selection, independen
     );
     await click(host, m.candidate_entry());
     await until(() => !!host.querySelector('#context-mode'));
-    await select(host.querySelector<HTMLSelectElement>('#context-mode')!, 'suppress');
+    await select(host.querySelector<HTMLButtonElement>('#context-mode')!, 'suppress');
     await confirm(host, m.context_adopt());
     await until(() => buttons(host, m.candidate_retry()).length === 1);
     const oldContextCommand = structuredClone(contextCommands[0]!);
@@ -649,7 +683,7 @@ test('candidate family preserves comparison, private whole selection, independen
       mode: 'suppress',
       selection: [],
     });
-    expect(host.querySelector<HTMLSelectElement>('#context-mode')!.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('#context-mode')!.disabled).toBe(true);
     await click(host, m.candidate_retry());
     await until(() => host.textContent!.includes(m.context_saved()));
     expect(contextCommands).toHaveLength(2);
@@ -694,7 +728,7 @@ test('candidate family preserves comparison, private whole selection, independen
       expectedReader: transport.reader,
     });
     expect(button(host, m.candidate_cancel()).disabled).toBe(true);
-    expect(host.querySelector<HTMLSelectElement>('#candidate-field')!.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('#candidate-field')!.disabled).toBe(true);
     await click(host, m.candidate_retry());
     await until(() => host.textContent!.includes(m.candidate_selection_confirmed()));
     expect(commands).toHaveLength(2);
@@ -846,7 +880,7 @@ test('candidate family preserves comparison, private whole selection, independen
         await render(boundary('original-reader'));
         await click(host, m.candidate_entry());
         await until(() => !!host.querySelector('#candidate-field'));
-        await select(host.querySelector<HTMLSelectElement>('#candidate-field')!, retired.property);
+        await select(host.querySelector<HTMLButtonElement>('#candidate-field')!, retired.property);
         if (operation === 'confirm') {
           await until(() => buttons(host, m.candidate_review()).length > 0);
           await compare();

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Bookmark, ChevronDown, LockKeyhole, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -26,6 +26,8 @@ export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
+  recovery,
+  refresh,
   moves,
   initialFilters,
   returnEntry,
@@ -46,6 +48,8 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  recovery?: ReactNode;
+  refresh?: () => void;
   moves?: {
     visit: object;
     progress: FavoriteMoveBatch | null;
@@ -72,10 +76,14 @@ export function FavoritesList({
   onCommand: (command: FavoriteCommand, onSuccess?: () => void) => void;
 }) {
   const [filters, setFilters] = useState(initialFilters ?? allEntries);
-  const [editor, setEditor] = useState<string | null>(null);
-  const editing = canUpdate && entries.some((entry) => entry.id === editor);
-  useEffect(() => {
-    if (!editing) setEditor(null);
+  // A refresh can replace every row. Keep only the local edit, never a former source projection.
+  const [draft, setDraft] = useState<{ id: string; text: string | null } | null>(null);
+  const editor = canUpdate ? draft?.id : undefined;
+  const editing = editor !== undefined;
+  useLayoutEffect(() => {
+    if (!canUpdate) setDraft(null);
+  }, [canUpdate]);
+  useLayoutEffect(() => {
     onEditing?.(editing);
     return () => onEditing?.(false);
   }, [editing, onEditing]);
@@ -97,7 +105,7 @@ export function FavoritesList({
   const kindId = useId();
   const returning = useRef(returnEntry);
   useEffect(() => {
-    if (!loading || !returning.current) return;
+    if (recovery || !loading || !returning.current) return;
     const cancel = () => {
       returning.current = undefined;
     };
@@ -109,13 +117,13 @@ export function FavoritesList({
       document.removeEventListener('keydown', cancel, true);
       document.removeEventListener('wheel', cancel, true);
     };
-  }, [loading]);
+  }, [loading, recovery]);
   const row = useRef<HTMLLIElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || updating) return;
+    if (loading || updating || recovery) return;
     if (returning.current) {
       returning.current = undefined;
       const active = document.activeElement;
@@ -134,7 +142,44 @@ export function FavoritesList({
     if (!moving.current) return;
     moving.current = false;
     heading.current?.focus();
-  }, [loading, updating, textId, visible]);
+  }, [loading, updating, recovery, textId, visible]);
+  const detached = editing && draft && !entries.some((entry) => entry.id === editor) ? (
+    <section className="mx-auto max-w-3xl space-y-2 py-4 text-sm">
+      <p role="status">{m.favorites_draft_detached()}</p>
+      {draft.text !== null && (
+        <Textarea
+          aria-label={m.favorites_private_note()}
+          data-favorite-editor=""
+          readOnly
+          value={draft.text}
+          autoComplete="off"
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!recovery && refresh && (
+          <Button type="button" className={controlClass} disabled={loading || updating} onClick={refresh}>
+            {m.status_retry()}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className={controlClass}
+          disabled={updating}
+          onClick={() => setDraft(null)}
+        >
+          {draft.text !== null ? m.favorites_draft_discard() : m.action_cancel()}
+        </Button>
+      </div>
+    </section>
+  ) : null;
+  if (recovery)
+    return (
+      <>
+        {detached}
+        {recovery}
+      </>
+    );
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
@@ -163,6 +208,7 @@ export function FavoritesList({
           </NativeSelect>
         </div>
       </div>
+      {detached}
       {entries.length || hasPrevious || hasNext || filtered ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
@@ -246,7 +292,10 @@ export function FavoritesList({
                 }
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
-                onEdit={(open) => setEditor(open ? entry.id : null)}
+                draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
+                onEdit={(text) =>
+                  setDraft(text === null ? null : { id: entry.id, text: text === (entry.note ?? '') ? null : text })
+                }
                 day={
                   sort === 'manual'
                     ? null
@@ -366,6 +415,7 @@ function FavoriteRow({
   selection,
   rowRef,
   onVisit,
+  draft,
   onEdit,
   entry,
   day,
@@ -379,7 +429,8 @@ function FavoriteRow({
   selection: { checked: boolean; number: number; toggle: () => void } | undefined;
   rowRef: Ref<HTMLLIElement> | undefined;
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
-  onEdit: (open: boolean) => void;
+  draft: string | null;
+  onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
   day: string | null;
   manual: boolean;
@@ -396,7 +447,6 @@ function FavoriteRow({
   const [removing, setRemoving] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
   const open = canUpdate && draft !== null;
   const saved = useRef(false);
   useEffect(() => {
@@ -410,8 +460,7 @@ function FavoriteRow({
   const note = draft?.trim() ? draft : null;
   useEffect(() => {
     if (!canRemove) setRemoving(false);
-    if (!canUpdate) setDraft(null);
-  }, [canUpdate, canRemove]);
+  }, [canRemove]);
   const target = entry.target;
   const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
   const title = target?.title || m.threads_untitled();
@@ -455,8 +504,7 @@ function FavoriteRow({
           onOpenChange={(next) => {
             if (open && draft !== (entry.note ?? '')) return;
             if (next) setRemoving(false);
-            onEdit(next);
-            setDraft(next ? (entry.note ?? '') : null);
+            onEdit(next ? (entry.note ?? '') : null);
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -545,8 +593,7 @@ function FavoriteRow({
                   if (busy) return;
                   onCommand({ kind: 'annotate', id: entry.id, note }, () => {
                     saved.current = true;
-                    onEdit(false);
-                    setDraft(null);
+                    onEdit(null);
                   });
                 }}
               >
@@ -560,7 +607,7 @@ function FavoriteRow({
                   value={draft}
                   disabled={busy}
                   maxLength={favoriteNoteLimit}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onChange={(event) => onEdit(event.currentTarget.value)}
                 />
                 <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
                 <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
@@ -573,8 +620,7 @@ function FavoriteRow({
                   disabled={busy}
                   className={controlClass}
                   onClick={() => {
-                    onEdit(false);
-                    setDraft(null);
+                    onEdit(null);
                     edit.current?.focus();
                   }}
                 >
