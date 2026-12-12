@@ -21,7 +21,7 @@ export const characterSummary =
 export const categories = {
   works: { title: 'Works', summary: 'Novels, companion texts, and editions' },
   characters: { title: 'Characters', summary: 'Surveyors, delegates, and their affiliations' },
-  world: { title: 'World', summary: 'Places, factions, and lore of the coast' },
+  world: { title: 'World', summary: 'Places, organizations, and lore of the coast' },
 } as const;
 
 export type Category = keyof typeof categories;
@@ -57,7 +57,7 @@ export const groups = {
   },
   factions: {
     category: 'world',
-    title: 'Factions',
+    title: 'Organizations',
     summary: 'The institutions that measure coastal time and decide how it is used.',
   },
   lore: {
@@ -92,7 +92,16 @@ export function entryPath(id: string) {
 type Fact = { label: string } & ({ value: string } | { entry: string });
 type Edition = { label: string; format: 'print' | 'digital' };
 
+type Passage = {
+  id: string;
+  location: string;
+  edition: Edition;
+  excerpt: string;
+  references: readonly string[];
+};
+
 const paperback = { label: 'First paperback', format: 'print' } as const;
+const supplement = { label: 'Digital supplement', format: 'digital' } as const;
 const ebook = { label: 'E-book', format: 'digital' } as const;
 
 export type ArchiveEntry = {
@@ -101,10 +110,14 @@ export type ArchiveEntry = {
   summary: string;
   sections: readonly { title: string; text: string }[];
   facts?: readonly Fact[];
-  publication?: { year: number; editions: readonly Edition[] };
+  publication?: {
+    year: number;
+    editions: readonly Edition[];
+    passages: readonly Passage[];
+  };
 } & (
   | { kind: 'Character'; group?: CharacterGroup; indexName: string; firstAppearance: string }
-  | { kind: 'Volume 1' | 'Volume 2' | 'Volume 3' | 'Companion' | 'Place' | 'Faction' | 'Lore'; group: Group }
+  | { kind: 'Volume 1' | 'Volume 2' | 'Volume 3' | 'Companion' | 'Place' | 'Organization' | 'Lore'; group: Group }
 );
 
 export type CharacterEntry = Extract<ArchiveEntry, { kind: 'Character' }>;
@@ -125,6 +138,24 @@ export const entries: readonly ArchiveEntry[] = [
     publication: {
       year: 2024,
       editions: [paperback, ebook, { label: 'Annotated field edition', format: 'print' }],
+      passages: [
+        {
+          id: 'brass-gauge',
+          edition: paperback,
+          location: 'Chapter 1 · The brass gauge',
+          excerpt:
+            'The Coast Survey had set the first gauge at North Sill in the year 62. Iona could still feel the date beneath her thumb, punched into the brass one dot at a time.',
+          references: ['first-coast-survey', 'north-sill', 'coast-survey-faction', 'iona-venn'],
+        },
+        {
+          id: 'last-stake',
+          edition: paperback,
+          location: 'Chapter 4 · The last stake',
+          excerpt:
+            'The clock said flood. Iona walked dry-footed to the last stake, turned and waved. Pell held up the siltglass. Her shadow stayed on it long after she came in.',
+          references: ['north-sill-unmarked-hour', 'iona-venn', 'pell-adair', 'siltglass', 'the-unmarked-hour'],
+        },
+      ],
     },
   },
   {
@@ -139,7 +170,28 @@ export const entries: readonly ArchiveEntry[] = [
         text: 'A winter hearing brings pilots, station keepers, and glassmakers to Brinecross. Iona must draw a chart that all three can use before the next spring tide reaches their quays.',
       },
     ],
-    publication: { year: 2025, editions: [paperback, ebook] },
+    publication: {
+      year: 2025,
+      editions: [paperback, ebook],
+      passages: [
+        {
+          id: 'two-quays',
+          edition: paperback,
+          location: 'Chapter 2 · Two quays',
+          excerpt:
+            'Sera Orr read the accord of 84 aloud. Each harbour owed the Tidemark Assembly a copy. The original stayed where the watch had been set, which in Brinecross meant naming the quay.',
+          references: ['brinecross-accord', 'brinecross', 'tidemark-assembly-faction', 'sera-orr'],
+        },
+        {
+          id: 'one-clock',
+          edition: paperback,
+          location: 'Chapter 7 · One clock',
+          excerpt:
+            'Dain Aster laid the ferry logs beside Iona’s sealed sheet. “Two crews,” he told Sera, “but one clock. They both took the hour from the notice on the outer quay.”',
+          references: ['winter-hearing', 'dain-aster', 'sera-orr', 'iona-venn', 'north-sill-unmarked-hour'],
+        },
+      ],
+    },
   },
   {
     id: 'the-last-true-sounding',
@@ -153,7 +205,20 @@ export const entries: readonly ArchiveEntry[] = [
         text: 'The coastal stations agree to keep their clocks open for one tide. Iona and the harbour pilots follow the original datum south, where the road they need is still under water.',
       },
     ],
-    publication: { year: 2026, editions: [paperback, ebook] },
+    publication: {
+      year: 2026,
+      editions: [paperback, ebook],
+      passages: [
+        {
+          id: 'pin-hole',
+          edition: paperback,
+          location: 'Chapter 6 · The pin hole',
+          excerpt:
+            'Nella Voss pushed the spare pin into the milestone. At Iona’s signal every boat along the drowned road lowered a line. At North Sill the keeper raised his lamp and the crews called out their depths.',
+          references: ['open-sounding', 'nella-voss', 'iona-venn', 'old-coast-road', 'north-sill'],
+        },
+      ],
+    },
   },
   {
     id: 'salt-ledger',
@@ -167,7 +232,20 @@ export const entries: readonly ArchiveEntry[] = [
         text: 'Seven short records revisit the trilogy from the viewpoints of ferry crews and glassworkers. The collection assumes that the reader has finished The Last True Sounding.',
       },
     ],
-    publication: { year: 2026, editions: [{ label: 'Digital supplement', format: 'digital' }] },
+    publication: {
+      year: 2026,
+      editions: [supplement],
+      passages: [
+        {
+          id: 'paired-watch',
+          edition: supplement,
+          location: 'Record 5 · The paired watch',
+          excerpt:
+            'From the Coast Survey training rota, in Iona Venn’s hand. “Give each apprentice a clean sheet. Keep Pell Adair’s lamp log folded until both have signed.”',
+          references: ['iona-venn', 'pell-adair', 'coast-survey-faction'],
+        },
+      ],
+    },
   },
   {
     id: 'iona-venn',
@@ -318,7 +396,7 @@ export const entries: readonly ArchiveEntry[] = [
   {
     id: 'coast-survey-faction',
     group: 'factions',
-    kind: 'Faction',
+    kind: 'Organization',
     title: 'Coast Survey',
     summary: 'A rotating body of observers charged with measuring tides and maintaining the station line.',
     facts: [{ label: 'Surveyor', entry: 'iona-venn' }],
@@ -332,7 +410,7 @@ export const entries: readonly ArchiveEntry[] = [
   {
     id: 'tidemark-assembly-faction',
     group: 'factions',
-    kind: 'Faction',
+    kind: 'Organization',
     title: 'Tidemark Assembly',
     summary: 'Harbour delegates who set common sailing windows and settle disputed tide records.',
     facts: [{ label: 'Delegate', entry: 'sera-orr' }],
@@ -383,6 +461,7 @@ export type TimelineEvent = {
   summary: string;
   account: string;
   place: string;
+  participants?: readonly string[];
   organizations: readonly { id: string; role: string }[];
   reference?: { id: string; label: string };
 };
@@ -422,8 +501,9 @@ export const timeline: readonly TimelineEvent[] = [
     title: 'The Unmarked Hour at North Sill',
     summary: 'Iona Venn records a stretch of exposed coast during an officially uninterrupted flood tide.',
     account:
-      'Iona checked the wet line on the brass gauge against the station clock, then marked the last stake she could reach on foot. A crew inland kept a second record of the same tide. The two readings became the basis of the winter hearing.',
+      'Iona checked the wet line on the brass gauge against the station clock, then marked the last stake she could reach on foot. Pell took the siltglass inland to compare it with a second record of the tide. The two readings became the basis of the winter hearing.',
     place: 'north-sill',
+    participants: ['iona-venn', 'pell-adair'],
     organizations: [
       {
         id: 'coast-survey-faction',
@@ -437,6 +517,21 @@ export const timeline: readonly TimelineEvent[] = [
     reference: { id: 'the-unmarked-hour', label: 'Related term' },
   },
   {
+    id: 'winter-hearing',
+    year: 109,
+    title: 'The winter hearing',
+    summary: 'Two ferry logs that appeared to corroborate the harbour clock turn out to share a single source.',
+    account:
+      'At Brinecross, Dain Aster traced both readings to the same posted notice. Sera Orr asked the crews for their original sheets. Iona proposed a public watch with an independent observer at each station.',
+    place: 'brinecross',
+    participants: ['dain-aster', 'sera-orr', 'iona-venn'],
+    organizations: [
+      { id: 'tidemark-assembly-faction', role: 'Called the hearing and compared the original ferry logs.' },
+      { id: 'coast-survey-faction', role: 'Supplied the sealed North Sill record and proposed a joint watch.' },
+    ],
+    reference: { id: 'north-sill-unmarked-hour', label: 'Disputed reading' },
+  },
+  {
     id: 'open-sounding',
     year: 110,
     title: 'The open sounding',
@@ -444,6 +539,7 @@ export const timeline: readonly TimelineEvent[] = [
     account:
       'Ferry crews were invited to bring their own measuring lines. They took readings from the last milestone at the same time as the station keepers and copied them onto a single tide sheet.',
     place: 'old-coast-road',
+    participants: ['nella-voss', 'iona-venn'],
     organizations: [
       { id: 'coast-survey-faction', role: 'Located the benchmark and compared the crews’ independent readings.' },
     ],
@@ -451,8 +547,26 @@ export const timeline: readonly TimelineEvent[] = [
   },
 ];
 
+export const records = [...entries, ...timeline];
+
+export function archiveRecord(id: string) {
+  const record = records.find((item) => item.id === id);
+  if (!record) throw new Error(`Unknown archive entry ${id}`);
+  return record;
+}
+
+export const timelineYears = Array.from(new Set(timeline.map(({ year }) => year)), (year) => ({
+  year,
+  events: timeline.filter((event) => event.year === year),
+}));
+
 export const volumes = entries.filter((entry) => entry.group === 'main-trilogy');
 export const companions = entries.filter((entry) => entry.group === 'companions');
+
+export const readingOrder = [...volumes, ...companions];
+export const sources = readingOrder.flatMap(
+  (book) => book.publication?.passages.map((passage) => ({ ...passage, book })) ?? [],
+);
 
 const characters = entries.filter((entry) => entry.kind === 'Character');
 export const orderedCharacters = characters.toSorted((left, right) =>
@@ -478,20 +592,23 @@ export const storyArcs = [
   {
     id: 'north-sill-watch',
     title: 'The North Sill watch',
-    summary: 'A missing low tide sends the station crew in search of an independent reading.',
-    records: ['the-hour-below', 'north-sill-unmarked-hour'],
+    question: 'Who saw the tide go out?',
+    summary: 'Follow Iona from the station to the exposed stake and compare her reading with the mark on the glass.',
+    records: ['the-hour-below', 'iona-venn', 'north-sill', 'north-sill-unmarked-hour', 'siltglass'],
   },
   {
     id: 'harbour-hearing',
     title: 'The harbour hearing',
-    summary: 'The survey records reach Brinecross and the Assembly tests their provenance.',
-    records: ['a-chart-for-the-drift', 'brinecross'],
+    question: 'Why did the ferry logs agree?',
+    summary: 'Trace the two readings back to the outer quay and see why the Assembly called for the original sheets.',
+    records: ['a-chart-for-the-drift', 'dain-aster', 'brinecross', 'winter-hearing', 'tidemark-assembly-faction'],
   },
   {
     id: 'open-sounding',
     title: 'The open sounding',
-    summary: 'A joint watch tests the claims at the heart of the dispute.',
-    records: ['the-last-true-sounding', 'open-sounding'],
+    question: 'How did the crews check the gauge?',
+    summary: 'Follow Nella to the flooded milestone and compare the crews’ depths with the Survey’s benchmark.',
+    records: ['the-last-true-sounding', 'nella-voss', 'old-coast-road', 'open-sounding', 'coast-survey-faction'],
   },
 ];
 
@@ -527,7 +644,7 @@ export const wikiWorkshop = [
   {
     id: 'pages-to-expand',
     title: 'Pages to expand',
-    text: 'The Old Coast Road needs station references. The Brinecross Accord needs an edition cross-reference. The Salt Ledger needs an index of its exercises.',
+    text: 'Compare the annotated field edition of The Hour Below with the paperback. Note any changes to the station diagram. Salt Ledger still needs an index of its exercises.',
   },
 ];
 
@@ -581,7 +698,7 @@ function linkGrid(id: string, links: Link[]): CompositionNode {
   return { type: 'LinkGrid', props: { id, links: links.map(({ label, href }) => ({ label, href })) } };
 }
 
-function recordLink(entry: ArchiveEntry): Link {
+function recordLink(entry: ArchiveEntry | TimelineEvent): Link {
   return { href: entryPath(entry.id), label: entry.title };
 }
 
@@ -621,12 +738,21 @@ const characterDocument: CompositionNode[] = [
 const categoryDocuments = {
   works: [
     heading('edition-formats', 'Edition formats by work', 2),
-    linkGrid('published-works', [...volumes, ...companions].map(recordLink)),
+    linkGrid('published-works', readingOrder.map(recordLink)),
     heading('work-categories', 'Work categories', 2),
     linkGrid('work-directories', groupsIn('works').map(groupLink)),
   ],
   characters: characterDocument,
-  world: [linkGrid('world-directories', groupsIn('world').map(groupLink))],
+  world: [
+    linkGrid('world-directories', groupsIn('world').map(groupLink)),
+    ...storyArcs.flatMap(({ id, title, records }) => [
+      heading(id, title, 2),
+      linkGrid(
+        `${id}-entries`,
+        records.map((record) => recordLink(archiveRecord(record))),
+      ),
+    ]),
+  ],
 };
 
 const configuredPages = [
@@ -641,6 +767,14 @@ const configuredPages = [
         { href: timelinePath, label: 'Timeline' },
         { href: seriesPath, label: 'Series record' },
       ]),
+      heading('investigation', 'Follow the missing hour', 2),
+      linkGrid(
+        'story-arcs',
+        storyArcs.map(({ id, question }) => ({
+          href: `${categoryPath('world')}#${id}`,
+          label: question,
+        })),
+      ),
     ],
     { kind: 'overview' },
   ),
@@ -659,17 +793,19 @@ const configuredPages = [
     readingPath,
     'Reading order',
     'Follow the trilogy by volume, then read the companion records.',
-    [linkGrid('reading-sequence', [...volumes, ...companions].map(recordLink))],
+    [linkGrid('reading-sequence', readingOrder.map(recordLink))],
     { kind: 'reading-order' },
   ),
   configuredPage(
     timelinePath,
     'Timeline',
     'Dates use Survey Reckoning (SR), the calendar of the coastal stations.',
-    timeline.flatMap((event) => [
-      heading(`year-${event.year}`, `SR ${event.year}`, 2),
-      { type: 'Text', props: { id: `year-${event.year}-summary`, text: event.summary } },
-      linkGrid(`year-${event.year}-entry`, [{ href: entryPath(event.id), label: event.title }]),
+    timelineYears.flatMap(({ year, events }) => [
+      heading(`year-${year}`, `SR ${year}`, 2),
+      ...events.flatMap((event): CompositionNode[] => [
+        { type: 'Text', props: { id: `${event.id}-summary`, text: event.summary } },
+        linkGrid(`${event.id}-entry`, [recordLink(event)]),
+      ]),
     ]),
     { kind: 'timeline' },
   ),
@@ -706,7 +842,9 @@ const configuredPages = [
     const directory = groups[group];
     const body = [linkGrid('entries', entriesIn(group).map(recordLink))];
     if ('faction' in directory) {
-      body.push(linkGrid('faction-article', [{ href: entryPath(directory.faction), label: 'View faction article' }]));
+      body.push(
+        linkGrid('faction-article', [{ href: entryPath(directory.faction), label: 'View organization article' }]),
+      );
     }
     return configuredPage(groupPath(group), directory.title, directory.summary, body, { kind: 'group', group });
   }),
