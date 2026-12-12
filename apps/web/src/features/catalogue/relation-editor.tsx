@@ -58,7 +58,7 @@ import {
 // Presentation only: each action keeps its own target and focus, with no stretched row action.
 const relationSurface = [
   'min-w-0 space-y-6 [overflow-wrap:anywhere]',
-  '[&_button]:h-auto [&_button]:min-h-7 [&_button]:whitespace-normal',
+  '[&_button]:h-auto [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:whitespace-normal',
   '[&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:min-h-11',
   '[&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:whitespace-normal',
   '[&_summary]:cursor-pointer',
@@ -1865,6 +1865,9 @@ function RelationEditorLive({
                             </p>
                             <Field orientation="horizontal">
                               <Checkbox
+                                nativeButton
+                                render={<button type="button" />}
+                                className="size-11 after:inset-0 [&_svg]:size-5"
                                 id={`${formId}-own-consent`}
                                 checked={ownConsent}
                                 onCheckedChange={(checked) => editable() && setOwnConsent(checked === true)}

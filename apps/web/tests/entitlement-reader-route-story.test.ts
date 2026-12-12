@@ -11,6 +11,7 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  scrollTo: window.scrollTo.bind(window),
   HTMLElement: window.HTMLElement,
   HTMLAnchorElement: window.HTMLAnchorElement,
   Element: window.Element,

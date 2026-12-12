@@ -668,14 +668,15 @@ function CreatorOfferForm({
                     </Button>
                   )}
                   {result?.kind === 'saved' ? (
-                    <Button
-                      nativeButton={false}
-                      size="lg"
-                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
-                      render={<a href={`/${locale}/offers/${result.id}`} />}
+                    <a
+                      href={`/${locale}/offers/${result.id}`}
+                      className={buttonVariants({
+                        size: 'lg',
+                        className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal',
+                      })}
                     >
                       {m.creator_view_offer()}
-                    </Button>
+                    </a>
                   ) : (
                     <Button
                       type="submit"
