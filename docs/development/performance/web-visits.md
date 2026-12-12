@@ -599,6 +599,40 @@ Run [browser_receipts.py](models/browser_receipts.py) with the earlier and later
 and `--table linked`, `discussion` or `matched`. For `settled` and `waits` supply the later
 log alone. Only it carries final response windows and the pre-click interval.
 
+### Text and actions after connection
+
+On A, `bfb2379cc5ba9` repeated the phone and desktop
+[linked visits](models/private/bfb2379/linked.csv) from `32d9264e1e410`. Both finished all
+96 discussion steps. Across [all matches](models/private/bfb2379/matched.csv) median
+discussion time rose from 1,058 to 1,122 ms, p95 from 5,540 to 5,682 and p99 from 5,987 to
+6,246. The [eight member Next and Back pairs](models/private/bfb2379/discussion.csv)
+fell from 6,222/7,706/7,706 ms to 5,089/5,902/5,902 at p50/p95/p99. Requests rose from
+184 to 186 with the same 24 reading pages and 16 locations. The eight guest pairs rose from
+1,227/1,592/1,592 to 1,391/1,841/1,841 with 32 calls in each offer. Keep both regressions
+in the comparison. This multi-change offer does not identify the cause of the member gain.
+
+Members [waited](models/private/bfb2379/waits.csv) 1,877 ms at median for controls on the
+original page before Next. After the click, text took 1,137 ms on Next and 1,589 on Back.
+The action after text added 56 and 76 ms at median and 89 and 331 at p95. Compare
+repeated page decisions first. A stale public score cannot remove the read and render
+interval. Keep the original wait in the end-to-end clock and do not add separate medians.
+
+Character entry stayed at 73/73 and adoption and withdrawal at 20/20. Their requests fell
+from 950 to 927 and 293 to 288. Median time rose from 1,474 to 1,496 and 1,599 to
+1,691 ms. Following finished 28/28 at 532/3,536/5,263 ms. Six votes reached painted
+feedback in 15/27/27 ms, acknowledgement in 84/165/165 and separate personal readback
+in 272/464/464. These are small samples with no public convergence clock.
+
+Of [1,831 calls inside steps](models/private/bfb2379/settled.csv), 63 settled after their
+step sample. All 15 late discussion calls succeeded. Failures include 11 on Character entry,
+15 on Context, three sampled Feed refusals and a late Following failure with no recorded
+route or status. Nine of another 103 calls outside steps failed. No calls remained open.
+For `waits` and `settled`, `control` denotes this single supplied log. Other tables use
+both logs. The full fixture also ran Inbox and correction cases that failed their independent
+[return](#returning-to-the-exact-inbox-row) and
+[withdrawal](character-journeys.md#keeping-the-local-explanation-through-withdrawal)
+assertions. Its shared CPU and memory cannot be charged to discussion alone.
+
 ## Cost model and next decisions
 
 Use a separate stopwatch for each outcome. For Search, each action satisfies
