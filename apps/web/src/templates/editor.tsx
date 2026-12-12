@@ -15,11 +15,13 @@ import { TemplateError } from './api';
 import { kindNames } from './common';
 import { distinctTags, draftCommand, metadataValid, startDraft, type DraftSource } from './draft';
 import { FieldMenu, SubjectSelection, TemplateFields } from './fields';
+import { TemplateStarters } from './starters';
 import { TemplateFill } from './insert-fill';
 import { PortableTools, problemMessage } from './portable-tools';
 import { actionClass, TemplateBoundary, useTemplateVisit, useTemplateWrite } from './visit';
 
 type Props = DraftSource & {
+  starters?: boolean;
   onSaved?: (id: string) => void;
   cancel?: () => void;
   dismissRef?: RefObject<(() => void) | null> | undefined;
@@ -124,6 +126,24 @@ function DraftEditor(props: Props) {
   }
   return (
     <div className="grid min-w-0 gap-5">
+      {props.starters &&
+      !disabled &&
+      !generation &&
+      snapshot === 'ready' &&
+      !definition.fields.length &&
+      definition.body.doc.content?.length === 1 &&
+      definition.body.doc.content[0]?.type === 'paragraph' &&
+      !definition.body.doc.content[0]?.content?.length ? (
+        <TemplateStarters
+          kinds={visit.capabilities.kinds}
+          choose={(next, title) => {
+            if (!fresh.current || !visit.current()) return;
+            show(false);
+            edit((current) => ({ ...current, title: current.title.trim() ? current.title : title, definition: next }));
+            replace((key) => key + 1);
+          }}
+        />
+      ) : null}
       <fieldset disabled={disabled} className="grid min-w-0 gap-3">
         <label className="grid min-w-0 gap-1 text-sm">
           {m.library_collection_title()} *

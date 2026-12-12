@@ -356,7 +356,7 @@ function NewTemplate({ realmId, admitted }: { realmId?: string | undefined; admi
     );
   return (
     <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
-      <Editor initial={{ format: 1, body, fields: [] }} realmId={realmId} />
+      <Editor initial={{ format: 1, body, fields: [] }} realmId={realmId} starters />
     </Suspense>
   );
 }

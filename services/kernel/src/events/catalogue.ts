@@ -1,3 +1,4 @@
+import { TEMPLATE_EVENTS } from '../templates/events.ts';
 import { PLACE_EVENTS } from '../geo/gazetteer/events.ts';
 import { memoizedValue } from '../memoized.ts';
 import { RECENT_SEARCH_EVENTS, TRENDING_SEARCH_EVENTS, SEARCH_ERASURE_EVENTS } from '../search/query-events.ts';
@@ -55,6 +56,7 @@ function productEventTypes() {
         ...LIBRARY_EVENTS,
         ...GEO_SUBSCRIPTION_EVENTS,
         ...launcherEvents(),
+        ...TEMPLATE_EVENTS,
         ...RATING_EVENTS(),
         ...SEMANTIC_EVENTS,
         ...IDENTITY_SCOPE_PREARM_EVENTS,

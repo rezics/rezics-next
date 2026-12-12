@@ -2,6 +2,7 @@
 import { Check } from 'typebox/schema';
 import { checkDocument, identifiableNodeNames, normalizeDocument, withDocumentIds } from './snapshot.ts';
 import {
+  boardDefinition,
   boardItemLimit,
   previewUploads,
   replacePreviewUploads,
@@ -136,6 +137,12 @@ function boardText(board: SubjectBoard, replace: (value: string) => string): Sub
   };
 }
 
+// A new Post extension must be adopted explicitly by the template format and its JSON schema.
+function portableExtension(node: DocumentNode) {
+  const name = node.attrs?.definition;
+  return name === boardDefinition || name === subjectDefinition ? subjectExtension(node) : null;
+}
+
 export function templateBoards(body: DocumentSnapshot) {
   const boards: { id: string; board: SubjectBoard }[] = [];
   walk(body.doc, (node) => {
@@ -210,7 +217,7 @@ function validate(input: unknown): asserts input is TemplateDefinition {
     if (prose(node, parent))
       inspect(node.text!, parent !== 'ruby' && !node.marks?.some((mark) => mark.type === 'link'));
     if (node.type !== 'extensionBlock' && node.type !== 'extensionInline') return;
-    const payload = subjectExtension(node);
+    const payload = portableExtension(node);
     if (!payload || previewUploads(node).length) refuse('media');
     if ('items' in payload) {
       const field = targets.get(String(node.attrs?.id));
@@ -384,7 +391,7 @@ export function prepareTemplate(body: DocumentSnapshot): TemplateDefinition {
   if (!checkDocument(body)) refuse('body');
   const escape = (value: string) => value.replace(token, (marker) => '\\' + marker);
   function clean(node: DocumentNode, parent?: string): DocumentNode {
-    const known = subjectExtension(node);
+    const known = portableExtension(node);
     const attachment = node.type === 'image' || node.type === 'media';
     if (attachment || (node.type === 'extensionBlock' && !known)) {
       const text = String(node.attrs?.alt ?? node.attrs?.caption ?? node.attrs?.fallback ?? '');

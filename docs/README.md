@@ -38,7 +38,9 @@ the exchange understandable as new replies arrive.
 
 **Share a ranking.** A writer adds a [tier list](../apps/web/src/threads/subject-boards/README.md) to a Post.
 They choose characters from a game, give two forms of a character different pictures, and move them between
-tiers. A reader can rank the same cast in a reply, compare their placements or save a blank template for later.
+tiers. A reader can rank the same cast in a reply, compare placements or save a reusable
+[template](creation-templates.md). A Realm can publish a common starting point for its members.
+Each member edits their own copy. Changes to the original leave existing Posts intact.
 
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
