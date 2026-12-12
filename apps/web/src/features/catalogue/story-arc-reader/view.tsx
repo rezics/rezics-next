@@ -155,7 +155,7 @@ function ArcWindow({
     kind === 'sequence'
       ? m.arc_reader_sequence_label({}, o)
       : kind === 'appearance'
-        ? m.arc_reader_appearance_label({}, o)
+        ? m.arc_reader_appearances({}, o)
         : m.arc_reader_membership_label({}, o);
   const streamLabel = (stream: ArcStream) => (
     <>
