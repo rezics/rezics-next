@@ -86,7 +86,7 @@ export const Home: Story = {
 };
 
 export const ReviewActions: Story = {
-  name: 'Interaction · favorite, watch and report a review',
+  name: 'Interaction · save, watch and report a review',
   tags: ['!dev', 'interaction'],
   parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
   render: () => <ClassicBookStory />,
@@ -100,29 +100,31 @@ export const ReviewActions: Story = {
       await userEvent.click(menu);
       await userEvent.click(await portal.findByText(label, { exact: true }));
     };
-    const close = async (dialog: ReturnType<typeof within>, trigger = menu) => {
+    const closeWatch = async (dialog: ReturnType<typeof within>) => {
       await userEvent.click(dialog.getByRole('button', { name: m.report_copy_recovery_close() }));
-      await waitFor(() => expect(trigger).toHaveFocus());
+      await waitFor(() => expect(menu).toHaveFocus());
     };
     const save = within(review).getByRole('button', { name: m.favorites_save() });
-    await userEvent.click(save);
-    const favorite = within(await portal.findByRole('dialog', { name: m.favorites_heading() }));
-    await userEvent.click(
-      await favorite.findByRole('button', {
-        name: m.favorites_save_target({ subject: m.favorites_discussion() }),
-      }),
-    );
-    await expect(
-      await favorite.findByRole('button', {
-        name: m.favorites_remove_target({ subject: m.favorites_discussion() }),
-      }),
-    ).toBeVisible();
-    await close(favorite, save);
+    const openPicker = async () => {
+      await userEvent.click(save);
+      const picker = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+      await expect(await picker.findByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+      return picker;
+    };
+    const picker = await openPicker();
+    const confirm = await picker.findByRole('button', { name: m.favorites_save(), exact: true });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    await waitFor(() => expect(save).toHaveFocus());
+    const saved = await openPicker();
+    await expect(await saved.findByRole('button', { name: m.favorites_unsave() })).toBeVisible();
+    await userEvent.click(saved.getByRole('button', { name: m.action_cancel() }));
+    await waitFor(() => expect(save).toHaveFocus());
     await select(m.thread_watch_watch());
     const watch = within(await portal.findByRole('dialog', { name: m.thread_watch_watch() }));
     await userEvent.click(await watch.findByRole('button', { name: m.thread_watch_watch() }));
     await expect(await watch.findByRole('button', { name: m.thread_watch_stop() })).toBeVisible();
-    await close(watch);
+    await closeWatch(watch);
     await select(m.report_action());
     const report = await portal.findByRole('dialog', { name: m.report_title() });
     await expect(report).toBeVisible();

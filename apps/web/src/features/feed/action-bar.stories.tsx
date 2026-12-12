@@ -144,6 +144,10 @@ export const SignedOut: Story = {
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(postHref())}`,
     );
+    await expect(canvas.getByRole('link', { name: m.favorites_save() })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(postHref())}`,
+    );
     await expect(canvas.queryByRole('button', { name: m.report_action() })).toBeNull();
   },
 };

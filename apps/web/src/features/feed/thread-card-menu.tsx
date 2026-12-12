@@ -5,7 +5,7 @@ import { pillClass } from './action-bar';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { FavoriteButton, ThreadFavoriteProvider } from '../../favorites/entry';
+import { ThreadSaveButton } from '../../favorites/entry';
 import { m } from '../../paraglide/messages.js';
 import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -42,10 +42,7 @@ export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu:
 }
 
 /** Load the personal slot only when the reader asks to save this exact post or thread. */
-export function ThreadCardSave({ threadId, postId, title, href, reader, origin }: Props) {
-  // Mount on first use. Keep the closed root for exit transitions and focus restoration.
-  const [open, setOpen] = useState<boolean>();
-  const trigger = useRef<HTMLButtonElement>(null);
+export function ThreadCardSave({ threadId, postId, href, reader, origin, sourceIsCurrent }: Props) {
   const label = m.favorites_save();
   if (!reader)
     return (
@@ -60,46 +57,14 @@ export function ThreadCardSave({ threadId, postId, title, href, reader, origin }
       </a>
     );
   return (
-    <>
-      <Button
-        data-slot="feed-save"
-        ref={trigger}
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={pillClass}
-        title={label}
-        aria-label={label}
-        aria-haspopup="dialog"
-        onClick={() => {
-          if (origin.isCurrent()) setOpen(true);
-        }}
-      >
-        <BookmarkIcon aria-hidden />
-      </Button>
-      {open !== undefined ? (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent showCloseButton={false} finalFocus={trigger}>
-            <DialogTitle>{m.favorites_heading()}</DialogTitle>
-            <DialogDescription>{title}</DialogDescription>
-            {open && (
-              <ThreadFavoriteProvider
-                threadId={threadId}
-                postIds={postId ? [postId] : []}
-                pageReady
-                pageOwner={origin.key}
-                isCurrent={origin.isCurrent}
-              >
-                <FavoriteButton showStatus {...(postId ? { postId } : {})} />
-              </ThreadFavoriteProvider>
-            )}
-            <DialogClose render={<Button type="button" variant="outline" />}>
-              {m.report_copy_recovery_close()}
-            </DialogClose>
-          </DialogContent>
-        </Dialog>
-      ) : null}
-    </>
+    <ThreadSaveButton
+      key={JSON.stringify([reader, origin.key, threadId, postId, href])}
+      placement="card"
+      className={pillClass}
+      threadId={threadId}
+      postId={postId}
+      current={() => origin.isCurrent() && (sourceIsCurrent?.() ?? true)}
+    />
   );
 }
 

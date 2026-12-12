@@ -149,7 +149,7 @@ export const CreditsAndReviewActions: Story = {
       const items = within(menu);
       const role = sheet ? 'button' : 'menuitem';
       await waitFor(() => {
-        for (const name of [m.report_copy(), m.favorites_heading(), m.thread_watch_watch()])
+        for (const name of [m.report_copy(), m.favorites_save(), m.thread_watch_watch()])
           expect(items.getByRole(role, { name })).toBeVisible();
         if (index === 0) {
           const report = items.getByRole(role, { name: m.report_action() });
