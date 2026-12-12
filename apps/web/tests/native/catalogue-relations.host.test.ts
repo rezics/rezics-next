@@ -37,9 +37,11 @@ async function pickSubject(page: Page, label: string, title: string): Promise<vo
 }
 
 async function draftCredit(page: Page, roleLabel: string): Promise<void> {
-  await page.getByLabel('Relation', { exact: true }).selectOption({ label: 'voice actor' });
+  await page.getByLabel('Relation', { exact: true }).click();
+  await page.getByRole('option', { name: 'voice actor', exact: true }).click();
   await pickSubject(page, 'Target subject', fixture.person.label);
-  await page.getByLabel('Qualifier', { exact: true }).selectOption({ label: 'character role' });
+  await page.getByLabel('Qualifier', { exact: true }).click();
+  await page.getByRole('option', { name: 'character role', exact: true }).click();
   await page.getByRole('button', { name: 'Add a qualifier', exact: true }).click();
   await pickSubject(page, 'character role', roleLabel);
   await page.getByLabel('Citation URL', { exact: true }).fill(citation);
