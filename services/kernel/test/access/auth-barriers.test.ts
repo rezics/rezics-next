@@ -1,33 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthService, createBarrierProofVerifier, type AuthService, type TrustedAccessPorts } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createAuthBarrierCapabilities } from '../../src/access/auth-barriers.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
 import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
 import { createRecoveryCompletion } from '../../src/access/recovery-completion.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `auth_barriers_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 configureTestReceiptKeys(pool);
@@ -81,7 +62,7 @@ async function startRecovery() {
 }
 
 beforeAll(async () => {
-  fixture = await cloneAuthDatabase();
+  fixture = await cloneAuthDatabase('auth_barriers');
   database = new Pool({ connectionString: fixture.url });
   barriers = createAuthBarrierCapabilities({ lifecycle, proofs: createBarrierProofVerifier({ database }) });
   access = {

@@ -2,33 +2,14 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { createAuthService, createBarrierProofVerifier, type AuthService } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { createAuthBarrierCapabilities } from '../../src/access/auth-barriers.ts';
 import { createRecoveryCompletion } from '../../src/access/recovery-completion.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
 import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `growth_auth_barr_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 let db: GrowthDatabase;
 let lifecycle: ReturnType<typeof createLifecycleInternals>;
@@ -64,7 +45,7 @@ beforeAll(async () => {
     provisioningEvidence: async () => null,
     recoveryEvidence: async () => null,
   });
-  fixture = await cloneAuthDatabase();
+  fixture = await cloneAuthDatabase('growth_auth_barr');
   database = new Pool({ connectionString: fixture.url });
   const barriers = createAuthBarrierCapabilities({ lifecycle, proofs: createBarrierProofVerifier({ database }) });
   const access = {

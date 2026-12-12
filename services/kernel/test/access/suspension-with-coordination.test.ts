@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Client, Pool } from 'pg';
+import { Pool } from 'pg';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
 import {
@@ -24,25 +24,6 @@ import { newId, routeOf } from '../../src/route/route.ts';
 import type { Access } from '../../src/request/access.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { createRegistrationPorts } from '../support/registration-ports.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `suspension_with_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const issuer = 'https://suspension-coordination.auth.test';
 const audience = 'https://suspension-coordination.api.test';
@@ -199,7 +180,7 @@ beforeAll(async () => {
   });
   const actions = actionCatalogue(kernel);
   scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase();
+  authDatabase = await cloneAuthDatabase('suspension_with');
   authPool = new Pool({ connectionString: authDatabase.url });
   signingKey = {
     ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),

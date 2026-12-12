@@ -8,31 +8,12 @@ import {
   type AuthService,
 } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Row } from '../support/growth.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `growth_recovery_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 let db: GrowthDatabase;
 let fixture: Awaited<ReturnType<typeof cloneAuthDatabase>>;
@@ -82,7 +63,7 @@ async function recover(subject = accountId, email = 'human@growth.test', snapsho
 }
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  fixture = await cloneAuthDatabase();
+  fixture = await cloneAuthDatabase('growth_recovery');
   fixturePool = new Pool({ connectionString: fixture.url });
   const database = db.openPool();
   authDatabase = database;

@@ -7,48 +7,12 @@ import {
   type AuthService,
 } from '@rezics/auth';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { createAccess, INTERNAL_ACTIONS } from '../../src/access/index.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { createWorkflowApprovals } from '../../src/access/workflow-approvals.ts';
 import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `native_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const drop = async () => {
-    const admin = new URL(process.env.DATABASE_URL!);
-    admin.pathname = '/postgres';
-    const owner = new Client({ connectionString: admin.toString() });
-    const failures: unknown[] = [];
-    try {
-      await owner.connect();
-      await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    } catch (error) {
-      failures.push(error);
-    }
-    try {
-      await owner.end();
-    } catch (error) {
-      failures.push(error);
-    }
-    if (failures.length === 1) throw failures[0];
-    if (failures.length > 1) throw new AggregateError(failures, 'Native Auth database cleanup failed');
-  };
-  try {
-    const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-    return { url, close: drop };
-  } catch (error) {
-    try {
-      await drop();
-    } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'Native Auth database construction and cleanup failed', {
-        cause: error,
-      });
-    }
-    throw error;
-  }
-}
 
 export const issuer = 'https://ordinary.auth.test';
 export const password = 'ordinary native registration password';
@@ -95,7 +59,7 @@ export async function nativeFixture(
     ...actionDeclarations(scopes),
     ...(existing?.actions ?? []),
   ]);
-  const database = existing?.database ?? (await cloneAuthDatabase());
+  const database = existing?.database ?? (await cloneAuthDatabase('native'));
   let privateKey: (JWK & { kid: string }) | undefined = existing?.privateKey;
   let service!: AuthService;
   let host: Awaited<ReturnType<typeof createAuthHost>> | undefined;

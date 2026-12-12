@@ -8,32 +8,13 @@ import {
   type AuthService,
 } from '@rezics/auth';
 import { exportJWK, generateKeyPair, decodeJwt, type JWK } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { configureTestReceiptKeys, testReceiptKeysEnv } from '../support/receipt-keys.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { createRecoveryCompletion } from '../../src/access/recovery-completion.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `recovery_complet_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const pool = createPool(process.env.DATABASE_URL!);
 configureTestReceiptKeys(pool);
@@ -204,7 +185,7 @@ async function snapshot(accountId: string) {
 beforeAll(async () => {
   database = crashProcess
     ? { url: process.env.RECOVERY_CRASH_DATABASE!, async close() {} }
-    : await fixturePhase('databaseSetup', cloneAuthDatabase);
+    : await fixturePhase('databaseSetup', () => cloneAuthDatabase('recovery_complet'));
   if (crashProcess === 'before' || crashProcess === 'after') fault = crashProcess;
   await fixturePhase('hostSetup', build);
 });
