@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { getByRole, getByText } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
@@ -176,6 +177,14 @@ function activePageKey(client: InstanceType<typeof QueryClient>, viewer: InboxVi
   const key = pages[0]!.queryKey;
   expect(key.slice(-5, -2)).toEqual(['all', null, cursor]);
   return key;
+}
+
+function expectUnreadBadge(host: HTMLElement, count: number) {
+  const badge = host.querySelector<HTMLElement>('[data-badge]')!;
+  const label = String(count);
+  expect(badge.querySelector('[aria-hidden="true"]')?.textContent).toBe(label);
+  expect(badge.querySelector('.sr-only')?.textContent).toBe(m.inbox_unread_count({ count: label }));
+  expect(badge.querySelector('[role="img"]')).toBeNull();
 }
 
 async function screen(strict = false) {
@@ -386,7 +395,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
     const { client, host, pageCalls, countCalls, commands } = view;
     try {
       expect(view.rows()).toEqual([['newest', 'true']]);
-      expect(host.querySelector('[data-badge]')?.textContent).toBe('7');
+      expectUnreadBadge(host, 7);
       const alice = currentInboxViewer(client)!;
       const oldPageKey = activePageKey(client, alice);
       const oldCountKey = unreadCountQueryFor(alice, inboxAmbient.now).queryKey;
@@ -409,6 +418,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       });
       const latePage = pageCalls.at(-1)!.work!;
       const lateCount = countCalls.at(-1)!;
+      expectUnreadBadge(host, 7);
       expect(view.rows()).toEqual([['newest', 'true']]);
       const before = { pages: pageCalls.length, counts: countCalls.length, sessions: sessionRequests };
       await act(async () => {
@@ -428,7 +438,8 @@ test('Inbox session failure retires retained private rows badges and exact marke
       expect(view.rows()).toEqual([]);
       expect(host.querySelector('[data-badge]')?.textContent).toBe('');
       expect(host.querySelector('[data-badge] [aria-label]')).toBeNull();
-      expect(host.textContent).toContain(m.inbox_session_unavailable());
+      expect(host.querySelector('[data-badge]')?.childElementCount).toBe(0);
+      expect(getByText(host, m.inbox_session_unavailable()).closest('[role="status"]')).not.toBeNull();
       expect(host.textContent).not.toContain(m.inbox_empty());
 
       // The existing deliberate Retry, through the installed sessionQuery, is sufficient.
@@ -443,7 +454,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       await act(async () => countCalls.at(-1)!.resolve(count(2)));
       await tick();
       expect(view.rows()).toEqual([['recovered', 'true']]);
-      expect(host.querySelector('[data-badge]')?.textContent).toBe('2');
+      expectUnreadBadge(host, 2);
       const newPageKey = activePageKey(client, recovered);
       const newCountKey = unreadCountQueryFor(recovered, inboxAmbient.now).queryKey;
       const freshReads = pageCalls.length;
@@ -466,7 +477,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       expect(host.textContent).not.toContain('obsolete');
       expect(host.textContent).not.toContain(m.inbox_seen_unavailable());
       expect(host.textContent).not.toContain(m.inbox_triage_marked());
-      expect(host.querySelector('[data-badge]')?.textContent).toBe('2');
+      expectUnreadBadge(host, 2);
       expect(client.getQueryState(newPageKey)?.isInvalidated).toBe(false);
       expect(client.getQueryState(newCountKey)?.isInvalidated).toBe(false);
       expect(pageCalls).toHaveLength(freshReads);
@@ -521,10 +532,13 @@ test('same-stack errors, query removal and invalid sessions permanently retire p
       expect(view.pageCalls).toHaveLength(readsBefore + 1);
       expect(view.commands).toHaveLength(0);
       expect(view.rows()).toEqual([['newest', 'true']]);
-      expect(view.host.querySelector('[data-badge]')?.textContent).not.toBe('7');
+      const pending = view.host.querySelector<HTMLElement>('[data-badge]')!;
+      expect(pending.textContent).toBe('');
+      const unknown = getByRole(pending, 'img', { name: m.inbox_unread_unavailable() });
+      expect(unknown.getAttribute('title')).toBe(m.inbox_unread_unavailable());
       await act(async () => view.countCalls.at(-1)!.resolve(count(3)));
       await tick();
-      expect(view.host.querySelector('[data-badge]')?.textContent).toBe('3');
+      expectUnreadBadge(view.host, 3);
     } finally {
       await view.close();
     }
@@ -722,7 +736,7 @@ test('current page timestamp corrections retain exact shared ContentItem announc
         m.inbox_notice_unread(),
         new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'long', timeZone: 'UTC' }).format(new Date(date)),
       ].join('. ');
-    const original = row().querySelector('a')!.getAttribute('aria-label');
+    const original = getByRole(row(), 'link', { name: label(createdAt) }).getAttribute('aria-label');
     expect(original).toBe(label(createdAt));
     await view.click(m.inbox_triage_mark());
     const attempt = { ...view.commands[0]!.data };
@@ -737,10 +751,17 @@ test('current page timestamp corrections retain exact shared ContentItem announc
     expect(row().getAttribute('data-slot')).toBe('list-row');
     expect(row().querySelectorAll('h2')).toHaveLength(1);
     expect(row().querySelector('h2')?.textContent).toBe('Private reply linked');
-    expect(row().querySelectorAll('a')).toHaveLength(1);
-    expect(row().querySelector('a')!.getAttribute('aria-label')).toBe(label(corrected));
-    expect(row().querySelector('a')!.getAttribute('aria-label')).not.toBe(original);
-    expect(row().querySelector('a')!.getAttribute('href')).toBe('/threads/thread#post-linked');
+    const destination = getByRole(row(), 'link', { name: label(corrected) });
+    expect(destination.getAttribute('aria-label')).toBe(label(corrected));
+    expect(destination.getAttribute('aria-label')).not.toBe(original);
+    expect(destination.getAttribute('href')).toBe('/threads/thread#post-linked');
+    expect(row().querySelectorAll('a')).toHaveLength(2);
+    const delivery = row().querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
+    expect(delivery.open).toBe(false);
+    const preference = delivery.querySelector('a[data-inbox-notice-preference]')!;
+    expect(preference.getAttribute('href')).toBe('/en/settings?notification=reply#notifications');
+    expect(preference.textContent).toBe(`${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`);
+    expect(getByText(view.host, m.inbox_seen_unknown()).closest('[role="status"]')).not.toBeNull();
     expect(row().querySelector('time')!.getAttribute('datetime')).toBe(corrected);
     expect(row().querySelector('time')!.getAttribute('title')).toBe(
       new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: 'UTC' }).format(
