@@ -461,6 +461,7 @@ test('same-row Inspect preserves every draft; another exact pair shares Stay/dis
       await click(view, inspectAt(view, 0));
       expect(view.host.querySelector('input')).toBe(input);
       expect(input?.value ?? null).toBe(value);
+      if (input) expect(view.window.document.activeElement).toBe(input);
       expect(view.window.document.querySelector('[role="alertdialog"]')).toBeNull();
       await click(view, inspectAt(view, 1));
       if (value !== null && value !== '0') {

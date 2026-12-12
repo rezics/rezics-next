@@ -110,7 +110,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
         (button) => button.textContent === name || button.getAttribute('aria-label') === name,
       )!;
     const focusPost = (current = true) => {
-      const list = host.querySelector(`#thread-${supplied.post.threadId}`)!;
+      const list = host.querySelector(`#thread-${supplied.post.threadId}`) as HTMLOListElement;
       const item = list.querySelector('[data-slot="post-reading-frame"]')!;
       const scroll = mock(() => {});
       item.scrollIntoView = scroll;

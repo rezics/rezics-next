@@ -61,6 +61,7 @@ import {
 } from './thread-href';
 import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
+import { subjectTitle } from './subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
 import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
@@ -141,6 +142,7 @@ export function ThreadReadingHeader({
   isCurrent?: () => boolean;
 }) {
   const publication = page.publicationPlace;
+  const onlySubject = page.subjects.length === 1 ? page.subjects[0] : undefined;
   const origin =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
@@ -241,6 +243,7 @@ export function ThreadReadingHeader({
         />
         <ThreadReviewContext
           context={page.reviewContext}
+          linkedSubject={onlySubject ? { id: onlySubject.id, title: subjectTitle(onlySubject, getLocale()) } : undefined}
           thread={page.thread}
           posts={page.posts.posts}
           cursor={page.composed?.query.cursor}

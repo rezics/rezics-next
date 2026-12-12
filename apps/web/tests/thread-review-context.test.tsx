@@ -66,14 +66,19 @@ const context: ThreadReviewContextValue = {
   },
 };
 
-function view(value: ThreadReviewContextValue, posts: readonly ThreadPost[] = [post]) {
+function view(
+  value: ThreadReviewContextValue,
+  posts: readonly ThreadPost[] = [post],
+  linkedSubject?: { id: string; title: string },
+) {
   return renderToStaticMarkup(
     <ThreadReviewContext
       context={value}
+      linkedSubject={linkedSubject}
       thread={{ id: threadId, title: 'A careful review' }}
       posts={posts}
       cursor="opaque:/+?="
-      boardReturn="/en/audiences/77777777-7777-4777-8777-777777777777?sort=active"
+      placeReturn="/en/realms/77777777-7777-4777-8777-777777777777"
       locale="en"
     />,
   );
@@ -86,8 +91,10 @@ test('review context follows the current target and exact published citation, pr
   expect(html).toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
   expect(html).toContain(`data-cited-value="0"`);
   expect(html).toContain(questionId);
-  expect(html).toContain('historical question label and scale are unavailable');
-  expect(html).not.toContain('current rating: 0');
+  expect(html.split(m.home_feed_review_cited_units({ units: '0' }))).toHaveLength(2);
+  const linked = view(context, [post], { id: subjectId, title: 'Reviewed work' });
+  expect(linked).not.toContain(`/en/subjects/${subjectId}/`);
+  expect(linked).toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
 });
 
 test('the cited zero remains readable while exact identifiers stay in closed labelled inspection', () => {
@@ -98,6 +105,7 @@ test('the cited zero remains readable while exact identifiers stay in closed lab
   expect(html.slice(disclosure, summaryEnd)).toContain(m.conversation_inspect_citation());
   expect(html.slice(disclosure, html.indexOf('>', disclosure))).not.toMatch(/\bopen(?:=|\s|$)/);
   expect(html.indexOf(questionId)).toBeGreaterThan(summaryEnd);
+  expect(html.indexOf(m.search_review_historical_question_unavailable())).toBeGreaterThan(summaryEnd);
   expect(html.indexOf(`/en/posts/${postId}/revisions/${revisionId}`)).toBeGreaterThan(summaryEnd);
 });
 
@@ -111,8 +119,8 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
     },
   };
   const hiddenHtml = view(hidden);
-  expect(hiddenHtml).toContain('Target presentation is withheld.');
-  expect(hiddenHtml).toContain('No rating was cited for this post.');
+  expect(hiddenHtml).toContain(m.post_history_target_concealed());
+  expect(hiddenHtml).toContain(m.thread_review_citation_absent());
   expect(hiddenHtml).not.toContain(subjectId);
 
   const newRevisionId = '88888888-8888-4888-8888-888888888888';
@@ -121,7 +129,7 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
   const staleHtml = view(changedContext, [changedPost]);
   expect(staleHtml).not.toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
   expect(staleHtml).not.toContain('data-cited-value="0"');
-  expect(staleHtml).toContain('Some required context could not be loaded. Retry this history page.');
+  expect(staleHtml).toContain(m.subject_community_citation_unavailable());
 });
 
 test('a review context from another thread is not displayed on this visit', () => {
@@ -150,6 +158,6 @@ test('a withheld citation source stays explicit without a post destination', () 
     },
   };
   const html = view(hidden, [post, withheldPost]);
-  expect(html).toContain('No recorded rating is disclosed for this revision.');
+  expect(html).toContain(m.post_history_score_concealed());
   expect(html).not.toContain(`post=${withheldPost.id}`);
 });
