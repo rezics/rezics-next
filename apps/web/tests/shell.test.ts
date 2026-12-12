@@ -1,11 +1,10 @@
+import { readMessages } from './support/locale-messages';
 import { readExampleWorkerVars } from '../scripts/dev-vars.ts';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
-import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const endonyms = {
   en: 'English',
@@ -20,11 +19,6 @@ const endonyms = {
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 const timeout = 300_000;
-
-type Messages = Record<string, string>;
-async function messages(locale: string): Promise<Messages> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
-}
 
 let browser: Browser | undefined;
 
@@ -65,7 +59,7 @@ const any = (...locators: Locator[]) => locators.reduce((all, locator) => all.or
 test(
   'the server-rendered shell has a skip link, one labelled navigation and one main landmark',
   async () => {
-    const en = await messages('en');
+    const en = await readMessages('en');
     for (const viewport of [desktop, phone]) {
       const page = await open('/en', { javaScriptEnabled: false, viewport });
       await page.keyboard.press('Tab');
@@ -88,9 +82,9 @@ test(
 test(
   'every locale renders the shell in its own language',
   async () => {
-    const english = await messages('en');
+    const english = await readMessages('en');
     for (const locale of locales) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of [
         'shell_skip_to_content',
         'shell_navigation',
@@ -155,7 +149,7 @@ test(
       expect(classes).not.toContain('light');
     }
 
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     await page.getByRole('button', { name: en.shell_theme!, exact: true }).click();
     await any(
@@ -179,7 +173,7 @@ test(
   'the language choice moves to the same page in that language and remembers it',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     await page.getByRole('button', { name: `${en.shell_language}: ${endonyms.en}`, exact: true }).click();
     expect(await page.getByRole('menuitemradio', { name: endonyms.en, exact: true }).getAttribute('aria-checked')).toBe(
@@ -206,7 +200,7 @@ test(
   'a client-side navigation keeps the document and moves focus to the new page',
   async () => {
     const origin = await site();
-    const de = await messages('de');
+    const de = await readMessages('de');
     const page = await open('/de/no-such-page');
     await page.evaluate(() => {
       (window as unknown as { kept: boolean }).kept = true;

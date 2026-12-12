@@ -1,3 +1,4 @@
+import { readMessages, type Messages } from './support/locale-messages';
 import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -24,8 +25,6 @@ let browser: Browser | undefined;
 type Storybook = { origin: string; entries: Record<string, { id: string; type: string }> };
 let serverPromise: Promise<Storybook> | undefined;
 
-type Messages = Record<string, string>;
-const messages = new Map<string, Messages>();
 const pages = [
   {
     id: 'pages-library-entries',
@@ -124,14 +123,6 @@ afterAll(async () => {
     { label: 'Library stories Storybook group', run: () => storybookCustody?.close(), timeoutMs: 7000 },
   ]);
 });
-
-async function readMessages(locale: string): Promise<Messages> {
-  const cached = messages.get(locale);
-  if (cached) return cached;
-  const catalogue: Messages = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-  messages.set(locale, catalogue);
-  return catalogue;
-}
 
 async function openStory(id: string, locale: string, width: number) {
   const { origin, entries } = await (serverPromise ??= storybook());

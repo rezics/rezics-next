@@ -1,3 +1,4 @@
+import { readMessages } from './support/locale-messages';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -41,7 +42,7 @@ test('Collection editor note boxes have visible localized Note labels bound to s
     expect(locales).toHaveLength(8);
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+      const messages = await readMessages(locale);
       for (const ordered of [members, members.toReversed()]) {
         const html = renderToStaticMarkup(
           createElement(CollectionMemberList, { members: ordered, editing: true, firstPage: true }),
@@ -109,7 +110,7 @@ test('Collection editor row actions identify their target for keyboard and scree
   try {
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+      const messages = await readMessages(locale);
       for (const ordered of [members, members.toReversed()]) {
         const html = renderToStaticMarkup(
           createElement(CollectionMemberList, {
@@ -127,9 +128,9 @@ test('Collection editor row actions identify their target for keyboard and scree
         expect(rows).toHaveLength(ordered.length);
         const names = new Set<string>();
         for (const [index, member] of ordered.entries()) {
-          const title = member.subject ? 'Snow Country' : messages.library_subject_unavailable;
-          const context = messages.library_member_occurrence
-            .replace('{title}', title)
+          const title = member.subject ? 'Snow Country' : messages.library_subject_unavailable!;
+          const context = messages
+            .library_member_occurrence!.replace('{title}', title)
             .replace('{position}', String(index + 1));
           const row = rows[index]!;
           const actions = [

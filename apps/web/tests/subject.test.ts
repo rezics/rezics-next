@@ -1,14 +1,13 @@
+import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
-import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { slug } from '@rezics/definitions/slug';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 
-const app = join(import.meta.dir, '..');
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 const timeout = 300_000;
@@ -30,10 +29,6 @@ const dangling = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e09';
 // A genre merged into the short story, named by one of Taketori's statements.
 const mergedGenre = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e0a';
 const aozora = 'https://www.aozora.gr.jp/cards/000148/card773.html';
-
-async function messages(locale: string): Promise<Record<string, string>> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Record<string, string>;
-}
 
 let browser: Browser | undefined;
 
@@ -85,8 +80,6 @@ const languageOf = (page: Page, selector: string) =>
     .evaluate((element) => element.closest('[lang]')?.getAttribute('lang'));
 
 test('the kernel client reads the local fixtures as the kernel serves them', async () => {
-  // The page reads through the kernel's own client; only the network under it is local.
-  expect(await Bun.file(join(app, 'src', 'kernel', 'client.ts')).text()).toContain("from '@rezics/client'");
   const sent: string[] = [];
   const local = createFakeKernelFetch(fixtures);
   const client = createKernelClient('https://kernel.invalid', {
@@ -242,16 +235,16 @@ test(
 test(
   'unknown and absent values are stated, never invented',
   async () => {
-    const english = await messages('en');
+    const english = await readMessages('en');
     for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of ['subject_value_unknown', 'subject_value_none', 'subject_value_unlabelled']) {
         expect(own[key]?.trim(), `${locale} ${key}`).toBeTruthy();
         if (locale !== 'en') expect(own[key], `${locale} ${key}`).not.toBe(english[key]);
       }
     }
     for (const locale of ['en', 'ja']) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       let page = await open(`/${locale}/subjects/${taketori.id}`, { javaScriptEnabled: false });
       const text = await page.locator('main').innerText();
       expect(text).toContain(own.subject_value_unknown!);

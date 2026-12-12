@@ -221,7 +221,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/library-profiles.test.ts`                    | 308                                                     | inspect                            |
 | `apps/web/tests/library-progress.test.ts`                    | 306, 513, 533, 556, 625                                 | vite-dev-preview                   |
 | `apps/web/tests/library-rebuild.test.ts`                     | 248, 430, 450, 565                                      | vite-dev-preview                   |
-| `apps/web/tests/library-stories.test.ts`                     | 82, 98, 140                                             | storybook-direct                   |
+| `apps/web/tests/library-stories.test.ts`                     | 81, 97, 131                                             | storybook-direct                   |
 | `apps/web/tests/library-subject-slot.test.ts`                | 81, 310, 327, 391                                       | vite-dev-preview                   |
 | `apps/web/tests/locale-labels.test.ts`                       | 159, 212, 231                                           | vite-dev-preview                   |
 | `apps/web/tests/media-reserve.test.ts`                       | 46, 153, 164                                            | vite-dev-preview                   |
@@ -263,17 +263,17 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/screenshots.test.ts`                         | 44                                                      | inspect                            |
 | `apps/web/tests/security-headers.test.ts`                    | 53, 216, 247, 252, 281                                  | vite-dev-preview, vite-dev-preview |
 | `apps/web/tests/server-custody.test.ts`                      | 102, 109, 140, 146                                      | inspect                            |
-| `apps/web/tests/session-controls.test.ts`                    | 49, 160, 168, 191, 224                                  | vite-dev-preview                   |
+| `apps/web/tests/session-controls.test.ts`                    | 43, 154, 211, 250                                       | vite-dev-preview                   |
 | `apps/web/tests/session-token.ts`                            | 33                                                      | inspect                            |
 | `apps/web/tests/session.test.ts`                             | 49, 186, 206                                            | vite-dev-preview                   |
 | `apps/web/tests/settings-notifications.test.ts`              | 65, 198, 216, 280                                       | vite-dev-preview                   |
 | `apps/web/tests/settings-page.test.ts`                       | 86, 223, 241, 318, 368                                  | vite-dev-preview                   |
 | `apps/web/tests/shelf-page.test.ts`                          | 127, 295, 315, 425                                      | vite-dev-preview                   |
-| `apps/web/tests/shell-frame.test.ts`                         | 21, 42, 66                                              | vite-dev-preview                   |
-| `apps/web/tests/shell-menus.test.ts`                         | 17, 29, 42, 74                                          | vite-dev-preview                   |
-| `apps/web/tests/shell-navigation.test.ts`                    | 40, 140, 161, 193                                       | vite-dev-preview                   |
+| `apps/web/tests/shell-frame.test.ts`                         | 19, 30                                                  | vite-dev-preview                   |
+| `apps/web/tests/shell-menus.test.ts`                         | 12, 22, 40                                              | vite-dev-preview                   |
+| `apps/web/tests/shell-navigation.test.ts`                    | 34, 157, 175                                            | vite-dev-preview                   |
 | `apps/web/tests/shell-toast.test.tsx`                        | 21, 29, 46                                              | storybook-direct                   |
-| `apps/web/tests/shell.test.ts`                               | 31, 52, 76                                              | vite-dev-preview                   |
+| `apps/web/tests/shell.test.ts`                               | 30, 42                                                  | vite-dev-preview                   |
 | `apps/web/tests/signed-in-routes.test.ts`                    | 50, 93, 101, 169, 227, 270                              | vite-dev-preview                   |
 | `apps/web/tests/sitemap-serve.test.ts`                       | 338, 348, 369                                           | vite-dev-preview                   |
 | `apps/web/tests/space-story.test.ts`                         | 20, 32, 64                                              | storybook-direct                   |
@@ -286,7 +286,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/subject-relation-continuation.test.tsx`      | 20, 28, 44                                              | storybook-direct                   |
 | `apps/web/tests/subject-urls.test.ts`                        | 110, 151, 167                                           | vite-dev-preview                   |
 | `apps/web/tests/subject-view-continuation.test.ts`           | 203, 231, 240                                           | vite-dev-preview                   |
-| `apps/web/tests/subject.test.ts`                             | 27, 41, 78, 103                                         | vite-dev-preview                   |
+| `apps/web/tests/subject.test.ts`                             | 25, 40, 61                                              | vite-dev-preview                   |
 | `apps/web/tests/support/dev-server.ts`                       | 28, 92, 201                                             | inspect                            |
 | `apps/web/tests/support/pages-worker-fixture.ts`             | 28, 53, 178                                             | vite-dev-preview                   |
 | `apps/web/tests/support/public-render-fixture.ts`            | 45, 166, 211, 219, 264                                  | vite-dev-preview                   |
