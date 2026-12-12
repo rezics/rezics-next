@@ -33,6 +33,23 @@ The [joint growth check](../../../services/kernel/test/semantic/growth-inverse-p
 500 unrelated Books per credit. B `mxjoi8mr-b06d8afb` exceeded 60 seconds on both attempts. Preparing
 the first 32,000 Books alone took 46.90 and 43.32 seconds. Large-data qualification remains open.
 
+B `mxjqkax0-bb4b21fa` then selected the ordered index, returned the correct pages and held at
+525 rows and 26 calls at every scale in both attempts. First-page blocks were 1,559/1,560/1,588
+and 1,552/1,554/1,582. Midpoint blocks were 1,619/1,671/1,775 and 1,605/1,664/1,775. Both midpoint
+series failed the constant-block bound. The first attempt spent 114 additional blocks in
+`semantic.fact`. There were no sequential scans of that table.
+
+**Decision before changing the fact reads.** A 3% interval at each endpoint allows differences
+of 101.82 and 101.4 blocks. The 156 and 170 observed differences exceed those by 54.18 and 68.6.
+Here 28 image and 25 date slots are empty. Their descriptive index does not grow with incoming
+credits. Both page validation and final reread also probe 25 identical slot and candidate heads.
+If the wider index adds one level, eliminating these descents saves `53 + 2m` blocks of growth
+for `m` matching heads, with separate proofs in the two snapshots. At `m = 25`, predict gaps
+of 53 and 67, at most 475 examined rows and 26 calls. Recompute the interval from measured blocks.
+At equal probe cost, reuse pays only when the saved descents exceed the extra cost of reading
+the head fields. Require the older same-slot candidate to survive, an expanded slot to retain
+editorial control and current cover withdrawal to remain immediate. Retain the original bound.
+
 ## What changes when a community forms?
 
 [Create the cited Character](../../../services/kernel/test/community/character-reuse-http.test.ts)
@@ -41,20 +58,48 @@ survives a Global correction. Removing its adoption removes only its association
 [separate source test](../../../services/kernel/test/community/character-reuse-source-http.test.ts)
 checks current disclosure with the worker paused, including historical explanations. A historical
 citation cannot override a current takedown. A private discussion stays outside the public visit.
+The [membership checks](../../../services/kernel/test/community/membership.test.ts) require current
+consent after a competing join. Removing an implied follow on a ban requires the same Realm and
+publication transaction, including replay after lost acknowledgement.
 
-For `r = 0, 1, 2` visible adoptions, the measured directory cost was `17 + 45r` then `17 + 20r`
-SQL calls. Reusing the Realm observed during final publication validation saves 25 calls per admitted
-row. Keep the Subject, publication head, exact container, current membership and ban checks. The
-[fixed-width read](../../../services/kernel/test/community/growth-character-reuse.test.ts) in C
+For `r = 0, 1, 2` visible adoptions the direct Character GET held at 18 SQL calls. The public directory
+medians fit `17 + 45r` then `17 + 20r` across 12 visits per width on C (`mxjicmxw-02221dbd` and
+`mxjk0klz-e439b398`). Reusing the Realm observed during final publication validation saves 25 calls
+per admitted row, 50 at two. Keep the Subject, publication head, exact container, current membership
+and ban checks. Skipped private rows and later cursor pages need separate measurement.
+
+The [fixed-width read](../../../services/kernel/test/community/growth-character-reuse.test.ts) in C
 `mxjnapnl-28607d97` used 229 calls in all 15 samples. It combined direct entry, one Realm, one Work
 and overview. Each axis added 64/512/4,096 adoptions, incoming references, revisions, posts or votes
 while retaining earlier axes. At 64 incoming references it still examined 41,070 rows, falling to
 1,558 at 512 and 4,096.
 
+## How does a wider page change the cost?
+
+C `mxjlt2fc-db63e09a` and `mxjmheg3-771ac8b0` measured 12 mounted visits per cell. The formulas
+fit median SQL counts for `w = 1, 8` linked works at a limit of 20 and the same two languages.
+They describe those widths only. Each additional work originally cost seven guest calls or nine
+signed calls. [Batching visibility and pending merges](../../../services/kernel/test/community/character-credit-http.test.ts)
+removed this slope while preserving current labels and immediate credit withdrawal.
+
+| Visit | Guest, zh-Hant | Signed, en |
+| --- | ---: | ---: |
+| Incoming works, original → batched | `40 + 7w` → 44 | `50 + 9w` → 53 |
+| Overview, original → batched | `232 + 7w` → 236 | `316 + 9w` → 319 |
+| Empty local relation preview, original → checked | 44 → 36 | 60 → 44 |
+
+For the [local preview](../../../services/kernel/test/community/character-context-http.test.ts),
+a negative check avoids eight ordered merges and, for the owner, eight private listings. A positive
+check can add one query when all properties need their original reads. If each SQL call costs the
+same and `p` is the fraction of empty visits, expected savings in this two-case model are
+`8p − (1 − p)` for guests and `16p − (1 − p)` for owners. Break-even is 1/9 and 1/17 respectively.
+Partially populated previews and unequal query costs need their own distribution.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
-100 reads/s for 3.6 seconds with 12 reader permits. Two editors submit against the same approved head
+100 reads/s for 3.6 seconds with 12 reader permits under `REZICS_CHARACTER_READERSHIP=1` and
+`REZICS_CHARACTER_REALMS=adjacent`. Two editors submit against the same approved head
 after 1.2 seconds. The 100 ms arrival budget and equal mix are diagnostic. C `mxjmheg3-771ac8b0`
 placed the active Realm and Character on adjacent homes. Each cell gives p50/p95/p99 milliseconds
 for 120 original offers, including dispatch delay.
@@ -71,13 +116,27 @@ review and adoption, both shared views changed again. The Character gained two r
 events. The other 4,099 revisions, 4,098 publications and 4,097 links were unchanged. Three views
 bound first observed visibility. They do not certify every dependent page.
 
-At the two scales the trial used 12,595/12,599 foreground SQL calls, 2,405/2,156 app CPU ms and
-3,605/3,610 wall ms. Peak readers were five.
+For one corrected fact with `h` inheriting views and `l` independently pinned views, `1 + h`
+selections change, including Global. All `l` pins keep their own selection. Here `h = l = 1`
+were observed. The two approvals each wrote one Character revision and emitted one Character
+event. The 4,096 additional pairs measure dependency breadth only.
+
+The two reader rounds including the competing commands used 12,595/12,599 foreground SQL calls,
+2,405/2,156 app CPU ms and 3,605/3,610 wall ms. The finite difference is `4 / 4096` SQL calls per
+added adoption and credit pair per round. The separate recovery approval used 88 calls at both
+sizes. Neither measurement includes the downstream work of publication. Peak readers were five.
 At 100 offers/s, 12 permits imply a mean service-time ceiling of 120 ms for steady throughput.
 The observed occupancy was only 11.6%/12.4%. Both user checkpoints settled in 1.44/2.00 seconds
 with two recurring maintenance jobs outstanding. At 4,096 the pending maintenance witnesses moved
-from 4,018 to 3,938. The [direct Realm wake test](../../../services/kernel/test/community/realm-discovery-frontier-effects.test.ts)
-retained 128 receipts while launched jobs fell from 128 to zero. Invalid payloads still reach validation.
+from 4,018 to 3,938. The 80 further direct wakes left the recorded frontier job count at one.
+
+For `D` validated direct Realm wakes and `S` distinct scope invalidations, the
+[discovery consumer](../../../services/kernel/test/community/realm-discovery-frontier-effects.test.ts)
+keeps `D + S` receipts. New workflow starts for that consumer fall from `D + S` to `S`. At
+`D = 2, S = 4` the four scope obligations survived checkpoint replay. Invalid payloads still
+reach validation. For 128 direct wakes alone on C (`mxjkvlwr-7bcb7b9d` and `mxjmheg3-771ac8b0`),
+dispatch took 168.2/58.0 ms, settlement 7,197.0/59.9 ms and app CPU 838.3/98.9 ms. The samples
+measure one batch pair per run. They do not bound the later dependency traversal of a scope.
 
 Host and placement matter. The earlier B run `mxjka322-9495e7d5` at 4,096 produced 257 timely,
 101 late and two unissued of 360. Across both scales C `mxjlt2fc-db63e09a` had 712 timely, seven
