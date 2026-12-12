@@ -4,7 +4,7 @@ import { createKernelClient } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { bookShowcasePage } from '../src/kernel/fake/book-showcase';
-import { book, bookEditions, bookSource } from '../src/kernel/fixtures/book-showcase';
+import { book, bookEditions, bookSource, bookSparse } from '../src/kernel/fixtures/book-showcase';
 import { subjectViewHref } from '../src/subject/subject-href';
 import { subjectBody } from '../src/features/pages/subject-read';
 import { renderedDocument } from './support/rendered-document';
@@ -185,12 +185,7 @@ test('screen navigation retains Relations without suggesting undisclosed discuss
 });
 
 test('admitted empty review and discussion lists keep their destinations without advertising a count', () => {
-  const page = bookShowcasePage();
-  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
-  for (const [key, read] of Object.entries(plan.reads)) {
-    if (read.kind === 'subjectThreads') page.reads[key] = { status: 200, body: { threads: [], next: null } };
-  }
-  const tabs = subjectTabs(page);
+  const tabs = subjectTabs(bookShowcasePage(bookSparse.id));
   for (const view of ['reviews', 'discussion']) expect(tabs).toContainEqual({ view });
 });
 

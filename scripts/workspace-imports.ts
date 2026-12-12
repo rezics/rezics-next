@@ -114,7 +114,7 @@ function isSourceFile(filename: string): boolean {
   return filename.endsWith('.d.ts') || sourceExtensions.has(extname(filename));
 }
 
-function collectModuleSpecifiers(file: string, source: string): string[] {
+export function collectModuleSpecifiers(file: string, source: string): string[] {
   const parsed = parseSync(file, source);
   if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors[0]!.message}`);
   const specifiers: string[] = [];

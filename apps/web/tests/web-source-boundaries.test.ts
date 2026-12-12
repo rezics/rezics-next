@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { collectModuleSpecifiers } from '../../../scripts/workspace-imports.ts';
 
 const source = join(import.meta.dir, '../src');
 const shadcn = join(import.meta.dir, '../../../packages/ui/src/shadcn');
@@ -11,22 +12,25 @@ test('Web respects package entry points, shared UI and the owners of verificatio
   const replaced = new Set(
     [...new Bun.Glob('**/*.tsx').scanSync({ cwd: shadcn })].map((file) => `@rezics/ui/${file.slice(0, -4)}`),
   );
-  const tsconfig = { compilerOptions: { jsx: 'react' } } as const;
-  const ts = new Bun.Transpiler({ loader: 'ts', tsconfig });
-  const tsx = new Bun.Transpiler({ loader: 'tsx', tsconfig });
   const violations: string[] = [];
-  let scanned = 0;
+  const entryWriters: string[] = [];
+  const verificationFiles = new Set(
+    ['application', 'contract', 'core'].map((layer) => `settings/${layer}/verification.ts`),
+  );
 
   for (const file of new Bun.Glob('**/*.{ts,tsx}').scanSync({ cwd: source })) {
     if (file.endsWith('.d.ts')) continue;
     const code = readFileSync(join(source, file), 'utf8');
-    scanned++;
-    if (file !== 'library/entries-read.ts' && /\blibraryEntries\([^()]*\)\s*\.(?:put|delete)\b/.test(code))
-      violations.push(`${file}: write through the library entry owner`);
+    if (/\blibraryEntries\s*\([^;]*?\)\s*\.\s*(?:put|delete)\b/.test(code)) entryWriters.push(file);
 
-    const verification = /^settings\/(?:contract|core|application)\/verification\.ts$/.test(file);
-    const scanner = file.endsWith('.tsx') ? tsx : ts;
-    for (const { path } of scanner.scanImports(code)) {
+    const verification = verificationFiles.delete(file);
+    // Keep type-only imports and re-exports, skipping unrelated modules before building an AST.
+    if (
+      !verification &&
+      !/@ark-ui\/|@rezics\/ui\/|packages\/composition\/|shadcn\/(?:dropdown-menu|drawer)|\\[ux]/.test(code)
+    )
+      continue;
+    for (const path of collectModuleSpecifiers(file, code)) {
       if (path.includes('packages/composition/'))
         violations.push(`${file}: use the composition package entry for ${path}`);
       if (path.startsWith('@ark-ui/') || replaced.has(path)) violations.push(`${file}: retired UI import ${path}`);
@@ -40,6 +44,7 @@ test('Web respects package entry points, shared UI and the owners of verificatio
         violations.push(`${file}: use the shared responsive menu for ${path}`);
     }
   }
-  expect(scanned).toBeGreaterThan(0);
+  expect(entryWriters).toEqual(['library/entries-read.ts']);
+  expect([...verificationFiles]).toEqual([]);
   expect(violations.sort()).toEqual([]);
 });
