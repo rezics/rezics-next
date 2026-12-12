@@ -82,7 +82,9 @@ export const ReturnToBookReviews: Story = {
     await expect(back.hash).toBe(`#${returnAnchor}`);
     await userEvent.click(back);
     await classicBookReady()(context);
-    await expect(context.canvasElement.querySelector('[data-slot="review-list"]')).toHaveAttribute('id', returnAnchor);
+    const restored = context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
+    await expect(restored).toHaveAttribute('id', returnAnchor);
+    await expect(within(restored).getByRole('heading', { name: m.subject_book_community_reviews() })).toHaveFocus();
     await expect(back).not.toBeInTheDocument();
   },
 };

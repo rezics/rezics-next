@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Release } from '@rezics/definitions';
@@ -15,7 +14,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('standalone Screen creation reviews evidence, copies references, and retries unknown delivery without a second subject', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
   const restoreDomGlobals = installLayoutGlobals(window);
@@ -27,9 +25,8 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
   const { catalogueCreatedId } = await import('../src/kernel/fake/catalogue-create');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document, delay: null });
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
@@ -384,7 +381,6 @@ async function mountScreenCreate(options: {
   create?: (command: ScreenCommand) => Promise<CreateResult>;
   read?: (id: string) => Promise<CreatedReader>;
 }) {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
   const restoreDomGlobals = installLayoutGlobals(window);
@@ -394,9 +390,8 @@ async function mountScreenCreate(options: {
   const { screenProfileFixture } = await import('../src/kernel/fake/catalogue-screen-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const fixture = screenProfileFixture();

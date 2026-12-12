@@ -57,7 +57,8 @@ unfinished deletions and games no longer installed. A player with private file a
 deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
 
 To keep a backup, copy its profile ID. Select the correct installation and **Game profiles** →
-**Recover a profile from a cloud backup**. Review the name, edition and patch before linking it.
+**Recover a profile from a cloud backup**. If an existing link survived the clear, check its prefilled
+ID against the backup. Otherwise paste the ID. Review the name, edition and patch before confirming.
 Check the game type and the save branch again before importing and restoring. Recovery does not bring
 back deleted journals or settings. New uploads require read access to the current profile and a fresh
 review when the profile changes.

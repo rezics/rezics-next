@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import { allowedCreateAuthority, type CreateAuthority } from '../src/features/catalogue/identity-intake';
 import type { ScalarControl } from '../src/features/catalogue/statement-editor-view';
@@ -41,9 +40,8 @@ test('Recipe creation and current correction share complete frames with independ
   const { statementInput } = await import('../src/features/catalogue/statement-editor');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div') as unknown as HTMLElement;
   window.document.body.append(host);

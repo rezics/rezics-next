@@ -1,5 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { FilterDocument } from '@rezics/filter';
@@ -63,7 +63,6 @@ test('tree editing nests, negates and removes resource leaves without dropping c
 });
 
 test('the Search editor adds and edits canonical IDs in place and submits the authored tree unchanged', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const globals = {
@@ -85,14 +84,11 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
 
   const { createRoot } = await import('react-dom/client');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
@@ -150,9 +146,7 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
     expect(canvas.getByRole('textbox', { name: resourceName('collection') })).toHaveProperty('value', collectionId);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

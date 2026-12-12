@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
@@ -12,9 +13,7 @@ test('Manga departure retains private siblings and exact retries through recover
   ))
     globals[key] = window[key];
   globals.getComputedStyle = window.getComputedStyle.bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -266,9 +265,6 @@ test('Manga departure retains private siblings and exact retries through recover
     client.clear();
     setLocale(locale, { reload: false });
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -274,16 +274,14 @@ async function mountCharacterCreate(options: {
   create?: CharacterTransport['create'];
   read?: CharacterTransport['read'];
 }) {
-  const { dirname } = await import('node:path');
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/character' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { CharacterProfile } = await import('../src/features/catalogue/character-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { m } = await import('../src/paraglide/messages.js');

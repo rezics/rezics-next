@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { act, type ComponentProps } from 'react';
 import { RealmClaimStatusView } from '../src/community/realm-claim-status-page';
@@ -59,7 +58,6 @@ async function mounted(
     click: (element: HTMLElement) => Promise<void>;
   }) => Promise<void>,
 ) {
-  // Same happy-dom and user-event resolution as realm-governance-content-item.test.tsx.
   const previousLocale = getLocale();
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/example' });
@@ -71,8 +69,7 @@ async function mounted(
     getComputedStyle: window.getComputedStyle.bind(window),
   });
   const { createRoot } = await import('react-dom/client');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

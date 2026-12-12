@@ -30,14 +30,9 @@ const hostile = [
 
 // Each subprocess starts with cold module state. recheck's Scala.js nanoTime reads
 // performance.now(), not Date.now(). No clock patch escapes the child lifetime.
-async function evaluate(
-  step: number,
-  reverse: boolean,
-  inputs: string[],
-  fixedSchemas: string[] = [],
-  repeat = true,
-  datatypes = ['string', 'monolingualtext'],
-) {
+async function evaluate(step: number, input: { fixed: string } | { patterns: string[]; datatypes: string[] }) {
+  const fixedSchemas = 'fixed' in input ? [input.fixed] : [];
+  const { patterns, datatypes } = 'patterns' in input ? input : { patterns: [], datatypes: [] };
   const script = `
     import { validateRelease, valueSchema, DATA_TYPES, RELEASE_FORMAT } from './packages/definitions/src/index.ts';
     import { compileCatalogue, CatalogueError } from './packages/definitions/src/compile.ts';
@@ -56,9 +51,7 @@ async function evaluate(
     const results = [];
     try {
       for (const datatype of ${JSON.stringify(fixedSchemas)}) results.push(['fixed', datatype, validateRelease(fixture(datatype))]);
-      const patterns = ${JSON.stringify(inputs)};
-      if (${reverse}) patterns.reverse();
-      for (const pattern of ${repeat} ? [...patterns, ...patterns.slice().reverse()] : patterns) {
+      for (const pattern of ${JSON.stringify(patterns)}) {
         for (const datatype of ${JSON.stringify(datatypes)}) {
           const issues = validateRelease(fixture(datatype, pattern));
           let compiler;
@@ -98,22 +91,19 @@ async function evaluate(
 }
 
 for (const step of [3001, 0]) {
-  for (const reverse of [false, true]) {
-    for (const datatype of DATA_TYPES) {
-      const suffix =
-        step === 3001 && !reverse && datatype === 'wikibase-item'
-          ? ''
-          : ` (${datatype}, clock ${step}, reverse ${reverse})`;
-      test(`pattern safety verdicts are structural and independent of clock or host load${suffix}`, async () => {
-        const results = await evaluate(step, reverse, [], [datatype]);
-        for (const [, , issues] of results) expect(issues).toEqual([]);
-      });
-    }
+  for (const datatype of DATA_TYPES) {
+    const suffix = step === 3001 && datatype === 'wikibase-item' ? '' : ` (${datatype}, clock ${step})`;
+    test(`pattern safety verdicts are structural and independent of clock or host load${suffix}`, async () => {
+      expect(await evaluate(step, { fixed: datatype })).toEqual([['fixed', datatype, []]]);
+    });
   }
 }
 
-async function assertVerdicts(step: number, reverse: boolean, patterns: string[], repeat = true, datatypes?: string[]) {
-  const results = await evaluate(step, reverse, patterns, [], repeat, datatypes);
+async function assertVerdicts(step: number, patterns: string[], datatypes = ['string', 'monolingualtext']) {
+  const results = await evaluate(step, { patterns, datatypes });
+  expect(results.map(([pattern, datatype]) => [pattern, datatype])).toEqual(
+    patterns.flatMap((pattern) => datatypes.map((datatype) => [pattern, datatype])),
+  );
   for (const [pattern, datatype, issues, compiler] of results) {
     if (safe.includes(pattern)) {
       expect(issues).toEqual([]);
@@ -136,23 +126,22 @@ async function assertVerdicts(step: number, reverse: boolean, patterns: string[]
       ]);
     }
   }
-  return results;
 }
 
 for (const step of [3001, 0]) {
   for (const reverse of [false, true]) {
     const suffix = step === 3001 && !reverse ? '' : ` (clock ${step}, reverse ${reverse})`;
     test(`compiler and release validator share deterministic hostile-pattern refusal${suffix}`, async () => {
-      await assertVerdicts(step, reverse, [safe[0]!, '^(a+)+$'], false);
+      const patterns = [safe[0]!, '^(a+)+$'];
+      await assertVerdicts(step, reverse ? patterns.reverse() : patterns);
     });
-    // Every variant has an identical exact oracle, including repeated evaluations
-    // in each cold subprocess. Separate units preserve the existing test deadline.
-    for (const pattern of [...safe, ...hostile]) {
-      for (const datatype of ['string', 'monolingualtext']) {
-        test(`cold and repeated compiler/release verdicts: ${pattern} (${datatype}, clock ${step}, reverse ${reverse})`, async () => {
-          await assertVerdicts(step, reverse, [pattern], true, [datatype]);
-        });
-      }
+  }
+  // A cold evaluation and its repeat share one child per datatype and clock.
+  for (const pattern of [...safe, ...hostile]) {
+    for (const datatype of ['string', 'monolingualtext']) {
+      test(`cold and repeated compiler/release verdicts: ${pattern} (${datatype}, clock ${step})`, async () => {
+        await assertVerdicts(step, [pattern, pattern], [datatype]);
+      });
     }
   }
 }
@@ -189,7 +178,7 @@ test('a fixed SHA-256 suffix has a deterministic structural proof', async () => 
 for (const step of [3001, 0]) {
   for (const datatype of ['string', 'monolingualtext']) {
     test(`DFA operation budget through compiler and release (clock ${step}, ${datatype})`, async () => {
-      await assertVerdicts(step, false, ['^[ab]{32}a[ab]*$'], false, [datatype]);
+      await assertVerdicts(step, ['^[ab]{32}a[ab]*$'], [datatype]);
     });
   }
 }

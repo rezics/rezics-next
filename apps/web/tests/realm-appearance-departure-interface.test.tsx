@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
@@ -27,11 +28,7 @@ const globals = {
   matchMedia: window.matchMedia.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(
-  [...Object.keys(globals)].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 
 test('Realm appearance departure preserves drafts on Stay, retires on Leave, and bypasses retired authority', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -218,8 +215,6 @@ test('Realm appearance departure preserves drafts on Stay, retires on Leave, and
     await act(async () => root.unmount());
     setLocale(originalLocale, { reload: false });
     window.close();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

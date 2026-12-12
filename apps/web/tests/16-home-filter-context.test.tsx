@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { homeKindDescriptions } from '../src/features/pages/home-kind-descriptions';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { HomeFeedConsumer } from '../src/features/pages/home-feed';
@@ -55,9 +54,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     PointerEvent: browser.PointerEvent,
     CSS: browser.CSS,
   });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: browser.document });
   const { createRoot } = await import('react-dom/client');
   const host = browser.document.createElement('div') as unknown as HTMLElement;

@@ -1,6 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { AlbumCommand, AlbumTransport } from '../src/features/catalogue/album-profile';
 
@@ -14,17 +14,14 @@ test('Album departure retains mounted nested drafts and native retries, then fen
     globals[key] = Reflect.get(window, key);
   for (const key of ['scrollTo', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = Reflect.get(window, key).bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const testing = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', testing));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testing));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { AlbumProfileCreate } = await import('../src/features/catalogue/album-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture, albumId } = await import('../src/kernel/fake/catalogue-album-profile');
@@ -182,7 +179,6 @@ test('Album departure retains mounted nested drafts and native retries, then fen
     await act(async () => root.unmount());
     client.clear();
     window.happyDOM.abort();
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

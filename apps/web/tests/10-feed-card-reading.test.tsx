@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { bookPublisher } from '../src/kernel/fixtures/book-showcase';
@@ -331,9 +330,7 @@ test('independent card controls survive long names, row retirement and review-po
     getComputedStyle: window.getComputedStyle.bind(window),
   });
   try {
-    const require = createRequire(import.meta.url);
-    const storybook = createRequire(require.resolve('storybook/test'));
-    const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+    const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup({ document: window.document });
     for (const width of [390, 1280]) {
       window.innerWidth = width;

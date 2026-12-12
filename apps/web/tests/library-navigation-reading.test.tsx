@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
 import type { LibraryPinsRead } from '../src/library/pins-read';
@@ -31,9 +32,7 @@ const globals = {
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 const { createRoot } = await import('react-dom/client');
 const { within, waitFor } = await import('@testing-library/dom');
 const { default: userEvent } = await import('@testing-library/user-event');
@@ -81,10 +80,7 @@ afterAll(() => {
   host.remove();
   setLocale(originalLocale, { reload: false });
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test.each([390, 1280])(

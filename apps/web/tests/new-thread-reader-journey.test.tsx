@@ -1,7 +1,7 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { fromPlainText } from '@rezics/document';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { interfaceRealmDiscussionThreads, interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
@@ -174,11 +174,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
 
   const [{ createRoot }, router, { QueryClientProvider }, { setLocale }, actions, voteRead, { NewThreadComposition }] =
     await Promise.all([
@@ -190,8 +186,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
       import('../src/threads/review-vote-read'),
       import('../src/threads/new-thread-composition'),
     ]);
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
 
@@ -301,10 +296,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
     navigate.mockRestore();
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   };
   return {
     host,

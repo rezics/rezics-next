@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { act, createElement as h } from 'react';
@@ -195,13 +196,7 @@ test('recorded native quotation page keeps exact text, work, speaker and denied 
     'Document',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key as keyof typeof window],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
@@ -252,9 +247,6 @@ test('recorded native quotation page keeps exact text, work, speaker and denied 
     await act(async () => root.unmount());
     clientQuery.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

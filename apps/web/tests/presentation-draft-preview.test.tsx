@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import {
   PROFILE_FORMAT,
@@ -152,9 +151,8 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
     import('../src/features/pages/presentation-preview-view'),
     import('../src/paraglide/messages.js'),
   ]);
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

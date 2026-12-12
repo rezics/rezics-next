@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -169,33 +170,13 @@ mock.module('../src/kernel/client', () => ({
 function installWindow(window: InstanceType<typeof import('happy-dom').Window>) {
   // This DOM has no image decoder. Keep images pending instead of treating its zero natural width as a failure.
   Object.defineProperty(window.HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
-  const values = {
-    window,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     scrollTo: window.scrollTo.bind(window),
-    document: window.document,
-    navigator: window.navigator,
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(values).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(values))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   return () => {
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   };
 }
 

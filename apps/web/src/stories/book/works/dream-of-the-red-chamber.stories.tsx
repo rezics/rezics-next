@@ -46,7 +46,11 @@ export const Home: Story = {
     const canvas = within(context.canvasElement);
     const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
     await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
-    await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
+    const write = await invitation.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toBeVisible();
+    const composer = new URL(write.getAttribute('href')!, 'https://rezics.invalid');
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
     await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
@@ -71,6 +75,8 @@ export const Home: Story = {
       await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 1);
     }
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${community.id}`);
     const reviews = within(community);
     await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
@@ -425,6 +431,8 @@ export const Reviews: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
+    const write = await canvas.findByRole('link', { name: m.subject_book_review_write() });
+    await expect(write).toHaveAttribute('href', expect.stringContaining(`/publish/${PAGE_GLOBAL_CONTEXT}/review`));
     const title = await canvas.findByRole('link', { name: 'A family seen from inside its household' });
     const row = title.closest('article')!;
     await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);

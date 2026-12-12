@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { join, resolve } from 'node:path';
 import type { CloudContext } from './cloud-context';
 import { createCloud } from './activity-cloud';
+import { TaskHub } from './task-hub';
 
 const subjectId = randomUUID();
 const account = randomUUID();
@@ -23,7 +24,9 @@ async function fixture() {
   const dataDir = await mkdtemp(join(scratch, 'activity-'));
   const device = { accountId: account, controller: new AbortController(), linked: subjectId as string, revoked: false };
   const grants: string[][] = [];
+  const tasks = new TaskHub(dataDir);
   const ctx = {
+    tasks,
     dataDir,
     catalogUrl: 'https://catalog.example.invalid/v1/',
     currentAccount: () => ({ accountId: device.accountId, signal: device.controller.signal }),
@@ -58,6 +61,7 @@ async function fixture() {
         await writeFile(join(directory, row.originId + '.json'), JSON.stringify(row));
     },
     async [Symbol.asyncDispose]() {
+      await tasks.close();
       await rm(dataDir, { recursive: true, force: true });
     },
   };

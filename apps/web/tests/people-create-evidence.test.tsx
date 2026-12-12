@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PeopleCommand } from '../src/features/catalogue/people-profile';
@@ -14,7 +13,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { window, contributor } = installCatalogueCreationDom();
 
 test('People creation reviews grouped evidence, copies references, and keeps type drafts sealed apart', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/catalogue/people');
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -23,8 +21,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
   const { definitionText } = await import('../src/features/catalogue/definition-guide');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { user } = contributor();
   const previousLocale = getLocale();
   setLocale('en', { reload: false });

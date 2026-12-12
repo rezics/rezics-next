@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useEffect, useState } from 'react';
 import { fromPlainText } from '@rezics/document';
 import type { AuthoredDraft } from '../src/features/catalogue/authored-field-state';
@@ -86,9 +85,8 @@ test('retained fields, reversions, confirmed proposals and pending commands set 
 
 test('same-tab and browser-back departures can stay with every retained field or proceed once', async () => {
   const { createRoot } = await import('react-dom/client');
-  const storybook = dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { AuthoredFieldNavigation } = await import('../src/features/catalogue/authored-field-navigation');
   const { m } = await import('../src/paraglide/messages.js');
   const drafts = {

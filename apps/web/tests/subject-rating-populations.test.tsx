@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Window } from 'happy-dom';
@@ -31,14 +32,7 @@ const globals = {
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(
-  [...Object.keys(globals), '__rezicsStoryContext'].map((key) => [
-    key,
-    Object.getOwnPropertyDescriptor(globalThis, key),
-  ]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['__rezicsStoryContext'] });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;
@@ -401,10 +395,7 @@ afterAll(async () => {
   mock.module('cloudflare:workers', () => workerExports);
   mock.module('@tanstack/react-start/server', () => serverExports);
   mock.module('@tanstack/react-start', () => startExports);
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

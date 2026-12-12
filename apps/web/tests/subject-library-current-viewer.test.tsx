@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -13,28 +14,11 @@ import * as start from '../.storybook/react-start';
 // Mounted DOM and session composition with deferred BFF responses.
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
-const globals = {
-  window,
-  document: window.document,
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -303,10 +287,7 @@ afterEach(async () => {
 afterAll(async () => {
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('the private document renders admitted native label forms and retires them in the browser', async () => {

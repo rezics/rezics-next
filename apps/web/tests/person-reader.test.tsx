@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -138,13 +139,7 @@ test('Person and Character prepare pending definitions once, then retire old res
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const previous = keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const host = window.document.createElement('main');
@@ -259,10 +254,7 @@ test('Person and Character prepare pending definitions once, then retire old res
     expect(host.textContent).toBe('');
   } finally {
     client.clear();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

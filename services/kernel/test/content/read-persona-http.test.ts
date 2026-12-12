@@ -312,7 +312,25 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
   const erased = await driver.publish({ place, body: 'Permanently erased opening sentinel' });
   const erasedOpening = await firstPost(erased);
   const erasedPost = await driver.publish({ place, thread: erased, body: 'Permanently erased reply sentinel' });
-  // Exact erased metadata is explicitly granted; owner roles alone do not authorize history.
+  const threadPath = `/v1/threads/${erased.id}`;
+  const postsPath = `${threadPath}/posts`;
+  const listingPath = placePaths[1]!;
+  const targets = [
+    { id: erasedOpening.id, revisionId: erased.revision.id },
+    { id: erasedPost.id, revisionId: erasedPost.revision.id },
+  ].map(({ id, revisionId }) => {
+    const point = `/v1/posts/${id}`;
+    const history = `${point}/revisions`;
+    return { id, revisionId, point, history, exact: `${history}/${revisionId}` };
+  });
+  await driver.projection('drain');
+  const visible = await json('anonymous', listingPath);
+  expect(visible.threads.find((value: { id: string }) => value.id === erased.id)?.firstPost).toMatchObject({
+    id: erasedOpening.id,
+    revisionId: erased.revision.id,
+    availability: 'available',
+  });
+  // Exact erased metadata requires a direct read grant even for the author.
   for (const persona of ['author', 'moderator'] as const) {
     await driver.grantRead(persona, erased);
     await driver.grantRead(persona, erasedPost);
@@ -324,59 +342,69 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
      WHERE route=$1 AND thread_id=$2 ORDER BY revision_id`,
     [routeOf(erased.id), erased.id],
   );
-  expect(stored.rows).toHaveLength(2);
+  expect(stored.rows.map((row) => row.revision_id)).toEqual(targets.map(({ revisionId }) => revisionId).sort());
   for (const row of stored.rows)
     expect(row).toMatchObject({ availability: 'erased', body: null, body_sha256: null, search_text: null });
+
+  const authorId = system.actors.author.actor.accountId;
   for (const persona of personas) {
-    const paths = [
-      `/v1/threads/${erased.id}`,
-      `/v1/posts/${erasedOpening.id}`,
-      `/v1/posts/${erasedPost.id}`,
-      `/v1/posts/${erasedOpening.id}/revisions/${erased.revision.id}`,
-      `/v1/posts/${erasedPost.id}/revisions/${erasedPost.revision.id}`,
-      `/v1/posts/${erasedOpening.id}/revisions`,
-      `/v1/posts/${erasedPost.id}/revisions`,
-      `/v1/threads/${erased.id}/posts`,
-      placePaths[1]!,
-    ];
     if (persona === 'suspended') {
       const before = await evidence();
-      for (const path of paths) await failure(await read(persona, path), 'invalid_credentials');
+      const paths = targets.flatMap(({ point, exact, history }) => [point, exact, history]);
+      for (const path of [threadPath, ...paths, postsPath, listingPath])
+        await failure(await read(persona, path), 'invalid_credentials');
       expect(await evidence()).toEqual(before);
       continue;
     }
-    const detail = (await json(persona, paths[0]!)).thread;
-    expect(detail.title).toBeNull();
-    expect(detail.firstPost).toMatchObject({
-      id: erasedOpening.id,
-      availability: 'erased',
-      removed: true,
-      body: null,
-      sha256: null,
-    });
-    for (const path of paths.slice(1, 3))
-      expect((await json(persona, path)).post).toMatchObject({ availability: 'erased', body: null, sha256: null });
-    for (const path of paths.slice(3, 5)) {
-      if (persona === 'anonymous') await failure(await read(persona, path), 'not_found');
-      else expect((await json(persona, path)).post).toMatchObject({ availability: 'erased', body: null, sha256: null });
-    }
-    for (const path of paths.slice(5, 7)) {
-      const page = await json(persona, path);
-      expect(page.next).toBeNull();
-      if (persona === 'anonymous') expect(page.revisions).toEqual([]);
-      else {
-        expect(page.revisions).toHaveLength(1);
-        expect(page.revisions[0]).toMatchObject({ availability: 'erased', body: null, sha256: null });
+    const anonymous = persona === 'anonymous';
+    function expectErased(value: unknown, { id, revisionId }: (typeof targets)[number]) {
+      expect(value).toMatchObject({
+        id,
+        threadId: erased.id,
+        availability: 'erased',
+        removed: true,
+        body: null,
+        sha256: null,
+      });
+      if (anonymous) {
+        for (const field of ['revisionId', 'authorId', 'boardId']) expect(value).not.toHaveProperty(field);
+      } else {
+        expect(value).toMatchObject({ revisionId, authorId, boardId: place.policyId });
       }
     }
-    const posts = (await json(persona, paths[7]!)).posts;
-    expect(posts.map((value: { id: string }) => value.id)).toEqual([erasedOpening.id, erasedPost.id]);
-    for (const value of posts) expect(value).toMatchObject({ availability: 'erased', body: null, sha256: null });
-    const listed = (await json(persona, placePaths[1]!)).threads.find(
-      (value: { id: string }) => value.id === erased.id,
-    );
-    expect(listed).toBeDefined();
-    expect(listed.firstPost).toMatchObject({ availability: 'erased', body: null, sha256: null });
+    const detail = (await json(persona, threadPath)).thread;
+    expect(detail.title).toBeNull();
+    expectErased(detail.firstPost, targets[0]!);
+    const posts = (await json(persona, postsPath)).posts;
+    expect(posts).toHaveLength(targets.length);
+    for (const [index, target] of targets.entries()) {
+      expectErased(posts[index], target);
+      const response = await read(persona, target.point);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('etag')).toBe(anonymous ? null : JSON.stringify(target.revisionId));
+      expectErased((await response.json()).post, target);
+      if (anonymous) await failure(await read(persona, target.exact), 'not_found');
+      else expectErased((await json(persona, target.exact)).post, target);
+
+      // Erased heads yield no history rows. The current head retains only authorized metadata.
+      const history = await json(persona, target.history);
+      expect(history.next).toBeNull();
+      expect(history.revisions).toEqual([]);
+      expect(history.page.head).toMatchObject({
+        postId: target.id,
+        state: 'erased',
+        revisionId: anonymous ? null : target.revisionId,
+        authorId: anonymous ? null : authorId,
+      });
+    }
+    const listing = await json(persona, listingPath);
+    // A direct placeholder remains readable, but an erased opening loses public listing eligibility.
+    if (anonymous) expect(JSON.stringify(listing)).not.toContain(erased.id);
+    else {
+      const listed = listing.threads.find((value: { id: string }) => value.id === erased.id);
+      expect(listed).toBeDefined();
+      expectErased(listed.firstPost, targets[0]!);
+    }
   }
 });
 
@@ -460,15 +488,15 @@ test('author and moderator walk Realm discussion pages with their own cursors wi
     }
     expect(first.author.next).not.toBe(first.moderator.next);
     const beforeBadCursors = await evidence();
-    for (const [persona, foreign] of [
-      ['author', first.moderator.next!],
-      ['moderator', first.author.next!],
-    ] as const) {
-      const query = { limit: '2', sort, cursor: foreign };
-      await failure(await read(persona, discussionThreadsPath(place, query)), 'invalid_cursor');
-      const tampered = `${foreign.slice(0, Math.floor(foreign.length / 2))}${foreign[Math.floor(foreign.length / 2)] === 'A' ? 'B' : 'A'}${foreign.slice(Math.floor(foreign.length / 2) + 1)}`;
-      query.cursor = tampered;
-      await failure(await read(persona, discussionThreadsPath(place, query)), 'invalid_cursor');
+    for (const persona of ['author', 'moderator'] as const) {
+      const foreign = first[persona === 'author' ? 'moderator' : 'author'].next!;
+      const own = first[persona].next!;
+      const middle = Math.floor(own.length / 2);
+      const tampered = `${own.slice(0, middle)}${own[middle] === 'A' ? 'B' : 'A'}${own.slice(middle + 1)}`;
+      for (const cursor of [foreign, tampered]) {
+        const path = discussionThreadsPath(place, { limit: '2', sort, cursor });
+        await failure(await read(persona, path), 'invalid_cursor');
+      }
     }
     expect(await evidence()).toEqual(beforeBadCursors);
     const revoked = expectedInitial[3]!;

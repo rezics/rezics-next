@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -15,7 +14,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('standalone Literary creation reviews evidence, copies references, and retries unknown delivery without a second subject', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/literary' });
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -28,9 +26,8 @@ test('standalone Literary creation reviews evidence, copies references, and retr
   const { literaryFixture, literaryWorkId } = await import('../src/kernel/fake/catalogue-literary-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document, delay: null });
   const previousLocale = getLocale();
   setLocale('en', { reload: false });

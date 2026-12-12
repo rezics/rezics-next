@@ -1,5 +1,5 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,24 +77,16 @@ test('mounted entry, contribution menu and authored route keep public intent out
     import('../src/kernel/fake/catalogue-addon-profile'),
     import('../src/kernel/fake/authored-field'),
   ]);
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test', width: 390, height: 844 });
   const names =
     'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const restoreDomGlobals = installWindowGlobals(window, names);
 
   const { createRoot } = await import('react-dom/client');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(storybook.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();
@@ -298,9 +290,6 @@ test('mounted entry, contribution menu and authored route keep public intent out
     menuSpy.mockRestore();
     mock.restore();
     await window.happyDOM.close();
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

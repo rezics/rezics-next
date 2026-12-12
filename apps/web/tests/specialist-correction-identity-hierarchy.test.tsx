@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 
 // UNRUN: actual renderers and supplied request fixtures. This does not establish native disclosure,
@@ -19,9 +18,8 @@ test('Specialist corrections lead with human identity and retain exact optional 
   const { createRoot } = await import('react-dom/client');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
   const { LiteraryProfile } = await import('../src/features/catalogue/literary-profile-view');
   const { AlbumProfile } = await import('../src/features/catalogue/album-profile-view');

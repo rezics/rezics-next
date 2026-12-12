@@ -1,5 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 import { installComposerWindow } from './helpers/composer-window';
 import { act, createElement, useState } from 'react';
@@ -53,11 +53,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
     scrollTo: () => {},
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   Object.defineProperty(window, 'scrollTo', { configurable: true, writable: true, value: () => {} });
   const elementScroll = window.HTMLElement.prototype as { scrollTo?: (x?: number, y?: number) => void };
   if (typeof elementScroll.scrollTo !== 'function') elementScroll.scrollTo = () => {};
@@ -71,8 +67,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
   const { sessionQuery } = await import('../src/session/query');
   const { fromPlainText } = await import('@rezics/document');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document, delay: null });
   const owner = { state: 'signed-in' as const, subject: id(1), csrfToken: 'original-session' };
   const png = new Uint8Array([137, 80, 78, 71]);
@@ -564,9 +559,6 @@ test('real reply and inline composers retire pending copies and submissions, whi
     await act(async () => root.unmount());
     client?.clear();
     window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 120_000);

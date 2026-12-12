@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import type {
   ChangeDetail,
@@ -31,7 +30,6 @@ mock.module('../src/features/catalogue/subject-changes-actions', () => ({
 // Authored UNRUN: actual mounted presentation and generated-client seams. Happy DOM
 // proves neither geometry nor native authorization; original native/lifetime tests remain owed.
 test('the complete Subject history family keeps independent headings, bounded supplied evidence and deliberate current-reader controls', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -50,9 +48,7 @@ test('the complete Subject history family keeps independent headings, bounded su
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = document.createElement('main');
   document.body.append(host);

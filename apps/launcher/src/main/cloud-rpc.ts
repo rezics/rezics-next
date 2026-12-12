@@ -42,7 +42,24 @@ function accountServices(services: Services, accountId: string, signal: AbortSig
       return { ...access, signal: AbortSignal.any([access.signal, signal]) };
     },
   };
-  const context = { ...session, sync: createSyncQueue(session) };
+  const queue = createSyncQueue(session);
+  // The application queue owns payloads and replay. The local task records only the delivery attempt.
+  function deliver<T>(send: () => Promise<T>) {
+    return session.tasks.run({ kind: 'sync', signal }, async ({ commit }) => {
+      check();
+      commit();
+      return send();
+    });
+  }
+  const context: CloudContext = {
+    ...session,
+    sync: {
+      ...queue,
+      send: (...args) => deliver(() => queue.send(...args)),
+      flush: (...args) => deliver(() => queue.flush(...args)),
+      clear: (...args) => deliver(() => queue.clear(...args)),
+    },
+  };
   const groups: Group[] = [
     accountStorage(context),
     agent(context),

@@ -1,5 +1,5 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { candidateContext } from '../src/subject/candidates';
@@ -99,27 +99,18 @@ test('public entry and route admission retain only a bounded same-Subject observ
   expect(realmVisit).toMatchObject({ kind: 'unsupported', reason: 'realm' });
 });
 
-const require = createRequire(import.meta.url);
 const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test${routePath}`, width: 390 });
 const names =
   'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement HTMLFormElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
     ' ',
   );
-const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const name of names)
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    writable: true,
-    value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-  });
+const restoreDomGlobals = installWindowGlobals(window, names);
 
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('production route admits public scope before the original session transport mounts', async () => {
   const { createRoot } = await import('react-dom/client');
-  const { within, waitFor } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
-  );
+  const { within, waitFor } = await import('@testing-library/dom');
   const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
   const { Route } = await import('../src/routes/subjects/$id_.$slug_.concepts');
   const { SourceConceptPublicSession } = await import('../src/features/catalogue/source-concept-explorer/session');
@@ -268,9 +259,7 @@ test('production route admits public scope before the original session transport
     });
     client.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [name, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
+    restoreDomGlobals();
     window.close();
   }
 });

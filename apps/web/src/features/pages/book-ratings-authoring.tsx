@@ -7,7 +7,12 @@ import { OverviewSection } from './overview-section';
 import { SubjectRatingControl } from './rating-control';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { communityRegionReturnTo } from './subject-community-navigation';
-import { BookWriteReviewLink, SubjectCommunityContext, useSubjectCommunity } from './subject-community-view';
+import {
+  bookReviewEntry,
+  BookWriteReviewLink,
+  SubjectCommunityContext,
+  useSubjectCommunity,
+} from './subject-community-view';
 import { suppliedRatingSources } from './subject-ratings';
 import {
   RatingControlContext,
@@ -27,7 +32,7 @@ type BookRatingsAuthoringProps = {
 /** Public identity already admitted by the community read. Never request a profile for this prompt. */
 function ReaderPortrait({ src }: { src?: string | undefined }) {
   return (
-    <Avatar aria-hidden="true" className="size-20 after:hidden">
+    <Avatar aria-hidden="true" className="size-14 after:hidden">
       {src && <AvatarImage src={src} alt="" loading="lazy" />}
       <AvatarFallback className="overflow-hidden bg-muted text-muted-foreground">
         <svg viewBox="0 0 80 80" fill="currentColor" className="size-full" aria-hidden="true">
@@ -57,12 +62,11 @@ function useBookReviewEntry({ subjectId, locale, returnTo, reviewNode }: BookRat
     queryKey: community?.queryKey,
     descriptor,
   });
-  if (!reading.available || !ready || entry?.state !== 'current') return;
-  const reader = community?.reader;
-  const guest =
-    personal?.session === 'signed-out' && !reader && (entry.action === 'allowed' || entry.action === 'sign-in');
-  const member = personal?.session === 'signed-in' && !!reader && entry.action === 'allowed';
-  if (!member && !guest) return;
+  if (!reading.available || !ready || (personal?.session !== 'signed-in' && personal?.session !== 'signed-out')) return;
+  const reader = community?.reader ?? null;
+  if (reader && personal.session !== 'signed-in') return;
+  const invitation = bookReviewEntry(ready, reader, personal.session === 'signed-in');
+  if (!invitation) return;
   const regionalReturn = communityRegionReturnTo({
     currentHref: returnTo,
     locale,
@@ -72,16 +76,15 @@ function useBookReviewEntry({ subjectId, locale, returnTo, reviewNode }: BookRat
     paged: false,
     region: ready,
   });
-  const author = member && reader ? community?.authors?.[reader] : undefined;
+  const author = reader ? community?.authors?.[reader] : undefined;
   const avatar =
     author && author.state !== 'deleted' && author.id === reader && 'avatar' in author ? author.avatar : null;
-  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 80) ?? avatar?.variants[0];
+  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 56) ?? avatar?.variants[0];
   return {
-    guest,
+    ...invitation,
     portrait: avatar && variant ? coverSrc(avatar.media, variant.format, variant.width) : undefined,
-    placeId: ready.context.place.id,
     returnTo: regionalReturn,
-    current: guest ? reading.isCurrent : reading.privateActionsCurrent,
+    current: reader ? reading.privateActionsCurrent : reading.isCurrent,
   };
 }
 
@@ -165,19 +168,18 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
       tabIndex={-1}
       headingId={headingId}
       title={m.subject_book_ratings_authoring({}, options)}
-      headingClassName="font-work-title text-3xl leading-tight sm:text-[2rem]"
-      className="mx-auto w-full max-w-[43.75rem] scroll-mt-24 space-y-0"
+      className="scroll-mt-32"
     >
-      <div className="flex min-w-0 flex-col items-center gap-5 py-9 text-center sm:gap-6 sm:py-12">
+      <div className="flex min-w-0 flex-col items-center gap-3 text-center">
         <ReaderPortrait src={review?.portrait} />
-        <h3 className="font-work-title text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-4xl">
+        <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere sm:text-2xl">
           {m.subject_book_review_prompt({}, options)}
         </h3>
         <div
           data-slot="book-ratings-actions"
-          className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-12 gap-y-5"
+          className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-7 gap-y-4"
         >
-          {rating && <div className="w-60 min-w-0 max-w-full [--book-star-size:2.25rem]">{rating}</div>}
+          {rating && <div className="w-60 min-w-0 max-w-full">{rating}</div>}
           {review && (
             <BookWriteReviewLink
               subjectId={props.subjectId}

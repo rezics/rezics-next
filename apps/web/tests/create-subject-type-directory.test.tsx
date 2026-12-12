@@ -6,13 +6,10 @@ import type { CreateType, TypeDirectoryPage, TypeDirectoryTransport } from '../s
 const { window } = installCatalogueCreationDom();
 
 test('paged results cannot replace a current selection, and exact lookup selects only a current descriptor', async () => {
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
 
   const { createRoot } = await import('react-dom/client');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { TypeDirectoryPicker } = await import('../src/features/catalogue/type-directory-picker');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime');

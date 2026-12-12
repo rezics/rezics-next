@@ -567,7 +567,9 @@ star controls under the cover and in Ratings and Reviews. Both placements show t
 lock while a request is pending. A rejected write restores both controls. An uncertain write keeps the
 original request available for retry from either placement. A confirmed zero remains visible.
 
-`BookRatingsAuthoring` uses current review entry advice for the mounted Subject and place. The overview
+`BookRatingsAuthoring` uses current review entry advice for the mounted Subject and place. A public Global
+review list can carry anonymous sign-in advice for a signed-in visitor. Use the browser session for
+navigation and check the account's current publishing rights in the editor. The overview
 opens the dedicated composer with `subjectPublicationHref`, preserving `communityRegionReturnTo` through
 sign-in and the public Thread. A matching community identity can supply the reader’s portrait. The fallback
 requires no profile request. The review list retains denial and retry messages and omits a second invitation.

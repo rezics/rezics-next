@@ -23,7 +23,9 @@ and any pending online changes alone. The existing `downloads` extension slot re
   copying. Restore and explicit automatic-backup retry can be cancelled while queued. Once started, those
   operations use the save store's own recovery rules. Check history after an interruption before making a
   new backup or reviewing another restore. Game-exit backups continue to report directly in the game.
-- For [online activity](cloud-sync.md), return to **REZICS online** and review the current account, pending
+- **Sync account data** tracks a reviewed send, clear or cloud removal on this computer. The account
+  queue keeps the payload and retry decision. Dismissing or cancelling a waiting task leaves that queue intact.
+  For [online activity](cloud-sync.md), return to **REZICS online** and review the current account, pending
   change or backup before another transfer. Cancellation can stop a local request after a remote service
   has already accepted it. Reconcile with the remote state first.
 

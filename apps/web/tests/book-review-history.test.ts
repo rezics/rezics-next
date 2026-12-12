@@ -33,6 +33,23 @@ function reviewWindow() {
   return { browser, window, main, section, heading, link, remember, restore };
 }
 
+test('a review composer return focuses only the addressed section without moving an active reader', async () => {
+  const { browser, window, main, section, heading, link, restore } = reviewWindow();
+  try {
+    section.id = 'subject-community-reviews';
+    main.focus();
+    restore(address + '#subject-community-discussion');
+    expect(window.document.activeElement).toBe(main);
+    restore(address + '#' + section.id);
+    expect(window.document.activeElement).toBe(heading);
+    link.focus();
+    restore(address + '#' + section.id);
+    expect(window.document.activeElement).toBe(link);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Book Reviews consumes the exact filtered entry and restores focus to its current title link', async () => {
   const { browser, window, main, link, remember, restore } = reviewWindow();
   try {

@@ -1101,6 +1101,7 @@
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
         "services/kernel/src/application-data/**",
+        "services/kernel/src/private-files/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
@@ -1228,6 +1229,7 @@
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
         "services/kernel/src/application-data/**",
+        "services/kernel/src/private-files/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts"

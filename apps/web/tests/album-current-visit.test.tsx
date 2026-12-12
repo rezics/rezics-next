@@ -1,5 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import {
   albumCurrentVisitReturnHref,
@@ -22,17 +22,12 @@ async function installDom(url: string) {
   globals.getComputedStyle = window.getComputedStyle.bind(window);
   globals.scrollTo = () => {};
   globals.scrollBy = () => {};
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   return {
     window,
     restore: async () => {
       await window.happyDOM.close();
-      for (const [key, descriptor] of saved) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }
@@ -61,9 +56,8 @@ test('the public Album entry waits for a deliberate Global choice before reading
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture } = await import('../src/kernel/fake/catalogue-album-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = albumFixture();
   const date = fixture.publicRead.subject.statements['schema:datePublished']![0]!;

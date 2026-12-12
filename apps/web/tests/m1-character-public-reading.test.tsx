@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
@@ -82,13 +83,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const prior = keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? browser : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : browser[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(browser, keys);
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
@@ -297,10 +292,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     await act(async () => root.unmount());
     client.clear();
     browser.happyDOM.abort();
-    for (const [key, descriptor] of prior) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 
@@ -337,13 +329,7 @@ test('the mounted Character profile uses exact native documents and withholds mi
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const previous = keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals2 = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -379,9 +365,6 @@ test('the mounted Character profile uses exact native documents and withholds mi
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals2();
   }
 });

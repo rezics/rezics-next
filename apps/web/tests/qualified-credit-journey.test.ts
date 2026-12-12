@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import type { RowValue } from '../src/features/pages/overview';
 
@@ -16,9 +15,8 @@ test('default qualified relation list exposes full readable credit facts and wor
   mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const testingLibrary = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', testingLibrary));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testingLibrary));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { CoverList } = await import('../src/features/pages/cover-list');
   const { holderItems } = await import('../src/features/pages/overview');
   const { SubjectLink } = await import('../src/features/pages/route-support');

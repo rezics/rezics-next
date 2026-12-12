@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -23,11 +24,7 @@ test('A contributor can choose the exact current value and open its correction w
     'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals) {
-    const value = key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key];
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, globals);
   const { chooseSelect, selectTrigger, selectValue } = await import('./support/select');
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
@@ -155,9 +152,6 @@ test('A contributor can choose the exact current value and open its correction w
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import { profileSession } from '../src/kernel/fake/progress-profiles';
@@ -35,8 +34,7 @@ test('Published progress log items preserve immutable supplied snapshots and adm
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
   const { fullDateTime } = await import('../src/threads/byline');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(require.resolve('@testing-library/dom'));
+  const { within } = await import('@testing-library/dom');
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
   const recorded = recording.publishedLogs[0]!;

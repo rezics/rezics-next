@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import type {
@@ -30,9 +29,8 @@ test('the localized creation link reaches the standalone editor before hydration
 test('A contributor can choose every standalone creator before starting a draft and review an arc without a duplicate heading', async () => {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
@@ -192,8 +190,7 @@ test('A contributor can choose every standalone creator before starting a draft 
 test('Creation corrections lead with current human fields, disclose exact failures, and retain recovery authority', async () => {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const pickerCallbacks = new Map<string, (items: EntityPickerSubject[]) => void>();
   const partChoice: EntityPickerSubject = {

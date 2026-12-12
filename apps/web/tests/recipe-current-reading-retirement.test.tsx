@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 
 test('Recipe recovery retires current authority and keeps the private draft and sealed proposal', async () => {
@@ -25,7 +24,6 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     DOMRect: window.DOMRect,
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { RecipeEditor } = await import('../src/features/catalogue/recipe-editor-view');
@@ -35,8 +33,8 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div') as unknown as HTMLElement;
   const outside = window.document.createElement('button');

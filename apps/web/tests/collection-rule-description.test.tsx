@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { CollectionRuleEditor } from '../src/library/collection-rule-editor';
 import { unavailableRuleChoices, type RulePage } from '../src/library/collection-rule-read';
@@ -24,8 +23,7 @@ async function mount(save: Props['save'] = async () => ({ ok: false, reason: 'in
   const restoreDomGlobals = installReactGlobals(window, {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
   });
-  const testing = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testing));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
   window.document.body.append(host);

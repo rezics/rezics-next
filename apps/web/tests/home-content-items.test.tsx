@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useSyncExternalStore } from 'react';
 import { selectTrigger, selectValue } from './support/select';
 import { HomeFeed } from '../src/features/pages/home-feed';
@@ -31,9 +30,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     CSS: window.CSS,
   });
 
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');

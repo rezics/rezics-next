@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, type ReactNode } from 'react';
 import type { ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
@@ -21,11 +22,7 @@ test('erasure requires confirmation, retries the same operation and withholds co
     matchMedia: window.matchMedia.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   const originalFetch = globalThis.fetch;
   let networkRequests = 0;
   globalThis.fetch = (async () => {
@@ -229,10 +226,7 @@ test('erasure requires confirmation, retries the same operation and withholds co
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     if (originalFetch) globalThis.fetch = originalFetch;
   }
 });

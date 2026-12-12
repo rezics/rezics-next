@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { m } from '../src/paraglide/messages.js';
 import { performanceAmbientTree } from './performance-ambient';
 import { expect, mock, spyOn, test } from 'bun:test';
@@ -113,9 +114,7 @@ test('native kind forms own each field once; hydration retains choices and recov
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { NotificationsCard } = await import('../src/settings/notifications');
@@ -296,9 +295,7 @@ test('native kind forms own each field once; hydration retains choices and recov
     expect(calls[8]!.notifications).toBeNull();
   } finally {
     if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
     mock.restore();
   }
@@ -328,9 +325,7 @@ test('timed-out Save and replay read recover deliberately in the rendered notifi
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals2 = installDomGlobals(globals);
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { NotificationsCard } = await import('../src/settings/notifications');
@@ -492,9 +487,7 @@ test('timed-out Save and replay read recover deliberately in the rendered notifi
   } finally {
     if (root) await act(async () => root!.unmount());
     deadlines?.restore();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals2();
     await window.happyDOM.close();
     mock.restore();
   }
@@ -524,9 +517,7 @@ test('a stale first-send receipt is consumed before a failed read and later revi
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals3 = installDomGlobals(globals);
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { NotificationsCard } = await import('../src/settings/notifications');
@@ -631,9 +622,7 @@ test('a stale first-send receipt is consumed before a failed read and later revi
     expect(calls[1]!.idempotencyKey).not.toBe(calls[0]!.idempotencyKey);
   } finally {
     if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals3();
     await window.happyDOM.close();
     mock.restore();
   }
@@ -663,9 +652,7 @@ test('a later edit survives historical receipt and current read until the whole 
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals4 = installDomGlobals(globals);
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { NotificationsCard } = await import('../src/settings/notifications');
@@ -773,9 +760,7 @@ test('a later edit survives historical receipt and current read until the whole 
     expect(calls[2]).toMatchObject({ expectedVersion: 10, notifications: { mention: false } });
   } finally {
     if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals4();
     await window.happyDOM.close();
     mock.restore();
   }

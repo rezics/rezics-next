@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,13 +58,7 @@ test('actual Sources mounts current upstream reports and preserves retry focus a
     'window document navigator HTMLElement Element Node MutationObserver getComputedStyle IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const { Route } = await import('../src/routes/subjects/$id_.$slug_.sources');
   const { sessionQuery } = await import('../src/session/query');
@@ -284,9 +279,6 @@ test('actual Sources mounts current upstream reports and preserves retry focus a
   } finally {
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, value] of saved) {
-      if (value) Object.defineProperty(globalThis, key, value);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 20_000);

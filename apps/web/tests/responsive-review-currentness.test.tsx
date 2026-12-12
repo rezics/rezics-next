@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, useRef, useState } from 'react';
@@ -8,36 +9,19 @@ test('retired Collection and selection review episodes cannot publish, focus, or
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.test/en/collections/collection-a?type=schema%3ABook', width: 1280 });
   browser.document.documentElement.lang = 'en';
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,
     HTMLButtonElement: browser.HTMLButtonElement,
     HTMLSelectElement: browser.HTMLSelectElement,
-    Element: browser.Element,
-    Node: browser.Node,
     NodeFilter: browser.NodeFilter,
-    Document: browser.Document,
     ShadowRoot: browser.ShadowRoot,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
     Event: browser.Event,
     KeyboardEvent: browser.KeyboardEvent,
     MouseEvent: browser.MouseEvent,
     PointerEvent: browser.PointerEvent,
     FormData: browser.FormData,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
     scrollTo: () => undefined,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
   const { createRoot } = await import('react-dom/client');
@@ -279,9 +263,6 @@ test('retired Collection and selection review episodes cannot publish, focus, or
     client.clear();
     Object.defineProperty(browser.location, 'assign', { configurable: true, value: originalAssign });
     await browser.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

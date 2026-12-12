@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
@@ -64,9 +65,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider, useQuery } = await import('@tanstack/react-query');
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider, Outlet } =
@@ -351,10 +350,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     host.remove();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 
@@ -399,9 +395,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals2 = installDomGlobals(globals, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider, useQuery } = await import('@tanstack/react-query');
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider, Outlet } =
@@ -566,9 +560,6 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     host.remove();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals2();
   }
 });

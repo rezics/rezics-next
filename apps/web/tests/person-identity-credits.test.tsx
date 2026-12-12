@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -138,8 +137,7 @@ test('Person names filter accepts keyboard entry and keeps the supplied identity
     );
     expect(host.textContent).toContain('Mira Sato');
     expect(host.textContent).toContain(m.person_identity_unconfirmed({}, { locale: 'en' }));
-    const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-    const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
+    const { within } = await import('@testing-library/dom');
     const names = host.querySelector<HTMLElement>('#supplied-names')!;
     const profile = names.closest('details')!;
     await act(async () => profile.querySelector('summary')!.click());

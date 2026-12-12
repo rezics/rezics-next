@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module';
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PeopleProfileEntry } from '../src/features/catalogue/people-profile-entry';
@@ -104,7 +104,6 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
   expect(unsupported.kind).toBe('origin');
   if (unsupported.kind !== 'origin') return;
 
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test${unsupportedRoute.pathname}${unsupportedRoute.search}` });
   const globals = {
@@ -127,16 +126,13 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
 
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
   const { setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   setLocale(locale, { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const host = window.document.createElement('main') as HTMLElement;
@@ -197,9 +193,6 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
     await import('react').then(({ act }) => act(async () => root.unmount()));
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

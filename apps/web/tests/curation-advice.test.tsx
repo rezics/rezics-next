@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
 import { admitCurationOpening, type CurationAdvice } from '../src/features/pages/curation-advice';
@@ -84,8 +83,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     scrollTo: window.scrollTo.bind(window),
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  const storybook = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const userEvent = (await import(storybook.resolve('@testing-library/user-event'))).default;
+  const userEvent = (await import('@testing-library/user-event')).default;
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const { PresentationViewEditor } = await import('../src/features/pages/curate-view-editor');

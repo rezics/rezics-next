@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useState } from 'react';
 import { fromPlainText } from '@rezics/document';
 import type { WriteFailure } from '../src/threads/actions';
@@ -182,8 +181,7 @@ test('setting and composer keep drafts through cooldown, update policy, recover 
   const { SlowModePortProvider, SlowModeSetting } = await import('../src/threads/slow-mode');
   const { m } = await import('../src/paraglide/messages.js');
   const { documentText } = await import('@rezics/document');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const body = fromPlainText('A draft that must survive a cooldown refusal.', 'blocks');
   const replyBody = fromPlainText('An inline reply keeps its exact selected parent.', 'blocks');

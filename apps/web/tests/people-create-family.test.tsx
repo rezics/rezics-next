@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PeopleCommand, PeopleRead, PeopleTransport } from '../src/features/catalogue/people-profile';
@@ -19,7 +18,6 @@ const { window, contributor } = installCatalogueCreationDom();
 // existing generated-request fixture. DOM construction proves no geometry, SSR or native authority.
 // Canonical connected plays separately author browser focus/reflow; all execution is deferred.
 test('whole Person and Organization creation families retain exact facts, independent drafts and original-reader recovery', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/catalogue/people');
   const extraReads: string[] = [];
   const originalFetch = globalThis.fetch;
@@ -36,8 +34,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await import('../src/kernel/fake/catalogue-people-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { user } = contributor();
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
