@@ -8,7 +8,7 @@ import { observeSql } from './support/sql-observer.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
 test('Following feed projects native counts and only the current viewer slot for disclosed thread targets', async () => {
-  const world = await createReactionRelayBase();
+  const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   try {
     for (const group of ['personal_library', 'reading_progress', 'search'])
@@ -146,8 +146,8 @@ test('Following feed projects native counts and only the current viewer slot for
     effects = await world.startEffects();
     const writes = [];
     for (const [path, kind] of [
-      [`/v1/threads/${world.mainTarget.threadId}/reaction`, 'love'],
-      [`/v1/posts/${reply.post.id}/reaction`, 'like'],
+      [`/v1/threads/${world.mainTarget.threadId}/reaction`, 'upvote'],
+      [`/v1/posts/${reply.post.id}/reaction`, 'downvote'],
     ] as const) {
       const capture = await effects.captureBeforeWrite(world.other.accountId);
       await world.command('PUT', path, { kind }, { bearer: world.other.bearer, expectedStatus: 200 });
@@ -160,23 +160,23 @@ test('Following feed projects native counts and only the current viewer slot for
     const selected = await page(world.other.bearer);
     expect(selected.feedItems.find((item) => item.key.kind === 'thread')?.summary).toMatchObject({
       reactionTarget: { targetKind: 'thread', targetId: world.mainTarget.threadId },
-      reactions: { love: 1 },
-      viewerReaction: 'love',
+      reactions: { upvote: 1 },
+      viewerReaction: 'upvote',
     });
     expect(selected.feedItems.find((item) => item.key.kind === 'post')?.summary).toMatchObject({
       reactionTarget: { targetKind: 'post', targetId: reply.post.id },
-      reactions: { like: 1 },
-      viewerReaction: 'like',
+      reactions: { downvote: 1 },
+      viewerReaction: 'downvote',
     });
     expect(selected.reactionsAsOf).toMatchObject({ epoch: expect.any(Number), position: expect.any(String) });
 
     const switched = await page(world.author.bearer);
     expect(switched.feedItems.find((item) => item.key.kind === 'thread')?.summary).toMatchObject({
-      reactions: { love: 1 },
+      reactions: { upvote: 1 },
       viewerReaction: null,
     });
     expect(switched.feedItems.find((item) => item.key.kind === 'post')?.summary).toMatchObject({
-      reactions: { like: 1 },
+      reactions: { downvote: 1 },
       viewerReaction: null,
     });
     const sparse = await page(world.other.bearer, { kind: 'thread', limit: 1 });
@@ -229,12 +229,12 @@ test('Following feed projects native counts and only the current viewer slot for
       for (const item of anonymous.items) expect(Object.hasOwn(item.summary, 'viewerReaction')).toBe(false);
       expect(anonymous.items[0]!.summary).toMatchObject({
         reactionTarget: { targetKind: 'thread', targetId: world.mainTarget.threadId },
-        reactions: { love: 1 },
+        reactions: { upvote: 1 },
       });
       for (const item of anonymous.items.slice(1)) {
         expect(item.summary).toMatchObject({
           reactionTarget: { targetKind: 'post', targetId: reply.post.id },
-          reactions: { like: 1 },
+          reactions: { downvote: 1 },
         });
       }
       expect(trace.records.filter((row) => row.statement.includes('content.reaction_total'))).toHaveLength(1);

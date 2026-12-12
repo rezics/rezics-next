@@ -1,5 +1,12 @@
 # Subject page composition
 
+The public Subject route loads the [Knowledge discovery panel](../../knowledge/discovery-panel.tsx)
+directly. Its query admission, original visit and return link stay with Knowledge. Private document
+authoring belongs to the workspace. [Candidate review](./subject-candidate-curation.tsx) keeps its
+current reader and contribution transport on the Subject. Opening a Subject does not require the
+separate [presentation editor](./curate-view.tsx). The production startup graph reports those
+dependencies for the overview, thread and private workspace independently.
+
 Decision: Account and Agent list assembly uses the consumer-owned `AccountProfilePort`, installed by
 `PublicProfilePage` through `AccountPageApplication` and the concrete Accounts `page-binding` adapter. The application
 owns profile selection, planned response admission, window composition and the supported contribution

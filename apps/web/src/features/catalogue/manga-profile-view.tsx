@@ -205,9 +205,9 @@ function MangaProfileEditorLive({
         {read && !mangaTypes.some((type) => read.release.types[type]) && (
           <p role="status">{m.catalogue_create_empty({}, o)}</p>
         )}
-        {failed && (
+        {(failed || retrying) && (
           <div className="space-y-3">
-            {query.data && !query.data.ok && query.data.reason === 'concealed' ? (
+            {!failed ? null : query.data && !query.data.ok && query.data.reason === 'concealed' ? (
               <p role="alert">{m.catalogue_create_concealed({}, o)}</p>
             ) : (
               <EditorFailure

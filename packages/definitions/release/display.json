@@ -381,6 +381,61 @@
       "zh-Hant": "作品中的引文，說話者、具名創作者與出處分開保存。"
     }
   },
+  "libraryStateLabels": {
+    "legacy": {
+      "planned": {
+        "en": "Planned",
+        "de": "Geplant",
+        "es": "Planeado",
+        "fr": "Prévu",
+        "ja": "予定",
+        "ko": "예정",
+        "zh-Hans": "计划",
+        "zh-Hant": "計劃"
+      },
+      "in_progress": {
+        "en": "In progress",
+        "de": "In Arbeit",
+        "es": "En curso",
+        "fr": "En cours",
+        "ja": "進行中",
+        "ko": "진행 중",
+        "zh-Hans": "进行中",
+        "zh-Hant": "進行中"
+      },
+      "completed": {
+        "en": "Completed",
+        "de": "Abgeschlossen",
+        "es": "Completado",
+        "fr": "Terminé",
+        "ja": "完了",
+        "ko": "완료",
+        "zh-Hans": "已完成",
+        "zh-Hant": "已完成"
+      },
+      "paused": {
+        "en": "Paused",
+        "de": "Pausiert",
+        "es": "En pausa",
+        "fr": "En pause",
+        "ja": "中断",
+        "ko": "일시 중지",
+        "zh-Hans": "暂停",
+        "zh-Hant": "暫停"
+      },
+      "dropped": {
+        "en": "Dropped",
+        "de": "Abgebrochen",
+        "es": "Abandonado",
+        "fr": "Abandonné",
+        "ja": "断念",
+        "ko": "중단",
+        "zh-Hans": "放弃",
+        "zh-Hant": "放棄"
+      }
+    },
+    "byType": {}
+  },
   "legacyCopyStatusLabels": {
     "ordered": {
       "en": "Ordered",

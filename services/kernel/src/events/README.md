@@ -77,6 +77,14 @@ Queued, pending and failed jobs keep an unprocessed owner item independently of 
 covers delay before admission. Admission and enqueue are not an owner cleanup acknowledgement or proof of global
 erasure closure.
 
+An ordinary effect may declare `isNoop(event)` when its unchanged `run` would perform no work on that input.
+The predicate must depend only on validated event bytes and stay identical on replay. Registration captures the
+declaration and rejects it for native delivery, owner admission, dedicated queues, coordinate input, erasure locators
+and identity originals. Only literal `true` completes this subscriber's exact history receipt during admission.
+Each flush handles at most 128 receipts and adds at most one keyed completion statement. Replay closes a matching
+open receipt left by an interrupted dispatch and preserves terminal dispositions. Other subscribers and adjacent
+events keep their own delivery. An already queued workflow still executes its original handler.
+
 ## Shared-history erasure
 
 The native preference producer records exact receipt and outbox locators through `declareCommandHistory` in its

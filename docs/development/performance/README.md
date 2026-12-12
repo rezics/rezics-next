@@ -10,6 +10,7 @@ logical growth; its baseline counts are not current runtime measurements.
 
 | Read when investigating                                        | Evidence and next decision                                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [Shared Subject journeys](shared-subject-journeys.md) | Direct entry before adoption, community reuse, forum and reaction pressure, reading, withdrawal and capacity controls |
 | [Capacity and measurement](capacity.md)                        | CPU and admission budgets, stage accounting, load shaping, paired acceptance                              |
 | [Feasible serving design](feasible-design.md)                  | Work backwards from the capacity target to admissible per-operation resource demand and owner proofs      |
 | [Serving design derivation](serving-design-derivation.md)      | Compare native set reads and materialized proofs, including tails, burst, maintenance and crash recovery   |

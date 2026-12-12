@@ -17,6 +17,7 @@ import {
 } from 'react';
 import type { PageRead } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
+import { isLocale } from '../../../paraglide/runtime.js';
 import {
   browserObservation,
   normalizeSessionObservation,
@@ -29,6 +30,7 @@ import { ContributionActionsAddress } from './current';
 import type { ContributionOperation } from './current';
 import type { SubjectPageData } from '../../../features/pages/page-model';
 import {
+  contributionCoordinateIsBounded,
   unavailableContributionActions,
   type ContributionActionCapabilities,
   type VerificationConfig,
@@ -392,6 +394,17 @@ export function ContributionActionsHost({
     retry,
     operation,
   };
+  // A continuation can survive a page with no disclosed rows. There is no action to sign in for here.
+  if (rows.length === 0 && contributionCoordinateIsBounded(source.next)) {
+    return (
+      <>
+        <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
+          {m.home_feed_sparse({}, { locale: isLocale(locale) ? locale : 'en' })}
+        </p>
+        {children}
+      </>
+    );
+  }
   const showReadStatus = hydrated && signedIn;
   const signInHref =
     hydrated && reader.state === 'signed-out'
@@ -403,7 +416,10 @@ export function ContributionActionsHost({
         <div data-slot="contribution-actions-host" data-action-state={state.state} className="contents">
           {signInHref ? (
             <p className="text-sm">
-              <a href={signInHref} className="inline-flex items-center text-primary underline underline-offset-4">
+              <a
+                href={signInHref}
+                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-6"
+              >
                 {m.profile_contribution_actions_sign_in()}
               </a>
             </p>

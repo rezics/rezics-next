@@ -7,6 +7,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import accountRead from './account-read.sql';
 import commandStateRead from './account-command-state.sql';
+import accountAuthorityShare from './account-authority-share.sql';
 import accountHomeAuthorityRead from './account-home-authority.sql';
 import publicPage from './public-identity-page.sql';
 import publicIdentityObservationRead from './public-identity-observation.sql';
@@ -64,6 +65,22 @@ export async function readAccountCommandState(
   const input = { route, account_id: accountId };
   const row = await accessNativeWork(work, 'account-state', input, { targets: 1 }, () =>
     commandStateRead.run(client, input),
+  );
+  return row ? { ...row, minimumAuthnEpoch: BigInt(row.minimumAuthnEpoch) } : null;
+}
+
+/** The returned fields stay fixed until the caller's transaction releases the account row. */
+export async function lockAccountAuthority(
+  client: Queryable,
+  route: number,
+  accountId: string,
+): Promise<AccountCommandState | null> {
+  const row = await nativeSourceQuery(
+    client,
+    accountAuthorityShare,
+    { route, account_id: accountId },
+    'compiled',
+    'access_account_authority_share_v1',
   );
   return row ? { ...row, minimumAuthnEpoch: BigInt(row.minimumAuthnEpoch) } : null;
 }

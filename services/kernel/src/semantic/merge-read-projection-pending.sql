@@ -1,7 +1,11 @@
-WITH input AS NOT MATERIALIZED (SELECT :partition_no::integer AS partition_no)
-SELECT subject_id::text AS member_id
-FROM semantic.subject CROSS JOIN input
-WHERE route >= input.partition_no * 16
-  AND route < (input.partition_no + 1) * 16
-  AND subject_id = ANY(:members::uuid[])
-  AND projection_pending;
+SELECT pending.subject_id::text AS member_id
+FROM unnest(:routes::integer[], :members::uuid[])
+     WITH ORDINALITY AS requested(route, id, ordinal)
+JOIN LATERAL (
+  -- Use the holder's exact primary key. A redundant home range can select
+  -- a route-only index and filter every unrelated holder on that route.
+  SELECT subject_id, projection_pending FROM semantic.subject
+  WHERE (route, subject_id) = (requested.route, requested.id)
+  LIMIT 1
+) AS pending ON pending.projection_pending
+ORDER BY requested.ordinal;

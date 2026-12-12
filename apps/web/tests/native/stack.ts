@@ -37,7 +37,10 @@ import {
 } from './lifecycle.ts';
 import type { WorkClient } from '../../../../services/kernel/src/work/client.ts';
 import type { OpenSearch } from '../../../../services/kernel/src/search/opensearch.ts';
-import type { DefaultDiscoverySearch } from '../../../../services/kernel/src/search/default-discovery.ts';
+import type {
+  DefaultDiscoverySearch,
+  DiscoveryServingObservation,
+} from '../../../../services/kernel/src/search/default-discovery.ts';
 import { systemClock } from '../../../../services/kernel/src/clock.ts';
 import type { ReyloAnalysisPreparation } from '../../../../services/kernel/scripts/reylo-cache.ts';
 import type { NativeArchivePreview, NativeArchiveStatus } from '../../src/library/archive-entry-recovery/native.ts';
@@ -86,6 +89,13 @@ export type NativeKernelRequest = {
   session: string | null;
   body?: string;
   responseStatus?: number;
+  discovery?: {
+    elapsedMs?: number;
+    stages: Pick<
+      DiscoveryServingObservation,
+      'stage' | 'result' | 'generation' | 'generationState' | 'captureRole' | 'witness'
+    >[];
+  };
   validLabelUndoRevision?: boolean;
   /** Direct fixture API traffic is excluded from browser/BFF transport observations. */
   fixtureRequest?: boolean;
@@ -158,6 +168,8 @@ export type NativeWebStackOptions = {
   localShowcaseBoardCreation?: boolean;
   /** Bind the native mixed Discovery reader to this stack's Search worker. */
   mixedDiscovery?: boolean;
+  /** Collect only the bounded readiness stages and result codes for actual mixed searches. */
+  observeDiscovery?: boolean;
   /** Admit the original Semantic editor's native actions and synchronize its Account Agent. */
   semanticFirstPublicEditor?: boolean;
   /** Restrict test-only native write-rate changes to an explicitly configured fixture stack. */
@@ -855,6 +867,7 @@ async function startStack(): Promise<
   }
 > {
   const mixedDiscovery = process.env.NATIVE_WEB_MIXED_DISCOVERY === '1';
+  const observeDiscovery = mixedDiscovery && process.env.NATIVE_WEB_OBSERVE_DISCOVERY === '1';
   let kernelServer: ReturnType<typeof Bun.serve> | undefined;
   let authServer: ReturnType<typeof Bun.serve> | undefined;
   const activeKernelRequests = new Set<Promise<Response>>();
@@ -1439,6 +1452,20 @@ async function startStack(): Promise<
                   keys: dependencies.tokens!,
                   spaceEntryActions: viewerActions,
                   facetAccess: composeSearchAccess(),
+                  ...(observeDiscovery && {
+                    observeServing({ stage, result, generation, generationState, captureRole, witness }) {
+                      const stages = accessRequest.getStore()?.discovery?.stages;
+                      if (stages && stages.length < 32)
+                        stages.push({
+                          stage,
+                          result,
+                          generation,
+                          ...(generationState && { generationState }),
+                          ...(captureRole && { captureRole }),
+                          ...(witness && { witness }),
+                        });
+                    },
+                  }),
                 },
                 createDiscoveryProducerEntry({ ...native, tokens: dependencies.tokens! }),
               );
@@ -1688,7 +1715,10 @@ async function startStack(): Promise<
           });
         }
         const handling = (async () => {
+          if (observeDiscovery && url.pathname === '/v1/subjects:search') observed.discovery = { stages: [] };
+          const start = observed.discovery ? performance.now() : 0;
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
+          if (observed.discovery) observed.discovery.elapsedMs = performance.now() - start;
           if (
             observeThreadCreation &&
             !observed.fixtureRequest &&
@@ -2308,6 +2338,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
+    NATIVE_WEB_OBSERVE_DISCOVERY: options.observeDiscovery ? '1' : '0',
     ...(options.commerce
       ? {
           STRIPE_SECRET_KEY: 'sk_test_native_purchases',

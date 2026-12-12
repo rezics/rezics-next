@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ExternalLinkIcon, ReplyIcon } from 'lucide-react';
 import { useCallback, useId, useRef, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -211,15 +211,16 @@ export function ReplyContext({
         <ParentRevisionLink postId={parent.id} revisionId={parent.revisionId} />
       ) : null}
       {!parent && navigation ? (
-        <Button
-          nativeButton={false}
-          variant="link"
-          size="sm"
-          className="h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal"
-          render={<a href={navigation.exactHref(parentId)} />}
+        <a
+          href={navigation.exactHref(parentId)}
+          className={buttonVariants({
+            variant: 'link',
+            size: 'sm',
+            className: 'h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal',
+          })}
         >
           {m.thread_branch_parent_destination()}
-        </Button>
+        </a>
       ) : null}
       {!parent && reader ? <OffPageParent key={parentId} parentId={parentId} reader={reader} /> : null}
     </div>

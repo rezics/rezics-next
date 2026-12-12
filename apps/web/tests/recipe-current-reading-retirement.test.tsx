@@ -51,6 +51,9 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { recipeFixture, recipeExample, recipeId } = await import('../src/kernel/fake/recipe-editor');
   const { m } = await import('../src/paraglide/messages.js');
+  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale();
+  setLocale('en', { reload: false });
   const { within } = await import(require.resolve('@testing-library/dom'));
   const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: window.document });
@@ -166,8 +169,8 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     return () => onClick({ preventDefault() {}, stopPropagation() {} });
   };
   const readRetry = () =>
-    [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === m.correction_retry() && !button.closest('section'),
+    [...host.querySelectorAll<HTMLButtonElement>('section > div[tabindex="-1"] > button')].find(
+      (button) => button.textContent?.trim() === m.correction_retry(),
     )!;
   try {
     outside.focus();
@@ -352,7 +355,8 @@ test('Recipe recovery retires current authority and keeps the private draft and 
           outcome === 'empty' || outcome === 'retired' ? { ...initial, fields: [] } : { ok: false, reason: outcome },
         ),
       );
-      await until(() => outcome === 'retired' || !readRetry()?.disabled);
+      if (outcome === 'empty') await until(() => host.textContent!.includes(m.recipe_empty()));
+      else if (outcome !== 'retired') await until(() => readRetry()?.disabled === false);
       if (outcome === 'retired') {
         await act(async () => oldRetry());
         expect(calls).toBe(2);
@@ -366,6 +370,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   } finally {
     await act(async () => root.unmount());
     client.clear();
+    setLocale(previousLocale, { reload: false });
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);

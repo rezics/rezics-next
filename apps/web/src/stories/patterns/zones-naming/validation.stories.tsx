@@ -74,9 +74,12 @@ export const CorrectOrRemoveTranslation: Story = {
     await expect(view.getAllByRole('textbox')).toHaveLength(1);
     const primary = view.getByLabelText(m.zone_name_primary());
     await expect(primary).toHaveValue('');
-    await userEvent.click(view.getByRole('button', { name: m.zones_create_submit() }));
+    await expect(view.getByRole('button', { name: m.zones_create_submit() })).toBeDisabled();
+    await userEvent.type(primary, ' ');
+    await userEvent.click(view.getByRole('button', { name: m.rwzonestart_review() }));
     await expect(primary).toHaveAttribute('aria-invalid', 'true');
     await expect(primary).toHaveAccessibleDescription(/.+/);
+    await userEvent.clear(primary);
     await userEvent.type(primary, '私の本棚');
     await expect(primary).toHaveAttribute('aria-invalid', 'false');
 
@@ -86,7 +89,8 @@ export const CorrectOrRemoveTranslation: Story = {
       new Intl.DisplayNames([getLocale()], { type: 'language' }).of('de')!,
     );
     await userEvent.click(view.getByText(m.zone_name_translations()));
-    await userEvent.click(view.getByRole('button', { name: m.zones_create_submit() }));
+    await expect(view.getByRole('button', { name: m.zones_create_submit() })).toBeDisabled();
+    await userEvent.click(view.getByRole('button', { name: m.rwzonestart_review() }));
     const language = new Intl.DisplayNames([getLocale()], { type: 'language' }).of('de')!;
     const translation = view.getByLabelText(language);
     await expect(translation).toBeVisible();

@@ -5,8 +5,9 @@ import { ConditionPresetName, ConditionPresetInspection } from '../condition-pre
 import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
 import { PredicateDescription, rangeDescription, type PredicatePresentation } from './predicate';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { SearchPageData } from '../search-query-contract';
@@ -15,6 +16,8 @@ import { localizedLabel } from '../results';
 import { resultFreshness } from './observation';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { searchQuantityUnitText } from '../condition-quantity';
+
+const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
 
 /** Result context always consumes the executed state, independently of the editable form. */
 export function SearchCoverage({
@@ -26,6 +29,7 @@ export function SearchCoverage({
   onRefresh,
   refreshRef,
   onFocus,
+  ratingHelp,
 }: {
   state: SearchLoaderDeps;
   data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
@@ -35,6 +39,7 @@ export function SearchCoverage({
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
+  ratingHelp?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const unitMessages = {
@@ -134,20 +139,28 @@ export function SearchCoverage({
       return tag;
     }
   };
+  const indexStatus = (
+    <p role="status" className="w-full">
+      {freshness.state === 'current'
+        ? m.search_context_current({}, options)
+        : freshness.state === 'catching-up'
+          ? m.search_context_catching_up({}, options)
+          : m.search_context_unavailable({}, options)}
+    </p>
+  );
+  const showStatus = !ratingHelp || freshness.state === 'catching-up';
   return (
-    <div data-search-coverage className="min-w-0 space-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <p role="status">
-        {freshness.state === 'current'
-          ? m.search_context_current({}, options)
-          : freshness.state === 'catching-up'
-            ? m.search_context_catching_up({}, options)
-            : m.search_context_unavailable({}, options)}
-      </p>
-      <details>
-        <NativeDisclosureSummary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
+    <div
+      data-search-coverage
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+    >
+      {showStatus && indexStatus}
+      <details className="min-w-0 open:w-full">
+        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 pointer-coarse:min-h-11">
           {m.search_context_about({}, options)}
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          {!showStatus && indexStatus}
           <p>{m.search_context_query({ query: state.query }, options)}</p>
           <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
           <p>
@@ -216,6 +229,12 @@ export function SearchCoverage({
           {(state.condition || state.filter) && <p>{m.search_context_predicates({}, options)}</p>}
           <p>{m.search_context_limits({}, options)}</p>
           <p>{m.search_context_refresh_help({}, options)}</p>
+          {ratingHelp && (
+            <div>
+              <h3 className="font-medium">{m.search_reader_rating_help_title({}, options)}</h3>
+              {ratingHelp}
+            </div>
+          )}
           <details className="min-w-0 pt-1">
             <NativeDisclosureSummary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
               {m.search_context_technical_details({}, options)}
@@ -278,6 +297,7 @@ export function SearchCoverage({
         <Button
           type="button"
           variant="outline"
+          className={refreshClass}
           ref={refreshRef}
           onClick={(event) => {
             onFocus?.(event.currentTarget);
@@ -287,7 +307,7 @@ export function SearchCoverage({
           {m.search_context_refresh({}, options)}
         </Button>
       ) : (
-        <a href={refreshHref} className={buttonVariants({ variant: 'outline' })}>
+        <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
           {m.search_context_refresh({}, options)}
         </a>
       )}

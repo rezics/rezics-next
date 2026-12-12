@@ -84,11 +84,9 @@ async function mount(
     async click(name: string) {
       const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
       expect(button).toBeDefined();
-      const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-      const onClick = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!]?.onClick;
-      expect(typeof onClick).toBe('function');
+      expect(button!.disabled).toBe(false);
       await act(async () => {
-        onClick!();
+        button!.click();
         await Promise.resolve();
       });
     },

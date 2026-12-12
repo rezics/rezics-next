@@ -11,11 +11,11 @@ import type { Static } from 'typebox';
 import { MAX_DOCUMENT_BYTES } from './document.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { BoardSlowAdmissionUnavailableError, readBoardSlowMode } from './board-slow.ts';
-import { readThreadWatchState } from './watch.ts';
+import { readSubjectThreadWatchStates, readThreadWatchState } from './watch.ts';
 import {
   ContentNotFoundError,
   withThreadReadAdmission,
-  listThreadPosts,
+  prepareThreadPostPage,
   readThread,
   readPost,
   withReactionCountsAndCoverage,
@@ -480,17 +480,9 @@ function requireSelectedLimit(thread: ThreadView, entries: readonly PostEntry[])
     throw new ProblemError('dependency_unavailable', { detail: 'The current reading page exceeded its native bound' });
 }
 
-async function readReplyPage(
-  dependencies: ReadingPageDependencies,
-  threadId: string,
-  actor: Actor,
-  deadline: number,
-  openingPostId: string,
-  cursor?: string,
-) {
-  const context = { actor, deadline };
-  const page = await listThreadPosts(dependencies, threadId, context, cursor, readingPageRawLimit(cursor));
-  return { page, replies: page.entries.filter((entry) => entry.id !== openingPostId) };
+async function readReplyPage(selection: Awaited<ReturnType<typeof prepareThreadPostPage>>) {
+  const page = await selection.posts();
+  return { page, replies: page.entries.filter((entry) => entry.id !== selection.value.firstPost.id) };
 }
 
 function authorIds(opening: PostEntry, replies: readonly PostEntry[]): string[] {
@@ -1100,22 +1092,79 @@ export async function createContentReadingCardBatch(
     reactionsAsOf = null;
   }
 
-  const initialWatch = new Map<string, ReadingWatchState>();
-  if (actor.kind === 'anonymous') {
-    for (const group of groups.values())
-      if (group.state === 'current') initialWatch.set(group.threadId, { state: 'sign_in_required' });
-  } else {
+  const observeWatches = async (previous?: ReadonlyMap<string, ReadingWatchState>, anchors?: AnchoredPosition[]) => {
+    const result = new Map<string, ReadingWatchState>();
+    const pending: SelectedThreadSource[] = [];
     for (const group of groups.values()) {
       if (group.state !== 'current') continue;
+      const before = previous?.get(group.threadId);
+      if (actor.kind === 'anonymous') result.set(group.threadId, { state: 'sign_in_required' });
+      else if (before && before.state !== 'current') result.set(group.threadId, before);
+      else pending.push(group);
+    }
+    const first = pending[0];
+    if (!first) return result;
+    const unavailable = { state: 'unavailable' as const, retryable: true as const };
+    const record = (id: string, observed: Awaited<ReturnType<typeof readThreadWatchState>>) => {
+      anchors?.push(observed.anchor);
+      const before = previous?.get(id);
+      result.set(
+        id,
+        before?.state === 'current' && before.watching !== observed.watching
+          ? unavailable
+          : { state: 'current', watching: observed.watching },
+      );
+    };
+    // Only the mounted, single-Subject interval supplies this exact scope.
+    // Community unions, parent Post cards and direct watches retain point reads.
+    if (
+      options.observeThreads &&
+      pending.length > 1 &&
+      first.subjectId &&
+      references.every(
+        (reference) =>
+          reference.type === 'content.thread' &&
+          reference.subjectId === first.subjectId &&
+          reference.placeId === first.placeId,
+      )
+    ) {
+      let current: Awaited<ReturnType<typeof readSubjectThreadWatchStates>>;
       try {
-        const observed = await readThreadWatchState(dependencies, actor, group.threadId, deadline);
-        initialWatch.set(group.threadId, { state: 'current', watching: observed.watching });
+        current = await readSubjectThreadWatchStates(
+          dependencies,
+          actor,
+          first.subjectId,
+          first.placeId,
+          pending.map(({ threadId }) => threadId),
+          deadline,
+        );
       } catch (error) {
         if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
-        initialWatch.set(group.threadId, { state: 'unavailable', retryable: true });
+        for (const { threadId } of pending) result.set(threadId, unavailable);
+        return result;
+      }
+      for (const group of pending) {
+        const observed = current.get(group.threadId);
+        if (!observed) {
+          group.state = 'withheld';
+          continue;
+        }
+        if (threadWitness(observed.thread) !== group.witness) throw sourceChanged();
+        record(group.threadId, observed);
+      }
+      return result;
+    }
+    for (const { threadId } of pending) {
+      try {
+        record(threadId, await readThreadWatchState(dependencies, actor, threadId, deadline));
+      } catch (error) {
+        if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
+        result.set(threadId, unavailable);
       }
     }
-  }
+    return result;
+  };
+  const initialWatch = await observeWatches();
 
   let actionState: 'current' | 'unavailable' = catalogueReady ? 'current' : 'unavailable';
   let actionResults: Awaited<ReturnType<typeof readViewerActions>>['resources'] = [];
@@ -1187,33 +1236,7 @@ export async function createContentReadingCardBatch(
           finalAnchors.push(current.anchor);
         }
 
-        const finalWatch = new Map<string, ReadingWatchState>();
-        for (const group of groups.values()) {
-          if (group.state !== 'current') continue;
-          const before = initialWatch.get(group.threadId);
-          if (!before) continue;
-          if (actor.kind === 'anonymous') {
-            finalWatch.set(group.threadId, before);
-            continue;
-          }
-          if (before.state !== 'current') {
-            finalWatch.set(group.threadId, before);
-            continue;
-          }
-          try {
-            const current = await readThreadWatchState(dependencies, actor, group.threadId, deadline);
-            finalAnchors.push(current.anchor);
-            finalWatch.set(
-              group.threadId,
-              current.watching === before.watching
-                ? { state: 'current', watching: current.watching }
-                : { state: 'unavailable', retryable: true },
-            );
-          } catch (error) {
-            if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
-            finalWatch.set(group.threadId, { state: 'unavailable', retryable: true });
-          }
-        }
+        const finalWatch = await observeWatches(initialWatch, finalAnchors);
 
         const resourceCurrent = (source: ReadingCardActionSource) => {
           const group = groups.get(source.threadId);
@@ -1382,18 +1405,18 @@ export async function readContentReadingPage(
   cursor?: string,
 ) {
   let erasure: AuthorErasureAdmission | undefined;
-  const firstThread = await (actor.kind === 'account'
-    ? withThreadReadAdmission(
-        async () => {
+  const prepare = () =>
+    prepareThreadPostPage(dependencies, threadId, { actor, deadline }, cursor, readingPageRawLimit(cursor));
+  const open = () =>
+    actor.kind === 'account'
+      ? withThreadReadAdmission(async () => {
           erasure = await readAuthorErasureAdmission(dependencies, threadId, { actor, deadline });
-        },
-        () => readThread(dependencies, threadId, { actor, deadline }),
-      )
-    : readThread(dependencies, threadId, { actor, deadline }));
-  if (!firstThread.value) throw new ContentNotFoundError();
+        }, prepare)
+      : prepare();
+  const firstThread = await open();
   if (firstThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
   const firstPolicy = await observeReadingPolicy(dependencies, firstThread.value, deadline);
-  const selected = await readReplyPage(dependencies, threadId, actor, deadline, firstThread.value.firstPost.id, cursor);
+  const selected = await readReplyPage(firstThread);
   const thread = firstThread.value;
   const activity = await selectReadingPageActivity(
     createConversationActivityBatch(dependencies.pool),
@@ -1539,7 +1562,10 @@ export async function readContentReadingPage(
     | ({ state: 'current' } & Awaited<ReturnType<typeof readBoardSlowMode>>)
     | { state: 'unavailable'; retryable: true };
   try {
-    slowMode = { state: 'current', ...(await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline)) };
+    slowMode = {
+      state: 'current',
+      ...(await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline)),
+    };
   } catch (error) {
     if (classifyUnavailability(error) === undefined && !(error instanceof BoardSlowAdmissionUnavailableError))
       throw error;
@@ -1564,9 +1590,12 @@ export async function readContentReadingPage(
 
   let reactionState: 'current' | 'unavailable' = 'current';
   let reactionsAsOf: Readonly<{ epoch: number; position: string }> | null = null;
-  let countedById = new Map<string, unknown>();
+  let observedReactions: readonly ((ThreadView | PostEntry) & ReadingReactionFields)[] = [];
   try {
     const personalized = await withViewerReactions(dependencies, actor, reactionTargets, deadline);
+    // A confirmed private slot is usable before the first public count exists.
+    // Only complete coverage may add totals to this page.
+    observedReactions = personalized;
     const counted = await withReactionCountsAndCoverage(dependencies, personalized, deadline);
     if (
       readingPageReactionCoverageState(
@@ -1574,7 +1603,7 @@ export async function readContentReadingPage(
         new Set(counted.targetFreshness.map((target) => target.id)),
       ) === 'current'
     ) {
-      countedById = new Map(counted.items.map((entry) => [entry.id, entry]));
+      observedReactions = counted.items;
       reactionsAsOf = counted.reactionsAsOf;
     } else {
       reactionState = 'unavailable';
@@ -1583,10 +1612,11 @@ export async function readContentReadingPage(
     if (!selectedCardUnavailable(error)) throw error;
     reactionState = 'unavailable';
   }
-  const countedThread = (countedById.get(thread.id) as (ThreadView & ReadingReactionFields) | undefined) ?? thread;
-  const opening = (countedById.get(thread.firstPost.id) ?? thread.firstPost) as EntryWithReaction;
+  const reactionsById = new Map(observedReactions.map((entry) => [entry.id, entry]));
+  const countedThread = (reactionsById.get(thread.id) as (ThreadView & ReadingReactionFields) | undefined) ?? thread;
+  const opening = (reactionsById.get(thread.firstPost.id) ?? thread.firstPost) as EntryWithReaction;
   if (opening.availability === 'withheld') throw new ContentNotFoundError();
-  const countedReplies = replies.map((entry) => (countedById.get(entry.id) ?? entry) as EntryWithReaction);
+  const countedReplies = replies.map((entry) => (reactionsById.get(entry.id) ?? entry) as EntryWithReaction);
   const displayThread = { ...countedThread, firstPost: opening };
 
   if (actor.kind === 'account' && watch.state === 'current') {
@@ -1618,24 +1648,9 @@ export async function readContentReadingPage(
           return rowCount === 1;
         })
       : undefined;
-  const finalThread = await (actor.kind === 'account'
-    ? withThreadReadAdmission(
-        async () => {
-          erasure = await readAuthorErasureAdmission(dependencies, threadId, { actor, deadline });
-        },
-        () => readThread(dependencies, threadId, { actor, deadline }),
-      )
-    : readThread(dependencies, threadId, { actor, deadline }));
-  if (!finalThread.value) throw new ContentNotFoundError();
+  const finalThread = await open();
   if (finalThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
-  const finalSelection = await readReplyPage(
-    dependencies,
-    threadId,
-    actor,
-    deadline,
-    finalThread.value.firstPost.id,
-    cursor,
-  );
+  const finalSelection = await readReplyPage(finalThread);
   const finalPolicy = await observeReadingPolicy(dependencies, finalThread.value, deadline);
   if (
     threadWitness(thread) !== threadWitness(finalThread.value) ||

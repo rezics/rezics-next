@@ -3,6 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import type { Account, CommunityDriver, Fixture } from '../../../../specs/community-driver.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { REALM_OWNER_ROLE } from '../../src/access/realm-ownership.ts';
+import { MEMBERSHIP_OPERATION_COMMANDS } from '../../src/community/membership.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
 import { createRealmHomeDiscussionObservationReader } from '../../src/content/realm-discussion-home.ts';
 import { createRealmHomePublicationObservationReader } from '../../src/community/realm-home-publications.ts';
@@ -15,7 +16,12 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
 import { repairConversationActivityPage } from '../../src/content/conversation-activity.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
-import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver } from './community-driver.ts';
+import {
+  closeCommunityDrivers,
+  communityFixtureRuntime,
+  createCommunityDriver,
+  queryCommunityDatabase,
+} from './community-driver.ts';
 
 const memberCountSql = memberCount['~standard'].query.text;
 const summariesSql = summaries['~standard'].query.text;
@@ -154,7 +160,8 @@ test('mounted community keeps a three-thread native prefix, exact destinations, 
   const partition = partitionOf(routeOf(latest.id)!);
   for (let page = 0; page < 10; page++) {
     const repaired = await repairConversationActivityPage(runtime.system.database.pool, partition, Date.now() + 30_000);
-    if (!repaired.more) break;
+    // Finishing enumeration can queue an opening for a separate repair page.
+    if (repaired.kind === 'idle') break;
   }
   const result = await home(target.realmId);
   const selected = result.discussions;
@@ -227,6 +234,7 @@ test('mounted Realm Home and thread agree after setting, switching and clearing 
 test('community retains original thread sources across foreign hydration and retries after a changed opening', async () => {
   const { target, thread } = await workshop();
   const created = await thread('Original opening');
+  const changed = fromPlainText('Changed opening');
   await driver.settle();
   const observer = observeSql(runtime.system.database.pool);
   const barrier = observer.hold({ statement: memberCountSql }, 'after');
@@ -235,7 +243,7 @@ test('community retains original thread sources across foreign hydration and ret
     await barrier.entered;
     await command(
       `/v1/posts/${created.firstPost.id}/revisions`,
-      { body: fromPlainText('Changed opening'), subjectIds: [] },
+      { body: changed, subjectIds: [] },
       'POST',
       created.firstPost.revisionId,
       people.owner,
@@ -253,7 +261,7 @@ test('community retains original thread sources across foreign hydration and ret
   const retry = (await home(target.realmId)).discussions;
   expect(retry.state).toBe('current');
   if (retry.state === 'current')
-    expect(retry.threads[0]!.thread.firstPost.body).toEqual(fromPlainText('Changed opening'));
+    expect(retry.threads[0]!.thread.firstPost.body).toEqual(changed);
 });
 
 test('mounted empty home keeps carrier, identity, optional states, and anonymous sign-in distinct', async () => {
@@ -282,17 +290,30 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   try {
     fault.armFault({
       match: { statement: memberCountSql },
+      boundary: 'after',
+      error: Object.assign(new Error('Count source unavailable'), { severity: 'ERROR', code: 'XX000' }),
+    });
+    expect((await home(target.realmId)).presentation.members).toEqual({ state: 'unknown', count: null, version: null });
+    // An unsettled connection failure invalidates the whole snapshot, including its permission checks.
+    fault.armFault({
+      match: { statement: memberCountSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
-    expect((await home(target.realmId)).presentation.members).toEqual({ state: 'unknown', count: null, version: null });
+    const failed = await read(`/v1/realms/${target.realmId}/home`);
+    expect(failed.status).toBe(503);
+    expect((await failed.json()).code).toBe('overloaded');
   } finally {
     await fault.close();
   }
   const protectedRealm = await realm('protected');
   expect((await read(`/v1/realms/${protectedRealm.realmId}/home`)).status).toBe(404);
   expect((await home(protectedRealm.realmId, people.owner)).realm.visibility).toBe('protected');
-  expect((await read(`/v1/realms/${target.realmId}/home?cursor=foreign`)).status).toBe(400);
+  const path = `/v1/realms/${target.realmId}/home`;
+  expect((await read(`${path}?languages=en&languages=zh-Hans`)).status).toBe(200);
+  const invalid = await read(`${path}?cursor=foreign`);
+  expect(invalid.status).toBe(400);
+  expect((await invalid.json()).code).toBe('invalid_request');
 });
 
 test('discussion and publication windows have independent continuations', async () => {
@@ -466,12 +487,28 @@ test('native home carries membership and current entry, management, and leave ad
   await driver.settle();
   const readback = await home(target.realmId, people.member);
   expect(readback.viewer).toMatchObject({ readability: 'allowed', membership: { state: 'member' } });
-  expect((await driver.commandEvidence(people.member, joinKey)).receipts).toHaveLength(1);
+  // Join derives the acceptance receipt key from the workflow ID. Locate the
+  // original operation by its Realm and initiator even when the response was lost.
+  const joinReceipts = () =>
+    queryCommunityDatabase<{ workflowId: string; transactionId: string }>(
+      `SELECT o.creation_idempotency_key AS "workflowId", r.transaction_id::text AS "transactionId"
+         FROM community.realm_membership_operation o
+         JOIN core.receipt r ON r.partition_no = o.route / 16 AND r.transaction_id = o.recorded_transaction_id
+           AND r.principal_kind = 'account' AND r.principal_id = o.initiator_account_id
+           AND r.command_kind = o.creation_command_kind
+        WHERE o.route = $1 AND o.realm_id = $2 AND o.member_account_id = $3 AND o.initiator_account_id = $3
+          AND o.kind = 'join' AND o.creation_command_kind = $4`,
+      [routeOf(target.realmId), target.realmId, people.member.id, MEMBERSHIP_OPERATION_COMMANDS.join],
+    );
+  const receipts = await joinReceipts();
+  expect(receipts).toHaveLength(1);
 
   // Retry the exact original command and key after readback.
-  expect((await driver.request(join)).status).toBe(202);
+  const replay = await driver.request(join);
+  expect(replay.status).toBe(202);
+  expect(await replay.json()).toEqual({ workflowId: receipts[0]!.workflowId });
+  expect(await joinReceipts()).toEqual(receipts);
   const evidence = await driver.commandEvidence(people.member, joinKey);
-  expect(evidence.receipts).toHaveLength(1);
   expect(evidence.lastAttempt).toEqual({ authorized: true, receiptRead: true, storedResponseReturned: true });
   await driver.settle();
 
@@ -560,16 +597,18 @@ test('home retires a replaced explicit owner source even when leave advice stays
   expect(member.status).toBe(202);
   await driver.settle();
   await grantOwner(target.realmId, people.member, people.owner);
-  const before = await home(target.realmId, people.owner);
+  // Observe the exact open-ended grant just created. The founding owner's
+  // original role has its own validity interval and remains in force.
+  const before = await home(target.realmId, people.member);
   expect(leave(before.actions)).toMatchObject({ state: 'available', method: 'DELETE' });
 
   const observer = observeSql(runtime.system.database.pool);
   const barrier = observer.hold({ statement: memberCountSql }, 'after');
-  const pending = read(`/v1/realms/${target.realmId}/home`, people.owner);
+  const pending = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
     await barrier.entered;
-    await grantOwner(target.realmId, people.owner, people.member, true);
-    await grantOwner(target.realmId, people.owner, people.member);
+    await grantOwner(target.realmId, people.member, people.owner, true);
+    await grantOwner(target.realmId, people.member, people.owner);
     barrier.release();
     const stale = await pending;
     expect(stale.status).toBe(503);
@@ -579,7 +618,7 @@ test('home retires a replaced explicit owner source even when leave advice stays
     await pending;
     await observer.close();
   }
-  expect(leave((await home(target.realmId, people.owner)).actions)).toMatchObject({
+  expect(leave((await home(target.realmId, people.member)).actions)).toMatchObject({
     state: 'available',
     method: 'DELETE',
   });
@@ -615,16 +654,23 @@ test('home retries on leave/rejoin, Realm revision change and management revocat
   const membershipObserver = observeSql(runtime.system.database.pool);
   const membershipBarrier = membershipObserver.hold({ statement: summariesSql }, 'after');
   const memberPage = read(`/v1/realms/${target.realmId}/home`, people.member);
+  let committed: ReturnType<typeof membershipObserver.hold> | undefined;
   try {
-    await membershipBarrier.entered;
+    const selected = await membershipBarrier.entered;
+    // Hold the completed snapshot's response, so the two real workflows
+    // cannot hit PostgreSQL's idle-in-transaction timeout during hydration.
+    committed = membershipObserver.hold({ statement: 'COMMIT' }, 'after');
+    membershipBarrier.release();
+    expect((await committed.entered).connectionId).toBe(selected.connectionId);
     await leaveMember();
     await joinMember();
-    membershipBarrier.release();
+    committed.release();
     const stale = await memberPage;
     expect(stale.status).toBe(503);
     expect((await stale.json()).code).toBe('transaction_retry_exhausted');
   } finally {
     membershipBarrier.release();
+    committed?.release();
     await memberPage;
     await membershipObserver.close();
   }

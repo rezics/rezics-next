@@ -79,6 +79,24 @@ test('a contributor submits, retries, reviews and selects an original abstract t
   const page = await journey.context.newPage();
   page.setDefaultTimeout(30_000);
   try {
+    // Authors can propose by default. Only an explicit native Context grant
+    // lets this reviewer accept and then choose the public abstract.
+    const reviewer = await stack.authPersona('alice');
+    const grant = await stack.kernel(
+      '/v1/grants',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({
+          resource: { route: 0, id: globalContext },
+          subject: { kind: 'account', id: reviewer.accountId },
+          actions: ['context:accept', 'context:adopt'],
+          valid: '(,)',
+        }),
+      },
+      'governor',
+    );
+    expect(grant.status).toBe(201);
     const actionRead = await stack.kernel(
       '/v1/viewerActions',
       {
@@ -93,12 +111,18 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       resources: { type: string; id: string; viewerActions: { action: string; operations: string[] }[] }[];
     };
     const mountedActions = actionBody.resources[0]?.viewerActions ?? [];
-    expect(mountedActions).toContainEqual({ action: 'statement:propose', operations: ['subject.propose'] });
+    expect(mountedActions).toContainEqual({
+      action: 'statement:propose',
+      operations: ['subject.propose', 'subject.report_source_update', 'subject.terms'],
+    });
     expect(mountedActions).toContainEqual({
       action: 'context:accept',
       operations: ['subject.accept_candidate', 'subject.reject_candidate'],
     });
-    expect(mountedActions).toContainEqual({ action: 'context:adopt', operations: ['subject.adopt'] });
+    expect(mountedActions).toContainEqual({
+      action: 'context:adopt',
+      operations: ['subject.adopt', 'subject_community.configure_realms', 'subject_community.realm_config'],
+    });
 
     const href = subjectHref({ id: subjectId, label: title }, 'en').href;
     await page.goto(`${stack.web}${href}/authored`, { waitUntil: 'domcontentloaded' });
@@ -119,6 +143,15 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     const original = form.getByRole('checkbox', { name: m.authored_original() });
     await original.click();
     await expect(original).toBeChecked();
+    await form.getByRole('button', { name: m.authored_preview_draft() }).click();
+    const preview = page.getByRole('region', { name: m.authored_preview_step(), exact: true });
+    await expect(preview).toContainText(replacementText);
+    const comparison = page.getByRole('region', { name: m.authored_current_comparison(), exact: true });
+    await expect(comparison).toContainText(currentText);
+    await expect(comparison).not.toContainText(replacementText);
+    await preview.getByRole('button', { name: m.authored_continue_review() }).click();
+    const contribution = page.getByRole('region', { name: m.authored_continue_review(), exact: true });
+    await expect(contribution).toContainText(replacementText);
 
     const candidatePath = `/v1/subjects/${subjectId}/candidates`;
     const observedFrom = stack.kernelRequests().length;
@@ -137,12 +170,15 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       await route.continue();
     };
     await page.route('**/_serverFn/**', dropFirstProposalResponse);
-    await form.getByRole('button', { name: m.correction_submit() }).click();
+    await contribution.getByRole('button', { name: m.authored_submit_contribution() }).click();
     const retry = page.getByRole('button', { name: m.correction_retry() });
     await expect(retry).toBeVisible();
-    await expect(selectedRegion).toContainText(currentText);
+    await expect(comparison).toContainText(currentText);
+    await expect(comparison).not.toContainText(replacementText);
     await retry.click();
     await page.unroute('**/_serverFn/**', dropFirstProposalResponse);
+    await expect(contribution.getByText(m.authored_submitted(), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: m.authored_compose_step(), exact: true }).click();
     await expect(page.getByRole('button', { name: m.correction_review() })).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);
     await expect(selectedRegion).not.toContainText(replacementText);

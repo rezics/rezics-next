@@ -98,7 +98,10 @@ Decision: client assertions follow [Content's authoring contract](../../services
 post creation accepts protected visibility; revisions accept only published or draft visibility.
 
 Decision: the official generator copies Realm question-management and caption-history schemas as installed runtime
-modules (`CLIENT_RUNTIME_ENTRIES` in `services/kernel/scripts/client.ts`). Public `QuestionManagementPage`,
+modules (`CLIENT_RUNTIME_ENTRIES` in `services/kernel/scripts/client.ts`). Only
+`@rezics/client/question-management-schemas` loads these validators. Ordinary client calls can start without
+initializing the rating schemas and Elysia. The generator follows the package's exported source entries to keep
+each one's declaration dependencies. Public `QuestionManagementPage`,
 `QuestionLabelHistory`, `QuestionCreateResult`, `QuestionLabelResult` and `QuestionLifecycleResult` stay derived
 from the mounted callables; Web receiving uses those types and the published schemas, not a Kernel path. Create
 acknowledgement reads the installed POST data union and compares the mounted 201 body; treaty optional-field and

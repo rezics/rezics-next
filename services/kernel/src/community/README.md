@@ -76,12 +76,41 @@ from the exact settings row and checks current native adoption and Realm disclos
 Content retains the current publication-place, inherited audience and item-level disclosure checks for feed cards.
 
 **Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
-`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses at most two
-ordinary adoption reads and one Realm read, with their native preparation, bans, and authority checks. A dedicated
-source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the Subject and settings
-revision. It does not enumerate Realm inventory or infer a publication relation from a native role. The mounted
-regression covers unauthorized writes, distinct activation and official flags, protected sources, exact retry,
-stale revision and relationship withdrawal.
+`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses one ordinary
+adoption read. Realm eligibility checks the viewer and any ban in the snapshot and again after release. The title
+comes from that second check. The publication and Realm head must still match the original container binding.
+A dedicated source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the
+Subject and settings revision. It does not enumerate Realm inventory or infer a publication relation from a
+native role. The mounted regression covers unauthorized writes, distinct activation and official flags, protected sources, exact retry,
+stale revision and relationship withdrawal. The [Character journey](../../test/community/character-reuse-http.test.ts)
+checks the same cited Subject before adoption, with two independent Realms and after withdrawal.
+The [source withdrawal case](../../test/community/character-reuse-source-http.test.ts) checks that a retracted
+source disappears even with projection workers paused. The [growth check](../../test/community/growth-character-reuse.test.ts)
+holds the Character, first linked work and first Realm fixed as communities, inbound references, revisions,
+discussion posts and reaction slots grow independently. The [concurrent editing test](../../test/community/character-edit-race-http.test.ts)
+races two reviewed selections against the same Global head while guests read Global and inherited facts and the
+Realm owner reads a local selection. It repeats the same decisions with 4,096 more publications and references,
+counts every scheduled read and verifies the public facts after both the winner and the independent recovery.
+The default case schedules 24 offers at 25 ms intervals. Set `REZICS_CHARACTER_READERSHIP=1` on its managed
+Kernel check to schedule 360 offers at 10 ms intervals with equal shares for the three readings and 12 reader
+permits. In that diagnostic the two writers start one third of the way through the schedule. The receipt
+separates dispatch delay, completed service time, elapsed wall time, reader permit occupancy and process CPU.
+Process CPU covers the test and mounted application. PostgreSQL and worker CPU remain outside that number.
+The provisional 100 ms diagnostic budget is separate from public network qualification.
+
+The growth check measures the mounted `POST /v1/pages:read` alongside current Subject detail, the first
+admitted Realm and one inbound credit. Each axis adds 64, 512 and 4,096 rows after the same leading keys.
+Within that axis the selected facts, language and requested window stay fixed. Completed axes stay at 4,096.
+Requests, response bytes, SQL calls and examined rows must remain bounded independently of unrelated inventory.
+Index blocks may grow logarithmically. The first repetition identifies the largest physical reads, including any
+sequential scans at small populations.
+
+The conflict diagnostic reports exact Character and other revision counts, publications, incoming links, events
+and unresolved Realm provenance witnesses on both sides of an edit. It checks the two user projection cursors,
+failed workflows and pending user work separately from scheduled maintenance. The extra Realm rows share the
+Character partition by default. Repeat with `REZICS_CHARACTER_REALMS=adjacent` to put their ownership on one
+different partition while retaining the same link destination and inventory. Compare the pending witnesses,
+actual retries and command phases before attributing a slowdown to shared editing.
 
 ## Public Realm discovery
 
@@ -147,9 +176,13 @@ publication and source gates are rechecked before serialization. Unavailable aut
 native error. A removed container never falls back to Global, and classification keeps its Context pointer.
 
 **Implementation.** `discovery.ts` installs the bounded signed page reader, `discovery-projection.ts` consumes
-at most 50 committed source records per step, and `discovery-expiry.ts` consumes at most 50 indexed due keys. Each
-source record uses its own aggregate command, with at most 31 board buckets. The designated derived anchor is route
-0, partition 0; it has a publication epoch advanced on source epoch changes. Current and final native owner reads
+at most 50 committed source records per step, and `discovery-expiry.ts` consumes at most 50 indexed due keys.
+The [source page](./discovery-source-changes.sql) seeks and orders by the numeric generation in the
+`(route, realm_id, generation)` primary key. Decimal strings carry the exact frontier between calls. The
+[native pagination test](../../test/community/discovery-source.test.ts) follows 101 visibility changes across
+three pages and checks every predecessor. Each source record uses its own aggregate command with at most 31
+board buckets. The designated derived anchor is route 0, partition 0. Its publication epoch advances on source
+epoch changes. Current and final native owner reads
 use anonymous batched Access decisions and independent Realm source gates, never the requesting bearer's grants.
 Original board buckets remain separate from board publication, so restoring a board never changes a start's day.
 Original qualification establishes the published-board baseline until a committed board fact overrides it. Derived
@@ -181,6 +214,14 @@ invalidation carries the exact Realm and original log position. Address activati
 partition. Shared Context, avatar media, exposure and imported source-fence changes open bounded obligations.
 The inverse indexes and durable frontier advance one page of Realm keys at a time and acknowledge the obligation
 only after its Realm wakes commit. Search owns generation, result hydration and index acceptance.
+
+The dependency consumer validates direct Realm wakes and completes its own history receipt in
+[effect admission](../events/README.md#effect-owner-admission). A direct wake already identifies the Realm,
+so it creates no dependency frontier or DBOS job for that subscriber. The wake remains in the native log for
+Search and every other consumer. Existing deliveries still run their original handler. Context, media, exposure
+and source-fence scopes retain their durable workflow and exact frontier. Malformed data cannot qualify.
+`test/community/realm-discovery-frontier-effects.test.ts` checks two direct relay pages, a mixed replay, an
+interrupted admission and an already queued delivery.
 
 ## Exact publication preparation
 
@@ -457,6 +498,15 @@ be read. A `realm_ban` denial applies to `realm:participate` even when the Realm
 `member` group only while that Realm is protected. It is idempotent and requires the
 current command to target that exact Realm. `updateRealm` calls it after moving the head
 when the new visibility is protected, in the same transaction as `realm.updated`.
+
+A protected join mints its command time before restoring current consent. A competing
+join with a later time can install the shared group role first. On the first collision
+with the exact role interval or open key during that installation, the command rolls
+back and starts a new attempt at a fresh time under its original deadline. The retry
+must restore the initiator, authorize the operation, and verify the ban, reservation
+and transition proof again. A second conflict or lost authority refuses publication.
+[Membership checks](../../test/community/membership.test.ts) exercise reverse commit
+order, consent loss, a future interval and exact receipt replay.
 
 The native membership `roleReader.work` and `roleReader.batchWork` implement Access's
 optional six-axis work producer contract at the existing role SQL dispatches. They
@@ -866,6 +916,15 @@ The durable join step can add the corresponding Realm follow. An explicit unfoll
 implied follow when a later join settles. Leaving or manager removal preserves the existing follow. A ban can remove a membership-implied follow without altering an explicit follow.
 Roles alone create neither membership nor a My Realms entry.
 
+The first protected joins can reach publication in reverse permission-time order. A losing first installation
+of the shared member role retries the whole command once on its exact grant constraint, under the original
+deadline. The retry restores current initiator consent, membership, grants and ban checks. A persistent conflict
+or revoked permission still refuses publication. Ban publication and its receipt replay pass the actual Realm
+and publication transaction to [Accounts](../access/README.md#membership-work) for follow cleanup.
+[Native role races](../../test/community/membership.test.ts) and
+[protected membership visits](../../test/community/membership-publication-authority.test.ts) exercise the grant,
+terminal release, replay and independent explicit follow.
+
 After accepted self-join or leave, Web refreshes `GET /v1/realms/{realmId}/members/me` and
 `GET /v1/realms/{realmId}/participation` at most four times per refresh. An unsettled result retains a pending
 state and a manual read retry. Settlement refreshes My Realms and the independent Realm follow read.
@@ -1144,6 +1203,7 @@ input before retrying with a new key.
 | Read Realm                                                   | Exact Realm head read during public eligibility; protected reads also evaluate the native `realm:read` grant.                                                                                                                                                                                     | Constant domain rows and statements; logarithmic blocks, plus bounded Access checks for protected reads.                                                                                                       | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
 | Publish, withdraw or reject a publication                    | Admission and Realm authorization; exact subject-slot and current-head reads; one append-only publication record and slot/head change in the Realm partition, with receipt.                                                                                                                       | Constant rows and statements per command; logarithmic blocks in Realm and subject indexes.                                                                                                                     | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |
 | Read or list publications                                    | Read one subject's current publication slot/history or keyset-page a fixed limit of Realm publications, with the corresponding exact Realm and subject reads.                                                                                                                                     | Constant rows for a point read; linear rows in page limit for a list; logarithmic blocks in the relevant indexes.                                                                                              | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |
+| List Realms adopting a Subject                               | Seek the Subject directory and its configuration. Read one publication per candidate including the current authorized Realm title, then recheck the Subject and settings.                                                                                                                         | At most twice the page limit in candidate checks plus one lookahead key. Constant rows and statements at fixed limit and logarithmic blocks in the relevant indexes.                                           | `test/community/growth-character-reuse.test.ts`: “one Character, one visible Realm and one linked work retain fixed read cost under independent growth”.                                                                                                                                                                                            |
 | Set or read board scheme                                     | Admission for Realm management and subject eligibility; Realm head and Semantic subject/type point reads; setting appends one revision and compare-and-sets the head, while reading uses the head seek.                                                                                           | Constant rows and statements; logarithmic blocks in Realm and subject indexes, plus bounded Access checks.                                                                                                     | `test/community/board-scheme.test.ts`: `Realm board scheme set and read`.                                                                                                                                                                                                                                                                           |
 | Publish membership, read terminal or change, or prove a role | Publish reads the Realm and opens or closes one membership interval, with at most one terminal insert. Terminal/change reads use one primary-key point read; role proof uses two membership index seeks and the Realm existence point.                                                            | Constant rows and statements per operation; logarithmic blocks in Realm membership indexes, plus bounded Access.                                                                                               | `test/community/growth-membership.test.ts`: “publish, terminal reads and role proofs stay within their bound as Realms and members grow”.                                                                                                                                                                                                           |
 | Read current Realm membership                                | One unique `realm_member_open` index point read filtered at T; closed history does not widen the lookup.                                                                                                                                                                                          | One row and statement; logarithmic blocks in the Realm's membership history, including closed intervals.                                                                                                       | `test/community/growth-membership-history.test.ts`: “current membership is one index point read as the same account and Realm accumulate closed intervals”.                                                                                                                                                                                         |

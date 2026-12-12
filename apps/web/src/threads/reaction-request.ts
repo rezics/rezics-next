@@ -98,9 +98,8 @@ export async function changeReactionRequest(
   const commandId = request.headers.get('idempotency-key');
   if (commandId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(commandId))
     return { ok: false, reason: 'invalid' };
-  const headers = { authorization, 'idempotency-key': commandId ?? crypto.randomUUID() } as {
-    'idempotency-key': string;
-  };
+  // The browser sends a UUID. Kernel accepts a Structured Field String for both writes and replays.
+  const headers = { authorization, 'idempotency-key': JSON.stringify(commandId ?? crypto.randomUUID()) };
   const resource =
     input.target === 'thread'
       ? client.threads({ id: input.id })

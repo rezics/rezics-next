@@ -28,10 +28,19 @@ in the Kernel contract.
 
 ## Choosing and returning to a conversation
 
-Messages and the notification Inbox are independent destinations. A wide workspace keeps the selected link beside
-the reader. The focusable reader group uses the admitted conversation title. Only the scrollable message
-list is a Message history region. In a narrow workspace, Messages returns to the same loaded list and focuses the originating link or,
-if it disappeared, the list heading. Opening the directory never chooses a reader or advances a read marker.
+Messages and the notification Inbox are independent destinations. A wide workspace keeps the directory beside
+the reader. The focusable reader group uses the admitted conversation title. Only the scrollable message list
+is a Message history region. Opening or filtering the directory never chooses a reader or advances a read marker.
+
+Search matches only the displayed name or group title in loaded rows. It stays in memory for the mounted visit,
+outside the URL, requests and storage. Unread uses positive unread counts on active memberships. To review shows
+incoming message requests and group invitations. Sent requests remain in All. Each filter preserves native row
+order within the existing sections. Load more and retry still use the native cursor, including with no matches.
+
+Returning from a conversation keeps the query and filter and focuses the original link. If reading or resolving
+a request removed the row, focus returns to the active filter, or to the heading in an unfiltered list.
+The routed Find in Loaded Conversations and Phone Request Return stories illustrate both paging and return.
+
 The [December 12 desktop review](../../../../ref/web/reference-structure.md#outside-references) found that GitHub
 Discussions keeps the selection visible alongside its results. Here that association applies to the selected
 conversation. Selecting a private conversation requires a deliberate visit because visibility can mark it read.

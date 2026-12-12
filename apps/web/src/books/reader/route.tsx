@@ -4,6 +4,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 import { readerSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
+import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Download, GitBranch, Printer } from 'lucide-react';
@@ -58,7 +59,7 @@ export function createHostedBookNavigation() {
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
   const passage = createPassageReopen();
-  let scope: string | null = null;
+  let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let pendingChooserOpen = false;
   let catalogueFocus: { owner: Element | null; catalogueId: string | null } | undefined;
@@ -92,12 +93,14 @@ export function createHostedBookNavigation() {
       const focusOwner = document.activeElement;
       passage.stage(owner, address, href, (cancel) => watchFocus(focusOwner, cancel));
     },
-    bind(identity: string) {
-      const replaced = scope !== null && scope !== identity;
-      scope = identity;
-      if (replaced) {
+    bind(identity: string, preference?: BookLanguagePreference) {
+      const replaced = scope !== null && scope.identity !== identity;
+      // The Router keeps outline rows across pending remounts. Their targets and cursors depend on preference.
+      const languageChanged = scope !== null && !sameBookLanguagePreference(scope.preference, preference);
+      scope = { identity, preference };
+      if (replaced || languageChanged) {
         contents.retire();
-        cancelFocus();
+        if (replaced) cancelFocus();
         return contents.generation();
       }
     },
@@ -133,7 +136,7 @@ export function createHostedBookNavigation() {
       stopFocus = watchFocus(owner, cancelFocus);
     },
     focusOnRead: (identity?: string) =>
-      scope === null || identity === undefined || scope === identity ? pendingFocus : undefined,
+      scope === null || identity === undefined || scope.identity === identity ? pendingFocus : undefined,
     catalogueFocusOnRead: () => catalogueFocus,
     cancelFocus,
   };
@@ -232,9 +235,10 @@ export function HostedBookVisitView({
       viewer.kind === 'anonymous' ? session.publicReadSnapshot() : session.snapshot(),
     ]);
   })();
+  const preference = visit.state === 'ready' ? visit.address.languagePreference : undefined;
   const prepareContentsScope = useCallback(
-    () => (readingScope === null ? undefined : coordinates.bind(readingScope)),
-    [coordinates, readingScope],
+    () => (readingScope === null ? undefined : coordinates.bind(readingScope, preference)),
+    [coordinates, readingScope, preference],
   );
   useLayoutEffect(() => {
     if (readingScope === null) coordinates.retireReading();

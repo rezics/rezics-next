@@ -22,6 +22,8 @@ import type { QueryResultRow } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { requireFollowCountHealth } from '../../src/library/adapters/follow-count-health.ts';
+import { FollowCountUnavailableError } from '../../src/library/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
@@ -251,6 +253,7 @@ export async function restartWorker(): Promise<void> {
 async function buildShared(
   databaseUrl = process.env.DATABASE_URL,
   authPoolFactory?: ContentSystemOptions['authPoolFactory'],
+  sharedSubject = false,
 ): Promise<SharedCommunity> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   // Durable operations preserve the exact authenticated scope ceiling. Request
@@ -266,6 +269,7 @@ async function buildShared(
       'account:suspend',
       'account:manage',
       'viewer_actions:read',
+      ...(sharedSubject ? ['feed_item:list', 'progress_session:list', 'progress_session:update'] : []),
       ...[...productionActions().keys()].filter((action) =>
         /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
           action,
@@ -361,10 +365,14 @@ export async function createCommunityDriver(
     databaseUrl?: string;
     settleTimeoutMs?: number;
     authPoolFactory?: ContentSystemOptions['authPoolFactory'];
+    /** Request Following and progress consent in a shared Subject session. Access and exposure are independent. */
+    sharedSubject?: boolean;
   } = {},
 ): Promise<CommunityDriver> {
   if (shared?.retired) await closeShared(shared);
-  const base = (shared ??= await buildShared(options.databaseUrl, options.authPoolFactory));
+  const base = (shared ??= await buildShared(options.databaseUrl, options.authPoolFactory, options.sharedSubject));
+  if (base.system.auth.ordinaryScopes.includes('progress_session:list') !== Boolean(options.sharedSubject))
+    throw new Error('Close the current Community driver before changing the registered client scopes');
   return bindDriver(base, options.settleTimeoutMs ?? 30_000);
 }
 
@@ -374,9 +382,9 @@ export async function closeCommunityDrivers(): Promise<void> {
 }
 
 /** Shared native composition for companion fixtures that need Auth-issued accounts and instrumented reads. */
-export function communityFixtureRuntime(): Pick<SharedCommunity, 'system' | 'kernel'> {
+export function communityFixtureRuntime(): Pick<SharedCommunity, 'system' | 'kernel' | 'observer'> {
   if (!shared) throw new Error('Community driver is not open');
-  return { system: shared.system, kernel: shared.kernel };
+  return { system: shared.system, kernel: shared.kernel, observer: shared.observer };
 }
 
 /** Native worker diagnostics for a companion fixture's failed durable operation. */
@@ -582,6 +590,19 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           },
         };
         return fixture;
+      }
+      // The worker announces startup before its cold Follow sweep finishes. Require the
+      // same current health and effects watermark that native publication fanout uses.
+      const readyBy = Date.now() + 60_000;
+      for (;;) {
+        if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
+        try {
+          await requireFollowCountHealth(system.database.pool, readyBy);
+          break;
+        } catch (cause) {
+          if (!(cause instanceof FollowCountUnavailableError) || Date.now() >= readyBy) throw cause;
+          await Bun.sleep(100);
+        }
       }
       const owner = accountOf(system.actors.author);
       const member = accountOf(system.actors.other);

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { RealmClaimExample } from './example';
+import { RealmClaimExample, receipt } from './example';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {
@@ -18,10 +18,15 @@ export async function claimJourney({ canvasElement }: { canvasElement: HTMLEleme
   const view = within(canvasElement);
   await userEvent.click(await view.findByRole('button', { name: m.realm_claim_request() }));
   await view.findByText(m.realm_claim_pending());
-  await expect(view.getByText('01a1a000-0000-7000-8000-000000000099')).toBeVisible();
+  await expect(view.getByRole('link', { name: m.realm_claim_status_open() })).toBeVisible();
+  await expect(view.getByText(receipt.requestId)).not.toBeVisible();
+  await userEvent.click(view.getByText(m.community_management_details_claim_summary(), { selector: 'summary' }));
+  await expect(view.getByText(receipt.requestId)).toBeVisible();
   await expect(view.queryByText(m.realm_claim_owned())).toBeNull();
   await userEvent.click(view.getByRole('button', { name: m.realm_claim_refresh() }));
   await view.findByText(m.realm_claim_owned());
+  await expect(view.queryByText(m.realm_claim_pending())).toBeNull();
+  await expect(view.getByRole('link', { name: m.realm_claim_status_open() })).toBeVisible();
   await expect(view.queryByRole('button', { name: m.realm_claim_request() })).toBeNull();
 }
 export const Journey: Story = { args: { scenario: 'journey' }, play: claimJourney };

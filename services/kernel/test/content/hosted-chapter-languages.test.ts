@@ -132,6 +132,28 @@ test('chapter languages freeze authored bodies, select preferred keys, preserve 
     { language: 'en', title: 'English chapter', target, isDefault: true },
     { language: 'zh-Hans', title: '中文章节', target: alternative, isDefault: false },
   ]);
+  const choices = observeSql(f.native.pool);
+  try {
+    for (const route of ['metadata', 'body']) {
+      const visit = async (suffix: string) => {
+        const from = choices.records.length;
+        const response = await read(`/${route}?${publicationQuery}${suffix}`);
+        expect(response.status).toBe(200);
+        expect(response.value.occurrence.target).toEqual(target);
+        return choices.records
+          .slice(from)
+          .filter(({ statement, parameters }) => statement === readChain.sql && parameters.includes(target.revisionId))
+          .map(({ parameters }) => parameters[readChain.params.indexOf('include_body')]);
+      };
+      const canonical = await visit('');
+      expect(canonical.length).toBeGreaterThan(0);
+      expect(canonical.filter(Boolean)).toHaveLength(route === 'body' ? 1 : 0);
+      expect(await visit('&language=en')).toEqual(canonical);
+      expect(await visit('&preferredLanguages=fr,en')).toEqual(canonical);
+    }
+  } finally {
+    await choices.close();
+  }
   const selected = await read(`/body?${publicationQuery}&preferredLanguages=fr,zh-Hans,en`);
   expect(selected.value.selectedLanguage).toBe('zh-Hans');
   expect(selected.value.occurrence.target).toEqual(alternative);

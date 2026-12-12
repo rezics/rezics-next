@@ -127,9 +127,13 @@ const relationsHtml = (page: SubjectPageData) =>
 async function viewHtml(overview: SubjectPageData, view: Parameters<typeof SubjectFrame>[0]['view']) {
   const loaded = await loadSubjectPage(client, kokoro, view);
   if (loaded.kind !== 'page') throw new Error(`Expected an admitted ${view} page`);
+  const currentHref = `${overviewHref}/${view}`;
   return renderSubject(
     createElement(SubjectViewPage, {
       page: loaded.page,
+      detailIdentity: subjectBody(overview),
+      subjectLabel: 'The Little Prince',
+      currentHref,
       locale: 'en',
       messages,
       view,
@@ -137,7 +141,7 @@ async function viewHtml(overview: SubjectPageData, view: Parameters<typeof Subje
       label: labels.names[view],
       renderJsonLd: false,
     }),
-    `${overviewHref}/${view}`,
+    currentHref,
   );
 }
 
@@ -166,7 +170,7 @@ test('every subject view URL renders the compact subject header: xs cover, title
     expect(workLink(head)).toHaveLength(1);
     expect(tools(html)).toMatch(/<[a-z]+[^>]*lang="ja"[^>]*>こころ</);
     expect(tools(html)).toContain('Book');
-    expect(tools(html)).toContain('April 20, 1914');
+    expect(tools(html)).toContain('+1914-04-20 · day · Gregorian calendar');
     // The reader can return without opening the auxiliary actions.
     expect(head).not.toContain('<button');
     // The view's own heading follows the frame, and the bare back link is gone.
@@ -224,7 +228,8 @@ test('named views keep the overview destinations, current view and counts under 
     const nav = /<nav[^>]*data-slot="view-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
     expect(tools(html)).toContain(nav);
     expect(tools(html)).toContain('<summary');
-    expect(tools(html)).not.toMatch(/<details[^>]* open/);
+    // Tailwind open: variants belong to the class, not the native disclosure state.
+    expect(tools(html)).not.toMatch(/<details\b[^>]*\sopen(?=[\s=>])/);
     expect(nav).not.toContain('sticky');
     expect(nav).not.toContain('overflow-x-auto');
     expect(tabLinks(html)).toEqual(reference);

@@ -1500,8 +1500,10 @@ never supplies editorial scope, and this route does not change the selected Real
 The editor reuses candidate comparison for descriptive fields. Existing exact-slot links may additionally supply
 `property`, `target` or `sameAs`, and an admitted qualifier `key`. Those addresses travel intact through native
 candidate listing and adoption; a relation property without its exact address is not offered as a scalar field.
-The comparison shows separately the anonymous Global values and the authenticated Context reading, with supplied
-related summaries. Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
+The comparison names the selected field and shows anonymous Global values first, then the authenticated Context
+reading, each with its supplied related summaries. The two readings sit side by side on wide screens and stack
+in the same order on phones. Changing fields hides the previous comparison until the new read arrives.
+Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
 readings. Relation resolution is field-wide, so the editor labels its disclosed exact-slot preview accordingly
 instead of assigning a field diagnostic to one relation or picking a winning candidate.
 
@@ -1514,7 +1516,9 @@ The private no-store session BFF preserves current identity, CSRF, session conti
 comparison keeps the draft and mode, requires reload, then a new explicit confirmation and key. An uncertain
 request freezes its exact payload and key for retry. Confirmed writes re-read the actual Context, subject and slot;
 a failed reread remains unconfirmed. A local adoption never claims whole-Context publication. A separate link
-opens the ordinary public canonical subject. Candidate data never enters public SSR or its dehydrated cache.
+opens the ordinary public Global subject. When the review route carries a validated Realm, the return link uses
+that reading’s canonical slug and Realm alone. Editorial Context and slot parameters stay in the review.
+Candidate data never enters public SSR or its dehydrated cache.
 
 ### Named editorial Context lifecycle
 

@@ -5,6 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { disclosedRelationStatement, linkProjection } from '../../src/semantic/links.ts';
@@ -40,6 +41,7 @@ beforeAll(async () => {
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const kernel = createKernel({
   pool,
+  receiptKeys: testReceiptKeys(),
   access: realAccess.access,
   tokens,
   routeKey: new Uint8Array(32).fill(4),
@@ -131,6 +133,9 @@ test('native links and relations preserve each credit qualifier and stored relea
   expect(incoming.response.status).toBe(200);
   expect(incoming.body.links).toHaveLength(2);
   const assertions = incoming.body.links.map((row: any) => row.assertion);
+  // The latest fact in this author slot can prove only the second credit.
+  // The earlier statement must retain its own identity, qualifiers and release.
+  expect(assertions).toEqual(source.statements['schema:author']);
   expect(
     assertions.map(
       (assertion: any) => assertion.qualifiers.find((q: any) => q.property.id === 'wdt:P1932').value.content,

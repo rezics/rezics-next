@@ -350,7 +350,9 @@ export function createMembershipInverseCommands(config: {
           requireAllowed(proof && routeOf(proof.transactionId) !== null);
           if (cleanup)
             requireAllowed(
-              identity.principal.kind === 'realm' && proof.transactionId === cleanup.publicationTransactionId,
+              identity.principal.kind === 'realm' &&
+                identity.principal.id === cleanup.realmId &&
+                proof.transactionId === cleanup.publicationTransactionId,
             );
           requireAllowed(
             await accountRead.run(tx, { route: route(identity.accountId), account_id: identity.accountId }),

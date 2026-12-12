@@ -23,7 +23,6 @@ import {
   type CatalogueReport,
   type CatalogueReportInput,
   type CatalogueReportKind,
-  catalogueReportFilter,
   catalogueReportsReadKey,
   type CatalogueReportsRead,
   type CatalogueReportsReader,
@@ -37,13 +36,6 @@ import { ReportTime, submittedReason } from './report-submission';
 import { ModerationDisclosure, ModerationReadNotice, moderationLink } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
-
-export function catalogueReportsSearch(search: Record<string, unknown>): CatalogueReportInput {
-  const filter = catalogueReportFilter(search.targetKind);
-  if (search.reportId !== undefined)
-    return { ...filter, reportId: typeof search.reportId === 'string' ? search.reportId : '' };
-  return typeof search.cursor === 'string' ? { ...filter, cursor: search.cursor } : filter;
-}
 
 /** Capture only the previous local catalogue queue. Never forward the browser URL or use it for a read. */
 export function catalogueQueueReturn(previous?: string) {

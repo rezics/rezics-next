@@ -3,11 +3,12 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { identityStructuralHistorySql } from './identity-adapters/search-basis-sql.ts';
+import { terminalRegistrationSql } from './public-filter-terminal-registration.ts';
 import type { PublicFilterDependencyKey } from './public-filter-source-contract.ts';
 
 /** The request owns its actual MVCC snapshot; only the durable mixed parent identifies the directory
  * scope. Both roles re-open the certified physical settlement and every reduction fence. */
-const lookup = (knownRegistration: boolean) => `/* semantic.terminal-discovery-population */
+const lookup = (knownRegistration: boolean, extend = false) => `/* semantic.terminal-discovery-population */
 WITH i AS MATERIALIZED (SELECT $1::text AS target,$2::text AS uuid,$3::text AS digest,$4::text AS route_digest,
   $5::jsonb AS dependencies,$6::text[] AS required,CASE WHEN $10::pg_snapshot IS NULL
     THEN semantic.discovery_read_domain($7::text) ELSE $7::jsonb END AS domain,
@@ -55,16 +56,19 @@ location AS MATERIALIZED (
         SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE k=enrolled))
 ), population AS MATERIALIZED (
   SELECT p.*,o.source_id,o.configuration,o.owner_epoch,o.release_head,o.physical_generation,o.allocation
+    ${extend ? ', additions.proof AS fresh_accounts' : ''}
   FROM i CROSS JOIN original o CROSS JOIN LATERAL
     semantic.public_filter_mixed_coverage(i.target,i.uuid,o.read_definition,o.bootstrap,o.consumer) p
+  ${extend ? `CROSS JOIN LATERAL (${terminalRegistrationSql}) additions` : ''}
   WHERE p.definition=o.read_definition AND p.registration=o.id
     AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.coverage_keys))
-    AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))
+    ${extend ? '' : 'AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))'}
     AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(p.registration,p.generation))
   ORDER BY o.bootstrap LIMIT 1
 ), keys AS MATERIALIZED (SELECT id,(('x'||substr(id::text,25,4))::bit(16)::integer >> 4) AS home FROM i,unnest(i.ids) id)
 SELECT p.bootstrap,p.definition,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,p.physical_generation,p.allocation,identity.structural AS identity_history,
+  ${extend ? 'p.fresh_accounts,' : ''}
   i.domain::text AS request_domain, coalesce(i.started,pg_current_snapshot())::text AS started
 FROM i CROSS JOIN population p CROSS JOIN (${identityStructuralHistorySql}) identity
 WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot()))
@@ -84,6 +88,8 @@ WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot
 // current certificate against its own physical generation, compiled capture and snapshot.
 const findCertificate = { name: 'semantic_terminal_discovery_find_v2', text: lookup(false) };
 const readCertificate = { name: 'semantic_terminal_discovery_point_v2', text: lookup(true) };
+const findExtension = { name: 'semantic_terminal_discovery_new_accounts_v1', text: lookup(false, true) };
+const readExtension = { name: 'semantic_terminal_discovery_new_accounts_point_v1', text: lookup(true, true) };
 const lastCertified = new WeakMap<
   Pool,
   { target: string; allocation: string; bootstrap: string; registration: string }
@@ -141,6 +147,7 @@ export async function beginTerminalDiscoveryPopulation(
     pinned: string | null,
     registration?: string,
     opening?: { started: string; request_domain: string },
+    extend = false,
   ) {
     if (Date.now() >= scope.deadline) return;
     const found = await withBoundedReadConnection(
@@ -154,8 +161,15 @@ export async function beginTerminalDiscoveryPopulation(
           request_domain: string;
           physical_generation: number;
           identity_history: unknown;
+          fresh_accounts?: unknown;
         }>({
-          ...(registration === undefined ? findCertificate : readCertificate),
+          ...(extend
+            ? registration === undefined
+              ? findExtension
+              : readExtension
+            : registration === undefined
+              ? findCertificate
+              : readCertificate),
           values: [
             scope.target,
             scope.incarnation,
@@ -184,6 +198,7 @@ export async function beginTerminalDiscoveryPopulation(
       : undefined;
   let original = hint ? await read([], hint.bootstrap, hint.registration) : undefined;
   if (!original) original = await read([], scope.pinnedBootstrap ?? null);
+  if (!original) original = await read([], scope.pinnedBootstrap ?? null, undefined, undefined, true);
   if (!original) return;
   lastCertified.set(pool, {
     target: scope.target,
@@ -201,7 +216,13 @@ export async function beginTerminalDiscoveryPopulation(
         ids.length <= 200 &&
         isDeepStrictEqual(
           original,
-          await read([...new Set(ids)], original.bootstrap, original.registration, { started, request_domain }),
+          await read(
+            [...new Set(ids)],
+            original.bootstrap,
+            original.registration,
+            { started, request_domain },
+            original.fresh_accounts !== undefined,
+          ),
         )
       );
     },

@@ -1940,6 +1940,14 @@ returned length, totals and repair settlement cannot establish it. An empty filt
 still retain raw progress. Refill sends only `{execution, consumed, size}` to the native producer,
 which derives keys from retained execution state and preserves unconsumed suffixes.
 
+Only the current mixed execution may advance a signed cursor. A stale or competing continuation
+releases its own reference and cannot close the accepted reader. Restore the exact work under
+the observation lock before planning the page. Generic restore charges one keyed lock read
+(one point and two keys) and the transaction boundaries when it needs a separate transaction.
+The transactional Book path already holds the lock. Keep every paid reservation and uncertain
+dispatch charged. [Concurrent and delayed requests](../../test/search/mixed-discovery.test.ts)
+exercise both sides of the page claim.
+
 Direct reads share three rounds and `min(600, 6s+3)` raw work. Prepared reads share two rounds and
 `2s+2` raw work. These are combined allowances across ordinary/rating phases and all rejects;
 the native producer additionally owns the lower operation, SQL, point and byte ceilings and

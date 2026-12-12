@@ -487,7 +487,12 @@ function ScreenProfileLive({
             next.public.subject.context === context &&
             next.public.subject.release === releaseDigest(next.release) &&
             (!visit || (visit.type === next.public.subject.type && visit.context === next.public.subject.context))
-              ? { ok: true, release: next.release, public: next.public }
+              ? {
+                  ok: true,
+                  release: next.release,
+                  public: next.public,
+                  ...(next.actions ? { actions: next.actions } : {}),
+                }
               : { ok: false, reason: !next.ok && next.reason === 'denied' ? 'concealed' : 'unavailable' };
           client.setQueryData<ScreenRead>(queryKey, observed);
         }}
@@ -813,7 +818,16 @@ function ScreenCorrection({
 }) {
   const o = { locale: locale as never };
   const current = useMemo(
-    () => (read?.public ? { ok: true as const, release: read.release, public: read.public, source: null } : null),
+    () =>
+      read?.public
+        ? {
+            ok: true as const,
+            release: read.release,
+            public: read.public,
+            source: null,
+            ...(read.actions ? { actions: read.actions } : {}),
+          }
+        : null,
     [read],
   );
   const retained = useRef<NonNullable<typeof current>>(undefined);

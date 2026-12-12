@@ -2491,6 +2491,27 @@ Library primary keys are B-trees beginning with `route`.
 `listing-counts.sql` is the search reader. One statement probes `subject_listing` by primary key, `LIMIT 1`, once per supplied id in one partition. No library growth test measures that reader, so this Cost section does not cite it.
 Where a named test does not call the operation, or does not grow the rows that operation can touch, the subsection says so. A bound the indexes do not support is stated as not derivable.
 
+### Private hosted reading and checkpoint pagination
+
+- Operation and touches: `hosted_reading.get`, `.metadata` and `.list` admit the owner and current home in
+  two transactions, around the independent Content read. Each visit takes a shared row lock on the account
+  and returns only kind, state, fence and minimum authentication epoch. Each reads the active partition.
+  The first transaction selects the exact address or page. The second verifies the original home epoch and
+  the revisions of the displayed addresses in one statement, including a point miss. No home lock spans
+  Content. A fenced account, moved home or newer checkpoint cannot authorize the earlier result.
+- Bound: for a page of `k <= 20`, use the account prefix of `hosted_reading_activity_idx` and at most
+  `k + 1` candidates per range. The initial page starts at the newest mutation. A continuation seeks
+  equal sequence with greater Subject ID and strictly older sequences independently. Merge by **numeric**
+  activity sequence descending and Subject ID ascending before encoding sequence as text. The home portion
+  has constant statements, `O(k + 1)` rows and `O((k + 1) L(N))` shared blocks including the final point
+  probes. A single checkpoint uses constant rows and `O(L(N))` blocks. Charge up to `k` separate Content
+  metadata reads (at most four concurrently) or one exact resume separately, with their own current disclosure.
+- Growth check: [owner admission and page selectors](../../test/library/growth-hosted-reading.test.ts)
+  grow unrelated accounts and checkpoints independently. They cover empty, first, deep, tied and exhausted
+  positions. [Mounted list](../../test/library/hosted-reading-list.test.ts) and
+  [point currentness](../../test/library/hosted-reading-point-currentness.test.ts) cover cursor binding,
+  concurrent changes, and withheld Content. The selector bounds exclude Content hydration.
+
 ### Whole-query Collection publication
 
 See the [whole-query publication contract](performance-contract.md#whole-query-publication) for the admissible ceiling,

@@ -61,7 +61,9 @@ apply to both operations. Display controls add no body read or language inferenc
 [reader address](#production-admission-and-links) stay separate from `language` and `preferred` for future destinations.
 Omission of the language key pins the semantic canonical default, not a guessed tag. Contents, ancestors and
 previous/next propagate preference while preserving the current body's exact selector. A different preference
-retires revealed outline pages so their labels and targets cannot leak into the replacement choice.
+retires revealed outline pages, including across pending route remounts. Content binds each continuation to the
+language query. When readers switch preferences, Contents keeps the parent and exact new chapter selection and
+opens that parent's first page. With the same preference it keeps the originating page.
 
 A ready online chapter shows an earlier published version note beside the heading when its selected release and
 the independently observed current release are both known and differ. The heading refers to the note as its
@@ -71,7 +73,12 @@ accessible description. The served language and current contents location remain
 
 `routes/books_.$id.read.tsx` uses the file router's non-nested segment to mount the session-aware reader beside the
 public `/books` catalogue. The locale rewrite exposes the same reader URL. The route uses `staleTime: 0`,
-`gcTime: 0`, `shouldReload: true` and `sessionReread: true`.
+`gcTime: 0`, `shouldReload: true` and `sessionReread: 'unless-prepared'`.
+The private, no-store server function prepares its own credential for each online visit. A successful
+Subject chooser for the same signed-in account needs no second fetch when the shell first observes that
+identity. A mounted reader binds a stricter credential lifetime. The first session observation retires a
+pending body or contents read and the shell reopens that visit with the observed session. Failures,
+anonymous reads and a different account always retain the refresh. Navigation and Retry use fresh disclosure.
 The default catalogue visit is the current public publication's root contents. Subject discovery uses the same
 route with `view=catalogues`; its path ID is then the Subject ID. It calls the generated
 `subjects({id}).hostedCatalogues.get` once with `includeTitle=1`, `limit=20` and the original optional opaque cursor

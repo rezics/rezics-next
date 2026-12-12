@@ -2,8 +2,15 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'realm-discovery';
-type Origin = { key: string; href: string; linkKey: string; scope: ReturnScope; owner: string | undefined };
+type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'realm-discovery' | 'home-feed';
+type Origin = {
+  key: string;
+  href: string;
+  linkKey: string;
+  scope: ReturnScope;
+  owner: string | undefined;
+  viewportTop?: number;
+};
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
@@ -40,16 +47,26 @@ export function rememberHistoryReturnFocus(
   const linkKey = opener?.key ?? link.dataset.historyReturnKey;
   if (!current || !linkKey) return false;
   const history = router.history.location;
-  const key = current.state.__TSR_key;
+  // Home paging writes an entry at the current URL without restarting the route. Its live history key
+  // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
+  const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
-  origins.set(router, { key, href: current.publicHref, linkKey, scope, owner });
+  origins.set(router, {
+    key,
+    href: current.publicHref,
+    linkKey,
+    scope,
+    owner,
+    ...(scope === 'home-feed' && { viewportTop: link.getBoundingClientRect().top }),
+  });
   return true;
 }
 
 /** Track deliberate focus changes while a returning page loads its current data. */
 export function beginHistoryReturnFocus(router: AnyRouter, location: Location, document: Document) {
-  const origin = origins.get(router);
-  if (!origin || !matches(origin, location)) return;
+  const candidate = origins.get(router);
+  if (!candidate || !matches(candidate, location)) return;
+  const origin = candidate;
   origins.delete(router);
 
   const resting = (node: EventTarget | null) =>
@@ -67,8 +84,9 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   document.addEventListener('focusin', focus, true);
   document.addEventListener('keydown', cancel, true);
   document.addEventListener('pointerdown', cancel, true);
+  if (origin.viewportTop !== undefined) document.addEventListener('wheel', cancel, { capture: true, passive: true });
 
-  const { owner: originalOwner, linkKey } = origin;
+  const { owner: originalOwner, linkKey, viewportTop } = origin;
   const arrival = { origin, restore };
   arrivals.set(router, arrival);
 
@@ -77,6 +95,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     document.removeEventListener('focusin', focus, true);
     document.removeEventListener('keydown', cancel, true);
     document.removeEventListener('pointerdown', cancel, true);
+    if (origin.viewportTop !== undefined) document.removeEventListener('wheel', cancel, true);
   }
 
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
@@ -84,7 +103,13 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     if (originalOwner !== owner) return;
     if (resolve) {
       const target = resolve(linkKey);
-      if (!moved && resting(document.activeElement)) target?.focus({ preventScroll: true });
+      if (!moved && target && resting(document.activeElement)) {
+        target.focus({ preventScroll: true });
+        if (viewportTop !== undefined && target === document.activeElement) {
+          const delta = target.getBoundingClientRect().top - viewportTop;
+          document.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
+        }
+      }
       return;
     }
     if (moved || !resting(document.activeElement)) return;

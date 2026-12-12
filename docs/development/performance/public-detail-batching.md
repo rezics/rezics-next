@@ -138,6 +138,24 @@ completions/s by cutoff.
 [Detail readiness log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/rate-native-a.log) ·
 [Detail readiness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/rate-input.sha256)
 
+## Simultaneous published summaries
+
+[The published Book reader](../../../services/kernel/src/semantic/book-card-publication-store.ts)
+groups up to four ready anonymous originals at the summary boundary. A singleton opens the ordinary
+transaction on the next event-loop turn. An existing snapshot or a metered caller retains its own path.
+Each ordinal carries its original route, ID, exact language list and Access database deadline. The common
+statement reuses the ordinary closing formula per ordinal. The prepared handle still checks each original
+against the current release, selected edition, homes, visibility and other native dependencies. No decision
+or bytes survive the transaction for the next group.
+
+A group of four eligible readers can remove three checkouts and nine protocol calls across setup, statement
+and commit. Media and Source Fence dependencies still require their own independent read. Nobody receives a
+partial result before commit. A broken shared snapshot falls back within each original deadline. An individual
+Access error stays on that original. The [native test](../../../services/kernel/test/semantic/book-card-publication-store.test.ts)
+checks repeated IDs with different languages, isolation of returned values, a missing publication, an interrupted
+group, a single backend, and the independent deadline refusal. The
+[capacity trial](shared-subject-journeys.md#capacity-controls) makes the whole-window decision.
+
 ## Necessary CPU and occupancy
 
 The historical 216 exact-local-body comparisons over 72 IDs averaged 6.11912 Bun CPU-ms including the issuer and 3.98108 PostgreSQL CPU-ms on the already batched arm. Only 3 of 216 digests matched the separately captured registered oracle. At the conditional allocations of 18 CPU-ms/Search, 19 CPU-ms/Create and 1.30 common cores, the remaining 6.10 cores for 750 Details/s allow **less than 8.13333 CPU-ms/Detail**. Against the local 10.10020 control, the necessary net saving is **greater than 1.96687 CPU-ms/original**. The separate registered foreground Detail-only 750/s control returned 699.10 correct/s at p95 108 ms. With the ordinary worker the corresponding result was 664.05/s at p95 121 ms. Neither control measures ready-to-batch times, common work or a mixed candidate. [Operating allocation and receipt scope](serving-design-derivation.md#a-conditional-operating-region) · [Integrated Detail controls](read-paths.md#global-statement-display-on-subject-detail)

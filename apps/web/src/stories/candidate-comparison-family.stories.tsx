@@ -53,6 +53,72 @@ export const Loading: Story = { ...original.Loading };
 export const Invalid: Story = { ...original.Invalid };
 export const PublicStillPending: Story = { ...original.Pending };
 
+function MixedDecisions({ onRequests }: Parameters<typeof CandidateStory>[0]) {
+  const locale = getLocale();
+  const fixture = useMemo(() => {
+    const value = candidateFixture('multiple', locale);
+    function pending(language: string, suffix: string) {
+      const item = structuredClone(value.candidate);
+      item.id = `${value.id.slice(0, -3)}${suffix}`;
+      item.statement.id = item.id;
+      item.statement.value = { type: 'value', content: language };
+      item.decision = null;
+      item.head = null;
+      return item;
+    }
+    const last = pending('es', '893');
+    last.statement.references = [];
+    value.candidates.unshift(pending('it', '892'));
+    value.candidates.push(last);
+    return value;
+  }, [locale]);
+  useEffect(() => onRequests?.(fixture.calls), [fixture, onRequests]);
+  return <CandidateReview id={fixture.id} locale={locale} transport={fixture.transport} />;
+}
+
+export const NextUndecided: Story = {
+  tags: ['interaction'],
+  args: { onRequests: fn() },
+  render: (args) => <MixedDecisions {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
+    await selectSharedOption(
+      await canvas.findByRole('combobox', { name: m.candidate_field() }),
+      candidateFieldLabel('schema:inLanguage'),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.candidate_more() }));
+    await canvas.findByText(m.wikicandidate_number({ number: '5' }));
+    await expect(canvas.getByText(m.candidate_unselected())).toBeVisible();
+    await expect(canvas.getAllByText(m.candidate_selected())).toHaveLength(2);
+    const choice = canvas.getAllByRole('checkbox', { checked: true })[0]!;
+    await userEvent.click(choice);
+    const calls = mocked(args.onRequests!).mock.calls.at(-1)![0];
+    const reads = calls.length;
+    const first = canvas.getByRole('button', { name: m.wikicandidate_first() });
+    first.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByText(m.wikicandidate_number({ number: '1' })).closest('h3')).toHaveFocus();
+    await expect(canvas.getByText(m.wikicandidate_cited())).toBeVisible();
+    await expect(canvas.getByText(m.wikicandidate_decide())).toBeVisible();
+    const next = canvas.getByRole('button', { name: m.wikicandidate_next() });
+    await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
+    await expect(next).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.candidate_cancel() }));
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByText(m.wikicandidate_number({ number: '5' })).closest('h3')).toHaveFocus();
+    await expect(canvas.getByText(m.wikicandidate_uncited())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.wikicandidate_next() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.candidate_back() }));
+    await expect(canvas.getAllByRole('button', { name: m.candidate_review() })[4]).toHaveFocus();
+    await expect(canvas.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+    await expect(choice).not.toBeChecked();
+    await expect(calls).toHaveLength(reads);
+    await expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+  },
+};
+
 const longValue = '旅人の物語 — les récits partagés et les chemins de lecture '.repeat(8).trim();
 const evidence = '原文の書誌情報と独立した出典 — Édition originale et droits des contributeurs '.repeat(5).trim();
 const rights = 'Wikidata contributors · 再利用時の権利と出典を保持してください · attribution conservée '

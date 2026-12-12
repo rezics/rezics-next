@@ -255,6 +255,10 @@ to compile the production Worker and browser assets before starting native servi
 fixture's current bindings to the emitted Worker. Use fixture-owned builds for cases with a different Worker
 entrypoint or compile-time bindings.
 
+[Production Web visits](../../docs/development/performance/web-visits.md) records the Search, shared Character,
+Following, reply and vote scenarios. Compare complete visits and script transfer separately, including unavailable
+results and interrupted work.
+
 Decision: explicit test files run one per fresh runtime, because Bun module mocks otherwise survive across file
 boundaries. A focused command that needs the shared dev server is wrapped per runtime by `scripts/with-dev-server.ts`, which
 reuses the warmed dependency cache; `--private-network` applies inside that wrapper, not outside it. Each focused
@@ -1007,6 +1011,14 @@ The search route keeps its schema in `search/search-params.ts`; its query key in
 
 **Caching**: [SEO](../../docs/seo.md#public-html-cache) owns disclosure and withdrawal policy. Eligible anonymous public routes receive `Cache-Control: public, max-age=0, s-maxage=0, must-revalidate` with a weak URL/build/data/status/normalized-HTML `ETag`. Every request first runs the ordinary anonymous renderer and its current owner reads once, including warm entries and conditional GETs. Only a current eligible public 200 can answer 304; stored bodies also require the same current status and complete representation validator, with current headers. Native private/no-store directives and failures survive classification; the Worker never promotes `Set-Cookie`. Cookie/Authorization requests bypass shared reuse and remain private/no-store. Server functions that read a session remain `private, no-store`. Internal 60-second body retention does not grant independent proxies public freshness. No complete owner-native currentness provider is installed, so rendering cannot be skipped. Immutable assets and sitemap shards retain their separate policies.
 
+The [static asset rule](public/_headers) gives generated files in `/assets/` a year of immutable browser
+freshness. Vite embeds a content hash in generated names and the share-card fonts use their own SHA-256
+prefix. The client build rejects fixed names, unknown formats and files copied into this directory from
+`public/assets`. Keep unversioned assets such as the favicon outside it. These
+[Cloudflare static response headers](https://developers.cloudflare.com/workers/static-assets/headers/)
+leave HTML, server functions, media, the Studio offline shell and missing Worker routes under their own
+response policies.
+
 **Origin**: Absolute URLs use the configured `PUBLIC_ORIGIN`, never the request's `Host` header.
 
 A route module reads Worker bindings only inside server functions; `head()` and components take those values from loader data.
@@ -1364,6 +1376,13 @@ name, handle, avatar and plain-text excerpt. The handle links independently to t
 the primary destination; absent identity fields have no identifier fallback. Excerpts are capped by Content
 at 160 Unicode code points on a grapheme boundary. No row ratings are shown. Until dev regenerates the client,
 `home-feed-read.ts` adds only these optional summary fields to the generated response type.
+
+When Discovery is ready, the browser skips the fallback catalogue renderer. If Discovery is unavailable,
+the Worker still renders the native lists and links into the document and the browser loads their interactions
+on demand. A feed card's language tag, spoiler control and vote read have no dependency on rich text editing.
+The kind picker requests at most eight admitted kinds at a time. The Worker attaches descriptions only for those
+kinds, so changing the locale within the window preserves language selection without transferring a definitions
+release to every visitor.
 
 One ordered list preserves the producer's stable item identities, deduplication, source order and original
 signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing
@@ -2546,8 +2565,13 @@ needed for the list. The existing session guard, request-scoped SDK, CSRF and pr
 remain in force. `features/zones/manage/navigation.ts` exports `zonesNavigation` for the shell's existing
 `AppShellProps.navigation` insertion point; these static contributions contain no private state.
 
-Creation requires an explicit inert definitions starter, retains all eight editable names and original
-pages/scopes, and submits empty mounts with private visibility. Native Access/Scope/feature denial and
+Choose a starter to preview its pages and reveal the naming fields. Clearing or replacing the starter
+keeps authored names in the current visit. Creation stays disabled until the primary name and any added
+translations are valid. Check names reveals the first invalid field, including a collapsed translation.
+Review after a conflict returns to the starter without sending a request.
+
+Creation copies the selected inert definition with its original pages and scopes, supports all eight
+editable names and submits empty mounts with private visibility. Native Access/Scope/feature denial and
 source readiness remain authoritative. Trash commands use quoted CAS revisions and retained idempotency
 keys; the native original 30-day deadline is displayed without extending it. Uncertain delivery retries the
 same command; conflicts offer refresh, and expired restores stay unavailable. There is no hard delete.

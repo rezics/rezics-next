@@ -114,7 +114,7 @@ curated occurrences and Rating. Label a reporting window in the reader's locale.
 | Popular | Works in B ordered by distinct eligible readers over seven days | Window and reader count only if publishable |
 | New | Works in B ordered by first public catalogue listing on REZICS | First listing date |
 | Updated | One work per ID with its newest eligible chapter release | Latest chapter link and release time |
-| New Serials | Currently ongoing serial works in B ordered by first qualifying main-story chapter release | Start date and disclosed chapter count if known |
+| New Serials | Currently ongoing serial works in B ordered by first qualifying main-story chapter release | Start date, the same main chapter in its current publication and a disclosed chapter count if known |
 | Latest Chapters | Each eligible chapter release for B, including multiple different chapters of one work | Work, chapter, release time and exact reader destination |
 | Recently Completed | Completed serial works in B with a known main-story completion date | Completion date at supported precision |
 | Top-Rated Completed | Completed serial works in B with an eligible current native ranking score | Published mean, scale and vote count under Rating rules |
@@ -126,6 +126,11 @@ day. Omit an unknown chapter count. For Top-Rated Completed, use the published [
 count](../services/kernel/src/rating/README.md#question-and-public-figure-presentation) on the 0–10 display
 scale. A zero mean is valid. Keep native vote units and the ordering score out of the caption. An incomplete
 ordered response offers a retry at the same selection. A successful empty list retains its empty state.
+
+New Serials keeps the Work link and offers a separate chapter link. Content supplies the current
+selection of the same main occurrence that established the start date. A corrected chapter opens
+at its current published revision. A bonus chapter, a draft or the first visible contents row
+cannot substitute for that occurrence. The list receives no chapter body.
 
 ### Classification, coverage and readership
 

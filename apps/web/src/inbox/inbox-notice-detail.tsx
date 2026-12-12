@@ -1,5 +1,5 @@
 import type { NoticeInboxItem } from '@rezics/client';
-import type { ReactNode, Ref } from 'react';
+import type { MouseEventHandler, ReactNode, Ref } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
@@ -20,11 +20,13 @@ function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: 
 
 export function InboxNoticeBackLink({
   ref,
+  onBack,
   selection,
   cursor,
   kind,
 }: {
   ref?: Ref<HTMLAnchorElement> | undefined;
+  onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
   selection: InboxSelection;
   cursor?: string | undefined;
   kind?: InboxPageQuery['kind'];
@@ -32,6 +34,7 @@ export function InboxNoticeBackLink({
   return (
     <a
       ref={ref}
+      onClick={onBack}
       href={inboxNoticeBackHref(selection, cursor, kind)}
       className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal' })}
     >
@@ -57,6 +60,7 @@ export function InboxNoticeDetailView({
   content,
   acknowledgement,
   continuationRef,
+  onBack,
 }: {
   notice: NoticeInboxItem;
   selection: InboxSelection;
@@ -65,6 +69,7 @@ export function InboxNoticeDetailView({
   content: InboxContentPort;
   acknowledgement?: ReactNode;
   continuationRef?: Ref<HTMLAnchorElement>;
+  onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const destination = inboxOpenHref(notice, content.threadHref);
   const actor = notice.actor;
@@ -88,6 +93,7 @@ export function InboxNoticeDetailView({
     <section aria-labelledby="inbox-notice-heading" className="min-w-0">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
         <InboxNoticeBackLink
+          onBack={onBack}
           ref={destination ? undefined : continuationRef}
           selection={selection}
           cursor={cursor}

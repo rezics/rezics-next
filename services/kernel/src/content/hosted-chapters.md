@@ -771,7 +771,9 @@ earlier releases provide no evidence of the role.
 `readHostedBookSerialStarts` returns one entry or explicit null per requested Work. The first eligible main
 publication in the language selection fixes the start. A later explicit declaration never backdates an unknown
 role. Reordering, pausing and restoration do not reset the clock. Withhold the date when either the original
-evidence or the same current main occurrence cannot be disclosed. Semantic still owns serialization status.
+evidence or the same current main occurrence cannot be disclosed. The same current read supplies
+`startChapter` with its exact publication and body selection. `startedAt` stays on the original clock
+even after a correction. Semantic still owns serialization status.
 
 ## Reading
 
@@ -849,6 +851,12 @@ and target Access checks. Their metadata-only Content binding returns the availa
 without selecting chapter bodies; concealed targets return only unavailable metadata while Library retains the
 owner's saved address. The selected historical publication remains usable after later chapter moves or current TOC
 withdrawal, and opening the checkpoint still uses exact resolution to fetch bytes under current Access.
+
+For an ordinary exact chapter, the first Post disclosure checks the selected revision and digest before
+reading a single body. After verifying the canonical bytes, the reader closes the original Post observation
+with a fresh metadata projection. A changed epoch, chain, author, licence, grant or publication withholds
+the document. The independently issued Book-only disclosure remains scoped to its selected revision.
+Metadata pages and checkpoint lists never opt into the body projection.
 
 Resolution returns the selected occurrence and a nullable `document`. Available chapters deliver `encoding=base64`,
 the canonical UTF-8 Document bytes as `canonicalBytes`, lowercase `sha256`, source `authorId` and `licence`.

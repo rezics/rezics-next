@@ -177,6 +177,12 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
         facts,
       ),
     );
+    // New Serials uses the canonical Work stream. A date alone cannot supply its reader destination.
+    if (
+      order === 'newSerials' &&
+      ranked.entries.some((entry) => !('startChapter' in entry) || entry.startChapter?.editionId !== null)
+    )
+      return zoneUnavailable();
     return {
       status: 200 as const,
       entries: ranked.entries,

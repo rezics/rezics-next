@@ -66,7 +66,9 @@ export function useSearchWindow({
   const firstHref = href();
   const request = JSON.stringify([firstHref, session, reader.subject, reader.viewer, reader.observation?.id]);
   // The window's viewer counter is local to a mount. A Back return uses the enduring observation identity.
-  const resultOwner = resultReturn ? JSON.stringify([firstHref, locale, session, reader.subject, reader.observation?.id]) : '';
+  const resultOwner = resultReturn
+    ? JSON.stringify([firstHref, locale, session, reader.subject, reader.observation?.id])
+    : '';
   const cursor = requestedCursor ?? null;
   const historyEnabled = request.length <= SEARCH_ADDRESS_LIMIT && href(requestedCursor).length <= SEARCH_ADDRESS_LIMIT;
   const visit = useRef<Visit | undefined>(undefined);
@@ -178,8 +180,8 @@ export function useSearchWindow({
 
   useLayoutEffect(() => {
     if (router && resultReturn && enabled && authoritative)
-      settleSearchResultReturn(router, resultOwner, cursor, settled, ready ? regionRef.current : null);
-  }, [router, resultReturn, enabled, authoritative, resultOwner, cursor, settled, ready]);
+      settleSearchResultReturn(router, resultOwner, cursor, locale, settled, ready ? regionRef.current : null);
+  }, [router, resultReturn, enabled, authoritative, resultOwner, cursor, locale, settled, ready]);
 
   useEffect(() => {
     if (changedOwner) setBusy(false);
@@ -268,9 +270,10 @@ export function useSearchWindow({
     navigationRef,
     regionRef,
     activate,
-    captureResult(anchor: HTMLAnchorElement, destination: string) {
-      if (router && resultReturn && enabled && ready && cursor && address.isCurrent() && readerCurrent() && isCurrent())
-        captureSearchResultReturn(router, resultOwner, cursor, locale, anchor, destination);
+    captureResult(anchor: HTMLAnchorElement) {
+      if (!router || !resultReturn || !enabled || !ready || !historyEnabled || !session) return;
+      if (!address.isCurrent() || !readerCurrent() || !isCurrent()) return;
+      captureSearchResultReturn(router, resultOwner, cursor, locale, anchor);
     },
     nextAllowed: (next: string | null | undefined) =>
       historyEnabled &&

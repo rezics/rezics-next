@@ -36,7 +36,8 @@ const { privateReaderFingerprint } = await import('../src/moderation/private-rea
 const { catalogueReportsReadKey, prepareCatalogueReportsRead, readCatalogueReports, readCatalogueSubject } =
   await import('../src/moderation/catalogue-reports-read');
 const { sendCatalogueReportAction } = await import('../src/moderation/catalogue-reports-actions');
-const { CatalogueReportsCurrent, CatalogueReportsView, catalogueReportsSearch, catalogueQueueReturn } =
+const { catalogueReportsSearch } = await import('../src/moderation/catalogue-reports-address');
+const { CatalogueReportsCurrent, CatalogueReportsView, catalogueQueueReturn } =
   await import('../src/moderation/catalogue-reports-page');
 const { createCatalogueReportsJourney } = await import('../src/moderation/catalogue-reports-journey');
 const { submitReport, validateReport } = await import('../src/report/submit.server');

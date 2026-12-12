@@ -8,7 +8,9 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { readSubjectReference } from '../semantic/references.ts';
-import { prepareEditionSubjectIdentities } from './edition-subject.ts';
+import { partitionReadClient } from '../database/read-snapshot.ts';
+import { loadRelated } from '../semantic/related-subject-read.ts';
+import { chooseLabel } from '../semantic/language.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
 
@@ -35,9 +37,8 @@ export async function prepareSubjectThreadContext(
   const route = routeOf(subjectId);
   if (route === null || routeOf(placeId) === null) throw new ContentNotFoundError();
   requireAccessDeadline(context.deadline);
-  // Reuse the installed current label disclosure. No images, inferred labels,
-  // redirected identities or new Semantic display resolver enter this list.
-  const identities = await prepareEditionSubjectIdentities(deps, [subjectId], context);
+  // Selection and confirmation each need their own fresh Subject evidence.
+  // The page may outlive an Access preparation while its cards are composed.
   async function subject(): Promise<SubjectThreadContext['subject']> {
     const check = await accessCheck(
       deps.access,
@@ -49,15 +50,18 @@ export async function prepareSubjectThreadContext(
     try {
       return await withReadTransaction(
         deps.pool,
-        async () => {
-          const reference = await readSubjectReference(deps.pool, subjectId, check);
-          if (!reference) throw new ContentNotFoundError();
-          // Both native readers inherit the same released Subject-home snapshot.
-          const identity = (await identities()).get(subjectId);
-          if (!identity || identity.kind === 'withheld') throw new ContentNotFoundError();
+        async (client) => {
+          const reference = await readSubjectReference(deps.pool, subjectId, check, context.deadline);
+          if (!reference || reference.id !== subjectId) throw new ContentNotFoundError();
+          // Read the label on the exact authorized Subject snapshot, with the
+          // same partition, redirect and visibility fences as edition labels.
+          const home = await partitionReadClient(client, reference.component.partition);
+          const current = (await loadRelated(home, [subjectId])).get(subjectId);
+          if (!current || current.redirect !== null || current.visibility !== 'visible')
+            throw new ContentNotFoundError();
           return {
             id: reference.id,
-            label: identity.label,
+            label: chooseLabel(current.labels, []),
             source: {
               partition: reference.component.partition,
               epoch: reference.component.epoch,

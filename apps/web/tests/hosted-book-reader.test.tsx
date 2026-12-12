@@ -503,10 +503,11 @@ test('two explicit sibling reads may settle out of order while one chapter remai
   const book = createIllustrativeHostedBook('nested', true);
   const source = observed(book.source);
   await mount(source, book.contents());
+  const firstPart = await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`);
   const part = deferred<BookReadResult>();
   const coast = deferred<BookReadResult>();
   source.read.mockImplementationOnce(() => part.promise).mockImplementationOnce(() => coast.promise);
-  await click(button(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(firstPart);
   await click(
     button(
       `${m.book_reader_contents()} · Part II · The coast, the town, and the long way home / 海岸、町、そして帰り道`,

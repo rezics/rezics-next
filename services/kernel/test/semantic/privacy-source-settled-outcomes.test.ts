@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterAll, mock, setSystemTime, test } from 'bun:test';
+import { newId } from '../../src/route/route.ts';
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError, classifyUnavailability, requireAccessDeadline } from '../../src/access/unavailable.ts';
 import type { NativeReadQueryConfig } from '../../src/database/bounded-read-lifetime.ts';
@@ -9,24 +10,27 @@ import type {
   PublicFilterSearchBindingPort,
 } from '../../src/semantic/source-binding-port.ts';
 
-test('native privacy reads preserve settled causes through cleanup and continue from the same head', async (t) => {
+afterAll(() => {
+  setSystemTime();
+  mock.restore();
+});
+
+test('native privacy reads preserve settled causes through cleanup and continue from the same head', async () => {
   // Isolate storage rows while retaining the native source and physical read lifetime.
   const partition = await import('../../src/partition/partition.ts');
-  t.mock.module('../../src/partition/partition.ts', {
-    namedExports: {
-      ...partition,
-      readPartition: async (client: PoolClient, partition: number) =>
-        (await client.query('SELECT privacy_test_owner', [partition])).rows[0],
-    },
-  });
-  t.mock.module('../../src/semantic/public-filter-source-head.sql', {
-    defaultExport: {
+  mock.module('../../src/partition/partition.ts', () => ({
+    ...partition,
+    readPartition: async (client: PoolClient, partition: number) =>
+      (await client.query('SELECT privacy_test_owner', [partition])).rows[0],
+  }));
+  mock.module('../../src/semantic/public-filter-source-head.sql', () => ({
+    default: {
       run: async (client: PoolClient, input: { partition_no: number }) =>
         (await client.query('SELECT privacy_test_head', [input.partition_no])).rows[0],
     },
-  });
-  t.mock.module('../../src/semantic/public-filter-source-log-page.sql', {
-    defaultExport: {
+  }));
+  mock.module('../../src/semantic/public-filter-source-log-page.sql', () => ({
+    default: {
       run: async (
         client: PoolClient,
         input: { partition_no: number; after: string; through: string; input_limit: number },
@@ -40,12 +44,11 @@ test('native privacy reads preserve settled causes through cleanup and continue 
           ])
         ).rows,
     },
-  });
+  }));
   const { createNativePublicFilterSource } = await import('../../src/semantic/public-filter-source.ts');
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 });
 
   const head = { partition: 0, epoch: 7, position: 2n };
-  const subject = '0:00000000-0000-4000-8000-000000000001';
+  const subject = newId(0);
   const entries = [1n, 2n].map((position) => ({
     head: { ...head, position },
     transactionId: `00000000-0000-4000-8000-00000000000${position}`,
@@ -115,7 +118,7 @@ test('native privacy reads preserve settled causes through cleanup and continue 
           }
           if (sql === 'ROLLBACK') {
             if (current?.cleanup === 'reject') throw new AccessUnavailableError('deadline');
-            if (current?.cleanup === 'late') t.mock.timers.setTime(current.deadline + 1);
+            if (current?.cleanup === 'late') setSystemTime(new Date(current.deadline + 1));
           }
           if (sql === 'SELECT privacy_test_owner') {
             assert.deepEqual(input.values, [head.partition]);
@@ -208,6 +211,7 @@ test('native privacy reads preserve settled causes through cleanup and continue 
     { error: Object.assign(new Error('Connection lost'), { code: '08006' }), unavailable: false },
     {
       error: Object.assign(new Error('Statement canceled'), { code: '57014', severity: 'ERROR' }),
+      settled: true,
       unavailable: false,
     },
     { error: new TypeError('Native privacy domain failure'), unavailable: false },
@@ -215,7 +219,11 @@ test('native privacy reads preserve settled causes through cleanup and continue 
   for (const method of ['home', 'log'] as const) {
     for (const phase of ['begin', 'read', 'commit'] as const) {
       for (const failure of failures) {
-        const cleanups: Cleanup[] = phase === 'read' ? ['complete', 'reject', 'late'] : ['complete'];
+        // The native wrapper may only send cleanup on a settled connection. This
+        // client reports no ReadyForQuery status, so a rejected COMMIT needs
+        // rollback just like a rejected SELECT. A failed BEGIN opened no cut.
+        const rollback = failure.settled === true && phase !== 'begin';
+        const cleanups: Cleanup[] = rollback ? ['complete', 'reject', 'late'] : ['complete'];
         for (const cleanup of cleanups) {
           const deadline = Date.now() + 100;
           attempt = { method, phase, deadline, error: failure.error, cleanup };
@@ -231,9 +239,16 @@ test('native privacy reads preserve settled causes through cleanup and continue 
           }
           const checkout = checkouts.at(-1)!;
           await checkout.released;
-          assert.equal(checkout.queries.includes('ROLLBACK'), phase === 'read', label);
-          assert.equal(checkout.releaseError instanceof Error, phase !== 'read' || cleanup !== 'complete', label);
-          if (cleanup === 'late') assert.ok(Date.now() > deadline, label);
+          assert.equal(checkout.queries.includes('ROLLBACK'), rollback, label);
+          assert.equal(
+            checkout.releaseError instanceof Error,
+            failure.settled !== true || cleanup !== 'complete',
+            label,
+          );
+          if (cleanup === 'late') {
+            assert.ok(Date.now() > deadline, label);
+            setSystemTime();
+          }
           await healthyContinuation();
         }
       }
@@ -248,7 +263,7 @@ test('native privacy reads preserve settled causes through cleanup and continue 
     assert.equal(checkouts.length, beforePreflight);
     await healthyContinuation();
 
-    // Advance the actual bounded lifetime's timer while a native query is pending.
+    // Let the actual bounded lifetime expire while a native query is pending.
     let entered!: () => void;
     const dispatched = new Promise<void>((resolve) => {
       entered = resolve;
@@ -261,7 +276,6 @@ test('native privacy reads preserve settled causes through cleanup and continue 
     attempt = { method, phase: 'read', deadline, stall: { entered, result: pending } };
     const expired = read(method, deadline);
     await dispatched;
-    t.mock.timers.tick(100);
     assert.deepEqual(await expired, { status: 'unavailable', reason: 'deadline', cost: emptyCost });
     const retired = checkouts.at(-1)!;
     await retired.released;
