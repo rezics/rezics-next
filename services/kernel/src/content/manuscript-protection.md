@@ -56,6 +56,9 @@ or its Book. The notice opens the decision with no link to the source. A termina
 Reviewers can still resolve a pending appeal through the authorized queue. Reversing a decision on an erased
 document or a child of an erased opening records the outcome alone. It leaves the source and holds untouched
 and emits no restoration event, even before chapter cleanup finishes. Account erasure closes this access.
+The decision and notice readers check the author's active account and credential epoch in the final source
+snapshot. Revoking that session withholds the case even if the decision and appeal rows are unchanged.
+A Global reviewer uses the reviewer's own current authority independently of the author's session epoch.
 
 ## Erasure and recovery
 

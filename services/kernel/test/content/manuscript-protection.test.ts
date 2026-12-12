@@ -4,7 +4,11 @@ import { fromPlainText } from '@rezics/document';
 import { resolveAppeal } from '../../src/content/appeals.ts';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import { createManuscriptErasureEffect, eraseManuscriptPage } from '../../src/content/manuscript-protection-erasure.ts';
-import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
+import {
+  composeModerationDecision,
+  createModerationDecisionEffect,
+  readModerationDecisionForAuthor,
+} from '../../src/content/moderation-decisions.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
@@ -371,6 +375,35 @@ for (const [outcome, eraseFirst] of [
     },
   );
 }
+
+test('revoking an author session during decision preparation withholds the retained case and notice', async () => {
+  const viewer = await accountDeletionRuntime(system).person();
+  const { opening } = await draft(viewer);
+  const pending = await pendingRestriction(opening, viewer);
+  const deps = { pool: pool(), access: system.access };
+  const deadline = Date.now() + 10000;
+  const actor = await system.access.authenticate(viewer.bearer, { pool: deps.pool, deadline });
+  const context = { actor, deadline };
+  expect(await readModerationDecisionForAuthor(deps, pending.decisionId, context)).not.toBeNull();
+  let projected = false;
+  const result = await composeModerationDecision(deps, pending.decisionId, context, async () => ({
+    async observe() {
+      const change = await deps.pool.query(
+        'UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2',
+        [routeOf(viewer.accountId), viewer.accountId, actor.authnEpoch + 1],
+      );
+      expect(change.rowCount).toBe(1);
+      return true;
+    },
+    async value() {
+      projected = true;
+      return {};
+    },
+  }));
+  expect(result).toBeNull();
+  expect(projected).toBe(false);
+  expect(await readModerationDecisionForAuthor(deps, pending.decisionId, context)).toBeNull();
+});
 
 test('a caller mutation after digest creation cannot change an uphold into a reversal', async () => {
   const { opening, address } = await release();

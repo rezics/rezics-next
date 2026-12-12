@@ -8,7 +8,7 @@ import { discardConnection, withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from './access-port.ts';
-import type { Access, AccessClient, Actor } from '../request/access.ts';
+import type { Access, AccessClient, AccountActor, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { appealPartyPresent } from './appeal-party.ts';
@@ -83,6 +83,21 @@ function decisionValue(decision: DecisionSource, resolverPresent: boolean) {
   };
 }
 
+/** Manuscript decisions share the author's home. A session can be revoked
+ * after page preparation without changing the retained decision or its witness. */
+async function currentManuscriptAuthor(
+  client: AccessClient,
+  route: number,
+  source: DecisionSource,
+  viewer: AccountActor,
+) {
+  if (!source.author_account_id) return false;
+  const author = await readAccountCommandState(client, route, source.author_account_id);
+  if (author?.kind !== 'actor' || author.state !== 'active' || author.fenced) return false;
+  // A Global reviewer's session belongs to a different account.
+  return viewer.accountId !== source.author_account_id || BigInt(viewer.authnEpoch) >= author.minimumAuthnEpoch;
+}
+
 /** Author access is independent of the visibility of the taken-down target.
  * Foreign authority preparation happens after releasing selection. The final
  * observation checks the actual selected source and partition, then current
@@ -112,13 +127,14 @@ export async function composeModerationDecision<T extends object>(
   }>,
 ) {
   const route = routeOf(id);
-  if (route === null || context.actor.kind !== 'account') return null;
+  const viewer = context.actor;
+  if (route === null || viewer.kind !== 'account') return null;
   const selected = await snapshot(deps.pool, route, context.deadline, (client) =>
     readDecisionSource.run(client, { route, decision_id: id }),
   );
   if (!selected.value) return null;
   const needsModerator =
-    selected.value.target_kind === 'board' || selected.value.author_account_id !== context.actor.accountId;
+    selected.value.target_kind === 'board' || selected.value.author_account_id !== viewer.accountId;
   if (needsModerator && !selected.value.available) return null;
   const page = await prepare(selected.value);
   // Access may acquire other connections. Keep it outside the source checkout;
@@ -126,7 +142,7 @@ export async function composeModerationDecision<T extends object>(
   const check = needsModerator
     ? await accessCheck(
         deps.access,
-        context.actor,
+        viewer,
         'moderation:takedown',
         selected.value.target_kind === 'manuscript'
           ? globalContextAnchor.resource
@@ -141,11 +157,8 @@ export async function composeModerationDecision<T extends object>(
     if (partition.epoch !== selected.anchor.epoch) return null;
     const source = await readDecisionSource.run(client, { route, decision_id: id });
     if (!source || !sameDecisionSource(selected.value!, source)) return null;
-    if (source.target_kind === 'manuscript') {
-      if (!source.author_account_id) return null;
-      const author = await readAccountCommandState(client, route, source.author_account_id);
-      if (author?.state !== 'active' || author.fenced) return null;
-    }
+    if (source.target_kind === 'manuscript' && !(await currentManuscriptAuthor(client, route, source, viewer)))
+      return null;
     if (check && !(await check(client))) return null;
     return { source, page: await page.value(client, source) };
   });
@@ -163,21 +176,28 @@ export async function readModerationDecisionForAuthor(
   id: string,
   context: { actor: Actor; deadline: number },
 ) {
-  if (context.actor.kind !== 'account') return null;
-  const accountId = context.actor.accountId;
+  const viewer = context.actor;
+  if (viewer.kind !== 'account') return null;
   const route = routeOf(id);
   if (route === null) return null;
-  const reference = () =>
+  const reference = (phase: 'select' | 'verify') =>
     snapshot(deps.pool, route, context.deadline, async (client) => {
       const source = await readDecisionSource.run(client, { route, decision_id: id });
-      return source && source.target_kind !== 'board' && source.author_account_id === accountId ? source : null;
+      if (!source || source.target_kind === 'board' || source.author_account_id !== viewer.accountId) return null;
+      if (
+        phase === 'verify' &&
+        source.target_kind === 'manuscript' &&
+        !(await currentManuscriptAuthor(client, route, source, viewer))
+      )
+        return null;
+      return source;
     });
-  const before = await reference();
+  const before = await reference('select');
   if (!before.value) return null;
   const current = await readModerationDecision(deps, id, context);
   if (!current?.value) return null;
   const resolverPresent = await appealPartyPresent(deps.pool, before.value.resolver_account_id, context.deadline);
-  const after = await reference();
+  const after = await reference('verify');
   if (
     !after.value ||
     before.anchor.epoch !== after.anchor.epoch ||
