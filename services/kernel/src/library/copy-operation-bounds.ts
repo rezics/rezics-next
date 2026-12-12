@@ -20,6 +20,7 @@ import { partitionOf } from '../route/route.ts';
 import copyDelete from './entry-store-copy-delete.sql';
 import copyInsert from './entry-store-copy-insert.sql';
 import copyPage from './entry-store-copy-page.sql';
+import copyPlatformPage from './copies-platform-page.sql';
 import copyLocationPage from './copies-location-page.sql';
 import copyUnassignedPage from './copies-unassigned-page.sql';
 import copySubjectPage from './entry-store-copy-subject-page.sql';
@@ -123,6 +124,9 @@ const COPY_PAGE_ROW = {
   kind: ID64,
   libraryProfilePin: PIN,
   status: ID64,
+  platformId: UUID,
+  externalItemId: '\0'.repeat(200),
+  platformAccount: '\0'.repeat(200),
   location: '\0'.repeat(200),
   source: '\0'.repeat(200),
   acquiredOn: '\0'.repeat(64),
@@ -139,6 +143,9 @@ const COPY_STORE_ROW = {
   subjectId: UUID,
   kind: ID64,
   status: ID64,
+  platformId: UUID,
+  externalItemId: '\0'.repeat(200),
+  platformAccount: '\0'.repeat(200),
   location: '\0'.repeat(200),
   source: '\0'.repeat(200),
   acquiredOn: '\0'.repeat(64),
@@ -252,6 +259,7 @@ type CopyFilteredPageInput = CopyPageInput & {
   subject_id?: string;
   kind?: string;
   status?: string;
+  platform_id?: string;
   location?: string;
 };
 type CopyPageResult = Awaited<ReturnType<typeof copyPage.run>>;
@@ -289,7 +297,10 @@ export function copyPageStatementPlan(
   kind: string | null,
   status: string | null,
   location?: string | null,
+  platformId?: string,
 ): CopyPagePlan {
+  if (platformId !== undefined)
+    return pagePlan('copy.page.platform', copyPlatformPage, { ...input, platform_id: platformId });
   if (location === null) return pagePlan('copy.page.unassigned', copyUnassignedPage, input);
   if (location !== undefined) return pagePlan('copy.page.location', copyLocationPage, { ...input, location });
   if (subjectId !== null) {
@@ -859,6 +870,9 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
         account_id: input.accountId,
         subject_id: subject,
         status: input.status ?? ID64,
+        platform_id: input.platformId ?? null,
+        external_item_id: input.externalItemId ?? null,
+        platform_account: input.platformAccount ?? null,
         location: input.location ?? null,
         source: input.source ?? null,
         acquired_on: input.acquiredOn ?? null,
@@ -879,6 +893,9 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
         copy_id: input.copyId,
         revision: input.revision ?? 2_147_483_646,
         status: input.status ?? ID64,
+        platform_id: input.platformId ?? UUID,
+        external_item_id: input.externalItemId ?? '\0'.repeat(200),
+        platform_account: input.platformAccount ?? '\0'.repeat(200),
         location: input.location ?? '\0'.repeat(200),
         source: input.source ?? '\0'.repeat(200),
         acquired_on: input.acquiredOn ?? '\0'.repeat(64),
@@ -928,8 +945,13 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
     return copyMutationPlan(operation, input, subject, {
       shared,
       prepareRead,
-      sourceInitial,
-      sourceCurrent: sourceCurrent ?? bytes(0),
+      sourceInitial: input.platformId
+        ? sumBounds(sourceInitial, sessionSourceWork(input.platformId, false))
+        : sourceInitial,
+      sourceCurrent: sumBounds(
+        sourceCurrent ?? bytes(0),
+        input.platformId ? sessionSourceWork(input.platformId, false) : bytes(0),
+      ),
       lock,
       loan,
       read,
@@ -1029,6 +1051,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       input.kind,
       input.status,
       input.location,
+      input.platformId,
     ).bound;
     const sentinel = copyPageStatementPlan(
       {
@@ -1042,6 +1065,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       input.kind,
       input.status,
       input.location,
+      input.platformId,
     ).bound;
     const options = copyInventoryValuesStatementPlan({
       route: input.route,

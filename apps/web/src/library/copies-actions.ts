@@ -133,7 +133,13 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
     (authorization) => {
       // Filtered native list reads also dispatch. Certify this fresh preparation when the
       // observer has not yet seen that GET, including unsupported-predicate 400 outcomes.
-      if (requested.kind || requested.status || requested.location !== undefined || requested.locationState)
+      if (
+        requested.platformId ||
+        requested.kind ||
+        requested.status ||
+        requested.location !== undefined ||
+        requested.locationState
+      )
         origin = prepared(request, authorization);
     },
   );
@@ -170,6 +176,9 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
         (await readCopySubjectSummary(page.subjectId, origin?.authorization ?? null)))
       : null;
     if (pageSubject) await nameSubjectTypes([pageSubject]);
+    if (page.platformId)
+      page.platformLabel =
+        page.copies[0]?.platformLabel ?? (await platformLabel(page.platformId, origin?.authorization));
     for (const copy of page.copies) {
       if (!copy.subject && pageSubject) copy.subject = pageSubject;
     }
@@ -209,6 +218,8 @@ async function copyDetailBody(input: unknown, current: boolean): Promise<CopyDet
     origin = prepared(request, authorization);
   });
   const result = await loadCopyDetail(client, request, env as Partial<SessionEnv>, input);
+  if (result.ok && result.copy.platformId)
+    result.copy.platformLabel = await platformLabel(result.copy.platformId, origin?.authorization);
   return {
     sessionSubject: origin?.subject ?? null,
     requested,
@@ -259,6 +270,12 @@ export const undoCopy = createServerFn({ method: 'POST' })
     setResponseHeader('cache-control', 'private, no-store');
     return restoreCopy(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
+
+async function platformLabel(id: string, authorization?: string) {
+  const subject = await readCopySubjectSummary(id, authorization ?? null).catch(() => null);
+  if (subject?.type !== 'rezics:Platform') return undefined;
+  return typeof subject.label === 'string' ? subject.label : subject.label.value;
+}
 
 async function readCopySubjectSummary(id: string, authorization: string | null): Promise<LibrarySubject | null> {
   if (!copiesSubjectId(id) || !authorization) return null;

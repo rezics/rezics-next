@@ -17,6 +17,9 @@ import {
 import type { CopyConditionDisplay, CopyConditionEditing } from '@rezics/client';
 
 export type CopyDraft = {
+  platformId: string;
+  externalItemId: string;
+  platformAccount: string;
   status: string;
   location: string;
   source: string;
@@ -280,11 +283,7 @@ export function CopyConditionFields({
   onChange: <K extends keyof CopyDraft>(field: K, value: CopyDraft[K]) => void;
 }) {
   const supported = editing?.state === 'supported';
-  if (
-    !supported &&
-    (!media || media.state === 'not_recorded') &&
-    (!packaging || packaging.state === 'not_recorded')
-  )
+  if (!supported && (!media || media.state === 'not_recorded') && (!packaging || packaging.state === 'not_recorded'))
     return null;
   const choices =
     supported && editing.choices.length

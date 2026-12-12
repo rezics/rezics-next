@@ -32,7 +32,7 @@ test(
       const surface = page.getByRole('dialog');
       await surface.waitFor();
       const form = surface.getByRole('form', { name: 'Add a copy' });
-      expect(await form.getByLabel('Edition').count()).toBe(1);
+      expect(await form.getByLabel('Work or edition').count()).toBe(1);
       expect(await form.getByLabel('Status').count()).toBe(0);
       await chooseEdition(page, zebra);
       await form.getByLabel('Status').waitFor();
@@ -88,9 +88,9 @@ test(
       const details = form.getByRole('button', { name: zhHans.library_copy_more, exact: true });
       expect(await details.getAttribute('aria-expanded')).toBe('false');
       await details.click();
-      expect(
-        await form.getByRole('button', { name: zhHans.library_copy_less }).getAttribute('aria-expanded'),
-      ).toBe('true');
+      expect(await form.getByRole('button', { name: zhHans.library_copy_less }).getAttribute('aria-expanded')).toBe(
+        'true',
+      );
       expect(await page.locator('input[type=date]').count()).toBe(0);
       await surface.getByRole('button', { name: zhHans.library_copy_acquired }).click();
       expect(await page.getByRole('grid').count()).toBe(1);
@@ -133,7 +133,7 @@ test(
       await chooseBrowserSelect(add.getByRole('combobox', { name: 'Status', exact: true }), 'Owned');
       await add.getByRole('button', { name: 'Add copy' }).click();
       await add.getByRole('alert').waitFor();
-      expect(await add.getByLabel('Edition').inputValue()).toBe(zebra.label);
+      expect(await add.getByLabel('Work or edition').inputValue()).toBe(zebra.label);
       expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
       expect(calls.find((call) => call.method === 'POST')).toMatchObject({
         body: { subjectId: edition, kind: 'physical', status: 'owned' },

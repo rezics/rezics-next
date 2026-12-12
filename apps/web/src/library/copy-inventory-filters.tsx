@@ -7,6 +7,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { copyFieldInputIsTooLong } from './copy-field-input';
+import { CopyPlatformPicker } from './copy-edition-picker';
 import { validCopiesLocation, type CopiesLocationFilter } from './copies-query';
 
 const exactMatch = {
@@ -132,16 +133,19 @@ export function CopyInventoryFilters({
   kind,
   status,
   shelf,
+  platformLabel,
   filterOptions,
   current,
 }: {
   subjectId: string | null;
   kind: string | null;
   status: string | null;
+  platformLabel?: string | undefined;
   shelf?: CopiesLocationFilter | undefined;
   filterOptions: CopyInventoryOptions | undefined;
   current: () => boolean;
 }) {
+  const [platformId, setPlatformId] = useState(shelf?.platformId ?? '');
   const modeId = useId();
   const locationId = useId();
   const [mode, setMode] = useState<'all' | 'exact' | 'unassigned'>(
@@ -181,6 +185,12 @@ export function CopyInventoryFilters({
         label={m.library_copy_status()}
         selected={status}
         facet={filterOptions?.statuses}
+      />
+      {platformId ? <input type="hidden" name="platformId" value={platformId} /> : null}
+      <CopyPlatformPicker
+        id={platformId}
+        label={shelf?.platformId === platformId ? platformLabel : undefined}
+        onChange={(id) => current() && setPlatformId(id)}
       />
       {shelf ? (
         <div className="min-w-0 space-y-2 sm:col-span-2 @min-[42rem]/copies:col-span-1">

@@ -16,5 +16,12 @@ export type OwnerLeaf = {
           readonly lifecycle: 'active' | 'completed' | 'abandoned';
         };
       }
-    | { readonly holding: { readonly profileId: string; readonly kind?: string; readonly status?: string } };
+    | {
+        readonly holding: {
+          readonly profileId: string;
+          readonly kind?: string;
+          readonly status?: string;
+          readonly platformId?: string;
+        };
+      };
 };

@@ -15,7 +15,10 @@ export function copyInventoryReturnHref(
     value == null || /^[a-z][a-z0-9_.-]{0,63}(?![\s\S])/.test(value);
   if (!validFilter(address.kind) || !validFilter(address.status)) return;
   // A cursor scoped to a private location cannot be carried to a public Subject URL.
-  const cursor = address.location === undefined && address.locationState === undefined ? address.cursor : undefined;
+  const cursor =
+    !address.platformId && address.location === undefined && address.locationState === undefined
+      ? address.cursor
+      : undefined;
   if (cursor && cursor.length > 2048) return;
   const query = new URLSearchParams();
   if (address.subjectId) query.set('subjectId', address.subjectId);

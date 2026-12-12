@@ -64,6 +64,11 @@ Decision: until declaration emission succeeds, the Copy list compatibility seam 
 kind/status query and filterOptions schema; Web derives its wire types only from this official client.
 The seam automatically yields to the generated method when its filterOptions envelope is published.
 
+The Copy binding also publishes private `platformId`, `externalItemId` and `platformAccount` on create, update and
+read. `copies.get` accepts a platform UUID with the usual filters and supplies a readable `platformLabel` when
+available in FULL. Continue through empty windows while `next` is present. The binding yields to generated
+declarations when the platform query is emitted.
+
 Decision: the Copy write and condition display types derive from the generated copy-condition declarations. The FULL
 presentation editing choices and inventory options remain a mirror until a generated declaration publishes them.
 Decision: the Copy-loan types (`Loan`, `LoanPage`, `LoanMutation`, `LoanWrite`, `LoanFilter`) derive from the published

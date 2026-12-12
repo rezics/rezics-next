@@ -66,6 +66,9 @@ test('each edition format exposes its own labelled statuses and submits only its
       intent: 'create',
       kind: kind.id,
       status: chosen,
+      platformId: '',
+      externalItemId: '',
+      platformAccount: '',
       ...(kind.condition ? { mediaCondition: '', packagingCondition: '' } : {}),
     });
   }

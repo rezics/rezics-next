@@ -68,6 +68,18 @@ contracts linked above. An active progress session can coexist with a non-active
 progress mode retains its accepted unit semantics; no provider value, session, historic activity or counted use is
 inferred from import mapping metadata.
 
+## Platform holdings
+
+In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can
+optionally name a Platform Subject. Record a platform item ID and a private account nickname only when useful.
+Never enter credentials. A book and a game use the same Copy contract. An owner may record several copies of
+one Subject, even on the same platform. Filtering by Steam and Owned selects only matching copies. An order,
+a purchase link, a catalogue availability claim and a local installation are separate facts. None creates a
+holding and no holding grants an entitlement.
+
+The [native Copy contract](../services/kernel/src/library/README.md#platform-references-on-copies) owns admission,
+retention and list windows. [Owner filters](library-owner-queries.md) define matching in saved rules.
+
 ## Subject applications
 
 A Subject application associates an existing Subject with a target for a stated purpose in a particular scope.

@@ -400,7 +400,7 @@ function parseOwner(input: unknown, pointer: string): OwnerLeaf {
       allowed = ['profileId', 'lifecycle'];
       break;
     case 'holding':
-      allowed = ['profileId', 'kind', 'status'];
+      allowed = ['profileId', 'kind', 'status', 'platformId'];
       break;
     default:
       return fail(familyPointer, 'unknown_field');
@@ -439,10 +439,17 @@ function parseOwner(input: unknown, pointer: string): OwnerLeaf {
       fail(lifecyclePointer, 'invalid_format');
     return { owner: { session: { profileId, lifecycle } } };
   }
+  let platformId: string | undefined;
+  if (Object.hasOwn(operands, 'platformId')) {
+    const path = appendPointer(familyPointer, 'platformId');
+    platformId = stringValue(required('platformId'), path, false);
+    if (uuidPattern.exec(platformId)?.[0] !== platformId) fail(path, 'invalid_format');
+  }
   return {
     owner: {
       holding: {
         profileId,
+        ...(platformId ? { platformId } : {}),
         ...(Object.hasOwn(operands, 'kind') ? { kind: id('kind') } : {}),
         ...(Object.hasOwn(operands, 'status') ? { status: id('status') } : {}),
       },

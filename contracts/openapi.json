@@ -144558,6 +144558,15 @@
           },
           {
             "in": "query",
+            "name": "platformId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "location",
             "required": false,
             "schema": {
@@ -144922,6 +144931,13 @@
                               "null"
                             ]
                           },
+                          "externalItemId": {
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "id": {
                             "type": "string"
                           },
@@ -144942,6 +144958,23 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "platformAccount": {
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "platformId": {
+                            "format": "uuid",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "platformLabel": {
+                            "type": "string"
                           },
                           "revision": {
                             "maximum": 2147483646,
@@ -146141,6 +146174,13 @@
                       "null"
                     ]
                   },
+                  "externalItemId": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "kind": {
                     "description": "Declared kind required for a fresh create; optional only for replay of an old receipt.",
                     "pattern": "^[a-z][a-z0-9_.-]{0,63}(?![\\s\\S])",
@@ -146184,6 +146224,20 @@
                       "fair",
                       "poor",
                       null
+                    ]
+                  },
+                  "platformAccount": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "platformId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "source": {
@@ -146233,6 +146287,13 @@
                             "null"
                           ]
                         },
+                        "externalItemId": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -146249,6 +146310,20 @@
                           ]
                         },
                         "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformAccount": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformId": {
+                          "format": "uuid",
                           "type": [
                             "string",
                             "null"
@@ -147832,6 +147907,13 @@
                             "null"
                           ]
                         },
+                        "externalItemId": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -147848,6 +147930,20 @@
                           ]
                         },
                         "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformAccount": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformId": {
+                          "format": "uuid",
                           "type": [
                             "string",
                             "null"
@@ -149186,6 +149282,13 @@
                       "null"
                     ]
                   },
+                  "externalItemId": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "location": {
                     "maxLength": 200,
                     "type": [
@@ -149224,6 +149327,20 @@
                       "fair",
                       "poor",
                       null
+                    ]
+                  },
+                  "platformAccount": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "platformId": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "revision": {
@@ -149272,6 +149389,13 @@
                             "null"
                           ]
                         },
+                        "externalItemId": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -149288,6 +149412,20 @@
                           ]
                         },
                         "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformAccount": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformId": {
+                          "format": "uuid",
                           "type": [
                             "string",
                             "null"
@@ -150121,6 +150259,13 @@
                             "null"
                           ]
                         },
+                        "externalItemId": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -150137,6 +150282,20 @@
                           ]
                         },
                         "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformAccount": {
+                          "maxLength": 200,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "platformId": {
+                          "format": "uuid",
                           "type": [
                             "string",
                             "null"

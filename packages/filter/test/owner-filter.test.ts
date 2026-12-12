@@ -30,6 +30,7 @@ const families: OwnerLeaf[] = [
     owner: { session: { profileId: 'recipe.v2', lifecycle } },
   })),
   { owner: { holding: { profileId: 'legacy-fixed-v1' } } },
+  { owner: { holding: { profileId: 'game', platformId: label, status: 'owned' } } },
   { owner: { holding: { profileId: 'book.reading', kind: 'physical' } } },
   { owner: { holding: { profileId: 'book.reading', status: 'owned' } } },
   { owner: { holding: { profileId: 'book.reading', kind: 'physical', status: 'owned' } } },
@@ -143,9 +144,20 @@ test('owner parsing rejects unknown selectors, malformed operands and non-native
     [{ owner: { state: { profileId: 'book', stateSetId: 'set' } } }, '/owner/state/in', 'required'],
     [{ owner: { session: { profileId: 'book', lifecycle: 'paused' } } }, '/owner/session/lifecycle', 'invalid_format'],
     [{ owner: { session: { profileId: 'book' } } }, '/owner/session/lifecycle', 'required'],
+    [{ owner: { holding: { profileId: 'game', platformId: 'Steam' } } }, '/owner/holding/platformId', 'invalid_format'],
     [{ owner: { holding: {} } }, '/owner/holding/profileId', 'required'],
   ];
-  for (const selector of ['account', 'ownerId', 'client', 'route', 'principal', 'pin', 'a/b~']) {
+  for (const selector of [
+    'account',
+    'ownerId',
+    'client',
+    'route',
+    'principal',
+    'pin',
+    'platformAccount',
+    'externalItemId',
+    'a/b~',
+  ]) {
     cases.push([
       { owner: { [selector]: label } },
       `/owner/${selector.replaceAll('~', '~0').replaceAll('/', '~1')}`,

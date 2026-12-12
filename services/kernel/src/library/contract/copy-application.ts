@@ -23,6 +23,8 @@ export interface CopyNativeTypes {
     createdAt: string;
     kind?: string | null;
     status: string;
+    platformId?: string | null;
+    location: string | null;
     disposedOn: string | null;
   };
   fact: { copy: CopyNativeTypes['copy'] };
@@ -98,6 +100,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
   bind<T>(plan: CopyOperationPlan, body: () => Promise<T>): Promise<T>;
   consume(plan: CopyOperationPlan): Promise<void>;
   source(owner: LibraryAccountActor, subjectId: string, at: N['time'], deadline: number): Promise<N['observation']>;
+  platform(owner: LibraryAccountActor, platformId: string, at: N['time'], deadline: number): Promise<string>;
   currentSource(before: N['observation'], after: N['observation']): N['source'];
   read(tx: N['transaction'], route: number, copyId: string): Promise<N['copy'] | null>;
   lock(tx: N['transaction'], route: number, accountId: string, copyId: string): Promise<N['copy']>;
@@ -182,6 +185,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
     kind: string | null,
     status: string | null,
     location?: string | null,
+    platformId?: string,
   ): Promise<N['copy'][]>;
   inventoryValues(tx: N['transaction'], route: number, accountId: string): Promise<N['inventoryValues']>;
   inventory(values: N['inventoryValues'], deadline: number, languages: readonly string[]): Promise<N['inventory']>;

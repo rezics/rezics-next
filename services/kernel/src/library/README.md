@@ -4453,3 +4453,19 @@ hydration and shelf identity/type reads; Semantic owns their SQL, projections, d
 Library composes those declarations into its existing reservations and charges reached work to the original caller
 frame. A declaration funds no work and grants no authority. Production composition installs one instance and passes it
 through presentation, canonical repair, Follow activity and shelf maintenance.
+
+## Platform references on Copies
+
+`POST /v1/copies` and revisioned `PATCH /v1/copies/:copyId` accept optional nullable `platformId`,
+`externalItemId` and `platformAccount`. Before the owner transaction, two current readable Subject observations
+must agree on the platform identity and exact `rezics:Platform` type. Store the terminal ID. A refusal aborts a
+fresh command without invalidating an authorized exact receipt. Each reference string is a trimmed, nonempty
+single line up to 200 Unicode characters. Both require a platform. A change of platform clears omitted references.
+Ordinary metadata patches preserve all omitted values. No field is a credential or an authorization source.
+
+The owner row and its revision, retained deletion episode, exact Undo, account purge and private archive cover
+these fields together. Events contain only the existing copy ID. The filter engine reads only the platform UUID
+beside existing accepted meaning. The private list accepts `platformId` and binds it in the cursor. Its live owner
+and platform index supplies one raw window in created-at and copy-ID order. Additional location, Subject, kind
+and status criteria apply to that window. Follow `next` even after an empty window. FULL reads request labels
+for at most 100 distinct platform IDs in one reader-authorized summary batch before the final owner recheck.

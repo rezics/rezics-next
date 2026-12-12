@@ -28,6 +28,9 @@ export type ArchivedHolding = {
   library_profile_pin: LibraryProfilePin | null;
   kind_profile_pin: LibraryProfilePin | null;
   status_profile_pin: LibraryProfilePin | null;
+  platform_id?: string | null;
+  external_item_id?: string | null;
+  platform_account?: string | null;
   location: string | null;
   source: string | null;
   acquired_on: string | null;
@@ -181,6 +184,7 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
     'library_profile_pin',
     'kind_profile_pin',
     'status_profile_pin',
+    ...['platform_id', 'external_item_id', 'platform_account'].filter((key) => Object.hasOwn(value, key)),
     'location',
     'source',
     'acquired_on',
@@ -192,6 +196,7 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
   ]);
   if (
     !uuid(value.copy_id) ||
+    (value.platform_id != null && !uuid(value.platform_id)) ||
     !uuid(value.subject_id) ||
     !(value.kind === null || text(value.kind, 200)) ||
     !text(value.status, 200) ||
@@ -210,6 +215,10 @@ function holding(value: Record<string, unknown>): ArchivedHolding {
     ['source', 200],
   ] as const)
     if (value[key] !== null && !text(value[key], limit)) invalid();
+  for (const field of ['external_item_id', 'platform_account'] as const) {
+    const item = value[field];
+    if (item != null && (!value.platform_id || !text(item, 200) || !item.trim() || /\p{Cc}/u.test(item))) invalid();
+  }
   const reference = object(value.subject_id_reference);
   exact(reference, ['id', 'href']);
   if (reference.id !== value.subject_id || reference.href !== `https://rezics.com/subjects/${value.subject_id}`)
