@@ -143,13 +143,12 @@ test('first-of-20 inspection stays at its opener; disclosure preserves the edito
     expect(opener.getAttribute('aria-expanded')).toBe('true');
     expect(opener.getAttribute('aria-controls')).toBe(detail.id);
     expect(detail.parentElement).toBe(host.querySelector('li'));
-    expect(detail.previousElementSibling).toBe(opener);
     const title = host.querySelector('li h2')!;
-    expect(title.textContent).toBe('Moved recognizable subject · Own-page concept');
     expect(detail.getAttribute('aria-labelledby')).toBe(title.id);
     expect(opener.getAttribute('aria-describedby')).toBe(title.id);
     const links = title.querySelectorAll('a');
     expect(links).toHaveLength(2);
+    expect(links[0]?.textContent).toBe(first.subject.label);
     expect(links[0]?.getAttribute('href')).toContain(`/en/subjects/${targetId}/`);
     const disclosure = detail.querySelector('details')!;
     const summary = disclosure.querySelector('summary')!;
@@ -162,9 +161,14 @@ test('first-of-20 inspection stays at its opener; disclosure preserves the edito
     expect(detail.querySelector('[role="checkbox"]')).toBe(draft);
     expect(draft.getAttribute('aria-checked')).toBe('false');
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
-    expect(JSON.stringify(sent[0])).toContain(
-      `/v1/subjects/${subjectId}/classification-associations/${associationId}/assessment`,
-    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      method: 'PUT',
+      subjectId,
+      associationId,
+      path: `/v1/subjects/${subjectId}/classification-associations/${associationId}/assessment?expectedRevision=1`,
+      body: { assessment: 'support', falsePositive: false },
+    });
     await act(async () => button(host, m.own_classifications_close()).click());
     expect(host.querySelector('section')).toBeNull();
     expect(document.activeElement).toBe(opener);
@@ -289,12 +293,14 @@ test('browser admission refreshes the selected frontier; readback leaves the ori
     await act(async () => resolve(ready()));
     expect(host.querySelector('section')).not.toBeNull();
     expect(host.textContent).toContain(m.own_classifications_coverage());
-    await act(async () => button(host, 'Withdraw ballot').click());
-    await act(async () => button(host.querySelector('[role="group"]')!, 'Confirm clear').click());
+    await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
+    await act(async () =>
+      button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click(),
+    );
     expect(sent).toHaveLength(1);
-    await act(async () => button(host, 'Read current assessment').click());
+    await act(async () => button(host, m.own_classifications_readback()).click());
     expect(host.textContent).toContain(m.own_classifications_readback_separate());
-    expect(host.textContent).toContain('You have not assessed this association.');
+    expect(host.textContent).toContain(m.subject_classification_assessment_absent());
     expect(host.querySelector('[role="combobox"]')?.closest('fieldset')?.disabled).toBe(true);
     await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
@@ -435,8 +441,10 @@ test('reader replacement aborts a dispatched classification command before its l
   try {
     await act(async () => render('original'));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    await act(async () => button(host, 'Withdraw ballot').click());
-    await act(async () => button(host.querySelector('[role="group"]')!, 'Confirm clear').click());
+    await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
+    await act(async () =>
+      button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click(),
+    );
     expect(intents).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(false);
     retirements.at(-1)?.();

@@ -41,7 +41,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { sessionQuery } = await import('../src/session/query');
 const { createReadingHistory } = await import('../src/shell/reading-history');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
-const { ReplyContext, ReplyButton, ReplyParentReader } = await import('../src/threads/reply-context');
+const { OpeningPostReply, ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
 const { m } = await import('../src/paraglide/messages.js');
 const { threadLocation } = await import('../src/threads/thread-href');
@@ -84,7 +84,7 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
           <li id={row.anchorId} tabIndex={-1}>
             <ReplyContext parentId={row.parentId} parents={parents} reader={reader} />
             <textarea aria-label={`Local draft ${row.index}`} defaultValue="" />
-            <ReplyButton
+            <OpeningPostReply
               disabled={false}
               onReply={() => setTarget((old) => ({ parentId: row.id, focusRequest: old.focusRequest + 1 }))}
             />
@@ -161,7 +161,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
     composer.textContent = 'Unsent reply';
     composer.dispatchEvent(new browser.Event('input', { bubbles: true }) as unknown as Event);
   }
-  await click(button(row(3), m.thread_reply_to_post()));
+  await click(row(3).querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)!);
   const composerContext = [...host.querySelectorAll('[data-slot="reply-context"]')].at(-1)!;
   expect(composerContext.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(4)}`);
   const path = row(3).querySelector<HTMLDetailsElement>('details')!;

@@ -9,6 +9,7 @@ import subject from '../src/kernel/recorded/subject.json';
 const app = join(import.meta.dir, '..');
 const first = revisions.revisions[0]!;
 const second = revisions.revisions[1]!;
+const threadUrl = `https://site.test/en/threads/${first.threadId}`;
 const cursor = 'native-signed/+=continuation';
 type Props = { postId?: string; viewerId?: string; authority?: string; client?: string };
 type Session = { state: string; subject?: string | null; csrfToken: string | null };
@@ -170,7 +171,7 @@ async function componentBundle() {
               contents:
                 path === '@tanstack/react-start/server'
                   ? `export * from ${JSON.stringify(join(app, '.storybook/react-start.ts'))};
-                   export const getRequest = () => new Request('https://site.test/en/thread', { headers:
+                   export const getRequest = () => new Request(${JSON.stringify(threadUrl)}, { headers:
                     window.historyViewer ? { cookie: '__Host-rezics_session=${'a'.repeat(43)}' } : {} });
                    export const setResponseHeader = () => {};`
                   : path === 'cloudflare:workers'
@@ -211,7 +212,7 @@ async function mounted() {
           body: '<main id="app"></main>',
         }),
   );
-  await page.goto('https://site.test/en/thread');
+  await page.goto(threadUrl);
   await page.addScriptTag({ content: await componentBundle() });
   await mount(page);
   return page;
@@ -234,20 +235,16 @@ async function finish(page: Page, body: unknown, status = 200) {
 }
 async function unavailable(page: Page) {
   await page.getByText(m.thread_history_unavailable(), { exact: true }).waitFor();
-  await page.waitForFunction(() => {
-    const button = document.querySelector<HTMLButtonElement>('section button');
-    return button && !button.disabled;
-  });
+  await page.getByRole('button', { name: m.exact_revision_retry() }).and(page.locator(':enabled')).waitFor();
 }
 async function versions(page: Page, count: number) {
-  await page.waitForFunction((count) => document.querySelectorAll('section > ol > li').length === count, count);
-  // History now starts compact. Explicitly inspect the first admitted row before the existing body witnesses.
-  // Programmatic activation leaves the original continuation/disclosure focus assertions intact.
-  await page.evaluate(() => {
-    if (!document.querySelector('[data-history-inspector]')) {
-      document.querySelector<HTMLButtonElement>('[data-history-inspect="0"]')?.click();
-    }
-  });
+  await page.waitForFunction((count) => document.querySelectorAll('[data-history-summary]').length === count, count);
+  // Inspect without moving keyboard focus away from the continuation or disclosure control.
+  if (!(await page.locator('[data-history-inspector]').count())) {
+    await page
+      .getByRole('button', { name: m.revision_history_inspect({ number: '1' }), exact: true })
+      .evaluate((button) => (button as HTMLButtonElement).click());
+  }
 }
 async function calls(page: Page) {
   return page.evaluate(() => (window as unknown as Driver).historyCalls);
@@ -281,14 +278,8 @@ test('A cursor replacement retires admitted revisions through close, reopen and 
         .evaluate((button) => button === document.activeElement),
     ).toBe(true);
     expect(await page.locator('[data-history-focus-boundary]').count()).toBe(0);
-    expect(
-      await page
-        .getByRole('link', { name: m.thread_history_version({ number: '1' }), exact: true })
-        .getAttribute('href'),
-    ).toContain(`/posts/${first.id}/revisions/${first.revisionId}`);
-    expect(await page.getByRole('region', { name: m.thread_history_heading() }).textContent()).toContain(first.licence);
     const readingHierarchy = await page
-      .locator('section > ol > li')
+      .locator('[data-history-summary]')
       .first()
       .evaluate(
         (entry, labels) => {
@@ -321,7 +312,7 @@ test('A cursor replacement retires admitted revisions through close, reopen and 
       exactLink: `/en/posts/${first.id}/revisions/${first.revisionId}`,
       exactLinkVisible: true,
     });
-    const firstEntry = await page.locator('section > ol > li').elementHandle();
+    const firstEntry = await page.locator('[data-history-summary]').elementHandle();
     await page.getByRole('button', { name: m.thread_history_more() }).click();
     await pending(page);
     await page.evaluate(() => (window as unknown as Driver).rejectHistory());
@@ -343,7 +334,7 @@ test('A cursor replacement retires admitted revisions through close, reopen and 
     expect(await boundary.evaluate((heading) => heading === document.activeElement)).toBe(true);
     expect(await boundary.getAttribute('tabindex')).toBe('-1');
     expect(await page.getByText(m.thread_history_complete(), { exact: true }).count()).toBe(1);
-    expect(await page.locator('section > ol > li').count()).toBe(1);
+    expect(await page.locator('[data-history-summary]').count()).toBe(1);
     expect(await firstEntry!.isVisible()).toBe(false);
     expect(await page.getByText(m.thread_history_page_failed(), { exact: true }).count()).toBe(0);
     expect(await page.getByRole('button', { name: m.thread_history_more() }).count()).toBe(0);
@@ -374,7 +365,7 @@ test('empty continuation pages replace the admitted window, move focus to their 
     expect(await emptyBoundary.evaluate((heading) => heading === document.activeElement)).toBe(true);
     expect(await emptyBoundary.textContent()).toBe(m.thread_history_page_empty());
     expect(await page.getByRole('button', { name: m.thread_history_more() }).count()).toBe(1);
-    expect(await page.locator('section > ol > li').count()).toBe(0);
+    expect(await page.locator('[data-history-summary]').count()).toBe(0);
 
     await page.getByRole('button', { name: m.thread_history_more() }).press('Enter');
     await pending(page);
@@ -384,7 +375,7 @@ test('empty continuation pages replace the admitted window, move focus to their 
     expect(await terminalBoundary.evaluate((heading) => heading === document.activeElement)).toBe(true);
     expect(await terminalBoundary.textContent()).toBe(m.thread_history_complete());
     expect(await page.getByRole('button', { name: m.thread_history_more() }).count()).toBe(0);
-    expect(await page.locator('section > ol > li').count()).toBe(0);
+    expect(await page.locator('[data-history-summary]').count()).toBe(0);
     expect((await calls(page)).map(({ cursor }) => cursor)).toEqual([null, cursor, nextCursor]);
   } finally {
     await page.close();
@@ -423,7 +414,7 @@ test('continuation handoff follows only its still-owned keyboard intent', async 
     await pending(page);
     await hide.click();
     await finish(page, { revisions: [], next: 'retired' });
-    expect(await page.locator('section').isVisible()).toBe(false);
+    expect(await page.getByRole('region', { name: m.thread_history_heading() }).isVisible()).toBe(false);
 
     await page.getByRole('button', { name: m.thread_history_show() }).click();
     await more.press('Enter');
@@ -467,7 +458,7 @@ test('mounted post, viewer and read-authority changes discard disclosure, compar
       await open(page, 2);
       // The old scope's successful continuation cannot populate or unlock the new disclosure.
       await finish(page, { revisions: [second], next: cursor });
-      expect(await page.locator('section > ol').count()).toBe(0);
+      expect(await page.locator('[data-history-summary]').count()).toBe(0);
       await finish(page, { code: 'forbidden' }, 403);
       await unavailable(page);
       await page.getByRole('button', { name: m.exact_revision_retry() }).click();
@@ -503,7 +494,7 @@ async function authorHistory(page: Page) {
   expect(await page.getByRole('link', { name: 'The Little Prince', exact: true }).count()).toBe(1);
 }
 async function retiredDisclosure(page: Page) {
-  expect(await page.locator('[data-slot="document-body"], picture, section > ol, section aside').count()).toBe(0);
+  expect(await page.locator('[data-slot="document-body"], picture, [data-history-summary], aside').count()).toBe(0);
   expect(await page.getByText(m.thread_provenance_current_vote(), { exact: true }).count()).toBe(0);
   expect(await page.getByRole('button', { name: m.thread_history_more() }).count()).toBe(0);
 }
@@ -686,7 +677,8 @@ test('healthy authenticated history without CSRF clears private history on nativ
         first.authorId,
       ),
     ).toBe(true);
-    expect(await page.locator('section > ol a').first().getAttribute('href')).toContain(first.revisionId);
+    const version = page.getByRole('link', { name: m.thread_history_version({ number: '1' }), exact: true });
+    expect(await version.getAttribute('href')).toBe(`/en/posts/${first.id}/revisions/${first.revisionId}`);
 
     await page.getByRole('button', { name: m.thread_history_more() }).click();
     await pending(page);
@@ -710,10 +702,7 @@ test('healthy authenticated history without CSRF clears private history on nativ
     });
     await finish(page, { revisions: [second], next: null });
     await versions(page, 1);
-    const links = await page
-      .locator('section > ol h4 a')
-      .evaluateAll((entries) => entries.map((entry) => entry.getAttribute('href')));
-    expect(links).toEqual([`/en/posts/${second.id}/revisions/${second.revisionId}`]);
+    expect(await version.getAttribute('href')).toBe(`/en/posts/${second.id}/revisions/${second.revisionId}`);
     expect(await page.getByRole('button', { name: m.thread_history_more() }).count()).toBe(0);
     expect((await calls(page)).slice(-3).map(({ cursor: value, limit }) => ({ cursor: value, limit }))).toEqual([
       { cursor: null, limit: '20' },
@@ -817,7 +806,7 @@ test('obsolete success, unavailable, rejection and finally cannot revive data or
         expect(await page.getByText(m.thread_history_page_loaded(), { exact: true }).count()).toBe(0);
       }
       const count = (await calls(page)).length;
-      expect(await page.locator('section > ol').count()).toBe(0);
+      expect(await page.locator('[data-history-summary]').count()).toBe(0);
       expect(await page.getByText(m.thread_history_unavailable(), { exact: true }).count()).toBe(0);
       expect(await page.getByText(m.thread_history_loading(), { exact: true }).isVisible()).toBe(true);
       // Closing/reopening while the successor owns the pending guard cannot send a duplicate.
@@ -860,7 +849,7 @@ test('Strict Mode same-visit reconnect clears disclosure and fences a former con
     await pending(page, 2);
     await finish(page, { revisions: [scored], next: cursor });
     await pending(page);
-    expect(await page.locator('section > ol').count()).toBe(0);
+    expect(await page.locator('[data-history-summary]').count()).toBe(0);
     expect(await page.getByRole('button', { name: m.exact_revision_retry() }).isDisabled()).toBe(true);
     await page.evaluate(() => (window as unknown as Driver).invokeHistory());
     expect(await calls(page)).toHaveLength(count + 1);

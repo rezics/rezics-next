@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
 import { OwnClassificationsWorkspace } from '../src/ratings/own-classifications/page';
 import { classificationFrontier, classificationSearch } from '../src/ratings/own-classifications/inventory';
@@ -23,7 +24,7 @@ test('sparse continuation preserves opaque bytes and selected binding without su
     />,
   );
   expect(html).toContain(m.own_classifications_sparse());
-  expect(html).toContain('Next page');
+  expect(html).toContain(m.own_classifications_next());
   expect(html).not.toContain(m.own_classifications_empty());
   expect(html).not.toContain(accountId);
   const contribution = libraryNavigation.find((entry) => entry.id === 'library.own-classifications')!;
@@ -50,8 +51,10 @@ test('revoked, moved-home, stale and dependency-unavailable never render previou
       />,
     );
     expect(html).not.toContain('Own-page subject');
-    expect(html).not.toContain('Next page');
-    expect(html.includes('Retry this page')).toBe(state === 'unavailable');
+    expect(html).not.toContain(m.own_classifications_next());
+    const retry = renderedDocument(html).querySelector('button');
+    if (state === 'unavailable') expect(retry?.textContent).toBe(m.own_classifications_retry());
+    else expect(retry).toBeNull();
   }
 });
 
@@ -73,9 +76,11 @@ test('sign-in returns to the exact assessment pair and cursor while stale recove
   const path = '/fr/library/classification-assessments';
   const address = (value: string | null) =>
     `${path}?${new URLSearchParams(classificationSearch({ cursor: value, selected }))}`;
-  expect(render('signed-out')).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(address(cursor))}"`);
-  expect(render('stale-continuation')).toContain(`href="${address(null).replaceAll('&', '&amp;')}"`);
-  expect(render('invalid-address')).toContain(`href="${path}"`);
+  const href = (state: Parameters<typeof render>[0]) =>
+    renderedDocument(render(state)).querySelector('a')?.getAttribute('href');
+  expect(href('signed-out')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(address(cursor))}`);
+  expect(href('stale-continuation')).toBe(address(null));
+  expect(href('invalid-address')).toBe(path);
   expect(render('invalid-address')).not.toContain(subjectId);
-  expect(render('denied')).not.toContain('href=');
+  expect(href('denied')).toBeUndefined();
 });

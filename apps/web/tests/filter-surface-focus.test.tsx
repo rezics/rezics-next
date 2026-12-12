@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
@@ -56,6 +57,7 @@ const pageData = (query: string) =>
   ({
     queryState: { query, facets: {} },
     selectedFacets: {},
+    refinementApplicability: { statement: 'all' },
     conditionMetadata: { types: { work: { labels: { en: 'Work' }, bases: [], facets: [] } }, properties: {} },
     refinement: {
       key: query,
@@ -204,10 +206,10 @@ test('Filters keep ordinary desktop and phone focus and drafts across close, reo
     opener().focus();
     await act(async () => opener().click());
     expect(document.activeElement === region()).toBe(true);
-    const language = document.querySelector<HTMLSelectElement>('[data-condition-editor] select')!;
+    const language = selectTrigger(document.querySelector('[data-condition-editor]')!);
+    const names = new Intl.DisplayNames(['en'], { type: 'language' });
+    await chooseSelect(language, `${names.of('zh-Hans')} (zh-Hans)`);
     await act(async () => {
-      language.value = 'zh-Hans';
-      language.dispatchEvent(new window.Event('change', { bubbles: true }));
       [...document.querySelectorAll('button')]
         .find((button) => button.textContent === m.condition_languages_add())!
         .click();

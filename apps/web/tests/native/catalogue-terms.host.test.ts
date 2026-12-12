@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { chooseBrowserSelect } from '../support/browser-select';
 import type { Page, Request as PlaywrightRequest } from 'playwright';
 import {
   startCatalogueTermsFixture,
@@ -58,15 +59,13 @@ async function patchTerms(id: string, revision: number, patch: TermsCommand['pat
 }
 
 function fieldset(page: Page, legend: string) {
-  return page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
+  return page.getByRole('group', { name: legend, exact: true });
 }
 
 async function replaceField(page: Page, legend: string, value: string): Promise<void> {
   const group = fieldset(page, legend);
-  await group.locator('select').selectOption('set');
-  const control = group.getByLabel(legend, { exact: true });
-  await control.waitFor({ state: 'visible' });
-  await control.fill(value);
+  await chooseBrowserSelect(group.getByLabel('Change', { exact: true }), 'Replace');
+  await group.getByLabel(legend, { exact: true }).fill(value);
 }
 
 function extractCommand(value: unknown): TermsCommand | undefined {
@@ -224,7 +223,7 @@ describe('native catalogue terms', () => {
     await page.getByRole('button', { name: 'Reload and compare', exact: true }).click();
     await page.getByText('Concurrent native title', { exact: true }).waitFor({ state: 'visible' });
     await page.getByText('Alice stale draft', { exact: true }).waitFor({ state: 'visible' });
-    await fieldset(page, 'en: Name').getByLabel('Resolution', { exact: true }).selectOption('draft');
+    await chooseBrowserSelect(fieldset(page, 'en: Name').getByLabel('Resolution', { exact: true }), 'Use my draft');
     await page.getByRole('button', { name: 'Review resolved patch', exact: true }).click();
     await submitTerms(page, 'Confirm changes to latest terms');
     await page.getByText('Terms saved.').waitFor({ state: 'visible' });

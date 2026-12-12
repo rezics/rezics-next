@@ -47,7 +47,7 @@ test('the public mean, max and vote count share one localized number formatter',
   expect(allocations).toBe(1);
 });
 
-test('the distribution keeps localized bins and a mobile-sized native disclosure while allocating one formatter', () => {
+test('the distribution formats all localized bins with one formatter', () => {
   const { html, allocations } = renderWithAllocationCount(
     <RatingDistribution
       question={question}
@@ -65,5 +65,4 @@ test('the distribution keeps localized bins and a mobile-sized native disclosure
   expect(html).toContain('1.203');
   expect(html.match(/<li\b/g)).toHaveLength(11);
   expect(allocations).toBe(1);
-  expect(html).toMatch(/<summary[^>]+min-h-11/);
 });

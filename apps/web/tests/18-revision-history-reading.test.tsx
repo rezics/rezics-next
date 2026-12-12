@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { ReactNode } from 'react';
@@ -117,10 +117,6 @@ function button(host: ParentNode, label: string) {
 async function click(control: HTMLElement) {
   await act(async () => control.click());
 }
-function retainedClick(control: HTMLElement) {
-  const key = Object.keys(control).find((name) => name.startsWith('__reactProps$'))!;
-  return (control as unknown as Record<string, { onClick: () => void }>)[key]!.onClick;
-}
 async function key(control: HTMLElement, value: string) {
   await act(async () =>
     control.dispatchEvent(new window.KeyboardEvent('keydown', { key: value, bubbles: true }) as unknown as Event),
@@ -229,9 +225,7 @@ test('same-tab exact action keeps the selected occurrence association beside dup
     );
     await click(button(view.host, m.revision_history_inspect({ number: '2' })));
     expect(view.host.querySelector('[data-history-selected]')?.textContent).toContain('Prepared author');
-    const exact = [...view.host.querySelectorAll<HTMLAnchorElement>('[data-history-summary] h4 a')].find(
-      (link) => link.getAttribute('href') === `/en/posts/${selected.id}/revisions/${selectedRevisionId}`,
-    )!;
+    const exact = view.host.querySelector<HTMLAnchorElement>('[data-history-selected] h4 a')!;
     expect(exact.getAttribute('href')).toBe(`/en/posts/${selected.id}/revisions/${selectedRevisionId}`);
     expect(exact.target).toBe('_blank');
     expect(exact.rel).toBe('noopener noreferrer');
@@ -299,6 +293,10 @@ test('loaded-only keyboard navigation, removed documents, continuation and close
 test('immutable copy has a selectable safe fallback; retirement and late callbacks cannot revive an A–B–A reader', async () => {
   const view = mount();
   const rows = entries(10);
+  // The previous row actions outlive their DOM buttons when selection or reader changes.
+  const summaries = spyOn(await import('../src/threads/revision-history-entry'), 'RevisionSummaryRow');
+  const actions = (index: number) =>
+    summaries.mock.calls.findLast(([row]) => row.summary.revisionId === rows[index]!.revision.revisionId)![0];
   let current = true;
   const owns = () => current;
   let rejectCopy!: (error: Error) => void;
@@ -310,9 +308,9 @@ test('immutable copy has a selectable safe fallback; retirement and late callbac
   });
   try {
     await view.render(navigation(rows, { isCurrent: owns }));
-    const retained = retainedClick(button(view.host, m.revision_history_inspect({ number: '3' })));
+    const retained = actions(2).onInspect;
     await click(button(view.host, m.revision_history_inspect({ number: '1' })));
-    const oldCollapse = retainedClick(button(view.host, m.revision_history_collapse({ number: '1' })));
+    const oldCollapse = actions(0).onCollapse;
     await click(button(view.host, m.revision_history_inspect({ number: '2' })));
     await act(async () => oldCollapse());
     expect(button(view.host, m.revision_history_collapse({ number: '2' })).getAttribute('aria-expanded')).toBe('true');
@@ -370,6 +368,7 @@ test('immutable copy has a selectable safe fallback; retirement and late callbac
     expect(view.host.textContent).not.toContain(author.handle);
     expect(calls).toBe(0);
   } finally {
+    summaries.mockRestore();
     await view.dispose();
   }
 });
