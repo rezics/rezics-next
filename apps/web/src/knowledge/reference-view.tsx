@@ -348,6 +348,20 @@ export function KnowledgeReferenceList({
           ) : result?.state === 'ready' ? (
             <div className="min-w-0 space-y-3">
               <h4 className="font-semibold [overflow-wrap:anywhere]">{result.title}</h4>
+              {!privateTargets &&
+                activeWorkspace?.context.notebookId === null &&
+                result.mediaSelection?.representation === 'public' && (
+                  <a
+                    className={knowledgeLink}
+                    href={knowledgeExactHref(locale, result.documentId, result.revisionId, {
+                      sha256: result.sha256,
+                      publicationId: result.mediaSelection.publicationId,
+                      ...(blockId === undefined ? {} : { blockId }),
+                    })}
+                  >
+                    {copy.exact}
+                  </a>
+                )}
               {privateTargets &&
                 activeWorkspace?.context.notebookId === null &&
                 reference.target?.kind === 'revision' &&
