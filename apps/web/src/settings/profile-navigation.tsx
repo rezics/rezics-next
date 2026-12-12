@@ -14,7 +14,7 @@ import {
 } from './reading-navigation';
 import { profileChanges } from './profile-model';
 import type { ProfileAvatarUpload } from './profile-avatar-upload';
-import type { ProfileEditor, ProfileEditorState } from './profile-write';
+import type { ProfileEditor, ProfileEditorState, ProfileScope } from './profile-write';
 import { useSettingsProfileReturn } from './settings-return-context';
 import { captureProfileReturn } from './settings-return';
 
@@ -24,14 +24,18 @@ const noSubscription = () => () => {};
 const currentViewer = () => true;
 
 /** The shared profile/view draft, original command and local image all belong to this mounted editor. */
-export function profileNeedsNavigationDecision(state: ProfileEditorState, upload: UploadState = noUpload) {
-  return (
-    !!state.attempt ||
-    (!!state.known && !!state.draft && Object.keys(profileChanges(state.known, state.draft)).length > 0) ||
-    !!upload.url ||
-    upload.phase === 'uploading' ||
-    upload.phase === 'error'
-  );
+export function profileNeedsNavigationDecision(
+  state: ProfileEditorState,
+  upload: UploadState = noUpload,
+  scope?: ProfileScope,
+) {
+  if (state.attempt && (!scope || state.attempt.scope === scope)) return true;
+  if (scope !== 'views' && (upload.url || upload.phase === 'uploading' || upload.phase === 'error')) return true;
+  if (!state.known || !state.draft) return false;
+  return Object.keys(profileChanges(state.known, state.draft)).some((field) => {
+    const activity = field === 'publicViews' || field === 'speakersListed';
+    return !scope || (scope === 'views' ? activity : !activity);
+  });
 }
 
 // A card lends its existing upload controller to the one navigation owner; it never clears a visible preview.
@@ -62,17 +66,8 @@ export function ProfileNavigation({
   return owner ? content : <SettingsNavigationProvider>{content}</SettingsNavigationProvider>;
 }
 
-function ProfileNavigationRegistration({
-  editor,
-  writable,
-  isCurrent,
-  children,
-}: {
-  editor: ProfileEditor;
-  writable: boolean;
-  isCurrent: () => boolean;
-  children: ReactNode;
-}) {
+// Either section can mount first. Profile can also restore activity choices from a Watch return.
+export function usePublicActivityNavigation(editor: ProfileEditor, writable: boolean, isCurrent: () => boolean) {
   const navigation = useSettingsNavigationOwner();
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
   useLayoutEffect(
@@ -85,6 +80,27 @@ function ProfileNavigationRegistration({
       }),
     [editor, isCurrent, navigation],
   );
+  useSettingsNavigationDraft(
+    'public-activity',
+    writable && isCurrent() && profileNeedsNavigationDecision(state, noUpload, 'views'),
+    () => writable && isCurrent() && profileNeedsNavigationDecision(editor.snapshot(), noUpload, 'views'),
+    editor,
+  );
+  return state;
+}
+
+function ProfileNavigationRegistration({
+  editor,
+  writable,
+  isCurrent,
+  children,
+}: {
+  editor: ProfileEditor;
+  writable: boolean;
+  isCurrent: () => boolean;
+  children: ReactNode;
+}) {
+  const state = usePublicActivityNavigation(editor, writable, isCurrent);
   const [upload, setUpload] = useState<ProfileAvatarUpload | null>(null);
   const uploadState = useSyncExternalStore(
     upload?.subscribe ?? noSubscription,
@@ -95,9 +111,9 @@ function ProfileNavigationRegistration({
     setUpload(controller);
     return () => setUpload((current) => (current === controller ? null : current));
   }, []);
-  const needsDecision = writable && isCurrent() && profileNeedsNavigationDecision(state, uploadState);
+  const needsDecision = writable && isCurrent() && profileNeedsNavigationDecision(state, uploadState, 'profile');
   const shouldWarn = useCallback(
-    () => writable && isCurrent() && profileNeedsNavigationDecision(editor.snapshot(), upload?.snapshot()),
+    () => writable && isCurrent() && profileNeedsNavigationDecision(editor.snapshot(), upload?.snapshot(), 'profile'),
     [editor, isCurrent, upload, writable],
   );
   useSettingsNavigationDraft('profile', needsDecision, shouldWarn, editor);

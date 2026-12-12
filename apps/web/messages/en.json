@@ -12279,6 +12279,8 @@
   "rwtriage_end": "No more unread notifications on this page.",
   "rwtriage_first": "First unread on this page",
   "rwtriage_next": "Next unread on this page",
+  "rwunsavedprefs_activity_leave": "Leave public activity settings?",
+  "rwunsavedprefs_review": "Changes to review",
   "rwworkpart_return": "Back to this occurrence",
   "rwzonehandoff_all": "All eligible items",
   "rwzonehandoff_changed": "This preview no longer matches the saved page. Reload to review the latest version.",
