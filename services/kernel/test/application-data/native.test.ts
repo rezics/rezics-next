@@ -1,14 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
 import { SignJWT, generateKeyPair, exportJWK } from 'jose';
-import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
+import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import {
   clearApplicationData,
   createKernelClient,
   exportApplicationData,
   listApplicationData,
   readApplicationData,
+  readGameSave,
   writeApplicationData,
+  writeGameSave,
   type ApplicationDataValues,
+  type KernelClient,
 } from '@rezics/client';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
@@ -61,19 +64,15 @@ async function person(admitted = true) {
   return id;
 }
 
-async function device(
-  accountId: string,
-  scope = 'app_data:read app_data:write',
-  clientId: string = DEVICE_AUTHORIZATION_CLIENT_ID,
-) {
+async function credential(accountId: string, scope: string, clientId: string, requestedBy?: string) {
   const bearer = await new SignJWT({
     client_id: clientId,
     scope,
     authn_epoch: 1,
     auth_time: Math.floor(Date.now() / 1000),
     amr: ['pwd'],
-    grant_id: 'd'.repeat(43),
-    device_check: 'p'.repeat(43),
+    ...(clientId === DEVICE_AUTHORIZATION_CLIENT_ID && { grant_id: 'd'.repeat(43), device_check: 'p'.repeat(43) }),
+    ...(requestedBy && { requested_by: requestedBy }),
     sid: uuid(),
   })
     .setProtectedHeader({ alg: 'ES256', kid: jwk.kid, typ: 'at+jwt' })
@@ -86,11 +85,31 @@ async function device(
   return createKernelClient(auth.audience, {
     headers: { authorization: 'Bearer ' + bearer },
     fetch: (async (input, init) => {
-      const response = await kernel.handle(new Request(input, init));
-      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      const request = new Request(input, init);
+      const response = await kernel.handle(request);
+      const exposure = new URL(request.url).pathname === '/v1/platform/exposure';
+      expect(response.headers.get('cache-control')).toBe(exposure ? 'no-store' : 'private, no-store');
       return response;
     }) as typeof fetch,
   });
+}
+
+const device = (id: string, scope = 'app_data:read app_data:write') =>
+  credential(id, scope, DEVICE_AUTHORIZATION_CLIENT_ID);
+const gameScopes = 'game_save:read game_save:write';
+const website = (id: string, scope = gameScopes) => credential(id, scope, WEBSITE_CLIENT_ID);
+const createSave = (gameKey: string = uuid()) => ({
+  gameKey,
+  key: uuid(),
+  generation: 0,
+  expectedRevision: 0,
+  value: { slots: [{ name: 'auto', data: 'cHJpdmF0ZQ==' }] },
+});
+
+async function exposedSaves(client: KernelClient) {
+  const { data, status } = await client.platform.exposure.get();
+  expect(status).toBe(200);
+  return data!.admitted.filter((operation) => operation.startsWith('game_save.'));
 }
 
 const createSettings = () => ({ ...settings, generation: 0, expectedRevision: 0, value: settingsValue, key: uuid() });
@@ -104,9 +123,9 @@ test('the direct product gate, application client, account and separate scopes a
   const foreign = await person();
   await expect(writeApplicationData(home, foreign, initial)).rejects.toMatchObject({ status: 403 });
   await expect(readApplicationData(home, foreign, settings)).rejects.toMatchObject({ status: 403 });
-  await expect(readApplicationData(await device(id, 'app_data:read', 'other-app'), id, settings)).rejects.toMatchObject(
-    { status: 403 },
-  );
+  await expect(
+    readApplicationData(await credential(id, 'app_data:read', 'other-app'), id, settings),
+  ).rejects.toMatchObject({ status: 403 });
   const reader = await device(id, 'app_data:read');
   expect(await readApplicationData(reader, id, settings)).toEqual({
     ...settings,
@@ -137,23 +156,17 @@ test('the declared kind controls admission, and clear and export act on one appl
   expect(invalid.status).toBe(400);
   const extra = { ...settingsValue, token: 'private' };
   expect((await endpoint.put({ generation: 0, expectedRevision: 0, value: extra }, options)).status).toBe(400);
-  const record = await writeApplicationData(client, id, createSettings());
-  await pool.query(
-    `INSERT INTO application_data.namespace (route, account_id, app, change_no, record_count, used_bytes)
-     VALUES ($1,$2,'another',1,1,2)`,
-    [routeOf(id), id],
-  );
-  await pool.query(
-    `INSERT INTO application_data.record (route, account_id, app, kind, record_id, revision, value, bytes, change_no)
-     VALUES ($1,$2,'another','settings','default',1,'{}',2,1)`,
-    [routeOf(id), id],
-  );
+  const game = createSave();
+  const web = await website(id);
+  const record = await writeApplicationData(client, id, { ...createSettings(), key: game.key });
+  const receipt = await writeGameSave(web, id, game);
   expect((await readApplicationData(client, id, settings)).value).toEqual(record.value);
   const page = await exportApplicationData(client, id);
   expect(page.items).toEqual([record]);
   await clearApplicationData(client, id, { cursor: page.cursor, key: uuid() });
   const remaining = await pool.query('SELECT app,value FROM application_data.record WHERE account_id=$1', [id]);
-  expect(remaining.rows).toEqual([{ app: 'another', value: {} }]);
+  expect(remaining.rows).toEqual([{ app: 'game_saves', value: game.value }]);
+  expect(await readGameSave(web, id, game.gameKey)).toEqual({ ...receipt, value: game.value, writable: true });
 });
 
 test('pages advance numerically from single to double digits without skipping changes', async () => {
@@ -297,10 +310,9 @@ test('account tombstone removes all app namespaces and their records while prese
     other = await person();
   await writeApplicationData(await device(id), id, createSettings());
   await writeApplicationData(await device(other), other, createSettings());
-  await pool.query("INSERT INTO application_data.namespace(route,account_id,app) VALUES($1,$2,'separate')", [
-    routeOf(id),
-    id,
-  ]);
+  const game = createSave();
+  await writeGameSave(await website(id), id, game);
+  await writeGameSave(await website(other), other, game);
   await installIdentityGrants(pool, id, id, ['account:delete', 'account:read', 'account:update', 'account:manage']);
   const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
   const context = { pool, deadline: Date.now() + 10000 };
@@ -313,4 +325,132 @@ test('account tombstone removes all app namespaces and their records while prese
   expect((await pool.query('SELECT app FROM application_data.namespace WHERE account_id=$1', [id])).rows).toEqual([]);
   expect((await pool.query('SELECT value FROM application_data.record WHERE account_id=$1', [id])).rows).toEqual([]);
   expect((await readApplicationData(await device(other), other, settings)).value).toEqual(settingsValue);
+  expect((await readGameSave(await website(other), other, game.gameKey)).value).toEqual(game.value);
+});
+
+test('only the directly admitted website owner discovers or uses each game operation, including retries', async () => {
+  const id = await person(false);
+  const game = createSave();
+  const web = await website(id);
+  expect(await exposedSaves(web)).toEqual([]);
+  await expect(readGameSave(web, id, game.gameKey)).rejects.toMatchObject({ status: 403 });
+  await expect(writeGameSave(web, id, game)).rejects.toMatchObject({ status: 403 });
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, id, [grant]);
+
+  const other = await person();
+  await expect(readGameSave(web, other, game.gameKey)).rejects.toMatchObject({ status: 403 });
+  await expect(writeGameSave(web, other, game)).rejects.toMatchObject({ status: 403 });
+  const assignment = newId(routeOf(other)!);
+  await pool.query(
+    `INSERT INTO access.principal_assignment
+       (route,principal_id,creator_principal_id,request_id,assigned_actor_id,valid,issued_valid,transaction_id)
+     VALUES ($1,$2,$2,$3,$4,'(,)','(,)',$3)`,
+    [routeOf(other), other, assignment, id],
+  );
+  const delegated = await credential(id, gameScopes, WEBSITE_CLIENT_ID, `urn:rezics:request:${other}:${assignment}`);
+  const thirdParty = await credential(id, gameScopes, 'publisher');
+  const wrongScopes = await website(id, 'app_data:read app_data:write');
+  for (const denied of [delegated, thirdParty, wrongScopes, await device(id)]) {
+    expect(await exposedSaves(denied)).toEqual([]);
+    await expect(readGameSave(denied, id, game.gameKey)).rejects.toMatchObject({ status: 403 });
+    await expect(writeGameSave(denied, id, game)).rejects.toMatchObject({ status: 403 });
+  }
+  await expect(readApplicationData(wrongScopes, id, settings)).rejects.toMatchObject({ status: 403 });
+  const reader = await website(id, 'game_save:read');
+  const writer = await website(id, 'game_save:write');
+  expect(await exposedSaves(reader)).toEqual(['game_save.read']);
+  expect(await exposedSaves(writer)).toEqual(['game_save.write']);
+  expect(await readGameSave(reader, id, game.gameKey)).toEqual({
+    generation: 0,
+    revision: 0,
+    value: null,
+    writable: false,
+  });
+  await expect(writeGameSave(reader, id, game)).rejects.toMatchObject({ status: 403 });
+  await expect(readGameSave(writer, id, game.gameKey)).rejects.toMatchObject({ status: 403 });
+  expect(await writeGameSave(writer, id, game)).toEqual({ generation: 0, revision: 1 });
+  expect((await readGameSave(web, id, game.gameKey)).writable).toBe(true);
+  await pool.query('DELETE FROM access.resource_grant WHERE subject_id=$1 AND action=$2', [id, grant]);
+  expect(await exposedSaves(web)).toEqual([]);
+  await expect(writeGameSave(writer, id, game)).rejects.toMatchObject({ status: 403 });
+  await expect(readGameSave(web, id, game.gameKey)).rejects.toMatchObject({ status: 403 });
+});
+
+test('game PUT validates the raw body and key and accounts for padding across all slots', async () => {
+  const id = await person();
+  const web = await website(id);
+  const games = web.accounts({ accountId: id })['application-data']['game-saves'];
+  const gameKey = 'c592ab51-b5a0-8f31-8b3e-6d067330307b';
+  expect((await games({ gameKey: gameKey.toUpperCase() }).get()).status).toBe(400);
+  const target = games({ gameKey });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const base = { generation: 0, expectedRevision: 0 };
+  const full = { name: 'large', data: 'AAAA'.repeat(32768) };
+  const small = { name: 'small', data: 'AA==' };
+  for (const value of [
+    { slots: [] },
+    { slots: [small], accountId: id },
+    { slots: [{ ...small, manifest: 'rejected' }] },
+    { slots: [small, { ...small, data: 'AQ==' }] },
+    { slots: [{ ...small, data: 'AB==' }] },
+    { slots: [full, small] },
+  ]) {
+    const response = await target.put({ ...base, value }, options());
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(response.error)).not.toContain(small.data);
+  }
+  const body = { ...base, value: { slots: [full] } };
+  expect((await target.put(body, { headers: { 'idempotency-key': '"not-a-uuid"' } })).status).toBe(400);
+  expect((await target.put(body, options())).data).toEqual({ generation: 0, revision: 1 });
+  expect((await readGameSave(web, id, gameKey)).value).toEqual(body.value);
+  await pool.query("UPDATE application_data.namespace SET used_bytes=8388608 WHERE account_id=$1 AND app='game_saves'", [
+    id,
+  ]);
+  await expect(writeGameSave(web, id, createSave())).rejects.toMatchObject({ status: 413 });
+  expect((await writeApplicationData(await device(id), id, createSettings())).revision).toBe(1);
+});
+
+test('slots share a revision and replay never restores an erased save or affects another game', async () => {
+  const id = await person();
+  const web = await website(id);
+  const game = createSave();
+  const other = createSave();
+  const first = await writeGameSave(web, id, game);
+  expect(first).toEqual({ generation: 0, revision: 1 });
+  await expect(writeGameSave(web, id, { ...other, key: game.key })).rejects.toMatchObject({ status: 422 });
+  await expect(writeGameSave(web, id, { ...game, value: null })).rejects.toMatchObject({ status: 422 });
+  await expect(writeGameSave(web, id, { ...other, generation: 1 })).rejects.toMatchObject({ status: 409 });
+  await writeGameSave(web, id, other);
+  const writers = ['east', 'west'].map((name) => ({
+    ...game,
+    expectedRevision: first.revision,
+    key: uuid(),
+    value: { slots: [...game.value.slots, { name, data: 'c2F2ZQ==' }] },
+  }));
+  const results = await Promise.allSettled(writers.map((input) => writeGameSave(web, id, input)));
+  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+  const winner = writers[results.findIndex((result) => result.status === 'fulfilled')]!;
+  const current = await readGameSave(web, id, game.gameKey);
+  expect(current).toEqual({ generation: 0, revision: 2, value: winner.value, writable: true });
+  const deletion = { ...game, key: uuid(), expectedRevision: current.revision, value: null };
+  const deleted = await writeGameSave(web, id, deletion);
+  expect(deleted).toEqual({ generation: 0, revision: 3 });
+  expect(await writeGameSave(web, id, game)).toEqual(first);
+  await expect(writeGameSave(web, id, { ...game, key: uuid() })).rejects.toMatchObject({ status: 409 });
+  expect(await readGameSave(web, id, game.gameKey)).toEqual({ ...deleted, value: null, writable: true });
+  expect((await readGameSave(web, id, other.gameKey)).value).toEqual(other.value);
+  const receipts = await pool.query('SELECT response FROM core.receipt WHERE principal_id=$1', [id]);
+  expect(receipts.rows.length).toBeGreaterThan(0);
+  expect(JSON.stringify(receipts.rows)).not.toContain(game.gameKey);
+  expect(JSON.stringify(receipts.rows)).not.toContain(game.value.slots[0]!.data);
+  await pool.query(
+    `UPDATE application_data.record SET value='{"slots":[{"name":"auto","data":"Zh=="}]}'
+     WHERE account_id=$1 AND app='game_saves' AND record_id=$2`,
+    [id, other.gameKey],
+  );
+  await expect(readGameSave(web, id, other.gameKey)).rejects.toMatchObject({ status: 503 });
+  await expect(writeGameSave(web, id, { ...other, expectedRevision: 1, key: uuid() })).rejects.toMatchObject({
+    status: 503,
+  });
 });

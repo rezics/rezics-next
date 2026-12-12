@@ -5,10 +5,14 @@ import {
   createKernelClient,
   exportApplicationData,
   isApplicationDataValue,
+  isGameSaveValue,
   listApplicationData,
   readApplicationData,
+  readGameSave,
   SESSION_HEADER,
   writeApplicationData,
+  writeGameSave,
+  type GameSaveValue,
   type LauncherPreferences,
 } from '../src/index.ts';
 
@@ -135,4 +139,74 @@ test('an unavailable or misdirected read is never interpreted as an empty record
   await expect(writeApplicationData(client, account, { ...change, value: settings })).rejects.toMatchObject({
     status: 502,
   });
+});
+
+const gameKey = '245cfc82-c1d9-8f84-a720-b698a78d7c16';
+const gameValue: GameSaveValue = { slots: [{ name: 'A-1', data: 'AA==' }] };
+const gameChange = { gameKey, generation: 0, expectedRevision: 4, value: gameValue, key };
+
+test('website game requests address one game and repeat a reviewed write without echoing save data', async () => {
+  const review = { generation: 0, revision: 4, value: null, writable: true };
+  const receipt = { generation: 0, revision: 5 };
+  const { client, requests } = fixture((request) =>
+    Response.json(request.method === 'GET' ? review : receipt, { headers: { [SESSION_HEADER]: 'viewer' } }),
+  );
+  expect(await readGameSave(client, account, gameKey)).toEqual(review);
+  expect(await writeGameSave(client, account, gameChange)).toEqual(receipt);
+  expect(await writeGameSave(client, account, gameChange)).toEqual(receipt);
+  expect(requests.map(({ method }) => method)).toEqual(['GET', 'PUT', 'PUT']);
+  for (const request of requests) {
+    expect(request.url).toBe(`https://kernel.test/v1/accounts/${account}/application-data/game-saves/${gameKey}`);
+    expect(request.headers.get('authorization')).toBe('Bearer fixture');
+    expect(request.redirect).toBe('error');
+    if (request.method === 'PUT') {
+      expect(request.headers.get(SESSION_HEADER)).toBe('viewer');
+      expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+      expect(await request.json()).toEqual({ generation: 0, expectedRevision: 4, value: gameValue });
+    }
+  }
+});
+
+test('malformed game requests fail before transport, stale writes stay conflicts without automatic retry', async () => {
+  const { client, requests } = fixture(() => Response.json({ data: 'private' }, { status: 409 }));
+  const invalid = { slots: [{ name: 'auto', data: '/x==' }] };
+  expect(isGameSaveValue(invalid)).toBe(false);
+  for (const change of [
+    { gameKey: gameKey.toUpperCase() },
+    { expectedRevision: 2147483647 },
+    { generation: -1 },
+    { key: 'invalid' },
+    { value: invalid },
+  ]) {
+    await expect(writeGameSave(client, account, { ...gameChange, ...change })).rejects.toMatchObject({ status: 400 });
+  }
+  await expect(readGameSave(client, '../account', gameKey)).rejects.toMatchObject({ status: 400 });
+  await expect(readGameSave(client, account, '../game')).rejects.toMatchObject({ status: 400 });
+  expect(requests).toHaveLength(0);
+  const error = await writeGameSave(client, account, { ...gameChange, value: null }).catch((error) => error);
+  expect(error).toBeInstanceOf(ApplicationDataError);
+  expect(error.status).toBe(409);
+  expect(error.message).not.toContain('private');
+  expect(requests).toHaveLength(1);
+  expect(await requests[0]!.json()).toEqual({ generation: 0, expectedRevision: 4, value: null });
+});
+
+test('a bad game response never becomes a blank save or a successful receipt', async () => {
+  const receipt = { generation: 0, revision: 5 };
+  const read = { ...receipt, value: gameValue, writable: false };
+  for (const data of [
+    { ...read, revision: 0 },
+    { ...read, writable: 'no' },
+    { ...read, value: { slots: [] } },
+    { ...read, value: { slots: [{ name: 'auto', data: 'AA==' }, { name: 'auto', data: '' }] } },
+    { ...read, value: { ...gameValue, secret: 'private' } },
+    { ...read, accountId: account },
+  ]) {
+    const { client } = fixture(() => Response.json(data));
+    await expect(readGameSave(client, account, gameKey)).rejects.toMatchObject({ status: 502 });
+  }
+  for (const data of [{ ...receipt, generation: 1 }, { ...receipt, revision: 4 }, { ...receipt, value: gameValue }]) {
+    const { client } = fixture(() => Response.json(data));
+    await expect(writeGameSave(client, account, gameChange)).rejects.toMatchObject({ status: 502 });
+  }
 });

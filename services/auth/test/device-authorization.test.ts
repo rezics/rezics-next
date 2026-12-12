@@ -311,6 +311,8 @@ test('unnamed requests cannot obtain renewable or write scopes, and invalid labe
     { scope: 'app_data:write' },
     { device_name: 'PC' },
     { device_name: 'PC', scope: 'account:update' },
+    { device_name: 'PC', scope: 'game_save:read' },
+    { device_name: 'PC', scope: 'app_data:write game_save:write' },
     { device_name: 'PC', scope: 'app_data:read app_data:read' },
   ] as Record<string, string>[])
     await expectError(await form('/device_authorization', fields), 400, 'invalid_scope');

@@ -10,10 +10,19 @@ import {
   type ApplicationDataRecord,
   type ApplicationDataValues,
 } from './kernel/application-data/contract.ts';
+import {
+  isGameSaveKey,
+  isGameSaveValue,
+  type GameSaveReceipt,
+  type GameSaveRecord,
+  type GameSaveValue,
+} from './kernel/application-data/game-saves.ts';
 
 type Query = { cursor?: string; limit?: number };
 type PageOptions = Query & { signal?: AbortSignal };
 type RecordBody = { expectedRevision: number; generation: number; value: ApplicationDataRecord['value'] };
+type GameSaveBody = { expectedRevision: number; generation: number; value: GameSaveValue | null };
+type GameSaveParams = { accountId: string; gameKey: string };
 type Request<Body, Response, Params = { accountId: string }, Search = unknown> = {
   body: Body;
   params: Params;
@@ -36,12 +45,24 @@ type LauncherRoutes = {
   };
 };
 
-/** Prefer the generated Eden binding whenever it includes these mounted operations. */
-export type ApplicationDataRoutes<Mounted> = Mounted extends {
+type GameSaveRoutes = {
+  ':gameKey': {
+    get: Request<undefined, GameSaveRecord, GameSaveParams>;
+    put: Request<GameSaveBody, GameSaveReceipt, GameSaveParams>;
+  };
+};
+
+/** Prefer the generated Eden binding for each installed product. */
+type LauncherAccounts<Mounted> = Mounted extends {
   ':accountId': { 'application-data': { launcher: unknown } };
 }
   ? Mounted
   : Mounted & { ':accountId': { 'application-data': { launcher: LauncherRoutes } } };
+export type ApplicationDataRoutes<Mounted> = Mounted extends {
+  ':accountId': { 'application-data': { 'game-saves': unknown } };
+}
+  ? LauncherAccounts<Mounted>
+  : LauncherAccounts<Mounted> & { ':accountId': { 'application-data': { 'game-saves': GameSaveRoutes } } };
 
 export class ApplicationDataError extends Error {
   constructor(readonly status: number) {
@@ -52,9 +73,18 @@ export class ApplicationDataError extends Error {
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 
-function endpoint(client: KernelClient, accountId: string) {
+function accountData(client: KernelClient, accountId: string) {
   if (typeof accountId !== 'string' || !uuid.test(accountId)) throw new ApplicationDataError(400);
-  return client.accounts({ accountId })['application-data'].launcher;
+  return client.accounts({ accountId })['application-data'];
+}
+
+function endpoint(client: KernelClient, accountId: string) {
+  return accountData(client, accountId).launcher;
+}
+
+function gameEndpoint(client: KernelClient, accountId: string, gameKey: string) {
+  if (!isGameSaveKey(gameKey)) throw new ApplicationDataError(400);
+  return accountData(client, accountId)['game-saves']({ gameKey });
 }
 
 function transport(signal?: AbortSignal): RequestInit {
@@ -223,4 +253,47 @@ export async function clearApplicationData(
   const data = result(await endpoint(client, accountId).clear.post({ cursor }, commandOptions(key, signal)));
   if (!counter(data.generation) || data.generation === 0) throw new ApplicationDataError(502);
   return { generation: data.generation };
+}
+
+/** The trusted Website supplies the registry-derived key. A game never receives the account client. */
+export async function readGameSave(
+  client: KernelClient,
+  accountId: string,
+  gameKey: string,
+  signal?: AbortSignal,
+): Promise<GameSaveRecord> {
+  const data = result(await gameEndpoint(client, accountId, gameKey).get({ fetch: transport(signal) }));
+  const { generation, revision, value, writable } = data;
+  if (
+    Object.keys(data).length !== 4 ||
+    !counter(generation) ||
+    !counter(revision) ||
+    typeof writable !== 'boolean' ||
+    (value !== null && (revision === 0 || !isGameSaveValue(value)))
+  )
+    throw new ApplicationDataError(502);
+  return { generation, revision, value, writable };
+}
+
+/** A receipt confirms the reviewed write only. Retry an uncertain delivery with the same key and input. */
+export async function writeGameSave(
+  client: KernelClient,
+  accountId: string,
+  input: GameSaveBody & { gameKey: string; key: string },
+  signal?: AbortSignal,
+): Promise<GameSaveReceipt> {
+  const { gameKey, key, generation, expectedRevision } = input;
+  const value = structuredClone(input.value);
+  if (
+    !counter(generation) ||
+    !counter(expectedRevision) ||
+    expectedRevision === 2147483647 ||
+    (value !== null && !isGameSaveValue(value))
+  )
+    throw new ApplicationDataError(400);
+  const target = gameEndpoint(client, accountId, gameKey);
+  const data = result(await target.put({ generation, expectedRevision, value }, commandOptions(key, signal)));
+  if (Object.keys(data).length !== 2 || data.generation !== generation || data.revision !== expectedRevision + 1)
+    throw new ApplicationDataError(502);
+  return { generation, revision: data.revision };
 }

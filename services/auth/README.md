@@ -2675,6 +2675,11 @@ or lifecycle grant; populated journeys still require native receiving and prepar
 it and the `rezics-website` ID for every client, first party or not, and cookie,
 key and operator issuance refuse both.
 
+Website deployment includes the mounted `game_save:read` and `game_save:write` actions for
+[browser game saves](../kernel/src/application-data/README.md#browser-game-saves). They are independent
+of Launcher device scopes. Kernel requires the exact nondelegated Website credential and the player's
+direct account grant. Registration alone does not admit a player or authorize a game connection.
+
 ### Endpoints
 
 All paths are relative to the configured issuer. These protocol routes are the
