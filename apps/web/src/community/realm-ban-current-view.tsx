@@ -43,7 +43,9 @@ export function RealmBanIdentity({
       ) : (
         <bdi className="font-medium">{identity.label}</bdi>
       )}
-      {identity.handle ? <bdi className="text-sm text-muted-foreground">@{identity.handle}</bdi> : null}
+      {identity.handle && identity.label !== `@${identity.handle}` ? (
+        <bdi className="text-sm text-muted-foreground">@{identity.handle}</bdi>
+      ) : null}
       <ManagementReference>{accountId}</ManagementReference>
     </span>
   );
@@ -106,9 +108,6 @@ export function RealmBanEpisodeView({
 
 export function RealmBanNativeAdvice({ ban, realmId }: { ban: Readonly<RealmBanRow>; realmId: string }) {
   return realmBanEpisodeForUnban(ban, realmId) ? (
-    <div className="space-y-2 border-s-2 ps-3 text-sm text-muted-foreground">
-      <p>{m.realm_bans_native_advice()}</p>
-      <p>{m.realm_bans_unban_confirm()}</p>
-    </div>
+    <p className="text-sm text-muted-foreground">{m.realm_bans_native_advice()}</p>
   ) : null;
 }

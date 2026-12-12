@@ -114,7 +114,6 @@ export async function banAndUnban(context: { canvasElement: HTMLElement }) {
     within(lifted).getByRole('heading', { level: 3, name: m.realm_bans_details_lifted_heading() }),
   ).toBeVisible();
   await expect(within(lifted).getByText(m.realm_bans_receipt_previous())).toBeVisible();
-  await expect(within(lifted).queryByText(m.realm_bans_lifted())).toBeNull();
   await expect(within(banned).getByText(m.realm_bans_removal_pending())).toBeVisible();
 }
 

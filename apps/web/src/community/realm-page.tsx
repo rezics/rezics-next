@@ -110,6 +110,29 @@ function NextReadingMeeting({
   );
 }
 
+function RealmAboutPreview({ realm, navigation }: { realm: RealmHome; navigation: RealmPageNavigation }) {
+  if (realm.presentation?.state === 'hidden') return null;
+  const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
+  const introduction = (community ? community.description : realm.summary)?.trim();
+  const hasRules = community?.rules.state === 'available';
+  if (!introduction && !hasRules) return null;
+  return (
+    <div className="space-y-2 px-2 py-2">
+      <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
+      {introduction ? (
+        <p dir="auto" className="line-clamp-3 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+          {introduction}
+        </p>
+      ) : null}
+      {hasRules ? (
+        <RealmPageLink navigation={navigation} to="about" rules className="inline-flex min-h-9 items-center text-sm">
+          {m.board_community_rules()}
+        </RealmPageLink>
+      ) : null}
+    </div>
+  );
+}
+
 function RealmReadingPreview({
   application,
   realm,
@@ -893,10 +916,7 @@ function RealmHome({
               {hasCatalogue ? (
                 <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
               ) : null}
-              <div className="space-y-3 px-2 py-2">
-                <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
-                <RealmHomeDetails realm={page.realm} summary />
-              </div>
+              <RealmAboutPreview realm={page.realm} navigation={navigation} />
             </FeedInformationSidebar>
           </CommunityFeedLayout>
         ) : null}
@@ -905,7 +925,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+            <RealmHomeDetails realm={page.realm} about />
             {readingSchedule !== undefined ? (
               <ReadingScheduleView
                 schedule={readingSchedule}

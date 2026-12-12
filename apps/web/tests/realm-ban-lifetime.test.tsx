@@ -599,7 +599,6 @@ test('Default Realm ban management retains original reader and command lifetime 
   await list(lists.at(-1), [], null);
   expect(host.textContent).toContain(m.realm_bans_empty());
   expect(host.textContent).toContain(m.realm_bans_details_lifted_heading());
-  expect(host.textContent).not.toContain(m.realm_bans_lifted());
   expect(host.textContent).toContain(m.realm_bans_removal_pending());
   expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
 

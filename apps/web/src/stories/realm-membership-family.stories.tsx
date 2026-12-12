@@ -35,7 +35,7 @@ function MembershipFamily() {
           onCheck={firstCheck}
           onRetry={retryLeave}
         />
-        <section aria-label={m.realm_follow_label()} className="p-4">
+        <div className="p-4">
           <FollowControl
             targetId="supplied-independent-space"
             initial={{ state: 'ready', following: true }}
@@ -44,7 +44,7 @@ function MembershipFamily() {
             canRemove
             write={followWrite}
           />
-        </section>
+        </div>
       </div>
       <div data-testid="second-instance" className="min-w-0 space-y-4">
         <RealmParticipationView

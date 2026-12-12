@@ -222,7 +222,7 @@ test('a confirmed zero member count remains visible and About supplies both imag
         about={<a href={`${appearancePath}?view=about`}>{m.realm_view_about()}</a>}
         participation={<button>{m.realm_join()}</button>}
       />
-      <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+      <RealmHomeDetails realm={page.realm} about />
       <RealmImageSources realm={page.realm} />
     </>,
   );

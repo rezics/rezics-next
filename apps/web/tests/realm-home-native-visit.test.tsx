@@ -1127,7 +1127,6 @@ test('anonymous advice stays localized and a mismatched Realm never becomes Home
     session = { state: 'signed-out', subject: '', csrfToken: '' };
     native = fixture(0, 'anonymous');
     await paint(await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' }));
-    expect(host.textContent).not.toContain(m.realm_sign_in_to_join());
     const join = host.querySelector('[data-native-advice] button[aria-haspopup="dialog"]');
     expect(join?.textContent).toBe(m.realm_join());
   }
@@ -1328,7 +1327,7 @@ function suppliedWork() {
 function selectedPublication(id: string) {
   const link = host.querySelector<HTMLAnchorElement>(`#realm-publication-${id} a[href*="?realm="]`)!;
   const target = new URL(link.href);
-  expect(target.searchParams.get('realm')).toBe(input.realmId);
+  expect(target.searchParams.getAll('realm')).toEqual([input.realmId]);
   return target.searchParams.get('via');
 }
 

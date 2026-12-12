@@ -22,7 +22,7 @@ export function MyRealmsLeaveReview({
   };
   const review = controller.review;
   if (!review) return null;
-  const showStanding = review.phase === 'pending' || review.phase === 'submitting';
+  const showStanding = review.phase === 'pending';
 
   const status =
     review.phase === 'uncertain'
@@ -33,9 +33,11 @@ export function MyRealmsLeaveReview({
           : m.realm_leave_refused()
         : review.phase === 'blocked'
           ? m.my_realms_leave_blocked()
-          : review.phase === 'pending' || review.phase === 'submitting'
+          : review.phase === 'pending'
             ? m.realm_membership_checking()
-            : m.my_realms_leave_review();
+            : review.phase === 'submitting'
+              ? m.realm_leave_recovery_label()
+              : null;
 
   const standing =
     review.standing === 'member'
@@ -65,9 +67,13 @@ export function MyRealmsLeaveReview({
         {m.my_realms_leave_review()}
       </h3>
       <p id={promptId} className="max-w-prose leading-relaxed">
-        {m.my_realms_leave_confirm({ realm: review.row.name })}
+        {review.phase === 'review' ? (
+          m.my_realms_leave_confirm({ realm: review.row.name })
+        ) : (
+          <bdi>{review.row.name}</bdi>
+        )}
       </p>
-      <p role="status">{status}</p>
+      {status ? <p role="status">{status}</p> : null}
       {showStanding ? (
         <p id={standingId} className="text-sm text-muted-foreground">
           {m.my_realms_standing_label()}: {standing}
