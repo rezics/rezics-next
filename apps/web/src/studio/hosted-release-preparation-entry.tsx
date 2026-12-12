@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import type { RouterHistory } from '@tanstack/react-router';
+import { replaceStudioStage } from '../shell/reading-history';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOutlineWindowNative, type HostedOwnedBook } from './hosted-contract';
@@ -59,7 +60,8 @@ export function HostedReleasePreparationEntry(props: Props) {
       setMounted(null);
       return;
     }
-    let address = history.location.href;
+    const admittedAddress = history.location.href;
+    let address = admittedAddress;
     const entryKey = history.location.state.__TSR_key;
     const atAddress = () => history.location.href === address && history.location.state.__TSR_key === entryKey;
     const visit = new HostedReleasePreparationVisit({
@@ -78,18 +80,19 @@ export function HostedReleasePreparationEntry(props: Props) {
         }
         const url = new URL(address, window.location.origin);
         if (url.searchParams.get('stageId') === next) return;
-        if (next) url.searchParams.set('stageId', next);
-        else url.searchParams.delete('stageId');
         binding.writtenStage = next;
-        address = url.pathname + url.search + url.hash;
-        window.history.replaceState(window.history.state, '', url);
+        address = replaceStudioStage(window, next);
       },
     });
     const binding: Mounted = { admission, visit };
     const unsubscribe = history.subscribe(() => {
-      if (!atAddress()) {
-        delete binding.writtenStage;
-        visit.dispose();
+      if (atAddress()) return;
+      delete binding.writtenStage;
+      visit.dispose();
+      // A same-key replacement can restore the route's original search. The
+      // route did not observe our local write, so force a fresh admission then.
+      if (history.location.state.__TSR_key === entryKey && history.location.href === admittedAddress) {
+        setRoute({ stageId, admission: { ...admission } });
       }
     });
     setMounted(binding);

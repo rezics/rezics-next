@@ -125,6 +125,8 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
   const previous = { href: window.location.href, state: window.history.state };
   window.history.replaceState(null, '', book);
   const history = createReadingHistory(window);
+  const entry = history.location.state.__TSR_key;
+  const depth = window.history.length;
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -158,7 +160,12 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
     const first = calls[0]!;
     const located = `${book}&stageId=${first.input.stageId}`;
     expect(history.location.href).toBe(located);
-    expect(actions).toEqual(['REPLACE']);
+    expect(history.location.state.__TSR_key).toBe(entry);
+    expect(window.history.length).toBe(depth);
+    expect(window.location.search).toBe(new URL(located, window.location.origin).search);
+    // A later parent render can observe the written stage before Start settles.
+    await act(async () => render());
+    expect(actions).toEqual([]);
     expect(calls).toHaveLength(1);
     expect(first.input).toMatchObject({
       kind: 'start',
@@ -177,8 +184,13 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
     expect(calls).toHaveLength(2);
     expect(calls[1]!.input).toEqual(first.input);
     expect(calls[1]!.csrf).toBe(first.csrf);
-    expect(actions).toEqual(['REPLACE']);
+    expect(actions).toEqual([]);
     button(releaseCopy.en.resume);
+
+    await act(async () => window.history.replaceState(window.history.state, '', book));
+    expect(actions).toEqual(['REPLACE']);
+    expect(calls).toHaveLength(2);
+    button(releaseCopy.en.confirm);
 
     const other = id(80);
     await act(async () => window.history.replaceState(window.history.state, '', `${book}&stageId=${other}`));
