@@ -127,9 +127,14 @@ test('removing a sheet drops only its events and incoming portals and retains un
   expect(removeSheet(reordered, reordered.sheets[0]!).sheets[0]?.key).toBe('hall');
 });
 
+function progressTarget(sheet: AtlasSheet, marker: string) {
+  return atlasTarget(sheet.key, marker, sheet.bindings.find((binding) => binding.marker === marker));
+}
+
 test('replacing an exact map rekeys inbound references without binding old marker progress to a reused key', () => {
   const { definition } = journey();
   const original = definition.sheets[1]!;
+  const oldTarget = progressTarget(original, 'exit');
   expect(replaceSource(definition, original, source, 'unused')).toBe(definition);
   const replaced = replaceSource(definition, original, other, 'station2');
   expect(replaced.sheets[1]).toEqual({ ...original, key: 'station2', source: other, bindings: [] });
@@ -144,7 +149,7 @@ test('replacing an exact map rekeys inbound references without binding old marke
     chapter: 4,
     choice: 'ride',
   });
-  expect(atlasTarget('station2', 'exit')).not.toBe(atlasTarget('hall', 'exit'));
+  expect(progressTarget(replaced.sheets[1]!, 'exit')).not.toBe(oldTarget);
   expect(isAtlasDefinition(replaced)).toBe(true);
 });
 
@@ -155,9 +160,11 @@ test('repeated locations can share one target and clearing a marker restores ind
   const door = port.bindings[0]!;
   const exit = hall.bindings[0]!;
   expect(availableTargets(sheets, door)).toEqual(['station']);
-  expect(atlasTarget(port.key, door.marker, door)).toBe(atlasTarget(hall.key, exit.marker, exit));
-  expect(updateBinding(hall, { marker: exit.marker }).bindings).toEqual([]);
-  expect(atlasTarget(hall.key, exit.marker)).not.toBe(atlasTarget(port.key, door.marker, door));
+  const shared = progressTarget(port, door.marker);
+  expect(progressTarget(hall, exit.marker)).toBe(shared);
+  const cleared = updateBinding(hall, { marker: exit.marker });
+  expect(cleared.bindings).toEqual([]);
+  expect(progressTarget(cleared, exit.marker)).not.toBe(shared);
 });
 
 test('branch renames follow exact links throughout the draft and reject canonically equivalent names', () => {

@@ -140,13 +140,13 @@ test('an event focuses its marker and date, a breadcrumb restores filters and pa
   start.query = 'Stairs';
   start.hide = true;
   start.position.current = { zoom: 4, center: { x: 0.3, y: 0.6 }, selected: 'stairs' };
+  const beforeJump = structuredClone(start);
   const event = atlasIndex(atlas, start, closed).events[0]!;
   const next = eventVisit(start, event);
   expect(next).toMatchObject({ sheet: 'platform', selection: 'lift', at: -5, query: '', hide: false, layers: null });
   expect(next.position.current).toBeNull();
   const trail = follow([start], next);
-  expect(ascend(trail, 'station')).toEqual([start]);
-  expect(ascend(trail, 'station')[0]!.position.current?.zoom).toBe(4);
+  expect(ascend(trail, 'station')).toEqual([beforeJump]);
   let loop = trail;
   for (let i = 0; i < 90; i++) {
     const page = loop.at(-1)!;

@@ -42,5 +42,6 @@ test('a sheet resolves its own map and never copies an adjacent reference or a c
   const source = { postId, revisionId };
   expect(mapBlocks(doc, source).map((row) => row.source.occurrenceId)).toEqual(['first', 'second']);
   expect(mapBlocks(doc, source, 'second')).toEqual([{ source: { ...source, occurrenceId: 'second' }, map: payload }]);
-  expect(mapBlocks(doc, source, 'hidden')).toEqual([]);
+  expect(mapBlocks(doc, source, 'spoiler')).toEqual([]);
+  expect(mapBlocks(doc, source, 'missing')).toEqual([]);
 });
