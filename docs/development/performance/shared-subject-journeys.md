@@ -12,6 +12,10 @@ This record links the [acceptance cases](../../goals/performance.capabilities.md
 Engineering trials below use synthetic readers. The mix is provisional. No live delivery deadline is
 assumed for forum posts.
 
+Use the [measured work and replacement budgets](unified-capacity.md) to screen designs before
+increasing load. The [Character and adoption observations](character-journeys.md) and
+[production Web visits](web-visits.md) cover separate owners and workloads.
+
 ## What to measure
 
 | Case | Observable result | Owner and failure to reject |
