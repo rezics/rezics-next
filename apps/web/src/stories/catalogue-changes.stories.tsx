@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { SubjectChanges, SubjectChangesPage } from '../features/catalogue/subject-changes-page';
+import type { ChangeSummary } from '../features/catalogue/subject-changes';
 import { catalogueChangesFixture, type ChangesScenario } from '../kernel/fake/catalogue-changes';
 import { pagePaths, PatternStory } from './page';
 import { AppShell } from '../shell/shell';
@@ -10,6 +11,31 @@ import { m } from '../paraglide/messages.js';
 import { pageText } from '../features/pages/shared';
 import { sourceDefinitions } from '../kernel/fake/catalogue-sources';
 import { languageName } from '../subject/language';
+import { subjectHref } from '../subject/subject-href';
+
+const explanations: Partial<Record<number, ChangeSummary>> = {
+  2: {
+    kind: 'terms',
+    fields: [
+      { field: 'labels', languages: ['fr'] },
+      { field: 'descriptions', languages: ['en'] },
+    ],
+  },
+  4: {
+    kind: 'decision',
+    decision: 'accept',
+    head: 1,
+    candidate: '00000000-0000-8000-8000-000000000004',
+    property: 'schema:datePublished',
+    context: '00000000-0000-8000-8000-000000000007',
+    reading: { decision: { head: 2, verdict: 'reject', revision: 6 }, selected: false, rank: null },
+  },
+  5: {
+    kind: 'candidate',
+    candidate: '00000000-0000-8000-8000-000000000005',
+    property: 'schema:datePublished',
+  },
+};
 
 /** Isolated presentation samples use the delivered terms field/language structure, without native proof. */
 function ChangesStory({
@@ -36,24 +62,10 @@ function ChangesStory({
               detail: {
                 id: input.id,
                 revision: input.revision,
-                ...(input.revision === 5 && !limited
+                ...(!limited && (input.revision === 4 || input.revision === 5)
                   ? { propertyLabel: pageText(sourceDefinitions.properties['schema:datePublished']?.labels, locale) }
                   : {}),
-                summary: limited || (input.revision !== 5 && input.revision !== 2)
-                  ? { kind: 'limited' }
-                  : input.revision === 2
-                    ? {
-                        kind: 'terms',
-                        fields: [
-                          { field: 'labels', languages: ['fr'] },
-                          { field: 'descriptions', languages: ['en'] },
-                        ],
-                      }
-                    : {
-                        kind: 'candidate',
-                        candidate: '00000000-0000-8000-8000-000000000005',
-                        property: 'schema:datePublished',
-                      },
+                summary: limited ? { kind: 'limited' } : (explanations[input.revision] ?? { kind: 'limited' }),
               },
             },
       ),
@@ -204,6 +216,7 @@ export const ContinueAndExplain: Story = {
       contained(page);
       for (const target of [
         ...revisions.getAllByRole('button'),
+        ...revisions.queryAllByRole('link'),
         canvas.getByRole('link', { name: m.changes_current() }),
       ]) {
         contained(target);
@@ -252,6 +265,7 @@ export const ContinueAndExplain: Story = {
       languageName('en', getLocale())!,
     );
     expect(detail.getByText(m.changes_current_notice())).toBeTruthy();
+    expect(detail.getByText(m.rwdecisionpath_current())).toBeVisible();
     const current = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href');
     expect(current).toContain('/subjects/');
     const permalink = revisions.getByRole('link', { name: m.rwhistref_link({ revision: '2' }) });
@@ -309,6 +323,29 @@ export const Proposal: Story = {
     expect(await canvas.findByText(m.changes_proposal_detail())).toBeTruthy();
   },
 };
+export const ContextDecision: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await select(canvasElement, 4);
+    await expect(await canvas.findByText(m.changes_accepted_detail())).toBeVisible();
+    const current = within(canvas.getByRole('region', { name: m.changes_current() }));
+    await expect(current.getByText(m.candidate_rejected_state())).toBeVisible();
+    await expect(current.getByText(m.value_not_selected())).toBeVisible();
+    const overview = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')!;
+    const detail = within(canvas.getByRole('region', { name: m.changes_revision({ revision: '4' }) }));
+    const sources = detail.getByRole('link', { name: m.subject_sources() });
+    const discussion = detail.getByRole('link', { name: m.subject_discussion() });
+    await expect(sources).toHaveAttribute('href', encodeURI(`${overview}/sources`));
+    await expect(discussion).toHaveAttribute('href', encodeURI(`${overview}/discussion`));
+    await expect(sources).toHaveAccessibleDescription(m.rwdecisionpath_context());
+    await expect(discussion).toHaveAccessibleDescription(m.rwdecisionpath_context());
+    sources.focus();
+    await userEvent.tab();
+    await expect(discussion).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) }));
+    await expect(await canvas.findByText(m.changes_proposal_detail())).toBeVisible();
+    await expect(canvas.queryByText(m.rwdecisionpath_context())).toBeNull();
+  },
+};
 export const LimitedSafeDetail: Story = {
   args: { limited: true },
   play: async ({ canvasElement }) => {
@@ -360,6 +397,7 @@ export const CurrentReading: Story = {
   render: () => {
     const locale = getLocale();
     const { id, read } = catalogueChangesFixture();
+    const title = pageText(read.subject.labels, locale);
     return (
       <PatternStory path="/" visitor="Signed Out">
         <AppShell>
@@ -368,9 +406,9 @@ export const CurrentReading: Story = {
             state={{
               page: {
                 id,
-                title: pageText(read.subject.labels, locale),
+                title,
                 typeLabel: pageText(sourceDefinitions.types[read.subject.type]?.labels, locale),
-                href: `/${locale}/subjects/${id}`,
+                href: subjectHref({ id, label: title.text }, locale).href,
                 revisions: [{ revision: 5, kind: 'propose' }],
                 next: null,
               },
@@ -433,6 +471,8 @@ export const LimitedEvidence: Story = {
     await expect(await canvas.findByText(m.changes_limited())).toBeVisible();
     await expect(canvas.getByText(m.changes_current_notice())).toBeVisible();
     expect(canvas.queryByRole('region', { name: m.changes_current() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.subject_sources() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.subject_discussion() })).toBeNull();
     expect(canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')).toContain('/subjects/');
   },
 };
@@ -512,7 +552,9 @@ function assertHistoryGeometry(page: HTMLElement) {
   for (const target of [...page.querySelectorAll<HTMLElement>('button, a')].filter(
     (node) =>
       (node.tagName === 'BUTTON' && !node.closest('[data-slot="subject-frame"]')) ||
-      node.textContent === m.changes_current(),
+      node.textContent === m.changes_current() ||
+      node.textContent === m.subject_sources() ||
+      node.textContent === m.subject_discussion(),
   )) {
     contained(target);
     const bounds = target.getBoundingClientRect();
@@ -601,11 +643,12 @@ export const LongRevisionCurrentAndFields: Story = {
     const locale = getLocale();
     const fixture = catalogueChangesFixture();
     const revision = 2147483647;
+    const label = `星の旅 — رحلة طويلة ${'Complete supplied title '.repeat(12)}`;
     const page = {
       id: fixture.id,
-      title: { text: `星の旅 — رحلة طويلة ${'Complete supplied title '.repeat(12)}`, lang: 'en' },
+      title: { text: label, lang: 'en' },
       typeLabel: pageText(sourceDefinitions.types[fixture.read.subject.type]?.labels, locale),
-      href: `/${locale}/subjects/${fixture.id}`,
+      href: subjectHref({ id: fixture.id, label }, locale).href,
       revisions: [{ revision, kind: 'terms' }],
       next: null,
     };

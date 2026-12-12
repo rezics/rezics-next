@@ -12107,6 +12107,8 @@
   "rwclaimvisit_reference_help": "If you need help, give the request reference and submission date. Keep the receipt link private.",
   "rwcriteria_active_questions": "Active questions",
   "rwcriteria_back_to_definition": "Back to definition",
+  "rwdecisionpath_context": "This revision concerns one Context. These links open the current global sources and the wider discussion of this entry.",
+  "rwdecisionpath_current": "The entry’s sources and discussion may have changed since this revision. See what’s available now.",
   "rwdraftfind_clear": "Clear draft search",
   "rwdraftfind_label": "Title or destination",
   "rwdraftfind_no_match": "No drafts on this page match. Try another title or destination.",

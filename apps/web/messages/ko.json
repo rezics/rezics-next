@@ -12107,6 +12107,8 @@
   "rwclaimvisit_reference_help": "도움이 필요하면 신청 참조 번호와 제출 날짜를 알려 주세요. 접수증 링크는 공유하지 마세요.",
   "rwcriteria_active_questions": "활성 질문",
   "rwcriteria_back_to_definition": "정의로 돌아가기",
+  "rwdecisionpath_context": "이 버전은 특정 Context에 관한 기록입니다. 아래 링크에서 현재 전역 출처와 항목 전체에 대한 토론을 확인할 수 있습니다.",
+  "rwdecisionpath_current": "이 버전이 기록된 후 항목의 출처와 토론이 달라졌을 수 있습니다. 현재 내용을 확인하세요.",
   "rwdraftfind_clear": "초안 검색어 지우기",
   "rwdraftfind_label": "제목 또는 게시 위치",
   "rwdraftfind_no_match": "이 페이지에 일치하는 초안이 없습니다. 다른 제목이나 게시 위치를 입력해 보세요.",
