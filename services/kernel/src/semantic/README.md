@@ -2634,6 +2634,12 @@ The global Context is inserted once by migration; native Context reads and disco
   continuations to the translator midpoint at every scale. Both 25-credit windows compare canonical
   ids, order, current statement ids, roles and parts.
 
+For each exact Subject and revision point the home test applies to the requested route. The stored
+route must equal that value. Keeping the additional range off the indexed column lets PostgreSQL
+use the full point key even when many unrelated holders share a route. A wrong home must return no
+identity or label. The representative-edition lookup still seeks by holder, Context, property and
+filter in display order.
+
 Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
 bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
 or a cached answer across polls. A pending move still requires a new page read and current issuer and audience
