@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
+import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
@@ -190,11 +190,14 @@ export const Main: Story = {
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
-    await toggleSubjectDisclosure(toggle, true);
-    await expect(content.getByText(m.disclosure_show_less())).toBeVisible();
+    await userEvent.click(more);
+    const collapse = await content.findByRole('button', { name: m.disclosure_show_less() });
+    await expect(collapse).toBeVisible();
+    await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
-    await toggleSubjectDisclosure(toggle, false);
+    await userEvent.click(collapse);
+    await expect(toggle).toHaveFocus();
     await expect(more).toBeVisible();
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();

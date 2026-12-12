@@ -202,19 +202,15 @@ export function SubjectCommunityInteractions({
         reply={{ href: threadCommentsHref(href), public: true }}
         layout="engagement"
       >
+        {review && (
+          <div className="contents" data-slot="subject-review-overflow">
+            {overflow}
+          </div>
+        )}
         <ThreadCardSave threadId={thread.id} title={title} href={href} origin={lifetime} reader={actionReader} />
       </FeedActionBar>
       {review ? null : watch}
     </div>
   );
-  return children(
-    actions,
-    review ? (
-      <div className="contents" data-slot="subject-review-overflow">
-        {overflow}
-      </div>
-    ) : (
-      overflow
-    ),
-  );
+  return children(actions, review ? null : overflow);
 }

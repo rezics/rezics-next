@@ -17,6 +17,7 @@ type Props = {
   origin: { key: string; isCurrent(): boolean };
   reader: string | null;
   watch?: boolean;
+  menuBeforeSave?: boolean;
   questionReply?: 'available' | 'sign_in_required' | null | undefined;
 };
 
@@ -28,6 +29,7 @@ export function DiscussionRowActions({
   origin,
   reader,
   watch = true,
+  menuBeforeSave = false,
   questionReply,
 }: Props) {
   const client = useContext(QueryClientContext);
@@ -81,7 +83,7 @@ export function DiscussionRowActions({
       onAuxClickCapture={guardLink}
       onContextMenuCapture={guardLink}
     >
-      <ThreadCardSave {...card} />
+      {!menuBeforeSave && <ThreadCardSave {...card} />}
       <ThreadCardMenu
         {...card}
         shareHref={shareHref}
@@ -90,6 +92,7 @@ export function DiscussionRowActions({
         {...(thread.revisionId ? { revisionId: thread.revisionId } : {})}
         {...(verification ? { verification } : {})}
       />
+      {menuBeforeSave && <ThreadCardSave {...card} />}
     </div>
   );
 }

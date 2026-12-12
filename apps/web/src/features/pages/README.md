@@ -252,6 +252,10 @@ identity, order, continuation and disclosure. Web requires its Subject/place/kin
 pages. A missing or mismatched context withholds the dependent region. Realm membership remains with Accounts,
 identity/context with Semantic, and disclosure/action authority with Content.
 
+Review previews use up to six lines. Collapse blank lines between paragraphs and preserve the full
+document when expanded. Show more opens the review. An up chevron at the start of the expanded
+action row collapses it and returns focus to Show more. Place the More menu immediately before Save.
+
 The installed `GET /v1/subjects/:id/threads` operation remains public `subject:read`.
 `SubjectThreadsResponseSchema` and `listSubjectThreads` add required current `context` and `reactionsAsOf`, while the
 installed generated declaration still exposes ordinary ThreadView rows. The retained producer also projects

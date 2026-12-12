@@ -204,6 +204,7 @@ function DiscussionRow({
       origin={rowActions.origin}
       verification={thread.postRevisionId && thread.actions?.overflow ? rowActions.verification : undefined}
       watch={!thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required'}
+      menuBeforeSave={kind === 'review'}
       questionReply={kind === 'question' && thread.postRevisionId ? thread.actions?.reply : undefined}
     />
   ) : null;
