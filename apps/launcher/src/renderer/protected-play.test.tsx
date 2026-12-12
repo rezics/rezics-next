@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import type { ProtectedGamePreview } from '../shared/protected-game';
 import { withDesktop } from './desktop-test';
 
 test('one protected run starts offline, discloses LAN, and consumes the review on cancellation and refusal', () =>
@@ -7,13 +8,13 @@ test('one protected run starts offline, discloses LAN, and consumes the review o
     const { ProtectedPlay } = await import('./protected-play');
     let count = 0;
     const api = {
-      reviewProtectedGame: mock(async () => ({
+      reviewProtectedGame: mock(async (_id: string, _requestId: string) => ({
         ticket: 'review-' + ++count,
         directory: 'Orbit',
         executable: 'play.exe',
         platform: 'win32' as const,
       })),
-      discardProtectedGame: mock(async (_ticket: string) => {}),
+      discardProtectedGame: mock(async (_requestId: string) => {}),
       launchProtectedGame: mock(async (_ticket: string, _network: boolean) => {
         throw new Error('Enable Windows Sandbox first.');
       }),
@@ -27,15 +28,39 @@ test('one protected run starts offline, discloses LAN, and consumes the review o
     expect(text()).toContain('C:\\Saves');
     await act(async () => network().click());
     await click('Cancel');
-    expect(api.discardProtectedGame).toHaveBeenCalledWith('review-1');
+    const firstRequest = api.reviewProtectedGame.mock.calls[0]![1];
+    expect(api.discardProtectedGame).toHaveBeenCalledWith(firstRequest);
     expect(api.launchProtectedGame).not.toHaveBeenCalled();
     await click('Protected play');
     expect(network().getAttribute('aria-checked')).toBe('false');
+    expect(api.reviewProtectedGame.mock.calls[1]![1]).not.toBe(firstRequest);
     await click('Review full paths');
     expect(api.launchProtectedGame).toHaveBeenCalledWith('review-2', false);
     expect(text()).toContain('Enable Windows Sandbox first.');
     expect(button('Review full paths')).toBeUndefined();
     expect(button('Play')).toBeUndefined();
+  }));
+
+test('Cancel discards the pending request before any ticket arrives', () =>
+  withDesktop(async ({ root, text, click, button }) => {
+    const { ProtectedPlay } = await import('./protected-play');
+    const pending = Promise.withResolvers<ProtectedGamePreview>();
+    const api = {
+      reviewProtectedGame: mock((_id: string, _requestId: string) => pending.promise),
+      discardProtectedGame: mock(async (_requestId: string) => {}),
+      launchProtectedGame: mock(async () => true),
+    };
+    await act(async () => root.render(<ProtectedPlay api={api} instanceId="game-orbit" disabled={false} />));
+    await click('Protected play');
+    expect(text()).toContain('Checking the game and its saves');
+    const requestId = api.reviewProtectedGame.mock.calls[0]![1];
+    await click('Cancel');
+    expect(api.discardProtectedGame).toHaveBeenCalledWith(requestId);
+    await act(async () =>
+      pending.resolve({ ticket: 'late', platform: 'linux', directory: 'Orbit', executable: 'play' }),
+    );
+    expect(button('Review full paths')).toBeUndefined();
+    expect(api.launchProtectedGame).not.toHaveBeenCalled();
   }));
 
 test('active protected play keeps manual Windows directions and a visible Linux failure', () =>

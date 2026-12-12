@@ -27,7 +27,10 @@ export function windowsAttributes(signal: AbortSignal, unsafe: string, rejectHid
   );
   const lines = createInterface({ input: child.stdout });
   const replies = lines[Symbol.asyncIterator]();
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     lines.close();
     child.stdin.destroy();
     child.kill();

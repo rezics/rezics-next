@@ -175,7 +175,7 @@ export type Launcher = LauncherApi & {
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
   changeOverlayExtension(id: string, revision: string, enabled: boolean | null): Promise<void>;
-  reviewProtectedGame(id: string): Promise<ProtectedGameReview>;
+  reviewProtectedGame(id: string, signal?: AbortSignal): Promise<ProtectedGameReview>;
   launchProtectedGame(id: string, revision: string, network: boolean): Promise<Session>;
   gameWorkState(): 'idle' | 'playing' | 'finishing';
   waitForGameWork(): Promise<void>;
@@ -611,11 +611,12 @@ export function createLauncher(options: LauncherOptions): Launcher {
     return work;
   }
 
-  function withLaunchLocks<T>(id: string, work: (instance: StoredInstance) => Promise<T>) {
-    return locks.run('session', () => {
+  function withLaunchLocks<T>(id: string, work: (instance: StoredInstance) => Promise<T>, signal?: AbortSignal) {
+    const locked = (key: string, run: () => Promise<T>) => locks.run(key, run, signal);
+    return locked('session', () => {
       if (preparation.active(id)) throw new Error(preparationInProgress);
-      return locks.run(instanceLock(id), () =>
-        locks.run('save-folders', async () => {
+      return locked(instanceLock(id), () =>
+        locked('save-folders', async () => {
           if (session) throw new Error('Close the current game before starting another.');
           return work(await diagnosticInstance(id));
         }),
@@ -1682,8 +1683,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return current;
       });
     },
-    reviewProtectedGame(id) {
-      return withLaunchLocks(id, (instance) => reviewProtectedGame(root, instances, instance));
+    reviewProtectedGame(id, signal) {
+      return withLaunchLocks(id, (instance) => reviewProtectedGame(root, instances, instance, signal), signal);
     },
     launchProtectedGame(id, revision, network) {
       if (typeof network !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {

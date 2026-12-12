@@ -6,8 +6,8 @@ export type ProtectedGamePreview = {
 };
 
 export interface ProtectedGameDesktopApi {
-  reviewProtectedGame(id: string): Promise<ProtectedGamePreview>;
-  discardProtectedGame(ticket: string): Promise<void>;
+  reviewProtectedGame(id: string, requestId: string): Promise<ProtectedGamePreview>;
+  discardProtectedGame(requestId: string): Promise<void>;
   launchProtectedGame(ticket: string, network: boolean): Promise<boolean>;
 }
 

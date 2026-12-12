@@ -11,7 +11,7 @@ import {
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { Shield } from 'lucide-react';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { guestAccess, networkWarning, type ProtectedGameDesktopApi } from '../shared/protected-game';
 import { Failure, Pending, useAction, useRemote } from './actions';
 
@@ -36,15 +36,22 @@ export function ProtectedPlay(props: Props) {
 function Review({ api, instanceId, disabled, close }: Props & { close: () => void }) {
   const networkId = useId();
   const [network, setNetwork] = useState(false);
-  const review = useRemote(useCallback(() => api.reviewProtectedGame(instanceId), [api, instanceId]));
+  const request = useRef<string | undefined>(undefined);
+  const review = useRemote(
+    useCallback(() => {
+      const id = crypto.randomUUID();
+      request.current = id;
+      return api.reviewProtectedGame(instanceId, id);
+    }, [api, instanceId]),
+  );
   const action = useAction();
   const details = review.data;
-  useEffect(() => {
-    if (details)
-      return () => {
-        void api.discardProtectedGame(details.ticket).catch(() => {});
-      };
-  }, [api, details]);
+  useEffect(
+    () => () => {
+      if (request.current) void api.discardProtectedGame(request.current).catch(() => {});
+    },
+    [api, instanceId],
+  );
   return (
     <Dialog
       open
