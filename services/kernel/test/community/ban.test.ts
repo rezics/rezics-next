@@ -364,7 +364,7 @@ async function denials(realm: Realm, target: Person) {
 }
 
 test.serial(
-  'a Realm moderator bans an account: from T it cannot join or participate, an existing membership ends through the leave workflow, and public reads stay open',
+  'a Realm ban denies participation immediately, ends membership and its implied follow, and keeps public reads open',
   async () => {
     const { realm, path } = await fixture('Member ban');
     const mod = await moderator(realm, 'ban_member_moderator');
@@ -376,6 +376,9 @@ test.serial(
     expect(joined.response.status).toBe(202);
     await settle(joined.value.workflowId as string);
     expect(await openMemberships(realm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
+    ]);
     expect(
       (await call('GET', `/v1/realms/${realm.realmId}/participation`, { bearer: member.bearer })).response.status,
     ).toBe(204);
@@ -482,12 +485,11 @@ test.serial(
     expect(
       (await call('GET', `/v1/realms/${realm.realmId}/participation`, { bearer: member.bearer })).response.status,
     ).toBe(403);
-    expect(await followRow(member.accountId, realm.realmId)).toEqual([
-      { target_type: 'realm', state: 'following', reason: 'membership' },
-    ]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([]);
     const beforeReplay = await footprint();
     expect((await ban(path, mod, member, key)).value).toEqual(banned.value);
     expect(await footprint()).toEqual(beforeReplay);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([]);
     for (const bearer of [undefined, member.bearer]) {
       expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer })).response.status).toBe(200);
       expect(
@@ -558,6 +560,11 @@ test.serial(
       key: crypto.randomUUID(),
     });
     expect(rejoined.response.status).toBe(202);
+    await settle(rejoined.value.workflowId as string);
+    expect(await openMemberships(realm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
+    ]);
   },
   120_000,
 );

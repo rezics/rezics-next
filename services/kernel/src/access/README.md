@@ -1510,6 +1510,26 @@ is introduced. Accounts adopts the current direct manager-add model and records 
 delete/restore boundaries in [its membership boundary](../../../../docs/accounts.md#realms-and-spaces-boundary),
 supported by the [Realms/Spaces research](../../../../docs/research/accounts-design-realms-spaces.md).
 
+### Realm ban release
+
+Community [publishes the removal](../community/membership.ts) on the Realm and records a terminal proof for
+the exact account, Realm and reservation. Only a ban removal asks for follow cleanup. The
+[Auth workflow](../../../auth/src/membership-workflows.ts) carries just the removal publication transaction
+with the existing reservation. The earlier ban decision already controls access and has its own transaction.
+
+[Inverse release](membership-inverse.ts) matches the publication transaction to the terminal proof, then locks
+the account and releases that exact reservation. It supplies the verified account and Realm to
+[Library](../library/follows.ts) in the same transaction. Library deletes at most one membership-implied follow
+and emits a follow change only for that deletion. Explicit follows and unfollows survive. Self-leave and manager
+removal skip cleanup. This adds one indexed follow lookup with fixed work per release and no new Realm read.
+
+A failed cleanup rolls back the release. Retrying the same key and publication replays a committed receipt.
+A fresh attempt against an old reservation cannot spend a later join's inverse or delete its follow.
+The [native membership test](../../test/community/membership.test.ts) covers a lost publication response,
+proof mismatch, rollback, worker retry and rejoin. [Departure coverage](../../test/community/leave-follow-http.test.ts)
+checks follow provenance and replay, and [roster coverage](../../test/community/member-page.test.ts) checks
+manager removal.
+
 ### Native Realm ownership
 
 `readRealmOwnershipRoles(client: AccessClient, input: {resource: Resource, accountId: string,

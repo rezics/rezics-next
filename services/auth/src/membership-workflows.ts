@@ -95,21 +95,22 @@ export function registerMembershipWorkflows<Context>(ports: MembershipWorkflowPo
       if (await ports.recover(reservation, key('recover'))) return;
     }
     const publication = await ports.publish(await authorized(input), input, reservation, key('publish'));
+    if (!('banFollowRemoval' in publication)) return;
+    const publicationTransactionId = publication.banFollowRemoval?.publicationTransactionId;
     if (
-      input.kind === 'membership' &&
-      input.principal.kind === 'realm' &&
-      input.role === null &&
-      publication &&
-      typeof publication === 'object' &&
-      'banFollowRemoval' in publication
+      input.kind !== 'membership' ||
+      input.principal.kind !== 'realm' ||
+      input.role !== null ||
+      typeof publicationTransactionId !== 'string' ||
+      !publicationTransactionId
     )
-      return publication.banFollowRemoval as MembershipBanFollowRemoval;
+      throw new Error('Invalid Realm ban publication');
+    return { publicationTransactionId };
   });
-  // Release requires the reservation's terminal proof. A ban also carries the
-  // exact publication transaction and Space so the account write can clear its implied follow.
   const terminalize = step('terminalize', async (reservation: MembershipWorkReservation) => {
     await ports.terminalize(reservation, key('terminalize'));
   });
+  // The reservation supplies both identities. Only a ban carries a transaction to match at release.
   const release = step(
     'release',
     async (reservation: MembershipWorkReservation, banFollowRemoval?: MembershipBanFollowRemoval) => {
