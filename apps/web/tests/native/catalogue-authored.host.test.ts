@@ -79,6 +79,24 @@ test('a contributor submits, retries, reviews and selects an original abstract t
   const page = await journey.context.newPage();
   page.setDefaultTimeout(30_000);
   try {
+    // Authors can propose by default. Only an explicit native Context grant
+    // lets this reviewer accept and then choose the public abstract.
+    const reviewer = await stack.authPersona('alice');
+    const grant = await stack.kernel(
+      '/v1/grants',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({
+          resource: { route: 0, id: globalContext },
+          subject: { kind: 'account', id: reviewer.accountId },
+          actions: ['context:accept', 'context:adopt'],
+          valid: '(,)',
+        }),
+      },
+      'governor',
+    );
+    expect(grant.status).toBe(201);
     const actionRead = await stack.kernel(
       '/v1/viewerActions',
       {
@@ -93,7 +111,10 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       resources: { type: string; id: string; viewerActions: { action: string; operations: string[] }[] }[];
     };
     const mountedActions = actionBody.resources[0]?.viewerActions ?? [];
-    expect(mountedActions).toContainEqual({ action: 'statement:propose', operations: ['subject.propose'] });
+    expect(mountedActions).toContainEqual({
+      action: 'statement:propose',
+      operations: ['subject.propose', 'subject.report_source_update', 'subject.terms'],
+    });
     expect(mountedActions).toContainEqual({
       action: 'context:accept',
       operations: ['subject.accept_candidate', 'subject.reject_candidate'],

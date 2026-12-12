@@ -59,14 +59,20 @@ export async function prepareSemanticFirstPublicHost(
   const signedIn = await auth.signIn('editor', { returnTo: '/en/catalogue/new' });
   if ((await signedIn.response()).status() !== 200 || new URL(signedIn.url).pathname !== '/en/catalogue/new')
     throw new Error('Ordinary editor did not return from Auth to the original catalogue form');
-  const identity = await signedIn.context.request.post(new URL('/account-identity', auth.origin).href, {
-    headers: { origin: auth.origin },
-    data: {},
-    maxRedirects: 0,
-    timeout: 30_000,
-  });
-  if (identity.status() !== 200 || (await identity.json())?.account_id !== editorAccountId)
-    throw new Error('Browser Auth account did not match the native editor');
+  async function currentEditor() {
+    const response = await signedIn.context.request.post(new URL('/account-identity', auth.origin).href, {
+      headers: { origin: auth.origin },
+      data: {},
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    if (response.status() === 401) return 'signed-out';
+    if (response.status() !== 200) return 'unavailable';
+    const id = (await response.json())?.account_id;
+    if (typeof id !== 'string') return 'unavailable';
+    return id === editorAccountId ? 'matched' : 'different-reader';
+  }
+  if ((await currentEditor()) !== 'matched') throw new Error('Browser Auth account did not match the native editor');
   await signedIn.continueOnPage().close();
 
   stage('current editor credential');
@@ -91,14 +97,14 @@ export async function prepareSemanticFirstPublicHost(
     evidenceDir,
     async verifyMember(page) {
       try {
-        const identity = await page.evaluate(async () => {
-          const { sessionQuery } = await import(new URL('/src/session/query.ts', location.href).href);
-          const result = await sessionQuery.queryFn();
-          return { state: result.state, subject: result.subject };
-        });
-        if (identity.state === 'signed-out') return 'signed-out';
-        if (identity.state !== 'signed-in') return 'unavailable';
-        return identity.subject === editorAccountId ? 'matched' : 'different-reader';
+        // Use the mounted signed-in shell and the live Auth identity in that
+        // exact browser context. A production bundle does not serve source modules.
+        if (page.context() !== signedIn.context || new URL(page.url()).origin !== new URL(stack.web).origin)
+          return 'different-reader';
+        const reader = await currentEditor();
+        if (reader !== 'matched') return reader;
+        await page.locator('#account-menu-button').waitFor({ state: 'attached', timeout: 10_000 });
+        return 'matched';
       } catch {
         return 'unavailable';
       }

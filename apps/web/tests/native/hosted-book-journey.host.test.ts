@@ -1068,10 +1068,30 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
   await page.getByText(owner.item.headRevisionId, { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(owner.item.publicationId ?? 'No current release', { exact: true }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
+  const issuedFrom = stack.kernelRequests().length;
+  const started = performance.now();
   await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.has('stageId'));
   const stageId = new URL(page.url()).searchParams.get('stageId');
   if (!stageId) throw new Error('Selected preparation did not retain its stage locator in the URL');
+  // Start must survive its own address replacement. A recovery read of a
+  // never-created locator cannot stand in for the original authoring command.
+  const selection = selectedPlacements(page);
+  try {
+    await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible', timeout: 90_000 });
+  } finally {
+    const requests = await settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => stack.kernelRequests());
+    const statuses = requests.slice(issuedFrom).flatMap(({ url, fixtureRequest, responseStatus }) => {
+      if (fixtureRequest) return [];
+      const path = new URL(url, stack.kernelOrigin).pathname;
+      if (path === `/v1/hostedCatalogues/${owner.item.catalogueId}:prepareRelease`)
+        return [{ action: 'start', status: responseStatus }];
+      if (path === `/v1/hostedCatalogues/${owner.item.catalogueId}/publicationPreparations/${stageId}:progress`)
+        return [{ action: 'progress', status: responseStatus }];
+      return [];
+    });
+    console.info('book-preparation', JSON.stringify({ elapsedMs: Math.round(performance.now() - started), statuses }));
+  }
   return stageId;
 }
 
@@ -1091,7 +1111,7 @@ async function acknowledgeSelectedChapter(
   selection: Locator,
   chapter: { title: string; occurrenceId: string; revisionId: string },
 ) {
-  await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible', timeout: 90_000 });
+  await acknowledgedSelectionInputs(selection, 0).waitFor({ state: 'visible' });
   const row = selection.getByRole('listitem').filter({ hasText: chapter.occurrenceId });
   await row.getByText(chapter.title, { exact: true }).waitFor({ state: 'visible' });
   await row
