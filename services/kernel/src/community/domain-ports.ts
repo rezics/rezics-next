@@ -9,6 +9,7 @@ export type CommunityDomainPorts = Readonly<{
   readAccount: typeof import('../access/account-data.ts').readAccount;
   readOrganizationRole: typeof import('../access/account-data.ts').readOrganizationRole;
   deadlineClient: typeof import('../access/authenticate.ts').deadlineClient;
+  isDiscussionReadSnapshot: typeof import('../access/discussion-read.ts').isDiscussionReadSnapshot;
   within: typeof import('../access/authenticate.ts').within;
   PLATFORM_RESOURCE: typeof import('../access/bootstrap-governance.ts').PLATFORM_RESOURCE;
   deriveAccess: (base: Access, overrides: Partial<Access>) => Access;
@@ -100,6 +101,7 @@ export let readPublicIdentities: CommunityDomainPorts['readPublicIdentities'];
 export let readAccount: CommunityDomainPorts['readAccount'];
 export let readOrganizationRole: CommunityDomainPorts['readOrganizationRole'];
 export let deadlineClient: CommunityDomainPorts['deadlineClient'];
+export let isDiscussionReadSnapshot: CommunityDomainPorts['isDiscussionReadSnapshot'];
 export let within: CommunityDomainPorts['within'];
 export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
 export let deriveAccess: CommunityDomainPorts['deriveAccess'];
@@ -189,6 +191,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     readAccount,
     readOrganizationRole,
     deadlineClient,
+    isDiscussionReadSnapshot,
     within,
     PLATFORM_RESOURCE,
     deriveAccess,

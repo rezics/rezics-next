@@ -1,4 +1,5 @@
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
 import { forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import { bindGlobalReadPreparation, installBookGlobalAuthorizer } from './global-read-preparation.ts';
 import { platformGateChecks, preparedReadTimes } from './read-bindings.ts';
@@ -12,6 +13,7 @@ import { accessCheckout, accessTransaction, AccessWorkAccounting, AccessWorkUnav
 
 import { accountStandingCheck, installAccountStandingCheck } from './account-standing.ts';
 
+import { isDiscussionReadSnapshot, withDiscussionDecision } from './discussion-read.ts';
 import { identityExpired, type IdentityExpiry } from './identity-expiry.ts';
 import { throwEvidenceFailure } from './evidence.ts';
 
@@ -337,6 +339,20 @@ export function createAccess(config: AccessConfig): Access {
     try {
       requireAccessDeadline(facts.requestDeadline);
       if (identityExpired(facts, clock)) return { allowed: false, explicit: false };
+      if (
+        !page &&
+        !explicit &&
+        !facts.work &&
+        actor.kind === 'account' &&
+        actor.requestedBy === null &&
+        (action === 'thread:read' || action === 'post:read' || action === 'realm:read') &&
+        isDiscussionReadSnapshot(client)
+      ) {
+        return await withDiscussionDecision(client, facts.deadline, async (bounded) => ({
+          allowed: await permissions.authorize(bounded, actor, action, resource, evidence, time),
+          explicit: false,
+        }));
+      }
       return await within(facts.deadline, async () => {
         const bounded = deadlineClient(client, facts.deadline);
         if (explicit) return permissions.authorizeExplicit!(bounded, actor, action, page ?? resource, evidence, time);
@@ -743,6 +759,16 @@ export function createAccess(config: AccessConfig): Access {
           });
         },
       } satisfies ReadDecisions);
+      const viewer = directViewerReader(handle);
+      if (viewer && identity && actor.kind === 'account' && !standingAccounts.has(actor)) {
+        installDirectViewerReader(boundedHandle, (client, request) =>
+          viewer(deadlineClient(client, deadline), request)?.then((answers) => {
+            requireAccessDeadline(deadline);
+            if (identityExpired(identity, clock)) throw new AccessUnavailableError('deadline');
+            return answers;
+          }),
+        );
+      }
       forwardAnonymousSubjectRead(handle, boundedHandle);
       return boundedHandle;
     },

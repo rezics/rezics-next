@@ -1,4 +1,10 @@
-import { createResourcePublicEligibility, deadlineClient, accessCheck } from './domain-ports.ts';
+import {
+  createResourcePublicEligibility,
+  deadlineClient,
+  accessCheck,
+  isDiscussionReadSnapshot,
+} from './domain-ports.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import type { ResourceEligibility } from '../access/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -14,6 +20,7 @@ import {
 import { realmRecord as record } from './realm-record.ts';
 import type { RealmDependencies, RealmView } from './realm.ts';
 import read from './realm-read.sql';
+import discussionPolicy from './realm-discussion-policy.sql';
 import bindingRead from './container-lifecycle-binding.sql';
 import currentReadBan from './read-ban-current.sql';
 
@@ -124,7 +131,7 @@ type BindingRow = Awaited<ReturnType<typeof bindingRead.run>>;
 
 function readEligibility(identity: Resource, observe?: (point: ObservedRealm) => void): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
-  const native = realmEligibilityAccessWork<{ binding: BindingRow }>(resource);
+  const native = realmEligibilityAccessWork<{ binding: BindingRow; unmetered: boolean }>(resource);
   return createResourcePublicEligibility({
     resource,
     action: 'realm:read',
@@ -133,6 +140,7 @@ function readEligibility(identity: Resource, observe?: (point: ObservedRealm) =>
       return native.prepare(context, async (dispatch) => {
         const parameters = { ...resource, at: 'infinity', subject: null };
         return {
+          unmetered: !context.work,
           binding: await dispatch(
             native.bindingPlan,
             parameters,
@@ -146,11 +154,31 @@ function readEligibility(identity: Resource, observe?: (point: ObservedRealm) =>
       return native.verify(context, async (dispatch) => {
         const { client, actor, at, evidence } = context;
         const parameters = { ...resource, at };
-        const row = await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
         const binding = { ...resource, at, subject: null };
-        const current = await dispatch(native.bindingPlan, binding, () => bindingRead.run(client, binding));
+        // Only these two points share an instant and snapshot. The earlier binding,
+        // independent protected ban and later ACL still have their own observations.
+        const compact =
+          !observe &&
+          evidence.unmetered &&
+          !context.work &&
+          actor.kind === 'account' &&
+          actor.requestedBy === null &&
+          isDiscussionReadSnapshot(client);
+        const row = compact ? undefined : await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
+        const policy = compact
+          ? await dispatch(native.discussionPlan, binding, () =>
+              discussionPolicy.run(
+                preparedStatementClient(client, discussionPolicy['~standard'].query.text, 'community_discussion_policy_v1'),
+                binding,
+              ),
+            )
+          : undefined;
+        const current = compact
+          ? policy
+          : await dispatch(native.bindingPlan, binding, () => bindingRead.run(client, binding));
+        const visibility = compact ? policy?.visibility : row?.visibility;
         if (
-          !row ||
+          !visibility ||
           !current ||
           !evidence.binding ||
           // Compare the same three native scalars. A metadata revision is not a lifecycle transition.
@@ -159,7 +187,7 @@ function readEligibility(identity: Resource, observe?: (point: ObservedRealm) =>
           current.realm_version !== evidence.binding.realm_version
         )
           throw realmReadDeniedError();
-        if (row.visibility === 'protected' && actor.kind === 'account') {
+        if (visibility === 'protected' && actor.kind === 'account') {
           // Auth/Access validates the assignment reference. Its principal is a
           // second fixed identity, never an expansion of grants or memberships.
           const accountIds = realmReadBanAccounts(actor);
@@ -168,8 +196,8 @@ function readEligibility(identity: Resource, observe?: (point: ObservedRealm) =>
             // A false floor alone would leave independent grants available.
             throw realmReadDeniedError();
         }
-        observe?.({ row, version: current.realm_version });
-        return row.visibility === 'public';
+        if (row) observe?.({ row, version: current.realm_version });
+        return visibility === 'public';
       });
     },
   });

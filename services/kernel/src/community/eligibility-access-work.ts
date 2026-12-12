@@ -59,6 +59,19 @@ type Plan = Readonly<{ keys: number; rows: number; projection: unknown }>;
  */
 const realmPlan: Plan = { keys: 2, rows: 7, projection: realmProjection };
 const bindingPlan: Plan = { keys: 1, rows: 2, projection: bindingProjection };
+// Unmetered discussion eligibility reads the two exact head keys with a null Subject.
+// Metered owner work always retains the two separately admitted statements.
+const discussionPlan: Plan = {
+  keys: 2,
+  rows: 7,
+  projection: {
+    realm_id: uuid,
+    context_id: uuid,
+    realm_version: '9'.repeat(19),
+    visibility: 'protected',
+    publication_id: null,
+  },
+};
 const banPlan = (accounts: number): Plan => ({ keys: accounts, rows: 2 * accounts + 2, projection: { banned: true } });
 
 function planWork(plan: Plan, parameters: unknown, pool = false): AccessWork {
@@ -179,6 +192,7 @@ export function realmEligibilityAccessWork<E extends object>(resource: Pick<Reso
       },
     }),
     realmPlan,
+    discussionPlan,
     bindingPlan,
     banPlan,
   };

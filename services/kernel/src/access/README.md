@@ -155,6 +155,19 @@ contribute a Content benefit. Keep the same database deadline, source dependenci
 policy evaluation, fallback booleans and post-query binding checks. Neither the
 statement name nor an earlier Post supplies evidence for another call.
 
+An unmetered discussion viewer with one Thread and up to 21 Post references can request
+ordinary advice in one statement per resource type. Each statement follows that type's native
+eligibility and uses the existing repeatable-read client and opaque time. Only an authenticated
+direct account with a complete empty membership inverse qualifies. The mounted type and action
+must be admitted in preparation, have an exact policy profile and use resource authority.
+At most 16 distinct actions each address all selected IDs of their type plus one fixed Global
+target where registered. Each target uses two full-key grant predecessors, up to two per
+registered role and an identity denial. Scope and the read-only public floor stay independent.
+The adapter in `direct-viewer-policy.ts` uses `./policy-core.ts` on complete ordinary points.
+The original `decide` consumes every other action. No command, explicit, gate, buyer or
+source-authority decision consumes the packet. A missing point or expired reader fails the
+whole advice observation. No fallback follows a submitted packet failure.
+
 The exact type operand is deliberately not guessed for point `Resource` checks. Resource-role registrations bind
 `access:grant` to `community.realm`, `semantic.context` and `semantic.zone`; that point action keeps the existing
 bounded SQL evaluator. A `ReadDecisions` batch supplies `resourceType`, so the same action uses the core only for a

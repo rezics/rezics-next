@@ -145,6 +145,23 @@ between decisions. Thus a cheaper decision may be worth keeping even if the time
 fails. Demand no loss of disclosure, a reduced statement count and record the concurrent
 effect on the other readers and CPU independently.
 
+In the [held-out A offer](posts-and-reactions.md#a-comparison-with-the-full-current-actions),
+both work predictions held exactly. The [full price comparison](models/private/mxkx5tvs/f2_transfer.csv)
+separates the pre-dispatch estimate from a relative prediction that uses the returned
+control. Keep scores for both.
+
+| Member p95 ms | Actual | Absolute error, fixed | Copy control | Reprice calls | Reprice B time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Solo | 294.27 | 38.46 | 111.12 | 90.16 | 22.47 |
+| Joint | 484.21 | 83.51 | 57.77 | 29.75 | 39.53 |
+
+**Reject the fixed B time forecast.** It loses to copying the control on joint p95.
+The relative estimate beats copying the control in both cases but loses to the call
+price on the simultaneous page. All four estimates correctly rejected 250 ms on both
+pages. There is still no positive latency calibration at this boundary. Keep the model
+for predicting work and rejecting insufficient reductions. Use observed user timings
+for acceptance. Reproduce with `python3 forum_transfer.py private/mxktl41v private/mxkx5tvs`.
+
 Use [forum_actions.py](models/forum_actions.py) with the artifact directory and each of
 `coverage`, `visits`, `simultaneous`, `resources` and `sql`. Save the tables by those names.
 Run [forum_transfer.py](models/forum_transfer.py) with the calibration directory for the

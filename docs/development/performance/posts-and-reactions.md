@@ -883,6 +883,36 @@ five of ten connections and no acquisition waits. [Individual SQL](models/privat
 covers 104 ms of the combined signed sample. These are calibration measurements.
 Keep [A transfer](decision-model.md#can-cheaper-page-decisions-cross-hosts) separate.
 
+### A comparison with the full current actions
+
+On `mxkx5tvs-4a5f9e05` the [four arms on A](models/private/mxkx5tvs/coverage.csv)
+closed all 324 originals, including the separately instrumented calls. Use
+the [same combined native receipt](character-journeys.md#independent-two-order-confirmation-on-a)
+as the preceding Character work. Neither measurement ran during the release campaign.
+The signed page retained 127,762 bytes, 42 live buyer observations, current Realm
+and Post eligibility, the complete action decisions, Watch checks and totals.
+The 20 compact policy resolutions removed 19 statements net. Two action reads
+removed another 16. On return the respective savings were 24 and 16.
+[Full SQL observations](models/private/mxkx5tvs/sql.csv) kept the guest at
+298, point at 231 and locator at 119.
+
+| Reader | Originals per arm | Control p50 / p95 / p99 ms | Both changes p50 / p95 / p99 ms | Within 250 ms |
+| --- | ---: | --- | --- | ---: |
+| Member alone | 12 | 305 / 405 / 405 | 228 / 294 / 294 | 2 → 9 |
+| Guest alone | 12 | 122 / 166 / 166 | 123 / 178 / 178 | 12 → 12 |
+| Return | 12 | 256 / 346 / 346 | 199 / 289 / 289 | 4 → 11 |
+| Four members alongside one guest | 32 | 469 / 542 / 547 | 357 / 484 / 490 | 0 → 0 |
+| The accompanying guest | 8 | 226 / 290 / 290 | 194 / 291 / 291 | 7 → 7 |
+
+The [solo](models/private/mxkx5tvs/visits.csv) and
+[simultaneous](models/private/mxkx5tvs/simultaneous.csv) members improved in
+11/12 and 31/32 pairs. Guest solo p95 regressed and only five improved.
+The [eight releases](models/private/mxkx5tvs/resources.csv) took 4,108 → 3,385
+process CPU ms and 16,073 → 12,869 connection ms, still 9,144 checkouts with
+peak five of ten and no acquisition waits. Keep the smaller same-snapshot
+decisions. Do not grant a deadline pass, browser result or voting rate from
+these calls. The changed path needs a further 48.37% reduction in joint p95.
+
 ### How much does observing a release cost?
 
 B `mxkuxe6b-825db6a3` used the ordinary signed page on `cdb3143d4867f`. Each
