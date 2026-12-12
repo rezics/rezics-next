@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "현재 출처에서 이 값 확인",
   "rwfieldwhy_return": "값 검토로 돌아가기",
   "rwfieldwhy_unavailable": "이 값이 변경되었거나 이 보기에서 확인할 수 없습니다. 현재 출처는 아래에 표시됩니다.",
+  "rwfollowdesk_links": "{title} 둘러보기",
+  "rwfollowdesk_title": "팔로우 중인 항목",
   "rwgeoentry_another": "다른 후보 검토",
   "rwgeoentry_proposal": "제안된 장소 데이터",
   "rwgraphfact_back": "서술 {number}(으)로 돌아가기",

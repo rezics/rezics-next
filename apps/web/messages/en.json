@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "See this value in current sources",
   "rwfieldwhy_return": "Back to value review",
   "rwfieldwhy_unavailable": "This value has changed or is unavailable in this view. The current sources are shown below.",
+  "rwfollowdesk_links": "Explore {title}",
+  "rwfollowdesk_title": "Subjects you follow",
   "rwgeoentry_another": "Review another candidate",
   "rwgeoentry_proposal": "Proposed place data",
   "rwgraphfact_back": "Back to statement {number}",

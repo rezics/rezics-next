@@ -1,7 +1,24 @@
 import { expect, test } from 'bun:test';
 import { follow, mountFollowing, page, realmId, spaceId } from './helpers/following-reading';
+import { followedEntryLinks } from '../src/library/following-reading/destinations';
 import { prepareFollowing } from '../src/library/following-reading/presentation';
 import type { MineFollow } from '../src/library/mine-following';
+
+test('only an identified catalogue entry offers editorial links and no list state travels with them', () => {
+  const entry = follow('subject');
+  const row = prepareFollowing(page(entry), 'en').rows[0]!;
+  const href = row.destination!.href;
+  expect(followedEntryLinks(entry, row.destination)).toEqual({
+    history: href + '/changes',
+    discussion: href + '/discussion',
+    sources: href + '/sources',
+    proposals: href + '/details#candidate-review',
+  });
+  for (const target of [null, { ...entry.target!, accountKind: 'actor' as const }, { ...entry.target!, id: realmId }])
+    expect(followedEntryLinks({ ...entry, target }, row.destination)).toBeNull();
+  expect(followedEntryLinks(entry, null)).toBeNull();
+  expect(followedEntryLinks(follow('collection'), row.destination)).toBeNull();
+});
 
 test('Zone opening uses only its supplied destination and visible identity', () => {
   const zone = follow('zone');

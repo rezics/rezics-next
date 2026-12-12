@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "現在の出典ページでこの値を確認",
   "rwfieldwhy_return": "値の確認に戻る",
   "rwfieldwhy_unavailable": "この値は変更されたか、この画面では表示できません。現在の出典を以下に示します。",
+  "rwfollowdesk_links": "「{title}」を詳しく見る",
+  "rwfollowdesk_title": "フォロー中の項目",
   "rwgeoentry_another": "別の候補を審査",
   "rwgeoentry_proposal": "提案された場所のデータ",
   "rwgraphfact_back": "ステートメント {number} に戻る",
