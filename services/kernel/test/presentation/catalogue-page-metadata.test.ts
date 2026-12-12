@@ -47,6 +47,25 @@ test('released Recipe and SoftwareApplication join catalogue page metadata witho
     expect(recipe?.definitions?.properties).toHaveProperty(property);
 });
 
+test('platform pages carry the operator and incoming listings and clients from the pinned release', () => {
+  const type = 'rezics:Platform';
+  const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
+  expect(page).toMatchObject({ state: 'released', type, digest: bundledDigest });
+  expect(page?.definitions?.types[type]?.properties).toContain('rezics:operatedBy');
+  for (const [property, direction] of [
+    ['rezics:operatedBy', 'forward'],
+    ['rezics:distributedOn', 'inverse'],
+    ['rezics:clientOf', 'inverse'],
+  ] as const) {
+    expect(page?.definitions?.properties[property]).toEqual(bundledRelease.properties[property]);
+    expect(page?.directions).toContainEqual(
+      expect.objectContaining({ state: 'admitted', property, direction, release: bundledDigest }),
+    );
+  }
+  expect(page?.definitions?.properties['rezics:market']).toBeDefined();
+  expect(cataloguePageMetadata(undefined, undefined, type)?.state).toBe('unavailable');
+});
+
 test('released inheritance admits descendants while an unrelated type remains outside catalogue metadata', () => {
   const release = {
     ...bundledRelease,
