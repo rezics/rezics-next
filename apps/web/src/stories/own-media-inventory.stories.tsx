@@ -9,6 +9,7 @@ import {
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
+import { m } from '../paraglide/messages.js';
 import { OwnMediaInventoryWorkspace } from '../media/own-inventory/page';
 import { OWN_MEDIA_SOURCE } from '../media/own-inventory/inventory';
 import type { OwnMediaRead } from '../media/own-inventory/actions';
@@ -145,7 +146,7 @@ export const MixedLifecycle: Story = {
         'ready',
         page([
           entry(mediaIds[0]!, 'reserved'),
-          entry(mediaIds[1]!, 'uploaded'),
+          { ...entry(mediaIds[1]!, 'uploaded'), purpose: 'knowledge-image' },
           entry(mediaIds[2]!, 'available'),
           entry(mediaIds[3]!, 'rejected'),
           entry(mediaIds[4]!, 'erased'),
@@ -153,6 +154,27 @@ export const MixedLifecycle: Story = {
       )}
     />
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rows = canvas.getAllByRole('listitem');
+    const processing = within(rows[1]!);
+    expect(processing.getByRole('button')).toHaveAccessibleName(
+      `${m.rw_copies_knowledge_image()} ${m.own_media_state_uploaded()}`,
+    );
+    const ready = within(rows[2]!);
+    const trigger = ready.getByRole('button');
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(ready.getByRole('link', { name: m.own_media_open_original() })).toBeVisible();
+    await userEvent.click(ready.getByRole('button', { name: m.own_media_remove() }));
+    const cancel = ready.getByRole('button', { name: m.own_media_cancel() });
+    await expect(cancel).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(ready.getByRole('button', { name: m.own_media_remove() })).toHaveFocus();
+    await userEvent.click(processing.getByRole('button'));
+    expect(ready.queryByRole('link', { name: m.own_media_open_original() })).toBeNull();
+    expect(processing.getByText(m.own_media_processing_note())).toBeVisible();
+  },
 };
 
 export const WithheldAndLongText: Story = {
@@ -162,6 +184,13 @@ export const WithheldAndLongText: Story = {
       inventory={read('ready', page([entry(mediaIds[2]!, 'available', { withheld: true, longType: true })]))}
     />
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button'));
+    expect(canvas.getByText(/image\/vnd\.example/)).toBeVisible();
+    expect(canvas.queryByRole('link')).toBeNull();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
 };
 
 export const UnknownRemovalKeyboard: Story = {
@@ -174,7 +203,7 @@ export const UnknownRemovalKeyboard: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /remove this media/i }));
     await userEvent.click(canvas.getByRole('button', { name: /confirm removal/i }));
     await expect(canvas.getByRole('alert')).toHaveTextContent(/removal is not confirmed/i);
-    await expect(canvas.getByRole('button', { name: /retry original removal/i })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.own_media_retry_removal() })).toBeVisible();
   },
 };
 
@@ -197,6 +226,6 @@ export const UnresolvedRemoval: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /confirm removal/i }));
     await userEvent.click(canvas.getByRole('button', { name: /post image.*uploaded/i }));
     await expect(canvas.getByRole('alert')).toHaveTextContent(mediaIds[0]!);
-    await expect(canvas.getByRole('button', { name: /retry original removal/i })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.own_media_retry_removal() })).toBeEnabled();
   },
 };

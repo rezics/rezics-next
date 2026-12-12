@@ -179,7 +179,7 @@ function FundingForm({
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || (!retained && (!reviewing || !validAmount))) return;
+    if (inFlight.current || (!retained && (!reviewing || !validAmount || !withinBalance))) return;
     const command: FundingCommand = retained ?? {
       kind: 'test-funding',
       assetId: asset.id,
@@ -237,7 +237,7 @@ function FundingForm({
           ]}
         />
         <FormActions>
-          <Button size="sm" type="submit" disabled={sending}>
+          <Button size="sm" type="submit" disabled={sending || (!retained && !withinBalance)}>
             {sending ? m.economy_sending() : retained ? m.economy_retry() : m.economy_funding_confirm()}
           </Button>
           {!retained && (
@@ -255,6 +255,7 @@ function FundingForm({
             </Button>
           )}
         </FormActions>
+        {issue && !retained && <p role="alert">{issue}</p>}
         {feedback}
       </form>
     );
@@ -319,7 +320,10 @@ function FundingForm({
 export function WalletFunding(props: WalletFundingProps) {
   if (!props.intentId && !props.canSubmit) return null;
   return (
-    <section aria-labelledby={walletFundingSectionId} className="min-w-0 space-y-3">
+    <section
+      aria-labelledby={walletFundingSectionId}
+      className="min-w-0 max-w-xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4 border-t pt-4"
+    >
       <h2 id={walletFundingSectionId} tabIndex={-1} className="text-lg font-semibold">
         {props.intentId ? m.economy_funding_progress() : m.economy_funding_heading()}
       </h2>

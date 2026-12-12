@@ -71,7 +71,9 @@ export function ChapterFind({
   useLayoutEffect(() => {
     if (!open || !active || !current()) return;
     active.setAttribute(activeMatch, '');
-    return () => active.removeAttribute(activeMatch);
+    return () => {
+      active.removeAttribute(activeMatch);
+    };
   }, [active, current, open]);
 
   function close() {
@@ -100,18 +102,19 @@ export function ChapterFind({
           : m.reader_find_position({ position: position + 1, count: matches.length }, options);
 
   return (
-    <div className="min-w-0" data-book-reader-tools>
+    <div className={open ? 'min-w-0 basis-full pb-2' : 'min-w-0'} data-book-reader-tools>
       <Button
         ref={opener}
         type="button"
-        variant="outline"
-        className={`${control} gap-2`}
+        variant="ghost"
+        title={m.reader_find_open({}, options)}
+        className={`${control} min-w-11 gap-2 px-2 sm:min-w-8`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
-        {m.reader_find_open({}, options)}
+        <span className="book-tool-label">{m.reader_find_open({}, options)}</span>
       </Button>
       {open ? (
         <form

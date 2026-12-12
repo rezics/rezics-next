@@ -1,3 +1,5 @@
+import { MarketChoice } from '../market-choice';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRetryWait } from '../../kernel/use-retry-wait';
@@ -16,7 +18,6 @@ type Market = Pick<
   'marketId' | 'assetId' | 'closesAt' | 'closeZone' | 'collateralCap' | 'acceptingOrders' | 'order' | 'offer'
 >;
 
-const controlClass = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground';
 // Leave one extra character so an overlong paste cannot become a valid stake through truncation.
 const stakeInputLength = 20;
 const orderStates = {
@@ -188,22 +189,21 @@ export function PredictionOrderPreview({
             ]}
           />
         ) : (
-          <fieldset className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm sm:col-span-2">
-              <span>{m.economy_side()}</span>
-              <select
-                className={controlClass}
+          <fieldset className="grid min-w-0 items-end gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <MarketChoice<'yes' | 'no'>
+                label={m.economy_side()}
                 value={side}
-                onChange={(event) => setDraftSide(event.currentTarget.value === 'no' ? 'no' : 'yes')}
-              >
-                <option value="yes">{m.economy_yes()}</option>
-                <option value="no">{m.economy_no()}</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-sm">
+                onChange={setDraftSide}
+                choices={[
+                  { value: 'yes', label: m.economy_yes() },
+                  { value: 'no', label: m.economy_no() },
+                ]}
+              />
+            </div>
+            <label className="min-w-0 space-y-1.5 text-sm font-medium">
               <span>{m.economy_prediction_stake()}</span>
-              <input
-                className={controlClass}
+              <Input
                 inputMode="numeric"
                 maxLength={stakeInputLength}
                 aria-invalid={stakeInvalid || exceedsCap}
@@ -211,10 +211,9 @@ export function PredictionOrderPreview({
                 onChange={(event) => setDraftStake(event.currentTarget.value)}
               />
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1.5 text-sm font-medium">
               <span>{m.economy_prediction_opposing_stake()}</span>
-              <input
-                className={controlClass}
+              <Input
                 inputMode="numeric"
                 maxLength={stakeInputLength}
                 aria-invalid={opposingInvalid || exceedsCap}

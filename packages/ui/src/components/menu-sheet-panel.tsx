@@ -1,4 +1,4 @@
-import { useId, type MouseEventHandler, type ReactNode, type Ref } from 'react';
+import { useId, type ComponentProps, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { BottomSheet } from './bottom-sheet.tsx';
 import { Button } from '../shadcn/button.tsx';
@@ -26,7 +26,7 @@ export function MenuBottomSheet({
   select,
 }: {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange: ComponentProps<typeof BottomSheet>['onOpenChange'];
   title: string;
   page?: { label: string; entries: MenuEntry[] } | undefined;
   resolvedBackLabel: string;
