@@ -8,7 +8,9 @@ const start = await import('@tanstack/react-start');
 const startServer = await import('@tanstack/react-start/server');
 const storyStart = await import('../.storybook/react-start');
 const environment: Record<string, unknown> = {};
-let actionRequest = new Request('https://site.test/en/audiences/moderation');
+const workbench = '/moderation/workbench?queue=appeals&place=01900000-0000-7000-8000-000000000001';
+const workbenchUrl = `https://site.test/en${workbench}`;
+let actionRequest = new Request(workbenchUrl);
 mock.module('cloudflare:workers', () => ({ env: environment }));
 mock.module('@tanstack/react-start/server', () => ({ ...startServer, ...storyStart, getRequest: () => actionRequest }));
 mock.module('@tanstack/react-start', () => ({
@@ -26,7 +28,7 @@ mock.module('@tanstack/react-start', () => ({
           const headers = new Headers(input?.headers);
           headers.set('cookie', `__Host-rezics_session=${'a'.repeat(43)}`);
           headers.set('origin', 'https://site.test');
-          actionRequest = new Request('https://site.test/en/audiences/moderation', {
+          actionRequest = new Request(workbenchUrl, {
             method: input?.data ? 'POST' : 'GET',
             headers,
           });
@@ -66,7 +68,7 @@ test('lost-response retries retain the command key and commit no duplicate autho
     targetKind: 'post',
     targetId: id,
     action: 'takedown',
-    statement: 'Board rule.',
+    statement: 'Community rule.',
     decidedAt: '2026-01-01T00:00:00Z',
     appealDeadline: '2026-07-03T00:00:00Z',
     appeal: { id: appealId, outcome: null, statement: 'Please review.', resolvedAt: null },
@@ -102,7 +104,7 @@ test('lost-response retries retain the command key and commit no duplicate autho
           action === 'take-down'
             ? { securityRevision: '1' }
             : action === 'dismiss'
-              ? { id, outcome: 'dismissed' }
+              ? { reportId: id, outcome: 'dismissed' }
               : { id: action === 'appeal' ? appealId : id },
           action === 'appeal'
             ? { status: 201, headers: { [SESSION_HEADER]: 'opaque-appeal-receipt' } }
@@ -139,12 +141,14 @@ test('lost-response retries retain the command key and commit no duplicate autho
     const first = await send().catch(() => undefined);
     expect(first === undefined || ('state' in first && first.state === 'failed')).toBe(true);
     const confirmed = await send();
-    expect(confirmed).toBeDefined();
-    if (action === 'appeal')
+    if (action === 'appeal') {
       expect(confirmed).toMatchObject({
         state: 'acknowledged',
         readback: { state: 'available', decision, nativeSourceFingerprint: expect.any(String) },
       });
+    } else if (action === 'reverse') {
+      expect(confirmed).toEqual({ state: 'resolved', outcome: 'reverse', statement: intent.statement });
+    } else expect(confirmed).toEqual({ ok: true });
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(writes).toBe(1);
@@ -214,7 +218,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/audiences/moderation' });
+  const window = new Window({ url: workbenchUrl });
   const globals = {
     window,
     document: window.document,
@@ -320,11 +324,11 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
   const Presentation = createContext<ReturnType<typeof createElement> | null>(null);
   const parent = createRootRoute({ component: Outlet });
   const router = createRouter({
-    history: createMemoryHistory({ initialEntries: ['/review?tab=appeals'] }),
+    history: createMemoryHistory({ initialEntries: [workbench] }),
     routeTree: parent.addChildren([
       createRoute({
         getParentRoute: () => parent,
-        path: '/review',
+        path: '/moderation/workbench',
         validateSearch: (search) => search,
         component: () => useContext(Presentation),
       }),
@@ -411,9 +415,9 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     sibling = true;
     await render();
     await act(async () => user.type(host.querySelectorAll('textarea')[1]!, 'Second local review.'));
-    await depart('/review?tab=appeals&selected=metadata');
+    await depart(`${workbench}&selected=metadata`);
     expect(dialog()).toBeNull();
-    await depart('/review?tab=appeals&cursor=next');
+    await depart(`${workbench}&cursor=next`);
     expect(window.document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
     expect(dialog()!.textContent).toContain(m.moderation_resolution_leave_unsaved());
     await decide(m.thread_authoring_stay());
@@ -432,7 +436,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     await flush();
     expect(calls).toHaveLength(1);
     expect(host.querySelector('textarea')!.disabled).toBe(true);
-    await depart('/review?tab=appeals&thread=another');
+    await depart(`${workbench}&cursor=another`);
     expect(dialog()!.textContent).toContain(m.moderation_resolution_leave_pending());
     await decide(m.thread_authoring_stay());
     await act(async () => {
@@ -442,7 +446,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     await flush();
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(m.moderation_appeal_intent_uncertain());
     expect(reverse.disabled).toBe(true);
-    await depart('/review?tab=appeals&cursor=next');
+    await depart(`${workbench}&cursor=next`);
     await decide(m.thread_authoring_stay());
     expect(button(m.moderation_appeal_uphold_action()).disabled).toBe(true);
     await act(async () => user.type(host.querySelector('textarea')!, 'Contrary edit'));
@@ -480,7 +484,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
     expect(host.querySelector('[role="status"]')).toBeNull();
     expect(host.querySelector('textarea')!.value).toBe('');
     gate = null;
-    await depart('/review?tab=appeals');
+    await depart(workbench);
 
     for (const retirement of ['viewer', 'session', 'signed-out', 'admission', 'appeal', 'unmount'] as const) {
       generation++;
@@ -491,7 +495,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
       await type();
       await click(m.moderation_appeal_reverse_action());
       const before = calls.length;
-      if (retirement === 'session') await depart('/review?tab=appeals&post=replacement');
+      if (retirement === 'session') await depart(`${workbench}&cursor=replacement`);
       await act(async () => {
         if (retirement === 'viewer')
           cache.setQueryData(sessionQuery.queryKey, { ...originalSession, subject: 'another-reviewer' });
