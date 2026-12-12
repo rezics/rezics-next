@@ -1,11 +1,10 @@
-import type { Pool, PoolClient } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import {
   anonymousSubjectObservationSql,
   type AnonymousSubjectDecision,
   type AnonymousSubjectReadObservation,
 } from '../access/anonymous-subject-read.ts';
-import { hasQueryAccounting, withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -33,7 +32,7 @@ import {
   type BookSummaryClosingRow,
   summaryKeys,
 } from './book-summary-publication-inputs.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { withReadTransaction } from './read.ts';
 import type { SubjectSummaryBatchAuthorizer } from './subject-reading-application.ts';
 
 const created = 'com.rezics.subject.created.v1';
@@ -112,110 +111,6 @@ type SummaryRow = BookSummaryClosingRow & {
   accessObservation?: AnonymousSubjectReadObservation | null;
 };
 
-type Summary = BookCardPublication['summary'] | undefined;
-const retryIndividually = Symbol('independent Summary checkout');
-type GroupAnswer = Summary | typeof retryIndividually;
-type Load = (client: AccessClient, deadline: string) => Promise<SummaryRow | undefined>;
-type Visit = (client: PoolClient, load?: Load) => Promise<Summary>;
-type Pending = {
-  route: number;
-  id: string;
-  profile: string;
-  deadline: number;
-  visit: Visit;
-  complete: (answer: GroupAnswer) => void;
-  reject: (error: unknown) => void;
-};
-
-// The lateral read uses exactly the ordinary packet and Access formula for each input.
-// Duplicated ids are distinct originals. Keep their ordinals, profiles and database deadlines separate.
-const bindings = ['ARRAY[request_key.route]', 'ARRAY[request_key.id]', 'request_key.profile', 'request_key.deadline'];
-const summaryPage = `SELECT request_key.ordinal::integer AS ordinal, result.*
-  FROM unnest($1::integer[], $2::uuid[], $3::text[], $4::text[])
-    WITH ORDINALITY AS request_key(route,id,profile,deadline,ordinal)
-  CROSS JOIN LATERAL (${currentSummaryWithAccess.replace(/\$(\d+)\b/g, (_, n: string) => bindings[Number(n) - 1]!)}) result`;
-
-const waitingSummaries = new WeakMap<Pool, Pending[]>();
-const summaryWidth = 4;
-
-async function dispatchSummaries(pool: Pool, waiting: Pending[]) {
-  if (waitingSummaries.get(pool) !== waiting) return;
-  waitingSummaries.delete(pool);
-  const now = Date.now();
-  const pending = waiting.filter((item) => item.deadline > now);
-  for (const item of waiting) if (item.deadline <= now) item.complete(retryIndividually);
-  if (pending.length < 2) {
-    pending[0]?.complete(retryIndividually);
-    return;
-  }
-  try {
-    const answers = await withReadTransaction(
-      pool,
-      async (client) => {
-        const inputs: Array<Pending & { databaseDeadline: string }> = [];
-        let sending = false;
-        // An Access handle supplies its own database clock synchronously when it opens its read.
-        // If a handle cannot join this snapshot, let the independent paths retain their errors.
-        const packets = Promise.resolve().then(async () => {
-          sending = true;
-          if (inputs.length !== pending.length) return;
-          const { rows } = await client.query<SummaryRow & { ordinal: number }>({
-            name: 'semantic_book_card_detail_close_batch_v1',
-            text: summaryPage,
-            values: [
-              inputs.map((x) => x.route),
-              inputs.map((x) => x.id),
-              inputs.map((x) => x.profile),
-              inputs.map((x) => x.databaseDeadline),
-            ],
-          });
-          return new Map(rows.map((row) => [row.ordinal, row]));
-        });
-        const results = await Promise.allSettled(
-          pending.map((member) =>
-            member.visit(client, async (bounded, databaseDeadline) => {
-              if (sending || bounded !== client) throw retryIndividually;
-              const ordinal = inputs.push({ ...member, databaseDeadline });
-              const rows = await packets;
-              if (!rows) throw retryIndividually;
-              const row = rows.get(ordinal);
-              // A Media or Source-bearing card needs the complete native checkout to itself.
-              if (row && !row.accessObservation) throw retryIndividually;
-              return row;
-            }),
-          ),
-        );
-        // A failed query may abort the shared transaction even when every visitor caught it.
-        await packets;
-        return results;
-      },
-      Math.min(...pending.map((item) => item.deadline)),
-      { batchTransactionSetup: true },
-    );
-    // Do not deliver any answer from an uncommitted or failed snapshot.
-    for (const [index, answer] of answers.entries()) {
-      if (answer.status === 'fulfilled') pending[index]!.complete(answer.value);
-      else if (answer.reason === retryIndividually) pending[index]!.complete(retryIndividually);
-      else pending[index]!.reject(answer.reason);
-    }
-  } catch {
-    for (const item of pending) item.complete(retryIndividually);
-  }
-}
-
-function readReadySummary(pool: Pool, member: Omit<Pending, 'complete' | 'reject'>) {
-  const result = Promise.withResolvers<GroupAnswer>();
-  let pending = waitingSummaries.get(pool);
-  if (!pending) {
-    pending = [];
-    waitingSummaries.set(pool, pending);
-    setImmediate(dispatchSummaries, pool, pending);
-  }
-  pending.push({ ...member, complete: result.resolve, reject: result.reject });
-  if (pending.length === summaryWidth) void dispatchSummaries(pool, pending);
-  return result.promise;
-}
-
 /** Read the common published Summary without fetching the Search-specific List payload. */
 export async function readPublishedBookSummary(
   deps: CopyWorkListPresentationDependencies,
@@ -228,57 +123,46 @@ export async function readPublishedBookSummary(
   if (route === null || !supportsLanguages(languages)) return;
   const prepared = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
   if (!prepared) return;
-  const visit: Visit = async (client, load) => {
-    const values = [[route], [original], languages.join(',')];
-    const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
-      row?.variant
-        ? prepared.confirm(
-            client,
-            { original, ...row.variant },
-            bookSummaryClosingObservation(row, row.home_count),
-            decide,
-          )
-        : Promise.resolve(undefined);
-    if (prepared.anonymousSubjectRead)
-      return prepared.anonymousSubjectRead.read(
-        client,
-        async (bounded, databaseDeadline) => {
-          const row = load
-            ? await load(bounded, databaseDeadline)
-            : (
-                await bounded.query<SummaryRow>({
-                  name: 'semantic_book_card_summary_with_access_v1',
-                  text: currentSummaryWithAccess,
-                  values: [...values, databaseDeadline],
-                })
-              ).rows[0];
-          return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
-        },
-        close,
-      );
-    const {
-      rows: [row],
-    } = await client.query<SummaryRow>({
-      name: 'semantic_book_card_summary_with_inputs_v1',
-      text: currentSummary,
-      values,
-    });
-    return close(row);
-  };
-  const grouped =
-    prepared.anonymousSubjectRead && !currentReadSnapshot(deps.pool) && !hasQueryAccounting(deps.pool)
-      ? await readReadySummary(deps.pool, {
-          route,
-          id: original,
-          profile: languages.join(','),
-          deadline: deps.deadline,
-          visit,
-        })
-      : retryIndividually;
-  const summary =
-    grouped === retryIndividually
-      ? await withReadTransaction(deps.pool, visit, deps.deadline, { batchTransactionSetup: true })
-      : grouped;
+  const summary = await withReadTransaction(
+    deps.pool,
+    async (client) => {
+      const values = [[route], [original], languages.join(',')];
+      const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
+        row?.variant
+          ? prepared.confirm(
+              client,
+              { original, ...row.variant },
+              bookSummaryClosingObservation(row, row.home_count),
+              decide,
+            )
+          : Promise.resolve(undefined);
+      if (prepared.anonymousSubjectRead)
+        return prepared.anonymousSubjectRead.read(
+          client,
+          async (bounded, databaseDeadline) => {
+            const {
+              rows: [row],
+            } = await bounded.query<SummaryRow>({
+              name: 'semantic_book_card_summary_with_access_v1',
+              text: currentSummaryWithAccess,
+              values: [...values, databaseDeadline],
+            });
+            return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
+          },
+          close,
+        );
+      const {
+        rows: [row],
+      } = await client.query<SummaryRow>({
+        name: 'semantic_book_card_summary_with_inputs_v1',
+        text: currentSummary,
+        values,
+      });
+      return close(row);
+    },
+    deps.deadline,
+    { batchTransactionSetup: true },
+  );
   // The closure has validated the captured packet, and its backend has returned to the pool.
   return summary === undefined ? undefined : structuredClone(summary);
 }
