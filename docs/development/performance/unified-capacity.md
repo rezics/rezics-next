@@ -632,11 +632,12 @@ keeps the reader until the last live reference is gone. Retain separate cursor s
 limits, replay, coverage, current authorization and withdrawals on every visit. Never infer a
 common cut from a shared title, Realm, query or time interval alone.
 
-The [mixed placement floor](shared-subject-journeys.md#placement-rejection) alone rejects the current
-ten-billion-object layout on a nominal 1 TiB. Even a 20% free-space reserve would leave just 87.96
-bytes per logical object at that population, before secondary indexes, both search copies, payloads
-and maintenance. The fixed fields already require 208.04. Neither the warm model nor the 1B and
-3B lower bounds establish any physical deployment result.
+The [physical placement model](shared-placement.md) rejects the 3B and 10B mixed layouts
+on one nominal TiB. At 10B a 20% reserve leaves 87.96 bytes per logical object. Fixed
+fields already require 208.04. At 1B, preserving the single-label inventory and the
+other primary keys leaves at most 663.39 bytes per Book erasure pair. The measured
+sample cost 958.03. Price the active inventory, history, two search projections and peak
+rebuild together. The 1B replacement still needs physical evidence.
 
 ## Decisions to verify
 

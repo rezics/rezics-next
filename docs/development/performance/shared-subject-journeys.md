@@ -693,6 +693,8 @@ both indexes, variable payloads, physical overhead, extra history and maintenanc
 | 3 billion | 300 million | 624.12 | 424.32 |
 | 10 billion | 1 billion | 2,080.40 | 1,414.40 |
 
-Even the smaller bound exceeds the nominal 1 TiB at ten billion. Reject this placement for A.
-The one and three billion scenarios still require actual working-set, skew, merge, restart,
-catch-up and free-space measurements. This inventory supplies no capacity qualification.
+At ten billion even the smaller fixed bound exceeds one nominal TiB. Including heap
+headers and primary keys [also rules out three billion](shared-placement.md#cost-of-the-current-rows).
+At one billion, the pending inventory with selected indexes exceeds an 80% disk budget.
+Use [the measured prices and sensitivity](shared-placement.md#calibration-and-what-could-fit)
+to screen replacements. None of these estimates qualifies a physical deployment.
