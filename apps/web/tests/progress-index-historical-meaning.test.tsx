@@ -202,7 +202,6 @@ test('Missing historical unit meaning is readable before exact, labelled native 
         `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
       );
       expect(details.querySelector('code')?.textContent).toBe(`${sessions[index]!.mode} / ${sessions[index]!.unit}`);
-      expect(details.textContent).toContain(m.library_history_unavailable());
       expect(details.textContent).toContain(m.library_progress_unit_unspecified());
       expect(row.querySelector('[role="progressbar"]')).toBeNull();
       expect(row.textContent).not.toMatch(/%|1\s*[-–]\s*2/);

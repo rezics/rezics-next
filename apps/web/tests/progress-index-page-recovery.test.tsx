@@ -456,7 +456,6 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
         `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
       );
       expect(details.querySelector('code')?.textContent).toBe(`${sessions[index]!.mode} / ${sessions[index]!.unit}`);
-      expect(details.textContent).toContain(m.library_history_unavailable());
       expect(row.textContent).toContain(m.library_progress_unit_unspecified());
       expect(row.querySelector('code')?.closest('details')).toBe(details);
       expect(row.textContent).toContain(m.library_progress_state_active());

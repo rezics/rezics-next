@@ -735,8 +735,10 @@ sign-out erasure before React publishes the replacement; returning to the same a
 ## Progress, reported periods and corrections
 
 A work can have several sessions on the same or different editions. Keep the supplied work, edition, current
-position and recording limits together. Starting another session leaves previous ones intact. Opening a change for
-review captures that session's operands and revision. Cancel from history returns to the change that opened review.
+position and recording limits together. Show missing historical meaning once alongside the recorded value.
+Details expose the exact mode and unit and explain restricted actions. Starting another session leaves previous
+ones intact. Opening a change for review captures that session's operands and revision. Cancel from history
+returns to the change that opened review.
 Cancel from the recording form restores the draft. The [October 31, 2026 BookWyrm study](../../../../docs/research/library-progress-structure-journey.md)
 informs the separate session and edition identities and the choice to publish a snapshot explicitly.
 
