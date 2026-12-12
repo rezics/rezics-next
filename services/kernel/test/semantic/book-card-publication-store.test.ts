@@ -23,7 +23,7 @@ import {
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
-import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { citedValue, createListPresentationFixture } from './support/list-presentation-fixture.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import listSecurityFloors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -33,6 +33,65 @@ import relationLocators from '../../src/semantic/current-relations-live-candidat
 import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
 import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 import slotDisclosure from '../../src/semantic/slots-read-hidden.sql';
+
+test('a published coverless Book closes its keyword in a fresh transaction on the same lease', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const keyword = await fixture.create('skos:Concept', {}, { en: 'Current keyword' });
+    const book = await fixture.create('schema:Book', {}, { en: 'Published with a keyword' }, {
+      'schema:keywords': [citedValue('schema:keywords', keyword, false)],
+      'schema:wordCount': [citedValue('schema:wordCount', { amount: '+100002', unit: '1' }, false)],
+    });
+    const read = () => fixture.call('GET', `/v1/subjects/${book}`, undefined, 'anonymous', {
+      'accept-language': 'zh-Hant,en',
+    });
+    const stock = await read();
+    expect(stock.status).toBe(200);
+    expect(stock.body.related[keyword].labels.en).toBe('Current keyword');
+    await warmBookCardPublicationPage(await fixture.deps(), createSemanticCopyWorkEvidencePort());
+    const trace = observeSql(fixture.pool);
+    try {
+      expect(await read()).toEqual(stock);
+      const packet = trace.records.findIndex(({ statement }) => statement.includes(" - 'result' AS variant"));
+      const reference = trace.records.findIndex(({ statement }) => statement.includes('FROM semantic.fact image'));
+      expect(packet).toBeGreaterThanOrEqual(0);
+      expect(reference).toBeGreaterThan(packet);
+      const closing = trace.records.slice(packet, reference + 1);
+      expect(new Set(closing.map(({ connectionId }) => connectionId)).size).toBe(1);
+      const controls = closing.filter(({ statement }) => /^(BEGIN|COMMIT)/.test(statement));
+      expect(controls).toHaveLength(1);
+      expect(controls[0]!.statement).toMatch(/^COMMIT AND CHAIN; SET LOCAL statement_timeout/);
+
+      const barrier = trace.hold({ statement: trace.records[reference]!.statement }, 'before');
+      const inFlight = read();
+      try {
+        await Promise.race([
+          barrier.entered,
+          inFlight.then(() => {
+            throw new Error('Detail finished before the current keyword observation');
+          }),
+        ]);
+        const hidden = await fixture.db.admin.query(
+          "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+          [routeOf(keyword), keyword],
+        );
+        expect(hidden.rowCount).toBe(1);
+        barrier.release();
+        const withdrawn = await inFlight;
+        expect(withdrawn.status).toBe(200);
+        expect(withdrawn.body.subject.statements['schema:wordCount']).toHaveLength(1);
+        expect(JSON.stringify(withdrawn.body)).not.toContain(keyword);
+      } finally {
+        barrier.release();
+        await inFlight.catch(() => {});
+      }
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });

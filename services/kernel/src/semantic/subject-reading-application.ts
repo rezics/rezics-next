@@ -155,6 +155,7 @@ type SubjectCharacterDocumentsRead = {
   documents: Record<string, unknown>;
   anchors: readonly { partition: { partitionNo: number }; epoch: number; position: bigint }[];
 };
+type ReadBookReference = (client: PoolClient) => Promise<void>;
 export type SubjectReadingPorts = SubjectReadingNativePort<
   SubjectReadingRuntime,
   Pool | Pick<PoolClient, 'query'>,
@@ -174,6 +175,7 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
       languages: readonly string[],
       digest: string,
       prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
+      readReference?: ReadBookReference,
     ): Promise<SubjectSummary | undefined>;
   }>;
 
@@ -185,7 +187,11 @@ type YieldSubjectAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
 export type SubjectReadOptions = {
   anonymousDetail?: boolean;
   batchPrimary?: boolean;
-  readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
+  readPublishedBookSummary?: (
+    original: string,
+    digest: string,
+    readReference?: ReadBookReference,
+  ) => Promise<SubjectSummary | undefined>;
   reviewIdentity?: ReviewedPersonSource;
   selectedSynopsis?: { input: SelectedSynopsisInput; admit: () => Promise<boolean> };
   languages?: readonly string[];
@@ -2102,12 +2108,12 @@ async function readSubjectNative(
   if (!snapshot) return null;
   const { rows, component, release, layerDigest, resolution, relationCounts, active, members } = snapshot;
   const reuseBookVisibility = summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !members.length;
-  async function readRootSummary() {
+  async function readRootSummary(readReference?: ReadBookReference) {
     // A missing private card on the holder snapshot can only skip the accelerator.
     // The native Summary still reads its current data and authorization.
     const publishedSummary =
       active && rows[0]!.type === 'schema:Book' && rows[0]!.has_published_book_summary !== false && !members.length
-        ? await summaries.readPublishedBookSummary?.(id, active.digest)
+        ? await summaries.readPublishedBookSummary?.(id, active.digest, readReference)
         : undefined;
     return (
       publishedSummary ??
@@ -2152,15 +2158,16 @@ async function readSubjectNative(
     shareBookReference && readBookReference
       ? async (target, native) => {
           if (target === id || routeOf(target) === null) return;
-          // Close the reference after the independently current root Summary, at the presentation cut.
-          rootSummary = await readRootSummary();
+          // Only a confirmed coverless publication can lend its backend for the next snapshot.
+          // An inconclusive observation still belongs to the normal disclosure fallback.
+          let observed = false;
+          const observe = async (client: PoolClient) => {
+            coverlessReference = (await observeBookRelatedReference(client, target, readBookReference, native)).coverless;
+            observed = true;
+          };
+          rootSummary = await readRootSummary(observe);
           if (rootSummary?.cover) return;
-          coverlessReference = await withReadTransaction(
-            pool,
-            async (client) => (await observeBookRelatedReference(client, target, readBookReference, native)).coverless,
-            deadline,
-            { batchTransactionSetup: true },
-          );
+          if (!observed) await withReadTransaction(pool, observe, deadline, { batchTransactionSetup: true });
           return coverlessReference;
         }
       : undefined,
@@ -2616,13 +2623,14 @@ async function readAdmittedSubjectPage(
     ...(deferSourceRecords && { deferSourceRecords: true, shareCoverlessReference: true }),
     ...(reuseSnapshotEvidence &&
       ports.readPublishedBookSummary && {
-        readPublishedBookSummary: (original, digest) =>
+        readPublishedBookSummary: (original, digest, readReference) =>
           ports.readPublishedBookSummary!(
             runtime,
             original,
             input.languages,
             digest,
             input.authorization.prepareSummaryBatch,
+            readReference,
           ),
       }),
     ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),

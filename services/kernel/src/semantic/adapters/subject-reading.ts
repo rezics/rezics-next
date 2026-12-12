@@ -24,7 +24,7 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
       if (context === GLOBAL_SUBJECT_CONTEXT) return Promise.resolve(null);
       return contextSnapshot(connection as Pool, context);
     },
-    async readPublishedBookSummary(runtime, original, languages, digest, prepareDecisions) {
+    async readPublishedBookSummary(runtime, original, languages, digest, prepareDecisions, readReference) {
       const { readPublishedBookSummary } = await import('../book-card-publication-store.ts');
       return readPublishedBookSummary(
         { ...runtime, coLocatedHomes: true },
@@ -32,6 +32,7 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
         languages,
         digest,
         prepareDecisions,
+        readReference,
       );
     },
     async readActiveRelease(connection) {

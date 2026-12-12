@@ -48,6 +48,17 @@ type Discard = (client: PoolClient, error: Error) => void;
 const deferredReadDiscards = new WeakMap<PoolClient, (error: Error) => void>();
 const nativeReadDeadlines = new WeakMap<Pick<PoolClient, 'query'>, number>();
 
+/** Give a chained snapshot a new evidence identity on the same bounded read transport. */
+export function chainedSnapshotClient(client: PoolClient): PoolClient {
+  const deadline = nativeReadDeadlines.get(client);
+  const discard = deferredReadDiscards.get(client);
+  if (deadline === undefined || !discard) throw new RetiredReadClientError();
+  const view = Object.create(client) as PoolClient;
+  deferredReadDiscards.set(view, discard);
+  nativeReadDeadlines.set(view, deadline);
+  return view;
+}
+
 /** Only the lease's own query transport can supply an existing deadline. */
 export function boundedReadCoversDeadline(client: Pick<PoolClient, 'query'>, deadline: number): boolean {
   const leaseDeadline = nativeReadDeadlines.get(client);
