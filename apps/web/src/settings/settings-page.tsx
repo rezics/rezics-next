@@ -729,6 +729,7 @@ export function SettingsSessionRecovery({
   sessionRead,
   retrying = false,
   retryFailed = false,
+  managedBackHref,
   onRetry,
   editorPreferences,
 }: {
@@ -736,6 +737,7 @@ export function SettingsSessionRecovery({
   sessionRead?: Pick<QueryState, 'status' | 'fetchStatus'> | undefined;
   retrying?: boolean;
   retryFailed?: boolean;
+  managedBackHref?: string | undefined;
   onRetry: () => void;
   editorPreferences?: ReactNode;
 }) {
@@ -758,6 +760,11 @@ export function SettingsSessionRecovery({
           {m.settings_retry()}
         </Button>
       ) : null}
+      {managedBackHref ? (
+        <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6">
+          <ManagedAccountSelectionUnavailable backHref={managedBackHref} />
+        </section>
+      ) : null}
       <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
@@ -779,12 +786,12 @@ export function SignedOutSettings({
 }) {
   return (
     <div className="space-y-8">
+      <AccountSafetyCard state="signed-out" returnTo={returnTo} SignInPrompt={SignInPrompt} />
       <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
       </div>
       <SearchPreferences />
-      <AccountSafetyCard state="signed-out" returnTo={returnTo} SignInPrompt={SignInPrompt} />
     </div>
   );
 }
@@ -936,22 +943,19 @@ export function SettingsPageView({
           editorPreferences={<EditorPreferencesCard />}
         />
       ) : (
-        <div className="space-y-3">
-          <SettingsSessionRecovery
-            state={session.state}
-            sessionRead={sessionRead}
-            retrying={retrying}
-            retryFailed={retryFailed}
-            onRetry={retry}
-            editorPreferences={<EditorPreferencesCard />}
-          />
-          {/* Any requested account selection keeps its Back link while this session cannot open the detail. */}
-          {page.signedIn && requestedManagedTarget !== undefined ? (
-            <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6 space-y-6">
-              <ManagedAccountSelectionUnavailable backHref={accountsDirectoryHref(location.publicHref)} />
-            </section>
-          ) : null}
-        </div>
+        <SettingsSessionRecovery
+          state={session.state}
+          sessionRead={sessionRead}
+          retrying={retrying}
+          retryFailed={retryFailed}
+          managedBackHref={
+            page.signedIn && requestedManagedTarget !== undefined
+              ? accountsDirectoryHref(location.publicHref)
+              : undefined
+          }
+          onRetry={retry}
+          editorPreferences={<EditorPreferencesCard />}
+        />
       )}
     </article>
   );

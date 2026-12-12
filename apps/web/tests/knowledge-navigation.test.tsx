@@ -15,6 +15,8 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const dom = installPostReadingDom();
+const priorScrollTo = Object.getOwnPropertyDescriptor(globalThis, 'scrollTo');
+Object.defineProperty(globalThis, 'scrollTo', { configurable: true, value: dom.window.scrollTo.bind(dom.window) });
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRootRoute, createRoute, createRouter, createMemoryHistory, RouterProvider, Outlet } =
@@ -26,6 +28,8 @@ const { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } =
 const { setLocale } = await import('../src/paraglide/runtime.js');
 
 afterAll(async () => {
+  if (priorScrollTo) Object.defineProperty(globalThis, 'scrollTo', priorScrollTo);
+  else Reflect.deleteProperty(globalThis, 'scrollTo');
   await dom.restore();
   mock.restore();
 });
@@ -395,7 +399,10 @@ for (const organization of [false, true]) {
       expect(calls[3]).toEqual(calls[1]);
       expect(view.host.querySelectorAll('li')).toHaveLength(0);
       await act(async () => readmit(outline(calls[3]!, { placements: [child] })));
-      expect(document.activeElement).toBe(view.host.querySelector('a[aria-current="page"]'));
+      const current = view.host.querySelectorAll('a[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(current[0]?.getAttribute('href')).toBe(`/knowledge/notebooks/${notebookId}/documents/${documentId}`);
+      expect(document.activeElement).toBe(current[0]);
       expect(view.host.textContent).toContain('First child page');
       expect(view.host.textContent).not.toContain('Later child page');
       await view.key('Notebook root');

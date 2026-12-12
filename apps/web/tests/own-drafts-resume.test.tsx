@@ -342,6 +342,15 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: fixture.window.document });
+  const settle = async (ready: () => boolean) => {
+    for (let n = 0; n < 120 && !ready(); n++) {
+      await act(async () => {
+        await new Promise<void>((resolve) => fixture.window.setTimeout(resolve, 10));
+      });
+    }
+    expect(ready()).toBe(true);
+  };
+  const prompt = () => fixture.window.document.querySelector('[role="alertdialog"]');
   const sourceLabel = (source: 'server' | 'browser') =>
     source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source();
   const editor = () =>
@@ -371,27 +380,49 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
       await fixture.click(source === 'server' ? 'Use server-saved body in editor' : 'Use browser-saved body in editor');
       const currentEditor = editor();
       expect(currentEditor).toBeDefined();
+      // Happy DOM has no native contenteditable insertion. Send a real transaction through the mounted editor.
+      const { view } = (
+        currentEditor as HTMLElement & {
+          editor: {
+            view: {
+              state: { doc: { content: { size: number } }; tr: { insertText(text: string, at: number): unknown } };
+              dispatch(transaction: unknown): void;
+            };
+          };
+        }
+      ).editor;
       await act(async () => {
         await user.click(currentEditor!);
-        await user.keyboard(' resumed changes');
+        view.dispatch(view.state.tr.insertText(' resumed changes', view.state.doc.content.size - 1));
         await user.tab();
       });
+      await settle(
+        () =>
+          editor()?.textContent?.includes('resumed changes') === true &&
+          [...fixture.host.querySelectorAll('button')].some(
+            (b) => b.textContent === m.thread_edit_save() && !b.disabled,
+          ),
+      );
       const exactMarkup = editor()?.innerHTML;
       const returnButton = [...fixture.host.querySelectorAll('button')].find(
         (node) => node.textContent === m.own_drafts_return({}, { locale: 'en' }),
       )!;
       await act(async () => user.click(returnButton));
-      expect(fixture.window.document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        m.thread_authoring_leave_unsaved(),
-      );
+      await settle(() => prompt() !== null);
+      expect(prompt()?.textContent).toContain(m.thread_authoring_leave_unsaved());
       await fixture.click(m.thread_authoring_stay());
-      expect(fixture.window.document.activeElement).toBe(returnButton);
+      await settle(() => prompt() === null && fixture.window.document.activeElement === returnButton);
       expect(editor()?.innerHTML).toBe(exactMarkup);
       expect(fixture.host.textContent).toContain(sourceLabel(source));
       expect(editor()?.textContent).toContain('resumed changes');
 
       await act(async () => user.click(returnButton));
+      await settle(() => prompt() !== null);
+      expect(prompt()?.textContent).toContain(m.thread_authoring_leave_unsaved());
       await fixture.click(m.thread_authoring_leave());
+      await settle(
+        () => prompt() === null && fixture.window.document.activeElement?.textContent === 'Inspect draft privately',
+      );
       expect(editor()).toBeUndefined();
       expect(fixture.host.textContent).not.toContain('resumed changes');
       expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');

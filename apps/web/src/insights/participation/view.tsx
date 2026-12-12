@@ -12,6 +12,7 @@ import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
+import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { threadLocation } from '../../threads/thread-href';
 import type { Count, Period } from '../activity';
 import { participationHref, type Filters } from './address';
@@ -245,9 +246,12 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
               <span className="min-w-0 font-medium">{page.title}</span>
             </div>
           )}
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
-            {m.rw_activity_title()}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
+              {m.rw_activity_title()}
+            </PageHeading>
+            {page && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={m.rw_activity_title()} />}
+          </div>
           {page && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className={subtle}>{m.rw_insights_checked({ time: time(page.observedAt) })}</p>

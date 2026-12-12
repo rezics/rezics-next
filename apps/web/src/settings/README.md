@@ -19,6 +19,10 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
+Session recovery places Retry and any requested return to Accounts before browser preferences. Signed-out
+visitors see the sign-in action first. Display, editor and Search controls stay local. A current reader without
+a write credential sees the confirmed Reading choices disabled with read-only guidance.
+
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
 return to the localized directory with the remaining query context. Account security opens the configured Auth
@@ -387,6 +391,10 @@ The Account card reads the current identity from the managed session and keeps r
 **Decision:** Session preparation for the rename read uses the existing ten-second managed deadline; timeout neither cancels the lookup nor enables rename. Profile and viewerActions remain the two exact current reads.
 
 **Decision:** Mixed native failures in one envelope present unavailable before denied before failed, keep the longest Retry-After, and never leave a previously available destination clickable.
+
+A valid Account or shell sign-out POST can leave without a draft warning. This exception applies to one
+document departure. A failed submission, deliberate recovery or new interaction clears it. If the document
+stays open, normal navigation still reviews unresolved drafts and never resubmits the POST.
 
 **Decision:** Sign-out recovery bounds the existing session query with that same deadline. Timeout keeps original uncertainty visible, unlocks only the deliberate Reload, and never submits sign-out or treats a late session as idle for an obsolete viewer.
 

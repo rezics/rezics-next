@@ -82,7 +82,12 @@ export function KnowledgeWorkspaceNavigation({
           if (link) selectNavigation(current(), () => document.getElementById('main-content'));
         }}
       >
-        <Link to="/knowledge" preload={false} className={`${knowledgeLink} min-h-10 gap-2 px-2 text-sm`}>
+        <Link
+          to="/knowledge"
+          activeOptions={{ exact: true }}
+          preload={false}
+          className={`${knowledgeLink} min-h-10 gap-2 px-2 text-sm`}
+        >
           <ArrowLeft aria-hidden className="size-4 shrink-0" />
           {m.knowledge_navigation_heading({}, options)}
         </Link>
