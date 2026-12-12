@@ -194,6 +194,7 @@ export const HostedResolutionSchema = t.Object(
           sha256: digest,
           authorId: HostedIdSchema,
           licence: t.String({ minLength: 1, maxLength: 128 }),
+          subjectIds: t.Optional(t.Array(HostedIdSchema, { maxItems: 128, uniqueItems: true })),
         },
         closed,
       ),

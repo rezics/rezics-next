@@ -434,6 +434,9 @@ export async function resolveHostedOccurrence(
         sha256: placement.target.sha256,
         authorId: target.authorId,
         licence: target.licence,
+        ...(membership && 'documentId' in placement.target && 'subjectIds' in target && target.subjectIds !== undefined
+          ? { subjectIds: target.subjectIds }
+          : {}),
       };
     }
   }

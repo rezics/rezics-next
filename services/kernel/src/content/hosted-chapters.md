@@ -864,6 +864,11 @@ Base64 decodes to the exact canonical snapshot covered by that digest, including
 and unavailable chapters have a null document. Responses use private, no-store caching and record native session
 anchors.
 
+For an original manuscript chapter in a publication, both occurrence resolution and the body endpoint
+include `document.subjectIds`. These are the exact saved references for the selected release occurrence
+and language, up to 128 distinct routed IDs or `[]` when none were saved. Each Subject requires its own
+access check. Reused Posts, draft structures, metadata and Library resume omit this field.
+
 Decision: expose the existing metadata resolver as `hosted_catalogue.resolve_metadata` for Book occurrence and
 breadcrumb reads. Its closed response contains only `catalogueId`, `revisionId`, `kind`, `sourceRevisionId` and
 `occurrence`, reusing the selection, current Access, session anchors, private/no-store and error semantics of exact
