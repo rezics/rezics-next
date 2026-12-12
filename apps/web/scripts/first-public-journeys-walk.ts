@@ -6,6 +6,13 @@
  * this walk does not repair startup or seed transport. The 17-row report and its evidence stay under
  * `.temp/goal/performance/` and never record secrets.
  */
+import {
+  readWalkSeed,
+  workIdentity,
+  currentCollections,
+  walkSeedEnvironment,
+  waitForSeedIdentity,
+} from './walk-showcase.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -34,7 +41,6 @@ const root = resolve(import.meta.dir, '../../..');
 export const evidenceDir = join(root, '.temp/goal/performance');
 const seedResult = join(root, '.temp/cross-media-seed/result.json');
 const keysPath = join(root, '.temp/local-stack/keys.json');
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 860 };
 let hydrateBudgetMs = 180_000;
@@ -97,15 +103,6 @@ async function child(command: string[], name: string, env: NodeJS.ProcessEnv = p
   return code ?? 1;
 }
 
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
 async function sourceRevision(): Promise<string> {
   const proc = Bun.spawn(['git', 'rev-parse', 'HEAD'], { cwd: root, stdout: 'pipe', stderr: 'ignore' });
   const text = (await new Response(proc.stdout).text()).trim();
@@ -157,39 +154,16 @@ type Seed = {
   handle?: string | undefined;
 };
 
-function workIdentity(seed: Json, provider: string, externalId: string): string | undefined {
-  for (const entry of (seed.readings as Json[] | undefined) ?? []) {
-    if (entry?.source !== provider || entry.externalId !== externalId) continue;
-    const id = (entry.subject as Json | undefined)?.subject
-      ? ((entry.subject as Json).subject as Json).id
-      : (entry.subject as Json | undefined)?.id;
-    if (typeof id === 'string' && uuid.test(id)) return id;
-  }
-  for (const entry of (seed.workLinks as Json[] | undefined) ?? []) {
-    const source = entry?.source as Json | undefined;
-    if (source?.provider !== provider || source.externalId !== externalId) continue;
-    const id = (source.subject as Json | undefined)?.subjectId;
-    if (typeof id === 'string' && uuid.test(id)) return id;
-  }
-  return undefined;
-}
-
 async function readSeed(): Promise<Seed> {
   if (!(await Bun.file(seedResult).exists())) throw new Error(`seed result missing: ${seedResult}`);
-  const raw = JSON.parse(await readFile(seedResult, 'utf8')) as Json;
-  const showcase = (raw.developmentShowcase as Json | undefined) ?? {};
-  const community = (showcase.community as Json | undefined) ?? {};
-  const collections = ((showcase.collections as Json[] | undefined) ?? []).filter(
-    (row) => row.status === 'current' && (row.public as Json | undefined)?.id,
-  );
-  const published = collections[0];
-  const workFromCommunity =
-    community.state === 'published' && typeof (community.source as Json | undefined)?.subjectId === 'string'
-      ? String((community.source as Json).subjectId)
-      : undefined;
+  const raw = await readWalkSeed();
+  const community = raw.developmentShowcase?.community;
   return {
-    workId: workFromCommunity ?? workIdentity(raw, 'vndb', 'v2002') ?? workIdentity(raw, 'bangumi', '10380'),
-    collectionId: published ? String((published.public as Json).id) : undefined,
+    workId:
+      community?.state === 'published'
+        ? community.source.subjectId
+        : (workIdentity(raw, 'vndb', 'v2002') ?? workIdentity(raw, 'bangumi', '10380')),
+    collectionId: currentCollections(raw.developmentShowcase)[0]?.id,
     accountId: typeof raw.accountId === 'string' ? raw.accountId : undefined,
     handle: typeof raw.handle === 'string' ? raw.handle : 'developer',
   };
@@ -705,20 +679,8 @@ export async function run(): Promise<PathResult[]> {
     }
   };
 
-  const { retireDevelopmentSeedState, retireStaleSeedJournals, kernelEnvironment } =
-    await import('../../../services/auth/scripts/dev-stack.ts');
-  await retireDevelopmentSeedState(root);
-  const kernelEnv = await kernelEnvironment();
-  if (kernelEnv.DATABASE_URL) await retireStaleSeedJournals(root, kernelEnv.DATABASE_URL);
-
-  const personaCode = await child(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'], 'persona');
-  if (personaCode !== 0) {
-    failRest(`persona exited ${personaCode}; see .temp/goal/performance/persona.log`);
-    await writeEvidence(source, devRevision, base, results, stackIfAdmitted());
-    hourly(results);
-    return results;
-  }
-  const seedEnv = { ...process.env, ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))) };
+  await waitForSeedIdentity();
+  const seedEnv = await walkSeedEnvironment();
   const seedStarted = performance.now();
   const seedCode = await child(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], 'seed', seedEnv);
   const seedElapsedMs = Math.round(performance.now() - seedStarted);

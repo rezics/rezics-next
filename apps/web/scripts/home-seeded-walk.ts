@@ -4,7 +4,11 @@
  * anonymous, reader and replacement sessions are walked through Web's own pages. Every write is an ordinary native
  * command with a fresh idempotency key. Evidence contains identities, routes and visible facts, never secrets.
  */
-import { parseEnv } from 'node:util';
+import type { FeedPage } from '@rezics/client';
+import { openAccountMenu } from '../tests/support/account-menu.ts';
+import { QUESTION as standardQuestion } from '../src/ratings/question-ids.ts';
+import { registerWalkReader, signInWalkReader } from './walk-website-browser.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -16,8 +20,6 @@ import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.t
 
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/home-walk');
-const standardQuestion = '00000000-0000-7000-8000-000000000001';
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const collectionTimeout = 480_000;
 
 type Json = Record<string, unknown>;
@@ -38,11 +40,6 @@ function stackOrigins(): Stack {
     issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
     kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
   };
-}
-
-function requireId(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !uuid.test(value)) throw new Error(`${label} is not a native identity`);
-  return value;
 }
 
 async function child(command: string[], name: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -87,125 +84,33 @@ function requireOk(result: { status: number; value: Json }, label: string, expec
   return result.value;
 }
 
-type Showcase = {
-  workId: string;
-  placeId: string;
-  threadId: string;
-  collections: { id: string; memberIds: string[] }[];
-};
-
-/** Reads only the seed's published identities: the Steins;Gate work, its Global thread and public Collections. */
-async function readShowcase(): Promise<Showcase> {
-  const result = JSON.parse(await readFile(join(root, '.temp/cross-media-seed/result.json'), 'utf8')) as {
-    developmentShowcase?: {
-      community?: {
-        state?: string;
-        source?: { subjectId?: unknown };
-        placeId?: unknown;
-        thread?: { threadId?: unknown };
-      };
-      collections?: {
-        status?: string;
-        public?: { id?: unknown };
-        members?: { subjectId?: unknown }[];
-      }[];
-    };
-  };
-  const showcase = result.developmentShowcase;
-  const community = showcase?.community;
-  if (community?.state !== 'published') throw new Error('the seed did not publish the Global discussion community');
-  const collections = (showcase?.collections ?? [])
-    .filter((row) => row.status === 'current' && row.public?.id !== undefined)
-    .map((row) => ({
-      id: requireId(row.public!.id, 'seeded Collection'),
-      memberIds: (row.members ?? []).map((member) => requireId(member.subjectId, 'seeded member subject')),
-    }));
-  if (collections.length === 0) throw new Error('the seed published no public Collection');
-  return {
-    workId: requireId(community.source?.subjectId, 'seeded work'),
-    placeId: requireId(community.placeId, 'seeded publication place'),
-    threadId: requireId(community.thread?.threadId, 'seeded thread'),
-    collections,
-  };
-}
-
-function observedFeed(page: Json): unknown[] {
-  const items = Array.isArray(page.feedItems) ? (page.feedItems as Json[]) : [];
-  return items.map((item) => ({
-    id: item.id,
-    source: item.source,
-    destination: item.destination,
-  }));
-}
-
-/** Waits for discovery to publish the seeded Collection card with its curator and preview facts. */
-async function waitForCollectionCard(stack: Stack, collectionId: string): Promise<Json> {
+/** Choose an actual published occurrence from this anonymous Home window. */
+async function waitForCollectionCard(
+  stack: Stack,
+  collections: Awaited<ReturnType<typeof readWalkShowcase>>['collections'],
+) {
   const deadline = Date.now() + collectionTimeout;
-  let last: unknown = undefined;
   while (Date.now() < deadline) {
-    const feed = requireOk(
+    const result = requireOk(
       await kernel(stack, 'GET', '/v1/feedItems', { query: { stream: 'home', limit: '20' } }),
       'public Home feed',
     );
-    last = observedFeed(feed);
-    const item = (feed.feedItems as Json[] | undefined)?.find(
-      (row) => (row.destination as Json | undefined)?.id === collectionId,
-    );
-    const card = (item?.summary as Json | undefined)?.card as Json | undefined;
-    if (
-      card &&
-      (card.curator as Json | undefined)?.state === 'available' &&
-      (card.preview as Json | undefined)?.state === 'available'
-    )
-      return item!;
-    await Bun.sleep(5_000);
+    for (const item of result.feedItems as FeedPage['feedItems']) {
+      if (item.source !== 'discovery' || item.destination.kind !== 'collection' || !('card' in item.summary)) continue;
+      const collection = collections.find((entry) => entry.id === item.destination.id);
+      const { curator, preview } = item.summary.card;
+      if (!collection || curator.state !== 'available' || preview.state !== 'available') continue;
+      const member = preview.members.find((row) => collection.memberIds.includes(row.subject.id));
+      if (!member) continue;
+      return { collection, item, member, label: curator.label };
+    }
+    await Bun.sleep(5000);
   }
-  throw new Error(`discovery did not publish the seeded Collection card: ${JSON.stringify(last).slice(0, 800)}`);
+  throw new Error('Home did not publish a seeded Collection and a matching member');
 }
 
 async function hydrated(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 180_000 });
-}
-
-/** Signs an ordinary reader up through the served Auth page; the local widget completes its own challenge. */
-async function signUp(page: Page, stack: Stack, account: { handle: string; email: string; password: string }) {
-  await page.goto(`${stack.issuer}/signup`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await hydrated(page);
-  await page.locator('input[name="handle"]').fill(account.handle);
-  await page.locator('input[name="email"]').fill(account.email);
-  for (const field of await page.locator('input[type="password"]').all()) await field.fill(account.password);
-  await page.locator('form button[type="submit"]').first().click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/signup'), { timeout: 180_000 });
-}
-
-/** Completes Web's own sign-in journey, through Auth's login form and back to Web's return path. */
-async function signIn(page: Page, stack: Stack, account: { email: string; password: string }) {
-  await page.goto(`${stack.web}/en/auth/sign-in?return_to=${encodeURIComponent('/en/')}`, {
-    waitUntil: 'domcontentloaded',
-    timeout: 180_000,
-  });
-  for (let attempt = 0; attempt < 4 && new URL(page.url()).origin === stack.issuer; attempt++) {
-    await hydrated(page);
-    const email = page.locator('input[type="email"]');
-    if (await email.count()) {
-      await email.fill(account.email);
-      await page.locator('input[type="password"]').fill(account.password);
-    }
-    await page.locator('form button[type="submit"]').first().click();
-    await page.waitForLoadState('domcontentloaded');
-  }
-  await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith('/en'), { timeout: 180_000 });
-}
-
-/** Submits Web's account-menu sign-out form, which is the control a person uses. */
-async function signOut(page: Page, stack: Stack) {
-  await page.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await hydrated(page);
-  await page
-    .locator('form[action="/auth/sign-out"]')
-    .first()
-    .evaluate((form) => (form as HTMLFormElement).requestSubmit());
-  await page.waitForLoadState('domcontentloaded');
 }
 
 async function main() {
@@ -213,14 +118,14 @@ async function main() {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   const steps: Step[] = [];
 
-  await child(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'], 'persona');
-  const seedEnv = { ...process.env, ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')) };
+  await waitForSeedIdentity();
+  const seedEnv = await walkSeedEnvironment();
   await child(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], 'seed', seedEnv);
-  // Auth pages and Web start after the seed, as an admitted stack requires; `stop` runs before evidence is written.
+  // Web starts after seed publication. Release the pages owned by this visit before writing evidence.
   const observed = await withWalkResources(async (own) => {
     const frontends = await startSeededFrontends();
     own('Home frontends', () => frontends.stop());
-    const showcase = await readShowcase();
+    const showcase = await readWalkShowcase();
     steps.push({
       name: 'seed',
       observed: { workId: showcase.workId, placeId: showcase.placeId, collections: showcase.collections.length },
@@ -228,8 +133,8 @@ async function main() {
 
     const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
     const developer = await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
-    const collection = showcase.collections.find((row) => row.memberIds.length > 0);
-    if (!collection) throw new Error('the seed published no Collection with members');
+    if (!showcase.collections.some((row) => row.memberIds.length))
+      throw new Error('the seed published no Collection with members');
     const reader = {
       handle: `walk-${randomBytes(3).toString('hex')}`,
       email: `walk.reader.${randomBytes(4).toString('hex')}@rezics.test`,
@@ -249,40 +154,49 @@ async function main() {
       viewport: { width: 1280, height: 900 },
     });
     const signupPage = await member.newPage();
-    await signUp(signupPage, stack, reader);
+    const registeredId = await registerWalkReader(signupPage, stack, reader);
     steps.push({ name: 'reader signup', observed: { handle: reader.handle } });
 
     const { bearer: readerToken, accountId: readerId } = await walkWebsiteIdentity(stack, reader);
-    if (readerId === developer.accountId) throw new Error('Home needs independent reader and replacement accounts');
+    if (readerId !== registeredId || readerId === developer.accountId)
+      throw new Error('Home needs independent reader and replacement accounts');
     const written = await kernel(stack, 'PUT', `/v1/libraryEntries/${showcase.workId}`, {
       bearer: readerToken,
-      body: { state: 'reading' },
+      body: { state: 'in_progress' },
     });
     if (written.status !== 200 && written.status !== 201)
       throw new Error(
         `reader library entry returned HTTP ${written.status}: ${JSON.stringify(written.value).slice(0, 600)}`,
       );
-    const entry = written.value;
+    const entry = written.value.libraryEntry as Json | undefined;
+    if (entry?.subjectId !== showcase.workId || entry.state !== 'in_progress')
+      throw new Error('The saved entry does not match the selected work');
     const vote = requireOk(
-      await kernel(stack, 'POST', `/v1/subjects/${showcase.workId}/ratings/${standardQuestion}/vote`, {
+      await kernel(stack, 'PUT', `/v1/subjects/${showcase.workId}/ratings/${standardQuestion}/vote`, {
         bearer: readerToken,
         body: { units: 14 },
       }),
       'reader vote',
     );
     const reaction = requireOk(
-      await kernel(stack, 'POST', `/v1/threads/${showcase.threadId}/reaction`, {
+      await kernel(stack, 'PUT', `/v1/threads/${showcase.threadId}/reaction`, {
         bearer: readerToken,
         body: { kind: 'upvote' },
       }),
       'reader reaction',
     );
+    if (reaction.kind !== 'upvote') throw new Error('The reaction was not recorded');
     steps.push({
       name: 'reader writes',
-      observed: { entry: Object.keys(entry), vote: Object.keys(vote), reaction: reaction.kind },
+      observed: { entry: entry.state, vote: vote.units, reaction: reaction.kind },
     });
 
-    const feedItem = await waitForCollectionCard(stack, collection.id);
+    const {
+      collection,
+      item: feedItem,
+      member: occurrence,
+      label,
+    } = await waitForCollectionCard(stack, showcase.collections);
     steps.push({ name: 'discovery card', observed: feedItem.destination });
 
     // Anonymous visitor: the installed Collection card, its curator and occurrence-bound preview links.
@@ -291,29 +205,27 @@ async function main() {
     await hydrated(visitor);
     const row = visitor.locator(`li[data-feed-id="discovery:commerce:${collection.id}"]`);
     await row.waitFor({ state: 'visible', timeout: 180_000 });
-    const publicCard = (feedItem.summary as Json).card as Json;
-    const label = (publicCard.curator as Json).label;
-    const members = row.locator('a[href*="/subjects/"][href*="via="]');
-    const card = { members: await members.count() };
-    if (typeof label !== 'string' || !(await row.innerText()).includes(label) || card.members < 1)
-      throw new Error(`Collection card facts missing: ${JSON.stringify(card)}`);
+    const memberLink = row.locator(`a[href*="/subjects/${occurrence.subject.id}"][href*="via="]`);
+    if (!label || !(await row.innerText()).includes(label)) throw new Error('Collection curator missing');
     const homeUrl = visitor.url();
-    await members.first().click();
-    await visitor.waitForURL((url) => url.pathname.includes('/subjects/') && url.searchParams.has('via'), {
-      timeout: 120_000,
-    });
+    await memberLink.first().click();
+    await visitor.waitForURL(
+      (url) =>
+        url.pathname.includes('/subjects/' + occurrence.subject.id) &&
+        url.searchParams.get('via')?.endsWith('#collection-member-' + occurrence.id) === true,
+      { timeout: 120_000 },
+    );
     steps.push({ name: 'member link', url: visitor.url() });
     await visitor.goBack({ waitUntil: 'domcontentloaded' });
     await hydrated(visitor);
     await visitor
       .locator(`li[data-feed-id="discovery:commerce:${collection.id}"]`)
       .waitFor({ state: 'visible', timeout: 120_000 });
-    steps.push({ name: 'anonymous return', url: visitor.url(), observed: { homeUrl, card } });
+    if (visitor.url() !== homeUrl) throw new Error('Back did not return to the original feed');
+    steps.push({ name: 'anonymous return', url: visitor.url(), observed: { member: occurrence.id } });
 
     // Ordinary reader: personal facts for the admitted work, retained through a reload of the same page.
-    await signIn(signupPage, stack, reader);
-    await signupPage.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await hydrated(signupPage);
+    await signInWalkReader(signupPage, stack, reader);
     const work = signupPage
       .locator('li[data-feed-id]')
       .filter({
@@ -321,20 +233,35 @@ async function main() {
       })
       .first();
     await work.getByRole('link', { name: 'Your Library', exact: true }).waitFor({ state: 'visible', timeout: 180_000 });
-    const score = await work.locator('[data-slot="home-work-library-score"]').textContent();
+    const personalScore = work.locator('[data-slot="home-work-library-score"]');
+    await personalScore.waitFor({ state: 'visible' });
+    await signupPage.reload({ waitUntil: 'domcontentloaded' });
+    await signupPage.locator('[data-home-feed-mounted="true"][aria-busy="false"]').waitFor({ timeout: 180_000 });
+    const score = await personalScore.textContent();
     if (!score?.includes('7 / 10')) throw new Error(`reader score was ${JSON.stringify(score)}, expected 7 / 10`);
     steps.push({ name: 'reader personal facts', url: signupPage.url(), observed: { score } });
 
     // Session replacement: sign-out withdraws the reader's facts; the developer sees none of them.
-    await signOut(signupPage, stack);
-    await signupPage.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await hydrated(signupPage);
+    const menu = await openAccountMenu(signupPage);
+    const signedOut = signupPage.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url() === stack.web + '/auth/sign-out',
+    );
+    await menu.getByRole('button', { name: 'Sign out', exact: true }).click();
+    if ((await signedOut).status() !== 303) throw new Error('Home sign-out was refused');
+    await signupPage.waitForURL((url) => url.origin === stack.web && url.pathname === '/en', {
+      waitUntil: 'domcontentloaded',
+      timeout: 180_000,
+    });
+    await signupPage.locator('[data-home-feed-mounted="true"][aria-busy="false"]').waitFor({ timeout: 180_000 });
+    await signupPage.getByRole('banner').getByRole('button', { name: 'Account', exact: true }).click();
+    await signupPage
+      .getByRole('group', { name: 'Account', exact: true })
+      .getByRole('link', { name: 'Sign in', exact: true })
+      .waitFor();
     if ((await signupPage.locator('[data-slot="home-work-library-score"]').count()) !== 0)
       throw new Error('reader facts remained after sign-out');
     steps.push({ name: 'sign-out retirement' });
-    await signIn(signupPage, stack, { email: 'developer@rezics.test', password: keys.password });
-    await signupPage.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await hydrated(signupPage);
+    await signInWalkReader(signupPage, stack, { email: 'developer@rezics.test', password: keys.password });
     await signupPage
       .locator('[data-home-feed-mounted="true"][aria-busy="false"][data-feed-source-state~="continue:ready"]')
       .waitFor({ timeout: 180_000 });

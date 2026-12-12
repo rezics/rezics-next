@@ -7,7 +7,9 @@
  * Evidence stays under `.temp/content-walk/`. A wrong result becomes a repair brief naming trigger, defect and correct
  * result.
  */
-import { parseEnv } from 'node:util';
+import { GLOBAL as globalContext, QUESTION as standardQuestion } from '../src/ratings/question-ids.ts';
+import { signInWalkReader } from './walk-website-browser.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import { createRequire } from 'node:module';
@@ -15,26 +17,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import {
-  waitUntilIdentityBootstrapRemainingZero,
   waitUntilWalkReady,
   walkIssuerForward,
+  walkOriginListening,
   walkStackLogPath,
 } from '../../../scripts/walk-stack.ts';
-import {
-  identityEpochBootstrapRemaining,
-  kernelEnvironment,
-  retireDevelopmentSeedState,
-  retireStaleSeedJournals,
-  startSeededFrontends,
-} from '../../../services/auth/scripts/dev-stack.ts';
+import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const webRoot = resolve(import.meta.dir, '..');
 const root = resolve(webRoot, '../..');
 const evidenceDir = join(root, '.temp/content-walk');
 const seedResultPath = join(root, '.temp/cross-media-seed/result.json');
 const signupTurnstile = 'rezics-local-signup';
-const standardQuestion = '00000000-0000-7000-8000-000000000001';
-const globalContext = '00000000-0000-8000-8000-000000000000';
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const launchLocales = ['en', 'zh-Hant', 'ja'] as const;
 
@@ -82,13 +77,6 @@ export type WalkSummary = {
   slowestFailure: { row: string; durationMs: number; defect: string } | null;
 };
 
-type Showcase = {
-  workId: string;
-  placeId: string;
-  threadId: string;
-  postId: string | null;
-  collections: { id: string }[];
-};
 type CreatedCommunity = {
   realmId: string;
   boardId: string;
@@ -104,7 +92,7 @@ type WalkContext = {
   banned: Persona;
   suspended: Persona;
   reviewer: Persona;
-  showcase: Showcase;
+  showcase: Awaited<ReturnType<typeof readWalkShowcase>>;
   community: CreatedCommunity;
   protectedRealmId: string;
 };
@@ -178,11 +166,10 @@ async function runCommand(command: string[], env: NodeJS.ProcessEnv = process.en
   return await child.exited;
 }
 
-/** Walk stacks defer Auth pages until after seed, so the issuer port is free. Own-key assertions still
- * target `${issuer}/token`; this forwards that origin to native Auth for the seed subprocess only, including
- * POST bodies, matching the VNDB seeded journey. */
+/** Keep the registered issuer for seed requests when the lightweight host defers Auth pages. */
 export async function withIssuerSeedProxy<T>(run: () => Promise<T>): Promise<T> {
   const issuer = loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN');
+  if (await walkOriginListening(issuer)) return run();
   const native = loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN');
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -297,26 +284,6 @@ function documentText(value: unknown): string {
   return text.join('').replace(/\s+/g, ' ').trim();
 }
 
-async function readShowcase(): Promise<Showcase> {
-  const seed = JSON.parse(await readFile(seedResultPath, 'utf8')) as Json;
-  const community = (seed.developmentShowcase as Json | undefined)?.community as Json | undefined;
-  if (community?.state !== 'published') throw new Error('seed did not publish the Global discussion community');
-  const source = community.source as Json | undefined;
-  const thread = community.thread as Json | undefined;
-  const collections = Array.isArray((seed.developmentShowcase as Json | undefined)?.collections)
-    ? (((seed.developmentShowcase as Json).collections as Json[]) ?? [])
-        .filter((row) => row.status === 'current' && row.public && typeof (row.public as Json).id === 'string')
-        .map((row) => ({ id: asId((row.public as Json).id, 'seeded Collection') }))
-    : [];
-  return {
-    workId: asId(source?.subjectId, 'seeded work'),
-    placeId: asId(community.placeId, 'seeded publication place'),
-    threadId: asId(thread?.threadId ?? thread?.id, 'seeded thread'),
-    postId: typeof thread?.postId === 'string' && uuid.test(thread.postId) ? thread.postId : null,
-    collections,
-  };
-}
-
 async function createWalkRealm(stack: Stack, developer: Persona, title: string, visibility: 'public' | 'protected') {
   const { realm } = requireStatus(
     await kernel(stack, 'POST', '/v1/realms', {
@@ -426,7 +393,6 @@ async function readInbox(
   person: Persona,
   query: Record<string, string> = { limit: '20', selection: 'all' },
 ): Promise<{ status: number; value: Json; items: InboxItem[] }> {
-  if (!person.accountId) throw new Error(`${person.label} account is required for inbox`);
   const page = await kernel(stack, 'GET', `/v1/accounts/${person.accountId}/notifications`, {
     bearer: person.bearer,
     query,
@@ -491,12 +457,10 @@ async function assertNoMatchingNotice(
 }
 
 async function unreadSummary(stack: Stack, person: Persona) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for unread`);
   return kernel(stack, 'GET', `/v1/accounts/${person.accountId}/notifications/count`, { bearer: person.bearer });
 }
 
 async function markInboxSeen(stack: Stack, person: Persona, through: string) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for markSeen`);
   return kernel(stack, 'POST', `/v1/accounts/${person.accountId}/notifications:markSeen`, {
     bearer: person.bearer,
     body: { through },
@@ -504,7 +468,6 @@ async function markInboxSeen(stack: Stack, person: Persona, through: string) {
 }
 
 async function readPreferences(stack: Stack, person: Persona) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for preferences`);
   return requireStatus(
     await kernel(stack, 'GET', `/v1/accounts/${person.accountId}/preferences`, { bearer: person.bearer }),
     `${person.label} preferences`,
@@ -1645,24 +1608,6 @@ async function walkIndependentQueues(context: WalkContext): Promise<Json> {
   };
 }
 
-async function signInThroughIssuer(page: import('playwright').Page, stack: Stack, email: string, password: string) {
-  for (let attempt = 0; attempt < 4 && new URL(page.url()).origin === stack.issuer; attempt++) {
-    await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 180_000 });
-    const emailField = page.locator('input[name="email"]');
-    if ((await emailField.count()) > 0) {
-      await emailField.fill(email);
-      await page.locator('input[name="password"]').fill(password);
-    }
-    const submit = page.getByRole('button', { name: 'Sign in', exact: true });
-    if ((await submit.count()) > 0) await submit.click();
-    else await page.locator('form button[type="submit"]').first().click();
-    await page.waitForLoadState('domcontentloaded');
-    const approve = page.getByRole('button', { name: 'Approve' });
-    if (await approve.isVisible({ timeout: 8_000 }).catch(() => false)) await approve.click();
-  }
-  await page.waitForURL((url) => url.origin === stack.web, { timeout: 180_000 });
-}
-
 async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Json> {
   const require = createRequire(resolve(root, 'apps/web/package.json'));
   const { chromium } = require('playwright') as typeof import('playwright');
@@ -1701,14 +1646,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     const member = await browser.newContext({ locale: 'en-US' });
     const signed = await member.newPage();
     signed.setDefaultTimeout(90_000);
-    await signed.goto(
-      `${context.stack.web}/en/auth/sign-in?return_to=${encodeURIComponent(`/en/subjects/${context.showcase.workId}`)}`,
-      {
-        waitUntil: 'domcontentloaded',
-        timeout: 180_000,
-      },
-    );
-    await signInThroughIssuer(signed, context.stack, context.member.email, context.member.password);
+    await signInWalkReader(signed, context.stack, context.member, '/en/subjects/' + context.showcase.workId);
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     const composer = `${context.stack.web}/en/subjects/${context.showcase.workId}/publish/${context.community.realmId}/discussion`;
     const compose = await signed.goto(composer, { waitUntil: 'domcontentloaded', timeout: 180_000 });
@@ -1726,11 +1664,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     const authorSession = await browser.newContext({ locale: 'en-US' });
     const inboxPage = await authorSession.newPage();
     inboxPage.setDefaultTimeout(90_000);
-    await inboxPage.goto(`${context.stack.web}/en/auth/sign-in?return_to=${encodeURIComponent('/en/inbox')}`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 180_000,
-    });
-    await signInThroughIssuer(inboxPage, context.stack, context.author.email, context.author.password);
+    await signInWalkReader(inboxPage, context.stack, context.author, '/en/inbox');
     await inboxPage.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     pages.push({
       persona: 'author',
@@ -1788,14 +1722,9 @@ async function main(): Promise<void> {
     throw new Error('The Content Goal walk runs on a walk stack whose brief lists native and browser acceptance');
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
-  await retireDevelopmentSeedState(root);
-  const kernelEnv = await kernelEnvironment();
-  const databaseUrl = kernelEnv.DATABASE_URL;
-  if (databaseUrl) await retireStaleSeedJournals(root, databaseUrl);
-  if (!databaseUrl) throw new Error('KERNEL DATABASE_URL missing');
   const bootstrapStarted = Date.now();
   try {
-    await waitUntilIdentityBootstrapRemainingZero(() => identityEpochBootstrapRemaining(databaseUrl));
+    await waitForSeedIdentity();
   } catch (error) {
     // A pre-seed failure is not a failed product journey. Retain the worker's causal trace before teardown.
     const stackLog = walkStackLogPath(root, walkId);
@@ -1825,14 +1754,7 @@ async function main(): Promise<void> {
     );
     throw error;
   }
-  if ((await runCommand(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'])) !== 0)
-    throw new Error('Developer persona provisioning failed');
-  const seedEnv = {
-    ...process.env,
-    ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
-    AUTH_ORIGIN: process.env.REZICS_LOCAL_STACK_ISSUER_ORIGIN,
-    KERNEL_ORIGIN: process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN,
-  };
+  const seedEnv = await walkSeedEnvironment();
   const seedCode = await withIssuerSeedProxy(() =>
     runCommand(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], seedEnv),
   );
@@ -1846,7 +1768,7 @@ async function main(): Promise<void> {
     deadlineMs: 20 * 60_000,
   });
   const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
-  const showcase = await readShowcase();
+  const showcase = await readWalkShowcase();
   const account = { email: 'developer@rezics.test', password: keys.password };
   const developer: Persona = { label: 'moderator', ...account, ...(await walkWebsiteIdentity(stack, account)) };
   const author = await registerPersona(stack, 'author');

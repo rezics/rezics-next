@@ -4,7 +4,6 @@ import {
   FIRST_PUBLIC_JOURNEYS,
   publicFields,
   summarizeWalk,
-  waitUntilIdentityBootstrapRemainingZero,
   walkStripeOrigin,
   type JourneyWalkRow,
 } from './support/goal-journey-walk.ts';
@@ -39,27 +38,4 @@ test('walk checkout URLs yield the hosted session and loopback Stripe origin', (
   expect(checkoutSessionIdFromUrl('https://checkout.stripe.com/c/pay/cs_test_walkSession')).toBe('cs_test_walkSession');
   expect(walkStripeOrigin({ STRIPE_API_HOST: 'http://127.0.0.1:18765' })).toBe('http://127.0.0.1:18765');
   expect(walkStripeOrigin({ STRIPE_API_HOST: 'https://api.stripe.com' })).toBeUndefined();
-});
-
-test('identity remaining wait returns once topology remaining is zero', async () => {
-  const seen: number[] = [];
-  await waitUntilIdentityBootstrapRemainingZero(
-    async () => {
-      seen.push(seen.length === 0 ? 12 : 0);
-      return seen.at(-1)!;
-    },
-    { sleep: async () => {}, ms: 5_000 },
-  );
-  expect(seen).toEqual([12, 0]);
-});
-
-test('identity remaining wait names the last remaining count', async () => {
-  let now = 0;
-  await expect(
-    waitUntilIdentityBootstrapRemainingZero(async () => 17, {
-      now: () => (now += 600),
-      sleep: async () => {},
-      ms: 1_000,
-    }),
-  ).rejects.toThrow('identity epoch bootstrap not caught up: remaining 17');
 });

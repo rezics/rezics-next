@@ -10,19 +10,15 @@
  * sign-in mismatch is a page failure except anonymous private pages, which
  * must leave the member shell.
  */
-import { parseEnv } from 'node:util';
+import { registerWalkReader, signInWalkReader } from '../../scripts/walk-website-browser.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from '../../scripts/walk-showcase.ts';
 import { walkWebsiteIdentity } from '../../scripts/walk-website.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import {
-  identityEpochBootstrapRemaining,
-  kernelEnvironment,
-  retireDevelopmentSeedState,
-  startSeededFrontends,
-} from '../../../../services/auth/scripts/dev-stack.ts';
+import { startSeededFrontends } from '../../../../services/auth/scripts/dev-stack.ts';
 import {
   createAccountTokenProvider,
   CredentialServiceError,
@@ -33,10 +29,8 @@ import {
   createWalkKernel,
   FIRST_PUBLIC_JOURNEYS,
   publicFields,
-  requireId,
   runJourney,
   summarizeWalk,
-  waitUntilIdentityBootstrapRemainingZero,
   type JourneyWalkRow,
   type WalkAccount,
   type WalkIdentities,
@@ -44,7 +38,6 @@ import {
 
 const root = resolve(import.meta.dir, '../../../..');
 const evidenceDir = join(root, '.temp/commerce-walk');
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const COMMERCE_JOURNEYS = new Set([
   'offer-management',
   'purchase',
@@ -184,68 +177,8 @@ function transportDetail(error: ImportTransportError): string {
     .join(' ');
 }
 
-async function waitUntilIdentityCaughtUp(): Promise<void> {
-  const env = await kernelEnvironment();
-  const databaseUrl = env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('KERNEL DATABASE_URL missing');
-  await waitUntilIdentityBootstrapRemainingZero(() => identityEpochBootstrapRemaining(databaseUrl));
-}
-
 function sourceRevision(): string {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-}
-
-async function readShowcase(): Promise<{ workId: string; collectionId?: string; offerId?: string }> {
-  const result = JSON.parse(await readFile(join(root, '.temp/cross-media-seed/result.json'), 'utf8')) as {
-    developmentShowcase?: {
-      community?: { state?: string; source?: { subjectId?: unknown } };
-      collections?: { status?: string; public?: { id?: unknown } }[];
-      offer?: { state?: string; offerId?: unknown };
-    };
-  };
-  const community = result.developmentShowcase?.community;
-  if (community?.state !== 'published') throw new Error('the seed did not publish the Global discussion community');
-  const collection = (result.developmentShowcase?.collections ?? []).find(
-    (row) => row.status === 'current' && row.public?.id !== undefined,
-  );
-  const offer = result.developmentShowcase?.offer;
-  return {
-    workId: requireId(community.source?.subjectId, 'seeded work'),
-    ...(collection?.public?.id ? { collectionId: requireId(collection.public.id, 'seeded Collection') } : {}),
-    ...(offer?.state === 'created' && offer.offerId ? { offerId: requireId(offer.offerId, 'seeded offer') } : {}),
-  };
-}
-
-async function hydrated(page: Page): Promise<void> {
-  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 180_000 });
-}
-
-async function signUp(page: Page, stack: Stack, account: { handle: string; email: string; password: string }) {
-  await page.goto(`${stack.issuer}/signup`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await hydrated(page);
-  await page.locator('input[name="handle"]').fill(account.handle);
-  await page.locator('input[name="email"]').fill(account.email);
-  for (const field of await page.locator('input[type="password"]').all()) await field.fill(account.password);
-  await page.locator('form button[type="submit"]').first().click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/signup'), { timeout: 180_000 });
-}
-
-async function signIn(page: Page, stack: Stack, account: { email: string; password: string }) {
-  await page.goto(`${stack.web}/en/auth/sign-in?return_to=${encodeURIComponent('/en/')}`, {
-    waitUntil: 'domcontentloaded',
-    timeout: 180_000,
-  });
-  for (let attempt = 0; attempt < 4 && new URL(page.url()).origin === stack.issuer; attempt++) {
-    await hydrated(page);
-    const email = page.locator('input[type="email"]');
-    if (await email.count()) {
-      await email.fill(account.email);
-      await page.locator('input[type="password"]').fill(account.password);
-    }
-    await page.locator('form button[type="submit"]').first().click();
-    await page.waitForLoadState('domcontentloaded');
-  }
-  await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith('/en'), { timeout: 180_000 });
 }
 
 function localize(path: string): string {
@@ -367,16 +300,6 @@ function assignedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return values;
 }
 
-async function seedEnv(stack: Stack): Promise<Record<string, string>> {
-  return assignedEnv({
-    ...process.env,
-    ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
-    KERNEL_ORIGIN: stack.kernel,
-    AUTH_ORIGIN: stack.issuer,
-    KERNEL_PORT: new URL(stack.kernel).port,
-  });
-}
-
 async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await writeFile(
@@ -390,7 +313,7 @@ async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<v
   } catch (first) {
     const observed = first instanceof Error ? first.message : String(first);
     if (!/Import transport request failed/i.test(observed)) throw first;
-    await waitUntilIdentityCaughtUp();
+    await waitForSeedIdentity();
     await waitUntilImportReady(stack.kernel, env);
     await child(command, 'seed-retry', env);
   }
@@ -486,21 +409,19 @@ async function main() {
   let browser: Browser | undefined;
   try {
     await waitUntilActiveRelease(stack.kernel);
-    await retireDevelopmentSeedState(root);
-    await waitUntilIdentityCaughtUp();
-    await child(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'], 'persona');
-    const env = await seedEnv(stack);
+    await waitForSeedIdentity();
+    const env = assignedEnv({ ...(await walkSeedEnvironment()), KERNEL_PORT: new URL(stack.kernel).port });
     await waitUntilImportReady(stack.kernel, env);
     await seedCatalog(stack, env);
     frontends = await startSeededFrontends();
-    const showcase = await readShowcase();
+    const showcase = await readWalkShowcase();
     const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
     browser = await chromium.launch({ headless: true, env: { ...process.env, TMPDIR: '/tmp/rw' } });
     const anonymousContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const identities: WalkIdentities = {
       workId: showcase.workId,
-      collectionId: showcase.collectionId,
-      offerId: showcase.offerId,
+      ...(showcase.collections[0] ? { collectionId: showcase.collections[0].id } : {}),
+      ...(showcase.offerId ? { offerId: showcase.offerId } : {}),
     };
 
     // Public/anonymous pages run before any website sign-in.
@@ -543,15 +464,19 @@ async function main() {
     const developerPage = await developerContext.newPage();
     const memberPage = await memberContext.newPage();
     const otherPage = await otherContext.newPage();
-    await signIn(developerPage, stack, { email: 'developer@rezics.test', password: keys.password });
-    await signUp(memberPage, stack, member);
-    await signUp(otherPage, stack, otherAccount);
-    await signIn(memberPage, stack, member);
-    await signIn(otherPage, stack, otherAccount);
+    await signInWalkReader(developerPage, stack, { email: 'developer@rezics.test', password: keys.password });
+    const memberId = await registerWalkReader(memberPage, stack, member);
+    const otherId = await registerWalkReader(otherPage, stack, otherAccount);
+    await signInWalkReader(memberPage, stack, member);
+    await signInWalkReader(otherPage, stack, otherAccount);
     await developerPage.close();
     const memberIdentity = await walkWebsiteIdentity(stack, member);
     const otherIdentity = await walkWebsiteIdentity(stack, otherAccount);
-    if (new Set([developer.accountId, memberIdentity.accountId, otherIdentity.accountId]).size !== 3)
+    if (
+      memberId !== memberIdentity.accountId ||
+      otherId !== otherIdentity.accountId ||
+      new Set([developer.accountId, memberId, otherId]).size !== 3
+    )
       throw new Error('Commerce requires three separate accounts');
     const ctx = {
       kernel,
