@@ -306,6 +306,8 @@
   "arc_author_recover_help": "Collez votre copie en lieu sûr avant de fermer. Le format JSON conserve la structure du corps du texte. Les deux copies excluent les fichiers, la licence et les références aux sujets.",
   "arc_author_recover_json": "Copier le corps du texte au format JSON",
   "arc_author_recover_text": "Copier le titre et le texte brut",
+  "arc_author_subject_number": "Référence au sujet {number}",
+  "arc_author_subject_review": "Consulter les noms publics des sujets ({count})",
   "arc_entry_books_denied": "Cette session ne vous permet pas d’accéder à votre liste de livres.",
   "arc_entry_books_page_stale": "Cette page de votre liste de livres n’est plus disponible. Reprenez à la première page.",
   "arc_entry_books_restart": "Recharger la première page",

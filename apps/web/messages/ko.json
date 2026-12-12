@@ -306,6 +306,8 @@
   "arc_author_recover_help": "닫기 전에 복사한 내용을 안전한 곳에 붙여넣으세요. JSON은 본문 구조를 유지합니다. 두 방식 모두 파일, 라이선스, 주제 참조는 복사하지 않습니다.",
   "arc_author_recover_json": "본문을 JSON으로 복사",
   "arc_author_recover_text": "제목과 일반 텍스트 복사",
+  "arc_author_subject_number": "주제 참조 {number}",
+  "arc_author_subject_review": "공개된 주제 이름 확인({count}개)",
   "arc_entry_books_denied": "현재 세션에서는 내 도서 목록에 접근할 수 없습니다.",
   "arc_entry_books_page_stale": "도서 목록의 이 페이지는 더 이상 볼 수 없습니다. 첫 페이지부터 다시 시작하세요.",
   "arc_entry_books_restart": "첫 페이지 다시 불러오기",

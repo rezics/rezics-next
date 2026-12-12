@@ -306,6 +306,8 @@
   "arc_author_recover_help": "Paste your copy somewhere safe before closing. JSON keeps the structure of the body. Both copies omit files, the licence and Subject references.",
   "arc_author_recover_json": "Copy body as JSON",
   "arc_author_recover_text": "Copy title and plain text",
+  "arc_author_subject_number": "Subject reference {number}",
+  "arc_author_subject_review": "Review public Subject names ({count})",
   "arc_entry_books_denied": "You can’t access your book list in this session.",
   "arc_entry_books_page_stale": "This page of your book list is no longer available. Start again from the first page.",
   "arc_entry_books_restart": "Reload the first page",
