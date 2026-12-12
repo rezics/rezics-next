@@ -275,6 +275,26 @@ Keep the record, retain the paragraphs and emit elapsed phase times without addr
 content. The setup timeout measures neither chapter access nor the time to readable text.
 Require a completed control before pricing a shorter loading indicator.
 
+#### Before the chapter heading
+
+A current chapter reads the title-bearing description in
+[admission](../../../apps/web/src/books/reader/visit.ts), then two pairs of
+frozen and current descriptions around [page work](../../../apps/web/src/books/reader/native-mapper.ts).
+Each pair already overlaps. For a published Post these five
+[descriptions](../../../services/kernel/src/content/hosted-chapters-reads.ts)
+previously repeated the same closing procedure twice in succession. Keeping
+the original opening and closing it immediately after immutable revision
+selection removes five intervening rounds. An old selected release adds
+another description. Private structures, originals and the optional release
+stamp are outside this change.
+
+If each omission saves d ms, the two parallel pairs expose 2d on the critical
+path. Admission can add at most d under a loading indicator. Even at d = 25 ms
+that predicts only 50–75 ms. Keep the independent body authorization and
+[withdrawal during descriptor selection](../../../services/kernel/test/content/hosted-occurrence-metadata.test.ts).
+Price this separately from the indicator, using the same first paragraph,
+release, locale and browser start.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished

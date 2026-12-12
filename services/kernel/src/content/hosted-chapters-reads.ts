@@ -77,7 +77,7 @@ async function prepareCatalogue(
   catalogueId: string,
   selection: HostedReadSelection,
   context: ReadContext,
-  purpose: 'read' | 'revise' | { occurrenceId: string },
+  purpose: 'read' | 'revise' | 'description' | { occurrenceId: string },
 ) {
   const route = identity(catalogueId, selection.revisionId);
   if (selection.kind !== undefined && selection.kind !== 'structure' && selection.kind !== 'publication')
@@ -183,7 +183,10 @@ async function prepareCatalogue(
       ),
     };
   };
-  if (!point) await finish();
+  // A public Post description has no page work after revision selection. Its caller
+  // closes the retained opening immediately, before taking the title or anchor.
+  const description = purpose === 'description' && published && view.kind === 'publication';
+  if (!point && !description) await finish();
   return {
     route,
     epoch: initial.anchor.epoch,
@@ -243,7 +246,13 @@ export async function readHostedCatalogue(
   context: ReadContext,
   releaseAuthor?: string,
 ) {
-  const selected = await selectHostedCatalogue(deps, catalogueId, selection, context);
+  const selected = await prepareCatalogue(
+    deps,
+    catalogueId,
+    selection,
+    context,
+    selection.kind === 'publication' && releaseAuthor === undefined ? 'description' : 'read',
+  );
   const stampRequested =
     context.actor.kind === 'anonymous' &&
     releaseAuthor !== undefined &&
