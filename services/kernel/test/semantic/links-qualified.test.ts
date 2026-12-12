@@ -5,6 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { disclosedRelationStatement, linkProjection } from '../../src/semantic/links.ts';
@@ -40,6 +41,7 @@ beforeAll(async () => {
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const kernel = createKernel({
   pool,
+  receiptKeys: testReceiptKeys(),
   access: realAccess.access,
   tokens,
   routeKey: new Uint8Array(32).fill(4),

@@ -12,6 +12,8 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
 import { moderateStatement } from '../../src/semantic/moderation.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
+import readSummaries from '../../src/semantic/summaries-read.sql';
+import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
 import { createRealAccess } from './real-access.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -332,7 +334,11 @@ test("a relation page's summaries are bounded by partitions touched", async () =
           const originalQuery = client.query.bind(client);
           client.query = ((query: any, ...args: any[]) => {
             const text = typeof query === 'string' ? query : query?.text;
-            if (typeof text === 'string' && text.includes('original uuid')) summaryStatements++;
+            if (
+              text === readSummaries['~standard'].query.text ||
+              text === readRequestedSummaries['~standard'].query.text
+            )
+              summaryStatements++;
             return originalQuery(query, ...args);
           }) as typeof client.query;
           return client;
@@ -357,7 +363,8 @@ test("a relation page's summaries are bounded by partitions touched", async () =
           caughtUp: true,
         });
         expect(page.links).toHaveLength(scale);
-        expect(summaryStatements).toBe(4);
+        // All four logical homes are still addressed, in one native batch.
+        expect(summaryStatements).toBe(1);
       } finally {
         db.pool.connect = originalConnectMethod;
         for (const [client, query] of originalClientQueries) client.query = query;

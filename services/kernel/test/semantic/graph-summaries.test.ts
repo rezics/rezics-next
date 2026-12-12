@@ -1,29 +1,24 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createAccess } from '../../src/access/index.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { expandSlot } from '../../src/semantic/slots.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
 import type { CoverSummary, SubjectSummary } from '../../src/semantic/summaries.ts';
 import { capture, costOf, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
+import { createRealAccess, subjectIdentityEditor, type RealAccessFixture } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 let db: GrowthDatabase;
-const actor = {
-  kind: 'account',
-  accountId: newId(0),
-  clientId: 'graph-summary-test',
-  scopes: [],
-  requestedBy: null,
-  authnEpoch: 1,
-} as const;
+const accountId = newId(0);
+let editor: RealAccessFixture<'editor'>;
 const denied = new Set<string>();
 const checked = new Set<string>();
 const credit = {
@@ -53,6 +48,8 @@ let kernel: ReturnType<typeof createKernel>;
 beforeAll(async () => {
   db = await openGrowthDatabase(databaseUrl);
   await bootstrapRelease(db.pool, bundledRelease);
+  editor = await createRealAccess(db.admin, { editor: accountId }, ['subject:create']);
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   kernel = createKernel({
     pool: db.pool,
     access(config) {
@@ -81,9 +78,8 @@ async function subject(
 ) {
   const id = newId(route);
   const created = await createSubject(db.pool, {
-    actor,
+    ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
     target: { route, id },
-    idempotencyKey: randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: {
       type,
@@ -91,7 +87,6 @@ async function subject(
       statements: Object.fromEntries(Object.entries(statements).filter(([property]) => property !== 'schema:image')),
     },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
   });
   if (statements['schema:image']) {
     const revision = await db.admin.query(
@@ -119,7 +114,7 @@ async function cover(route: number) {
   await db.admin.query(
     `INSERT INTO content.media (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,actual_byte_count,sha256,state,key,transaction_id,source_url,credit,provenance,width,height,thumbhash,average_color,crop,focal_x,focal_y)
      VALUES ($1,$2,$3,$4,$2::uuid::text,'cover','image/jpeg',256,256,$5,'available','m/'||$2::uuid::text||'/original',$6,'https://images.example.test/cover.jpg',$7,$8,1200,1800,decode('AQID','base64'),'#5a4632',ARRAY[10,20,300,500],0.25,0.75)`,
-    [route, id, newId(route), actor.accountId, 'a'.repeat(64), newId(route), credit, provenance],
+    [route, id, newId(route), accountId, 'a'.repeat(64), newId(route), credit, provenance],
   );
   for (const format of ['avif', 'webp'])
     await db.admin.query(
@@ -243,7 +238,7 @@ test('graph nodes carry the shared current display summary', async () => {
       `INSERT INTO semantic.statement_disclosure(route,subject_id,candidate_id,target_id,account_id,property,source_order_key,target_order_key)
        SELECT route,subject_id,candidate_id,$3,$4,'schema:image','',''
        FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND property='schema:image'`,
-      [32064, author, enCover, actor.accountId],
+      [32064, author, enCover, accountId],
     );
     await client.query('COMMIT');
   } catch (error) {

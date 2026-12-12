@@ -51,7 +51,7 @@ export async function pendingMergeSources(
   // span as many source homes as rows even when every link has settled.
   const pending = await withReadTransaction(
     pool,
-    (client) => readProjectionPending.run(client, { routes, members: ids, partition_nos: routes.map(partitionOf) }),
+    (client) => readProjectionPending.run(client, { routes, members: ids }),
     deadline,
   );
   return pending.map((row) => row.member_id);
