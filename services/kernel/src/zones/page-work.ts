@@ -1,5 +1,5 @@
 import { Value } from 'typebox/value';
-import { ZonePagePositionSchema } from './page-position.ts';
+import { ZonePagePositionSchema, type ZoneReviewWindow } from './page-position.ts';
 import { jsonParameter } from '../database/json.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -18,7 +18,7 @@ import read from './page-work-read.sql';
 import save from './page-work-save.sql';
 import remove from './page-work-delete.sql';
 
-export type ZonePagePosition = { reads: Record<string, ZoneUnionPosition> };
+export type ZonePagePosition = { reads: Record<string, ZoneUnionPosition & { reviews?: ZoneReviewWindow }> };
 type Locator = { generation: string; revision: string };
 type RetainedWindow = {
   locator: Locator;

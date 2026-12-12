@@ -708,7 +708,7 @@ async function composeZonePage(
   const ordered = new Map<string, Extract<Awaited<ReturnType<typeof readZoneBookOrder>>, { status: 200 }>>();
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (!zoneBookRead(descriptor)) continue;
-    work.select(key, 'id', readCost(descriptor));
+    work.select(key, 'id', descriptor.limit);
     if (descriptor.kind === 'bookEditorial') {
       const body = await readBookEditorial(dependencies, {
         ...base,
@@ -733,12 +733,36 @@ async function composeZonePage(
     }
     const filter = bookFeedFilter(document, descriptor);
     if (descriptor.order === 'recentReviews') {
-      const { rows } = await readZoneBookReviews(dependencies, {
+      const name = 'book-reviews/' + key;
+      const prior = position.reads[name];
+      const basis = zoneDigest({ descriptor, filter });
+      if (prior && (prior.basis !== basis || !prior.reviews)) return zoneCursorFailure('stale');
+      const { rows, next } = await readZoneBookReviews(dependencies, {
         ...base,
         filter,
         limit: descriptor.limit,
+        ...(prior?.reviews ? { position: prior.reviews.position, retained: prior.reviews.retained } : {}),
         ...(languages ? { languages } : {}),
       });
+      // A bounded seek can finish without filling the preview. Reconfirm every prior locator
+      // on resume, and reopen this last seek on replay instead of retaining a disclosed row.
+      if (next && rows.length < descriptor.limit) {
+        if (preparation.replay) return zoneCursorFailure('stale');
+        if (next === prior?.reviews?.position) return zoneUnavailable();
+        position.reads[name] = {
+          ...initialUnionPosition(basis),
+          reviews: {
+            position: next,
+            retained: rows.map(({ threadId, workId, publishedAt }) => ({ threadId, workId, publishedAt })),
+          },
+        };
+        return {
+          status: 202,
+          value: { next: await preparation.progress(position) },
+          component: selected.component,
+          components,
+        };
+      }
       page.results[key] = { status: 200, body: { entries: rows } };
       continue;
     }
