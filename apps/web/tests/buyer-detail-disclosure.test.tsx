@@ -117,30 +117,22 @@ test('Buyer receipt meaning and usable benefit precede closed technical referenc
     expect(ordinary.textContent).not.toContain(order.id);
     expect(ordinary.textContent).not.toContain(receiptStoryMoney.taxCode!);
     expect(ordinary.textContent).not.toContain(m.order_tax_code());
-    const details = h.host.querySelector('details')!;
-    expect(details.hasAttribute('open')).toBe(false);
+    const details = h.host.querySelector('[data-slot="resource-details"]')!;
+    expect(details.querySelector('[data-slot="content-action-trigger"]')).not.toBeNull();
     const evidence = m.money_formatted_recorded_minor({
       display: '$12.96',
       amount: '1296',
       currency: 'USD',
       exponent: '2',
     });
-    expect(details.textContent).toContain(evidence);
+    expect(h.host.textContent).not.toContain(evidence);
     expect(ordinary.textContent).not.toContain(evidence);
     expect(ordinary.textContent.indexOf(m.benefit_open_reader())).toBeLessThan(
       ordinary.textContent.indexOf(m.order_receipt()),
     );
-    expect(details.querySelector('summary')?.textContent).toBe(m.order_technical_details());
-    expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
-      m.order_reference(),
-      m.order_tax_code(),
-    ]);
-    expect([...details.querySelectorAll('dd')].map((fact) => fact.textContent)).toEqual([
-      order.id,
-      receiptStoryMoney.taxCode!,
-    ]);
-    expect(h.host.innerHTML.indexOf(m.benefit_open_reader())).toBeLessThan(h.host.innerHTML.indexOf('<details'));
-    expect(h.host.innerHTML.indexOf(m.order_open_library())).toBeLessThan(h.host.innerHTML.indexOf('<details'));
+    expect(details.getAttribute('data-details-label')).toBe(m.order_technical_details());
+    expect(h.host.innerHTML.indexOf(m.benefit_open_reader())).toBeLessThan(h.host.innerHTML.indexOf('data-slot="resource-details"'));
+    expect(h.host.innerHTML.indexOf(m.order_open_library())).toBeLessThan(h.host.innerHTML.indexOf('data-slot="resource-details"'));
     expect(JSON.stringify(order)).toBe(captured);
   } finally {
     await h.close();
@@ -182,8 +174,8 @@ test('Pending, unknown, failed and unavailable receipts keep uncertainty visible
       expect(ordinary.textContent).toContain('$12.00');
       expect(ordinary.textContent).not.toContain(m.order_paid_total());
       expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
-      expect(h.host.querySelector('details')?.textContent).toContain(order.id);
-      expect(h.host.querySelector('details')?.textContent).toContain(receiptStoryMoney.taxCode!);
+      expect(h.host.textContent).not.toContain(order.id);
+      expect(h.host.textContent).not.toContain(receiptStoryMoney.taxCode!);
     }
     const unknownReceipt = receipt({ entitlement: { kind: 'unavailable' }, canUseBenefit: false });
     delete unknownReceipt.money;
@@ -198,7 +190,7 @@ test('Pending, unknown, failed and unavailable receipts keep uncertainty visible
     ])
       expect(ordinary.textContent).toContain(fact);
     expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
-    expect(h.host.querySelector('details')?.textContent).not.toContain(m.order_tax_code());
+    expect(h.host.textContent).not.toContain(m.order_tax_code());
   } finally {
     await h.close();
   }
@@ -220,8 +212,8 @@ test('A settlement refresh preserves captured financial facts and requires fresh
     expect(ordinary.textContent).toContain(m.order_entitlement_refresh());
     expect(ordinary.textContent).toContain(m.order_refresh());
     expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
-    expect(h.host.querySelector('details')?.textContent).toContain(pending.id);
-    expect(h.host.querySelector('details')?.textContent).toContain(receiptStoryMoney.taxCode!);
+    expect(h.host.textContent).not.toContain(pending.id);
+    expect(h.host.textContent).not.toContain(receiptStoryMoney.taxCode!);
   } finally {
     await h.close();
   }
@@ -243,13 +235,13 @@ test('Active access shows the benefit, grant time and named receipt destination 
       m.order_receipt(),
     );
     expect(ordinary.textContent).not.toContain(mappedEntitlement.orderId);
-    const details = h.host.querySelector('details')!;
-    expect(details.hasAttribute('open')).toBe(false);
-    expect(details.querySelector('summary')?.textContent).toBe(m.entitlements_technical_details());
-    expect(details.textContent).toContain(mappedEntitlement.orderId);
+    const details = h.host.querySelector('[data-slot="resource-details"]')!;
+    expect(details.querySelector('[data-slot="content-action-trigger"]')).not.toBeNull();
+    expect(details.getAttribute('data-details-label')).toBe(m.entitlements_technical_details());
+    expect(h.host.textContent).not.toContain(mappedEntitlement.orderId);
     expect(h.host.querySelectorAll(`a[href="/en/orders/${mappedEntitlement.orderId}"]`)).toHaveLength(1);
     expect(details.textContent).not.toContain(m.entitlements_revoke_code());
-    expect(h.host.innerHTML.indexOf(m.entitlements_granted())).toBeLessThan(h.host.innerHTML.indexOf('<details'));
+    expect(h.host.innerHTML.indexOf(m.entitlements_granted())).toBeLessThan(h.host.innerHTML.indexOf('data-slot="resource-details"'));
   } finally {
     await h.close();
   }
@@ -283,17 +275,10 @@ test('Refund and dispute consequences are translated ahead of optional exact nat
         expect(ordinary.querySelector(`a[href="/${locale}/orders/${record.orderId}"]`)?.textContent).toBe(
           m.order_receipt(),
         );
-        const details = h.host.querySelector('details')!;
-        expect(details.hasAttribute('open')).toBe(false);
-        expect(details.querySelector('summary')?.textContent).toBe(m.entitlements_technical_details());
-        expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
-          m.order_reference(),
-          m.entitlements_revoke_code(),
-        ]);
-        expect([...details.querySelectorAll('dd')].map((fact) => fact.textContent)).toEqual([
-          record.orderId,
-          `(${reason})`,
-        ]);
+        const details = h.host.querySelector('[data-slot="resource-details"]')!;
+        expect(details.getAttribute('data-details-label')).toBe(m.entitlements_technical_details());
+        expect(h.host.textContent).not.toContain(record.orderId);
+        expect(h.host.textContent).not.toContain(`(${reason})`);
       }
     }
   } finally {
@@ -326,7 +311,7 @@ test('Unavailable, preparing and historical unknown access never acquire fabrica
       );
       expect(ordinary.querySelector('button')?.textContent).toBe(m.buyer_history_retry());
       expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
-      expect(h.host.querySelector('details, a[href*="/orders/"]')).toBeNull();
+      expect(h.host.querySelector('[data-slot="resource-details"], a[href*="/orders/"]')).toBeNull();
     }
     const ordinary = h.show(
       <EntitlementPage page={{ kind: 'ready', data: { ...mappedEntitlement, contentEdition: null } }} locale="en" />,

@@ -69,7 +69,10 @@ export function ThreadActivity({
           m.thread_activity_refreshing({}, options)
         ) : visible?.state === 'current' ? (
           <>
-            <span className="text-base font-semibold text-foreground tabular-nums" aria-hidden={visible.count.kind === 'lower-bound'}>
+            <span
+              className="text-base font-semibold text-foreground tabular-nums"
+              aria-hidden={visible.count.kind === 'lower-bound'}
+            >
               {m.board_thread_replies({ count: formatConversationReplyCount(visible.count, locale) }, options)}
             </span>
             {visible.count.kind === 'lower-bound' ? (
@@ -111,7 +114,9 @@ export function ThreadActivity({
           onClick={() => void retry()}
         >
           <RefreshCwIcon aria-hidden="true" className="size-4" />
-          <span className="sr-only">{canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}</span>
+          <span className="sr-only">
+            {canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
+          </span>
         </Button>
       ) : null}
     </div>

@@ -33,9 +33,7 @@ type Controls = Readonly<{
 }>;
 
 function samePosition(left: DiscussionPosition, right: DiscussionPosition) {
-  return left.state === 'saved'
-    ? right.state === 'saved' && left.postId === right.postId
-    : left.state === right.state;
+  return left.state === 'saved' ? right.state === 'saved' && left.postId === right.postId : left.state === right.state;
 }
 
 const PositionContext = createContext<Controls | null>(null);
@@ -262,7 +260,14 @@ export function DiscussionPositionEntry({
           >
             {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
           </a>
-          <Button className="ui-control-sm" type="button" variant="ghost" size="sm" disabled={checking} onClick={position.clear}>
+          <Button
+            className="ui-control-sm"
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={checking}
+            onClick={position.clear}
+          >
             {m.thread_reading_position_clear()}
           </Button>
         </>
@@ -281,7 +286,6 @@ export function DiscussionPositionEntry({
     </div>
   );
 }
-
 
 function PositionRetry({ position }: { position: Controls }) {
   return (

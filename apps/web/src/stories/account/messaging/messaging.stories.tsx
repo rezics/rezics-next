@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -635,8 +636,8 @@ export const GroupConversation: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await within(await page.findByRole('region', { name: m.messaging_chat_history_label() })).findByText(groupMessage);
-    await userEvent.click(page.getByText(m.messaging_group_details(), { selector: 'summary' }));
-    await page.findByRole('button', { name: m.messaging_group_transfer_name({ name: sonja.name }) });
+    const group = await openResourceDetails(canvasElement, m.messaging_group_details());
+    await group.findByRole('button', { name: m.messaging_group_transfer_name({ name: sonja.name }) });
   },
 };
 
@@ -705,15 +706,15 @@ export const LeaveGroup: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await within(await page.findByRole('region', { name: m.messaging_chat_history_label() })).findByText(groupMessage);
-    await userEvent.click(page.getByText(m.messaging_group_details(), { selector: 'summary' }));
-    await userEvent.click(page.getByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) }));
+    const group = await openResourceDetails(canvasElement, m.messaging_group_details());
+    await userEvent.click(group.getByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) }));
     const doc = within(canvasElement.ownerDocument.body);
     const withdrawing = await doc.findByRole('alertdialog');
     await userEvent.click(within(withdrawing).getByRole('button', { name: m.messaging_group_withdraw() }));
     await waitFor(() =>
-      expect(page.queryByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) })).toBeNull(),
+      expect(group.queryByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) })).toBeNull(),
     );
-    await userEvent.click(page.getByRole('button', { name: m.messaging_group_leave() }));
+    await userEvent.click(group.getByRole('button', { name: m.messaging_group_leave() }));
     const departing = await doc.findByRole('alertdialog');
     await expect(within(departing).getByText(m.messaging_group_owner_leave_detail())).toBeVisible();
     await userEvent.click(within(departing).getByRole('button', { name: m.messaging_group_leave() }));

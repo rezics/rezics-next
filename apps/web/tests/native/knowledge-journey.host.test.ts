@@ -274,13 +274,14 @@ nativeTest(
     const notebookPicker = page.getByRole('region', { name: copy.chooseNotebook, exact: true });
     const notebookRow = notebookPicker
       .getByRole('listitem')
-      .filter({ has: page.getByText(sourceNotebookId, { exact: true }) });
+      .filter({ has: page.getByText(text.notebook, { exact: true }) });
     await expect(notebookRow.getByText(text.notebook, { exact: true })).toBeVisible();
-    await notebookRow
-      .locator('summary')
-      .and(page.getByText(copy.notebookDetails, { exact: true }))
-      .click();
-    await expect(notebookRow.getByText(sourceNotebookId, { exact: true })).toBeVisible();
+    await notebookRow.locator('[data-slot="resource-details"] button[data-slot="content-action-trigger"]').click();
+    await page.getByText(copy.notebookDetails, { exact: true }).click();
+    const notebookDetails = page.getByRole('dialog', { name: copy.notebookDetails });
+    await expect(notebookDetails.getByText(sourceNotebookId, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(notebookDetails).toBeHidden();
     await notebookRow.getByRole('button', { name: copy.useNotebook, exact: true }).click();
     await knowledgeJourneyClick(page, copy.openOutline);
     const outline = page.getByRole('region', { name: copy.outlineDestination, exact: true });

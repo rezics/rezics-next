@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -168,7 +169,10 @@ test('a prepared queue cannot disclose evidence under a different place or publi
 test('a same-account replacement fences a queued confirmation before paint and requires a fresh read', async () => {
   const page = await prepareQueue();
   await showQueue(page);
-  await click(m.moderation_workbench_triage_inspect());
+  const panel = await openPostPanel(host, m.moderation_workbench_triage_details());
+  expect(panel.textContent).toContain('Private submitted evidence');
+  const { within } = await import('@testing-library/dom');
+  await act(async () => within(panel).getByRole('button', { name: m.post_sections_close() }).click());
   expect(host.textContent).toContain('Private submitted evidence');
   const confirm = await reviewLoaded();
   await act(async () => {

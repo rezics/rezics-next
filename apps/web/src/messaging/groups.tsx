@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { FormActions } from '@rezics/ui/form-layout';
 import { ListRow, ListRowControl } from '@rezics/ui/list-row';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -506,7 +506,7 @@ export function MessagingGroup({
   transfer: (conversationId: string, accountId: string) => Promise<boolean>;
   leave: (conversationId: string) => Promise<boolean>;
 }) {
-  const container = useRef<HTMLDetailsElement>(null);
+  const container = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const membership = useSubmission();
   const invitation = useSubmission();
@@ -568,12 +568,8 @@ export function MessagingGroup({
 
   if (conversation.kind !== 'group' || conversation.membership !== 'active' || !members) return null;
   return (
-    <NativeDisclosure
-      ref={container}
-      label={copy.details}
-      className="max-w-full open:w-full open:[&>div]:max-h-[40dvh] open:[&>div]:overflow-y-auto"
-    >
-      <div className="space-y-5">
+    <ResourceDetails key={conversation.id} label={copy.details}>
+      <div ref={container} tabIndex={-1} className="space-y-5">
         <section className="space-y-2" aria-label={copy.members}>
           <h2 className="font-semibold">{copy.members}</h2>
           <ul role="list">
@@ -695,7 +691,7 @@ export function MessagingGroup({
         <AlertDialogContent
           finalFocus={() => {
             const control = returnTo.current;
-            return control?.isConnected ? control : (container.current?.querySelector('summary') ?? undefined);
+            return control?.isConnected ? control : (container.current ?? undefined);
           }}
         >
           <AlertDialogHeader>
@@ -723,6 +719,6 @@ export function MessagingGroup({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </NativeDisclosure>
+    </ResourceDetails>
   );
 }

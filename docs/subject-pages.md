@@ -256,8 +256,8 @@ counts from the same native card. Write controls follow that card's current advi
 Browser Back from a review opened through the full Reviews view restores the exact title link in the current
 admitted window. If the title link is no longer available there, focus returns to the Reviews heading.
 
-Book Overview opens with the synopsis and a collapsed More details control. Its expanded state shows the admitted
-bibliography, edition previews and the full Details link. The control keeps focus and switches to Fewer details.
+Book Overview opens with the synopsis. Choose Details from the book’s More menu to view the admitted
+bibliography, edition previews and full Details link in a dialog. Closing the dialog returns focus to More.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place.

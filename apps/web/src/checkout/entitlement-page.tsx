@@ -1,4 +1,5 @@
-import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { m } from '../paraglide/messages.js';
 import type { BuyerEntitlement, BuyerEntitlementPage } from './entitlements';
@@ -40,7 +41,7 @@ function AccessHistory({
       <div className="border-y py-1">
         <BuyerLink href={receiptHref}>{m.order_receipt()}</BuyerLink>
       </div>
-      <NativeDisclosure label={m.entitlements_technical_details()}>
+      <ResourceDetails label={m.entitlements_technical_details()}>
         <dl className="min-w-0 space-y-3">
           <div>
             <dt className="text-muted-foreground">{m.order_reference()}</dt>
@@ -53,7 +54,7 @@ function AccessHistory({
             </div>
           )}
         </dl>
-      </NativeDisclosure>
+      </ResourceDetails>
     </>
   );
 }

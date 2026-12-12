@@ -1,4 +1,4 @@
-import { KnowledgeDetails } from './workspace';
+import { ResourceDetails } from '../resource-details';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -176,9 +176,9 @@ export function KnowledgeOrganizationPage({
               </dd>
             </dl>
           )}
-          <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+          <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
             <p className="break-all font-mono text-xs">{notebookId}</p>
-          </KnowledgeDetails>
+          </ResourceDetails>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -220,9 +220,9 @@ export function KnowledgeOrganizationPage({
               {parentPlacementId && <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>}
             </dd>
           </dl>
-          <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+          <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
             <p className="break-all font-mono text-xs">{notebookId}</p>
-          </KnowledgeDetails>
+          </ResourceDetails>
           {snapshot.source && (command === 'idle' || command === 'preparing') && (
             <div className="min-w-0 space-y-3 border-t border-border pt-4">
               <h3 className="break-words text-base font-semibold">
@@ -304,9 +304,9 @@ export function KnowledgeOrganizationPage({
               )}
             </dd>
           </dl>
-          <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+          <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
             <p className="break-all font-mono text-xs">{review.intent.notebookId}</p>
-          </KnowledgeDetails>
+          </ResourceDetails>
           {command === 'review' && (
             <div className="flex flex-wrap gap-2">
               <Button className={control} onClick={actions.confirm}>
@@ -439,7 +439,7 @@ export function KnowledgeOrganizationPage({
                       )}
                     </time>
                   </p>
-                  <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+                  <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     {row.changes.map((change) => (
                       <div key={change.placementId} className="space-y-2 py-2">
                         <h4 className="font-medium">
@@ -463,7 +463,7 @@ export function KnowledgeOrganizationPage({
                         </dl>
                       </div>
                     ))}
-                  </KnowledgeDetails>
+                  </ResourceDetails>
                   {row.historyAvailable ? (
                     <Button
                       variant="outline"

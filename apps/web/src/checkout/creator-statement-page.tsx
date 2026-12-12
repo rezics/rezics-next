@@ -3,7 +3,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@rezics/ui/shadcn/accordion';
+import { ResourceDetails } from '../resource-details';
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -270,69 +270,62 @@ export function CreatorStatementPage({
                                 </dd>
                               </dl>
                             </div>
-                            <Accordion className="min-w-0">
-                              <AccordionItem value="source">
-                                <AccordionTrigger>{m.statements_line_source_details()}</AccordionTrigger>
-                                <AccordionContent keepMounted>
-                                  <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
-                                    <div className="min-w-0">
-                                      <dt className="text-muted-foreground">{m.statements_recording_month()}</dt>
-                                      <dd className="break-words tabular-nums">
-                                        {statementMonth(line.period, locale)}
-                                      </dd>
-                                    </div>
-                                    <div className="min-w-0">
-                                      <dt className="text-muted-foreground">{m.statements_royalty_basis()}</dt>
-                                      <dd className="break-words tabular-nums">
-                                        {new Intl.NumberFormat(locale).format(line.royaltyBasisPoints)}
-                                      </dd>
-                                    </div>
-                                    <div className="min-w-0">
-                                      <dt className="text-muted-foreground">{m.statements_created()}</dt>
-                                      <dd className="break-words">
-                                        <StatementTime value={line.created} locale={locale} />
-                                      </dd>
-                                    </div>
-                                    {lineAmounts(line).map(([label, value]) => (
-                                      <div key={label} className="min-w-0">
-                                        <dt className="text-muted-foreground">{label}</dt>
-                                        <dd className="break-words tabular-nums">
-                                          <StatementAmount
-                                            moneyUnit={recordedMoneyUnit(line)}
-                                            value={value}
-                                            currency={line.currency}
-                                            locale={locale}
-                                          />
-                                        </dd>
-                                      </div>
-                                    ))}
-                                  </dl>
-                                  <StatementAmountDetails
-                                    source={line}
-                                    entries={[[m.statements_net(), line.netReceiptsMinor], ...lineAmounts(line)]}
-                                    locale={locale}
-                                  />
-                                  <dl className="mt-4 grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
-                                    {[
-                                      [m.statements_transaction(), line.balanceTransactionId],
-                                      [m.statements_order_source(), line.orderId],
-                                      [m.statements_offer_source(), line.offerId],
-                                    ].map(([label, value]) => (
-                                      <div key={label} className="min-w-0">
-                                        <dt className="text-muted-foreground">{label}</dt>
-                                        <dd className="select-all break-all">{value}</dd>
-                                      </div>
-                                    ))}
-                                  </dl>
-                                  <a
-                                    href={`/${locale}/offers/${line.offerId}`}
-                                    className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                                  >
-                                    {m.creator_sale_open_offer()}
-                                  </a>
-                                </AccordionContent>
-                              </AccordionItem>
-                            </Accordion>
+                            <ResourceDetails label={m.statements_line_source_details()} locale={locale}>
+                              <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
+                                <div className="min-w-0">
+                                  <dt className="text-muted-foreground">{m.statements_recording_month()}</dt>
+                                  <dd className="break-words tabular-nums">{statementMonth(line.period, locale)}</dd>
+                                </div>
+                                <div className="min-w-0">
+                                  <dt className="text-muted-foreground">{m.statements_royalty_basis()}</dt>
+                                  <dd className="break-words tabular-nums">
+                                    {new Intl.NumberFormat(locale).format(line.royaltyBasisPoints)}
+                                  </dd>
+                                </div>
+                                <div className="min-w-0">
+                                  <dt className="text-muted-foreground">{m.statements_created()}</dt>
+                                  <dd className="break-words">
+                                    <StatementTime value={line.created} locale={locale} />
+                                  </dd>
+                                </div>
+                                {lineAmounts(line).map(([label, value]) => (
+                                  <div key={label} className="min-w-0">
+                                    <dt className="text-muted-foreground">{label}</dt>
+                                    <dd className="break-words tabular-nums">
+                                      <StatementAmount
+                                        moneyUnit={recordedMoneyUnit(line)}
+                                        value={value}
+                                        currency={line.currency}
+                                        locale={locale}
+                                      />
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              <StatementAmountDetails
+                                source={line}
+                                entries={[[m.statements_net(), line.netReceiptsMinor], ...lineAmounts(line)]}
+                                locale={locale}
+                              />
+                              <dl className="mt-4 grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
+                                {[
+                                  [m.statements_transaction(), line.balanceTransactionId],
+                                  [m.statements_order_source(), line.orderId],
+                                  [m.statements_offer_source(), line.offerId],
+                                ].map(([label, value]) => (
+                                  <div key={label} className="min-w-0">
+                                    <dt className="text-muted-foreground">{label}</dt>
+                                    <dd className="select-all break-all">{value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              <a
+                                href={`/${locale}/offers/${line.offerId}`}
+                                className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                              >
+                                {m.creator_sale_open_offer()}
+                              </a>
+                            </ResourceDetails>
                           </ContentItemFrame>
                         </li>
                       ))}
@@ -343,27 +336,22 @@ export function CreatorStatementPage({
               )}
             </StatementLineHistoryFrame>
           </section>
-          <Accordion className="min-w-0 border-t">
-            <AccordionItem value="provenance">
-              <AccordionTrigger>{m.statements_provenance()}</AccordionTrigger>
-              <AccordionContent keepMounted>
-                <dl className="space-y-3 text-sm">
-                  <div>
-                    <dt className="text-muted-foreground">{m.statements_id()}</dt>
-                    <dd className="break-all">{page.statement.id}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">{m.statements_revision()}</dt>
-                    <dd>{page.statement.revision}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">{m.statements_weighted()}</dt>
-                    <dd className="break-all tabular-nums">{page.statement.weightedNetMinor}</dd>
-                  </div>
-                </dl>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+          <ResourceDetails label={m.statements_provenance()} locale={locale}>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-muted-foreground">{m.statements_id()}</dt>
+                <dd className="break-all">{page.statement.id}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{m.statements_revision()}</dt>
+                <dd>{page.statement.revision}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{m.statements_weighted()}</dt>
+                <dd className="break-all tabular-nums">{page.statement.weightedNetMinor}</dd>
+              </div>
+            </dl>
+          </ResourceDetails>
         </>
       )}
     </section>

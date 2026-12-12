@@ -18,7 +18,16 @@ type DetailsPanel = {
   onOpenChange(open: boolean): void;
 };
 
-export function ResourceDetailsDialog({ label, locale, children, className, triggerRef, finalFocus, open, onOpenChange }: DetailsPanel) {
+export function ResourceDetailsDialog({
+  label,
+  locale,
+  children,
+  className,
+  triggerRef,
+  finalFocus,
+  open,
+  onOpenChange,
+}: DetailsPanel) {
   return (
     <ResponsiveDialog
       open={open}
@@ -69,7 +78,9 @@ export function ResourceDetails({
   return (
     <>
       <span id={id} data-slot="resource-details" data-details-label={label} className="contents">
-        {renderMenu ? renderMenu(entries, triggerRef) : (
+        {renderMenu ? (
+          renderMenu(entries, triggerRef)
+        ) : (
           <ContentActionMenu
             title={triggerLabel ?? m.report_more({}, locale ? { locale: locale as Locale } : undefined)}
             entries={entries}

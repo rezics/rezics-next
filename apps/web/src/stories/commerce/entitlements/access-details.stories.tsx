@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import {
@@ -49,16 +50,13 @@ async function accessDetails(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const receipt = await canvas.findByRole('link', { name: m.order_receipt() });
   await expect(receipt).toHaveAttribute('href', `/${getLocale()}/orders/${activeEntitlement.orderId}`);
-  const summary = await canvas.findByText(m.entitlements_technical_details());
-  const details = summary.closest('details')!;
-  await expect(details).not.toHaveAttribute('open');
-  await expect(within(details).getByText(activeEntitlement.orderId)).not.toBeVisible();
+  await expect(canvas.queryByText(activeEntitlement.orderId)).toBeNull();
   receipt.focus();
   await userEvent.tab();
-  await expect(summary).toHaveFocus();
-  await userEvent.click(summary);
-  await expect(details).toHaveAttribute('open');
-  await expect(within(details).getByText(activeEntitlement.orderId)).toBeVisible();
+  await expect(canvasElement.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
+  const details = await openResourceDetails(canvasElement, m.entitlements_technical_details());
+  await expect(details.getByText(activeEntitlement.orderId)).toBeVisible();
+  return details;
 }
 
 export const Active: Story = {
@@ -82,8 +80,8 @@ export const RefundedWithPaidOrder: Story = {
     await ready(context);
     await within(context.canvasElement).findByText(m.entitlements_revoked());
     await within(context.canvasElement).findByText(m.entitlements_refund_consequence());
-    await accessDetails(context.canvasElement);
-    await within(context.canvasElement).findByText(/\(refund\)/);
+    const panel = await accessDetails(context.canvasElement);
+    await expect(panel.getByText(/\(refund\)/)).toBeVisible();
   },
 };
 export const AnotherAccountDenied: Story = { render: () => <EntitlementStory mode="denied" />, play: ready };
@@ -104,7 +102,7 @@ export const Unavailable: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_unavailable());
     await canvas.findByRole('button', { name: m.buyer_history_retry() });
-    await expect(canvas.queryByText(m.entitlements_technical_details())).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="resource-details"]')).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.order_receipt() })).toBeNull();
   },
 };
@@ -115,7 +113,7 @@ export const Preparing: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_preparing());
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-    await expect(canvas.queryByText(m.entitlements_technical_details())).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="resource-details"]')).toBeNull();
   },
 };
 export const Retry: Story = {

@@ -13,7 +13,7 @@ import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
-import { atView, visit } from '../../support/book-showcase-story';
+import { atView, openBookDetails, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
 const openingTail = /The household looks different when the poems lead the way/;
@@ -63,9 +63,10 @@ export const Home: Story = {
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
     await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
-    const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
-    await expect(details).not.toHaveAttribute('open');
-    await expect(within(details).getByText(m.subject_book_details_more())).toBeVisible();
+    await expect(menu.querySelector('[data-slot="resource-details"]')).toHaveAttribute(
+      'data-details-label',
+      m.subject_details(),
+    );
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await expect(discussion.querySelector('[data-slot="book-community-count"]')).toHaveTextContent('1');
     await expect(discussion.querySelector('[data-view="discussion"]')).toHaveAttribute(
@@ -304,24 +305,16 @@ export const OverviewDetailsAndDiscussion: Story = {
   play: async (context) => {
     await Home.play!(context);
     const canvas = within(context.canvasElement);
-    const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
-    const disclosure = within(details);
-    const toggle = details.querySelector('summary')!;
-    const full = disclosure.getByText(m.subject_details(), { selector: 'a' });
+    const toggle = context.canvasElement.querySelector('[data-slot="book-more-actions"] button')!;
+    const details = await openBookDetails(context);
+    const full = within(details).getByRole('link', { name: m.subject_details() });
     const facts = details.querySelector('[data-slot="subject-facts"]')!;
-    await expect(full).not.toBeVisible();
-    await expect(facts).not.toBeVisible();
-    await userEvent.click(disclosure.getByText(m.subject_book_details_more(), { exact: true }));
-    await expect(disclosure.getByText(m.subject_book_details_fewer(), { exact: true })).toBeVisible();
-    await expect(toggle).toHaveFocus();
     await expect(full).toBeVisible();
     await expect(facts).toBeVisible();
     await expect(facts).toHaveTextContent('1791');
     await expect(full).toHaveAttribute('href', expect.stringContaining('/details'));
-    await userEvent.click(disclosure.getByText(m.subject_book_details_fewer(), { exact: true }));
-    await expect(details).not.toHaveAttribute('open');
-    await expect(full).not.toBeVisible();
-    await expect(toggle).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(toggle).toHaveFocus());
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await userEvent.click(discussion.querySelector('[data-view="discussion"]')!);
     await atView(context, 'discussion');
@@ -378,7 +371,7 @@ export const ReaderQuestions: Story = {
     const origin = new URL(opening.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
     await expect(origin).toMatch(/\/questions#subject-question-/);
     await userEvent.click(opening);
-    const back = await canvas.findByRole('link', { name: m.subject_connections_return() });
+    const back = await canvas.findByRole('link', { name: m.thread_discussion_question_view() });
     await expect(back).toHaveProperty('href', new URL(origin, document.baseURI).href);
     await userEvent.click(back);
     const returned = await canvas.findByRole('region', { name: m.subject_questions() });
@@ -582,10 +575,29 @@ export const ExpandReview: Story = {
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).toBeVisible();
     await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
+    const origin = new URL(title.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn');
     await userEvent.click(title);
-    await expect(
-      await canvas.findByRole('heading', { level: 1, name: 'A family seen from inside its household' }),
-    ).toBeVisible();
+    const heading = await canvas.findByRole('heading', { level: 1, name: openingReview });
+    await expect(heading).toBeVisible();
+    const header = heading.closest('header')!;
+    await expect(header.querySelector('[data-content-item-link="thread-subject-return"]')).toHaveAttribute('href', origin!);
+    await expect(header.querySelector('[data-slot="thread-reader-actions"]')).toBeNull();
+    await expect(header.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
+    const opening = context.canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"]')!;
+    const body = opening.querySelector<HTMLElement>('.post-reading-document > p')!;
+    const comments = context.canvasElement.querySelector('[data-slot="conversation-comments"]')!;
+    await expect(body.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(Math.abs(body.getBoundingClientRect().left - heading.getBoundingClientRect().left)).toBeLessThan(1);
+    await expect(canvas.queryByText(m.conversation_post_details())).toBeNull();
+    await expect(canvas.queryByText(m.gapreplysearch_title())).toBeNull();
+    const replies = context.canvasElement.querySelectorAll('[data-slot="conversation-reply"]');
+    await expect(replies).toHaveLength(3);
+    const toggle = within(replies[0]! as HTMLElement).getByRole('button', { name: m.thread_branch_collapse({ count: 1 }) });
+    await userEvent.click(toggle);
+    await expect(replies[1]).not.toBeVisible();
+    await expect(replies[2]).toBeVisible();
+    await userEvent.click(toggle);
+    await expect(replies[1]).toBeVisible();
     window.history.back();
     await atView(context, 'reviews');
     const firstPage = context.canvasElement.querySelectorAll('[data-slot="review-list"] article').length;

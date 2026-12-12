@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } from './media';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
@@ -1797,7 +1798,7 @@ function PrivateKnowledgeEditor({
             <p role="status" className="break-words">
               {m.knowledge_private_document_acknowledged({}, options)}
             </p>
-            <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+            <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
               <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <IdentityValue
                   label={m.knowledge_private_document_id({}, options)}
@@ -1809,7 +1810,7 @@ function PrivateKnowledgeEditor({
                 />
                 <IdentityValue label={m.knowledge_private_revision({}, options)} value={documentReceipt.revisionId} />
               </dl>
-            </KnowledgeDetails>
+            </ResourceDetails>
             {lifecycle.enabled && !lifecycle.editing ? (
               lifecyclePanel
             ) : readState === 'preparing' ? (
@@ -1936,7 +1937,7 @@ function PrivateKnowledgeEditor({
                     {m.knowledge_private_creating_at({}, options)}
                   </p>
                   <h2 className="text-lg font-semibold">{selectedNotebook.title}</h2>
-                  <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+                  <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
                       <IdentityValue
                         label={m.knowledge_private_notebook_id({}, options)}
@@ -1949,7 +1950,7 @@ function PrivateKnowledgeEditor({
                         exact
                       />
                     </dl>
-                  </KnowledgeDetails>
+                  </ResourceDetails>
                   {access.readOutline !== 'available' ? (
                     <FailureNotice state={access.readOutline} locale={locale} />
                   ) : (
@@ -1973,11 +1974,11 @@ function PrivateKnowledgeEditor({
             </div>
           ) : (
             <>
-              <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+              <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                 <dl>
                   <IdentityValue label={m.knowledge_private_subject({}, options)} value={address.subjectId} exact />
                 </dl>
-              </KnowledgeDetails>
+              </ResourceDetails>
               <form className="min-w-0 space-y-5" onSubmit={(event) => void submitNotebook(event)}>
                 <Field id={ids.notebookTitle} label={m.knowledge_private_notebook_title({}, options)}>
                   <Input
@@ -2011,7 +2012,7 @@ function PrivateKnowledgeEditor({
                   <p role="status" className="break-words">
                     {m.knowledge_private_notebook_acknowledged({}, options)}
                   </p>
-                  <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+                  <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
                       <IdentityValue
                         label={m.knowledge_private_notebook_id({}, options)}
@@ -2022,7 +2023,7 @@ function PrivateKnowledgeEditor({
                         value={notebookReceipt.structureRevisionId}
                       />
                     </dl>
-                  </KnowledgeDetails>
+                  </ResourceDetails>
                   {documentForm}
                 </div>
               ) : null}
@@ -2502,13 +2503,13 @@ function PrivateKnowledgeEditor({
             />
           </div>
         </form>
-        <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+        <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
           <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
             <IdentityValue label={m.knowledge_private_notebook_id({}, options)} value={head.notebookId} exact />
             <IdentityValue label={m.knowledge_private_document_id({}, options)} value={head.documentId} exact />
             <IdentityValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
           </dl>
-        </KnowledgeDetails>
+        </ResourceDetails>
         {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
         {showHistory && (
           <KnowledgeHistoryPanel

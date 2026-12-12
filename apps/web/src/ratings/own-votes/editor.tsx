@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -221,14 +221,11 @@ export function OwnVoteEditor({
           ) : null}
         </div>
       ) : null}
-      <details className="text-xs text-muted-foreground">
-        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.library_my_ratings_original_key()}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
         <p className="mt-1 break-all" data-slot="own-vote-original-pair">
           {entry.targetId} · {entry.questionId}
         </p>
-      </details>
+      </ResourceDetails>
 
       {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
 

@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
@@ -158,27 +159,34 @@ test('Creator statement lines use the shared item surface while retaining every 
       m.statements_dispute(),
       m.statements_charge(),
     ]);
+    const sources: HTMLElement[] = [];
+    const { within, waitFor } = await import('@testing-library/dom');
     for (const [index, row] of rows.entries()) {
       const line = [refund, yen, unknown][index]!;
       expect(row.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
       expect(row.querySelector('li, [data-content-item-slot="preview"]')).toBeNull();
-      expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
-      expect(field(row, m.statements_recording_month()).textContent).toBe('October 2026');
-      expect(field(row, m.statements_royalty_basis()).textContent).toBe(index === 0 ? '9,001' : '9,000');
-      expect(field(row, m.statements_created()).querySelector('time')?.dateTime).toBe(line.created);
+      expect(row.textContent).not.toContain(line.balanceTransactionId);
+      const dialog = await openPostPanel(row, m.statements_line_source_details());
+      sources.push(dialog.cloneNode(true) as HTMLElement);
+      expect(dialog.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
+      expect(field(dialog, m.statements_recording_month()).textContent).toBe('October 2026');
+      expect(field(dialog, m.statements_royalty_basis()).textContent).toBe(index === 0 ? '9,001' : '9,000');
+      expect(field(dialog, m.statements_created()).querySelector('time')?.dateTime).toBe(line.created);
       expect(field(row, m.statements_recorded()).querySelector('time')?.dateTime).toBe(line.recordedAt);
       for (const label of [m.statements_gross(), m.statements_tax(), m.statements_fee(), m.statements_dispute_fee()]) {
-        expect(field(row, label).closest('[data-slot="accordion-content"]')).not.toBeNull();
+        expect(field(dialog, label).closest('[role="dialog"]')).not.toBeNull();
       }
-      expect(field(row, m.statements_net()).closest('[data-slot="accordion-content"], [hidden], .sr-only')).toBeNull();
+      expect(field(row, m.statements_net()).closest('[role="dialog"], [hidden], .sr-only')).toBeNull();
       for (const [label, value] of [
         [m.statements_transaction(), line.balanceTransactionId],
         [m.statements_order_source(), line.orderId],
         [m.statements_offer_source(), line.offerId],
       ]) {
-        expect(field(row, label!).textContent).toBe(value!);
-        expect(field(row, label!).closest('[data-slot="accordion-content"]')).not.toBeNull();
+        expect(field(dialog, label!).textContent).toBe(value!);
+        expect(field(dialog, label!).closest('[role="dialog"]')).not.toBeNull();
       }
+      await act(async () => within(dialog).getByRole('button', { name: m.post_sections_close() }).click());
+      await waitFor(() => expect(dialog.isConnected).toBe(false));
     }
     for (const [label, display, amount] of [
       [m.statements_gross(), '-$90,071,992,547,409.91', '-9007199254740991'],
@@ -187,16 +195,16 @@ test('Creator statement lines use the shared item surface while retaining every 
       [m.statements_dispute_fee(), '-$0.02', '-2'],
       [m.statements_net(), '-$11.01', '-1101'],
     ]) {
-      expect(field(rows[0]!, label!).textContent).toBe(display!);
-      expect(field(rows[0]!, label!, 'record').textContent).toBe(
+      expect(field(label === m.statements_net() ? rows[0]! : sources[0]!, label!).textContent).toBe(display!);
+      expect(field(sources[0]!, label!, 'record').textContent).toBe(
         m.money_formatted_recorded_minor({ display: display!, amount: amount!, currency: 'USD', exponent: '2' }),
       );
     }
     expect(field(rows[1]!, m.statements_net()).textContent).toBe('-¥315');
-    expect(field(rows[1]!, m.statements_net(), 'record').textContent).toBe(
+    expect(field(sources[1]!, m.statements_net(), 'record').textContent).toBe(
       m.money_formatted_recorded_minor({ display: '-¥315', amount: '-315', currency: 'JPY', exponent: '0' }),
     );
-    expect(rows[2]!.querySelector('details')).toBeNull();
+    expect(sources[2]!.querySelector('details')).toBeNull();
     for (const [label, amount] of [
       [m.statements_gross(), '1000'],
       [m.statements_tax(), '200'],
@@ -204,31 +212,17 @@ test('Creator statement lines use the shared item surface while retaining every 
       [m.statements_dispute_fee(), '0'],
       [m.statements_net(), '750'],
     ])
-      expect(field(rows[2]!, label!).textContent).toBe(
+      expect(field(sources[2]!, label!).textContent).toBe(
         m.money_raw_minor_unknown_unit({ amount: amount!, currency: 'USD' }),
       );
-    expect(rows[2]!.textContent).not.toContain('$7.50');
-
-    const triggers = rows.map((row) => row.querySelector<HTMLButtonElement>('[data-slot="accordion-trigger"]')!);
-    expect(triggers.map((trigger) => trigger.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
-    const { userEvent } = await import('storybook/test');
-    const user = userEvent.setup({ document: host.ownerDocument });
-    expect(triggers[0]!.textContent).toBe(m.statements_line_source_details());
-    triggers[0]!.focus();
-    await act(async () => user.keyboard('{Enter}'));
-    await act(async () => triggers[1]!.click());
-    expect(triggers.map((trigger) => trigger.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
-    triggers[0]!.focus();
-    await act(async () => user.keyboard(' '));
-    expect(triggers[0]!.getAttribute('aria-expanded')).toBe('false');
-    expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
+    expect(sources[2]!.textContent).not.toContain('$7.50');
 
     await show(initial([unknown, yen, refund]));
     const reordered = [...host.querySelectorAll('#statement-lines ~ div > ul > li')];
     expect(reordered[0]).toBe(rows[2]);
     expect(reordered[1]).toBe(rows[1]);
     expect(reordered[2]).toBe(rows[0]);
-    expect(reordered[1]!.querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
 
@@ -255,7 +249,8 @@ test('Creator statement source and bounded first-page next refresh and from navi
     ]);
     expect(host.textContent).not.toContain(cursor);
     expect(host.textContent).not.toContain(from);
-    const offer = link(host, m.creator_sale_open_offer());
+    const source = await openPostPanel(host.querySelector('#statement-lines ~ div > ul > li')!, m.statements_line_source_details());
+    const offer = link(source, m.creator_sale_open_offer());
     expect([offer.pathname, offer.search, offer.hash]).toEqual([`/en/offers/${creatorLineFixture.offerId}`, '', '']);
     expect(host.querySelector(`a[href*="${creatorLineFixture.orderId}"]`)).toBeNull();
     await hoverLinks();

@@ -1,7 +1,8 @@
+import { ResourceDetails } from '../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { KnowledgeDetails, KnowledgeValue, knowledgeSummary } from './workspace';
+import { KnowledgeValue, knowledgeSummary } from './workspace';
 import { ArrowLeft, BookOpen, ChevronRight, Plus } from 'lucide-react';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
@@ -109,11 +110,11 @@ function NavigationFrame({
       {children}
       {actions}
       {notebookId && (
-        <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+        <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
           <dl>
             <KnowledgeValue label={m.knowledge_private_notebook_id({}, options)} value={notebookId} exact />
           </dl>
-        </KnowledgeDetails>
+        </ResourceDetails>
       )}
     </div>
   );

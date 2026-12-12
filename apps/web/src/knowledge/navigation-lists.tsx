@@ -1,4 +1,5 @@
-import { KnowledgeDetails, knowledgeControl } from './workspace';
+import { ResourceDetails } from '../resource-details';
+import { knowledgeControl } from './workspace';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type {
@@ -136,9 +137,9 @@ export function KnowledgeOwnedNotebookList({
               >
                 <div className="min-w-0 space-y-1">
                   <p className="min-w-0 break-words font-medium">{row.title}</p>
-                  <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+                  <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
                     <p className="text-sm [overflow-wrap:anywhere]">{row.notebookId}</p>
-                  </KnowledgeDetails>
+                  </ResourceDetails>
                 </div>
                 <Button
                   type="button"

@@ -1,8 +1,9 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { WorkbenchPage } from '../../../moderation/workbench-queue/page';
 import { WorkbenchPreparing } from '../../../moderation/workbench-queue/view';
 import { prepareWorkbenchRead, readWorkbenchPage, type WorkbenchRead } from '../../../moderation/workbench-queue/read';
@@ -165,12 +166,11 @@ export const KeyboardAndLongLabels: Story = {
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const row = (await view.findByText(postReport.evidence!)).closest('li')!;
-    const report = within(row);
-    await userEvent.click(report.getByRole('button', { name: m.moderation_workbench_triage_inspect() }));
+    const report = await openResourceDetails(row, m.moderation_workbench_triage_details());
     await expect(report.getByText(postReport.id)).toBeVisible();
     await expect(report.getByText(postReport.target.id)).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await expect(report.getByRole('button', { name: m.moderation_workbench_triage_inspect() })).toHaveFocus();
+    await waitFor(() => expect(row.querySelector('[data-slot="resource-details"] button')).toHaveFocus());
     const reports = { name: m.moderation_workbench_queue_reports() };
     const appeals = { name: m.moderation_workbench_queue_appeals() };
     await expect(view.getByRole('heading', { ...reports, level: 1 })).toBeVisible();

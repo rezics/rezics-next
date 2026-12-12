@@ -48,9 +48,7 @@ export function PostInspection({
     <>
       {children(
         panels.flatMap<MenuEntry>(({ id, label, icon, content }) =>
-          content
-            ? [{ type: 'item', label, icon, onSelect: () => setVisit({ ...visit, open: id, [id]: true }) }]
-            : [],
+          content ? [{ type: 'item', label, icon, onSelect: () => setVisit({ ...visit, open: id, [id]: true }) }] : [],
         ),
         triggerRef,
       )}

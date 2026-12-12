@@ -1,4 +1,5 @@
-import { KnowledgeDetails, knowledgeControl } from './workspace';
+import { ResourceDetails } from '../resource-details';
+import { knowledgeControl } from './workspace';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -372,7 +373,7 @@ export function KnowledgeHistoryPanel({
           <p id={historyIntroId} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.knowledge_history_intro({}, options)}
           </p>
-          <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+          <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
             <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="min-w-0">
                 <dt className="text-sm font-medium">{m.knowledge_private_document_id({}, options)}</dt>
@@ -383,7 +384,7 @@ export function KnowledgeHistoryPanel({
                 <dd className="break-all text-sm">{address.notebookId}</dd>
               </div>
             </dl>
-          </KnowledgeDetails>
+          </ResourceDetails>
           <div className="flex min-w-0 flex-wrap gap-3">
             {showComparison && pageState !== 'idle' ? (
               <Button type="button" variant="outline" className={control} onClick={back}>
@@ -589,7 +590,7 @@ export function KnowledgeHistoryPanel({
                           {rightRevisionId === row.revisionId ? m.knowledge_history_right({}, options) : null}
                         </p>
                       ) : null}
-                      <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+                      <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
                         <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
                           <div className="min-w-0">
                             <dt className="text-sm font-medium">{m.knowledge_private_language({}, options)}</dt>
@@ -606,7 +607,7 @@ export function KnowledgeHistoryPanel({
                             <dd className="break-all text-sm text-muted-foreground">{row.sha256}</dd>
                           </div>
                         </dl>
-                      </KnowledgeDetails>
+                      </ResourceDetails>
                       {!showComparison &&
                         transferAction(row, `${id}-revision-title-${row.revisionId} ${id}-revision-id-${row.revisionId}`)}
                       {!showComparison && backlinks?.admission === 'available' && (

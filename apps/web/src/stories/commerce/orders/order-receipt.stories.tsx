@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { OrderPage } from '../../../checkout/order-page';
@@ -37,26 +38,10 @@ async function orderMain(canvasElement: HTMLElement) {
 }
 async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: string) {
   const canvas = await orderMain(canvasElement);
-  // Admission can replace the initial receipt. Activate each mounted summary at most once.
-  let activated: HTMLElement | undefined;
-  await waitFor(async () => {
-    const summary = canvas.getByText(m.order_technical_details(), { selector: 'summary' });
-    const details = summary.closest('details')!;
-    const reference = within(details).getByText(id);
-    if (activated !== summary) {
-      await expect(details).not.toHaveAttribute('open');
-      await expect(reference).not.toBeVisible();
-      summary.focus();
-      await expect(summary).toHaveFocus();
-      // Synthetic key events cannot invoke a browser's native summary activation.
-      activated = summary;
-      await userEvent.click(summary);
-    }
-    await expect(details).toBeInTheDocument();
-    await expect(details).toHaveAttribute('open');
-    await expect(reference).toBeVisible();
-    if (taxCode) await expect(within(details).getByText(taxCode)).toBeVisible();
-  });
+  await expect(canvas.queryByText(id)).toBeNull();
+  const details = await openResourceDetails(canvasElement, m.order_technical_details());
+  await expect(details.getByText(id)).toBeVisible();
+  if (taxCode) await expect(details.getByText(taxCode)).toBeVisible();
 }
 
 export const Paid: Story = {
@@ -75,7 +60,7 @@ export const Paid: Story = {
     );
     main.getByRole('link', { name: m.order_back() }).focus();
     await userEvent.tab();
-    await expect(main.getByText(m.order_technical_details(), { selector: 'summary' })).toHaveFocus();
+    await expect(context.canvasElement.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
     await receiptDetails(context.canvasElement, paidRecording.order.id);
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,

@@ -1,9 +1,10 @@
+import { ResourceDetails } from '../resource-details';
 import { compareIndexedBlocks } from './block-comparison';
 import { PrivateSourceComparison } from './public-comparison';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { KnowledgeDetails, knowledgeControl } from './workspace';
+import { knowledgeControl } from './workspace';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -82,7 +83,7 @@ function RevisionMetadata({
           {m.studio_revision_copy({}, options)}
         </Button>
       ) : null}
-      <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+      <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
         <dl className="min-w-0 space-y-3">
           <Value label={m.knowledge_private_revision({}, options)}>{revision.revisionId}</Value>
           <Value label={m.knowledge_private_document_title({}, options)}>{revision.title}</Value>
@@ -97,7 +98,7 @@ function RevisionMetadata({
         {revision.provenance?.representation === 'public' && (
           <PrivateSourceComparison source={revision.provenance} locale={locale} />
         )}
-      </KnowledgeDetails>
+      </ResourceDetails>
       <details className="min-w-0 space-y-3 border-t border-border pt-3">
         <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.knowledge_history_references({}, options)}

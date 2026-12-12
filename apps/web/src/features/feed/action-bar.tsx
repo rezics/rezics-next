@@ -71,8 +71,7 @@ export type FeedActionBarProps = {
 
 const actionClass = 'ui-control-sm';
 
-export const pillClass =
-  'ui-control-sm bg-muted text-xs font-semibold text-foreground hover:bg-accent [&_svg]:size-4';
+export const pillClass = 'ui-control-sm bg-muted text-xs font-semibold text-foreground hover:bg-accent [&_svg]:size-4';
 
 /** One exported card port. It renders supplied state and never hydrates rows or creates a mutation engine. */
 export function FeedActionBar(props: FeedActionBarProps) {
@@ -183,7 +182,9 @@ function ActionVisit({
   const replyContent = (
     <>
       <MessageCircleIcon aria-hidden />
-      {comment ? m.feed_action_reply({}, options) : compactReplyCount === undefined ? null : (
+      {comment ? (
+        m.feed_action_reply({}, options)
+      ) : compactReplyCount === undefined ? null : (
         <span aria-hidden className="tabular-nums">
           {compactReplyCount}
         </span>

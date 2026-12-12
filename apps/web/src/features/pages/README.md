@@ -569,8 +569,9 @@ membership, publication or access authority; the destination performs its ordina
 ## Reading-first Overview
 
 The [Subject page owner](../../../../../docs/subject-pages.md#reading-first-overview) defines the shared policy.
-`reading-overview.tsx` owns the presentation-only projection, review partition, open section rhythm and secondary
-Details disclosure for Book, Game and Screen. `book-overview.tsx` retains the existing literary consumer exports.
+`reading-overview.tsx` owns the presentation, review sections and mounted Subject views and actions for Book,
+Game and Screen. The Book lead’s More menu opens a Details dialog with facts, editions and the link to the
+complete Details page. `book-overview.tsx` retains the literary consumer exports.
 `SubjectPage` selects the domain from its admitted readers and binds compact Game/Screen extensions without extra
 reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
 imported scores and personal votes never substitute for an aggregate.

@@ -1,4 +1,4 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { m } from '../paraglide/messages.js';
 import { formatMinorAmount } from './money';
 import type { OrderPageData } from './order';
@@ -83,7 +83,7 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
           )}
         </dl>
       </div>
-      <NativeDisclosure label={m.order_technical_details()}>
+      <ResourceDetails label={m.order_technical_details()}>
         <dl className="space-y-3">
           <div>
             <dt className="text-muted-foreground">{m.order_reference()}</dt>
@@ -102,7 +102,7 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
             {value}
           </p>
         ))}
-      </NativeDisclosure>
+      </ResourceDetails>
     </>
   );
 }

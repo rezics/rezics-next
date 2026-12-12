@@ -333,14 +333,15 @@ export async function startKnowledgeJourneyFixture({
       async readNotebookId(page) {
         const label = m.knowledge_private_notebook_id();
         const labelText = page.getByText(label, { exact: true });
-        const details = page.locator('details').filter({ has: page.locator('dt').and(labelText) });
-        await details
-          .locator(':scope > summary')
-          .and(page.getByText(m.knowledge_workspace_notebook_details(), { exact: true }))
-          .click();
+        const title = m.knowledge_workspace_notebook_details();
+        await page.locator(`[data-details-label="${title}"] button[data-slot="content-action-trigger"]`).last().click();
+        await page.getByText(title, { exact: true }).click();
+        const details = page.getByRole('dialog', { name: title });
         const value = details.getByRole('term').and(labelText).locator('xpath=following-sibling::dd').first();
         await expect(value).toBeVisible();
         const text = (await value.innerText()).trim();
+        await page.keyboard.press('Escape');
+        await expect(details).toBeHidden();
         if (!text) throw new Error(`${fixture.evidence.stage} page omitted ${label}`);
         return text;
       },

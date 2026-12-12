@@ -210,7 +210,9 @@ export function feedReviewDetails(item: FeedItem, locale: string) {
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
   return (
     <div className="text-sm [overflow-wrap:anywhere]">
-      <p className="mb-2 font-medium"><bdi>{citation.question.label}</bdi></p>
+      <p className="mb-2 font-medium">
+        <bdi>{citation.question.label}</bdi>
+      </p>
       {m.thread_provenance_vote(
         {
           units: number.format(citation.units),

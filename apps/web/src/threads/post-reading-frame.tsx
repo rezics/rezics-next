@@ -28,12 +28,11 @@ export function PostReadingFrame({
       data-slot="post-reading-frame"
       className="post-reading-frame min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] rounded-xl target:ring-2 target:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <ContentItemFrame
-        as="article"
-        data-slot="content-item-frame"
-        className="min-w-0 rounded-lg pb-3"
-      >
-        <header data-slot="post-reading-identity" className="post-reading-header mb-3 flex min-w-0 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
+      <ContentItemFrame as="article" data-slot="content-item-frame" className="min-w-0 rounded-lg pb-3">
+        <header
+          data-slot="post-reading-identity"
+          className="post-reading-header mb-3 flex min-w-0 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]"
+        >
           {byline}
           {controls}
         </header>

@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
@@ -56,14 +57,15 @@ async function inspectLine(
   transaction: string,
   options: ReturnType<typeof statementLanguage>,
 ) {
-  const source = await view.findByText(transaction, { exact: true });
-  const row = within(source.closest('li')!);
-  const toggle = row.getByRole('button', { name: m.statements_line_source_details({}, options) });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(source).not.toBeVisible();
-  await userEvent.click(toggle);
-  await waitFor(() => expect(source).toBeVisible());
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const name =
+    transaction === 'txn_creatorRefund' ? m.statements_refund({}, options) : m.statements_charge({}, options);
+  const row = (await view.findByRole('heading', { name })).closest('li')!;
+  const label = m.statements_line_source_details({}, options);
+  await expect(view.queryByText(transaction, { exact: true })).toBeNull();
+  const dialog = await openResourceDetails(row, label);
+  await expect(dialog.getByText(transaction, { exact: true })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(row.querySelector('[data-slot="resource-details"] button')).toHaveFocus());
 }
 
 export const Creator: Story = {
@@ -118,12 +120,8 @@ export const Creator: Story = {
     );
     await inspectLine(view, 'txn_creatorCharge', options);
     await expect(view.getByText(usd.format(-3.15), { normalizer: (value) => value })).toBeVisible();
-    const disclosure = view.getByRole('button', { name: m.statements_provenance({}, options) });
-    disclosure.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(view.getByText(creatorStatementFixture.weightedNetMinor, { exact: true })).toBeVisible(),
-    );
+    const provenance = await openResourceDetails(context.canvasElement, m.statements_provenance({}, options));
+    await expect(provenance.getByText(creatorStatementFixture.weightedNetMinor, { exact: true })).toBeVisible();
   },
 };
 export const NegativeAdjustment: Story = {
@@ -266,16 +264,11 @@ export const LongText: Story = {
     await expect(view.getByText(longPaymentReference, { exact: true })).toBeVisible();
     await expect(view.getByRole('heading', { name: m.statements_charge() })).toBeVisible();
     await expect(view.getByRole('heading', { name: m.statements_refund() })).toBeVisible();
-    const sources = view.getAllByRole('button', { name: m.statements_line_source_details() });
-    sources[0]!.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(longTransaction, { exact: true })).toBeVisible();
+    const options = statementLanguage(context.canvasElement);
+    await inspectLine(view, longTransaction, options);
     const main = within(context.canvasElement).getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
-    await userEvent.click(sources[1]!);
-    await expect(sources[0]!).toHaveAttribute('aria-expanded', 'true');
-    await expect(sources[1]!).toHaveAttribute('aria-expanded', 'true');
-    await expect(view.getByText('txn_creatorRefund', { exact: true })).toBeVisible();
+    await inspectLine(view, 'txn_creatorRefund', options);
     await expect(view.getByRole('link', { name: m.statements_restart_lines() })).toBeVisible();
     await expect(view.getByRole('link', { name: m.statements_next_lines() })).toBeVisible();
   },
@@ -327,12 +320,11 @@ export const LaterStaleLines: Story = {
     await expect(
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
-    const disclosure = view.getByText(m.statements_provenance(), { exact: true });
-    disclosure.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(paidCreatorStatementFixture.id, { exact: true })).toBeVisible();
+    const provenance = await openResourceDetails(context.canvasElement, m.statements_provenance());
+    await expect(provenance.getByText(paidCreatorStatementFixture.id, { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
-    await view.findByText('txn_creatorCharge');
+    await inspectLine(view, 'txn_creatorCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
     await expect(view.queryByText(m.statements_stale())).not.toBeInTheDocument();
   },
@@ -352,7 +344,7 @@ export const LaterEmptyLines: Story = {
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
-    await view.findByText('txn_creatorCharge');
+    await inspectLine(view, 'txn_creatorCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
   },
 };
