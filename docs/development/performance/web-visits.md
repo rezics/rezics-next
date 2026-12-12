@@ -245,3 +245,29 @@ zero transferred bytes with a nonzero encoded body. Use cold encoded bodies for 
   Two current page reads and one post locator are still needed for a fresh member transition.
   The addressable cost is at most two page reads and one locator before new coordination overhead.
   Removing the review-only lookup alone cannot remove the separate current title check.
+
+### F2 · Rendering the opening and twenty replies
+
+Each of the sixteen integrated F2 openings rendered 21 document frames. Median outcome time was
+8,088 ms on eight cold visits and 4,337 ms on eight repeat visits. Median time to first byte was
+2,762 and 2,299 ms. Median script transfer fell from 3,821,532 to 41,550 bytes. At 1,250 bytes/ms
+the latter represents only 33 ms. Four phone member visits had a median longest task of 905 ms.
+The browser and driver clocks cover different intervals and long tasks can straddle the stop.
+These measurements cannot attribute the gap to a particular component.
+
+The [static reader](../../../packages/editor/src/components/document-extensions.ts) constructs one
+ProseMirror schema per loaded module. It still decodes a fresh node tree for each body. Tiptap
+3.35.1 accepts that node directly. Its JSON path rebuilds the schema, including two loops that
+visit the 37 extensions for each of 25 node types and 12 mark types. Across one server render
+and one hydration of all 21 bodies, with fresh modules and one pass each, the candidate eliminates
+40 schema builds and 54,760 extension visits in those loops. A 100 ms reduction would require
+2.5 ms per eliminated build on the critical path. The timing is unmeasured. A cold chapter
+with one body eliminates zero builds on the first pass.
+
+The [Thread reader](../../../apps/web/src/threads/post-reading-body.tsx) keeps the image callback
+stable while the exact media index and locale are unchanged. Resolve current mentions against
+each exact source even when the result is empty. Only that empty result is shared. With identical
+props the existing memo can skip up to 21 body renders on a page update. Preserve reader changes,
+revision changes, spoilers, link focus, role changes and stale-cursor failures. Charge the full
+visit through the current member action. Reject any disclosure or navigation difference. The new
+focused regressions and production timing remain unexecuted.
