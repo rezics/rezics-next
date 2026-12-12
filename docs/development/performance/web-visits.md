@@ -72,6 +72,78 @@ probes available. The second caused real 503s. The replay's first stable exact r
 at 30.5 s on a ten-second probe schedule. Treat this as a sampled recovery bound for that revision.
 Keep [Discovery readiness](../../../services/kernel/src/search/default-discovery.ts) in force.
 
+## J2 · Finding an edition after a new registration
+
+A new account changes what can be discovered. An existing account signing in does not establish
+that this path is healthy. B `mxjlt5e7-a84d9945` returned 503 on 109/109 post-registration
+requests over 60 s. Waking both Discovery homes at `b3693dfa66d8a` reached a first correct
+result on visit 66 after about 41 s in `mxjm5z8x-103f0c6e`. One untouched registration still
+had to cover 4,096 homes. The bounded addition at `f42cc75d14db2` requires an exact,
+complete count and acknowledgements. Retain the intervening writer, account and claim
+checks in `285ea84026729`. In B `mxjn74fl-ad96ff77`, four cold 503s preceded readiness,
+then an existing account and the first visit after registration both succeeded. The latter
+included 204 ms of request and inspection time.
+
+B `mxjnur0f-2401d628` also observed a race with more than 20 s of repair. The tail retained from
+`mxjpb31h-35be619b` shows a single 503 at 14.68 s on probe 30 among probes 17 through 84.
+The first 16 samples lack evidence and teardown lost its connection. Keep that run incomplete.
+A single 200 cannot establish steady recovery. The production replay in J1 has its own clock.
+
+## J2–J4 · Edition, paragraph and return
+
+The [mounted reader](../../../apps/web/tests/native/hosted-book-resume.host.test.ts) opens a
+known Work through Search, chooses between two Editions, returns to the Work, opens the published
+chapter, saves a block and follows Continue. It checks the exact block text and its position
+below the controls on two animation frames. The desktop starts in a separate context without
+cookies and signs in again. These B runs used the production client. Keep them separate from
+the shaped J1 network. Each cell is one observation in ms. The two captures have different
+revisions and fixture setup, so neither column is a percentile or a causal comparison.
+
+| Action | `mxjmtyg6-68d36905` at `0e9d7a89ee381` | `mxjqegqq-50ce3c45` at `5773c6e6f4f26` |
+| --- | ---: | ---: |
+| Title to exact Work result | 2,654 | 3,476 |
+| Result to Work | 2,010 | 2,258 |
+| Back to result / Forward to Work | 430 / 892 | 1,033 / 937 |
+| Work to both Editions | 1,366 | 1,398 |
+| Open selected Edition | 3,401 | 3,226 |
+| Edition to original Work | 1,843 | 1,670 |
+| Work to catalogues / catalogue to link | 468 / 1,079 | 584 / 1,660 |
+| Chapter to first readable paragraph | 1,384 | 1,438 |
+| Back to list / Forward to exact chapter | 1,369 / 1,341 | 1,336 / 1,367 |
+| Save to ACK / ACK to exact private read | 876 / 165 | 918 / 237 |
+| New phone tab to Continue link | 2,379 | 2,299 |
+| Phone Continue to exact paragraph | 2,058 | 2,414 |
+| Desktop sign-in through Continue link | 23,729 | 33,518 |
+| Desktop Continue to exact paragraph | 2,088 | 2,238 |
+
+Each of the four measured returns restored the saved block. All four missed the provisional
+one-second budget after activation. Isolate the route and paragraph alignment work before
+attributing that delay to the [checkpoint selector](shared-subject-journeys.md#reading-and-withdrawal).
+The first chapter opening has a different start from Next. Neither sample measures sustained
+Next/Previous use. Long-session memory, competing saves and the full edition matrix remain open.
+
+## J5 and J6 · Author and guest observations
+
+B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished
+case failures, including the ones blocked during setup. B `mxjqegqq-50ce3c45` completed six of
+eight cases. The reader saved a block, reopened a completed chapter on another device and
+returned from Discussion. The author bound a Book, imported ordered drafts and published
+selected English and French revisions through [Studio](../../../apps/web/tests/native/hosted-book-journey.host.test.ts).
+The last case includes stale selection recovery, private changes after publication and exact
+reader checkpoints. Its 146.26 s includes setup.
+
+For the six saves, including one with cover, request to ACK took 967 / 1,044 / 1,044 ms.
+Separate owner readbacks took 103 / 198 / 198 ms. Preview took 179 ms, confirmation through
+activation 1,474 ms and the subsequent owner and guest check 237 ms. Keep this direct read
+separate from [index visibility](shared-subject-journeys.md#capacity-controls).
+
+Two cases failed. The [abstract contributor](../../../apps/web/tests/native/catalogue-authored.host.test.ts)
+looked in the wrong comparison. The separate prepublished reader encountered three expired
+credential responses. Revision `9515a8b5e65bf` scopes the selected comparison and renews the
+fixture credentials. Neither repair has a new measurement. These observations predate the
+current Manuscript contract. Require a current owner read, anonymous proof and explicit
+withdrawal on the current contract before claiming release readiness.
+
 ## W1 · One Character across communities
 
 The fixture creates an attributed Character and a linked work before founding a Realm. It records
