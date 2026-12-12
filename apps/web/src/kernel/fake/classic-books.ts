@@ -351,6 +351,10 @@ function classicCommunityVisit(id: string, request: Request) {
   };
 }
 
+function reviewFavoriteKey(threadId: string, collectionId?: string | null) {
+  return `${storyAccountId()}:${collectionId ?? ''}:${threadId}`;
+}
+
 function threadPage(
   id: string,
   kind: CommunityKind,
@@ -360,6 +364,8 @@ function threadPage(
   reviewQuery?: SubjectReviewQuery,
   member = false,
 ) {
+  const summary = classicSummary(id);
+  const subject = { id, label: summary.label.value };
   const rows =
     place === PAGE_GLOBAL_CONTEXT
       ? matchingBookReviews(
@@ -377,10 +383,15 @@ function threadPage(
   return {
     ...communityThreadPage(
       kind,
-      { id, label: classicSummary(id).label.value },
+      subject,
       rows.slice(offset, offset + limit).map((row) => withShowcaseReviewReport(row, member)),
       offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
       place,
+      kind === 'review' &&
+        summary.type === 'schema:Book' &&
+        (place === PAGE_GLOBAL_CONTEXT || (id === chamber.id && place === chamberRealm.id))
+        ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in')
+        : undefined,
     ),
     ...(reviewQuery ? { reviewQuery } : {}),
   };
@@ -713,14 +724,15 @@ export const routes: FakeRoute[] = [
       if (target === 'collections')
         return { status: 200, collections: [], count: { value: 0, exact: true }, next: null };
       if (target === 'threads' && id === chamber.id && query.get('place') === chamberRealm.id) {
+        const kind = query.get('kind') === 'review' ? 'review' : 'discussion';
         const result = communityThreadPage(
-          'discussion',
+          kind,
           chamberSubject,
           [],
           null,
           chamberRealm.id,
           communityCurrentEntry(
-            'discussion',
+            kind,
             chamberSubject,
             chamberRealm.id,
             request.headers.has('authorization') ? 'allowed' : 'sign-in',
@@ -763,14 +775,17 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/contentFavorites/states',
     story: ({ request }) => {
-      const threadId = new URL(request.url).searchParams.get('threadId');
+      const query = new URL(request.url).searchParams;
+      const threadId = query.get('threadId');
+      const collectionId = query.get('collectionId');
       if (!threadId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       return {
         status: 200,
         available: true,
         threadId,
-        threadFavoriteId: selectedVisit.favorites.get(`${storyAccountId()}:${threadId}`) ?? null,
+        ...(collectionId ? { collectionId } : {}),
+        threadFavoriteId: selectedVisit.favorites.get(reviewFavoriteKey(threadId, collectionId)) ?? null,
         posts: [],
       };
     },
@@ -779,10 +794,14 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: '/v1/contentFavorites/target',
     story: async ({ request }) => {
-      const { threadId, postId } = (await request.json()) as { threadId?: string; postId?: string };
+      const { threadId, postId, collectionId } = (await request.json()) as {
+        threadId?: string;
+        postId?: string;
+        collectionId?: string;
+      };
       if (!threadId || postId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
-      const key = `${storyAccountId()}:${threadId}`;
+      const key = reviewFavoriteKey(threadId, collectionId);
       const id = selectedVisit.favorites.get(key) ?? crypto.randomUUID();
       selectedVisit.favorites.set(key, id);
       return { status: 200, id };

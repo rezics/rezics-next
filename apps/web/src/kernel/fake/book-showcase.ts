@@ -42,6 +42,7 @@ import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-ov
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
+  communityCurrentEntry,
   communityFeedRecording,
   communityThread,
   communityThreadPage,
@@ -141,6 +142,19 @@ export const bookDiscussionTitles = [
   'Differences in the revised edition',
   'Our next group reread',
 ];
+function bookReviewEntry(
+  kind: 'review' | 'discussion',
+  subject: { id: string; label: string },
+  place: string,
+  member?: boolean,
+  limited?: boolean,
+) {
+  if (kind !== 'review' || (place !== GLOBAL && place !== bookRealm)) return;
+  const item = bookSubjectMap.get(subject.id);
+  if (!item || !literaryReaderType(item.type, release.types[item.type]!.bases)) return;
+  return communityCurrentEntry(kind, subject, place, !member ? 'sign-in' : limited ? 'denied' : 'allowed');
+}
+
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
   const examples = id === book.id ? atlasReviewPopulation : atlasReviewExamples;
@@ -272,6 +286,7 @@ export function bookShowcasePage(
     continuation?: PageContinuation;
     stream?: string;
     member?: boolean;
+    limited?: boolean;
     failEditions?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
@@ -383,6 +398,7 @@ export function bookShowcasePage(
         },
       };
     } else if (read.kind === 'subjectThreads') {
+      const subject = { id, label: item.labels.en! };
       const page = windowOf(
         sparse || read.place !== GLOBAL
           ? []
@@ -395,7 +411,14 @@ export function bookShowcasePage(
       reads[key] = {
         status: 200,
         body: {
-          ...communityThreadPage(read.threadKind, { id, label: item.labels.en! }, page.rows, page.next, read.place),
+          ...communityThreadPage(
+            read.threadKind,
+            subject,
+            page.rows,
+            page.next,
+            read.place,
+            bookReviewEntry(read.threadKind, subject, read.place, options.member, options.limited),
+          ),
           ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
         },
       };
@@ -451,6 +474,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.continuation ? { continuation: input.continuation } : {}),
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
+      limited: visit.scenario === 'limited',
       failEditions,
       withholdFirstAuthor: visit.scenario === 'withheld-author',
       withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
@@ -662,10 +686,13 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
       const reviewQuery = bookFixtureReviewQuery(kind, query);
+      const subject = { id: match![1]!, label: bookSubjectMap.get(match![1]!)!.labels.en! };
+      const place = query.get('place') ?? GLOBAL;
+      const member = request.headers.has('authorization');
       const page = windowOf(
-        emptyCommunity(match![1]!) || (query.get('place') ?? GLOBAL) !== GLOBAL
+        emptyCommunity(subject.id) || place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(kind, match![1]!, request.headers.has('authorization')), reviewQuery),
+          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery),
         Number(query.get('limit') ?? 6),
         kind === 'review' ? 'reviews' : 'threads',
         query.get('cursor') ?? undefined,
@@ -675,10 +702,11 @@ export const routes: FakeRoute[] = [
         status: 200,
         ...communityThreadPage(
           kind,
-          { id: match![1]!, label: bookSubjectMap.get(match![1]!)!.labels.en! },
+          subject,
           page.rows,
           page.next,
-          query.get('place') ?? GLOBAL,
+          place,
+          bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
         ),
         ...(reviewQuery ? { reviewQuery } : {}),
       };

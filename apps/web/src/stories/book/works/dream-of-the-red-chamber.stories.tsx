@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
@@ -43,6 +44,9 @@ export const Home: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
+    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
+    await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
+    await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
     await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
@@ -68,6 +72,7 @@ export const Home: Story = {
     }
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const reviews = within(community);
+    await expect(community.querySelector('[data-slot=community-entry-start]')).toBeNull();
     const articles = reviews.getAllByRole('article');
     await expect(articles).toHaveLength(10);
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
@@ -440,7 +445,21 @@ export const SignedOut: Story = {
   name: 'Guest',
   parameters: { __id: 'pages-library-books--rich-signed-out' },
   render: () => <ClassicBookStory member={false} />,
-  play: classicBookReady(false),
+  play: async (context) => {
+    await classicBookReady(false)(context);
+    const canvas = within(context.canvasElement);
+    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
+    const link = await invitation.findByRole('link', { name: m.thread_review_sign_in() });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(signIn.pathname).toBe('/auth/sign-in');
+    const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+    const reviews = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${reviews.id}`);
+    await expect(reviews.querySelector('[data-slot=community-entry]')).toBeNull();
+  },
 };
 
 export const ChangeBookLanguage: Story = {

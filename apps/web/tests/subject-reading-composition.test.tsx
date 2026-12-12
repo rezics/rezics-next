@@ -98,8 +98,23 @@ test('a Realm-only Book does not show a site-wide rating under the cover or in r
     sources,
   );
   expect(read.querySelector('[data-slot=book-cover-rail]')).not.toBeNull();
-  expect(read.getElementById('book-ratings-and-reviews')).not.toBeNull();
+  expect(read.querySelector('[data-slot=review-list]')).not.toBeNull();
+  expect(read.getElementById('book-ratings-and-reviews')).toBeNull();
   expect(read.querySelector('[data-slot=work-rating-headline], [data-slot=book-rating-stars]')).toBeNull();
+});
+
+test('the Book overview offers review creation once, while retaining denied advice by the list', async () => {
+  const { page } = readingOverviewExample('book');
+  const review = page.community!.regions.review!;
+  if (review.state !== 'ready') throw new Error('Expected a ready Book review list');
+  review.entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'sign-in' };
+  const guest = await renderPage(page, sources);
+  expect(guest.querySelectorAll('[data-slot=book-write-review]')).toHaveLength(1);
+  expect(guest.querySelector('[data-slot=review-list] [data-slot=community-entry]')).toBeNull();
+  review.entry.action = 'denied';
+  const denied = await renderPage(page, sources);
+  expect(denied.querySelector('[data-slot=book-write-review]')).toBeNull();
+  expect(denied.querySelector('[data-slot=review-list] [data-slot=community-entry-denied]')).not.toBeNull();
 });
 
 for (const domain of ['book', 'game', 'anime'] as const) {

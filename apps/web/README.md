@@ -765,8 +765,9 @@ account authority, and no bearer is injected into a browser.
 
 The Book showcase opens at **Book → Works → Complete Book Overview** with a signed-in reader.
 Use **Editions and Translations** to compare translated editions, **Series and Reading Order** to follow
-volume links, and **Ratings and Reviews** to edit the same rating from either location. Separate examples
-cover authors and similar books, manga chapters and volumes, long multilingual titles, missing metadata
+volume links, and **Ratings and Reviews** to edit the same rating from either location. **Rate or write a review**
+opens at the Book invitation. **Write a Review** takes the reader to a dedicated page for that Book. Guests
+sign in before composing. Separate examples cover authors and similar books, manga chapters and volumes, long multilingual titles, missing metadata
 and large Web catalogues. The main reader and Books Zone use the shared
 [classics fixture](../../fixtures/literature/README.md). The showcase uses the application shell, released Book
 composition, real router and development fake transport. Named synthetic cases cover large catalogues and
