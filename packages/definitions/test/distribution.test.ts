@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { validateFilter } from '@rezics/filter';
+import { parseFilter, validateFilter } from '@rezics/filter';
 import { copyOnlyTypes } from './support/library-profiles.ts';
 import { bundledRelease as release } from '../src/bundled.ts';
 import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
@@ -67,8 +67,14 @@ test('a listing may omit a purchase action, but its URL and market are unambiguo
 
 test('every listed medium supports private copies without invented progress or a platform fallback', () => {
   const copyOnly: string[] = [];
+  const scopes = Object.values(release.filters ?? {}).map(({ filter }) => parseFilter(filter));
   for (const [id, type] of Object.entries(release.types)) {
     if (!type.properties.includes(property)) continue;
+    // A site can start from a neutral scope, then select the platform in a TypeList.
+    expect(
+      scopes.some((filter) => 'type' in filter && filter.type.in.includes(id)),
+      id,
+    ).toBe(true);
     const profile = release.libraryProfiles![type.library!.profileId]!;
     const digital = profile.copies?.kinds.find((kind) => kind.id === 'digital');
     expect(

@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:901393a09a65b639be0531295e36f51004b07145a3a96f8bd372ada346dcc4be",
+  "digest": "sha256:68a3843b227deea585489b45ce377a4b45109ee32d0583c712559980074305e6",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -2989,6 +2989,32 @@
           "zh-Hant": "應用程式與軟體發行版"
         },
         "filter": { "type": { "in": ["schema:SoftwareApplication", "rezics:SoftwareRelease"] } }
+      },
+      "catalogue/music": {
+        "labels": {
+          "de": "Alben, Aufnahmen und Musikveröffentlichungen",
+          "en": "Albums, recordings and music releases",
+          "es": "Álbumes, grabaciones y ediciones musicales",
+          "fr": "Albums, enregistrements et éditions musicales",
+          "ja": "アルバム・録音・音楽リリース",
+          "ko": "앨범, 녹음 및 음악 발매판",
+          "zh-Hans": "专辑、录音和音乐发行版",
+          "zh-Hant": "專輯、錄音與音樂發行版"
+        },
+        "filter": { "type": { "in": ["schema:MusicAlbum", "schema:MusicRecording", "schema:MusicRelease"] } }
+      },
+      "catalogue/television": {
+        "labels": {
+          "de": "Staffeln und Folgen",
+          "en": "Seasons and episodes",
+          "es": "Temporadas y episodios",
+          "fr": "Saisons et épisodes",
+          "ja": "シーズンとエピソード",
+          "ko": "시즌 및 에피소드",
+          "zh-Hans": "剧集季度与单集",
+          "zh-Hant": "影集季度與單集"
+        },
+        "filter": { "type": { "in": ["schema:TVSeason", "schema:Episode"] } }
       }
     },
     "contexts": {

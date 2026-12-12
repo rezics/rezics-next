@@ -77,8 +77,8 @@ A public game index combines the VideoGame Type with an item filter on `rezics:d
 Choose the Platform Subject ID in the catalogue being edited. A Zone stores this condition on a
 TypeList within the released `game/all` scope. No platform name or deployment-specific ID ships
 in a saved Definitions filter. The same property, filter and inverse reader work for other media.
-The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software
-and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
+The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software,
+music, television seasons and episodes, and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
 
 All bundled listing types accept [private Copies](../../docs/library-and-collections.md).
 The eleven types with tracking profiles retain their existing states, units and kinds. For
