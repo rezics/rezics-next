@@ -121,9 +121,10 @@ Compatibility exports preserve constructor identity and the sole prepared-work r
 `request/access-check.ts`. Architecture and workspace typing are acceptance for this behavior-preserving migration;
 existing behavior assertions and the focused port composition test run after integration.
 
-Decision: strict Content schema adapters expose their declared shape during catalogue composition and compile a
-TypeBox validator only on the first HTTP validation. A supplied custom validator owns validation directly. This
-keeps worker authorization free of transport compilation while preserving closed input and response contracts.
+The HTTP host prepares the memoized success validators for Subject discussion lists, author threads and
+author posts before accepting requests. A composed page can use all three. Each call validates the actual
+response, including unknown fields. Other strict schemas compile on first validation and supplied custom
+validators keep their own checks. Worker catalogue composition exposes shapes without compiling validators.
 
 Decision: hosted conversion, preparation and exact-disclosure schemas memoize shared IDs, targets and staging limits
 when requested; route parameters and rate metadata are built at mount, and candidate cleanup resolves its phase SQL

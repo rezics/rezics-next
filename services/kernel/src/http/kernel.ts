@@ -25,7 +25,12 @@ import {
   createZoneResourceApplication,
 } from '../zones/resource-application.ts';
 import { withRealmDisclosureWork } from '../search/adapters/index.ts';
-import { contentHttpDeclaration, mountContentHttp, type ContentHttpRoutes } from '../content/http.ts';
+import {
+  contentHttpDeclaration,
+  mountContentHttp,
+  prepareContentPageValidators,
+  type ContentHttpRoutes,
+} from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
@@ -1428,6 +1433,7 @@ export function createKernel(dependencies: KernelDependencies): Kernel {
   const kernel = mountKernel(dependencies);
   // Route/schema compilation is startup work, before the first request's fixed deadline.
   kernel.compile();
+  prepareContentPageValidators();
   return kernel;
 }
 

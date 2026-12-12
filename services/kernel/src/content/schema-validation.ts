@@ -6,20 +6,34 @@ export function strictContentSchema<S extends TSchema>(
   schema: S,
   check?: (value: unknown) => readonly { pointer: string; code: string }[],
 ) {
+  return contentValidator(schema, check).wire;
+}
+
+/** Only the HTTP host can opt a memoized validator into startup. Expose just the wire shape to the router. */
+export function contentValidator<S extends TSchema>(
+  schema: S,
+  check?: (value: unknown) => readonly { pointer: string; code: string }[],
+) {
   // Catalogue composition needs the shape, but workers never validate HTTP payloads.
-  // Compile only at the input/response boundary; a supplied validator already owns that work.
   let validator: ReturnType<typeof Compile<S>> | undefined;
-  return {
+  const compile = () => (validator ??= Compile(schema));
+  const wire = {
     '~standard': {
       version: 1 as const,
       vendor: 'typebox',
       types: undefined as { input: Static<S>; output: Static<S> } | undefined,
       validate(value: unknown) {
-        return (check ? check(value).length === 0 : (validator ??= Compile(schema)).Check(value))
+        return (check ? check(value).length === 0 : compile().Check(value))
           ? { value: value as Static<S> }
           : { issues: [{ message: 'Value does not match the content schema' }] };
       },
       jsonSchema: { input: () => schema, output: () => schema },
+    },
+  };
+  return {
+    wire,
+    prepare() {
+      if (!check) compile();
     },
   };
 }

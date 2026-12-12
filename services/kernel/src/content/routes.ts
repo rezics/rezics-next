@@ -1,6 +1,7 @@
 import { reserveIngressBody } from '../http/body.ts';
 import type { BookReviewStarBand } from '@rezics/composition';
 import { memoizedValue } from '../memoized.ts';
+import { contentValidator } from './schema-validation.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { readEditionSourceIdentity } from './edition-reads.ts';
 import { readNativeModerationDirectory, type ModerationDirectoryDependencies } from './moderation-directory.ts';
@@ -335,7 +336,7 @@ function subjectThreadsQuery() {
   );
 }
 function subjectThreadsResponse() {
-  return memoizedValue(subjectThreadsResponse, () => strictContentSchema(SubjectThreadsResponseSchema()));
+  return memoizedValue(subjectThreadsResponse, () => contentValidator(SubjectThreadsResponseSchema()));
 }
 function subjectCommunityResponse() {
   return memoizedValue(subjectCommunityResponse, () => strictContentSchema(SubjectCommunityResponseSchema()));
@@ -354,7 +355,7 @@ function authorThreadsQuery() {
   );
 }
 function authorThreadsResponse() {
-  return memoizedValue(authorThreadsResponse, () => strictContentSchema(AuthorThreadsResponseSchema()));
+  return memoizedValue(authorThreadsResponse, () => contentValidator(AuthorThreadsResponseSchema()));
 }
 function authorPostsQuery() {
   return memoizedValue(authorPostsQuery, () =>
@@ -370,8 +371,16 @@ function authorPostsQuery() {
   );
 }
 function authorPostsResponse() {
-  return memoizedValue(authorPostsResponse, () => strictContentSchema(AuthorPostsResponseSchema()));
+  return memoizedValue(authorPostsResponse, () => contentValidator(AuthorPostsResponseSchema()));
 }
+
+/** A composed page can need all three lists before any of them has served a standalone request. */
+export function prepareContentPageValidators() {
+  subjectThreadsResponse().prepare();
+  authorPostsResponse().prepare();
+  authorThreadsResponse().prepare();
+}
+
 function ownDraftQuery() {
   return memoizedValue(ownDraftQuery, () => strictContentSchema(OwnDraftQuerySchema));
 }
@@ -1540,7 +1549,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       {
         params: t.Object({ accountId: t.String() }, { additionalProperties: false }),
         query: authorThreadsQuery(),
-        response: { 200: withHeaders(authorThreadsResponse(), sessionHeader()), ...readFailures() },
+        response: { 200: withHeaders(authorThreadsResponse().wire, sessionHeader()), ...readFailures() },
         detail: {
           operationId: 'author_threads.list',
           'x-exposure': 'public',
@@ -1578,7 +1587,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       {
         params: t.Object({ accountId: t.String() }, { additionalProperties: false }),
         query: authorPostsQuery(),
-        response: { 200: withHeaders(authorPostsResponse(), sessionHeader()), ...readFailures() },
+        response: { 200: withHeaders(authorPostsResponse().wire, sessionHeader()), ...readFailures() },
         detail: {
           operationId: 'author_posts.list',
           'x-exposure': 'public',
@@ -1653,7 +1662,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         params,
         query: subjectThreadsQuery(),
         response: {
-          200: withHeaders(subjectThreadsResponse(), sessionHeader()),
+          200: withHeaders(subjectThreadsResponse().wire, sessionHeader()),
           ...readFailures(),
           400: t.Union([problemSchema('invalid_request'), problemSchema('invalid_cursor')]),
         },
