@@ -9,12 +9,9 @@ import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import type { FeedPage } from '../src/features/pages/home-feed-read';
-import {
-  boardOpeningCard,
-  boardOpeningCursor,
-  boardOpeningExample,
-  boardOpeningId,
-} from '../src/threads/board-opening-fixtures';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { fromPlainText } from '@rezics/document';
+import { interfaceRealmDiscussionThreads, interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
 import type { ReadingPage } from '../src/threads/thread-page';
 import { slug } from '@rezics/definitions/slug';
 import fixtures from '../src/kernel/fixtures.json';
@@ -33,20 +30,27 @@ const authCalls: string[] = [];
 let subjectSize = 1;
 let searchSize = 1;
 const contentId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const boardId = boardOpeningId;
 let threadId = contentId(801);
 let homeSize = 1;
-let boardSize = 1;
+let discussionSize = 1;
 let postSize = 1;
-const opening = boardOpeningExample('current', 0);
-const board = { ...opening.board, title: 'Cost board', realmId: null, community: null };
-const threadCard = boardOpeningCard(0);
-const post = (n: number) => ({ ...boardOpeningCard(n).thread.firstPost, threadId });
+const { realm } = interfaceRealmHome(false);
+const globalDiscussions = `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`;
+const template = interfaceRealmDiscussionThreads[0]!;
+const post = (n: number, parent = threadId) => ({
+  ...template.firstPost,
+  id: contentId(1000 + n),
+  threadId: parent,
+  authorId: contentId(2000 + n),
+  revisionId: contentId(3000 + n),
+  body: fromPlainText(`Opening contribution ${n}`, 'blocks'),
+});
 const threadTitle = 'Cost thread';
 const thread = (): ReadingPage['thread'] => ({
-  ...threadCard.thread,
+  ...template,
   id: threadId,
   title: threadTitle,
+  authorId: contentId(2000),
   firstPost: post(0),
 });
 const asOf = new Date(0).toISOString();
@@ -154,17 +158,29 @@ const kernel = Bun.serve({
       recordKernelCall(request, url);
       return Response.json(homeFeed(homeSize, Number(url.searchParams.get('limit'))));
     }
-    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}`) {
+    if (request.method === 'GET' && url.pathname === `/v1/realms/${realm.realmId}`) {
       recordKernelCall(request, url);
-      return Response.json({ board });
+      return Response.json({ realm });
     }
-    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}/page`) {
+    if (request.method === 'GET' && url.pathname === globalDiscussions) {
       recordKernelCall(request, url);
+      const limit = Number(url.searchParams.get('limit'));
       return Response.json({
-        ...opening,
-        board,
-        threads: Array.from({ length: Math.min(boardSize, 20) }, (_, n) => boardOpeningCard(n)),
-        next: boardSize > 20 ? boardOpeningCursor : null,
+        placeId: PAGE_GLOBAL_CONTEXT,
+        pinnedThreads: [],
+        threads: Array.from({ length: Math.min(discussionSize, limit) }, (_, n) => {
+          const id = contentId(4000 + n);
+          const firstPost = post(n, id);
+          return {
+            ...template,
+            id,
+            firstPost,
+            authorId: firstPost.authorId,
+            placeId: PAGE_GLOBAL_CONTEXT,
+            title: `Discussion ${n}`,
+          };
+        }),
+        next: discussionSize > limit ? 'next-discussions' : null,
       });
     }
     if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}`) {
@@ -276,7 +292,7 @@ test('home page stays within its bound as s grows', async () => {
       kernelCalls.length = 0;
       const response = await fetch(`${origin}/en/`, { headers: { cookie } });
       expect(response.status).toBe(200);
-      expect(await response.text()).toContain(`>Feed result ${Math.min(s, 20) - 1}</`);
+      expect(await response.text()).toContain(`Feed result ${Math.min(s, 20) - 1}`);
       expect(kernelCalls).toEqual(['GET /v1/feedItems?stream=home&limit=20']);
       expect(authCalls).toEqual([]);
     }
@@ -305,16 +321,20 @@ test('subject page stays within its bound as s grows', async () => {
     expect(kernelAuthorizations).toEqual(kernelCalls.map(() => null));
   }
 }, 300_000);
-test('board page stays within its bound as s grows', async () => {
+test('Global discussions use one bounded publication window and one author batch', async () => {
   const origin = await site();
-  for (const s of [1, 8, 64]) {
-    boardSize = s;
-    kernelCalls.length = 0;
-    authCalls.length = 0;
-    const response = await fetch(`${origin}/en/audiences/${boardId}`);
+  for (const size of [1, 8, 64]) {
+    discussionSize = size;
+    kernelCalls.length = kernelAuthorizations.length = authCalls.length = 0;
+    const response = await fetch(`${origin}/en/discussions`);
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain(`>Discussion ${Math.min(s, 20) - 1}</`);
-    expect(kernelCalls).toEqual([`GET /v1/audiences/${boardId}/page?sort=active`]);
+    const count = Math.min(size, 20);
+    expect(await response.text()).toContain(`Discussion ${count - 1}`);
+    expect(kernelCalls.map((call) => call.split('?')[0])).toEqual([`GET ${globalDiscussions}`, 'GET /v1/accounts']);
+    const params = (index: number) => new URLSearchParams(kernelCalls[index]!.split('?')[1]);
+    expect(Object.fromEntries(params(0))).toEqual({ kind: 'discussion', sort: 'newest', limit: '20' });
+    expect(params(1).get('ids')?.split(',')).toEqual(Array.from({ length: count }, (_, n) => contentId(2000 + n)));
+    expect(kernelAuthorizations).toEqual([null, null]);
     expect(authCalls).toEqual([]);
   }
 }, 300_000);
@@ -324,16 +344,13 @@ test('thread page stays within its bound as s grows', async () => {
     postSize = s;
     threadId = contentId(801 + s);
     const path = `${origin}/en${threadHref({ id: threadId, title: threadTitle })}`;
-    const reading = [`GET /v1/threads/${threadId}/reading-page`, `GET /v1/audiences/${boardId}`];
-    for (const expected of [[`GET /v1/threads/${threadId}`, ...reading], reading]) {
-      kernelCalls.length = 0;
-      authCalls.length = 0;
-      const response = await fetch(path);
-      expect(response.status).toBe(200);
-      expect(await response.text()).toContain(`>Opening contribution ${Math.min(s - 1, 20)}</`);
-      expect(kernelCalls).toEqual(expected);
-      expect(authCalls).toEqual([]);
-    }
+    kernelCalls.length = kernelAuthorizations.length = authCalls.length = 0;
+    const response = await fetch(path);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(`Opening contribution ${Math.min(s - 1, 20)}`);
+    expect(kernelCalls).toEqual([`GET /v1/threads/${threadId}/reading-page`, `GET /v1/realms/${realm.realmId}`]);
+    expect(kernelAuthorizations).toEqual([null, null]);
+    expect(authCalls).toEqual([]);
   }
 }, 300_000);
 test('search page stays within its bound as s grows', async () => {
