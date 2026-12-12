@@ -225,6 +225,64 @@ rejecting an insufficient strategy, not a reliability forecast. Compare the
 same width, first-use order and background load, track both source cuts, and
 reject any stale placement, permission or policy after a change.
 
+### Entry and placement on A
+
+A `mxke5pzs-03dcb1d2` paired the two snapshot setups in `53050bb97e9c2`
+and the Global Board observation in `0dfe6e4891d48` on the same `59db2b7c6db50`
+fixture. Direct visits ran once. Each page ran in both orders across the original
+cells. The [ledger](models/entry_ledger.csv) accounts for 756 Character and 576
+correction requests, 431,409 driver submissions, no late calls outside the visit
+and no unissued requests. The earlier `mxkbk8sa-c2076d4d` issued the same offers
+and reported 32 and seven failures respectively. The combined delivery exceeded
+the return limit of 64 files. Its per-request measurements are unavailable.
+Keep both attempts. A single file now retains the independent credit workers.
+
+| Visit and entry mode | Native correct | Usable by 100 ms | Usable p50 / p95 / p99 ms | Driver submissions | Process CPU ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Direct credit | 252/252 | 216 | 42 / 344 / 485 | 12,795 | 15,873 |
+| Overview, baseline | 239/252 | 16 | 176 / — / — | 69,771 | 41,371 |
+| Overview, joint | 242/252 | 12 | 168 / 617 / — | 66,763 | 40,020 |
+| Correction Global, baseline | 30/32 | 6 | 145 / — / — | 8,524 | 4,404 |
+| Correction Global, joint | 31/32 | 4 | 149 / — / — | 8,116 | 3,159 |
+| Correction Realm, baseline | 255/256 | 0 | 212 / 361 / 445 | 132,979 | 32,072 |
+| Correction Realm, joint | 256/256 | 0 | 209 / 347 / 403 | 132,461 | 32,334 |
+
+[Usable quantiles](models/entry_visits.csv) keep the original denominator.
+An unsuccessful, unconfirmed or incomparable response is behind all valid
+answers. A dash means too few usable responses. Raw elapsed time includes
+failures. The sequential correction comparison also charges each second
+observation for failure to match the first. Count both sides together when
+choosing a change. The [pairs](models/entry_pairs.csv) retain traversal order.
+Of 233 Overview pairs with two usable sides, 133 were faster with the joint
+reader. It saved exactly 2,796 discussion submissions on those pairs, 12 each,
+and 2,751 across the full page. Only nine pairs met 100 ms in both arms.
+
+Every Overview failure coincided with a change of the Subject home position.
+In the 23 missed windows, [post-drain evidence](models/entry_terminal.csv)
+found 33 intervening positions. Twenty were locator advances. Four of 13
+baseline windows and six of ten joint windows crossed only standalone empty
+reverse-dependency terminals. This identifies a possible cause in ten windows.
+It cannot predict which attempts would succeed under a different schedule.
+The [receiver](../../../services/kernel/src/semantic/subject-page-publication-relay.ts)
+can commit an empty terminal in the same envelope as its reverse membership
+when no role or further event is involved. Keep the source comparison, the
+consumer, the delivery record and every real locator. Measure foreground work,
+extra receiver probes, failed commits and the eventual relay work independently.
+
+For the correction, three Global discussion failures saw a position change.
+A Realm pair differed in Access and policy positions. Across the two entry
+modes 28 of 32 Global pairs and 254 of 256 Realm pairs retained complete equal
+evidence. Two Global comparisons were unavailable. The [recorded differences](models/entry_fields.csv)
+also include two Subject position changes and one Realm authority change
+between entry modes. The correction still requires the complete current cut.
+Closed Global collection reads and known unavailable scoped collections remain
+charged separately. A faster partial answer earns no full publication claim.
+
+Run [character_entries.py](models/character_entries.py) with the returned
+artifacts directory and `--table ledger|visits|pairs|fields|terminal|evidence`.
+The first five outputs are retained here. The last breaks out both Board
+observations, including the additional checks for a Realm.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
