@@ -1,14 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import { createAuthService } from '@rezics/auth';
 import { fromPlainText } from '@rezics/document';
-import { exportJWK, generateKeyPair } from 'jose';
 import { createHmac, randomUUID } from 'node:crypto';
 import { encodeCursor } from '../../src/tokens/cursor.ts';
-import { Pool } from 'pg';
 import { createAccess } from '../../src/access/index.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import resourceRoles from '../../src/access/resource-roles.json';
-import { readAccount } from '../../src/access/account-data.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { applyReportEffect } from '../../src/content/report-effect.ts';
 import { createTurnstileVerifier } from '../../src/content/turnstile.ts';
@@ -23,9 +19,8 @@ import { anonymousCommandTarget } from '../../src/command/request.ts';
 import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { recordDiscussionPost } from './support/discussion-place-seed.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
-import { createAuthDatabase } from '../support/auth-database.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { openContentHttpAuth } from './support/http-auth.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.ts';
 
@@ -123,8 +118,7 @@ test('read_reports problems are read effects regardless of method', async () => 
 
 describe('real migrated report HTTP and shared admission', () => {
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-  let authPool: Pool;
-  let auth: Awaited<ReturnType<typeof createAuthService>>;
+  let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
   let app: ReturnType<typeof createKernel>;
   let noVerifier: ReturnType<typeof createKernel>;
   const remote = provider();
@@ -138,7 +132,6 @@ describe('real migrated report HTTP and shared admission', () => {
   const roleRanges = new Map<string, string>();
   const issuer = 'https://report-auth.test';
   const audience = 'https://kernel.test';
-  const password = 'report fixture password for native issuance';
   const actions = [
     'report:create',
     'board:read',
@@ -154,8 +147,6 @@ describe('real migrated report HTTP and shared admission', () => {
     'thread:read',
     'post:read',
   ];
-  const authDatabase = `reports_auth_${process.pid}`;
-  const approvals = new Set<string>();
   const input = (targetId = first.threadId, kind: 'thread' | 'realm' = 'thread') => ({
     target: { kind, id: targetId },
     reason: 'spam',
@@ -165,39 +156,7 @@ describe('real migrated report HTTP and shared admission', () => {
   beforeAll(async () => {
     db = await openGrowthDatabase();
     configureTestReceiptKeys(db.pool, receiptKeys);
-    const authUrl = await createAuthDatabase(db.url, authDatabase);
-    authPool = new Pool({ connectionString: authUrl });
-    const signingKey = {
-      ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-      kid: 'report-http',
-      alg: 'ES256',
-    };
-    auth = await createAuthService({
-      database: authPool,
-      issuer,
-      audience,
-      secret: 'report-auth-test-secret-at-least-32-bytes',
-      signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-      trustedAccess: trustedAccessPorts({
-        async readAccount(id) {
-          const row = await readAccount(db.admin, routeOf(id)!, id);
-          return (
-            row && {
-              accountId: row.accountId,
-              kind: row.kind,
-              state: row.state,
-              authnEpoch: Number(row.minimumAuthnEpoch),
-              automated: false,
-            }
-          );
-        },
-        async authorizeProvisioning(reference) {
-          if (!approvals.delete(reference)) throw new Error('Missing fixture provisioning approval');
-          return { accountId: reference };
-        },
-      }),
-    });
-    await auth.internal.registerClient({ clientId: 'web', firstParty: true, scopes: actions });
+    auth = await openContentHttpAuth(db.admin, { web: actions }, issuer, audience);
     const access = (config: Parameters<typeof createAccess>[0]) =>
       createAccess({
         ...config,
@@ -205,12 +164,7 @@ describe('real migrated report HTTP and shared admission', () => {
           roles: { ...resourceRoles.roles, 'report.moderator': ['moderation:read_reports'] },
           types: resourceRoles.types,
         },
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async (url, init) => auth.handler(new Request(url, init)),
-        },
+        auth: auth.authentication,
       });
     const dependencies = {
       pool: db.pool,
@@ -225,25 +179,13 @@ describe('real migrated report HTTP and shared admission', () => {
     };
     app = createKernel({ ...dependencies, reports: { anonymousVerifier: remote.verifier } });
     noVerifier = createKernel(dependencies);
-    for (const id of [author, moderator, other]) await provision(id);
+    for (const id of [author, moderator, other]) await auth.provision(id);
   });
 
-  async function provision(id: string) {
-    approvals.add(id);
-    await db.admin.query(
-      "INSERT INTO access.account (route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','pending',$2)",
-      [routeOf(id), id],
-    );
-    await auth.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
-    await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-      routeOf(id),
-      id,
-    ]);
-  }
   beforeEach(async () => {
     roleRanges.clear();
     grantor = newId(0x3467);
-    await provision(grantor);
+    await auth.provision(grantor);
     await db.admin.query(
       `INSERT INTO access.resource_grant
          (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
@@ -255,36 +197,12 @@ describe('real migrated report HTTP and shared admission', () => {
     first = await discussion('Report A', 0x4567);
   });
   afterAll(async () => {
-    await authPool?.end();
-    if (db) {
-      await dropTestDatabase(db.admin, authDatabase);
-      await db.close();
-    }
+    await closeDatabaseResources(
+      () => auth?.close(),
+      () => db?.close(),
+    );
   });
-
-  async function issue(id: string, scopes = actions) {
-    const signed = await auth.handler(
-      new Request(`${issuer}/signin`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({ email: `${id}@example.test`, password, client_id: 'web', scope: scopes }),
-      }),
-    );
-    expect(signed.status).toBe(200);
-    const cookie = signed.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    const issued = await auth.handler(
-      new Request(`${issuer}/token`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json', cookie },
-        body: '{}',
-      }),
-    );
-    expect(issued.status).toBe(200);
-    return ((await issued.json()) as { access_token: string }).access_token;
-  }
+  const issue = (id: string, scopes = actions) => auth.issue(id, 'web', scopes);
   async function call(
     method: string,
     path: string,
