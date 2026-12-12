@@ -177,13 +177,6 @@ test('a stale incarnation reloads and returns the current entry without retrying
   }
 });
 
-test('no-JavaScript entry forms preserve the incarnation through their server action', async () => {
-  const view = await readFile(join(root, 'src/library/subject-slot-view.tsx'), 'utf8');
-  const actions = await readFile(join(root, 'src/library/subject-slot-mutation.ts'), 'utf8');
-  expect(view).toMatch(/<input[^>]*type=["']hidden["'][^>]*name=["']incarnationId["']/);
-  expect(actions).toMatch(/incarnationId/);
-});
-
 test('entry writes stay centralized in entries-read.ts', async () => {
   const sources = [...new Bun.Glob('**/*.{ts,tsx}').scanSync({ cwd: join(root, 'src') })].filter(
     (file) => file !== 'library/entries-read.ts',

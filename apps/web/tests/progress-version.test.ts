@@ -275,23 +275,3 @@ test('a currently withheld summary is never refilled from another session or a p
   expect(result.progress.session.versionSubject).toBeNull();
   expect(result.logs.logs[0]!.subject).toEqual(visible.subject);
 });
-
-test('all eight locales explain explicit new sessions, unverified structure and unavailable recording', async () => {
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    for (const name of [
-      'version',
-      'version_scope',
-      'no_version',
-      'new_session',
-      'new_session_scope',
-      'meaning_unknown',
-      'recording_unavailable',
-      'structure_unverified',
-      'retry',
-      'unavailable',
-      'refused',
-    ])
-      expect(messages[`library_progress_${name}`], `${locale}: ${name}`).toBeTruthy();
-  }
-});

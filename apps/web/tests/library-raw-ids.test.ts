@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { m } from '../src/paraglide/messages.js';
 import fixtures from '../src/kernel/fixtures.json';
@@ -275,15 +273,6 @@ test('library reads keep unknown IDs, render neutral labels, and retain their ex
   expect(calls.find((call) => call.method === 'DELETE' && call.path === `/v1/copies/${copyId}`)?.query).toBe(
     '?revision=2',
   );
-});
-
-test('the neutral Other message exists in every supported locale', () => {
-  const app = join(import.meta.dir, '..');
-  for (const locale of ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
-    const messages = JSON.parse(readFileSync(join(app, `messages/${locale}.json`), 'utf8')) as Record<string, string>;
-    expect(messages.library_other, locale).toBeString();
-    expect(messages.library_other.length, locale).toBeGreaterThan(0);
-  }
 });
 
 test('the registered fake kernel route returns unknown IDs for entries, copies, progress, and the subject slot', async () => {

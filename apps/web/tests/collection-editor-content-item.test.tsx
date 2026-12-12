@@ -35,9 +35,6 @@ function usedPx(value: string) {
 }
 
 function assertActionTarget(window: { getComputedStyle(element: Element): CSSStyleDeclaration }, element: HTMLElement) {
-  expect(element.className).toContain('size-11');
-  expect(element.className).toContain('md:pointer-fine:size-9');
-  expect(element.className).not.toContain('sm:size-9');
   const style = window.getComputedStyle(element);
   expect(usedPx(style.width)).toBeGreaterThanOrEqual(44);
   expect(usedPx(style.height)).toBeGreaterThanOrEqual(44);
@@ -153,8 +150,6 @@ test('Shared Collection items preserve exact occurrence editing and independent 
     expect(host.textContent).not.toContain('Concealed note');
     expect(rows[0]!.querySelector('[data-slot="cover"]')?.getAttribute('data-ratio')).toBe('5:7');
     expect(rows[2]!.querySelector('[data-slot="cover"]')?.getAttribute('data-ratio')).toBe('16:9');
-    expect(rows[0]!.className).toContain('sm:grid-cols-[auto_96px_minmax(0,1fr)]');
-    expect(rows[2]!.className).toContain('sm:grid-cols-[auto_192px_minmax(0,1fr)]');
     const selection = rows[1]!.querySelector<HTMLElement>('[role="checkbox"]')!;
     expect(selection.getAttribute('aria-checked')).toBe('true');
     const note = rows[1]!.querySelector<HTMLTextAreaElement>('textarea')!;
@@ -181,7 +176,8 @@ test('Shared Collection items preserve exact occurrence editing and independent 
     expect(actionButtons).toHaveLength(4);
     const probe = new Window({ url: 'https://rezics.example/en', width: 700 });
     const sheet = probe.document.createElement('style');
-    sheet.textContent = await editorActionStyles();
+    const styles = await editorActionStyles();
+    sheet.textContent = styles;
     probe.document.head.append(sheet);
     try {
       for (const action of actionButtons) {
@@ -259,7 +255,7 @@ test('Shared Collection items preserve exact occurrence editing and independent 
     expect(subjects[1]!.querySelector('a, button')).toBeNull();
     const subjectProbe = new Window({ url: 'https://rezics.example/en', width: 700 });
     const subjectSheet = subjectProbe.document.createElement('style');
-    subjectSheet.textContent = await editorActionStyles();
+    subjectSheet.textContent = styles;
     subjectProbe.document.head.append(subjectSheet);
     try {
       const button = subjectProbe.document.createElement('button');

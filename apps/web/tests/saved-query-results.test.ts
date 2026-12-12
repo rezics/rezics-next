@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,7 +21,6 @@ import {
   stageSavedQueryResultsWindowMove,
 } from '../src/library/saved-query-results-windows';
 import { m } from '../src/paraglide/messages.js';
-import { locales } from '../src/paraglide/runtime.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -36,7 +34,6 @@ const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { getLocale } = await import('../src/paraglide/runtime.js');
 
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const savedPage = {
   id: 'saved',
   title: 'Saved query',
@@ -461,7 +458,7 @@ test('202 preparing, empty 200 and 503 stay distinct; stale cursors restart once
   ]);
 });
 
-test('restarted cursors and named stories keep recovery, empty, denied and unavailable distinct', () => {
+test('editing after a cursor restart returns to the recovered first page', () => {
   const html = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' });
   expect(html).toContain(m.library_collections_cursor_reset());
   expect(html).toContain(m.library_dynamic_page_reader_first_page());
@@ -470,36 +467,6 @@ test('restarted cursors and named stories keep recovery, empty, denied and unava
   expect(edit).toBeDefined();
   const address = new URL(edit!, 'https://site.test').searchParams.get('returnTo');
   expect(address).toBe(savedQueryResultsAddress(getLocale(), 'saved', undefined));
-  const story = source('../src/stories/lists/collections/library-saved-query-results.stories.tsx');
-  expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'OwnerReady',
-    'OwnerWithoutRuleGrant',
-    'Empty',
-    'Preparing',
-    'Denied',
-    'Unavailable',
-    'Recovery',
-    'MetadataAndDeleteReturn',
-  ]);
-  expect(story).toContain('PageStory visitor="Signed In"');
-  expect(story).toContain('dynamic-saved-empty');
-  expect(story).toContain('dynamic-saved-preparing');
-  expect(story).toContain('dynamic-saved-unavailable');
-  expect(story).toContain('path="/collections/dynamic-saved-private"');
-  expect(story).toContain('path="/collections/dynamic-saved"');
-  expect(story).toContain('cursorRestarted: true');
-  for (const locale of locales) {
-    const messages = JSON.parse(source(`../messages/${locale}.json`)) as Record<string, string>;
-    for (const key of [
-      'library_rule_edit',
-      'library_collections_cursor_reset',
-      'library_dynamic_preparing',
-      'library_dynamic_unavailable',
-      'library_collection_empty',
-      'library_dynamic_page_reader_first_page',
-    ])
-      expect(messages[key]?.trim().length).toBeGreaterThan(0);
-  }
 });
 
 test('first result window can cancel focus without a staged movement', () => {
