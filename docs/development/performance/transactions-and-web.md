@@ -588,5 +588,6 @@ the competing insert wins. The usual case already used one submission. A unique 
 and all native locking still cost work. The [concurrency case](../../../services/kernel/test/history/command-custody.test.ts)
 holds the first insertion open, admits a second producer under SHARE and then checks refusal
 behind a committed seal. The existing serializable command covers producer-before-erasure
-and empty-prefix refusal. Measure retry incidence and complete durable cost on the
-[matched workload](shared-subject-journeys.md#a-fixed-mix-below-the-target) before attributing a saving.
+and empty-prefix refusal. The [matched A comparison](shared-subject-journeys.md#history-checks-and-fact-projection-during-search)
+reduced retries and durable cost in both orders. Complete Search visits also fell
+in both orders. Keep the guard's contract separate from a mixed-capacity claim.

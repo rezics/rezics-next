@@ -1038,6 +1038,104 @@ The grant reports fell 109 → 30 but those at Fact rose 107 → 139. These loca
 cannot assign causality. The [overlap model](unified-capacity.md#when-two-search-attempts-see-a-pending-copy)
 uses the same records to assess a separate timing proposal.
 
+### History checks and Fact projection during Search
+
+A `mxkev8pr-6c88d8d1` restored six identical 24-Book catalogues in A B C C B A
+order. The [source and cost reducer](models/writer_variants.py) checks the
+fixture hashes, server replies, matched seed and actors, durability, 40 connections,
+32 Normal permits and every 20-second offer. Start at `32c29d0557f3a` with the
+same combined page closure from `fbd4ba80199e6` throughout. A uses the previous
+History guard. B uses the [exact History key](transactions-and-web.md#hold-the-account-seal-when-inserting-a-new-key)
+at `933b554cb466a`. C also obtains the selection-state lock through the unique
+arbiter and reads a fresh slot's expansion flag from its insertion, retaining
+the separate read on conflict. Both publication workers remained active.
+
+Every arm dispatched 900 Detail, 180 Search and 120 Create originals. A complete
+Search includes the second page and a linked Detail. The [issuer ledger](models/commands_routes.csv)
+separates **ending within the 20-second offer** from **finishing within 100 ms
+of arrival**. Each row below combines the two orders. The latter count includes
+only correct responses. All 7,200 originals remain in the denominator.
+
+| Path | Detail in offer / ≤100 ms | Search in offer / ≤100 ms | Create in offer / ≤100 ms | Create late / failed | Replayed original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 1,797 / 1,550 | 132 / 0 | 206 / 82 | 2 / 32 | 2/2 |
+| B | 1,798 / 1,751 | 110 / 0 | 233 / 106 | 2 / 5 | 2/2 |
+| C | 1,798 / 1,779 | 138 / 0 | 232 / 95 | 2 / 6 | 2/2 |
+
+The [six individual runs](models/commands_writers.csv) show why the second
+change stays out. B → C changed serialization reports by +36 in forward order
+and −85 in reverse. It bought 27 more completed searches forward and one
+in reverse, and lost nine and two 100 ms Creates. The B guard alone reduced
+reports in both orders, from 339 to 267 and 335 to 263. Of 144 fewer reports
+in aggregate, 149 fewer came in the initial six seconds and five more later.
+Only 21 → 10 reports surfaced at the guard itself. Neither the statement
+reporting the conflict nor the warmup boundary identifies its cause.
+
+| Path | Create SQL calls | Normal seconds / spent on failures | Normal ms per in-offer Create | Listener CPU seconds | Cluster WAL MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 26,546 | 123.851 / 57.543 | 601.2 | 40.35 | 157.47 |
+| B | 23,707 | 62.969 / 8.131 | 270.3 | 36.94 | 182.63 |
+| C | 21,997 | 57.299 / 9.082 | 247.0 | 37.52 | 154.44 |
+
+Include every listener start inside the offer, probes and retries through
+drain. [CPU](models/commands_resources.csv) covers the sampled listener span
+and WAL covers the cluster between inventory readings. In [both orders](models/commands_stages.csv)
+B lost complete Search visits against A, 56 → 49 and 76 → 61. Of 360 queries,
+the first pages within their separate 200 ms budget increased from 81 to 136 but correct first pages fell
+from 254 to 242. In B the next request found the index unready 61 times and
+needed a restart 69 times. Two of the other 112 visits finished after cutoff.
+The 27 additional A → B in-offer births therefore came with 22 fewer complete
+Search visits. Do not attribute a capacity improvement to the guard.
+
+All 677 durable originals across the arms were covered by both owners at the
+first drain check and present in both physical reads. The wider publisher queues
+still had up to 15 Subject and ten Discovery positions pending. Maximum sampled ages
+reached 567 ms and 499 ms respectively. [Publisher intervals](models/commands_births.csv)
+and [predicate samples](models/commands_homes.csv) retain activity outside the
+originals, including attempts that do not supply new writes. Keep the exact
+History guard for its single-key contract. Price [home page sharing](unified-capacity.md#can-unrelated-homes-stop-sharing-an-index-page)
+on the old A path with identical controls and require benefits across all three journeys.
+
+From `models`, pass the returned run directory to `writer_variants.py`. In
+scheduled order pass its six expanded writer directories to `offer_routes.py`
+with and without `--resources`, `journey_stages.py` and `birth_intervals.py`.
+Keep per-arm p50/p95/p99, late slots and every failure separate. Pass the
+artifacts directory to `home_pages.py` and both run directories to `publisher_boot.py`.
+
+### Can a reader find a Book as soon as the catalogue appears?
+
+The [publisher records](models/publisher_boot.csv) for the four Role and six
+command arms start at publisher boot on A. Each fresh clone has the same
+24 seed Books within its comparison. These are cold observations before the
+scored 20-second offers. Neither clock measures the lag of a subsequent birth.
+
+| First observation, seconds after boot | Fastest | Median | Slowest |
+| --- | ---: | ---: | ---: |
+| 20,480 Discovery population entries complete | 60.08 | 60.17 | 60.31 |
+| Source and receiver sealed through home 4,096 | 60.08 | 60.17 | 60.31 |
+| Physical Discovery identity and seed rows | 60.10 | 150.33 | 180.38 |
+| Repair acknowledgement through home 4,096 | 150.28 | 165.43 | 210.90 |
+| Unfenced Subject pass after the first | 150.28 | 180.44 | 240.91 |
+| Both owners cover the seed | 206.14 | 236.17 | 281.13 |
+| Native Book readiness | 223.40 | 243.26 | 295.38 |
+
+Medians average the two middle times. The first five rows use roughly 30-second
+samples. The [reducer](models/publisher_boot.py) keeps the preceding sample and
+the first positive one. Each boot reached another Subject pass. One reached a
+third. In **five of ten** first active-row queries the alias was already readable
+but the query found no active publication. All five positive observations recorded
+a fenced pass and a retained engine cut. Readiness followed owner coverage by
+5.22–18.31 seconds per boot. Neither a negative sample nor a later success
+establishes the exact moment when the publisher released its fence.
+
+Keep the original reading. Observe activation, fence release and the original
+repair acknowledgement again at readiness, the verified reference and drain.
+For runs of n consecutive eligible stock pages, grouping up to four could remove
+at most `n − ceil(n/4)` scheduling steps. With 120 pages, saving ten seconds
+would require 111.1 ms net per removed step. Count actual eligibility before
+changing the schedule. Reopen custody and definition at each page, persist its
+own progress and keep the final physical check, reconciliation and writer release.
+
 ### Placement rejection
 
 The [mixed placement inventory](../../../scripts/performance/README.md#mixed-record-placement)

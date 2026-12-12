@@ -1,0 +1,7 @@
+arm,seconds,samples,errors,truncated,unknown,relation_samples,page_samples,page_locks,distinct_pages_sum,distinct_pids_sum,shared_at_least,indices_start,indices_drain
+writerA,20,19,0,13,0,0,17,150,71,99,11,196608,212992
+writerAr,20,20,0,16,0,0,18,140,80,105,12,204800,229376
+writerB,20,20,0,10,0,0,17,95,59,71,8,188416,237568
+writerBr,20,20,0,8,0,0,14,69,46,57,7,188416,229376
+writerC,20,20,0,8,0,0,14,119,58,77,8,188416,229376
+writerCr,20,20,0,8,0,0,13,40,30,35,4,188416,237568
