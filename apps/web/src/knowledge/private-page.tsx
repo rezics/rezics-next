@@ -2,7 +2,7 @@ import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } fr
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
 import { useKnowledgeImageRenderer } from './media-view';
-import { KnowledgeDetails, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
@@ -45,6 +45,7 @@ import {
 } from '../threads/authoring-departure';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { sessionRecoverySignInHref } from '../session/unavailable';
 import {
   knowledgeAuthoringDestination,
@@ -115,7 +116,7 @@ import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './his
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
-const inputClass = 'min-w-0 max-w-full text-foreground';
+const inputClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-foreground';
 const linkClass = knowledgeLink;
 const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();
@@ -529,25 +530,33 @@ function AccessNotice({
   state,
   locale,
   returnPath,
+  entry,
   retry,
 }: {
   state: 'preparing' | 'signed-out' | 'unavailable';
   locale: string;
   returnPath: string;
+  entry?: KnowledgePrivatePageAddress;
   retry: () => void;
 }) {
   const options = localeOptions(locale);
-  if (state === 'signed-out')
+  if (state === 'signed-out') {
+    // Only a fresh Subject handoff can carry search parameters through sign-in.
+    const signInHref =
+      entry?.kind === 'create' && !entry.child
+        ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
+        : sessionRecoverySignInHref(returnPath);
     return (
       <section className="min-w-0 space-y-4 border-t border-border pt-4 text-foreground">
         <p role="status" className="break-words">
           {m.knowledge_private_signed_out({}, options)}
         </p>
-        <a className={linkClass} href={sessionRecoverySignInHref(returnPath)}>
+        <a className={knowledgeActionLink} href={signInHref}>
           {m.knowledge_private_sign_in({}, options)}
         </a>
       </section>
     );
+  }
   return <FailureNotice state={state} locale={locale} retry={retry} />;
 }
 
@@ -605,7 +614,7 @@ function PrivatePageFrame({
               to="/knowledge"
               activeOptions={{ exact: true }}
               preload={false}
-              className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+              className={`${knowledgeActionLink} gap-2 text-sm`}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_heading({}, options)}
@@ -1777,7 +1786,7 @@ function PrivateKnowledgeEditor({
               activeOptions={{ exact: true }}
               params={{ notebookId: childAddress.notebookId }}
               preload={false}
-              className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+              className={`${knowledgeActionLink} gap-2 text-sm`}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_return({}, options)}
@@ -2023,7 +2032,7 @@ function PrivateKnowledgeEditor({
       activeOptions={{ exact: true }}
       params={{ notebookId: head.notebookId }}
       preload={false}
-      className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+      className={`${knowledgeActionLink} gap-2 text-sm`}
     >
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
       {m.knowledge_navigation_return({}, options)}
@@ -2716,7 +2725,6 @@ export function KnowledgePrivatePage({
     access.state === 'ready'
       ? access.owner
       : JSON.stringify([sessionRevision, exposureRevision, locale, address, access.state]);
-  const returnPath = address.kind === 'create' ? knowledgeNewNotePath(location, address) : location;
   const retrySession = () => {
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };
@@ -2727,7 +2735,7 @@ export function KnowledgePrivatePage({
           owner={owner}
           address={address}
           locale={locale}
-          returnPath={returnPath}
+          returnPath={location}
           access={access}
           operations={operations}
           notebookReturn={
@@ -2749,7 +2757,13 @@ export function KnowledgePrivatePage({
         />
       ) : (
         <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
-          <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={retrySession} />
+          <AccessNotice
+            state={access.state}
+            locale={locale}
+            returnPath={location}
+            entry={address}
+            retry={retrySession}
+          />
         </PrivatePageFrame>
       )}
     </KnowledgePrivateVisitBoundary>
@@ -2772,12 +2786,18 @@ export function KnowledgePrivateAccessEntry({
 }) {
   const returnPath =
     address.kind === 'create'
-      ? knowledgeNewNotePath('/knowledge/new', address)
+      ? '/knowledge/new'
       : `/knowledge/notebooks/${encodeURIComponent(address.notebookId)}/documents/${encodeURIComponent(address.documentId)}`;
   if (access.state !== 'ready')
     return (
       <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
-        <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={() => undefined} />
+        <AccessNotice
+          state={access.state}
+          locale={locale}
+          returnPath={returnPath}
+          entry={address}
+          retry={() => undefined}
+        />
       </PrivatePageFrame>
     );
   return (
