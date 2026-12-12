@@ -10551,6 +10551,7 @@
   "realm_catalogue_context": "探索 {realm} 中的所有作品。下方的出版物是編輯選輯，並非完整目錄。",
   "realm_catalogue_empty_destination": "搜尋會開啟屬於 {realm} 的所有作品，且沒有查詢。",
   "realm_catalogue_heading": "完整目錄",
+  "realm_catalogue_not_configured": "這個 Realm 尚未設定目錄。",
   "realm_catalogue_publications_context": "這些是編輯精選的出版物。此書架有自己的排序與頁面。這並不顯示完整目錄的規模或排序。",
   "realm_catalogue_query_clear": "清除查詢",
   "realm_catalogue_query_destination": "搜尋將在屬於 {realm} 的作品中尋找「{query}」。",

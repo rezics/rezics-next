@@ -187,11 +187,12 @@ Keep Report in the member's actions and authorized management links outside read
 holds the full artwork, introduction, rules and any admitted schedule. Other public destinations reserve
 no banner space.
 
-Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Categories,
-Tags and any admitted Polls beside Recent discussions. On a complete, empty public Home, place these
+Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
+admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
+beside Recent discussions. On a complete, empty public Home, place these
 links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-characters).
-The reading area distinguishes the complete Catalogue from Publications. It may preview up to two
-published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
+For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
+It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
 Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
 the list when space permits and after it on a phone.
 
@@ -216,9 +217,11 @@ the public banner and reading links with a compact identity, View Realm and one 
 shell rail or phone menu. The default section is Overview. Each section has a bookmarkable `section` value.
 Unknown and unauthorized sections stay closed, including on a direct visit.
 
-- Native Home's current manage decision admits Community, Publishing and Settings with separate schedule,
-  appearance and lifecycle tasks. Roster, resource access, setup, publishing and lifecycle keep their own
-  operation checks. Setup starts only inside an admitted Settings visit. Opening a menu starts no editor.
+- Native Home's current manage decision admits Community and Settings with separate schedule,
+  appearance and lifecycle tasks. Publishing also requires a configured catalogue. A manager opening
+  Publishing before configuration gets a Settings link. Roster, resource access, setup, publishing and
+  lifecycle keep their own operation checks. Setup starts only inside an admitted Settings visit.
+  Opening a menu starts no editor.
 - The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The

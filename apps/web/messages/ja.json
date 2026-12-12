@@ -10528,6 +10528,7 @@
   "realm_catalogue_context": "{realm} のすべての作品を探索できます。下の刊行版は編集による選集であり、完全なカタログではありません。",
   "realm_catalogue_empty_destination": "検索は、検索語なしで、{realm} に属するすべての作品を開きます。",
   "realm_catalogue_heading": "完全なカタログ",
+  "realm_catalogue_not_configured": "この Realm にはまだカタログがありません。",
   "realm_catalogue_publications_context": "これらは編集で選ばれた刊行版です。この棚には独自の順序とページがあります。それは完全なカタログの規模や順序を示すものではありません。",
   "realm_catalogue_query_clear": "検索語を消去",
   "realm_catalogue_query_destination": "{realm} に属する作品から「{query}」を検索します。",

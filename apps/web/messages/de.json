@@ -10528,6 +10528,7 @@
   "realm_catalogue_context": "Entdecke alle Werke in {realm}. Die Veröffentlichungen unten sind eine redaktionelle Auswahl, nicht der vollständige Katalog.",
   "realm_catalogue_empty_destination": "Die Suche öffnet alle Werke, die zu {realm} gehören, ohne Suchtext.",
   "realm_catalogue_heading": "Vollständiger Katalog",
+  "realm_catalogue_not_configured": "Dieser Realm hat noch keinen Katalog.",
   "realm_catalogue_publications_context": "Dies sind ausgewählte redaktionelle Veröffentlichungen. Dieses Regal hat eine eigene Reihenfolge und eigene Seiten. Das zeigt nicht die Größe oder die Reihenfolge des vollständigen Katalogs.",
   "realm_catalogue_query_clear": "Suchtext löschen",
   "realm_catalogue_query_destination": "Die Suche sucht nach „{query}“ unter den Werken, die zu {realm} gehören.",

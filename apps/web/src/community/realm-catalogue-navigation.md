@@ -6,8 +6,14 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 
 ## A community visit
 
-The community identity and participation remain in `RealmHomeHeader`. Complete catalogue explains the
-population and offers Browse all works and Explore rating options in scoped Search. The shared top bar
+Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
+membership, Realm following, About, Tags and admitted Polls available under their own rules. Neither
+address mounts scoped Search, its header preset, the reading preview, Publications or Characters.
+A direct catalogue link explains the missing configuration. Managers can open Settings with the
+same public return address. An empty shelf alone says nothing about configuration.
+
+For a configured Realm, Complete catalogue explains the population and offers Browse all works and
+Explore rating options in scoped Search. The shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
 [contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
 Publications. The embedded page retains in-page section links and independent shelf positions.
@@ -45,7 +51,7 @@ allowlist and cursor.
 
 Both Realm home addresses offer **All discussions** when the admitted preview is incomplete, including a
 sparse preview. The link opens `/realms/{id}/discussions` in the same locale. A complete, empty public home
-can still suggest Categories. An unavailable preview makes no claim about the list.
+can still suggest Categories when the Realm has a catalogue. An unavailable preview makes no claim about the list.
 
 The discussion page waits for the browser reader. It reads the active Realm identity and
 `/v1/publication-places/{id}/threads?kind=discussion` with the same credential. A signed-in request must
@@ -60,8 +66,9 @@ departure and locale changes retire the old result. Thread links use their canon
 Back reloads the same history entry and restores focus to the admitted opener or the list heading when
 that opener has disappeared. A reader change or a new focus choice cancels restoration.
 
-The Categories URL (`?view=categories`) opens Characters directly, the only native category. A Character
-opens its Subject discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
+The discussion list uses the same Realm identity read to decide whether to offer Characters.
+For a configured Realm, the Categories URL (`?view=categories`) opens Characters, the only native
+category. A Character opens its Subject discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
 The category follow control requires the shelf's own target. **Latest in this Realm** uses the independent
 Home preview, with public reply counts only. A narrow layout places it after Characters. An empty,
 expired or unavailable category leaves these discussions usable. Neither list hydrates individual rows.
