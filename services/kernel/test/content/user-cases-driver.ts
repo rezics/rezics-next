@@ -135,13 +135,14 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
     const moderator = governance(system);
     const databaseUrl = pool.options.connectionString;
     if (!databaseUrl) throw new Error('Content fixture database URL is missing');
-    workClient = await createWorkClient(databaseUrl, pool);
+    const work = await createWorkClient(databaseUrl, pool);
+    workClient = work;
     const kernel = createKernel({
       pool,
       routeKey: system.routeKey,
       tokens: system.tokenKeys,
       receiptKeys: testReceiptKeys(),
-      workClient,
+      workClient: work,
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
       content: {
         cursorNow: () => cursorTime,
@@ -252,7 +253,7 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
         await pool.query("DELETE FROM core.consumer_checkpoint WHERE consumer = 'effects'");
       }
       worker ??= await startUserCasesWorker(system, prefix);
-      await settleUserCasesWorker(system, worker, prefix);
+      await settleUserCasesWorker(system, worker, work, prefix);
       if (policies.size) {
         const partitions = new Set([...policies.values()].map((id) => partitionOf(route(id))));
         await refreshBoardRankBatch(pool, new Date(), [...partitions]);
