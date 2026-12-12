@@ -67,7 +67,7 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
 test('the coverage map links live routes and real CSF exports or records a gap', () => {
   const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
   const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
-  const references = [...ledger.matchAll(/(apps\/(?:web|auth)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
+  const references = [...ledger.matchAll(/(apps\/(?:web|auth|launcher)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
   expect(references.length).toBeGreaterThan(0);
   for (const [reference, file, name] of references) expect(stories.get(file!)?.[name!], reference).toBeDefined();
   const routes = new Set<string>();

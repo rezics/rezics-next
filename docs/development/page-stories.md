@@ -4,6 +4,25 @@ Each preview keeps its interface language in its own document. Check a second pr
 language, then open a menu in the first one. Its labels, links and actions must keep the original locale.
 The Storybook toolbar and scripted language changes leave the site's language cookie alone.
 
+## Start with a decision
+
+Use [Overview](https://storybook.rezics.com/?path=/docs/overview--docs) for the starting views. The table
+pairs each visit with an observable result. Hidden interaction stories exercise a transition from that
+starting point. The source links identify what to review. They carry no claim of browser or native acceptance.
+
+| Visit | Starting point | What to follow |
+| --- | --- | --- |
+| Find a book | apps/web/src/stories/zones/books.stories.tsx#Home | Open a chapter from a serial. In apps/web/src/stories/zones/books.stories.tsx#CataloguePageReturn return to the same catalogue page and row. |
+| Pick a screening | apps/web/src/stories/zones-candidate-anime.stories.tsx#WeeklyBroadcasts | Follow a broadcast to airing works and back in apps/web/src/stories/zones-candidate-anime.stories.tsx#AiringReturn. Compare the runtime filter in apps/web/src/stories/zones-candidate-anime.stories.tsx#FilmReturn. |
+| Read about a series | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Series | Find a director and follow the synopsis evidence. Inspect a specific episode at apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode. |
+| Trace a fictional event | apps/web/src/stories/zones-work-encyclopedia.stories.tsx#Timeline | Follow the hearing to its cited chapter and return in apps/web/src/stories/zones-work-encyclopedia.stories.tsx#TraceSource. Compare the separate reading sequence in apps/web/src/stories/zones-work-encyclopedia.stories.tsx#FollowReadingOrder. |
+| Browse a genre | apps/web/src/stories/zones-candidate-manga.stories.tsx#Catalogue | Follow Fantasy through a work and return to that genre in apps/web/src/stories/zones-candidate-manga.stories.tsx#NavigationInteraction. |
+| Compare compatible choices | apps/web/src/stories/zones/game.stories.tsx#LocalCoOpOnSwitch | Compare play mode and platform with the task and platform intersection in apps/web/src/stories/zones/software.stories.tsx#AudioEditingOnLinux. |
+| Discuss an edition | apps/web/src/stories/realms/little-prince-readers.stories.tsx#Home | Return to the community from the discussion in apps/web/src/stories/realms/little-prince-readers.stories.tsx#EditionDiscussionVisit. |
+| Diagnose a missing list | apps/web/src/stories/zones-candidate-anime.stories.tsx#ReadyEmptyPreviewDeferred | Compare a successful empty response with apps/web/src/stories/zone.stories.tsx#PlatformClosed, apps/web/src/stories/zone.stories.tsx#SemanticNotReady and apps/web/src/stories/zone.stories.tsx#UnknownZone. |
+| Resume a game | apps/launcher/src/renderer/installed-games.stories.tsx#ReturningPlayer | Edit a journal entry in apps/launcher/src/plugins/visual-novel-journal.stories.tsx#SaveRoute and recover a concurrent edit in apps/launcher/src/plugins/visual-novel-journal.stories.tsx#ReloadAfterConflict. |
+| Review an installation | apps/launcher/src/renderer/package-install-review.stories.tsx#ChangesReady | Compare the update with the new package. Cancel a pending download in apps/launcher/src/renderer/package-install-review.stories.tsx#CancelDownloadWithKeyboard. |
+
 ## Book Library visit
 
 `apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
@@ -181,71 +200,47 @@ Record distinct outcomes at their owning page or region. List new stories in the
 A state that changes only one region of a page belongs in a shell-free pattern story, using the same recorded or fake data
 as the page. A coverage-map cell may name a pattern story export when that export demonstrates the cell's outcome.
 
-Each row identifies an outcome, the viewer and its evidence at each width. Use the same export at both
-widths when the same story demonstrates the outcome. Link it as `apps/web/src/stories/<file>#<export>`.
+Each row identifies an outcome, the viewer and the story that can demonstrate it. A single Story column
+applies to both viewport settings. Keep separate columns when the evidence or the gap differs by width.
+Group viewers who share the same gap. Split a row when a viewer’s access or action changes the result.
+Link each example as `apps/web/src/stories/<area>/<feature>/<file>#<export>`.
 A `missing` cell records a gap. Reserve `planned: <dependency>` for an outcome waiting on an API.
 The tables are the inventory of these gaps. A fixture only covers the state it actually renders.
 The router owns the route inventory. A page may embed a region covered by its own pattern story.
 
 ## apps/web/src/routes/@{$handle}.tsx
 
-| Route                              | State                   | Viewer    | Desktop                                               | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------- | ------- |
-| apps/web/src/routes/@{$handle}.tsx | populated               | anonymous | apps/web/src/stories/agent.stories.tsx#Reader         | missing |
-| apps/web/src/routes/@{$handle}.tsx | populated               | member    | apps/web/src/stories/agent.stories.tsx#VerifiedPerson | missing |
-| apps/web/src/routes/@{$handle}.tsx | populated               | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | empty                   | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | empty                   | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | empty                   | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | long content            | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | long content            | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | long content            | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | preparing / unavailable | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | preparing / unavailable | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | preparing / unavailable | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | error                   | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | error                   | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}.tsx | error                   | suspended | missing                                               | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/@{$handle}.tsx | populated | anonymous | apps/web/src/stories/agent.stories.tsx#Reader | missing |
+| apps/web/src/routes/@{$handle}.tsx | populated | member | apps/web/src/stories/agent.stories.tsx#VerifiedPerson | missing |
+| apps/web/src/routes/@{$handle}.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/@{$handle}.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/@{$handle}_.$view.tsx
 
-| Route                                     | State                   | Viewer    | Desktop                                               | Phone   |
-| ----------------------------------------- | ----------------------- | --------- | ----------------------------------------------------- | ------- |
-| apps/web/src/routes/@{$handle}_.$view.tsx | populated               | anonymous | apps/web/src/stories/agent.stories.tsx#Reader         | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | populated               | member    | apps/web/src/stories/agent.stories.tsx#VerifiedPerson | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | populated               | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | empty                   | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | empty                   | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | empty                   | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | long content            | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | long content            | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | long content            | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | preparing / unavailable | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | preparing / unavailable | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | preparing / unavailable | suspended | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | error                   | anonymous | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | error                   | member    | missing                                               | missing |
-| apps/web/src/routes/@{$handle}_.$view.tsx | error                   | suspended | missing                                               | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/@{$handle}_.$view.tsx | populated | anonymous | apps/web/src/stories/agent.stories.tsx#Reader | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | populated | member | apps/web/src/stories/agent.stories.tsx#VerifiedPerson | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/@{$handle}_.$view.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/__root.tsx
 
-| Route                          | State                   | Viewer    | Desktop | Phone   |
-| ------------------------------ | ----------------------- | --------- | ------- | ------- |
-| apps/web/src/routes/__root.tsx | populated               | anonymous | missing | missing |
-| apps/web/src/routes/__root.tsx | populated               | member    | missing | missing |
-| apps/web/src/routes/__root.tsx | populated               | suspended | missing | missing |
-| apps/web/src/routes/__root.tsx | empty                   | anonymous | missing | missing |
-| apps/web/src/routes/__root.tsx | empty                   | member    | missing | missing |
-| apps/web/src/routes/__root.tsx | empty                   | suspended | missing | missing |
-| apps/web/src/routes/__root.tsx | long content            | anonymous | missing | missing |
-| apps/web/src/routes/__root.tsx | long content            | member    | missing | missing |
-| apps/web/src/routes/__root.tsx | long content            | suspended | missing | missing |
-| apps/web/src/routes/__root.tsx | preparing / unavailable | anonymous | missing | missing |
-| apps/web/src/routes/__root.tsx | preparing / unavailable | member    | missing | missing |
-| apps/web/src/routes/__root.tsx | preparing / unavailable | suspended | missing | missing |
-| apps/web/src/routes/__root.tsx | error                   | anonymous | missing | missing |
-| apps/web/src/routes/__root.tsx | error                   | member    | missing | missing |
-| apps/web/src/routes/__root.tsx | error                   | suspended | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/__root.tsx | populated | anonymous, member, suspended | missing |
+| apps/web/src/routes/__root.tsx | empty | anonymous, member, suspended | missing |
+| apps/web/src/routes/__root.tsx | long content | anonymous, member, suspended | missing |
+| apps/web/src/routes/__root.tsx | preparing / unavailable | anonymous, member, suspended | missing |
+| apps/web/src/routes/__root.tsx | error | anonymous, member, suspended | missing |
 
 ## Discussion authoring
 
@@ -257,111 +252,93 @@ The router owns the route inventory. A page may embed a region covered by its ow
 
 ## apps/web/src/routes/collections/$id.tsx
 
-| Route                                   | State                     | Viewer                          | Desktop                                                                             | Phone                                                                               |
-| --------------------------------------- | ------------------------- | ------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| apps/web/src/routes/collections/$id.tsx | populated                 | anonymous                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   |
-| apps/web/src/routes/collections/$id.tsx | populated                 | member                          | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator                         | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator                         |
-| apps/web/src/routes/collections/$id.tsx | populated                 | suspended                       | missing                                                                             | missing                                                                             |
-| apps/web/src/routes/collections/$id.tsx | empty                     | anonymous                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           |
-| apps/web/src/routes/collections/$id.tsx | empty                     | member                          | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           |
-| apps/web/src/routes/collections/$id.tsx | empty                     | suspended                       | missing                                                                             | missing                                                                             |
-| apps/web/src/routes/collections/$id.tsx | long content              | anonymous                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   |
-| apps/web/src/routes/collections/$id.tsx | long content              | member                          | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              |
-| apps/web/src/routes/collections/$id.tsx | long content              | suspended                       | missing                                                                             | missing                                                                             |
-| apps/web/src/routes/collections/$id.tsx | preparing / unavailable   | anonymous                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing                       |
-| apps/web/src/routes/collections/$id.tsx | preparing / unavailable   | member                          | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing                       |
-| apps/web/src/routes/collections/$id.tsx | preparing / unavailable   | suspended                       | missing                                                                             | missing                                                                             |
-| apps/web/src/routes/collections/$id.tsx | error                     | anonymous                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateNotFound                 | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateNotFound                 |
-| apps/web/src/routes/collections/$id.tsx | error                     | member                          | apps/web/src/stories/lists/collections/library-collection.stories.tsx#RestartAfterEpochChange         | apps/web/src/stories/lists/collections/library-collection.stories.tsx#RestartAfterEpochChange         |
-| apps/web/src/routes/collections/$id.tsx | error                     | suspended                       | missing                                                                             | missing                                                                             |
-| apps/web/src/routes/collections/$id.tsx | curated                   | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator                  | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator                  |
-| apps/web/src/routes/collections/$id.tsx | dynamic                   | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything              | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything              |
-| apps/web/src/routes/collections/$id.tsx | private                   | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator                  | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator                  |
-| apps/web/src/routes/collections/$id.tsx | unlisted                  | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#UnlistedVisitor                 | apps/web/src/stories/lists/collections/library-collection.stories.tsx#UnlistedVisitor                 |
-| apps/web/src/routes/collections/$id.tsx | public                    | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   |
-| apps/web/src/routes/collections/$id.tsx | curator                   | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator                         | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator                         |
-| apps/web/src/routes/collections/$id.tsx | reader                    | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor                   |
-| apps/web/src/routes/collections/$id.tsx | empty                     | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty                           |
-| apps/web/src/routes/collections/$id.tsx | one page                  | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#OnePage                         | apps/web/src/stories/lists/collections/library-collection.stories.tsx#OnePage                         |
-| apps/web/src/routes/collections/$id.tsx | many pages                | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#ManyPages                       | apps/web/src/stories/lists/collections/library-collection.stories.tsx#ManyPages                       |
-| apps/web/src/routes/collections/$id.tsx | notes                     | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              |
-| apps/web/src/routes/collections/$id.tsx | duplicate occurrences     | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates              |
-| apps/web/src/routes/collections/$id.tsx | editing                   | member or visitor as applicable | apps/web/src/stories/library/collections/collection-editor.stories.tsx#OwnerEdit                | apps/web/src/stories/library/collections/collection-editor.stories.tsx#OwnerEdit                |
-| apps/web/src/routes/collections/$id.tsx | reordering                | member or visitor as applicable | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Reordering               | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Reordering               |
-| apps/web/src/routes/collections/$id.tsx | following                 | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx#FollowingEnabled       | apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx#FollowingEnabled       |
-| apps/web/src/routes/collections/$id.tsx | Everything                | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything              | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything              |
-| apps/web/src/routes/collections/$id.tsx | state                     | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#State                   | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#State                   |
-| apps/web/src/routes/collections/$id.tsx | Liked                     | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Liked                   | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Liked                   |
-| apps/web/src/routes/collections/$id.tsx | property filters          | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Reference               | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Reference               |
-| apps/web/src/routes/collections/$id.tsx | concept selected          | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ConceptSelected         | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ConceptSelected         |
-| apps/web/src/routes/collections/$id.tsx | quantity range            | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#WordRangeApplied        | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#WordRangeApplied        |
-| apps/web/src/routes/collections/$id.tsx | combined filters          | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ActualCombined          | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ActualCombined          |
-| apps/web/src/routes/collections/$id.tsx | no matches                | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches               | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches               |
-| apps/web/src/routes/collections/$id.tsx | preparing / unsupported   | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing               | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing               |
-| apps/web/src/routes/collections/$id.tsx | filter source unavailable | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable |
-| apps/web/src/routes/collections/$id.tsx | bulk                      | curator                         | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Selection                | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Selection                |
-| apps/web/src/routes/collections/$id.tsx | export                    | curator                         | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicItemListExport            | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicItemListExport            |
-| apps/web/src/routes/collections/$id.tsx | Zone mounts               | curator                         | missing                                                                             | missing                                                                             |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/collections/$id.tsx | populated | anonymous | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
+| apps/web/src/routes/collections/$id.tsx | populated | member | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator |
+| apps/web/src/routes/collections/$id.tsx | populated | suspended | missing |
+| apps/web/src/routes/collections/$id.tsx | empty | anonymous | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty |
+| apps/web/src/routes/collections/$id.tsx | empty | member | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty |
+| apps/web/src/routes/collections/$id.tsx | empty | suspended | missing |
+| apps/web/src/routes/collections/$id.tsx | long content | anonymous | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
+| apps/web/src/routes/collections/$id.tsx | long content | member | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates |
+| apps/web/src/routes/collections/$id.tsx | long content | suspended | missing |
+| apps/web/src/routes/collections/$id.tsx | preparing / unavailable | anonymous | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing |
+| apps/web/src/routes/collections/$id.tsx | preparing / unavailable | member | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Preparing |
+| apps/web/src/routes/collections/$id.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/collections/$id.tsx | error | anonymous | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateNotFound |
+| apps/web/src/routes/collections/$id.tsx | error | member | apps/web/src/stories/lists/collections/library-collection.stories.tsx#RestartAfterEpochChange |
+| apps/web/src/routes/collections/$id.tsx | error | suspended | missing |
+| apps/web/src/routes/collections/$id.tsx | curated | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator |
+| apps/web/src/routes/collections/$id.tsx | dynamic | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything |
+| apps/web/src/routes/collections/$id.tsx | private | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator |
+| apps/web/src/routes/collections/$id.tsx | unlisted | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#UnlistedVisitor |
+| apps/web/src/routes/collections/$id.tsx | public | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
+| apps/web/src/routes/collections/$id.tsx | curator | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Curator |
+| apps/web/src/routes/collections/$id.tsx | reader | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
+| apps/web/src/routes/collections/$id.tsx | empty | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty |
+| apps/web/src/routes/collections/$id.tsx | one page | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#OnePage |
+| apps/web/src/routes/collections/$id.tsx | many pages | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#ManyPages |
+| apps/web/src/routes/collections/$id.tsx | notes | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates |
+| apps/web/src/routes/collections/$id.tsx | duplicate occurrences | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection.stories.tsx#NotesAndDuplicates |
+| apps/web/src/routes/collections/$id.tsx | editing | member or visitor as applicable | apps/web/src/stories/library/collections/collection-editor.stories.tsx#OwnerEdit |
+| apps/web/src/routes/collections/$id.tsx | reordering | member or visitor as applicable | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Reordering |
+| apps/web/src/routes/collections/$id.tsx | following | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx#FollowingEnabled |
+| apps/web/src/routes/collections/$id.tsx | Everything | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Everything |
+| apps/web/src/routes/collections/$id.tsx | state | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#State |
+| apps/web/src/routes/collections/$id.tsx | Liked | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-dynamic.stories.tsx#Liked |
+| apps/web/src/routes/collections/$id.tsx | property filters | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Reference |
+| apps/web/src/routes/collections/$id.tsx | concept selected | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ConceptSelected |
+| apps/web/src/routes/collections/$id.tsx | quantity range | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#WordRangeApplied |
+| apps/web/src/routes/collections/$id.tsx | combined filters | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#ActualCombined |
+| apps/web/src/routes/collections/$id.tsx | no matches | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches |
+| apps/web/src/routes/collections/$id.tsx | preparing / unsupported | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing |
+| apps/web/src/routes/collections/$id.tsx | filter source unavailable | member or visitor as applicable | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable |
+| apps/web/src/routes/collections/$id.tsx | bulk | curator | apps/web/src/stories/library/collections/collection-editor.stories.tsx#Selection |
+| apps/web/src/routes/collections/$id.tsx | export | curator | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicItemListExport |
+| apps/web/src/routes/collections/$id.tsx | Zone mounts | curator | missing |
 
 ## apps/web/src/routes/collections/new.tsx
 
-| Route                                   | State                   | Viewer           | Desktop                                                            | Phone                                                              |
-| --------------------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| apps/web/src/routes/collections/new.tsx | populated               | member           | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   |
-| apps/web/src/routes/collections/new.tsx | populated               | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   |
-| apps/web/src/routes/collections/new.tsx | populated               | suspended        | missing                                                            | missing                                                            |
-| apps/web/src/routes/collections/new.tsx | empty                   | member           | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection |
-| apps/web/src/routes/collections/new.tsx | empty                   | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection |
-| apps/web/src/routes/collections/new.tsx | empty                   | suspended        | missing                                                            | missing                                                            |
-| apps/web/src/routes/collections/new.tsx | long content            | member           | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   |
-| apps/web/src/routes/collections/new.tsx | long content            | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid   |
-| apps/web/src/routes/collections/new.tsx | long content            | suspended        | missing                                                            | missing                                                            |
-| apps/web/src/routes/collections/new.tsx | preparing / unavailable | member           | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending |
-| apps/web/src/routes/collections/new.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending |
-| apps/web/src/routes/collections/new.tsx | preparing / unavailable | suspended        | missing                                                            | missing                                                            |
-| apps/web/src/routes/collections/new.tsx | error                   | member           | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed  | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed  |
-| apps/web/src/routes/collections/new.tsx | error                   | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed  | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed  |
-| apps/web/src/routes/collections/new.tsx | error                   | suspended        | missing                                                            | missing                                                            |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/collections/new.tsx | populated | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid |
+| apps/web/src/routes/collections/new.tsx | populated | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid |
+| apps/web/src/routes/collections/new.tsx | populated | suspended | missing |
+| apps/web/src/routes/collections/new.tsx | empty | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection |
+| apps/web/src/routes/collections/new.tsx | empty | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection |
+| apps/web/src/routes/collections/new.tsx | empty | suspended | missing |
+| apps/web/src/routes/collections/new.tsx | long content | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid |
+| apps/web/src/routes/collections/new.tsx | long content | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid |
+| apps/web/src/routes/collections/new.tsx | long content | suspended | missing |
+| apps/web/src/routes/collections/new.tsx | preparing / unavailable | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending |
+| apps/web/src/routes/collections/new.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending |
+| apps/web/src/routes/collections/new.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/collections/new.tsx | error | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed |
+| apps/web/src/routes/collections/new.tsx | error | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed |
+| apps/web/src/routes/collections/new.tsx | error | suspended | missing |
 
 ## apps/web/src/routes/curate/presentation.tsx
 
-| Route                                       | State                   | Viewer           | Desktop | Phone   |
-| ------------------------------------------- | ----------------------- | ---------------- | ------- | ------- |
-| apps/web/src/routes/curate/presentation.tsx | populated               | member           | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | populated               | owner or curator | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | populated               | suspended        | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | empty                   | member           | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | empty                   | owner or curator | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | empty                   | suspended        | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | long content            | member           | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | long content            | owner or curator | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | long content            | suspended        | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | preparing / unavailable | member           | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | preparing / unavailable | owner or curator | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | preparing / unavailable | suspended        | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | error                   | member           | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | error                   | owner or curator | missing | missing |
-| apps/web/src/routes/curate/presentation.tsx | error                   | suspended        | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/curate/presentation.tsx | populated | member, owner or curator, suspended | missing |
+| apps/web/src/routes/curate/presentation.tsx | empty | member, owner or curator, suspended | missing |
+| apps/web/src/routes/curate/presentation.tsx | long content | member, owner or curator, suspended | missing |
+| apps/web/src/routes/curate/presentation.tsx | preparing / unavailable | member, owner or curator, suspended | missing |
+| apps/web/src/routes/curate/presentation.tsx | error | member, owner or curator, suspended | missing |
 
 ## apps/web/src/routes/index.tsx
 
-| Route                         | State                   | Viewer    | Desktop                                                         | Phone   |
-| ----------------------------- | ----------------------- | --------- | --------------------------------------------------------------- | ------- |
-| apps/web/src/routes/index.tsx | populated               | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/index.tsx | populated               | member    | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/index.tsx | populated               | suspended | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | anonymous | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | member    | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | suspended | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | anonymous | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | member    | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | suspended | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | anonymous | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | member    | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | suspended | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | anonymous | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | member    | missing                                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | suspended | missing                                                         | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/index.tsx | populated | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/index.tsx | populated | member | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/index.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/index.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/index.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/index.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/index.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/inbox_.notice.tsx
 
@@ -384,53 +361,53 @@ with illustrative Messaging port responses. Native SDK verification runs separat
 
 ## apps/web/src/routes/library/collections.tsx
 
-| Route                                       | State                          | Viewer                          | Desktop                                                                        | Phone                                                                          |
-| ------------------------------------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| apps/web/src/routes/library/collections.tsx | populated                      | member                          | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           |
-| apps/web/src/routes/library/collections.tsx | populated                      | owner or curator                | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           |
-| apps/web/src/routes/library/collections.tsx | populated                      | suspended                       | missing                                                                        | missing                                                                        |
-| apps/web/src/routes/library/collections.tsx | empty                          | member                          | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections             | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections             |
-| apps/web/src/routes/library/collections.tsx | empty                          | owner or curator                | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections             | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections             |
-| apps/web/src/routes/library/collections.tsx | empty                          | suspended                       | missing                                                                        | missing                                                                        |
-| apps/web/src/routes/library/collections.tsx | long content                   | member                          | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           |
-| apps/web/src/routes/library/collections.tsx | long content                   | owner or curator                | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections           |
-| apps/web/src/routes/library/collections.tsx | long content                   | suspended                       | missing                                                                        | missing                                                                        |
-| apps/web/src/routes/library/collections.tsx | preparing / unavailable        | member                          | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable               | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable               |
-| apps/web/src/routes/library/collections.tsx | preparing / unavailable        | owner or curator                | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable               | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable               |
-| apps/web/src/routes/library/collections.tsx | preparing / unavailable        | suspended                       | missing                                                                        | missing                                                                        |
-| apps/web/src/routes/library/collections.tsx | error                          | member                          | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error                     | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error                     |
-| apps/web/src/routes/library/collections.tsx | error                          | owner or curator                | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error                     | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error                     |
-| apps/web/src/routes/library/collections.tsx | error                          | suspended                       | missing                                                                        | missing                                                                        |
-| apps/web/src/routes/library/collections.tsx | no pins                        | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNoPins         | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNoPins         |
-| apps/web/src/routes/library/collections.tsx | three pins                     | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsThreePins      | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsThreePins      |
-| apps/web/src/routes/library/collections.tsx | nine pins                      | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNinePins       | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNinePins       |
-| apps/web/src/routes/library/collections.tsx | unavailable pin target         | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsUnavailablePin | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsUnavailablePin |
-| apps/web/src/routes/library/collections.tsx | pins unavailable               | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinsUnavailable           | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinsUnavailable           |
-| apps/web/src/routes/library/collections.tsx | phone Collection selector open | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#SelectorOpen              | apps/web/src/stories/library/collections/library-collections.stories.tsx#SelectorOpen              |
-| apps/web/src/routes/library/collections.tsx | pin and unpin                  | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAndUnpin               | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAndUnpin               |
-| apps/web/src/routes/library/collections.tsx | pin order changed              | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#MovePinnedCollection      | apps/web/src/stories/library/collections/library-collections.stories.tsx#MovePinnedCollection      |
-| apps/web/src/routes/library/collections.tsx | pin revision conflict          | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinConflict               | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinConflict               |
-| apps/web/src/routes/library/collections.tsx | pin list at capacity           | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAtCapacity             | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAtCapacity             |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/collections.tsx | populated | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections |
+| apps/web/src/routes/library/collections.tsx | populated | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections |
+| apps/web/src/routes/library/collections.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/collections.tsx | empty | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections |
+| apps/web/src/routes/library/collections.tsx | empty | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections |
+| apps/web/src/routes/library/collections.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/collections.tsx | long content | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections |
+| apps/web/src/routes/library/collections.tsx | long content | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#ManyCollections |
+| apps/web/src/routes/library/collections.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/collections.tsx | preparing / unavailable | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable |
+| apps/web/src/routes/library/collections.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#Unavailable |
+| apps/web/src/routes/library/collections.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/collections.tsx | error | member | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error |
+| apps/web/src/routes/library/collections.tsx | error | owner or curator | apps/web/src/stories/library/collections/library-collections.stories.tsx#Error |
+| apps/web/src/routes/library/collections.tsx | error | suspended | missing |
+| apps/web/src/routes/library/collections.tsx | no pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNoPins |
+| apps/web/src/routes/library/collections.tsx | three pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsThreePins |
+| apps/web/src/routes/library/collections.tsx | nine pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsNinePins |
+| apps/web/src/routes/library/collections.tsx | unavailable pin target | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#CollectionsUnavailablePin |
+| apps/web/src/routes/library/collections.tsx | pins unavailable | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinsUnavailable |
+| apps/web/src/routes/library/collections.tsx | phone Collection selector open | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#SelectorOpen |
+| apps/web/src/routes/library/collections.tsx | pin and unpin | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAndUnpin |
+| apps/web/src/routes/library/collections.tsx | pin order changed | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#MovePinnedCollection |
+| apps/web/src/routes/library/collections.tsx | pin revision conflict | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinConflict |
+| apps/web/src/routes/library/collections.tsx | pin list at capacity | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#PinAtCapacity |
 
 ## apps/web/src/routes/library/copies.tsx
 
-| Route                                  | State                   | Viewer           | Desktop                                                     | Phone                                                       |
-| -------------------------------------- | ----------------------- | ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| apps/web/src/routes/library/copies.tsx | populated               | member           | apps/web/src/stories/library-copies.stories.tsx#ManyCopies  | apps/web/src/stories/library-copies.stories.tsx#ManyCopies  |
-| apps/web/src/routes/library/copies.tsx | populated               | owner or curator | apps/web/src/stories/library-copies.stories.tsx#ManyCopies  | apps/web/src/stories/library-copies.stories.tsx#ManyCopies  |
-| apps/web/src/routes/library/copies.tsx | populated               | suspended        | missing                                                     | missing                                                     |
-| apps/web/src/routes/library/copies.tsx | empty                   | member           | apps/web/src/stories/library-copies.stories.tsx#None        | apps/web/src/stories/library-copies.stories.tsx#None        |
-| apps/web/src/routes/library/copies.tsx | empty                   | owner or curator | apps/web/src/stories/library-copies.stories.tsx#None        | apps/web/src/stories/library-copies.stories.tsx#None        |
-| apps/web/src/routes/library/copies.tsx | empty                   | suspended        | missing                                                     | missing                                                     |
-| apps/web/src/routes/library/copies.tsx | long content            | member           | apps/web/src/stories/library-copies.stories.tsx#LongContent | apps/web/src/stories/library-copies.stories.tsx#LongContent |
-| apps/web/src/routes/library/copies.tsx | long content            | owner or curator | apps/web/src/stories/library-copies.stories.tsx#LongContent | apps/web/src/stories/library-copies.stories.tsx#LongContent |
-| apps/web/src/routes/library/copies.tsx | long content            | suspended        | missing                                                     | missing                                                     |
-| apps/web/src/routes/library/copies.tsx | preparing / unavailable | member           | apps/web/src/stories/library-copies.stories.tsx#Unavailable | apps/web/src/stories/library-copies.stories.tsx#Unavailable |
-| apps/web/src/routes/library/copies.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Unavailable | apps/web/src/stories/library-copies.stories.tsx#Unavailable |
-| apps/web/src/routes/library/copies.tsx | preparing / unavailable | suspended        | missing                                                     | missing                                                     |
-| apps/web/src/routes/library/copies.tsx | error                   | member           | apps/web/src/stories/library-copies.stories.tsx#Error       | apps/web/src/stories/library-copies.stories.tsx#Error       |
-| apps/web/src/routes/library/copies.tsx | error                   | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Error       | apps/web/src/stories/library-copies.stories.tsx#Error       |
-| apps/web/src/routes/library/copies.tsx | error                   | suspended        | missing                                                     | missing                                                     |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/copies.tsx | populated | member | apps/web/src/stories/library-copies.stories.tsx#ManyCopies |
+| apps/web/src/routes/library/copies.tsx | populated | owner or curator | apps/web/src/stories/library-copies.stories.tsx#ManyCopies |
+| apps/web/src/routes/library/copies.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/copies.tsx | empty | member | apps/web/src/stories/library-copies.stories.tsx#None |
+| apps/web/src/routes/library/copies.tsx | empty | owner or curator | apps/web/src/stories/library-copies.stories.tsx#None |
+| apps/web/src/routes/library/copies.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/copies.tsx | long content | member | apps/web/src/stories/library-copies.stories.tsx#LongContent |
+| apps/web/src/routes/library/copies.tsx | long content | owner or curator | apps/web/src/stories/library-copies.stories.tsx#LongContent |
+| apps/web/src/routes/library/copies.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/copies.tsx | preparing / unavailable | member | apps/web/src/stories/library-copies.stories.tsx#Unavailable |
+| apps/web/src/routes/library/copies.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Unavailable |
+| apps/web/src/routes/library/copies.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/copies.tsx | error | member | apps/web/src/stories/library-copies.stories.tsx#Error |
+| apps/web/src/routes/library/copies.tsx | error | owner or curator | apps/web/src/stories/library-copies.stories.tsx#Error |
+| apps/web/src/routes/library/copies.tsx | error | suspended | missing |
 
 ## Exact Copy and Loan details
 
@@ -444,242 +421,200 @@ desktop and phone interaction acceptance remain pending.
 
 ## apps/web/src/routes/library/following.tsx
 
-| Route                                     | State                   | Viewer                          | Desktop                                                            | Phone                                                              |
-| ----------------------------------------- | ----------------------- | ------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| apps/web/src/routes/library/following.tsx | populated               | member                          | apps/web/src/stories/library-following.stories.tsx#SignedIn        | apps/web/src/stories/library-following.stories.tsx#SignedIn        |
-| apps/web/src/routes/library/following.tsx | populated               | owner or curator                | apps/web/src/stories/library-following.stories.tsx#SignedIn        | apps/web/src/stories/library-following.stories.tsx#SignedIn        |
-| apps/web/src/routes/library/following.tsx | populated               | suspended                       | missing                                                            | missing                                                            |
-| apps/web/src/routes/library/following.tsx | empty                   | member                          | apps/web/src/stories/library-following.stories.tsx#Empty           | apps/web/src/stories/library-following.stories.tsx#Empty           |
-| apps/web/src/routes/library/following.tsx | empty                   | owner or curator                | apps/web/src/stories/library-following.stories.tsx#Empty           | apps/web/src/stories/library-following.stories.tsx#Empty           |
-| apps/web/src/routes/library/following.tsx | empty                   | suspended                       | missing                                                            | missing                                                            |
-| apps/web/src/routes/library/following.tsx | long content            | member                          | apps/web/src/stories/library-following.stories.tsx#LongContent     | apps/web/src/stories/library-following.stories.tsx#LongContent     |
-| apps/web/src/routes/library/following.tsx | long content            | owner or curator                | apps/web/src/stories/library-following.stories.tsx#LongContent     | apps/web/src/stories/library-following.stories.tsx#LongContent     |
-| apps/web/src/routes/library/following.tsx | long content            | suspended                       | missing                                                            | missing                                                            |
-| apps/web/src/routes/library/following.tsx | preparing / unavailable | member                          | apps/web/src/stories/library-following.stories.tsx#Unavailable     | apps/web/src/stories/library-following.stories.tsx#Unavailable     |
-| apps/web/src/routes/library/following.tsx | preparing / unavailable | owner or curator                | apps/web/src/stories/library-following.stories.tsx#Unavailable     | apps/web/src/stories/library-following.stories.tsx#Unavailable     |
-| apps/web/src/routes/library/following.tsx | preparing / unavailable | suspended                       | missing                                                            | missing                                                            |
-| apps/web/src/routes/library/following.tsx | error                   | member                          | apps/web/src/stories/library-following.stories.tsx#Error           | apps/web/src/stories/library-following.stories.tsx#Error           |
-| apps/web/src/routes/library/following.tsx | error                   | owner or curator                | apps/web/src/stories/library-following.stories.tsx#Error           | apps/web/src/stories/library-following.stories.tsx#Error           |
-| apps/web/src/routes/library/following.tsx | error                   | suspended                       | missing                                                            | missing                                                            |
-| apps/web/src/routes/library/following.tsx | hidden target           | member or visitor as applicable | apps/web/src/stories/library-following.stories.tsx#HiddenTarget    | apps/web/src/stories/library-following.stories.tsx#HiddenTarget    |
-| apps/web/src/routes/library/following.tsx | unfollow failure        | member                          | apps/web/src/stories/library-following.stories.tsx#UnfollowFailure | apps/web/src/stories/library-following.stories.tsx#UnfollowFailure |
-| apps/web/src/routes/library/following.tsx | ListRow behavior        | member or visitor as applicable | apps/web/src/stories/library-following.stories.tsx#ListRowBehavior | apps/web/src/stories/library-following.stories.tsx#ListRowBehavior |
-| apps/web/src/routes/library/following.tsx | phone menu sheet open   | member                          | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu    | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu    |
-| apps/web/src/routes/library/following.tsx | desktop menu open       | member                          | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu    | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu    |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/following.tsx | populated | member | apps/web/src/stories/library-following.stories.tsx#SignedIn |
+| apps/web/src/routes/library/following.tsx | populated | owner or curator | apps/web/src/stories/library-following.stories.tsx#SignedIn |
+| apps/web/src/routes/library/following.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/following.tsx | empty | member | apps/web/src/stories/library-following.stories.tsx#Empty |
+| apps/web/src/routes/library/following.tsx | empty | owner or curator | apps/web/src/stories/library-following.stories.tsx#Empty |
+| apps/web/src/routes/library/following.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/following.tsx | long content | member | apps/web/src/stories/library-following.stories.tsx#LongContent |
+| apps/web/src/routes/library/following.tsx | long content | owner or curator | apps/web/src/stories/library-following.stories.tsx#LongContent |
+| apps/web/src/routes/library/following.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/following.tsx | preparing / unavailable | member | apps/web/src/stories/library-following.stories.tsx#Unavailable |
+| apps/web/src/routes/library/following.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-following.stories.tsx#Unavailable |
+| apps/web/src/routes/library/following.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/following.tsx | error | member | apps/web/src/stories/library-following.stories.tsx#Error |
+| apps/web/src/routes/library/following.tsx | error | owner or curator | apps/web/src/stories/library-following.stories.tsx#Error |
+| apps/web/src/routes/library/following.tsx | error | suspended | missing |
+| apps/web/src/routes/library/following.tsx | hidden target | member or visitor as applicable | apps/web/src/stories/library-following.stories.tsx#HiddenTarget |
+| apps/web/src/routes/library/following.tsx | unfollow failure | member | apps/web/src/stories/library-following.stories.tsx#UnfollowFailure |
+| apps/web/src/routes/library/following.tsx | ListRow behavior | member or visitor as applicable | apps/web/src/stories/library-following.stories.tsx#ListRowBehavior |
+| apps/web/src/routes/library/following.tsx | phone menu sheet open | member | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu |
+| apps/web/src/routes/library/following.tsx | desktop menu open | member | apps/web/src/stories/library-following.stories.tsx#UnfollowMenu |
 
 ## apps/web/src/routes/library/import-vndb.tsx
 
 Named owner lifecycle states use recorded Library rows and native-shaped import pages. Browser and seeded native walks remain integration.
 
-| Route                                       | State                  | Viewer       | Desktop                                                         | Phone                                                           |
-| ------------------------------------------- | ---------------------- | ------------ | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| apps/web/src/routes/library/import-vndb.tsx | private owner preview  | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#Review          | apps/web/src/stories/m1-vndb-import.stories.tsx#Review          |
-| apps/web/src/routes/library/import-vndb.tsx | explicit score review  | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#ScoreReview     | apps/web/src/stories/m1-vndb-import.stories.tsx#ScoreReview     |
-| apps/web/src/routes/library/import-vndb.tsx | partial result         | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#Results         | apps/web/src/stories/m1-vndb-import.stories.tsx#Results         |
-| apps/web/src/routes/library/import-vndb.tsx | unchanged reopen       | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#UnchangedReopen | apps/web/src/stories/m1-vndb-import.stories.tsx#UnchangedReopen |
-| apps/web/src/routes/library/import-vndb.tsx | changed reimport       | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#ChangedReimport | apps/web/src/stories/m1-vndb-import.stories.tsx#ChangedReimport |
-| apps/web/src/routes/library/import-vndb.tsx | current Library return | owner        | apps/web/src/stories/m1-vndb-import.stories.tsx#LibraryReturn   | apps/web/src/stories/m1-vndb-import.stories.tsx#LibraryReturn   |
-| apps/web/src/routes/library/import-vndb.tsx | privacy                | other member | apps/web/src/stories/m1-vndb-import.stories.tsx#OtherViewer     | apps/web/src/stories/m1-vndb-import.stories.tsx#OtherViewer     |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/import-vndb.tsx | private owner preview | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#Review |
+| apps/web/src/routes/library/import-vndb.tsx | explicit score review | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#ScoreReview |
+| apps/web/src/routes/library/import-vndb.tsx | partial result | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#Results |
+| apps/web/src/routes/library/import-vndb.tsx | unchanged reopen | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#UnchangedReopen |
+| apps/web/src/routes/library/import-vndb.tsx | changed reimport | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#ChangedReimport |
+| apps/web/src/routes/library/import-vndb.tsx | current Library return | owner | apps/web/src/stories/m1-vndb-import.stories.tsx#LibraryReturn |
+| apps/web/src/routes/library/import-vndb.tsx | privacy | other member | apps/web/src/stories/m1-vndb-import.stories.tsx#OtherViewer |
 
 ## apps/web/src/routes/library/index.tsx
 
-| Route                                 | State                                        | Viewer                          | Desktop                                                                         | Phone                                                                           |
-| ------------------------------------- | -------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| apps/web/src/routes/library/index.tsx | populated                                    | member                          | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn                       | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn                       |
-| apps/web/src/routes/library/index.tsx | populated                                    | owner or curator                | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn                       | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn                       |
-| apps/web/src/routes/library/index.tsx | populated                                    | suspended                       | missing                                                                         | missing                                                                         |
-| apps/web/src/routes/library/index.tsx | empty                                        | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty                      | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty                      |
-| apps/web/src/routes/library/index.tsx | empty                                        | owner or curator                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty                      | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty                      |
-| apps/web/src/routes/library/index.tsx | empty                                        | suspended                       | missing                                                                         | missing                                                                         |
-| apps/web/src/routes/library/index.tsx | long content                                 | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent                |
-| apps/web/src/routes/library/index.tsx | long content                                 | owner or curator                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent                |
-| apps/web/src/routes/library/index.tsx | long content                                 | suspended                       | missing                                                                         | missing                                                                         |
-| apps/web/src/routes/library/index.tsx | preparing / unavailable                      | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable                |
-| apps/web/src/routes/library/index.tsx | preparing / unavailable                      | owner or curator                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable                |
-| apps/web/src/routes/library/index.tsx | preparing / unavailable                      | suspended                       | missing                                                                         | missing                                                                         |
-| apps/web/src/routes/library/index.tsx | error                                        | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error                      | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error                      |
-| apps/web/src/routes/library/index.tsx | error                                        | owner or curator                | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error                      | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error                      |
-| apps/web/src/routes/library/index.tsx | error                                        | suspended                       | missing                                                                         | missing                                                                         |
-| apps/web/src/routes/library/index.tsx | tracked entries list in grid, list and table | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#EntryPresentations            | apps/web/src/stories/library-patterns.stories.tsx#EntryPresentations            |
-| apps/web/src/routes/library/index.tsx | grid small                                   | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#SmallEntryGrid                | apps/web/src/stories/library-patterns.stories.tsx#SmallEntryGrid                |
-| apps/web/src/routes/library/index.tsx | grid medium                                  | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#MediumEntryGrid               | apps/web/src/stories/library-patterns.stories.tsx#MediumEntryGrid               |
-| apps/web/src/routes/library/index.tsx | grid large                                   | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#LargeEntryGrid                | apps/web/src/stories/library-patterns.stories.tsx#LargeEntryGrid                |
-| apps/web/src/routes/library/index.tsx | each grid size                               | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#EntryGridSizes                | apps/web/src/stories/library-patterns.stories.tsx#EntryGridSizes                |
-| apps/web/src/routes/library/index.tsx | state filter active                          | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#StateFilterActive             | apps/web/src/stories/library-patterns.stories.tsx#StateFilterActive             |
-| apps/web/src/routes/library/index.tsx | selection mode                               | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#SelectionMode                 | apps/web/src/stories/library-patterns.stories.tsx#SelectionMode                 |
-| apps/web/src/routes/library/index.tsx | status chip for each state                   | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#ProfileStateDestinations      | apps/web/src/stories/library-patterns.stories.tsx#ProfileStateDestinations      |
-| apps/web/src/routes/library/index.tsx | Continue with fraction progress              | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#FractionProgress     | apps/web/src/stories/library-continue-patterns.stories.tsx#FractionProgress     |
-| apps/web/src/routes/library/index.tsx | Continue with position-only progress         | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#PositionOnlyProgress | apps/web/src/stories/library-continue-patterns.stories.tsx#PositionOnlyProgress |
-| apps/web/src/routes/library/index.tsx | Continue with no progress                    | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#NoProgress           | apps/web/src/stories/library-continue-patterns.stories.tsx#NoProgress           |
-| apps/web/src/routes/library/index.tsx | Continue present                             | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#ContinuePresent            | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#ContinuePresent            |
-| apps/web/src/routes/library/index.tsx | Continue absent                              | member                          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty             | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty             |
-| apps/web/src/routes/library/index.tsx | Collection navigation: none                  | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#None     | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#None     |
-| apps/web/src/routes/library/index.tsx | Collection navigation: some                  | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Some     | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Some     |
-| apps/web/src/routes/library/index.tsx | Collection navigation: many                  | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Many     | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Many     |
-| apps/web/src/routes/library/index.tsx | Everything and Liked Collections             | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked         | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked         |
-| apps/web/src/routes/library/index.tsx | pinned Collections                           | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinnedCollections          | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinnedCollections          |
-| apps/web/src/routes/library/index.tsx | pins unavailable                             | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinsUnavailable            | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinsUnavailable            |
-| apps/web/src/routes/library/index.tsx | no pins                                      | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNoPins              | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNoPins              |
-| apps/web/src/routes/library/index.tsx | three pins                                   | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryThreePins           | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryThreePins           |
-| apps/web/src/routes/library/index.tsx | nine pins                                    | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNinePins            | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNinePins            |
-| apps/web/src/routes/library/index.tsx | unavailable pin target                       | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryUnavailablePin      | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryUnavailablePin      |
-| apps/web/src/routes/library/index.tsx | phone Collection selector open               | member or visitor as applicable | apps/web/src/stories/library/shelf/library-navigation-patterns.stories.tsx#SelectorOpen       | apps/web/src/stories/library/shelf/library-navigation-patterns.stories.tsx#SelectorOpen       |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/index.tsx | populated | member | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn |
+| apps/web/src/routes/library/index.tsx | populated | owner or curator | apps/web/src/stories/library/shelf/library-entries.stories.tsx#SignedIn |
+| apps/web/src/routes/library/index.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/index.tsx | empty | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty |
+| apps/web/src/routes/library/index.tsx | empty | owner or curator | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty |
+| apps/web/src/routes/library/index.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/index.tsx | long content | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent |
+| apps/web/src/routes/library/index.tsx | long content | owner or curator | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#LongContent |
+| apps/web/src/routes/library/index.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/index.tsx | preparing / unavailable | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable |
+| apps/web/src/routes/library/index.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Unavailable |
+| apps/web/src/routes/library/index.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/index.tsx | error | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error |
+| apps/web/src/routes/library/index.tsx | error | owner or curator | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Error |
+| apps/web/src/routes/library/index.tsx | error | suspended | missing |
+| apps/web/src/routes/library/index.tsx | tracked entries list in grid, list and table | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#EntryPresentations |
+| apps/web/src/routes/library/index.tsx | grid small | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#SmallEntryGrid |
+| apps/web/src/routes/library/index.tsx | grid medium | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#MediumEntryGrid |
+| apps/web/src/routes/library/index.tsx | grid large | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#LargeEntryGrid |
+| apps/web/src/routes/library/index.tsx | each grid size | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#EntryGridSizes |
+| apps/web/src/routes/library/index.tsx | state filter active | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#StateFilterActive |
+| apps/web/src/routes/library/index.tsx | selection mode | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#SelectionMode |
+| apps/web/src/routes/library/index.tsx | status chip for each state | member or visitor as applicable | apps/web/src/stories/library-patterns.stories.tsx#ProfileStateDestinations |
+| apps/web/src/routes/library/index.tsx | Continue with fraction progress | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#FractionProgress |
+| apps/web/src/routes/library/index.tsx | Continue with position-only progress | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#PositionOnlyProgress |
+| apps/web/src/routes/library/index.tsx | Continue with no progress | member or visitor as applicable | apps/web/src/stories/library-continue-patterns.stories.tsx#NoProgress |
+| apps/web/src/routes/library/index.tsx | Continue present | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#ContinuePresent |
+| apps/web/src/routes/library/index.tsx | Continue absent | member | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#Empty |
+| apps/web/src/routes/library/index.tsx | Collection navigation: none | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#None |
+| apps/web/src/routes/library/index.tsx | Collection navigation: some | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Some |
+| apps/web/src/routes/library/index.tsx | Collection navigation: many | member or visitor as applicable | apps/web/src/stories/library/collections/library-collection-shortcuts-patterns.stories.tsx#Many |
+| apps/web/src/routes/library/index.tsx | Everything and Liked Collections | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked |
+| apps/web/src/routes/library/index.tsx | pinned Collections | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinnedCollections |
+| apps/web/src/routes/library/index.tsx | pins unavailable | member or visitor as applicable | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#PinsUnavailable |
+| apps/web/src/routes/library/index.tsx | no pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNoPins |
+| apps/web/src/routes/library/index.tsx | three pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryThreePins |
+| apps/web/src/routes/library/index.tsx | nine pins | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryNinePins |
+| apps/web/src/routes/library/index.tsx | unavailable pin target | member or visitor as applicable | apps/web/src/stories/library/collections/library-collections.stories.tsx#LibraryUnavailablePin |
+| apps/web/src/routes/library/index.tsx | phone Collection selector open | member or visitor as applicable | apps/web/src/stories/library/shelf/library-navigation-patterns.stories.tsx#SelectorOpen |
 
 ## apps/web/src/routes/library/progress.$id.tsx
 
-| Route                                        | State                   | Viewer           | Desktop                                                                | Phone                                                                  |
-| -------------------------------------------- | ----------------------- | ---------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| apps/web/src/routes/library/progress.$id.tsx | populated               | member           | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn     | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn     |
-| apps/web/src/routes/library/progress.$id.tsx | populated               | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn     | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn     |
-| apps/web/src/routes/library/progress.$id.tsx | populated               | suspended        | missing                                                                | missing                                                                |
-| apps/web/src/routes/library/progress.$id.tsx | empty                   | member           | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges |
-| apps/web/src/routes/library/progress.$id.tsx | empty                   | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges |
-| apps/web/src/routes/library/progress.$id.tsx | empty                   | suspended        | missing                                                                | missing                                                                |
-| apps/web/src/routes/library/progress.$id.tsx | long content            | member           | apps/web/src/stories/library-progress-session.stories.tsx#LongContent  | apps/web/src/stories/library-progress-session.stories.tsx#LongContent  |
-| apps/web/src/routes/library/progress.$id.tsx | long content            | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#LongContent  | apps/web/src/stories/library-progress-session.stories.tsx#LongContent  |
-| apps/web/src/routes/library/progress.$id.tsx | long content            | suspended        | missing                                                                | missing                                                                |
-| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | member           | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable  | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable  |
-| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable  | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable  |
-| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | suspended        | missing                                                                | missing                                                                |
-| apps/web/src/routes/library/progress.$id.tsx | error                   | member           | apps/web/src/stories/library-progress-session.stories.tsx#Error        | apps/web/src/stories/library-progress-session.stories.tsx#Error        |
-| apps/web/src/routes/library/progress.$id.tsx | error                   | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#Error        | apps/web/src/stories/library-progress-session.stories.tsx#Error        |
-| apps/web/src/routes/library/progress.$id.tsx | error                   | suspended        | missing                                                                | missing                                                                |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/progress.$id.tsx | populated | member | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.$id.tsx | populated | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.$id.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/progress.$id.tsx | empty | member | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges |
+| apps/web/src/routes/library/progress.$id.tsx | empty | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#EmptyChanges |
+| apps/web/src/routes/library/progress.$id.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/progress.$id.tsx | long content | member | apps/web/src/stories/library-progress-session.stories.tsx#LongContent |
+| apps/web/src/routes/library/progress.$id.tsx | long content | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#LongContent |
+| apps/web/src/routes/library/progress.$id.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | member | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.$id.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/progress.$id.tsx | error | member | apps/web/src/stories/library-progress-session.stories.tsx#Error |
+| apps/web/src/routes/library/progress.$id.tsx | error | owner or curator | apps/web/src/stories/library-progress-session.stories.tsx#Error |
+| apps/web/src/routes/library/progress.$id.tsx | error | suspended | missing |
 
 ## apps/web/src/routes/library/progress.index.tsx
 
-| Route                                          | State                   | Viewer           | Desktop                                                       | Phone                                                         |
-| ---------------------------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
-| apps/web/src/routes/library/progress.index.tsx | populated               | member           | apps/web/src/stories/library-progress.stories.tsx#SignedIn    | apps/web/src/stories/library-progress.stories.tsx#SignedIn    |
-| apps/web/src/routes/library/progress.index.tsx | populated               | owner or curator | apps/web/src/stories/library-progress.stories.tsx#SignedIn    | apps/web/src/stories/library-progress.stories.tsx#SignedIn    |
-| apps/web/src/routes/library/progress.index.tsx | populated               | suspended        | missing                                                       | missing                                                       |
-| apps/web/src/routes/library/progress.index.tsx | empty                   | member           | apps/web/src/stories/library-progress.stories.tsx#Empty       | apps/web/src/stories/library-progress.stories.tsx#Empty       |
-| apps/web/src/routes/library/progress.index.tsx | empty                   | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Empty       | apps/web/src/stories/library-progress.stories.tsx#Empty       |
-| apps/web/src/routes/library/progress.index.tsx | empty                   | suspended        | missing                                                       | missing                                                       |
-| apps/web/src/routes/library/progress.index.tsx | long content            | member           | apps/web/src/stories/library-progress.stories.tsx#LongContent | apps/web/src/stories/library-progress.stories.tsx#LongContent |
-| apps/web/src/routes/library/progress.index.tsx | long content            | owner or curator | apps/web/src/stories/library-progress.stories.tsx#LongContent | apps/web/src/stories/library-progress.stories.tsx#LongContent |
-| apps/web/src/routes/library/progress.index.tsx | long content            | suspended        | missing                                                       | missing                                                       |
-| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | member           | apps/web/src/stories/library-progress.stories.tsx#Unavailable | apps/web/src/stories/library-progress.stories.tsx#Unavailable |
-| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Unavailable | apps/web/src/stories/library-progress.stories.tsx#Unavailable |
-| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | suspended        | missing                                                       | missing                                                       |
-| apps/web/src/routes/library/progress.index.tsx | error                   | member           | apps/web/src/stories/library-progress.stories.tsx#Error       | apps/web/src/stories/library-progress.stories.tsx#Error       |
-| apps/web/src/routes/library/progress.index.tsx | error                   | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Error       | apps/web/src/stories/library-progress.stories.tsx#Error       |
-| apps/web/src/routes/library/progress.index.tsx | error                   | suspended        | missing                                                       | missing                                                       |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/progress.index.tsx | populated | member | apps/web/src/stories/library-progress.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.index.tsx | populated | owner or curator | apps/web/src/stories/library-progress.stories.tsx#SignedIn |
+| apps/web/src/routes/library/progress.index.tsx | populated | suspended | missing |
+| apps/web/src/routes/library/progress.index.tsx | empty | member | apps/web/src/stories/library-progress.stories.tsx#Empty |
+| apps/web/src/routes/library/progress.index.tsx | empty | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Empty |
+| apps/web/src/routes/library/progress.index.tsx | empty | suspended | missing |
+| apps/web/src/routes/library/progress.index.tsx | long content | member | apps/web/src/stories/library-progress.stories.tsx#LongContent |
+| apps/web/src/routes/library/progress.index.tsx | long content | owner or curator | apps/web/src/stories/library-progress.stories.tsx#LongContent |
+| apps/web/src/routes/library/progress.index.tsx | long content | suspended | missing |
+| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | member | apps/web/src/stories/library-progress.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Unavailable |
+| apps/web/src/routes/library/progress.index.tsx | preparing / unavailable | suspended | missing |
+| apps/web/src/routes/library/progress.index.tsx | error | member | apps/web/src/stories/library-progress.stories.tsx#Error |
+| apps/web/src/routes/library/progress.index.tsx | error | owner or curator | apps/web/src/stories/library-progress.stories.tsx#Error |
+| apps/web/src/routes/library/progress.index.tsx | error | suspended | missing |
 
 ## apps/web/src/routes/library/operations/$id.tsx
 
-| Route                                          | State                 | Viewer           | Desktop | Phone   |
-| ---------------------------------------------- | --------------------- | ---------------- | ------- | ------- |
-| apps/web/src/routes/library/operations/$id.tsx | bulk operation status | owner or curator | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/operations/$id.tsx | bulk operation status | owner or curator | missing |
 
 ## apps/web/src/routes/library/operations/$id_.undo.tsx
 
-| Route                                                | State               | Viewer           | Desktop | Phone   |
-| ---------------------------------------------------- | ------------------- | ---------------- | ------- | ------- |
-| apps/web/src/routes/library/operations/$id_.undo.tsx | bulk operation Undo | owner or curator | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/operations/$id_.undo.tsx | bulk operation Undo | owner or curator | missing |
 
 ## apps/web/src/routes/logs/$id.tsx
 
-| Route                            | State                   | Viewer    | Desktop                                                | Phone                                                  |
-| -------------------------------- | ----------------------- | --------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| apps/web/src/routes/logs/$id.tsx | populated               | anonymous | apps/web/src/stories/library-log.stories.tsx#SignedOut | apps/web/src/stories/library-log.stories.tsx#SignedOut |
-| apps/web/src/routes/logs/$id.tsx | populated               | member    | apps/web/src/stories/library-log.stories.tsx#SignedIn  | apps/web/src/stories/library-log.stories.tsx#SignedIn  |
-| apps/web/src/routes/logs/$id.tsx | populated               | suspended | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | empty                   | anonymous | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | empty                   | member    | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | empty                   | suspended | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | long content            | anonymous | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | long content            | member    | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | long content            | suspended | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | preparing / unavailable | anonymous | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | preparing / unavailable | member    | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | preparing / unavailable | suspended | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | error                   | anonymous | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | error                   | member    | missing                                                | missing                                                |
-| apps/web/src/routes/logs/$id.tsx | error                   | suspended | missing                                                | missing                                                |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/logs/$id.tsx | populated | anonymous | apps/web/src/stories/library-log.stories.tsx#SignedOut |
+| apps/web/src/routes/logs/$id.tsx | populated | member | apps/web/src/stories/library-log.stories.tsx#SignedIn |
+| apps/web/src/routes/logs/$id.tsx | populated | suspended | missing |
+| apps/web/src/routes/logs/$id.tsx | empty | anonymous, member, suspended | missing |
+| apps/web/src/routes/logs/$id.tsx | long content | anonymous, member, suspended | missing |
+| apps/web/src/routes/logs/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing |
+| apps/web/src/routes/logs/$id.tsx | error | anonymous, member, suspended | missing |
 
 ## apps/web/src/routes/offers/$id.tsx
 
-| Route                              | State                   | Viewer    | Desktop                                                                 | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------- | ------- |
-| apps/web/src/routes/offers/$id.tsx | populated               | anonymous | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/offers/$id.tsx | populated               | member    | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/offers/$id.tsx | populated               | suspended | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | anonymous | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | member    | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | empty                   | suspended | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | anonymous | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | member    | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | long content            | suspended | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | anonymous | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | member    | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | suspended | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | anonymous | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | member    | missing                                                                 | missing |
-| apps/web/src/routes/offers/$id.tsx | error                   | suspended | missing                                                                 | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/offers/$id.tsx | populated | anonymous | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/offers/$id.tsx | populated | member | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/offers/$id.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/offers/$id.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/offers/$id.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/offers/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/offers/$id.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/orders/$id.tsx
 
-| Route                              | State                   | Viewer    | Desktop                                                                | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ---------------------------------------------------------------------- | ------- |
-| apps/web/src/routes/orders/$id.tsx | populated               | anonymous | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | populated               | member    | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Paid    | missing |
-| apps/web/src/routes/orders/$id.tsx | payment processing      | member    | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Pending | missing |
-| apps/web/src/routes/orders/$id.tsx | populated               | suspended | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | anonymous | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | member    | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | empty                   | suspended | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | anonymous | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | member    | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | long content            | suspended | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | anonymous | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | member    | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | suspended | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | anonymous | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | member    | missing                                                                | missing |
-| apps/web/src/routes/orders/$id.tsx | error                   | suspended | missing                                                                | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/orders/$id.tsx | populated | anonymous, suspended | missing | missing |
+| apps/web/src/routes/orders/$id.tsx | populated | member | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Paid | missing |
+| apps/web/src/routes/orders/$id.tsx | payment processing | member | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Pending | missing |
+| apps/web/src/routes/orders/$id.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/orders/$id.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/orders/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/orders/$id.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/realms/$id.tsx
 
 The Realm entry resolves the Realm and redirects to its verified public address when one is configured.
 Readers Across Languages exercises the public and signed-in home, Categories, Catalogue and a discussion visit.
 
-| Route                              | State                   | Viewer    | Desktop                                                                 | Phone                                                                   |
-| ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| apps/web/src/routes/realms/$id.tsx | populated               | anonymous | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Home   | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Home   |
-| apps/web/src/routes/realms/$id.tsx | populated               | member    | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member |
-| apps/web/src/routes/realms/$id.tsx | populated               | suspended | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | empty                   | anonymous | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | empty                   | member    | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | empty                   | suspended | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | long content            | anonymous | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | long content            | member    | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | long content            | suspended | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | anonymous | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | member    | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | suspended | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | error                   | anonymous | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | error                   | member    | missing                                                                 | missing                                                                 |
-| apps/web/src/routes/realms/$id.tsx | error                   | suspended | missing                                                                 | missing                                                                 |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/realms/$id.tsx | populated | anonymous | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Home |
+| apps/web/src/routes/realms/$id.tsx | populated | member | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member |
+| apps/web/src/routes/realms/$id.tsx | populated | suspended | missing |
+| apps/web/src/routes/realms/$id.tsx | empty | anonymous, member, suspended | missing |
+| apps/web/src/routes/realms/$id.tsx | long content | anonymous, member, suspended | missing |
+| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing |
+| apps/web/src/routes/realms/$id.tsx | error | anonymous, member, suspended | missing |
 
 ## apps/web/src/routes/realms/index.tsx
 
-| Route                                | State                   | Viewer    | Desktop                                          | Phone                                                         |
-| ------------------------------------ | ----------------------- | --------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| apps/web/src/routes/realms/index.tsx | populated               | anonymous | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | populated               | member    | apps/web/src/stories/realms.stories.tsx#SignedIn | apps/web/src/stories/realms.stories.tsx#AccountMenuNavigation |
-| apps/web/src/routes/realms/index.tsx | populated               | suspended | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | empty                   | anonymous | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | empty                   | member    | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | empty                   | suspended | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | long content            | anonymous | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | long content            | member    | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | long content            | suspended | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | preparing / unavailable | anonymous | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | preparing / unavailable | member    | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | preparing / unavailable | suspended | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | error                   | anonymous | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | error                   | member    | missing                                          | missing                                                       |
-| apps/web/src/routes/realms/index.tsx | error                   | suspended | missing                                          | missing                                                       |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/realms/index.tsx | populated | anonymous, suspended | missing | missing |
+| apps/web/src/routes/realms/index.tsx | populated | member | apps/web/src/stories/realms.stories.tsx#SignedIn | apps/web/src/stories/realms.stories.tsx#AccountMenuNavigation |
+| apps/web/src/routes/realms/index.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/index.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/index.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/index.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/search.tsx
 
@@ -694,51 +629,37 @@ and follows the localized recovery link with Enter. Only the type selection expa
 Back restores the original address, query, recovery link and input focus. Both stories check the empty status
 inside the Search dialog, separate from Home and the blank composer in EmptyQuery.
 
-| Route                          | State                   | Viewer                          | Desktop                                                                  | Phone   |
-| ------------------------------ | ----------------------- | ------------------------------- | ------------------------------------------------------------------------ | ------- |
-| apps/web/src/routes/search.tsx | populated               | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/search.tsx | populated               | member                          | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/search.tsx | populated               | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
-| apps/web/src/routes/search.tsx | empty                   | member                          | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
-| apps/web/src/routes/search.tsx | empty                   | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | anonymous                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | member                          | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | anonymous                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | member                          | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | anonymous                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | member                          | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | empty query             | member or visitor as applicable | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | results                 | member or visitor as applicable | missing                                                                  | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/search.tsx | populated | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/search.tsx | populated | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/search.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/search.tsx | empty | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
+| apps/web/src/routes/search.tsx | empty | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
+| apps/web/src/routes/search.tsx | empty | suspended | missing | missing |
+| apps/web/src/routes/search.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/search.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/search.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/search.tsx | empty query | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/search.tsx | results | member or visitor as applicable | missing | missing |
 | apps/web/src/routes/search.tsx | no results | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
 | apps/web/src/routes/search.tsx | no results | member | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
-| apps/web/src/routes/search.tsx | facet type active       | member or visitor as applicable | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | sort changed            | member or visitor as applicable | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | facet index not ready   | member or visitor as applicable | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | phone filter layout     | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | facet type active | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/search.tsx | sort changed | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/search.tsx | facet index not ready | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/search.tsx | phone filter layout | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/settings.tsx
 
-| Route                            | State                   | Viewer           | Desktop                                                                  | Phone   |
-| -------------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------------------ | ------- |
-| apps/web/src/routes/settings.tsx | populated               | member           | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/settings.tsx | populated               | owner or curator | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
-| apps/web/src/routes/settings.tsx | populated               | suspended        | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | empty                   | member           | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | empty                   | owner or curator | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | empty                   | suspended        | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | long content            | member           | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | long content            | owner or curator | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | long content            | suspended        | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | member           | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | owner or curator | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | suspended        | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | error                   | member           | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | error                   | owner or curator | missing                                                                  | missing |
-| apps/web/src/routes/settings.tsx | error                   | suspended        | missing                                                                  | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/settings.tsx | populated | member | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/settings.tsx | populated | owner or curator | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/settings.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/settings.tsx | empty | member, owner or curator, suspended | missing | missing |
+| apps/web/src/routes/settings.tsx | long content | member, owner or curator, suspended | missing | missing |
+| apps/web/src/routes/settings.tsx | preparing / unavailable | member, owner or curator, suspended | missing | missing |
+| apps/web/src/routes/settings.tsx | error | member, owner or curator, suspended | missing | missing |
 
 ## apps/web/src/routes/realms/by-address/$address.tsx
 
@@ -754,48 +675,17 @@ with the configured native owner responses. The latter covers keyboard rules sel
 refreshing current ownership. Browser interactions and phone/desktop visual review in both themes remain pending;
 these exports do not establish those coverage cells or native authorization acceptance.
 
-| Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
-| --------------------------------------- | -------------------------------------------- | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress         | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | Zone home                                    | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | subject inside a Zone                        | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing (202 continuation)                 | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | unavailable (503)                            | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
-| Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
-| --------------------------------------- | -----------------------                      | ------------------------------- | ------------------------------------------------         | -------                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress         | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated | anonymous | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated | member | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | member | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | visitor | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/zones/$id.tsx
 
@@ -803,226 +693,170 @@ Zone page stories currently use the explicitly contract-shaped `src/zones/static
 `subject.json` recording for their global subject link. They preserve the static/source exposure boundary and do not
 certify native authorization. The native fixture retains its real response capture for subsequent recording adoption.
 
-| Route                             | State                   | Viewer | Desktop                                            | Phone                                              |
-| --------------------------------- | ----------------------- | ------ | -------------------------------------------------- | -------------------------------------------------- |
-| apps/web/src/routes/zones/$id.tsx | Zone home               | reader | apps/web/src/stories/zone.stories.tsx#Home         | apps/web/src/stories/zone.stories.tsx#Home         |
-| apps/web/src/routes/zones/$id.tsx | private or missing Zone | reader | apps/web/src/stories/zone.stories.tsx#UnknownZone  | apps/web/src/stories/zone.stories.tsx#UnknownZone  |
-| apps/web/src/routes/zones/$id.tsx | private owner page      | owner  | apps/web/src/stories/zone.stories.tsx#PrivateOwner | apps/web/src/stories/zone.stories.tsx#PrivateOwner |
-| apps/web/src/routes/zones/$id.tsx | read unavailable (503)  | reader | apps/web/src/stories/zone.stories.tsx#Unavailable  | apps/web/src/stories/zone.stories.tsx#Unavailable  |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/zones/$id.tsx | Zone home | reader | apps/web/src/stories/zone.stories.tsx#Home |
+| apps/web/src/routes/zones/$id.tsx | private or missing Zone | reader | apps/web/src/stories/zone.stories.tsx#UnknownZone |
+| apps/web/src/routes/zones/$id.tsx | private owner page | owner | apps/web/src/stories/zone.stories.tsx#PrivateOwner |
+| apps/web/src/routes/zones/$id.tsx | read unavailable (503) | reader | apps/web/src/stories/zone.stories.tsx#Unavailable |
 
 ## apps/web/src/routes/zones/$id_.$.tsx
 
-| Route                                | State                   | Viewer | Desktop                                           | Phone                                             |
-| ------------------------------------ | ----------------------- | ------ | ------------------------------------------------- | ------------------------------------------------- |
-| apps/web/src/routes/zones/$id_.$.tsx | configured static page  | reader | apps/web/src/stories/zone.stories.tsx#Subject     | apps/web/src/stories/zone.stories.tsx#Subject     |
-| apps/web/src/routes/zones/$id_.$.tsx | unknown configured page | reader | apps/web/src/stories/zone.stories.tsx#Preparing   | apps/web/src/stories/zone.stories.tsx#Preparing   |
-| apps/web/src/routes/zones/$id_.$.tsx | read unavailable (503)  | reader | apps/web/src/stories/zone.stories.tsx#Unavailable | apps/web/src/stories/zone.stories.tsx#Unavailable |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/zones/$id_.$.tsx | configured static page | reader | apps/web/src/stories/zone.stories.tsx#Subject |
+| apps/web/src/routes/zones/$id_.$.tsx | unknown configured page | reader | apps/web/src/stories/zone.stories.tsx#Preparing |
+| apps/web/src/routes/zones/$id_.$.tsx | read unavailable (503) | reader | apps/web/src/stories/zone.stories.tsx#Unavailable |
 
 ## apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx
 
-| Route                                                  | State                      | Viewer | Desktop | Phone   |
-| ------------------------------------------------------ | -------------------------- | ------ | ------- | ------- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | direct source route closed | reader | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | direct source route closed | reader | missing |
 
 ## apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx
 
-| Route                                                         | State                      | Viewer | Desktop | Phone   |
-| ------------------------------------------------------------- | -------------------------- | ------ | ------- | ------- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | direct source route closed | reader | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | direct source route closed | reader | missing |
 
 ## apps/web/src/routes/subjects/$id.tsx
 
-| Route                                | State                             | Viewer                          | Desktop                                                     | Phone                                                       |
-| ------------------------------------ | --------------------------------- | ------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| apps/web/src/routes/subjects/$id.tsx | populated                         | anonymous                       | apps/web/src/stories/subject.stories.tsx#SignedOut          | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | populated                         | member                          | apps/web/src/stories/subject.stories.tsx#SignedIn           | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | populated                         | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | empty                             | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | empty                             | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | empty                             | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | long content                      | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | long content                      | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | long content                      | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | preparing / unavailable           | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | preparing / unavailable           | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | preparing / unavailable           | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | error                             | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | error                             | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | error                             | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | overview section populated        | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | overview section empty            | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | overview section closed by a gate | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | spoilers hidden                   | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | spoilers shown                    | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | view tab                          | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | Library Collection menu open      | member                          | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen |
-| apps/web/src/routes/subjects/$id.tsx | Realm context                     | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | merged subject                    | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | redirected subject                | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | agent subject                     | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id.tsx | cover viewer                      | member or visitor as applicable | missing                                                     | missing                                                     |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id.tsx | populated | anonymous | apps/web/src/stories/subject.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/subjects/$id.tsx | populated | member | apps/web/src/stories/subject.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/subjects/$id.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | overview section populated | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | overview section empty | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | spoilers shown | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | view tab | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | Library Collection menu open | member | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen |
+| apps/web/src/routes/subjects/$id.tsx | Realm context | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | merged subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | redirected subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | agent subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id.tsx | cover viewer | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/subjects/$id_.$slug.tsx
 
-| Route                                       | State                             | Viewer                          | Desktop                                                     | Phone                                                       |
-| ------------------------------------------- | --------------------------------- | ------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated                         | anonymous                       | apps/web/src/stories/subject.stories.tsx#SignedOut          | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated                         | member                          | apps/web/src/stories/subject.stories.tsx#SignedIn           | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | populated                         | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | empty                             | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | empty                             | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | empty                             | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | long content                      | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | long content                      | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | long content                      | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | preparing / unavailable           | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | preparing / unavailable           | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | preparing / unavailable           | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | error                             | anonymous                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | error                             | member                          | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | error                             | suspended                       | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section populated        | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section empty            | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section closed by a gate | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers hidden                   | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers shown                    | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | view tab                          | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Library Collection menu open      | member                          | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | Realm context                     | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | merged subject                    | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | redirected subject                | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | agent subject                     | member or visitor as applicable | missing                                                     | missing                                                     |
-| apps/web/src/routes/subjects/$id_.$slug.tsx | cover viewer                      | member or visitor as applicable | missing                                                     | missing                                                     |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | anonymous | apps/web/src/stories/subject.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | member | apps/web/src/stories/subject.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section populated | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section empty | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | spoilers shown | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | view tab | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Library Collection menu open | member | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen | apps/web/src/stories/subject.stories.tsx#CollectionMenuOpen |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | Realm context | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | merged subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | redirected subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | agent subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug.tsx | cover viewer | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/subjects/$id_.$slug_.$view.tsx
 
-| Route                                              | State                             | Viewer                          | Desktop                                            | Phone   |
-| -------------------------------------------------- | --------------------------------- | ------------------------------- | -------------------------------------------------- | ------- |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated                         | anonymous                       | apps/web/src/stories/subject.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated                         | member                          | apps/web/src/stories/subject.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated                         | suspended                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | empty                             | anonymous                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | empty                             | member                          | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | empty                             | suspended                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | long content                      | anonymous                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | long content                      | member                          | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | long content                      | suspended                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | preparing / unavailable           | anonymous                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | preparing / unavailable           | member                          | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | preparing / unavailable           | suspended                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | error                             | anonymous                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | error                             | member                          | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | error                             | suspended                       | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section populated        | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section empty            | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section closed by a gate | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers hidden                   | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers shown                    | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | view tab                          | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Realm context                     | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | merged subject                    | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | redirected subject                | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | agent subject                     | member or visitor as applicable | missing                                            | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | cover viewer                      | member or visitor as applicable | missing                                            | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | anonymous | apps/web/src/stories/subject.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | member | apps/web/src/stories/subject.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section populated | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section empty | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | spoilers shown | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | view tab | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | Realm context | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | merged subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | redirected subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | agent subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.$view.tsx | cover viewer | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/subjects/$id_.$slug_.relations.tsx
 
-| Route                                                  | State                             | Viewer                          | Desktop                                                      | Phone   |
-| ------------------------------------------------------ | --------------------------------- | ------------------------------- | ------------------------------------------------------------ | ------- |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated                         | anonymous                       | apps/web/src/stories/subject-relations.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated                         | member                          | apps/web/src/stories/subject-relations.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated                         | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | empty                             | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | empty                             | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | empty                             | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | long content                      | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | long content                      | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | long content                      | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | preparing / unavailable           | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | preparing / unavailable           | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | preparing / unavailable           | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | error                             | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | error                             | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | error                             | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section populated        | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section empty            | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers hidden                   | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers shown                    | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | view tab                          | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Realm context                     | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | merged subject                    | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | redirected subject                | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | agent subject                     | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | cover viewer                      | member or visitor as applicable | missing                                                      | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | anonymous | apps/web/src/stories/subject-relations.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | member | apps/web/src/stories/subject-relations.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section populated | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section empty | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | spoilers shown | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | view tab | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | Realm context | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | merged subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | redirected subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | agent subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.$slug_.relations.tsx | cover viewer | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/subjects/$id_.relations.tsx
 
-| Route                                           | State                             | Viewer                          | Desktop                                                      | Phone   |
-| ----------------------------------------------- | --------------------------------- | ------------------------------- | ------------------------------------------------------------ | ------- |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated                         | anonymous                       | apps/web/src/stories/subject-relations.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated                         | member                          | apps/web/src/stories/subject-relations.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | populated                         | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | empty                             | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | empty                             | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | empty                             | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | long content                      | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | long content                      | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | long content                      | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | preparing / unavailable           | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | preparing / unavailable           | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | preparing / unavailable           | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | error                             | anonymous                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | error                             | member                          | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | error                             | suspended                       | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section populated        | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section empty            | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers hidden                   | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers shown                    | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | view tab                          | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | Realm context                     | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | merged subject                    | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | redirected subject                | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | agent subject                     | member or visitor as applicable | missing                                                      | missing |
-| apps/web/src/routes/subjects/$id_.relations.tsx | cover viewer                      | member or visitor as applicable | missing                                                      | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/subjects/$id_.relations.tsx | populated | anonymous | apps/web/src/stories/subject-relations.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | populated | member | apps/web/src/stories/subject-relations.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | error | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | overview section populated | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | overview section empty | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | overview section closed by a gate | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers hidden | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | spoilers shown | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | view tab | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | Realm context | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | merged subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | redirected subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | agent subject | member or visitor as applicable | missing | missing |
+| apps/web/src/routes/subjects/$id_.relations.tsx | cover viewer | member or visitor as applicable | missing | missing |
 
 ## apps/web/src/routes/threads/$id.tsx
 
-| Route                               | State                   | Viewer    | Desktop                                                   | Phone   |
-| ----------------------------------- | ----------------------- | --------- | --------------------------------------------------------- | ------- |
-| apps/web/src/routes/threads/$id.tsx | populated               | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id.tsx | populated               | member    | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
-| apps/web/src/routes/threads/$id.tsx | populated               | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | empty                   | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | empty                   | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | empty                   | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | long content            | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | long content            | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | long content            | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | preparing / unavailable | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | preparing / unavailable | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | preparing / unavailable | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | error                   | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | error                   | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id.tsx | error                   | suspended | missing                                                   | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/threads/$id.tsx | populated | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/threads/$id.tsx | populated | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
+| apps/web/src/routes/threads/$id.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/threads/$id.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id.tsx | error | anonymous, member, suspended | missing | missing |
 
 ## apps/web/src/routes/threads/$id_.$slug.tsx
 
-| Route                                      | State                   | Viewer    | Desktop                                                   | Phone   |
-| ------------------------------------------ | ----------------------- | --------- | --------------------------------------------------------- | ------- |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | member    | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated               | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | empty                   | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | empty                   | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | empty                   | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | long content            | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | long content            | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | long content            | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | preparing / unavailable | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | preparing / unavailable | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | preparing / unavailable | suspended | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | error                   | anonymous | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | error                   | member    | missing                                                   | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | error                   | suspended | missing                                                   | missing |
+| Route | State | Viewer | Desktop | Phone |
+| --- | --- | --- | --- | --- |
+| apps/web/src/routes/threads/$id_.$slug.tsx | populated | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | populated | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | populated | suspended | missing | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | empty | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | long content | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | error | anonymous, member, suspended | missing | missing |
