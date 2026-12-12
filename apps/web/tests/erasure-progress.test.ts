@@ -1,5 +1,7 @@
-import { expect, mock, test } from 'bun:test';
-import { act, createElement } from 'react';
+import { afterAll, expect, mock, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { installReactGlobals } from './support/dom-globals';
+import { act, createElement, StrictMode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   parseSelection,
@@ -11,6 +13,15 @@ import {
 import { ErasureReader } from '../src/accounts/erasure-progress/reader';
 import { ErasureProgressView } from '../src/accounts/erasure-progress/view';
 import { m } from '../src/paraglide/messages.js';
+
+// Browser-only session reads bind when the shared semantic adapter loads before the first test.
+const window = new Window({ url: 'https://site.test' });
+const restoreDom = installReactGlobals(window, { scrollTo() {} });
+afterAll(async () => {
+  await window.happyDOM.close();
+  restoreDom();
+  mock.restore();
+});
 
 const accountId = '019a0000-0000-7000-8000-000000000001';
 const viewerId = '019a0000-0000-7000-8000-000000000002';
@@ -194,86 +205,68 @@ test('explicit reload replaces sensitive observations and discards stale results
   expect(replies).toHaveLength(8); // only explicit calls, no timer or background recovery
 });
 
-test('Default erasure page recovers an unavailable session through explicit read retry and supplies a validated sign-in return without disclosing prior account status', async () => {
-  // Use the delivered page, session query, BFF and real React/Query/Router providers. Only request/native
-  // transports are controlled, as in the existing session recovery tests; no viewer provider grants authority.
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const start = await import('../.storybook/react-start');
+let sessionCalls = 0;
+type Identity = boolean | { signedIn: true; subject: string; csrfToken: string };
+const unavailableSession = async (): Promise<Identity> => {
+  throw new Error('session unavailable');
+};
+let nativeSession = unavailableSession;
+let nativeViewer = viewerId;
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => ({
+  getRequest: () =>
+    new Request('https://site.test/platform/erasure', {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    }),
+  setResponseHeader() {},
+}));
+mock.module('cloudflare:workers', () => ({
+  env: {
+    AUTH_ISSUER: 'https://auth.test',
+    API_RESOURCE: 'https://kernel.test',
+    WEBSITE_SCOPES: 'openid',
+    WEBSITE_CLIENT_ID: 'erasure-recovery-test',
+    WEBSITE_CLIENT_KEY: '{}',
+    KERNEL_ORIGIN: 'https://kernel.test',
+    SESSIONS: {
+      idFromName: (id: string) => id,
+      get: () => ({
+        signedIn: () => {
+          sessionCalls++;
+          return nativeSession();
+        },
+        credential: async () => ({
+          status: 'active',
+          subject: nativeViewer,
+          accessToken: nativeViewer,
+          csrfToken: 'current-token',
+        }),
+      }),
+    },
+  },
+}));
+
+const { createRoot } = await import('react-dom/client');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
+  await import('@tanstack/react-router');
+const { AccountErasurePage } = await import('../src/accounts/erasure-progress/page');
+const { erasureSignInHref } = await import('../src/accounts/erasure-progress/view');
+const { sessionQuery } = await import('../src/session/query');
+
+// Exercise the real session query and cookie-bound reader. Only the worker and native transport are controlled.
+function erasureFixture() {
+  sessionCalls = 0;
+  nativeSession = unavailableSession;
+  nativeViewer = viewerId;
   const originalFetch = globalThis.fetch;
-  const { createRoot } = await import('react-dom/client');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
-    await import('@tanstack/react-router');
-  const start = await import('../.storybook/react-start');
-  let sessionCalls = 0;
-  type Identity = boolean | { signedIn: true; subject: string; csrfToken: string };
-  let nativeSession: () => Promise<Identity> = async () => {
-    throw new Error('session unavailable');
-  };
-  let nativeViewer = viewerId;
   const nativeCalls: Request[] = [];
   const replies: ((response: Response) => void)[] = [];
-  const deferred = <T>() => {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((yes) => {
-      resolve = yes;
-    });
-    return { promise, resolve };
-  };
-  mock.module('@tanstack/react-start', () => start);
-  mock.module('@tanstack/react-start/server', () => ({
-    getRequest: () =>
-      new Request('https://site.test/platform/erasure', {
-        headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-      }),
-    setResponseHeader() {},
-  }));
-  mock.module('cloudflare:workers', () => ({
-    env: {
-      AUTH_ISSUER: 'https://auth.test',
-      API_RESOURCE: 'https://kernel.test',
-      WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'erasure-recovery-test',
-      WEBSITE_CLIENT_KEY: '{}',
-      KERNEL_ORIGIN: 'https://kernel.test',
-      SESSIONS: {
-        idFromName: (id: string) => id,
-        get: () => ({
-          signedIn: () => {
-            sessionCalls++;
-            return nativeSession();
-          },
-          credential: async () => ({
-            status: 'active',
-            subject: nativeViewer,
-            accessToken: nativeViewer,
-            csrfToken: 'current-token',
-          }),
-        }),
-      },
-    },
-  }));
   globalThis.fetch = (async (input, init) => {
     nativeCalls.push(new Request(input, init));
     return new Promise<Response>((resolve) => replies.push(resolve));
   }) as typeof fetch;
-  const { AccountErasurePage } = await import('../src/accounts/erasure-progress/page');
-  const { erasureSignInHref } = await import('../src/accounts/erasure-progress/view');
-  const { sessionQuery } = await import('../src/session/query');
   const client = new QueryClient();
   const routeRoot = createRootRoute();
   const route = createRoute({
@@ -289,11 +282,6 @@ test('Default erasure page recovers an unavailable session through explicit read
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
-  const settle = () =>
-    act(async () => {
-      await Bun.sleep(5);
-    });
-  const button = () => host.querySelector('button')!;
   const concealed = () => {
     expect(host.querySelector('details')).toBeNull();
     expect(host.querySelector('time')).toBeNull();
@@ -301,11 +289,42 @@ test('Default erasure page recovers an unavailable session through explicit read
     expect(host.textContent).not.toContain('shared-history');
     expect(host.textContent).not.toContain(m.erasure_complete());
   };
+  const render = (provider = client) =>
+    act(async () => {
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(QueryClientProvider, { client: provider }, createElement(RouterProvider, { router })),
+        ),
+      );
+    });
+  const dispose = async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+    globalThis.fetch = originalFetch;
+  };
+  return { client, router, root, host, nativeCalls, replies, returnTo, concealed, render, dispose };
+}
+
+test('Default erasure page recovers an unavailable session through explicit read retry and supplies a validated sign-in return without disclosing prior account status', async () => {
+  const { client, router, root, host, nativeCalls, replies, returnTo, concealed, render, dispose } = erasureFixture();
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((yes) => {
+      resolve = yes;
+    });
+    return { promise, resolve };
+  };
+  const settle = () =>
+    act(async () => {
+      await Bun.sleep(5);
+    });
+  const button = () => host.querySelector('button')!;
   try {
     await router.load();
-    await act(async () => {
-      root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
-    });
+    await render();
     await settle();
     expect(sessionCalls).toBe(1);
     expect(nativeCalls).toHaveLength(0);
@@ -433,25 +452,73 @@ test('Default erasure page recovers an unavailable session through explicit read
     expect(sessionQuery.retry).toBe(false);
     expect(sessionQuery.staleTime).toBe(Infinity);
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    globalThis.fetch = originalFetch;
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    mock.restore();
+    await dispose();
   }
 });
 
+test.each(['invalidation', 'provider replacement'] as const)(
+  'private erasure status is concealed immediately on session %s even with identical cached viewer data',
+  async (change) => {
+    const { client: current, host, replies, router, concealed, render, dispose } = erasureFixture();
+    const successor = new QueryClient();
+    const session = { state: 'signed-in' as const, subject: viewerId, csrfToken: 'current-token' };
+    current.setQueryData(sessionQuery.queryKey, session);
+    successor.setQueryData(sessionQuery.queryKey, session);
+    nativeSession = async () => ({ signedIn: true, subject: viewerId, csrfToken: 'current-token' });
+    try {
+      await router.load();
+      await render(current);
+      expect(replies).toHaveLength(1);
+      await act(async () => {
+        replies[0]!(Response.json(pending()));
+      });
+      expect(host.querySelector('details')?.textContent).toContain(accountId);
+      if (change === 'invalidation') {
+        await act(async () => {
+          await current.invalidateQueries({ queryKey: sessionQuery.queryKey, exact: true, refetchType: 'none' });
+        });
+      } else {
+        await render(successor);
+      }
+      concealed();
+      if (change === 'invalidation') {
+        expect(replies).toHaveLength(1);
+        expect(host.querySelector('button')?.textContent).toBe(m.erasure_retry_session());
+        // Rechecking session identity cannot borrow a different viewer's server credential.
+        nativeViewer = '019a0000-0000-7000-8000-000000000003';
+        await act(async () => {
+          host.querySelector('button')!.click();
+        });
+        expect(host.textContent).toContain(m.erasure_signed_out());
+        expect(replies).toHaveLength(1);
+      } else {
+        expect(replies).toHaveLength(2);
+        await act(async () => {
+          current.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+          replies[1]!(
+            Response.json({
+              ...pending(),
+              state: 'retention-outstanding',
+              retentionOutstanding: true,
+              completedAt,
+              lateItems: false,
+              effectsFrontier: false,
+              pendingParticipants: [],
+            }),
+          );
+        });
+        expect(host.querySelector('h2')?.textContent).toBe(m.erasure_retention());
+        expect(host.textContent).not.toContain(m.erasure_complete_help());
+      }
+    } finally {
+      await dispose();
+      successor.clear();
+    }
+  },
+);
+
 test('Default erasure progress explains accepted deletion, ongoing removal and required retention in ordinary language while preserving every native status distinction and diagnostics', async () => {
   const { getLocale, locales, setLocale } = await import('../src/paraglide/runtime.js');
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window();
   const previousLocale = getLocale();
   const returnTo = `/fr/platform/accounts/${accountId}/erasure`;
   const render = (page: Page, sessionRecovery = false) => {
@@ -584,6 +651,5 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
     }
   } finally {
     setLocale(previousLocale, { reload: false });
-    await window.happyDOM.close();
   }
 });
