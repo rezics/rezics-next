@@ -18,7 +18,7 @@ import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { PublicBookOpening } from './public-opening';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
-import { ChapterReport } from './chapter-report';
+import { ChapterActions } from './reading-actions';
 import { HostedBookDiscussion } from './discussion';
 import {
   bodySearch,
@@ -651,17 +651,15 @@ export function HostedBookVisitView({
             {m.knowledge_current_open({}, options)}
           </a>
         }
-        renderReport={(page, isCurrent) =>
-          reportVerification ? (
-            <ChapterReport
-              page={page}
-              viewer={viewer}
-              verification={reportVerification}
-              isCurrent={isCurrent}
-              locale={locale}
-            />
-          ) : null
-        }
+        renderChapterActions={(page, isCurrent) => (
+          <ChapterActions
+            page={page}
+            viewer={viewer}
+            verification={reportVerification}
+            isCurrent={isCurrent}
+            locale={locale}
+          />
+        )}
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}

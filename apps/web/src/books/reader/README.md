@@ -194,6 +194,14 @@ for access to the Post. Consent for inclusion in a Book alone cannot open a priv
 The destination resolves the Post's position under the reader's session. An original chapter has no
 such source conversation.
 
+### Sharing a chapter or opening
+
+In an online chapter, **More actions** offers a link to the exact release, placement, source version,
+digest and displayed language. This works for an original chapter and a reused Post. The link omits
+the reader's language preferences, place in the contents, linked Subject and return history. A shared
+opening link follows the current published introduction. The recipient needs their own access on every
+visit. The share sheet uses a generic label so it carries no private title or excerpt.
+
 ### Reporting an original chapter or opening
 
 A reader can choose **Report this chapter** from More actions after the online reader verifies the published

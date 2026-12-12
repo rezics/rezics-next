@@ -10,7 +10,7 @@ import { AnonymousSessionContext, sessionQuery, useSession } from '../../session
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
-import { OpeningReport } from './opening-report';
+import { OpeningActions } from './reading-actions';
 import { OpeningSubjects } from './opening-subjects';
 import { readPublicBookOpening, type PublicBookOpeningResult } from './public-opening-read';
 
@@ -75,7 +75,7 @@ function OpeningRead({
       <header className="grid gap-2 border-b pb-5">
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           <span>{m.arc_reader_book_opening({}, options)}</span>
-          <OpeningReport
+          <OpeningActions
             catalogueId={catalogueId}
             revisionId={opening.revisionId}
             sha256={opening.sha256}

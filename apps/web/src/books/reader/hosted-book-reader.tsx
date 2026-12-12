@@ -76,8 +76,8 @@ export type HostedBookReaderProps = {
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
   renderDiscussion?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
-  /** Only the installed online host can offer a report on the current, disclosed body. */
-  renderReport?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
+  /** Share and report actions require a current chapter read by the online host. */
+  renderChapterActions?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** An admitted region rendered by the existing Commerce progress/resume owner. */
   renderProgress?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
 };
@@ -213,7 +213,7 @@ type ViewProps = Pick<
   | 'renderProgress'
   | 'renderCheckpoint'
   | 'renderDiscussion'
-  | 'renderReport'
+  | 'renderChapterActions'
 > & {
   reader: BookReader;
   offline: boolean;
@@ -234,7 +234,7 @@ function BookReaderView({
   renderProgress,
   renderCheckpoint,
   renderDiscussion,
-  renderReport,
+  renderChapterActions,
   focusOwner,
   languageSource,
   offline,
@@ -599,7 +599,7 @@ function BookReaderView({
                   />
                 ) : null}
                 {!offline ? renderDiscussion?.(page, isPageCurrent) : null}
-                {!offline && state.state === 'ready' ? renderReport?.(page, isPageCurrent) : null}
+                {!offline && state.state === 'ready' ? renderChapterActions?.(page, isPageCurrent) : null}
                 <Button
                   className={cn(
                     control,
