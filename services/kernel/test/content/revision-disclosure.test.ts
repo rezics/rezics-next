@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
 import { ContentForbiddenError, ContentNotFoundError } from '../../src/content/commands.ts';
 import {
   issueRevisionDisclosure,
@@ -54,24 +53,7 @@ async function digestOf(postId: string) {
 }
 
 async function opening(visibility: 'draft' | 'published' | 'protected') {
-  const thread = await f.thread(visibility === 'protected' ? 'published' : visibility);
-  if (visibility === 'protected') {
-    const created = await f.command('/v1/threads', {
-      title: 'Protected opening',
-      body: fromPlainText('Protected opening'),
-      licence: 'MIT',
-      subjectIds: [],
-      boardId: f.board.id,
-      visibility: 'protected',
-    });
-    const protectedThread = created.thread as { id: string; firstPost: { id: string; revisionId: string } };
-    return {
-      threadId: protectedThread.id,
-      postId: protectedThread.firstPost.id,
-      revisionId: protectedThread.firstPost.revisionId,
-      sha256: await digestOf(protectedThread.firstPost.id),
-    };
-  }
+  const thread = await f.thread(visibility);
   return {
     threadId: thread.id,
     postId: thread.firstPost.id,
