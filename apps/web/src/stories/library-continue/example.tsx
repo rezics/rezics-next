@@ -7,8 +7,8 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { recordedContinueSessions } from '../../kernel/fake/library-continue';
 
 /** Recorded presentation examples; these do not stand in for the absent production caller. */
-export const continueExamples: ContinueEntry[] = recordedContinueSessions('en')
-  .slice(0, 2)
+export const shelfExamples: ContinueEntry[] = recordedContinueSessions('en')
+  .slice(0, 4)
   .map((session) => ({
     subjectId: session.subjectId,
     label: session.subject.label.value,
@@ -16,6 +16,7 @@ export const continueExamples: ContinueEntry[] = recordedContinueSessions('en')
     summary: session.subject,
     progress: continueProgress(session),
   }));
+export const continueExamples = shelfExamples.slice(0, 2);
 
 export function ContinueExample({ state, navigation = false }: { state: ContinueView; navigation?: boolean }) {
   const [current, setCurrent] = useState(state);
