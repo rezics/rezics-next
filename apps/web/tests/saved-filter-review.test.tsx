@@ -213,3 +213,27 @@ test('a replaced owner reading retires its pending private response', async () =
     await ui.unmount();
   }
 });
+
+test('a geographic rule without property filters preserves exact criteria and offers no facet reads', async () => {
+  const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
+  const { filter: _filter, ...basis } = page.rule;
+  const ui = await mount({
+    read: async () => ({
+      ...page,
+      rule: {
+        ...basis,
+        source: { kind: 'catalogue' },
+        geo: { window: { kind: 'administrativeArea', subjectId } },
+      },
+    }),
+  });
+  try {
+    await ui.click(m.saved_filter_review_open());
+    expect(ui.host.textContent).toContain(m.search_input_field_geo());
+    expect(ui.host.querySelector('pre')?.textContent).toContain(subjectId);
+    expect(ui.host.textContent).not.toContain(m.saved_filter_review_operands());
+    expect(ui.host.textContent).not.toContain(m.saved_filter_review_value_labels());
+  } finally {
+    await ui.unmount();
+  }
+});
