@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { GameHandoff } from '../src/game-handoff.ts';
 import { createLauncher } from '../src/index.ts';
 import { Instances, type LocalInstance } from '../src/instances.ts';
+import * as scan from '../src/library-import-scan.ts';
 import * as linux from '../src/protected-game/linux.ts';
 
 const roots: string[] = [];
@@ -98,6 +99,26 @@ fixtureTest(
     expect(prepare).not.toHaveBeenCalled();
   },
 );
+
+fixtureTest('cancel during enumeration skips the remaining entries and releases the launch locks', async () => {
+  const { id, directory, core, prepare } = await fixture();
+  for (const name of ['asset-a', 'asset-b', 'asset-c']) await writeFile(join(directory, name), '');
+  const controller = new AbortController();
+  const safe = scan.safeLibrarySegment;
+  const inspected: string[] = [];
+  const check = spyOn(scan, 'safeLibrarySegment').mockImplementation((name, ancestor) => {
+    if (name.startsWith('asset-')) {
+      inspected.push(name);
+      controller.abort(new Error('Review canceled'));
+    }
+    return safe(name, ancestor);
+  });
+  await expect(core.reviewProtectedGame(id, controller.signal)).rejects.toThrow('Review canceled');
+  expect(inspected).toHaveLength(1);
+  check.mockRestore();
+  expect((await core.reviewProtectedGame(id)).id).toBe(id);
+  expect(prepare).not.toHaveBeenCalled();
+});
 
 fixtureTest('a hidden secret, key, link, hard link or socket anywhere in the tree blocks review', async () => {
   const { id, directory, saves, core, root } = await fixture();

@@ -8,24 +8,43 @@ type Review = Awaited<ReturnType<Launcher['reviewProtectedGame']>>;
 type Approval = (message: string, detail: string, accept: string) => Promise<boolean>;
 type Core = Pick<Launcher, 'reviewProtectedGame' | 'launchProtectedGame' | 'currentSession' | 'confirmGameClosed'>;
 
+function isRequestId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(value);
+}
+
 export function protectedGameDesktop(core: Core, approve: Approval) {
   let generation = 0;
-  let current: { ticket: string; review: Review } | undefined;
+  let current:
+    | {
+        requestId: string;
+        controller: AbortController;
+        ready?: { ticket: string; review: Review };
+      }
+    | undefined;
   const stale = 'Review protected play again for this installation.';
   function abandon() {
     generation++;
+    current?.controller.abort(new Error(stale));
     current = undefined;
   }
 
   const handlers: Pick<DesktopRpcHandlers, keyof ProtectedGameDesktopApi | 'confirmGameClosed'> = {
-    async reviewProtectedGame(id, ...extra) {
-      if (extra.length || typeof id !== 'string' || !/^game-[a-zA-Z0-9_-]{1,115}$/u.test(id)) throw new Error(stale);
+    async reviewProtectedGame(id, requestId, ...extra) {
+      if (
+        extra.length ||
+        typeof id !== 'string' ||
+        !/^game-[a-zA-Z0-9_-]{1,115}$/u.test(id) ||
+        !isRequestId(requestId) ||
+        current?.requestId === requestId
+      )
+        throw new Error(stale);
       abandon();
-      const request = generation;
-      const review = await core.reviewProtectedGame(id);
-      if (generation !== request || review.id !== id) throw new Error(stale);
+      const controller = new AbortController();
+      current = { requestId, controller };
+      const review = await core.reviewProtectedGame(id, controller.signal);
+      if (current?.controller !== controller || review.id !== id) throw new Error(stale);
       const ticket = randomUUID();
-      current = { ticket, review };
+      current.ready = { ticket, review };
       return {
         ticket,
         platform: review.platform,
@@ -33,13 +52,14 @@ export function protectedGameDesktop(core: Core, approve: Approval) {
         executable: basename(review.executable),
       };
     },
-    async discardProtectedGame(ticket, ...extra) {
-      if (extra.length || typeof ticket !== 'string') throw new Error(stale);
-      if (current?.ticket === ticket) abandon();
+    async discardProtectedGame(requestId, ...extra) {
+      if (extra.length || !isRequestId(requestId)) throw new Error(stale);
+      if (current?.requestId === requestId) abandon();
     },
     async launchProtectedGame(ticket, network, ...extra) {
-      if (!current || current.ticket !== ticket || extra.length || typeof network !== 'boolean') throw new Error(stale);
-      const { review } = current;
+      if (!current?.ready || current.ready.ticket !== ticket || extra.length || typeof network !== 'boolean')
+        throw new Error(stale);
+      const { review } = current.ready;
       current = undefined;
       const request = generation;
       const accepted = await approve(

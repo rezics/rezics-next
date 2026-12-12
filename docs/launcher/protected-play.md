@@ -13,7 +13,8 @@ never starts ordinary play.
    a separate installer, a script or a helper is outside this mode.
 2. Check the executable, folder and saves. The game can read **everything** in that folder, including
    existing saves. It can change or delete everything under `saves`. Remove personal or unrelated
-   files first. Keep a separate [backup](saves.md) of progress you care about.
+   files first. Keep a separate [backup](saves.md) of progress you care about. Choose **Cancel**
+   to stop an initial check in progress.
 3. Network access starts off on every review. Only enable it if you trust the game with access through
    the host network, including the internet, LAN and services on this computer. It can send anything
    it can read. On Linux it can also listen on host ports.
@@ -53,9 +54,14 @@ Keep other host processes from changing the installation during review and play.
 folders. Changes by another process acting as the same host user can race path checks. The game
 can consume local resources. Treat files it writes as untrusted, including after the sandbox closes.
 
-Only Main receives absolute paths for this review. The renderer gets display names and one opaque
-ticket. Only the current review can request the native prompt. Main consumes the ticket before asking,
-discards it on renderer replacement and defaults to cancellation. The ordinary launch command,
+Only Main receives absolute paths for this review. Each initial check has a unique request ID.
+Closing the review, opening another one or replacing the renderer cancels the pending check and
+discards its result. The host stops waiting for locks or ends the tree walk between entries, then
+releases its locks. A late cancellation cannot affect a newer request.
+
+The renderer receives display names and a separate one-use ticket. Only the current ticket can open
+the native prompt. Main consumes it before asking and defaults to cancellation. Dismissing the
+review cannot interrupt an approved launch or its backup checks. The ordinary launch command,
 automation and extensions gain no protected operation or new path grant.
 
 Under the existing session, installation and save locks, the host checks the approved settings and

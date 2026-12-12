@@ -79,7 +79,13 @@ async function checkNativeBinary(path: string, expected: BigIntStats) {
   }
 }
 
-async function checkLocation(directory: string, profile: string, instances: Instances, id: string) {
+async function checkLocation(
+  directory: string,
+  profile: string,
+  instances: Instances,
+  id: string,
+  signal: AbortSignal,
+) {
   const drive = parse(directory).root;
   const parts = directory.slice(drive.length).split(sep);
   for (const part of parts) checkName(part);
@@ -100,7 +106,7 @@ async function checkLocation(directory: string, profile: string, instances: Inst
     throw protectedFailure('Move this game to its own folder separate from system, home and Launcher data.');
   if (process.platform === 'linux') {
     // Device numbers alone cannot distinguish a bind mount from an ordinary subdirectory.
-    const mounts = await readFile('/proc/self/mountinfo', 'utf8');
+    const mounts = await readFile('/proc/self/mountinfo', { encoding: 'utf8', signal });
     for (const line of mounts.trim().split('\n')) {
       const fields = line.split(' ');
       const mount = fields[4]?.replace(/\\([0-7]{3})/gu, (_, value: string) => String.fromCharCode(parseInt(value, 8)));
@@ -112,7 +118,7 @@ async function checkLocation(directory: string, profile: string, instances: Inst
       }
     }
   }
-  for (const other of await instances.localGameLocations()) {
+  for (const other of await instances.localGameLocations(signal)) {
     if (other.id === id) continue;
     if (
       [dirname(other.executable), other.workingDirectory, other.saveDirectory].some(
@@ -124,7 +130,13 @@ async function checkLocation(directory: string, profile: string, instances: Inst
   return boundaryFor(directory, profile);
 }
 
-async function inspect(profile: string, instances: Instances, game: StoredInstance): Promise<ProtectedGameReview> {
+async function inspect(
+  profile: string,
+  instances: Instances,
+  game: StoredInstance,
+  signal: AbortSignal,
+): Promise<ProtectedGameReview> {
+  signal.throwIfAborted();
   const platform = process.platform;
   if (platform !== 'win32' && platform !== 'linux') {
     throw protectedFailure('Protected play requires Windows Sandbox or a compatible Linux desktop.');
@@ -150,14 +162,16 @@ async function inspect(profile: string, instances: Instances, game: StoredInstan
   if (game.saveDirectory !== undefined && game.saveDirectory !== saves) {
     throw protectedFailure('Use the saves folder inside this game. Clear the custom save folder in Settings.');
   }
-  const boundary = await checkLocation(directory, profile, instances, id);
-  const attributes = platform === 'win32' ? windowsAttributes(new AbortController().signal, unsafe, true) : undefined;
+  const boundary = await checkLocation(directory, profile, instances, id, signal);
+  signal.throwIfAborted();
+  const attributes = platform === 'win32' ? windowsAttributes(signal, unsafe, true) : undefined;
   const hash = createHash('sha256').update(JSON.stringify([platform, game]));
   let entries = 0;
   let bytes = 0n;
   let savesId: string | undefined;
   let found = false;
   async function visit(path: string, depth: number, writable: boolean): Promise<string> {
+    signal.throwIfAborted();
     if (++entries > portableSaveLimits.entries || depth > portableSaveLimits.depth) {
       throw protectedFailure('This game has too many files or nested folders for protected play.');
     }
@@ -170,6 +184,7 @@ async function inspect(profile: string, instances: Instances, game: StoredInstan
       relative(path, await realpath(path))
     )
       throw protectedFailure(unsafe);
+    signal.throwIfAborted();
     await attributes?.check(path);
     // Creating the reviewed, empty saves folder may change its parent timestamps.
     // Bind that folder separately so all other files can still be compared before spawn.
@@ -177,11 +192,13 @@ async function inspect(profile: string, instances: Instances, game: StoredInstan
     if (info.isDirectory()) {
       const names: string[] = [];
       for await (const entry of await opendir(path)) {
+        signal.throwIfAborted();
         checkName(entry.name);
         if (entries + names.length >= portableSaveLimits.entries)
           throw protectedFailure('Too many files for protected play.');
         names.push(entry.name);
       }
+      signal.throwIfAborted();
       for (const name of names.sort()) {
         const child = join(path, name);
         if (depth === 0 && name.toLowerCase() === 'saves' && child !== saves) {
@@ -190,6 +207,7 @@ async function inspect(profile: string, instances: Instances, game: StoredInstan
         const key = await visit(child, depth + 1, writable || child === saves);
         if (child === saves) savesId = key;
       }
+      signal.throwIfAborted();
       if (stamp(await lstat(path, { bigint: true })) !== stamp(info)) throw protectedFailure(stale);
     } else {
       if (writable && (bytes += info.size) > BigInt(portableSaveLimits.bytes)) {
@@ -224,10 +242,18 @@ async function inspect(profile: string, instances: Instances, game: StoredInstan
   }
 }
 
-export async function reviewProtectedGame(profile: string, instances: Instances, game: StoredInstance) {
+export async function reviewProtectedGame(
+  profile: string,
+  instances: Instances,
+  game: StoredInstance,
+  signal: AbortSignal = new AbortController().signal,
+) {
   try {
-    return await inspect(profile, instances, game);
+    const result = await inspect(profile, instances, game, signal);
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
+    signal.throwIfAborted();
     if (error instanceof LaunchFailure) throw error;
     throw protectedFailure(unsafe);
   }
