@@ -7,6 +7,7 @@ const title = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
 const summary = v.pipe(v.string(), v.maxLength(4096));
 const visibility = v.picklist(['public', 'protected']);
 const common = { key: id };
+const settings = { title, summary, visibility, contextId: v.exactOptional(id) };
 export const setupCommandSchema = v.variant('step', [
   v.strictObject({
     ...common,
@@ -15,16 +16,13 @@ export const setupCommandSchema = v.variant('step', [
     head: id,
     address: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
   }),
-  v.strictObject({ ...common, step: v.literal('realm'), title, summary, visibility, contextId: id }),
+  v.strictObject({ ...common, step: v.literal('realm'), ...settings }),
   v.strictObject({
     ...common,
     step: v.literal('settings'),
     realmId: id,
     head: id,
-    title,
-    summary,
-    visibility,
-    contextId: id,
+    ...settings,
   }),
 ]);
 export type SetupCommand = v.InferOutput<typeof setupCommandSchema>;
@@ -40,7 +38,7 @@ export type SetupRealm = {
   summary: string;
   address: string | null;
   visibility: 'public' | 'protected';
-  contextId: string;
+  contextId: string | null;
 };
 export type SetupFailure = {
   kind: 'failure';
@@ -128,15 +126,14 @@ export async function commandSetup(
       );
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }
-    case 'realm': {
-      const { title, summary, visibility, contextId } = command;
-      const data = read(await client.realms.post({ title, summary, visibility, contextId }, { headers }));
-      return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
-    }
+    case 'realm':
     case 'settings': {
-      const { title, summary, visibility, contextId } = command;
+      const { title, summary, visibility } = command;
+      const body = { title, summary, visibility, ...('contextId' in command ? { contextId: command.contextId } : {}) };
       const data = read(
-        await client.realms({ realmId: command.realmId }).patch({ title, summary, visibility, contextId }, match),
+        command.step === 'realm'
+          ? await client.realms.post(body, { headers })
+          : await client.realms({ realmId: command.realmId }).patch(body, match),
       );
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }

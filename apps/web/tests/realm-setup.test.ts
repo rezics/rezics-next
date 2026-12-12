@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import * as v from 'valibot';
 import { createKernelClient } from '@rezics/client';
+import { createSetupContextPicker } from '../src/community/setup-context-picker';
 import recording from '../src/kernel/recorded/realm.json';
 import {
   applySetupResult,
@@ -8,6 +10,7 @@ import {
   readSetupChoice,
   retainSetupAttempt,
   setupAttempt,
+  setupCommandSchema,
   type SetupSnapshot,
 } from '../src/community/realm-setup';
 
@@ -144,4 +147,129 @@ test('address-only setup does not admit visibility or Context edits', async () =
     permitted: { address: true, settings: false },
   });
   expect(paths).toEqual([`/v1/realms/${realm.realmId}`, '/v1/viewerActions']);
+});
+
+const workshop = { title: 'Poetry workshop', visibility: 'protected', summary: '' } as const;
+const create = { step: 'realm', key, ...workshop } as const;
+const edit = {
+  step: 'settings',
+  key: nextKey,
+  realmId: recording.realm.realmId,
+  head: recording.realm.headRevisionId,
+  ...workshop,
+} as const;
+const globalContext = '00000000-0000-8000-8000-000000000000';
+
+test('setup accepts omission or a UUID and rejects any attempt to clear a Context', () => {
+  for (const draft of [create, edit]) {
+    expect(v.parse(setupCommandSchema, draft)).toEqual(draft);
+    const explicit = { ...draft, contextId: globalContext };
+    expect(v.parse(setupCommandSchema, explicit)).toEqual(explicit);
+    for (const contextId of [undefined, null, '', ' ', 'Global', 'invalid', 0, {}])
+      expect(v.safeParse(setupCommandSchema, { ...draft, contextId }).success).toBe(false);
+  }
+});
+
+test('social creation and unrelated settings omit Context, even when the saved choice cannot be read', async () => {
+  const requests: Request[] = [];
+  let saved: string | null = null;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(request.clone());
+      const path = new URL(request.url).pathname;
+      if (path === '/v1/viewerActions')
+        return Response.json({
+          resources: [{ id: edit.realmId, type: 'community.realm', viewerActions: [{ operations: ['realm.update'] }] }],
+        });
+      if (path !== '/v1/realms' && path !== '/v1/realms/' + edit.realmId) throw new Error('Unexpected lookup');
+      return Response.json(
+        { realm: { ...recording.realm, ...workshop, contextId: saved } },
+        { status: request.method === 'POST' ? 201 : 200 },
+      );
+    },
+  });
+  expect(await commandSetup(client, 'Bearer organizer', create)).toMatchObject({
+    kind: 'realm',
+    realm: { contextId: null },
+  });
+  expect(await readSetup(client, 'Bearer organizer', edit.realmId)).toMatchObject({
+    kind: 'ready',
+    realm: { contextId: null },
+    permitted: { settings: true },
+  });
+  for (saved of [null, recording.realm.contextId]) {
+    expect(await commandSetup(client, 'Bearer organizer', edit)).toMatchObject({
+      kind: 'realm',
+      realm: { contextId: saved },
+    });
+  }
+  expect(requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
+    ['POST', '/v1/realms'],
+    ['GET', '/v1/realms/' + edit.realmId],
+    ['POST', '/v1/viewerActions'],
+    ['PATCH', '/v1/realms/' + edit.realmId],
+    ['PATCH', '/v1/realms/' + edit.realmId],
+  ]);
+  for (const request of [requests[0]!, requests[3]!, requests[4]!]) {
+    expect(await request.json()).toEqual(workshop);
+    expect(request.headers.get('if-match')).toBe(request.method === 'PATCH' ? JSON.stringify(edit.head) : null);
+  }
+});
+
+test('explicit Global denial never falls back to a social request and uncertain configuration replays exactly', async () => {
+  const writes: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      writes.push(new Request(input, init));
+      return Response.json({ code: 'refused' }, { status: writes.length === 2 ? 503 : 403 });
+    },
+  });
+  const explicit = { ...create, contextId: globalContext };
+  expect(await commandSetup(client, 'Bearer organizer', explicit)).toMatchObject({ kind: 'failure', reason: 'denied' });
+  expect(writes).toHaveLength(1);
+  const attempt = setupAttempt(null, { ...edit, contextId: globalContext }, nextKey);
+  expect(retainSetupAttempt(await commandSetup(client, 'Bearer organizer', attempt))).toBe(true);
+  const retry = setupAttempt(attempt, edit, key);
+  expect(await commandSetup(client, 'Bearer organizer', retry)).toMatchObject({ kind: 'failure', reason: 'denied' });
+  expect(writes.map((request) => request.method)).toEqual(['POST', 'PATCH', 'PATCH']);
+  for (const write of writes) {
+    expect(await write.json()).toEqual({ ...workshop, contextId: globalContext });
+    if (write.method === 'PATCH') {
+      expect(write.headers.get('idempotency-key')).toBe(JSON.stringify(nextKey));
+      expect(write.headers.get('if-match')).toBe(JSON.stringify(edit.head));
+    }
+  }
+});
+
+test('only explicit discard abandons an erased, denied, cleared or interrupted Context draft', async () => {
+  const picker = createSetupContextPicker({
+    search: async () => ({ contexts: [], next: null }),
+    resolve: async (id) => (id === globalContext ? null : { id, label: 'Reading' }),
+  });
+  try {
+    await picker.current(globalContext);
+    expect(picker.getSnapshot().current?.phase).toBe('denied');
+    expect(picker.getSnapshot().edited).toBe(false);
+    picker.reference('malformed');
+    picker.reference('');
+    expect(picker.getSnapshot().edited).toBe(true);
+    await picker.choose(globalContext);
+    expect(picker.getSnapshot().selected?.phase).toBe('denied');
+    expect(picker.getSnapshot().edited).toBe(true);
+    await picker.choose(recording.realm.contextId);
+    const version = picker.selectionVersion();
+    expect(picker.selection(recording.realm.contextId, version)?.label).toBe('Reading');
+    picker.clear();
+    picker.reset(globalContext, version);
+    expect(picker.getSnapshot()).toMatchObject({ edited: true, selected: null });
+    const loading = picker.choose(recording.realm.contextId);
+    picker.search('another');
+    await loading;
+    expect(picker.getSnapshot()).toMatchObject({ edited: true, selected: null });
+    picker.reset(globalContext, picker.selectionVersion());
+    expect(picker.getSnapshot()).toMatchObject({ edited: false, selected: null, reference: globalContext });
+  } finally {
+    picker.dispose();
+  }
 });

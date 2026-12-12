@@ -1,9 +1,19 @@
 # Realm setup caller lifetime
 
-The setup form creates a Realm with its title, summary, visibility and existing readable Context. The confirmed
-receipt supplies the Realm home link. The settings link opens the same form for an existing Realm. It reads current
-Realm metadata and viewer actions. A manager can then change the settings or optional named address using the
-current Realm head and a request key. Boards continue through their own editor.
+A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional. The creation receipt
+links to the Realm home and the settings section of its management workspace. The workspace checks current setup
+access before offering the editor. The editor reads the Realm and viewer actions, then uses the current head
+and a request key for settings or address changes. Boards have their own editor.
+
+Leaving the catalogue closed requires no Context lookup. Untouched settings omit `contextId` on both create and
+update. Creation then returns a null choice. An update preserves the saved choice, even when it cannot currently
+be read. Opening the catalogue can resolve a saved choice for display. Searching alone selects nothing.
+
+Choosing a result or editing a reference starts a separate Context draft. Saving requires a successful exact
+lookup, including for Global or an explicit reselection. If a lookup fails, a reference is erased or a selection
+is cleared, the organizer must resolve a choice or explicitly discard the Context edit. Closing the disclosure
+keeps the draft. Discarding restores the current baseline and never removes a saved choice. Kernel checks the
+supplied Context again on write. Setting up a catalogue grants no publication rights.
 
 The setup route captures the original QueryClient session observation before its private read. The response
 identifies the session subject established by that same request. The form requires the actual subject to match the
@@ -19,5 +29,5 @@ Changed settings, address and Context inputs and unsettled commands participate 
 retires the current caller and its local retry state. A command that the server accepted may finish after departure.
 
 The Context picker issues one bounded directory request per query, continuation, retry or restart. A saved or
-explicitly entered reference can request one exact readable Context. The selected Context is revalidated by Kernel
-when saving the Realm. Restart drops only the directory cursor while preserving the query and current draft.
+explicitly entered reference can request one exact readable Context. Restart drops only the directory cursor
+while preserving the query and current draft.
