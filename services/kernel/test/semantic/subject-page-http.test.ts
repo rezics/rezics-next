@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { startRelays } from '../../src/events/relays.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { setupPresentation } from '../../src/presentation/setup.ts';
@@ -7,6 +9,8 @@ import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { PublicSubjectPageCandidate } from '../../src/semantic/subject-page-navigation.ts';
 import { pageSubjectPageCandidates } from '../../src/semantic/subject-page-candidates.ts';
+import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
+import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { encodeCursor } from '../../src/tokens/cursor.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -26,6 +30,7 @@ const actions = [
   'subject:create',
   'subject:read',
   'subject:merge',
+  'gate:subject_identity',
   'statement:propose',
   'context:create',
   'context:accept',
@@ -130,6 +135,7 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
   await bootstrapRelease(db.pool, bundledRelease);
   await setupPresentation(db.pool);
+  await installIdentityEpochBootstrap(db.pool);
   real = await createRealAccess(db.admin, { editor }, actions, { clock });
   await db.admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
     routeOf(editor),
@@ -176,8 +182,8 @@ beforeAll(async () => {
     notice: { complaint: 'Removal', received_at: now.toISOString() },
   });
   const pair = [await book('Merge one', true), await book('Merge two', true)].sort((a, b) => a.id.localeCompare(b.id));
-  await post('/v1/subjects:merge', { subjects: pair.map((s) => s.id) });
-  subjects.merged = pair[1];
+  await post('/v1/subjects:merge', { subjects: pair.map((s) => s.id) }, 202);
+  subjects.pendingMerge = pair[1];
   subjects.survivor = pair[0];
   // More than the default candidate budget, with positive sentinels selected below through real commands.
   for (let i = 0; i < 14; i++) subjects[`padding${i}`] = await book(`Noindex ${i}`);
@@ -193,29 +199,41 @@ beforeAll(async () => {
   legacy = newId(15);
   const tx = randomUUID();
   const facts = itemFacts(legacy, { labels: { en: 'Cold historical labels' } }, 'schema:Book', bundledRelease);
-  await db.admin.query(
-    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_facts,current_release)
+  const historic = await db.admin.connect();
+  try {
+    expect(await beginIdentityBirthTransaction(historic, partitionOf(15))).toBe('writer');
+    await historic.query(
+      `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_facts,current_release)
     VALUES (15,$1,'schema:Book',$2,$3,$4)`,
-    [legacy, tx, facts.length, bundledDigest],
-  );
-  await db.admin.query(
-    `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
-    VALUES (15,$1,1,'create',$2,$3)`,
-    [legacy, bundledDigest, tx],
-  );
-  for (const fact of facts) {
-    const row = {
-      ...fact,
-      body: JSON.stringify(fact.body),
-      route: 15,
-      subject_id: legacy,
-      recorded_transaction_id: tx,
-    };
-    const keys = Object.keys(row);
-    await db.admin.query(
-      `INSERT INTO semantic.fact (${keys.join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')})`,
-      Object.values(row),
+      [legacy, tx, facts.length, bundledDigest],
     );
+    await historic.query(
+      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+    VALUES (15,$1,1,'create',$2,$3)`,
+      [legacy, bundledDigest, tx],
+    );
+    for (const fact of facts) {
+      const row = {
+        ...fact,
+        body: JSON.stringify(fact.body),
+        route: 15,
+        subject_id: legacy,
+        recorded_transaction_id: tx,
+      };
+      const keys = Object.keys(row);
+      await historic.query(
+        `INSERT INTO semantic.fact (${keys.join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')})`,
+        Object.values(row),
+      );
+    }
+    const birth = await historic.query('SELECT status FROM semantic.initialize_identity_birth(15,$1::uuid)', [legacy]);
+    expect(birth.rows[0].status).toBe('created');
+    await historic.query('COMMIT');
+  } catch (cause) {
+    await historic.query('ROLLBACK');
+    throw cause;
+  } finally {
+    historic.release();
   }
   ordered = (await pageSubjectPageCandidates(db.pool, tokens, { partition: 0, size: 1000, clock })).candidates;
 }, 120_000);
@@ -274,7 +292,18 @@ test('independent real HTTP traversal needs only native store and source primiti
   expect(whole.subjectPages.find((s) => s.id === subjects.public.id)).toEqual({
     id: subjects.public.id,
     target: { family: 'subject', subjectId: subjects.public.id },
-    views: ['overview', 'editions', 'characters', 'credits', 'relations', 'reviews', 'discussion', 'lists', 'details'],
+    views: [
+      'overview',
+      'editions',
+      'contents',
+      'characters',
+      'credits',
+      'relations',
+      'reviews',
+      'discussion',
+      'lists',
+      'details',
+    ],
     labels: [
       { language: 'en', value: 'Public' },
       { language: 'ja', value: 'Public 日本語' },
@@ -291,16 +320,12 @@ test('independent real HTTP traversal needs only native store and source primiti
     'hidden',
     'currentHidden',
     'removed',
-    'merged',
   ]) {
     expect(whole.subjectPages.map((s) => s.id)).not.toContain(subjects[name].id);
   }
-  const native = await app.handle(new Request(`http://kernel.test/v1/subjects/${subjects.currentHidden.id}`));
-  expect(native.status).toBe(200);
-  const current = (await native.json()) as any;
-  expect((current.subject.statements['schema:author'] ?? []).map((s: any) => s.id)).not.toContain(
-    subjects.currentHidden.statements['schema:author'][0].id,
-  );
+  // Admission does not publish the redirect. This fixture deliberately runs without a worker.
+  expect(whole.subjectPages.map((s) => s.id)).toContain(subjects.pendingMerge.id);
+  expect(whole.subjectPages.map((s) => s.id)).toContain(subjects.survivor.id);
   expect(whole.subjectPages.map((s) => s.id)).not.toContain(subjects.later.id);
   const english = await page(1000, undefined, {
     authorization: `Bearer ${real.bearer('editor')}`,
@@ -314,6 +339,19 @@ test('independent real HTTP traversal needs only native store and source primiti
     [legacy],
   );
   expect(queued.rows.length, 'uncertain omission commits durable work before returning').toBe(1);
+  // The independent detail endpoint has an additional links requirement.
+  // Deliver its projection only after we have verified the page and queued repair.
+  const delivery = startRelays(db.pool, [linkProjection(db.pool)], { intervalMs: 25 });
+  try {
+    const native = await app.handle(new Request(`http://kernel.test/v1/subjects/${subjects.currentHidden.id}`));
+    expect(native.status).toBe(200);
+    const current = (await native.json()) as any;
+    expect((current.subject.statements['schema:author'] ?? []).map((s: any) => s.id)).not.toContain(
+      subjects.currentHidden.statements['schema:author'][0].id,
+    );
+  } finally {
+    await delivery.stop();
+  }
 }, 120_000);
 function firstNativeSentinel() {
   return ordered.filter((s) => s.id !== legacy)[1]!.id;
@@ -399,21 +437,32 @@ test('signed global cursors reject tampering, foreign purpose, wrong limits, exp
   } finally {
     now = new Date(origin);
   }
-  const prior = (await db.admin.query('SELECT epoch,write_state,moved_to FROM core.partition WHERE partition_no=0'))
-    .rows[0];
-  await db.admin.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=0');
+  // A retained original fences its owner against arbitrary epoch mutation.
+  // Exercise a validly signed stale inner cursor and move the empty following home.
+  const { route, id } = ordered[0]!;
+  const stale = encodeCursor(
+    tokens,
+    { operation: 'subject-pages.candidates', parameters: { partition: 0, size: 1 } },
+    { epoch: payload.e + 1, after: [route, id] },
+    now.getTime(),
+  );
+  await invalid(
+    encodeCursor(
+      tokens,
+      { operation: 'subject-pages.list', parameters: { limit: 1 } },
+      { epoch: payload.e, after: [0, stale] },
+      now.getTime(),
+    ),
+  );
+  const emptyHome = (await page(1000)).next!;
+  const prior = (await db.admin.query('SELECT write_state,moved_to FROM core.partition WHERE partition_no=1')).rows[0];
+  await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='elsewhere' WHERE partition_no=1");
   try {
-    await invalid(first.next!);
-  } finally {
-    await db.admin.query('UPDATE core.partition SET epoch=$1 WHERE partition_no=0', [prior.epoch]);
-  }
-  await db.admin.query("UPDATE core.partition SET write_state='moved',moved_to='elsewhere' WHERE partition_no=0");
-  try {
-    const moved = await get(1, first.next!);
+    const moved = await get(1000, emptyHome);
     expect(moved.status).toBe(503);
     expect(await moved.json()).toMatchObject({ code: 'partition_unavailable' });
   } finally {
-    await db.admin.query('UPDATE core.partition SET write_state=$1,moved_to=$2 WHERE partition_no=0', [
+    await db.admin.query('UPDATE core.partition SET write_state=$1,moved_to=$2 WHERE partition_no=1', [
       prior.write_state,
       prior.moved_to,
     ]);

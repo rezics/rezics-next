@@ -4,12 +4,15 @@ import { PROFILE_FORMAT, type PresentationProfile } from '@rezics/composition';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
+import { startRelays } from '../../src/events/relays.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
 
 let db: GrowthDatabase;
+let links: ReturnType<typeof startRelays>;
 let app: ReturnType<typeof createKernel>;
 let real: Awaited<ReturnType<typeof createRealAccess<{ editor: string }>>>;
 const editor = '019a1b2c-3d4e-7f00-8a00-ed170e000265';
@@ -56,6 +59,7 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
   await bootstrapRelease(db.pool, bundledRelease);
   await bootstrapProfile(db.pool, profile);
+  links = startRelays(db.pool, [linkProjection(db.pool)], { intervalMs: 50 });
   real = await createRealAccess(db.admin, { editor }, actions);
   await db.admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
     routeOf(editor),
@@ -65,6 +69,7 @@ beforeAll(async () => {
   app = createKernel({ pool: db.pool, routeKey, tokens, access: real.access, writeRate: real.writeRate });
 }, 60_000);
 afterAll(async () => {
+  await links?.stop();
   if (db) await db.close();
 });
 
@@ -117,7 +122,7 @@ test('native file identity, sourced correction, group disclosure and page action
   const hash = 'f'.repeat(512);
   const fileFacts = (algorithm: string, codec: string) => ({
     'wdt:P4092': [fact('wdt:P4092', hash, [qualifier('rezics:hashAlgorithm', algorithm)])],
-    'wdt:P3575': [fact('wdt:P3575', { amount: '+123456789', unit: 'wd:Q8799' })],
+    'wdt:P3575': [fact('wdt:P3575', { amount: '+123456789', unit: 'http://www.wikidata.org/entity/Q8799' })],
     'rezics:codec': [fact('rezics:codec', codec)],
     'rezics:fileQuality': [fact('rezics:fileQuality', '1080p')],
     'schema:inLanguage': [fact('schema:inLanguage', 'ja')],
@@ -144,12 +149,17 @@ test('native file identity, sourced correction, group disclosure and page action
     context: GLOBAL_CONTEXT,
     expected_head: null,
   });
+  const candidates = await send(
+    'GET',
+    `/v1/subjects/${first.id}/candidates?property=wdt%3AP4092&context=${GLOBAL_CONTEXT}&limit=20`,
+  );
+  expect(candidates.response.status).toBe(200);
   await write(`/v1/subjects/${first.id}:adopt`, {
     context: GLOBAL_CONTEXT,
     property: 'wdt:P4092',
     mode: 'replace',
     selection: [{ candidate, rank: 'normal' }],
-    expected_head: null,
+    expected_head: candidates.body.adoption.head,
   });
   const factual = await send('GET', `/v1/subjects/${first.id}`, undefined, false);
   expect(factual.response.status).toBe(200);
@@ -164,7 +174,7 @@ test('native file identity, sourced correction, group disclosure and page action
   const wrongUnit = await send('POST', '/v1/subjects', {
     type: 'schema:MediaObject',
     labels: { en: 'Wrong unit' },
-    statements: { 'wdt:P3575': [fact('wdt:P3575', { amount: '+4', unit: 'wd:Q11574' })] },
+    statements: { 'wdt:P3575': [fact('wdt:P3575', { amount: '+4', unit: 'http://www.wikidata.org/entity/Q11574' })] },
   });
   expect([400, 422]).toContain(wrongUnit.response.status);
   const wrongTarget = await send('POST', '/v1/subjects', {
@@ -201,7 +211,8 @@ test('native file identity, sourced correction, group disclosure and page action
   expect((await send('GET', `/v1/subjects/${group.id}`, undefined, false)).response.status).toBe(404);
   const stillReadable = await send('GET', `/v1/subjects/${first.id}`, undefined, false);
   expect(stillReadable.response.status).toBe(200);
-  expect(stillReadable.body.subject.statements['rezics:releaseGroup'][0].value.content).toBe(group.id);
+  expect(stillReadable.body.subject.statements['rezics:releaseGroup']).toBeUndefined();
+  expect(JSON.stringify(stillReadable.body)).not.toContain(group.id);
   const hiddenGroupPage = await send(
     'POST',
     '/v1/pages:read',
@@ -210,6 +221,7 @@ test('native file identity, sourced correction, group disclosure and page action
   );
   expect(hiddenGroupPage.response.status).toBe(200);
   expect(JSON.stringify(hiddenGroupPage.body)).not.toContain('Source group');
+  expect(JSON.stringify(hiddenGroupPage.body)).not.toContain(group.id);
   const secondRead = await send('GET', `/v1/subjects/${second.id}`, undefined, false);
   expect(secondRead.body.subject.id).toBe(second.id);
   expect(secondRead.body.subject.statements['wdt:P4092'][0]).toMatchObject({
