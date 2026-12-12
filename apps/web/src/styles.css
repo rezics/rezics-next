@@ -78,28 +78,14 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
   text-decoration-line: underline;
 }
 
-/* Reply starts as one line and a new thread starts near eight. Both grow, then scroll inside the viewport. */
-.thread-reply-editor .rezics-editor,
-.thread-opening-editor .rezics-editor {
-  display: flex;
-  max-height: 100dvh;
-  flex-direction: column;
-}
-
-.thread-reply-editor.thread-editor-pending [data-slot='rich-text-editor'],
-.thread-opening-editor.thread-editor-pending [data-slot='rich-text-editor'] {
+/* Only the writing surface scrolls. Keep the tools and upload recovery in normal page flow. */
+.thread-post-editor.thread-editor-pending {
   display: none;
 }
 
-/* Only the writing surface scrolls. The workbench disclosures need to extend past their trigger row. */
-.thread-reply-editor .rezics-editor > [data-editor-surface],
-.thread-opening-editor .rezics-editor > [data-editor-surface] {
-  min-height: 0;
+.thread-opening-editor > [data-editor-surface] {
+  max-height: 70dvh;
   overflow-y: auto;
-}
-
-.thread-reply-editor .tiptap {
-  min-height: calc(1lh + 1.5rem);
 }
 
 .thread-opening-editor .tiptap {

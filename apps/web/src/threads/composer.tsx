@@ -12,6 +12,7 @@ import {
 import { DocumentBody } from '@rezics/editor/reader';
 import type {
   EditorEditPositionRestorer,
+  ReplyEditorMode,
   RichTextEditorLabels,
   RichTextEditorProps,
   UploadState,
@@ -96,8 +97,7 @@ type WritingRequest<Result, Value> = {
 };
 
 // Deliberate form actions only; the rich editor owns its formatting and image controls.
-const authoringActionClassName =
-  'ui-control shrink leading-snug';
+const authoringActionClassName = 'ui-control shrink leading-snug';
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {
@@ -490,7 +490,9 @@ export function refusalText(failure: WriteFailure): string {
     case 'media-unavailable':
       return m.thread_media_unavailable();
     case 'rate-limited':
-      return m.thread_write_rate_limited({ seconds: failure.retryAfter ?? 1 });
+      return failure.retryAfter === undefined
+        ? m.thread_write_wait()
+        : m.thread_write_rate_limited({ seconds: failure.retryAfter });
     default:
       return m.thread_write_unavailable();
   }
@@ -830,6 +832,7 @@ function PostComposerContent<T, Context = undefined>({
   const [editorGeneration, setEditorGeneration] = useState(0);
   const titleHost = useRef<HTMLInputElement>(null);
   const [editorReady, setEditorReady] = useState(false);
+  const [replyMode, setReplyMode] = useState<ReplyEditorMode>('quick');
   const focusCaller = JSON.stringify([initialKey, containerId ?? null, boardId ?? null, submissionContext]);
   const focusLatest = useRef({ focusRequest, focusCaller, replyTargetId, editorReady });
   focusLatest.current = { focusRequest, focusCaller, replyTargetId, editorReady };
@@ -1428,6 +1431,7 @@ function PostComposerContent<T, Context = undefined>({
         // The next editor owns its own readiness. A focus request before it mounts
         // stays pending until the observer sees its editable DOM.
         setEditorReady(false);
+        setReplyMode('quick');
         setEditorGeneration((generation) => generation + 1);
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;
@@ -1496,18 +1500,21 @@ function PostComposerContent<T, Context = undefined>({
       : titleRequired
         ? m.thread_new_body_label()
         : m.thread_reply_label();
-  const editorSize = titleRequired ? 'thread-opening-editor' : 'thread-reply-editor';
-  const fallbackSize = titleRequired ? 'thread-opening-fallback' : 'thread-reply-fallback';
+  const isReply = !opening && !titleRequired;
+  const quickReply = isReply && replyMode !== 'full';
+  const showInspection = !isReply || (writingAdmitted && (!quickReply || bodyCanSend || pendingUploads > 0));
+  const editorSize = isReply ? 'thread-reply-editor' : 'thread-opening-editor';
+  const fallbackSize = isReply ? 'thread-reply-fallback' : 'thread-opening-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
   const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
   const send = (
     <Button
       type="submit"
       form={formId}
-      className={`${authoringActionClassName} ${opening ? 'min-w-24 flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : 'min-w-24 flex-1 sm:flex-none'}`}
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
-      {submitting && opening ? <Spinner aria-hidden="true" role="presentation" /> : null}
+      {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
       {opening?.accountDraft
         ? m.thread_new_private_save()
         : opening?.review
@@ -1520,9 +1527,7 @@ function PostComposerContent<T, Context = undefined>({
       data-slot="conversation-composer"
       className={`min-w-0 border-t border-border pt-5 sm:pt-6 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
     >
-      {!opening && !titleRequired ? (
-        <h2 className="mb-3 text-lg font-semibold">{m.conversation_write_reply()}</h2>
-      ) : null}
+      {isReply ? <h2 className="sr-only">{m.conversation_write_reply()}</h2> : null}
       {replyContext}
       {openingScope?.placeId || boardId ? (
         <SlowModeEligibility
@@ -1590,18 +1595,30 @@ function PostComposerContent<T, Context = undefined>({
             onSnapshotPending={snapshotPending}
             onSnapshotError={snapshotFailed}
             label={bodyLabel}
-            preset={titleRequired ? 'writing' : 'compact'}
-            {...(titleRequired ? {} : { placeholder: m.thread_reply_placeholder() })}
-            {...(titleRequired ? { toolbar: 'always' as const } : {})}
+            preset="writing"
+            toolbar="always"
+            {...(isReply
+              ? {
+                  placeholder: m.thread_reply_placeholder(),
+                  replyControls: {
+                    mode: replyMode,
+                    onModeChange: setReplyMode,
+                    fullEditor: m.thread_reply_full_editor(),
+                    quickReply: m.thread_reply_quick(),
+                  },
+                }
+              : {})}
             labels={labels}
             lookupMention={lookupPostMention}
             className={`thread-post-editor ${editorSize}${plainEditorVisible ? ' thread-editor-pending' : ''}`}
             actions={
               opening ? null : (
-                <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                  {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+                <>
+                  {inspection && showInspection ? (
+                    <WritingInspectionToolbar inspection={inspection} compact={isReply} />
+                  ) : null}
                   {send}
-                </div>
+                </>
               )
             }
             {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
@@ -1636,8 +1653,7 @@ function PostComposerContent<T, Context = undefined>({
           ) : (
             <>
               <p>
-                {failure.reason === 'rate-limited' &&
-                (openingScope?.placeId || boardId || failure.retryAfter === undefined)
+                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
                   ? m.thread_write_wait()
                   : lastAccountDraft.current && failure.reason === 'forbidden'
                     ? m.thread_new_private_denied()
@@ -1685,6 +1701,7 @@ function PostComposerContent<T, Context = undefined>({
           key={JSON.stringify(localWriting.draft.scope)}
           draft={localWriting.draft}
           publication={Boolean(opening)}
+          quickReply={quickReply}
           read={localWriting.read}
           live={() => ({ title, body: bodyRef.current })}
           suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
@@ -1740,20 +1757,18 @@ function PostComposerContent<T, Context = undefined>({
         />
       ) : null}
       {writing ? (
-        <details className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
-          <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
-            {m.thread_portable_heading()}
-          </NativeDisclosureSummary>
-          <div className="mt-3 min-w-0 space-y-3">
-            <PortableWritingToolbar transfer={writing} />
-            <PortableWritingControls
-              transfer={writing}
-              signal={lifetime.controller.signal}
-              disabled={submitting || pendingUploads > 0 || snapshotPhase === 'pending'}
-              phase={snapshotPhase}
-            />
-          </div>
-        </details>
+        <div
+          hidden={quickReply && snapshotPhase !== 'failed'}
+          className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]"
+        >
+          <PortableWritingToolbar transfer={writing} />
+          <PortableWritingControls
+            transfer={writing}
+            signal={lifetime.controller.signal}
+            disabled={submitting || pendingUploads > 0 || snapshotPhase === 'pending'}
+            phase={snapshotPhase}
+          />
+        </div>
       ) : null}
     </div>
   );

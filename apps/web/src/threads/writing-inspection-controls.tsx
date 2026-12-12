@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useState, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { EyeIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
@@ -39,20 +40,29 @@ export function useWritingInspection(source: InspectionSource) {
   return inspection;
 }
 
-export function WritingInspectionToolbar({ inspection }: { inspection: WritingInspection }) {
+export function WritingInspectionToolbar({
+  inspection,
+  compact = false,
+}: {
+  inspection: WritingInspection;
+  compact?: boolean;
+}) {
   const state = useSyncExternalStore(inspection.subscribe, inspection.snapshot, inspection.snapshot);
   return (
     <Button
       type="button"
-      variant="outline"
-      className={inspectionActionClass}
+      variant={compact ? 'ghost' : 'outline'}
+      size={compact ? 'icon' : 'default'}
+      title={compact ? m.thread_inspection_open() : undefined}
+      className={compact ? 'ui-touch-target text-muted-foreground' : inspectionActionClass}
       disabled={state.phase === 'retired'}
       aria-haspopup="dialog"
       aria-expanded={state.open}
       onPointerDown={inspection.rememberSelection}
       onClick={inspection.open}
     >
-      {m.thread_inspection_open()}
+      {compact ? <EyeIcon aria-hidden /> : null}
+      <span className={compact ? 'sr-only' : undefined}>{m.thread_inspection_open()}</span>
     </Button>
   );
 }

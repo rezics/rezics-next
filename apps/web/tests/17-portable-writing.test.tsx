@@ -426,6 +426,9 @@ test('real composer imports only on confirmation, keeps rich editing and exact u
       ),
     );
     await settle(() => Boolean(host.querySelector('.ProseMirror')) && Boolean(button(m.thread_portable_files())));
+    await settle(() => Boolean(host.querySelector('[data-reply-formatting]')));
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-reply-formatting]')!.click());
+    await click(m.thread_reply_full_editor());
     await click(m.thread_portable_files());
     await choose(file('![Imported description](https://foreign.invalid/private?token=credential)', 'image.md'));
     await settle(() => Boolean(button(m.thread_portable_replace())));

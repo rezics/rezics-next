@@ -19,7 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { PenLineIcon } from 'lucide-react';
+import { ChevronDownIcon, PenLineIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
@@ -1159,12 +1159,19 @@ export function ThreadReading({
           )}
           {composer.current?.viewerId ? (
             <div hidden={!currentPersonal?.viewerId} inert={!currentPersonal?.viewerId}>
-              <Collapsible data-slot="thread-actions" className="min-w-0">
+              <Collapsible data-slot="thread-actions" className="min-w-0 border-t border-border pt-3">
                 <CollapsibleTrigger
                   aria-controls={`thread-actions-${thread.id}`}
-                  render={<Button className="ui-control-sm" variant="ghost" size="sm" />}
+                  render={
+                    <Button
+                      className="ui-control-sm text-muted-foreground aria-expanded:[&_svg]:rotate-180"
+                      variant="ghost"
+                      size="sm"
+                    />
+                  }
                 >
                   {m.thread_content_more_actions()}
+                  <ChevronDownIcon aria-hidden />
                 </CollapsibleTrigger>
                 {/* Closing secondary actions must retain the actor's confirmation and uncertain command intent. */}
                 <CollapsibleContent id={`thread-actions-${thread.id}`} keepMounted className="pt-2">

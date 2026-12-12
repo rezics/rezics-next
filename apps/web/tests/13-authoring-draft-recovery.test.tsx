@@ -351,6 +351,9 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
     await render();
     await settle(() => host.textContent!.includes(m.thread_draft_save()));
     expect(window.localStorage.getItem(writingIndexKey)).toBeNull();
+    await settle(() => Boolean(host.querySelector('[data-reply-formatting]')));
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-reply-formatting]')!.click());
+    await click(m.thread_reply_full_editor());
     await click(m.thread_draft_save());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 800));

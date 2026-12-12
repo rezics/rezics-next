@@ -186,7 +186,8 @@ export const Compact: Story = {
     const canvas = within(canvasElement);
     const textbox = await canvas.findByRole('textbox', { name: 'Chapter draft' });
     await expect(canvas.queryByRole('button', { name: 'Find and replace' })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Commands' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Commands' })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Format text' })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(textbox);
     await userEvent.keyboard('{Control>}f{/Control}');
     await expect(canvas.getByRole('region', { name: 'Find and replace' })).toBeVisible();

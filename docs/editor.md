@@ -63,6 +63,12 @@ required to represent an admitted document. All commands derive availability fro
 capabilities. Fixed, floating and touch toolbars, slash insertion, block actions, command search and shortcuts use
 one command vocabulary and operate on the same editor, selection and undo history.
 
+A reply starts with a single writing field, admitted image insertion, **Aa** and the host's send action.
+**Aa** toggles the compact formatting row. **Full editor** opens the writing tools in place, and
+**Quick reply** collapses them again. These changes preserve the selection, history, pending uploads and
+keyboard shortcuts. They leave saved toolbar preferences unchanged. Writing a new article starts with
+the writing tools directly.
+
 The primary toolbar holds history, the active block style, common inline formatting, lists and insertion.
 Knowledge prioritizes task lists and Compact starts with inline formatting. The primary row stays in place
 as focus and selection change. On touch, the row docks above the keyboard and keeps its space in the layout.
@@ -94,8 +100,9 @@ empty leaf elements. Host media insertion/rendering and known component capabili
 service or wire node. Unknown implementations remain opaque and preserve their original data. Media ingestion,
 cropping services and executable user plugins do not become prerequisites for this repair.
 
-Hosts can supply insertion tools and registered renderers for the existing Blocks extension atoms. Both
-writing and compact editors expose the tools beside attachment actions. A literal shortcut such as `[[` or
+Hosts can supply insertion tools and registered renderers for the existing Blocks extension atoms.
+The full editor exposes these tools near attachment actions. Quick replies retain the same insertion
+shortcuts while the controls are collapsed. A literal shortcut such as `[[` or
 `/subject` stays in the text until a choice replaces its exact range. Account mentions keep their own trigger.
 A host can recognize a plain pasted link. Explicit plain-text mode and structured clipboard input keep their
 existing behavior. Inline components inherit the surrounding spoiler. The reader waits for disclosure before
