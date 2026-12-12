@@ -12341,6 +12341,7 @@
   "rwguilder_jump": "Zur aktuellen Definition springen",
   "rwguilder_no_match": "Keine Felder entsprechen diesem Filter.",
   "rwhistref_link": "Link zur Revision {revision}",
+  "rwidentitypattern_unavailable": "Details nicht verfügbar",
   "rwimportsteps_apply_unknown": "Prüfung erhalten. Einige Änderungen sind möglicherweise schon gespeichert. Bleibe hier und wiederhole nur den ursprünglichen Versuch.",
   "rwimportsteps_checked": "Konfliktprüfung abgeschlossen. Prüfe die verfügbaren Datensätze in Schritt 3.",
   "rwimportsteps_complete": "Auswahl verarbeitet. Prüfe die Ergebnisse in Schritt 4 vor einer weiteren Wiederherstellung.",

@@ -12341,6 +12341,7 @@
   "rwguilder_jump": "Jump to current definition",
   "rwguilder_no_match": "No fields match this filter.",
   "rwhistref_link": "Link to revision {revision}",
+  "rwidentitypattern_unavailable": "Details unavailable",
   "rwimportsteps_apply_unknown": "Review received. Some changes may already be saved. Stay here and retry only the original attempt.",
   "rwimportsteps_checked": "Conflict check complete. Review eligible records in step 3.",
   "rwimportsteps_complete": "Selection processed. Check the results in step 4 before starting another recovery.",
