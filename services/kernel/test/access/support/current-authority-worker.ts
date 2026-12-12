@@ -83,6 +83,8 @@ export async function currentAuthorityOperands(pool: Pool, access: Access, beare
     resource,
     roles: [...(roles?.roles ?? [])],
     boardRead: catalogue?.actionByName['board:read'] ?? null,
+    realmRead: catalogue?.actionByName['realm:read'] ?? null,
+    realmManage: catalogue?.actionByName['realm:manage'] ?? null,
     grants: grants.rows,
     direct: direct.rows,
     denials: denials.rows,
@@ -90,39 +92,59 @@ export async function currentAuthorityOperands(pool: Pool, access: Access, beare
   };
 }
 
-/** The same fault boundary as the original permission driver: below Access at
- * the actual pg connection, including the child's independent Pool.
- */
-function instrument(client: PoolClient, failures: Map<Evidence, 'missing' | 'unavailable'>) {
-  const tables: Partial<Record<Evidence, RegExp>> = {
-    accounts: /\baccess\.account\b/,
-    resources: /\bcontent\.board\b/,
-    grants: /\baccess\.resource_(?:role_)?grant\b|\baccess\.resource_denial\b/,
-    delegatedRequests: /\baccess\.(?:principal_)?assignment\b/,
-    memberships: /\baccess\.(?:organization_member|membership_inverse)\b/,
-  };
-  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
-  client.query = ((...args: unknown[]) => {
-    const first = args[0];
-    const sql = typeof first === 'string' ? first : ((first as { text?: string })?.text ?? '');
-    for (const [source, failure] of failures) {
-      if (!tables[source]?.test(sql)) continue;
-      const error =
-        failure === 'unavailable'
-          ? Object.assign(new Error(`${source} evidence unavailable`), { code: '08006' })
-          : null;
-      const result = { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
-      const callback = args.find((arg) => typeof arg === 'function') as
-        | ((error: Error | null, result?: unknown) => void)
-        | undefined;
-      if (callback) {
-        queueMicrotask(() => callback(error, error ? undefined : result));
-        return;
+/** Where each evidence source is read: the kernel's tables, or Auth's. */
+const evidenceTables: Record<Evidence, { database: 'kernel' | 'auth'; tables: RegExp }> = {
+  accounts: { database: 'kernel', tables: /\baccess\.account\b/ },
+  resources: { database: 'kernel', tables: /\bcommunity\.realm\b/ },
+  clients: { database: 'auth', tables: /\bauth_client\b/ },
+  grants: { database: 'kernel', tables: /\baccess\.resource_(?:role_)?grant\b|\baccess\.resource_denial\b/ },
+  consents: { database: 'auth', tables: /\bauth_consent\b/ },
+  delegatedRequests: { database: 'kernel', tables: /\baccess\.(?:principal_)?assignment\b/ },
+  memberships: { database: 'kernel', tables: /\baccess\.(?:organization_member|membership_inverse)\b/ },
+};
+
+/** Inject below Access on each process's own pg connections. Fixture setup keeps a separate Pool. */
+export function instrumentAuthorityEvidence(
+  database: 'kernel' | 'auth',
+  failures: ReadonlyMap<Evidence, 'missing' | 'unavailable'>,
+) {
+  return (client: PoolClient) => {
+    const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+    client.query = ((...args: unknown[]) => {
+      const first = args[0];
+      const text =
+        typeof first === 'string'
+          ? first
+          : typeof first === 'object' && first !== null && 'text' in first && typeof first.text === 'string'
+            ? first.text
+            : '';
+      for (const [source, failure] of failures) {
+        const evidence = evidenceTables[source];
+        if (
+          evidence.database !== database ||
+          !evidence.tables.test(text) ||
+          /^\s*(?:BEGIN|COMMIT|ROLLBACK|SET)\b/i.test(text)
+        )
+          continue;
+        // An unreachable store, as the database driver reports it: connection failure.
+        const error =
+          failure === 'unavailable'
+            ? Object.assign(new Error(`${source} evidence unavailable`), { code: '08006' })
+            : null;
+        const result = { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
+        // pg answers either a callback or a promise, whichever the caller used.
+        const callback = args.find((argument) => typeof argument === 'function') as
+          | ((error: Error | null, result?: unknown) => void)
+          | undefined;
+        if (callback) {
+          queueMicrotask(() => (error ? callback(error) : callback(null, result)));
+          return undefined;
+        }
+        return error ? Promise.reject(error) : Promise.resolve(result);
       }
-      return error ? Promise.reject(error) : Promise.resolve(result);
-    }
-    return query(...args);
-  }) as PoolClient['query'];
+      return query(...args);
+    }) as PoolClient['query'];
+  };
 }
 
 export async function startCurrentAuthorityWorker(config: AuthorityWorkerConfig) {
@@ -220,7 +242,7 @@ async function runWorker() {
       }) as typeof fetch;
       const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
       pool.on('error', () => {});
-      pool.on('connect', (connection) => instrument(connection, failures));
+      pool.on('connect', instrumentAuthorityEvidence('kernel', failures));
       const client = await createWorkClient(config.databaseUrl, pool);
       try {
         const clock = () => new Date(runtime?.instant ?? config.instant ?? Date.now());
