@@ -211,8 +211,24 @@ export const SameValueDifferentEvidence: Story = {
     });
     await expect(confirmation).toHaveFocus();
     await expect(confirmation).toHaveTextContent(m.rwreviewevidence_target({ number: '1' }));
+    const decision = within(confirmation);
+    await expect(decision.getByText(candidateFieldLabel('schema:alternateName'))).toBeVisible();
+    await expect(decision.getByText(m.context_global())).toBeVisible();
+    await expect(decision.getByText(m.rwreviewoutcome_accept())).toBeVisible();
+    await expect(decision.getByText('The Night Train')).toBeVisible();
+    await expect(decision.getByText(m.rwreviewevidence_proposed_rank())).toBeVisible();
+    await expect(decision.getByText(m.candidate_rank_normal())).toBeVisible();
+    await expect(decision.getByText('Cover title')).toBeVisible();
+    await expect(decision.getByText('Reprint, dust jacket')).toBeVisible();
+    await expect(decision.getByText('https://example.org/title/888')).toBeVisible();
+    await expect(confirmation).not.toHaveTextContent('Series title');
+    await expect(confirmation).not.toHaveTextContent('Publisher catalogue, page 17');
+    await expect(confirmation).not.toHaveTextContent('First printing, title page');
     await expect(panel('current').getByText('Original title')).toBeVisible();
     await expect(canvasElement.querySelector('[data-candidate-panel="alternative"]')).toBeNull();
+    await userEvent.tab();
+    await expect(decision.getByRole('button', { name: m.candidate_accept() })).toHaveFocus();
+    await expect(selection()).toEqual(originalSelection);
     await expect(calls).toHaveLength(before);
     await userEvent.click(within(confirmation).getByRole('button', { name: m.candidate_accept() }));
     await canvas.findByText(m.candidate_accepted());
@@ -421,9 +437,12 @@ export const ContextReplaceAndReload: Story = {
     await userEvent.click(canvas.getAllByRole('checkbox').at(-1)!);
     await userEvent.click(canvas.getByRole('button', { name: m.context_adopt() }));
     const title = m.candidate_confirm_title({ action: m.context_adopt() });
-    await userEvent.click(
-      within(canvas.getByRole('region', { name: title })).getByRole('button', { name: m.context_adopt() }),
-    );
+    const confirmation = canvas.getByRole('region', { name: title });
+    await expect(confirmation).toHaveTextContent(m.context_confirm_replace());
+    await expect(confirmation).toHaveTextContent(m.rwreviewevidence_selection_rank());
+    await expect(confirmation).toHaveTextContent(m.rwreviewoutcome_readback());
+    await expect(confirmation).not.toHaveTextContent(m.context_global());
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.context_adopt() }));
     await canvas.findByText(m.context_saved());
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findByText(m.context_replaced());
