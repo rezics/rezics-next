@@ -96,7 +96,11 @@ function CorrectionFamily({
           );
   return (
     <div dir={rtl ? 'rtl' : undefined}>
-      <PageStory visitor={signedOut ? 'Signed Out' : 'Signed In'} path={path} />
+      <PageStory
+        visitor={signedOut ? 'Signed Out' : 'Signed In'}
+        credentialMode={signedOut ? 'anonymous' : 'session'}
+        path={path}
+      />
     </div>
   );
 }
@@ -148,16 +152,19 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(within(membership).getByText(m.subject_value_unknown({}, options()))).toBeVisible();
   await expect(within(membership).getByText(m.subject_value_none({}, options()))).toBeVisible();
   const genre = canvas.getByRole('heading', { level: 3, name: name('schema:genre') }).closest('section')!;
-  await expect(within(genre).getByText(m.facts_no_value({}, options()))).toBeVisible();
-  await expect(
-    canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 0, limit: 12 }, options()) }),
-  ).toBeVisible();
-  await expect(canvas.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
-  await expect(canvas.getByRole('button', { name: m.correction_reload({}, options()) })).toBeEnabled();
+  await expect(genre).toHaveAttribute('data-classification-property', 'schema:genre');
+  await expect(within(genre).getByText(m.classification_absence({}, options()))).toBeVisible();
+  await expect(within(genre).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
+  const language = canvas.getByRole('region', { name: name('schema:inLanguage') });
+  await expect(within(language).getByText(m.facts_no_value({}, options()))).toBeVisible();
   const count = canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 0, limit: 12 }, options()) });
+  await expect(count).toBeVisible();
+  const batch = within(count.parentElement!);
+  await expect(batch.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
+  await expect(batch.getByRole('button', { name: m.correction_reload({}, options()) })).toBeEnabled();
   for (const control of count.parentElement!.querySelectorAll('button')) {
     await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-      window.matchMedia('(min-width: 768px) and (pointer: fine)').matches ? 32 : 44,
+      canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 768px) and (pointer: fine)').matches ? 32 : 44,
     );
     await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
   }

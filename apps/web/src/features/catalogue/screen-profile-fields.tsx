@@ -474,7 +474,10 @@ export function ScreenInitialFields({
   }));
   const editable = () => (canEdit ? canEdit() : !disabled);
   return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-5">
+    <fieldset
+      disabled={disabled}
+      className="min-w-0 space-y-5 md:pointer-fine:[&_[data-slot=button]]:min-h-8 max-md:[&_:is([data-slot=button],[data-slot=select-trigger],[data-slot=input])]:min-h-11"
+    >
       <legend className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]">
         {m.screen_initial_facts({}, o)}
       </legend>

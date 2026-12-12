@@ -372,7 +372,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             actions={
               <Button
                 type="button"
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+                className="h-auto min-h-11 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
                 variant="outline"
                 disabled={busy}
                 onClick={(event) => {

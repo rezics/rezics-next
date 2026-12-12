@@ -1,7 +1,8 @@
 import { pickText } from '@rezics/composition';
-import { chooseSelectOptionByName, chooseSelectValue } from '../../select-option';
+import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../select-option';
 import { anime } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
+import { unitSymbols } from '../../../subject/quantity-presentation';
 import { subjectHref } from '../../../subject/subject-href';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -91,6 +92,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const field = (id: string) => screenName(definitions.release as Release, id, getLocale()).text;
+async function chooseField(trigger: HTMLElement, id: string) {
+  const type = (definitions.release as Release).types[id];
+  const label = type ? pickText(type.labels, getLocale()).text : (unitSymbols[id] ?? field(id));
+  await chooseSelectOptionByName(trigger, label);
+  await expect(trigger).toHaveTextContent(label);
+  await expectSelectValue(trigger, id);
+}
+
 async function assertOwnedTarget(control: HTMLElement, region: HTMLElement, document: Document) {
   const rect = control.getBoundingClientRect();
   const bounds = region.getBoundingClientRect();
@@ -107,15 +116,17 @@ async function assertOwnedTarget(control: HTMLElement, region: HTMLElement, docu
 }
 async function fill(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Episode');
+  await chooseField(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Episode');
   await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'The observatory');
+  const fieldPicker = canvas.getByRole('combobox', { name: m.character_add_fact() });
+  const add = within(fieldPicker.closest('fieldset')!).getByRole('button', { name: m.correction_add() });
   for (const property of ['schema:duration', 'schema:episodeNumber', 'schema:isPartOf']) {
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.character_add_fact() }), property);
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
-    const section = within(canvas.getByRole('heading', { name: field(property) }).closest('section')!);
+    await chooseField(fieldPicker, property);
+    await userEvent.click(add);
+    const section = within(canvas.getByRole('heading', { level: 3, name: field(property) }).closest('section')!);
     if (property === 'schema:duration') {
       await userEvent.type(section.getByRole('textbox', { name: m.correction_amount() }), '+1440');
-      await chooseSelectValue(
+      await chooseField(
         section.getByRole('combobox', { name: m.correction_unit() }),
         'http://www.wikidata.org/entity/Q11574',
       );
@@ -131,7 +142,7 @@ async function fill(canvasElement: HTMLElement) {
   return canvas;
 }
 export const Route: Story = {
-  render: () => <PageStory visitor="Signed In" path="/catalogue/screen" />,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/catalogue/screen" />,
   parameters: {
     docs: {
       description: {
@@ -145,44 +156,66 @@ export const Route: Story = {
     const document = canvasElement.ownerDocument;
     await expect(await canvas.findByRole('heading', { level: 1, name: m.screen_title() })).toBeVisible();
     await expect(canvasElement.querySelectorAll('main#main-content')).toHaveLength(1);
-    await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Episode');
+    await chooseField(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Episode');
     const addField = canvas.getByRole('combobox', { name: m.character_add_fact() });
     const fields = addField.closest('fieldset')!;
-    const add = canvas.getByRole('button', { name: m.correction_add() });
+    const add = within(fields).getByRole('button', { name: m.correction_add() });
     await assertOwnedTarget(addField, fields, document);
     await assertOwnedTarget(add, fields, document);
-    await chooseSelectValue(addField, 'schema:director');
+    await chooseField(addField, 'schema:director');
     addField.focus();
     await userEvent.tab();
     await expect(add).toHaveFocus();
     await userEvent.keyboard('{Enter}');
 
-    const directorHeading = await canvas.findByRole('heading', { name: field('schema:director') });
+    const directorHeading = await canvas.findByRole('heading', { level: 3, name: field('schema:director') });
     const director = within(directorHeading.closest('section')!);
     const qualifier = director.getByRole('combobox', { name: m.correction_add_qualifier() });
     await assertOwnedTarget(qualifier, directorHeading.closest('section')!, document);
-    await chooseSelectValue(qualifier, 'schema:position');
-    const citation = director.getByRole('textbox', { name: m.relation_citation() });
-    await assertOwnedTarget(citation, directorHeading.closest('section')!, document);
-    await userEvent.type(citation, 'https://example.org/credits/observatory-director');
-    await expect(citation).toHaveValue('https://example.org/credits/observatory-director');
-
-    const remove = director.getAllByRole('button', { name: m.relation_remove() });
-    await expect(remove).toHaveLength(2);
-    for (const action of remove) await assertOwnedTarget(action, directorHeading.closest('section')!, document);
-    remove[0]!.focus();
+    await chooseField(qualifier, 'schema:position');
+    const addQualifier = within(qualifier.closest<HTMLElement>('[data-add-part]')!).getByRole('button', {
+      name: m.correction_add(),
+    });
+    await assertOwnedTarget(addQualifier, directorHeading.closest('section')!, document);
+    qualifier.focus();
+    await userEvent.tab();
+    await expect(addQualifier).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(director.getAllByRole('button', { name: m.relation_remove() })).toHaveLength(1);
+    const removeQualifier = director.getByRole('button', { name: m.correction_remove_qualifier() });
     const removeFact = director.getByRole('button', { name: m.relation_remove() });
+    const citation = director.getByRole('textbox', { name: m.correction_url() });
+    for (const action of [removeQualifier, removeFact, citation])
+      await assertOwnedTarget(action, directorHeading.closest('section')!, document);
+    const url = 'https://example.org/credits/observatory-director';
+    await userEvent.type(citation, url);
+    await expect(citation).toHaveValue(url);
+
+    removeQualifier.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(removeQualifier).not.toBeInTheDocument();
+    await expect(citation).toHaveValue(url);
+    await expect(removeFact).toBeVisible();
     removeFact.focus();
+    await userEvent.keyboard('{Enter}');
+    const confirmation = within(
+      director.getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_remove() }) }),
+    );
+    await expect(confirmation.getByRole('button', { name: m.candidate_cancel() })).toHaveFocus();
+    await expect(citation).toHaveValue(url);
+    const confirm = confirmation.getByRole('button', { name: m.relation_remove() });
+    await assertOwnedTarget(confirm, directorHeading.closest('section')!, document);
+    await userEvent.tab();
+    await expect(confirm).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(directorHeading).not.toBeInTheDocument();
 
-    await chooseSelectValue(addField, 'schema:duration');
+    await chooseField(addField, 'schema:duration');
     await userEvent.click(add);
-    const duration = within(canvas.getByRole('heading', { name: field('schema:duration') }).closest('section')!);
+    const duration = within(
+      canvas.getByRole('heading', { level: 3, name: field('schema:duration') }).closest('section')!,
+    );
     await userEvent.type(duration.getByRole('textbox', { name: m.correction_amount() }), '+1440');
-    await chooseSelectValue(
+    await chooseField(
       duration.getByRole('combobox', { name: m.correction_unit() }),
       'http://www.wikidata.org/entity/Q11574',
     );
