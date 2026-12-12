@@ -175,7 +175,8 @@ and `UnavailableRead`. The stories use the same disclosure, contributor form and
 phone widths. The [Imports acceptance inventory](../goals/imports.capabilities.md#on-demand-contribution-acceptance)
 links the installed Web and native checks.
 
-Every route has page stories on recorded or fake API responses for every state a user can meet: populated, empty, long content, preparing or unavailable, error; for each viewer that applies: anonymous, member, owner or curator, suspended; on desktop and phone. Complex surfaces cover every control state. Every interface brief lists the stories it adds. Primitive component stories (shadcn wrappers) are not required.
+Follow the [catalogue](storybook.md#catalogue-and-ownership) for representative route and viewer states.
+Record distinct outcomes at their owning page or region. List new stories in the interface brief.
 
 A state that changes only one region of a page belongs in a shell-free pattern story, using the same recorded or fake data
 as the page. A coverage-map cell may name a pattern story export when that export demonstrates the cell's outcome.

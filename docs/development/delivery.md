@@ -66,7 +66,8 @@ merge stops only dependent ref publication. Product, urgent, stabilize, specific
 can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
 [checkout discipline](#checkout-and-landing-discipline).
 
-Preserve existing tests, product contracts, authorization, money invariants and production input validation.
+Preserve [meaningful coverage](verification.md#test-value), product contracts, authorization, money invariants
+and production input validation.
 Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
 the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
 [Public exposure](../scope.md) follows its own scope rules.
