@@ -17,8 +17,9 @@ type Context = {
   current: () => boolean;
   denied: () => void;
 };
+export type ChapterReturn = { cursor: string | null; documentId: string; revisionId: string };
 type Listing = Context & { catalogueId: string } & (
-    | { kind: 'chapters'; open: (documentId: string) => void }
+    | { kind: 'chapters'; returnTo?: ChapterReturn | undefined; open: (row: ChapterReturn) => void }
     | {
         kind: 'history';
         documentId: string;
@@ -84,9 +85,19 @@ export function ManuscriptList(props: Listing) {
   const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage>();
   const [exact, setExact] = useState<ManuscriptView>();
-  const [request, setRequest] = useState<{ cursor: string | null; target?: HostedDocumentTarget }>({ cursor: null });
+  const [request, setRequest] = useState<{
+    cursor: string | null;
+    target?: HostedDocumentTarget;
+    focusChapter?: string;
+  }>(() =>
+    props.kind === 'chapters' && props.returnTo
+      ? { cursor: props.returnTo.cursor, focusChapter: props.returnTo.documentId }
+      : { cursor: null },
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<StudioFailure>();
+  const chapterButton = useRef<HTMLButtonElement>(null);
+  const chapterNotice = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useLoadingFeedback(loading, page ? 'activity' : 'cover');
@@ -99,7 +110,7 @@ export function ManuscriptList(props: Listing) {
       if (!active()) return;
       if (failure.kind === 'denied' || failure.kind === 'withdrawn') return denied();
       setError(failure);
-      if (failure.kind === 'unavailable') setPage(undefined);
+      if (!documentId || failure.kind === 'unavailable') setPage(undefined);
     };
     const address = { catalogueId, expectedViewer: viewer, locale };
     const { cursor, target } = request;
@@ -142,9 +153,17 @@ export function ManuscriptList(props: Listing) {
     if (exact) preview.current?.focus();
   }, [exact]);
 
+  const expired = props.kind === 'chapters' && request.cursor !== null && error?.kind === 'stale';
+  const missing = page && request.focusChapter && !page.items.some((item) => item.documentId === request.focusChapter);
+  useEffect(() => {
+    if (loading || (!request.focusChapter && !expired) || !current()) return;
+    (chapterButton.current ?? chapterNotice.current)?.focus();
+  }, [loading, request, expired, current]);
+
   function load(next: typeof request) {
     if (!current() || loading) return;
     setLoading(true);
+    if (props.kind === 'chapters') setPage(undefined);
     setError(undefined);
     setExact(undefined);
     setRequest(next);
@@ -180,11 +199,22 @@ export function ManuscriptList(props: Listing) {
         </div>
       ) : null}
       {error ? (
-        <div role="alert" className="studio-stack">
-          <p>{error.message || m.studio_workspace_failure_unavailable({}, options)}</p>
-          <Button type="button" variant="outline" onClick={() => load({ ...request })}>
-            {m.studio_workspace_retry({}, options)}
-          </Button>
+        <div
+          role="alert"
+          className="studio-stack"
+          ref={props.kind === 'chapters' ? chapterNotice : undefined}
+          tabIndex={props.kind === 'chapters' ? -1 : undefined}
+        >
+          <p>
+            {expired
+              ? m.arc_entry_chapters_expired({}, options)
+              : error.message || m.studio_workspace_failure_unavailable({}, options)}
+          </p>
+          {!expired ? (
+            <Button type="button" variant="outline" onClick={() => load({ ...request })}>
+              {m.studio_workspace_retry({}, options)}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {exact ? (
@@ -225,7 +255,11 @@ export function ManuscriptList(props: Listing) {
           </Button>
         </div>
       ) : null}
-      {page && !page.items.length ? (
+      {missing ? (
+        <div role="status" tabIndex={-1} ref={chapterNotice}>
+          {m.arc_entry_chapters_missing({}, options)}
+        </div>
+      ) : page && !page.items.length ? (
         <p>{documentId ? m.studio_book_history_page_empty({}, options) : m.studio_workspace_empty_page({}, options)}</p>
       ) : null}
       {page ? (
@@ -243,8 +277,11 @@ export function ManuscriptList(props: Listing) {
                 type="button"
                 variant="outline"
                 disabled={loading}
+                ref={item.documentId === request.focusChapter ? chapterButton : undefined}
                 onClick={(event) =>
-                  props.kind === 'chapters' ? props.open(item.documentId) : inspect(item, event.currentTarget)
+                  props.kind === 'chapters'
+                    ? props.open({ cursor: request.cursor, documentId: item.documentId, revisionId: item.revisionId })
+                    : inspect(item, event.currentTarget)
                 }
               >
                 {props.kind === 'chapters'
@@ -257,8 +294,16 @@ export function ManuscriptList(props: Listing) {
       ) : null}
       <div className="studio-action-row">
         {request.cursor || (error && request.target) ? (
-          <Button type="button" variant="outline" disabled={loading} onClick={() => load({ cursor: null })}>
-            {documentId ? m.studio_book_history_newest({}, options) : copy.chapters}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => {
+              const focusChapter = request.focusChapter;
+              load(focusChapter && (error || missing) ? { cursor: null, focusChapter } : { cursor: null });
+            }}
+          >
+            {documentId ? m.studio_book_history_newest({}, options) : m.arc_entry_books_restart({}, options)}
           </Button>
         ) : null}
         {page?.nextCursor ? (

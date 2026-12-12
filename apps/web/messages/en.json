@@ -303,6 +303,8 @@
   "arc_entry_books_page_stale": "This page of your book list is no longer available. Start again from the first page.",
   "arc_entry_books_restart": "Reload the first page",
   "arc_entry_books_scope_changed": "The set of books you can access has changed. Reopen your books to continue.",
+  "arc_entry_chapters_expired": "This page of chapter drafts has expired. Reload the first page to continue.",
+  "arc_entry_chapters_missing": "The chapter you opened isn’t on this page.",
   "arc_erase_accepted": "Your request was accepted. Access has ended. Cleanup continues in the background.",
   "arc_erase_acknowledge": "I understand that this cannot be undone.",
   "arc_erase_book_confirm": "Permanently erase this book",
