@@ -1189,9 +1189,11 @@ credentials, chapter bodies, outline hydration or per-entry requests. The destin
 reader admission again. Private/protected catalogues, denied/unavailable public reads, draft-only Books and empty
 withdrawal manifests have no action.
 
-When the workbench also has the matching complete release manifest, it offers a named chapter in a new tab.
-It prefers an exact saved document match and otherwise names the first released chapter. The link pins the release,
-occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
+With a matching complete release manifest, the workbench can offer a named chapter in a new tab.
+The selection must identify a single placement. A missing or repeated match leaves only the Book link.
+After a single chapter release, the receipt and reviewed placement can identify that chapter even beyond the
+first page. A correction keeps the public title and uses the selected draft revision and language.
+The link pins the release, occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
 `bodyDocument` for a manuscript in the Book identified by the route. Studio withholds chapter links for an empty,
 replaced or mismatched manifest, including any manuscript from another Book or the opening itself.
 Bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.

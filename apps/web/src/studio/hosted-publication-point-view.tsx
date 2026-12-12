@@ -454,7 +454,7 @@ export function HostedPublicationPointView({
               </Button>
             ) : null}
           </div>
-          <HostedReleaseReaderLink binding={visit.readerLink} locale={locale} />
+          <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
         </section>
       </div>
     </div>
