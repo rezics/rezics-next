@@ -12213,6 +12213,8 @@
   "rwcontextselect_review_help": "このコンテキストで同じ対象を開きます。値を承認する権限と選択する権限は個別に確認されます。",
   "rwcontextselect_status": "コンテキストの状態",
   "rwcopyreceipt_loan_id": "貸し借り ID",
+  "rwcountfix_id": "ハイフンを含む36文字のUUIDをすべて入力してください。",
+  "rwcountfix_type": "管理しているリソースの種類を選択してください。",
   "rwcreatorreply_changed": "アカウントが切り替わりました。最初のページからこのアカウントの投稿を確認してください。",
   "rwcreatorreply_denied": "このアカウントでは返信の状況を確認できません。",
   "rwcreatorreply_discussions": "ディスカッション",

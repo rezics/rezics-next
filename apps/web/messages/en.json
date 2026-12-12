@@ -12213,6 +12213,8 @@
   "rwcontextselect_review_help": "Open the same subject in this Context. Permissions to accept or select values are checked separately.",
   "rwcontextselect_status": "Context status",
   "rwcopyreceipt_loan_id": "Loan ID",
+  "rwcountfix_id": "Enter the complete 36-character UUID, including hyphens.",
+  "rwcountfix_type": "Select the type of resource you manage.",
   "rwcreatorreply_changed": "Your account changed. Open the first page to see this account’s writing.",
   "rwcreatorreply_denied": "This account can’t view reply activity here.",
   "rwcreatorreply_discussions": "Discussions",

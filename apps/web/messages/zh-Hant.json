@@ -12213,6 +12213,8 @@
   "rwcontextselect_review_help": "在此語境中開啟同一主題。系統會分別確認接受與選用值的權限。",
   "rwcontextselect_status": "語境狀態",
   "rwcopyreceipt_loan_id": "借閱 ID",
+  "rwcountfix_id": "請輸入完整的 36 位 UUID，包含連字號。",
+  "rwcountfix_type": "請選擇你管理的資源類型。
   "rwcreatorreply_changed": "已切換帳號。請從第一頁查看這個帳號發表的內容。",
   "rwcreatorreply_denied": "這個帳號目前無法在此查看回覆情況。",
   "rwcreatorreply_discussions": "討論",

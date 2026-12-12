@@ -12213,6 +12213,8 @@
   "rwcontextselect_review_help": "Ouvrez la même fiche dans ce contexte. Les droits d’accepter et de sélectionner des valeurs sont vérifiés séparément.",
   "rwcontextselect_status": "Statut du contexte",
   "rwcopyreceipt_loan_id": "ID du prêt",
+  "rwcountfix_id": "Saisissez les 36 caractères de l’UUID, traits d’union compris.",
+  "rwcountfix_type": "Sélectionnez le type de ressource que vous gérez.",
   "rwcreatorreply_changed": "Vous avez changé de compte. Ouvrez la première page pour consulter les publications de ce compte.",
   "rwcreatorreply_denied": "Ce compte ne peut pas consulter les réponses ici.",
   "rwcreatorreply_discussions": "Discussions",
