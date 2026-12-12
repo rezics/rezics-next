@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -36,6 +37,11 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -146,15 +152,15 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
   }
   try {
     await show({ state: 'anonymous', context: body.subject.context, actions: { statementPropose: 'denied' } });
-    const select = () => host.querySelector('select') as HTMLSelectElement;
-    expect(select().value).toBe(specifications[0][0]);
+    const select = () => host.querySelector('[id$="-synopsis-choice"]');
+    expect(selectValue(select())).toBe(specifications[0][0]);
     expect(host.textContent).toContain('English first synopsis.');
     expect(host.textContent).toContain('https://evidence.test/first');
     expect(host.textContent).not.toContain('https://evidence.test/second');
     expect(host.querySelector('a[href^="/auth/sign-in"]')?.textContent).toBe(m.account_sign_in({}, { locale: 'en' }));
 
-    await act(async () => user.selectOptions(select(), specifications[1][0]));
-    expect(select().value).toBe(specifications[1][0]);
+    await chooseSelect(select(), 1);
+    expect(selectValue(select())).toBe(specifications[1][0]);
     expect(host.textContent).toContain('Second candidate paragraph.');
     expect(host.textContent).toContain('https://evidence.test/second');
     expect(host.textContent).not.toContain('https://evidence.test/first');
@@ -162,8 +168,8 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     await act(async () => user.click(disclosure.querySelector('summary')!));
     expect(disclosure.open).toBe(true);
 
-    await act(async () => user.selectOptions(select(), specifications[2][0]));
-    expect(select().value).toBe(specifications[2][0]);
+    await chooseSelect(select(), 2);
+    expect(selectValue(select())).toBe(specifications[2][0]);
     expect(host.querySelector('[data-slot="document-body"]')?.parentElement?.getAttribute('lang')).toBe('ja');
     expect((host.querySelector('details') as HTMLDetailsElement).open).toBe(false);
     expect(host.textContent).toContain('日本語のあらすじ。');
@@ -177,11 +183,13 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
       language: returnLanguage,
       locale: 'en',
       context: body.subject.context,
+      source: String(body.subject.revision),
+      subjectRelease: body.subject.release,
       expanded: true,
       focus: 'reading',
     })!;
     await act(async () => window.dispatchEvent(new window.Event('hashchange')));
-    expect(select().value).toBe(returnId);
+    expect(selectValue(select())).toBe(returnId);
     expect((host.querySelector('details') as HTMLDetailsElement).open).toBe(true);
     expect(window.document.activeElement?.id).toBe('subject-summary-reading');
 

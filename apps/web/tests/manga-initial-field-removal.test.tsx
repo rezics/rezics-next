@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -54,6 +55,7 @@ test('Manga draft removal preserves complete rows on Cancel, removes only stable
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRoot(host);
   const fixture = mangaFixture();
   const read = { ok: true as const, release: fixture.release, public: null };
@@ -66,33 +68,35 @@ test('Manga draft removal preserves complete rows on Cancel, removes only stable
     changes = 0;
   const paint = () =>
     root.render(
-      <form>
-        <input aria-label="Name" defaultValue="Shared terms" />
-        <div>
-          {rows.map((row) => (
-            <MangaInitialField
-              key={row.id}
-              row={row}
-              read={read}
-              type="schema:ComicSeries"
-              locale="en"
-              search={async () => []}
-              disabled={disabled}
-              feedback={{ id: `manga-row-${row.id}`, errors: [] }}
-              onChange={(next) => {
-                changes++;
-                rows = rows.map((item) => (item.id === row.id ? next : item));
-                paint();
-              }}
-              onRemove={() => {
-                rows = rows.filter((item) => item.id !== row.id);
-                paint();
-              }}
-            />
-          ))}
-          <button type="button">Add field</button>
-        </div>
-      </form>,
+      <QueryClientProvider client={client}>
+        <form>
+          <input aria-label="Name" defaultValue="Shared terms" />
+          <div>
+            {rows.map((row) => (
+              <MangaInitialField
+                key={row.id}
+                row={row}
+                read={read}
+                type="schema:ComicSeries"
+                locale="en"
+                search={async () => []}
+                disabled={disabled}
+                feedback={{ id: `manga-row-${row.id}`, errors: [] }}
+                onChange={(next) => {
+                  changes++;
+                  rows = rows.map((item) => (item.id === row.id ? next : item));
+                  paint();
+                }}
+                onRemove={() => {
+                  rows = rows.filter((item) => item.id !== row.id);
+                  paint();
+                }}
+              />
+            ))}
+            <button type="button">Add field</button>
+          </div>
+        </form>
+      </QueryClientProvider>,
     );
   const render = () => act(async () => paint());
   const region = (id: string) => host.querySelector<HTMLElement>(`#manga-row-${id}`)!;
@@ -212,6 +216,7 @@ test('Manga draft removal preserves complete rows on Cancel, removes only stable
     expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: 'Add field' }));
   } finally {
     await act(async () => root.unmount());
+    client.clear();
     window.happyDOM.abort();
     for (const [key, descriptor] of previous)
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

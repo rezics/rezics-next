@@ -395,8 +395,7 @@ export function ScreenInitialFields({
       state.disabled ||
       !state.fields.includes(propertyId) ||
       !state.release.properties[propertyId] ||
-      !intent.trigger.isConnected ||
-      intent.trigger.disabled
+      !intent.trigger.isConnected
     ) {
       pendingFocus.current = undefined;
       return;
@@ -411,7 +410,11 @@ export function ScreenInitialFields({
     const target = section?.querySelector<HTMLElement>(
       'input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
     );
-    if (!target || document.activeElement !== intent.trigger) {
+    // Adding clears the chosen property and disables Add before this layout effect.
+    const stillFocused =
+      document.activeElement === intent.trigger ||
+      (intent.trigger.disabled && document.activeElement === document.body);
+    if (!target || !stillFocused) {
       pendingFocus.current = undefined;
       return;
     }

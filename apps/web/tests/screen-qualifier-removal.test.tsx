@@ -1,3 +1,5 @@
+import './support/ensure-document';
+import { QueryClient } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -45,8 +47,11 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
-  const { ScreenInitialFields, screenCreationControl } =
+  const { PageVisitQueryProvider } = await import('./helpers/page-visit');
+  const { catalogueEditor } = await import('../src/features/catalogue/editor-lifetime');
+  const { ScreenInitialFields: ScreenFields, screenCreationControl } =
     await import('../src/features/catalogue/screen-profile-fields');
+  const ScreenInitialFields = catalogueEditor(ScreenFields);
   const { m } = await import('../src/paraglide/messages.js');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
@@ -54,6 +59,7 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRoot(host),
     release = definitions.release as Release;
   const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value' as const, content } });
@@ -80,25 +86,31 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
   let rows = [initial, sibling],
     disabled = false,
     changes = 0;
+  const searched = Promise.withResolvers<void>();
   const paint = () =>
     root.render(
-      <ScreenInitialFields
-        type="schema:Movie"
-        rows={rows}
-        release={release}
-        locale="en"
-        search={async () => [target]}
-        disabled={disabled}
-        change={(next) => {
-          rows = next;
-          changes++;
-          paint();
-        }}
-      />,
+      <PageVisitQueryProvider client={client}>
+        <ScreenInitialFields
+          type="schema:Movie"
+          rows={rows}
+          release={release}
+          locale="en"
+          search={async (text) => {
+            if (text === 'role') searched.resolve();
+            return [target];
+          }}
+          disabled={disabled}
+          change={(next) => {
+            rows = next;
+            changes++;
+            paint();
+          }}
+        />
+      </PageVisitQueryProvider>,
     );
   const render = () => act(async () => paint());
-  const qualifiers = () => [...host.querySelectorAll<HTMLElement>('[data-screen-qualifier]')];
-  const remove = (scope: HTMLElement) => within(scope).getByRole('button', { name: m.relation_remove() });
+  const qualifiers = () => [...host.querySelectorAll<HTMLElement>('[id$="-qualifiers"] [data-statement-addition]')];
+  const remove = (scope: HTMLElement) => within(scope).getByRole('button', { name: m.correction_remove_qualifier() });
   const click = (element: HTMLElement) => act(async () => user.click(element));
   const address = (path: string) =>
     screenCreationControl(`/statements/schema:director/0${path}`, rows, release, 'en')!.id;
@@ -106,13 +118,14 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
     await render();
     const [empty, selected, scalar] = qualifiers() as [HTMLElement, HTMLElement, HTMLElement];
     const picker = within(selected).getByRole('combobox');
-    await act(async () => {
-      await user.type(picker, 'role');
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    });
-    await click(within(host).getByRole('option', { name: /Retained role/ }));
-    const selectedId = address('/qualifiers/1/value/content'),
-      scalarId = address('/qualifiers/2/value/content');
+    await act(async () => user.type(picker, 'role'));
+    await act(async () => searched.promise);
+    expect(within(window.document.body).getByRole('option', { name: /Retained role/ })).toBeDefined();
+    await act(async () => user.keyboard('{ArrowDown}{Enter}'));
+    expect(picker.value).toBe('Retained role');
+    // Private blank rows are filtered out when assigning submission addresses.
+    const selectedId = address('/qualifiers/0/value/content'),
+      scalarId = address('/qualifiers/1/value/content');
     const citationId = address('/references/1/parts/0/value/content');
     const scalarInput = window.document.getElementById(scalarId)! as unknown as HTMLInputElement;
     const citationInput = window.document.getElementById(citationId);
@@ -130,35 +143,37 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
     expect(window.document.activeElement).toBe(remove(selected));
     await click(remove(selected));
     await click(remove(empty));
+    const addQualifier = selected.closest('section')!.querySelector('[data-add-part] [role=combobox]');
     expect(address('/qualifiers/0/value/content')).toBe(selectedId);
-    expect(window.document.activeElement).toBe(picker);
+    expect(addQualifier).not.toBeNull();
+    expect(window.document.activeElement).toBe(addQualifier);
     await act(async () => {
       await user.clear(scalarInput);
       await user.type(scalarInput, '3');
     });
     const retained = rows[0]!.statement;
-    await click(remove(selected));
+    await click(within(selected).getByRole('button', { name: m.contribution_confirm() }));
     expect(rows[0]!.statement).toEqual({ ...retained, qualifiers: [retained.qualifiers![1]] });
     expect(rows[0]!.statement.references).toBe(retained.references);
     expect(rows[1]).toBe(sibling);
     expect(address('/qualifiers/0/value/content')).toBe(scalarId);
     expect(window.document.getElementById(scalarId)).toBe(scalarInput);
     expect(window.document.getElementById(citationId)).toBe(citationInput);
-    expect(window.document.activeElement).toBe(scalarInput);
+    expect(window.document.activeElement).toBe(addQualifier);
     await click(remove(scalar));
     const sealed = structuredClone(rows),
       before = changes;
     disabled = true;
     await render();
-    expect(remove(scalar).disabled).toBe(true);
-    await click(remove(scalar));
+    expect(remove(scalar).closest('fieldset[disabled]')).not.toBeNull();
+    await click(within(scalar).getByRole('button', { name: m.contribution_confirm() }));
     expect(rows).toEqual(sealed);
     expect(changes).toBe(before);
     disabled = false;
     await render();
-    await click(remove(scalar));
+    await click(within(scalar).getByRole('button', { name: m.contribution_confirm() }));
     expect(rows[0]!.statement.qualifiers).toEqual([]);
-    expect(window.document.activeElement).toBe(host.querySelector('section [role="combobox"]'));
+    expect(window.document.activeElement).toBe(addQualifier);
     rows = [initial, sibling];
     disabled = true;
     await render();
@@ -167,6 +182,7 @@ test('Screen qualifier removal retains selected drafts, stable siblings, focus a
     expect(within(host).queryByRole('button', { name: m.candidate_cancel() })).toBeNull();
   } finally {
     await act(async () => root.unmount());
+    client.clear();
     window.happyDOM.abort();
     for (const [key, descriptor] of previous)
       descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
