@@ -806,6 +806,7 @@
   "payment_methods_expiry": "到期日 {year} 年 {month} 月",
   "payment_methods_interrupted": "有一筆進行中的卡片設定。繼續以確認 Stripe 需要哪些步驟。",
   "payment_methods_list_unavailable": "暫時無法載入付款方式。",
+  "rw_economy_script_required": "請啟用 JavaScript 以確認存取權限並載入此頁面。",
   "payment_methods_loading": "正在載入付款方式…",
   "payment_methods_loading_card": "正在載入 Stripe 安全卡片表單…",
   "payment_methods_masked_card": "{brand} 卡片，末四碼 {last4}",

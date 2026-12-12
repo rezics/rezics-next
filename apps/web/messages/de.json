@@ -806,6 +806,7 @@
   "payment_methods_expiry": "Gültig bis {month}/{year}",
   "payment_methods_interrupted": "Eine Karteneinrichtung läuft bereits. Fahre fort, um die nächsten Schritte bei Stripe zu prüfen.",
   "payment_methods_list_unavailable": "Zahlungsmethoden sind vorübergehend nicht verfügbar.",
+  "rw_economy_script_required": "Aktiviere JavaScript, um den Zugriff zu prüfen und diese Seite zu laden.",
   "payment_methods_loading": "Zahlungsmethoden werden geladen…",
   "payment_methods_loading_card": "Sicheres Kartenformular von Stripe wird geladen…",
   "payment_methods_masked_card": "{brand} mit Endziffern {last4}",

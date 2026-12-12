@@ -806,6 +806,7 @@
   "payment_methods_expiry": "有効期限 {year}年{month}月",
   "payment_methods_interrupted": "設定途中のカードがあります。続けて、Stripe で必要な操作を確認してください。",
   "payment_methods_list_unavailable": "現在、支払い方法を読み込めません。",
+  "rw_economy_script_required": "アクセス権を確認してこのページを読み込むには、JavaScript を有効にしてください。",
   "payment_methods_loading": "支払い方法を読み込んでいます…",
   "payment_methods_loading_card": "Stripe の安全なカード入力フォームを読み込んでいます…",
   "payment_methods_masked_card": "{brand}（末尾 {last4}）",

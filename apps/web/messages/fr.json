@@ -806,6 +806,7 @@
   "payment_methods_expiry": "Expire le {month}/{year}",
   "payment_methods_interrupted": "La configuration d’une carte est en cours. Poursuivez pour vérifier les étapes demandées par Stripe.",
   "payment_methods_list_unavailable": "Les moyens de paiement sont temporairement indisponibles.",
+  "rw_economy_script_required": "Activez JavaScript pour vérifier votre accès et charger cette page.",
   "payment_methods_loading": "Chargement des moyens de paiement…",
   "payment_methods_loading_card": "Chargement du formulaire sécurisé de Stripe…",
   "payment_methods_masked_card": "{brand} se terminant par {last4}",

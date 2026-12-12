@@ -806,6 +806,7 @@
   "payment_methods_expiry": "Expires {month}/{year}",
   "payment_methods_interrupted": "You have a card setup in progress. Continue to check what Stripe needs.",
   "payment_methods_list_unavailable": "Payment methods are temporarily unavailable.",
+  "rw_economy_script_required": "Enable JavaScript to check access and load this page.",
   "payment_methods_loading": "Loading payment methods…",
   "payment_methods_loading_card": "Loading the secure Stripe card form…",
   "payment_methods_masked_card": "{brand} ending in {last4}",

@@ -806,6 +806,7 @@
   "payment_methods_expiry": "有效期至 {year} 年 {month} 月",
   "payment_methods_interrupted": "有一笔进行中的银行卡设置。继续以确认 Stripe 需要哪些步骤。",
   "payment_methods_list_unavailable": "暂时无法加载付款方式。",
+  "rw_economy_script_required": "请启用 JavaScript 以验证访问权限并加载此页面。",
   "payment_methods_loading": "正在加载付款方式…",
   "payment_methods_loading_card": "正在加载 Stripe 安全银行卡表单…",
   "payment_methods_masked_card": "{brand} 银行卡，尾号 {last4}",
