@@ -7,6 +7,10 @@ import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState } from '../src/search/header-search/state';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownBunProcess, type ProcessCustody } from './support/server-custody.ts';
+import { installPageStory } from './support/page-story';
+import { m } from '../src/paraglide/messages.js';
+import generalSearch from '../src/kernel/recorded/search.json';
+import typedSearch from '../src/kernel/recorded/search-typed.json';
 import emptySearch from '../src/kernel/recorded/search-empty.json';
 
 let child: ReturnType<typeof Bun.spawn> | undefined;
@@ -114,22 +118,21 @@ test('Recent enlarges coarse targets and the phone GET field is usable before hy
   }
 }, 120_000);
 
-// Use the existing PageStory route assembly, including AppShell's default ShellSearch and real filter registration.
+async function openStory(page: Page, story: string, locale = 'en', theme = 'light') {
+  const open = await installPageStory(page);
+  await open(`${origin}/iframe.html?id=pages-discovery-${story}&viewMode=story&globals=locale:${locale};theme:${theme}`);
+}
+
 test('Header search stays centered and forms one coherent surface across desktop and phone', async () => {
   for (const locale of ['en', 'zh-Hans'])
     for (const theme of ['light', 'dark']) {
       const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
       const page = await context.newPage();
-      await page.goto(
-        `${origin}/iframe.html?id=pages-discovery-search--typed&viewMode=story&globals=locale:${locale};theme:${theme}`,
-      );
-      await page.locator('html[data-hydrated]').waitFor();
-      await page.getByRole('main').getByRole('heading', { level: 1 }).waitFor();
+      await openStory(page, 'home--signed-out', locale, theme);
       const owner = page.locator('[data-header-search]');
-      const input = owner.getByRole('combobox');
+      const input = owner.locator('input[role="combobox"]');
       await input.waitFor();
       const originalInput = await input.elementHandle();
-      const originalQuery = await input.inputValue();
       expect(await owner.count()).toBe(1);
       expect(await owner.locator('input:not([type="hidden"])').count()).toBe(1);
 
@@ -196,18 +199,7 @@ test('Header search stays centered and forms one coherent surface across desktop
       expect(paint.fieldOutline).toBe('none');
       expect(paint.fieldShadow).toBe('none');
 
-      // The second-row Filters action still opens the route-owned editor and transfers focus.
-      const filters = owner.locator('[data-search-composer] button', { hasText: locale === 'en' ? 'Filters' : '筛选' });
-      await page.waitForFunction(() => {
-        const action = document.querySelector('[data-search-composer] button[data-slot="button"]');
-        return action && !action.hasAttribute('disabled');
-      });
-      await filters.click();
-      await page.waitForFunction(() =>
-        document.querySelector('#desktop-filter-form')?.contains(document.activeElement),
-      );
-      expect(await input.inputValue()).toBe(originalQuery);
-
+      await page.keyboard.press('Escape');
       await page.setViewportSize({ width: 390, height: 844 });
       const trigger = owner.locator('button[aria-keyshortcuts][aria-controls]');
       await trigger.click();
@@ -255,11 +247,7 @@ test('A reader can enter and leave the existing header search using a discoverab
       const context = await browser!.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
       try {
         const page = await context.newPage();
-        await page.goto(
-          `${origin}/iframe.html?id=pages-discovery-search--typed&viewMode=story&globals=locale:${locale};theme:${theme}`,
-        );
-        await page.locator('html[data-hydrated]').waitFor();
-        await page.getByRole('main').getByRole('heading', { level: 1 }).waitFor();
+        await openStory(page, 'home--signed-out', locale, theme);
         await page.locator('[data-header-search]').getByRole('combobox').waitFor();
         await keyboardJourney(page, locale);
       } finally {
@@ -316,7 +304,7 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
 
 async function keyboardJourney(page: Page, locale: string) {
   const owner = page.locator('[data-header-search]');
-  const input = owner.getByRole('combobox');
+  const input = owner.locator('input[role="combobox"]');
   const origin = page.getByRole('main');
   await page.setViewportSize({ width: 1280, height: 900 });
   await origin.focus();
@@ -419,18 +407,11 @@ async function keyboardJourney(page: Page, locale: string) {
   await page.keyboard.press('Escape');
   await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
 
-  // Keyboard entry still submits the real GET form to its localized route with retained filters, never cursor.
+  // The localized GET fallback and the hydrated overlay submit the same unscoped query.
   await page.keyboard.press('Control+k');
   await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox');
   const form = owner.getByRole('search');
   expect(await form.getAttribute('action')).toBe(`/${locale}/search`);
-  const retained = await form
-    .locator('input[type="hidden"]')
-    .evaluateAll((elements) =>
-      elements.map((element) => [(element as HTMLInputElement).name, (element as HTMLInputElement).value]),
-    );
-  expect(retained).toContainEqual(['type', 'schema:Book']);
-  expect(retained.some(([name]) => name === 'cursor')).toBe(false);
   await input.fill(emptySearch.query);
   const submitted = form.evaluate(
     (element) =>
@@ -443,11 +424,122 @@ async function keyboardJourney(page: Page, locale: string) {
       }),
   );
   await page.keyboard.press('Enter');
-  expect(await submitted).toEqual([...retained, ['q', emptySearch.query]]);
-  await page
-    .getByRole('main')
-    .getByText(locale === 'en' ? 'No results found.' : '没有找到结果。', { exact: true })
+  expect(await submitted).toEqual([['q', emptySearch.query]]);
+  await owner
+    .locator('[data-search-overlay-results]')
+    .getByRole('heading', { name: m.search_no_results({}, { locale: locale as never }) })
     .waitFor();
-  expect(await owner.getAttribute('data-expanded')).toBe('false');
+  expect(await owner.getAttribute('aria-modal')).toBe('true');
   expect(await input.inputValue()).toBe(emptySearch.query);
 }
+
+test('the public query exposes each localized title once inside Search for both visitors', async () => {
+  for (const story of ['signed-in', 'signed-out']) {
+    for (const locale of ['en', 'zh-Hans'] as const) {
+      const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+      try {
+        await openStory(page, `search--${story}`, locale);
+        const results = page.locator('[data-search-overlay-results] [data-search-results]');
+        for (const book of generalSearch.subjects) {
+          const title = results.getByRole('link', { name: book.labels[locale], exact: true });
+          expect(await title.getAttribute('href')).toStartWith(`/${locale}/subjects/${book.id}/`);
+        }
+        expect(await results.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(390);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+}, 180_000);
+
+test('selected filters return with the Book and stay reachable inside the phone Search dialog', async () => {
+  const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  try {
+    // This story opens the Subject, returns with Back, then opens its selected genre.
+    await openStory(page, 'search--active-facet');
+    const dialog = page.getByRole('dialog', { name: 'Search subjects' });
+    const query = dialog.getByRole('combobox', { name: 'Search subjects' });
+    const filters = dialog.getByRole('button', { name: 'Filters (2)', exact: true });
+    const region = dialog.getByRole('region', { name: 'Filters', exact: true });
+    const close = region.getByRole('button', { name: 'Close filters' });
+    const book = typedSearch.subjects[0]!;
+    const selected = region.getByRole('checkbox', { name: book.facts['schema:genre'][0]!.labels.en });
+    expect(await selected.isChecked()).toBe(true);
+    expect(await filters.getAttribute('aria-controls')).toBe(await region.getAttribute('id'));
+    expect(await filters.getAttribute('aria-expanded')).toBe('true');
+    for (const control of [filters, close]) {
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+    }
+    await close.tap();
+    await region.waitFor({ state: 'hidden' });
+    await filters.and(page.locator(':focus')).waitFor();
+    expect(await filters.getAttribute('aria-expanded')).toBe('false');
+    expect(await query.inputValue()).toBe(typedSearch.query);
+    const result = dialog.getByRole('link', { name: book.labels.en, exact: true });
+    const button = (await filters.boundingBox())!;
+    expect((await query.boundingBox())!.y).toBeLessThan(button.y);
+    expect(button.y + button.height).toBeLessThanOrEqual((await result.boundingBox())!.y);
+    await filters.press('Enter');
+    await region.and(page.locator(':focus')).waitFor();
+    expect(await selected.isChecked()).toBe(true);
+    await page.keyboard.press('Escape');
+    await filters.and(page.locator(':focus')).waitFor();
+    expect(await region.count()).toBe(0);
+    expect(await result.isVisible()).toBe(true);
+  } finally {
+    await page.close();
+  }
+}, 120_000);
+
+test('the passive Book preview activates the title and the genre keeps its own pointer and keyboard target', async () => {
+  const book = typedSearch.subjects[0]!;
+  const genre = book.facts['schema:genre'][0]!;
+  for (const width of [390, 1280]) {
+    const page = await browser!.newPage({ viewport: { width, height: 844 }, hasTouch: width === 390 });
+    try {
+      await openStory(page, width === 390 ? 'search--typed' : 'search--member-book-return');
+      const results = page.locator('[data-search-overlay-results] [data-search-results]');
+      const title = results.getByRole('link', { name: book.labels.en, exact: true });
+      const preview = results.getByText(book.descriptions.en, { exact: true });
+      const fact = results.getByRole('link', { name: genre.labels.en, exact: true });
+      const primaryHref = await title.getAttribute('href');
+      const factHref = await fact.getAttribute('href');
+      expect(primaryHref).toStartWith(`/en/subjects/${book.id}/`);
+      expect(factHref).toStartWith(`/en/subjects/${genre.id}/`);
+
+      // Observe the actual anchor hit by the browser without navigating away between activations.
+      const activations = await results.evaluateHandle((element) => {
+        const links: (string | null)[] = [];
+        element.addEventListener('click', (event) => {
+          const link = event.target instanceof Element && event.target.closest('a[href]');
+          if (!link) return;
+          event.preventDefault();
+          links.push(link.getAttribute('href'));
+        }, true);
+        return links;
+      });
+      await preview.scrollIntoViewIfNeeded();
+      const box = (await preview.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await title.press('Enter');
+      await page.keyboard.press('Tab');
+      expect(await fact.evaluate((node) => node === document.activeElement)).toBe(true);
+      await page.keyboard.press('Enter');
+      if (width === 390) {
+        const target = (await fact.boundingBox())!;
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        await fact.tap();
+      } else await fact.click();
+      expect(await activations.jsonValue()).toEqual([primaryHref, primaryHref, factHref, factHref]);
+      expect(await results.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(width);
+    } finally {
+      await page.close();
+    }
+  }
+}, 180_000);
